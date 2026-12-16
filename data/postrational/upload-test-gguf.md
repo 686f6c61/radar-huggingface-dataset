@@ -2,50 +2,56 @@
 
 ## Resumen
 
-upload-test-GGUF es un modelo de lenguaje conversacional publicado por el usuario postrational en Hugging Face. A pesar del nombre genérico de "prueba de subida", el contenido real del repositorio corresponde a una versión ajustada (finetune) del modelo Qwen2.5-0.5B-Instruct, convertida al formato GGUF mediante la herramienta Unsloth. La model card es explícitamente un artefacto de prueba de flujo de trabajo de subida, no una publicación formal de un modelo nuevo.
+`postrational/upload-test-GGUF` es una distribucion en formato GGUF de un ajuste fino de Satyrn sobre el modelo base `JetBrains/Mellum2.1-12B-A2.5B-Thinking`. El modelo base pertenece a la familia Mellum 2.1 de JetBrains y, por su nomenclatura, es un modelo de arquitectura Mixture of Experts (MoE) con 12.149.923.072 parametros totales y aproximadamente 2.500 millones de parametros activos por token. El ajuste se ha realizado con la pipeline de entrenamiento de Satyrn sobre Unsloth, segun la model card.
 
-El modelo se distribuye exclusivamente en cuantización GGUF Q4_K_M, lo que lo hace apto para inferencia en CPU y en GPU de gama baja mediante llama.cpp u Ollama. Con aproximadamente 494 millones de parámetros, se sitúa en la categoría de modelos pequeños orientados a despliegues ligeros, prototipado rápido y pruebas de integración de pipelines.
+El repositorio tiene un caracter marcadamente experimental: el nombre `upload-test`, la ausencia de licencia declarada, la falta de descripcion del dataset de ajuste y el hecho de que la etapa de RL se desactivo (`datasets.rl=null`) indican que se trata de una prueba de subida de artefactos al Hub mas que de un modelo listo para produccion. Aun asi, es relevante para desarrolladores porque muestra el flujo completo de publicacion de un MoE de 12B en GGUF con soporte para llama.cpp y Ollama, y porque el modelo base (Mellum 2.1 Thinking) esta orientado a razonamiento con etiquetas think.
 
-Su relevancia es limitada como modelo de producción: no hay información sobre el dataset de ajuste, no se declara licencia y no se han publicado evaluaciones. Debe tratarse como un artefacto técnico de demostración del flujo Unsloth → GGUF, útil para validar herramientas de despliegue, no como una alternativa seria a modelos publicados con garantías.
+El repo ocupa 8,1 GB, lo que es coherente con una cuantizacion de un modelo de ~12B de parametros (probablemente Q4_K_M o similar), aunque la model card no detalla las variantes de cuantizacion incluidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2) |
-| Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B-Instruct soporta 32.768 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | GGUF Q4_K_M (único archivo publicado) |
+| Arquitectura | Transformer Mixture of Experts (MoE), inferida de la nomenclatura del base model (12B-A2.5B) |
+| Parametros totales | 12.149.923.072 (~12,15B) |
+| Parametros activos | ~2,5B (segun la nomenclatura A2.5B del base model) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo GGUF de 8,1 GB; variantes concretas no especificadas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | GGUF |
+| Modelo base | JetBrains/Mellum2.1-12B-A2.5B-Thinking |
+| Metodo de ajuste | Fine-tune con Satyrn Models + Unsloth |
+| Fecha de creacion | 2026-12-09 |
+| Descargas | 228 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-0.5B-Instruct: un transformer decoder-only con atención causal estándar, normalización RMSNorm y embeddings rotatorios (RoPE). El repositorio no documenta modificaciones estructurales respecto al modelo base. El ajuste fino se realizó con Unsloth, según indica la model card, y posteriormente se convirtió a GGUF con la misma herramienta.
+La arquitectura del modelo base es un transformer con capas de mezcla de expertos (MoE), a juzgar por el identificador `12B-A2.5B` de Mellum2.1: 12,15B de parametros totales con unos 2,5B activos por token. Esto lo situa en la categoria de modelos eficientes en inferencia, con un coste computacional por token similar al de un modelo denso de ~2,5B pero con la capacidad representacional de uno de 12B. La model card no proporciona detalles sobre el numero de capas, dimensiones ocultas, numero de expertos ni mecanismo de enrutamiento.
 
-No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o SFT supervisado. Tampoco se detalla el método de cuantización más allá de la etiqueta Q4_K_M. La única innovación técnica documentada es el uso del pipeline de Unsloth para acelerar el finetune y la conversión, que el autor declara como "2x faster" sin aportar métricas.
+En cuanto al entrenamiento, el ajuste se realizo con la pipeline de Satyrn Models sobre Unsloth, usando la configuracion Hydra `experiment/py3.15-mellum2.1-12b-a2.5b`. La model card indica explicitamente que la etapa de RL se desactivo (`datasets.rl=null`) y que se cargó el checkpoint `rl/checkpoint-30` del run `upload-test`. No se especifica el dataset de ajuste, el numero de tokens de entrenamiento, la composicion de los datos ni si hubo SFT previo. El nombre del experimento (`py3.15-mellum2.1-12b-a2.5b`) sugiere un ajuste orientado a generacion de codigo Python 3.15, pero esto es una inferencia no confirmada por la documentacion. El modelo base Mellum2.1-Thinking incorpora un modo de razonamiento con etiquetas think, que se hereda en el ajuste.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del ajuste instructivo de Qwen2.5.
-- Razonamiento básico y respuesta a instrucciones en formato chat.
-- Soporte de plantillas de chat mediante `--jinja` en llama.cpp.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere despliegue vía API compatible con OpenAI.
-- Capacidades multilingües: no confirmadas en esta ficha; dependen del modelo base, no documentado aquí.
-- Tool calling y function calling: no documentado.
-- Capacidades de agente y razonamiento multi-paso: no documentado.
-- Visión, audio o modo thinking: no disponible.
+- Generacion de texto conversacional: el tag `conversational` del Hub indica que el modelo esta orientado a dialogos multi-turno.
+- Razonamiento extendido: el base model es de tipo Thinking, por lo que se espera soporte de modo de razonamiento con etiquetas think, aunque la model card no lo detalla para este ajuste.
+- Generacion de codigo: el nombre del experimento (`py3.15`) sugiere especializacion en Python, pero no hay documentacion que lo confirme.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision o audio: no disponibles; el modelo es exclusivamente de texto.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse en la infraestructura de Inference Endpoints de Hugging Face.
 
 ## Casos de uso
 
-- Pruebas de integración de llama.cpp: validar que el binario `llama-cli` carga correctamente un GGUF con plantilla Jinja antes de desplegar modelos mayores en el mismo pipeline.
-- Prototipado de chatbots locales: al ocupar menos de 1 GB en disco y caber en RAM modesta, sirve para iterar interfaces de chat sin consumir recursos de GPU.
-- Validación de flujos de conversión Unsloth → GGUF: comprobar que el proceso de finetune y exportación produce artefactos cargables por Ollama y llama.cpp.
-- Despliegue en dispositivos de borde: con 494 M de parámetros en Q4_K_M, puede ejecutarse en Raspberry Pi o mini-PC sin GPU dedicada para tareas de clasificación o respuesta breve.
-- Pruebas de humo en CI/CD: incluir el modelo en tests automatizados que verifiquen que el endpoint responde y que la plantilla de chat se aplica correctamente.
-- Demostraciones educativas: ilustrar el ciclo completo de finetune ligero y cuantización en talleres o cursos, dado el tamaño reducido y el coste mínimo de cómputo.
+- Pruebas de pipeline de publicacion GGUF: el proposito evidente del repo es validar el flujo de conversion y subida de un MoE de 12B a GGUF con llama.cpp y Ollama. Util para equipos que quieran replicar el proceso con sus propios ajustes.
+- Inferencia local en estaciones de trabajo: al ser un MoE con ~2,5B activos, el modelo puede ejecutarse en CPU con llama.cpp o en GPU consumer con cuantizacion Q4, ofreciendo un equilibrio entre calidad y velocidad para prototipos.
+- Asistente de codigo en entornos de desarrollo: si la especializacion en Python 3.15 se confirma, el modelo podria usarse en autocompletado y generacion de funciones dentro de IDE, con latencia baja gracias a los parametros activos reducidos.
+- Razonamiento asistido en tareas de analisis: el modo Thinking del base model permite generar cadenas de razonamiento antes de la respuesta, adecuado para depuracion de problemas complejos o explicacion de codigo.
+- Despliegue en Ollama para demos: la model card incluye comandos directos (`ollama pull hf.co/postrational/upload-test-GGUF`), lo que facilita demos rapidas en portatiles o servidores modestos.
+- Evaluacion comparativa de cuantizaciones: el repo puede servir como banco de pruebas para medir el impacto de distintas cuantizaciones GGUF en un MoE de 12B, comparando calidad y throughput.
+- Integracion en pipelines de Inference Endpoints: el tag `endpoints_compatible` permite desplegarlo como endpoint gestionado para aplicaciones internas de chat o generacion de codigo.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +59,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en Q4_K_M: aproximadamente 0,4–0,6 GB para los pesos, más overhead de contexto y KV cache; en la práctica, menos de 1 GB en total para contextos cortos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona también en CPU pura.
-- Cabe en GPU de consumo: sí, en GTX 1050 Ti, RTX 3050, RTX 4060 y superiores; también en iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf postrational/upload-test-GGUF --jinja`), Ollama (incluye Modelfile), y servidores compatibles con endpoints OpenAI.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: el repo GGUF ocupa 8,1 GB, lo que corresponde a una cuantizacion de ~4 bits del modelo de 12,15B. En Q4_K_M se estiman unos 7-8 GB de VRAM; en Q5 ~9 GB; en Q8 ~13 GB; en FP16 ~24 GB. Los parametros activos (~2,5B) reducen el coste computacional por token, pero no la memoria necesaria para cargar todos los pesos.
+- GPU recomendadas: RTX 4090 (24 GB) puede ejecutar el modelo en Q8 o FP16 con comodidad; RTX 3090/4080 (16-24 GB) en Q5-Q8; RTX 4060 Ti (16 GB) en Q5; GPUs de 8-12 GB solo admiten cuantizaciones Q4 o inferiores.
+- Cabe en GPU consumer: si, en GPUs con 8 GB o mas usando cuantizacion Q4.
+- Opciones de despliegue: llama.cpp (CLI, servidor), Ollama, y potencialmente vLLM o TGI si existe soporte GGUF/MoE para este modelo (no confirmado). La model card documenta explicitamente `llama download`, `llama cli`, `llama serve` y `ollama pull/run`.
+- Latencia y throughput estimados: no disponible. Como referencia general para MoE de ~2,5B activos en Q4 sobre RTX 4090, cabria esperar decenas de tokens por segundo, pero no hay mediciones publicadas para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| upload-test-GGUF (este) | 494 M | no disponible | no disponible | GGUF Q4_K_M | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| SmolLM2-360M-Instruct | 360 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Llama 3.2 1B Instruct | 1.240 M | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face, Ollama |
+| postrational/upload-test-GGUF | 12,15B totales / ~2,5B activos | no disponible | no disponible | GGUF | Ajuste experimental de Satyrn sobre Mellum2.1 |
+| JetBrains/Mellum2.1-12B-A2.5B-Thinking | 12,15B totales / ~2,5B activos | no disponible | no disponible | safetensors (base) | Modelo base oficial de JetBrains |
+| Mistral 7B / Mixtral 8x7B | 7B / 46,7B totales (12,9B activos) | 32K | Apache 2.0 | safetensors, GGUF | Alternativas MoE populares con licencia permisiva |
+| Qwen2.5-14B | 14,7B densos | 128K | Apache 2.0 (mayoria de variantes) | safetensors, GGUF | Alternativa densa de tamano similar |
 
-La comparativa se basa en las fichas públicas de los modelos alternativos; los datos de contexto y licencia del modelo base Qwen2.5-0.5B-Instruct no se confirman en este repositorio, por lo que la fila de este modelo queda incompleta.
+La comparativa es aproximada: no hay datos publicados de rendimiento para este ajuste concreto, y la licencia del modelo base Mellum2.1 no aparece en la informacion proporcionada, lo que impide confirmar compatibilidad para uso comercial frente a alternativas como Mistral o Qwen.
 
 ## Limitaciones y advertencias
 
-- Modelo de prueba: el nombre y la model card indican que es un artefacto de validación de subida, no una publicación estable.
-- Sin licencia declarada: no se puede asumir uso comercial permitido; la licencia del modelo base (Apache 2.0 en Qwen2.5) no queda reflejada en este repositorio.
-- Sin información sobre el dataset de finetune: riesgo de sesgos y comportamientos no documentados.
-- Riesgo de alucinación elevado por el tamaño reducido (494 M de parámetros) y la falta de evaluaciones.
-- Contexto no documentado: no se debe asumir la ventana de 32.768 tokens del modelo base sin verificación empírica.
-- Idiomas no declarados: el rendimiento multilingüe es incierto.
-- Una sola cuantización (Q4_K_M): no hay opciones Q8_0 o F16 para evaluar pérdida de calidad.
-- Sin benchmarks ni métricas de throughput: inadecuado para decisiones de producción sin evaluación propia.
-- Fecha de creación futura (2026-11-20) en los metadatos: posible inconsistencia del repositorio.
+- Licencia no declarada: el repositorio no especifica licencia, lo que impide determinar si el uso comercial esta permitido. Es un bloqueo critico para produccion.
+- Modelo experimental: el nombre `upload-test` y la desactivacion de la etapa RL indican que no es un release estable ni validado.
+- Sin documentacion del dataset de ajuste: no se conoce la composicion de los datos, por lo que no se pueden evaluar sesgos ni cobertura idiomatica.
+- Riesgo de alucinacion: al ser un ajuste fino sin evaluacion publicada, no hay garantias de fidelidad factual; el modo Thinking del base model puede incrementar la longitud de las respuestas sin mejorar necesariamente la precision.
+- Contexto desconocido: no se especifica la longitud de contexto soportada, lo que limita el diseno de aplicaciones que requieran ventanas largas.
+- Idiomas no declarados: no se confirma soporte de castellano ni de otros idiomas distintos del ingles.
+- Sin benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni similares para este ajuste, por lo que no se puede comparar objetivamente con alternativas.
+- Herencia del base model: cualquier limitacion o sesgo de Mellum2.1-Thinking se traslada a este ajuste.
+- Repositorio con 0 likes y 228 descargas: baja adopcion, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/postrational/upload-test-GGUF
-- Unsloth (herramienta de finetune y conversión): https://github.com/unslothai/unsloth
-- Modelo base de referencia (Qwen2.5-0.5B-Instruct): https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- llama.cpp (runtime de inferencia): https://github.com/ggml-org/llama.cpp
-- Ollama (despliegue con Modelfile): https://ollama.com
+- Modelo base: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking
+- Web de Satyrn: https://satyrn.ai/
+- Repositorio de Satyrn Models: https://github.com/satyrn-ai/satyrn-models
+- Configuracion de entrenamiento: https://github.com/satyrn-ai/satyrn-models/blob/6a43c898868e48697a5a21b5c5bd44842c27a0d2/trainer/unsloth/configs/experiment/py3.15-mellum2.1-12b-a2.5b.yaml
+- Run de MLflow: https://mlflow.satyrn.ai/#/experiments/13/runs/a8c89b406f3b46b4aba4339005665c31
+- Unsloth: https://github.com/unslothai/unsloth
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com/
+- Equipo de Satyrn: https://satyrn-ai.github.io/team-compass/team/

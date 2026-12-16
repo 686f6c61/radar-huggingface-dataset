@@ -30,8 +30,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "navox-ai/speech_paraformer-large-contextual_asr_nat-zh-cn-16k-common-vocab8404-onnx",
+  "renamed_at": "2026-12-16T17:11:16.111Z",
   "benchmarks": [],
   "sources": [
     {

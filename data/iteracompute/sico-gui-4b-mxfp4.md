@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Sico-GUI-4B-MXFP4 es una cuantización de precisión mixta en formato OCP MXFP4 del modelo microsoft/Sico-GUI-4B, un agente GUI multimodal de 4B parámetros especializado en interacción con interfaces Android. Lo desarrolla IteraCompute, un proyecto independiente que publica builds cuantizados verificables de modelos abiertos, y se distribuye con licencia MIT. El modelo base fue entrenado por Microsoft mediante una estrategia de co-evolución datos-modelo sobre Qwen3.5-4B, y esta versión comprime los pesos un 57,7 % (de 8,46 GiB en BF16 a 3,58 GiB), lo que permite desplegarlo en GPUs de consumo de 8-12 GB.
+Sico-GUI-4B-MXFP4 es una cuantización en formato OCP MXFP4 de microsoft/Sico-GUI-4B, un agente GUI multimodal de 4B parámetros orientado a control de dispositivos Android. Lo publica IteraCompute, que parte del checkpoint original de Microsoft (licencia MIT) y lo comprime con `compressed-tensors` (`mxfp4-pack-quantized`, group_size 32, escalas E8M0) para reducir el peso en safetensors de 8,46 GiB en BF16 a 3,58 GiB, un 57,7 % menos.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra un flujo de cuantización reproducible con telemetría de fidelidad (SQNR medio de 18,974 dB) y validación estructural previa. Por otro, amplía la compatibilidad de hardware: incluye kernels W4A4 nativos en Blackwell (SM100+), kernels Marlin W4A16 en Ampere, Ada y Hopper, y soporte para AMD ROCm. El resultado es un agente GUI de 4B parámetros ejecutable en RTX 3090, RTX 4090, RTX 5090, A100, L40S, H100 e Instinct.
+El modelo base está construido sobre Qwen/Qwen3.5-4B, con un backbone de lenguaje híbrido que combina capas de atención con Gated DeltaNet (estado recurrente), un encoder de visión de 297 tensores y embeddings atados de 248.320 tokens. La cuantización busca hacer viable un agente GUI multimodal en GPUs de 8-12 GB, donde el BF16 queda muy justo al acumular capturas de pantalla en la caché KV.
 
-El modelo conserva en BF16 nativo el encoder visual completo (297 tensores), las compuertas de estado recurrente DeltaNet, los embeddings atados de 248.320 tokens y las RMSNorm, mientras que las 200 matrices del backbone lingüístico se cuantizan a MXFP4 con escalas E8M0 por bloque de 32 elementos.
+Su relevancia ahora es doble: por un lado, demuestra que es posible cuantizar a 4 bits con escalas por bloque de 32 elementos manteniendo SQNR medio de 18,974 dB; por otro, exporta kernels nativos W4A4 FP4 en Blackwell y W4A16 Marlin en Ampere/Ada/Hopper, además de ROCm, lo que amplía el despliegue a hardware muy diverso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido multimodal con atención y capas Gated DeltaNet (basado en Qwen3.5-4B) |
-| Parámetros totales | 4.539.265.536 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer híbrido (atención + Gated DeltaNet) con encoder de visión, base Qwen3.5-4B |
+| Parametros totales | 4B (según nombre del modelo y model card; recuento no verificado) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | MXFP4 (W4A4 en Blackwell, W4A16 Marlin en Ampere/Ada/Hopper), grupo de 32, escalas E8M0; núcleo protegido en BF16 |
-| Idiomas soportados | inglés, chino |
+| Tipos de cuantizacion | MXFP4 (OCP MXFP4, `mxfp4-pack-quantized`, group_size 32, escalas E8M0 uint8); capas protegidas en BF16 |
+| Idiomas soportados | inglés (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors con esquema compressed-tensors mxfp4-pack-quantized, 1 shard, 923 tensores |
+| Formato de pesos | safetensors (`compressed-tensors`), librería vllm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Sico-GUI-4B parte de Qwen3.5-4B y combina capas de atención con capas Gated DeltaNet, un mecanismo de estado recurrente que introduce compuertas específicas (in_proj_a, in_proj_b, conv1d, A_log, dt_bias, norm) preservadas en BF16 en esta build. La componente multimodal la aporta un encoder visual de 297 tensores, también intacto en BF16. Microsoft entrenó el modelo mediante Data-Model Co-Evolution, una metodología en la que los datos de interacción GUI y el modelo se refinan mutuamente de forma iterativa; la model card del build cuantizado no detalla el volumen de tokens ni la composición exacta del dataset.
+El modelo base, microsoft/Sico-GUI-4B, es un agente GUI multimodal de 4B parámetros entrenado mediante Data-Model Co-Evolution sobre Qwen/Qwen3.5-4B. La arquitectura combina atención clásica con capas Gated DeltaNet, un mecanismo de estado recurrente que reduce el coste de memoria en secuencias largas, algo relevante para trayectorias multi-pantalla. Incluye un encoder de visión con 297 tensores (`model.visual.*`) y embeddings atados de 248.320 tokens.
 
-La innovación técnica de esta versión es la cuantización MXFP4 con búsqueda de escala por bloque: cada bloque de 32 elementos de las 200 matrices del backbone evalúa tres candidatos de exponente E8M0 para minimizar el error cuadrático de reconstrucción, alcanzando un SQNR medio de 18,974 dB (mínimo 18,64 dB) y un RMSE aproximado del 11,25 %. El artefacto se construyó desde el commit fijado 957a5a826427f933853282d9ae7a0bfe83120ada del modelo original, con validación estructural previa y sumas SHA256 publicadas.
+La versión MXFP4 no reentrena el modelo: solo cuantiza 200 matrices del backbone de lenguaje a 4 bits con búsqueda de escala E8M0 entre tres candidatos por bloque de 32 elementos, minimizando el error cuadrático de reconstrucción (RMSE aproximado del 11,25 %). Se preservan íntegramente en BF16 el encoder de visión, las 24 compuertas de estado Gated DeltaNet (`in_proj_a`, `in_proj_b`, `conv1d`, `A_log`, `dt_bias`, `norm`), los embeddings atados y las RMSNorms. El resultado son 1,76 GiB de pesos cuantizados más 1,81 GiB de tensores BF16 protegidos.
 
 ## Capacidades
 
-- Comprensión de capturas de pantalla e imágenes junto con texto (pipeline image-text-to-text).
-- Generación de acciones de interfaz para Android: toques, deslizamientos, entrada de texto y navegación entre pantallas.
-- Razonamiento multi-paso sobre trayectorias de interacción GUI.
-- Uso como agente de computer-use en entornos móviles.
-- Conversación multi-turno con historial de pantallas.
-- Capacidades multilingües limitadas a inglés y chino.
-- No se documenta soporte explícito de tool calling ni function calling en la información disponible.
-- No se documenta modo thinking ni procesamiento de audio.
+- Generación de texto y razonamiento multimodal con entrada de imagen y texto (pipeline `image-text-to-text`).
+- Agente GUI para Android: interpretación de capturas de pantalla y generación de acciones sobre la interfaz.
+- Computer-use y mobile-agent: planificación de trayectorias de varios pasos sobre pantallas.
+- Soporte multilingüe limitado a inglés y chino.
+- Integración con vLLM para servir el modelo con kernels Marlin y FP4 nativos.
+- Capacidad conversacional multi-turno (etiqueta `conversational`).
+- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Automatización de pruebas de aplicaciones Android: el agente interpreta capturas de pantalla y emite acciones para recorrer flujos de UI de extremo a extremo, sustituyendo scripts de grabación frágiles por un modelo que generaliza entre pantallas.
-- Asistencia remota a usuarios móviles: integrado en una app de soporte, el modelo observa la pantalla del usuario y sugiere o ejecuta los pasos necesarios para completar una tarea concreta.
-- Extracción de datos de aplicaciones sin API: el agente navega por la interfaz, localiza la información solicitada y la devuelve estructurada, útil para integraciones con servicios legacy.
-- Despliegue en estaciones de trabajo con GPU de consumo: con 3,58 GiB de pesos, cabe en una RTX 4090 o RTX 5090 dejando VRAM libre para caché KV de múltiples capturas de pantalla, lo que permite prototipado local sin coste de API.
-- Investigación en agentes GUI: el checkpoint cuantizado sirve como referencia reproducible para estudiar el impacto de la cuantización en tareas de computer-use, gracias a la telemetría SQNR y a los scripts de validación publicados.
-- Pipelines de CI/CD para apps móviles: el modelo puede ejecutarse en runners con GPU Ampere o Ada mediante kernels Marlin W4A16 para validar regresiones de interfaz de forma automatizada.
-- Evaluación comparativa de formatos de cuantización: la existencia de una build gemela NVFP4 permite medir en la práctica la diferencia de fidelidad (20,456 dB frente a 18,974 dB) y de compatibilidad de hardware.
+- Automatización de pruebas de aplicaciones Android: el modelo puede leer capturas de pantalla y emitir acciones (toques, deslizamientos, escritura) para recorrer flujos de UI, aprovechando su condición de agente GUI entrenado específicamente para móvil.
+- Asistentes de accesibilidad en dispositivos: con 3,58 GiB de pesos, cabe en GPUs de 8-12 GB y puede ejecutarse junto a otras tareas del sistema para guiar a usuarios con discapacidad visual mediante descripción de pantalla y sugerencia de acciones.
+- RPA móvil en entornos controlados: sustituir scripts frágiles basados en coordenadas por un agente que interpreta la pantalla, reduciendo el mantenimiento cuando cambia la UI.
+- Investigación en agentes computer-use: servir el modelo con vLLM en Blackwell o Ampere para evaluar trayectorias multi-pantalla con contexto largo, gracias a las capas DeltaNet que reducen el coste de estado.
+- Despliegue en estaciones de trabajo con RTX 4090 o RTX 5090: la cuantización MXFP4 con kernels Marlin W4A16 o FP4 W4A4 permite inferencia local de un agente multimodal sin recurrir a la nube.
+- Evaluación comparativa de cuantizaciones: al existir una versión hermana NVFP4 (3,68 GiB, SQNR 20,456 dB), este repo sirve para medir el compromiso entre cobertura de hardware (ROCm, Ampere, Ada, Hopper, Blackwell) y fidelidad numérica.
+- Prototipado de agentes de atención al cliente sobre apps móviles: el modelo puede gestionar conversaciones multi-turno con imágenes de pantalla como entrada, aunque el contexto máximo no está documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K ni métricas específicas de agentes GUI) en la información disponible. La única telemetría publicada es de fidelidad de cuantización:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos cuantitativos son de fidelidad de cuantización:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| SQNR medio (lineales) | 18,974 dB |
+| SQNR medio (lineal) | 18,974 dB |
 | SQNR mínimo | 18,64 dB |
-| RMSE de reconstrucción | ≈ 11,25 % |
-| Tamaño de pesos BF16 (referencia) | 8,46 GiB |
-| Tamaño de pesos MXFP4 | 3,58 GiB |
-| Reducción de memoria | 57,7 % |
+| RMSE aproximado | 11,25 % |
+| Peso en safetensors (MXFP4) | 3,58 GiB |
+| Peso en safetensors (NVFP4, versión hermana) | 3,68 GiB (SQNR 20,456 dB) |
+| Peso en safetensors (BF16, base) | 8,46 GiB |
+| Reducción frente a BF16 | 57,7 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 3,58 GiB de pesos más caché KV; con trayectorias de múltiples pantallas conviene reservar 8-12 GB totales.
-- GPUs recomendadas: RTX 5090 y B200 con kernels W4A4 nativos en Blackwell; RTX 3090, RTX 4090, A100, L40S y H100 mediante kernels Marlin W4A16; AMD Instinct con ROCm.
-- Cabe en GPU de consumo: sí, en RTX 3090, RTX 4090 y RTX 5090; en GPUs de 8 GB el margen para contexto es ajustado.
-- Opciones de despliegue: vLLM es la librería declarada del repositorio; el esquema compressed-tensors es compatible con el ecosistema vLLM. No se documenta soporte de llama.cpp ni Ollama para este formato.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el checkpoint ocupa 3,58 GiB en pesos; con caché KV para trayectorias multi-pantalla, el rango práctico es de 8-12 GB según la model card.
+- GPU recomendadas: Blackwell (RTX 50-series, B200) con kernels W4A4 FP4 nativos; Ampere/Ada/Hopper (RTX 3090, RTX 4090, A100, L40S, H100) con kernels Marlin W4A16; AMD Instinct con ROCm.
+- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 5090 según los tags del repositorio; también en GPUs de 8 GB con margen limitado para la caché KV.
+- Opciones de despliegue: vLLM es la librería declarada (`library_name: vllm`) y la única soportada explícitamente por el formato `compressed-tensors`; no se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato | Tamaño de pesos | SQNR | Hardware | Licencia |
-|---|---|---|---|---|---|---|
-| microsoft/Sico-GUI-4B | 4,54B | BF16 | 8,46 GiB | referencia | 12-16 GB VRAM | MIT |
-| IteraCompute/Sico-GUI-4B-NVFP4 | 4,54B | NVFP4 | 3,68 GiB | 20,456 dB | Blackwell | MIT |
-| IteraCompute/Sico-GUI-4B-MXFP4 | 4,54B | MXFP4 | 3,58 GiB | 18,974 dB | Blackwell, Ampere/Ada/Hopper, ROCm | MIT |
+| Modelo | Parametros | Contexto | Peso en disco | Licencia | Hardware soportado |
+|---|---|---|---|---|---|
+| microsoft/Sico-GUI-4B (BF16) | 4B | no disponible | 8,46 GiB | MIT | 12-16 GB, muy justo con caché KV multi-pantalla |
+| IteraCompute/Sico-GUI-4B-NVFP4 | 4B | no disponible | 3,68 GiB | MIT | NVIDIA Blackwell (SQNR 20,456 dB) |
+| IteraCompute/Sico-GUI-4B-MXFP4 (este) | 4B | no disponible | 3,58 GiB | MIT | Blackwell W4A4, Ampere/Ada/Hopper Marlin W4A16, AMD ROCm (SQNR 18,974 dB) |
 
-La comparativa con otros agentes GUI de tamaño similar no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks de tareas para comparar con otros agentes GUI de 4B, por lo que la comparativa se limita a las tres variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- La cuantización MXFP4 introduce un error de reconstrucción de pesos de aproximadamente el 11,25 % (RMSE); no se han publicado evaluaciones del impacto de este error en tareas GUI reales.
-- Los sesgos del modelo base no se documentan en la información disponible; al ser un agente entrenado sobre interfaces Android, puede heredar sesgos de los datos de interacción recogidos.
-- Riesgo de alucinación en la localización de elementos de interfaz y en la generación de coordenadas de acciones; conviene validar las acciones antes de ejecutarlas en dispositivos reales.
-- Idiomas limitados a inglés y chino; no se garantiza un comportamiento correcto con interfaces en castellano u otros idiomas.
-- La longitud de contexto no está especificada, lo que dificulta dimensionar la caché KV para trayectorias largas.
-- Aunque la licencia es MIT, el uso comercial debe verificar además las condiciones del modelo base y de los datos de entrenamiento originales.
-- El formato MXFP4 requiere versiones de vLLM con soporte de compressed-tensors mxfp4; en hardware anterior a Ampere no hay kernels disponibles.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del artefacto.
+- La cuantización introduce pérdida de fidelidad numérica: SQNR medio de 18,974 dB frente a 20,456 dB de la versión NVFP4, con un RMSE aproximado del 11,25 % en las matrices cuantizadas.
+- El modelo solo cubre inglés y chino; no hay soporte documentado de español ni de otros idiomas.
+- La longitud de contexto no está especificada en la información disponible, lo que impide planificar trayectorias largas con garantías.
+- El despliegue está atado a vLLM y al formato `compressed-tensors`; no hay pesos GGUF ni soporte documentado para llama.cpp u Ollama.
+- Al ser un agente GUI, los errores de interpretación de pantalla pueden traducirse en acciones incorrectas sobre el dispositivo; en producción conviene sandbox y confirmación humana en operaciones sensibles.
+- Riesgo de alucinación no evaluado en la información disponible; no hay benchmarks de tareas que lo cuantifiquen.
+- La licencia MIT permite uso comercial, pero el modelo base es de Microsoft y conviene revisar las condiciones del repositorio original.
+- El recuento de parámetros no está verificado y no debe inferirse de él el tamaño de pesos ni la VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IteraCompute/Sico-GUI-4B-MXFP4
+- Repositorio Hugging Face: https://huggingface.co/IteraCompute/Sico-GUI-4B-MXFP4
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-4B
-- Build gemela NVFP4: https://huggingface.co/IteraCompute/Sico-GUI-4B-NVFP4
-- Colección de cuantizaciones NVFP4 y MXFP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Repositorio de herramientas de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Versión hermana NVFP4: https://huggingface.co/IteraCompute/Sico-GUI-4B-NVFP4
+- Colección de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Repositorio de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
 - Página de modelos de IteraCompute: https://iteracompute.com/models/
-- Asistente de escritorio IteraBot: https://iteracompute.com/harness/
+- IteraBot Desktop: https://iteracompute.com/harness/

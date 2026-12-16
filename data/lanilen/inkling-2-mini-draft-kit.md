@@ -2,98 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini-Draft-Kit es un conjunto de ficheros auxiliares desarrollado por Lanilen para acelerar la decodificacion especulativa del modelo Inkling 2 Mini de Thinking Machines. No es un modelo de lenguaje: se trata de un kit de "drafting" compuesto por un diccionario de tokens, un mapa de familias de tokens y un modelo de salida aprendido (LightGBM) que mejora el rendimiento del drafter DSpark que acompana al modelo objetivo. Su funcion es exclusivamente de aceleracion: el modelo objetivo verifica cada token propuesto sobre todo su vocabulario, de modo que la salida es exactamente la del modelo original.
+Inkling-2-Mini-Draft-Kit es un conjunto de ficheros auxiliares publicado por el usuario Lanilen que acelera la decodificacion especulativa del modelo Inkling 2 Mini (desarrollado por Thinking Machines). No es un modelo de lenguaje en si mismo: contiene un diccionario de borradores, un mapa de familias de tokens y dos salidas aprendidas ("draft exits") para borradores voraces y muestreados. La verificacion la hace siempre el modelo objetivo sobre todo su vocabulario, por lo que la salida es identica a la del modelo original; el kit solo reduce la latencia.
 
-La relevancia del kit radica en que el drafter original pierde eficacia cuando el texto es dificil o cuando se muestrea a la temperatura para la que el modelo esta pensado (1.0), ya que verifica cuatro borradores por paso y la mayoria se rechazan. El kit detiene esos borradores antes de que se verifiquen, lo que mantiene la ganancia de velocidad incluso en esos escenarios: segun la model card, la mejora frente a no usar drafter es de 1,4 a 2,2 veces la del drafter original, y de hasta 5,7 veces en una peticion concreta sobre una R9700.
-
-El kit esta disenado para funcionar con el fork Polaris de llama.cpp y con los pesos GGUF de Inkling 2 Mini publicados por unsloth. La version 1 se publico el 27 de noviembre de 2026 bajo licencia MIT, con cero descargas y cero likes en el momento de la consulta.
+El kit se integra en el fork Polaris de llama.cpp y esta pensado para el drafter DSpark que acompana a Inkling 2 Mini. Segun las mediciones del autor, mejora el throughput de 65,4 a 96,4 tok/s en una configuracion con Radeon R9700 y de 36,5 a 55,3 tok/s con una RTX 4070 Ti de 12 GB, manteniendo la velocidad incluso a temperatura 1,0. Es relevante porque la decodificacion especulativa suele degradarse cuando el texto es dificil de predecir o el muestreo es estocastico, y este kit aborda precisamente ese caso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | kit de decodificacion especulativa (diccionario de tokens, mapa de familias y modelo de salida LightGBM); no es un modelo de lenguaje |
-| Parametros totales | no disponible (el componente aprendido es un LightGBM de 300 arboles y 33 entradas) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo objetivo Inkling 2 Mini) |
-| Tipos de cuantizacion | no aplica al kit; el modelo objetivo se mide con UD-Q4_K_XL y el drafter con Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No es un modelo de lenguaje; conjunto de ficheros de decodificacion especulativa (diccionario de 24.576 tokens, mapa de 1.024 familias y arboles de decision para salidas de borrador) |
+| Parametros totales | No disponible (300 arboles por salida aprendida; el resto son ficheros de texto) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende del modelo objetivo Inkling 2 Mini) |
+| Tipos de cuantizacion | No aplica (ficheros de texto plano) |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | ficheros de texto plano (`.txt`): diccionario de 24.576 IDs de token, mapa de 1.024 familias, modelo de salida y fichero de verificacion de 2.000 filas; incluye `SHA256SUMS` |
+| Formato de pesos | Ficheros de texto plano (`.txt`): diccionario, familias, salidas v1/v2 y ficheros de verificacion |
 
 ## Arquitectura y entrenamiento
 
-El kit consta de tres componentes. El primero es `inkling2-dict-24k.txt`, un nucleo fijo con los 24.576 tokens mas frecuentes de las respuestas de Inkling, un ID por linea. El segundo es `inkling2-families-1024.txt`, que asigna a cada token su familia (1.024 clusters de las filas de la cabeza de salida), de modo que un token de respuesta fuera del diccionario carga su familia bajo demanda. El tercero es `inkling2-exit-v1.txt`, un modelo LightGBM de 300 arboles y 33 entradas que estima la probabilidad de que un token borrador sea aceptado, sustituyendo el criterio de parada fijo.
+El kit no contiene pesos de red neuronal en el sentido habitual. Se compone de tres piezas: un diccionario fijo con los 24.576 tokens mas frecuentes de las respuestas de Inkling 2 Mini; un mapa de familias que asigna cada token a uno de 1.024 clusters de filas de la cabeza de salida, de modo que un token fuera del diccionario carga su familia; y dos salidas aprendidas basadas en arboles de decision (300 arboles cada una) que deciden cuando detener el borrador. La salida voraz (v2) usa 35 entradas y un umbral por defecto de 0,38; la salida muestreada (v2) usa 42 entradas, incluyendo `q_drawn` y `rank_drawn`, y se entreno con ponderacion por supervivencia sobre 746 peticiones, 73.000 pasos y 511.000 filas.
 
-El mecanismo de aceleracion se apoya en dos ideas. El diccionario reduce el espacio de drafting de unos 200.000 tokens a unos 35.000 (nucleo fijo, un anillo de tokens del prompt y de la respuesta, y bloques de familias cargados segun necesidad), de forma que la cabeza de salida y la cabeza de Markov del drafter calculan solo esas filas, lo que reduce a la mitad el tiempo del drafter. El modelo de salida detiene el borrador antes del primer token que se predice rechazado, a partir de los propios candidatos del drafter, el tipo de token y el historial de la peticion. El modelo objetivo sigue verificando sobre el vocabulario completo. No se detalla en la informacion disponible el proceso de entrenamiento del modelo de salida ni el dataset empleado.
+La innovacion principal es el uso de salidas de "supervivencia acumulada" (cumulative-survival exits) que predicen si el siguiente borrador sera rechazado y detienen el borrador antes de gastar verificaciones. Esto evita el problema clasico de la decodificacion especulativa: cuando el drafter predice mal, la mayoria de borradores se rechazan y el coste supera al beneficio. Version 2 muestrea sus borradores a temperatura 1,0 y los detiene con una salida entrenada sobre borradores muestreados, lo que reduce la varianza entre ejecuciones (repeticiones dentro del 0,5 % en la RTX 4070 Ti, frente a oscilaciones de 45,5-47,2 y 48,5-52,9 en la salida voraz v1).
 
 ## Capacidades
 
-- Aceleracion de la decodificacion especulativa del drafter DSpark de Inkling 2 Mini, sin alterar la salida del modelo objetivo.
-- Reduccion del coste de computo del drafter al limitar su cabeza de salida y su cabeza de Markov a unas 35.000 filas.
-- Parada adaptativa de borradores mediante un modelo de salida aprendido, con especial ganancia en texto dificil y a temperatura de muestreo 1.0.
-- Integracion con llama.cpp a traves del fork Polaris, con las opciones `--spec-draft-dict`, `--spec-draft-dict-families` y `--spec-draft-exit-model`.
-- Fichero de verificacion (`inkling2-exit-v1-check.txt`) con 2.000 filas de entradas y salidas esperadas para validar implementaciones del modelo de salida.
-- No soporta generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades multilingues por si mismo: no es un modelo de lenguaje.
+- Aceleracion de decodificacion especulativa para Inkling 2 Mini con su drafter DSpark.
+- Diccionario de borradores con los 24.576 tokens mas frecuentes y mapa de familias para tokens fuera del diccionario.
+- Salida voraz (v2) con 300 arboles y 35 entradas, umbral por defecto 0,38.
+- Salida muestreada (v2) con 300 arboles y 42 entradas, umbral por defecto 0,38, entrenada para temperatura 1,0.
+- Salidas legacy v1 (voraz con 33 entradas y umbral condicional 0,50; muestreada) para builds antiguos de Polaris.
+- Ficheros de verificacion de 2.000 filas con entradas y salida esperada para validar implementaciones.
+- No modifica la salida del modelo: el modelo objetivo verifica cada token sobre todo su vocabulario.
+- No aporta capacidades de generacion, razonamiento, codigo, vision ni tool calling por si mismo.
 
 ## Casos de uso
 
-- Despliegue de Inkling 2 Mini en produccion con llama.cpp: el kit se anade a las opciones del servidor junto al drafter DSpark y reduce la latencia de respuesta sin cambiar el contenido generado, lo que permite servir el mismo modelo con menos tiempo por peticion.
-- Inferencia en GPU de gama alta con el modelo completo en VRAM: en una configuracion 1920X + R9700 el kit eleva las peticiones cotidianas de 64,1 a 92,9 tok/s y las de revision de 64,3 a 96,6 tok/s, segun la model card.
-- Inferencia hibrida GPU/RAM en equipos de consumo: en una configuracion 14600KF + RTX 4070 Ti de 12 GB con expertos en RAM, el kit pasa de 35,1 a 59,7 tok/s en peticiones cotidianas y de 35,9 a 63,6 tok/s en revisiones.
-- Recuperacion de hardware antiguo: en una 1920X con una RX 480 de 8 GB (2016) el kit mejora de 14,6 a 22,0 tok/s en peticiones cotidianas, lo que hace viable el uso del modelo en GPUs de gama baja.
-- Escenarios de texto dificil o muestreo a temperatura 1.0: donde el drafter original pierde la mayor parte de su ganancia, el kit mantiene la aceleracion (por ejemplo, 51,4 tok/s frente a 42,3 del drafter original en la RTX 4070 Ti en la peticion de revision).
-- Validacion de implementaciones propias: el fichero `inkling2-exit-v1-check.txt` permite comprobar que una reimplementacion del modelo de salida produce las mismas decisiones que la version de referencia.
-- Investigacion sobre decodificacion especulativa: los ficheros y las mediciones publicadas sirven como base reproducible para estudiar diccionarios de drafting y criterios de parada aprendidos.
+- Servicio de inferencia local con Inkling 2 Mini: cargar el kit en el fork Polaris de llama.cpp para aumentar el throughput de 65,4 a 96,4 tok/s en una Radeon R9700, sin cambiar las respuestas.
+- Despliegue en GPU de consumo con expertos en RAM: en una RTX 4070 Ti de 12 GB con cache de 8.000 MiB y expertos fijados (`--load-mode none`), el kit sube de 36,5 a 55,3 tok/s en temperatura 0 y de 35,7 a 49,4 tok/s en temperatura 1,0.
+- Hardware antiguo o de gama baja: en una RX 480 de 8 GB (2016) el kit mejora de 14,6 a 22,0 tok/s en temperatura 0, lo que hace viable la inferencia interactiva en equipos modestos.
+- Generacion estocastica en produccion: a temperatura 1,0 con top-p 1 y top-k 0, la salida muestreada v2 mantiene el 84-86 % (R9700) y el 89 % (RTX 4070 Ti) de la velocidad a temperatura 0, frente al 71-74 % y 84-85 % del drafter original.
+- Validacion de implementaciones: usar los ficheros `-check.txt` de 2.000 filas para comprobar que una implementacion propia de las salidas reproduce la salida esperada.
+- Comparativa de estrategias de borrador: el kit permite medir el impacto de distintas salidas (voraz v1, voraz v2, muestreada v2) sobre el mismo GGUF y las mismas peticiones, con el mismo servidor y lanzador (Local Coder, razonamiento desactivado).
+- Integracion en pipelines de inferencia con llama.cpp: los ficheros se cargan mediante las flags `--spec-draft-dict`, `--spec-draft-dict-families`, `--spec-draft-exit-model` y `--spec-draft-exit-model-sampled`.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en tok/s (temperatura 0) segun la model card del autor:
+Mediciones del autor con `unsloth/Inkling-2-Mini-GGUF` `Mainline_Support/UD-Q4_K_XL` (tensores densos en Q8_0, expertos en NVFP4, todos los expertos enrutados calculados, KV cache en F16), temperatura 0, peticiones "everyday" (review / notes):
 
-| Configuracion | Peticion | Sin drafter | Drafter original | Con este kit |
+| Configuracion | Sin drafter | Drafter incluido | Con este kit |
+|---|---|---|---|
+| 1920X + R9700 | 65,4 / 65,5 tok/s | 76,1 / 80,4 tok/s | 96,4 / 96,7 tok/s |
+| 14600KF + RTX 4070 Ti 12 GB | 36,5 / 36,0 tok/s | 43,1 / 47,9 tok/s | 55,3 / 59,0 tok/s |
+| 1920X + RX 480 8 GB (v1) | 14,6 / 14,6 tok/s | 15,9 / 19,4 tok/s | 22,0 / 22,4 tok/s |
+
+A temperatura 1,0 (top-p 1, top-k 0), medianas de diez pasadas:
+
+| Configuracion | Sin drafter | Drafter incluido | Kit con borradores voraces (v1) | Kit v2, borradores muestreados |
 |---|---|---|---|---|
-| 1920X + R9700 (modelo completo en GPU) | cotidiana | 64,1 | 69,1 | 92,9 |
-| 1920X + R9700 (modelo completo en GPU) | revision | 64,3 | 82,7 | 96,6 |
-| 14600KF + RTX 4070 Ti 12 GB (expertos en RAM) | cotidiana | 35,1 | 56,9 | 59,7 |
-| 14600KF + RTX 4070 Ti 12 GB (expertos en RAM) | revision | 35,9 | 55,3 | 63,6 |
-| 1920X + RX 480 8 GB (expertos en RAM) | cotidiana | 14,6 | 15,9 | 22,0 |
-| 1920X + RX 480 8 GB (expertos en RAM) | revision | 14,6 | 19,4 | 22,4 |
+| 1920X + R9700 | 60,4 / 60,5 tok/s | 54,3 / 59,5 tok/s | 72,1 / 77,9 tok/s | 80,9 / 83,4 tok/s |
+| 14600KF + RTX 4070 Ti | 35,7 / 35,4 tok/s | 36,6 / 40,2 tok/s | 47,2 / 52,9 tok/s | 49,4 / 52,3 tok/s |
 
-A temperatura 1.0 en la RTX 4070 Ti (medianas de cinco pasadas): revision a 34,9 / 42,3 / 51,4 tok/s y notas a 34,8 / 47,8 / 52,8 tok/s (sin drafter / drafter original / con kit). La fila de la RTX 4070 Ti se midio con un escritorio minimo en la tarjeta (0,1 GB) y una cache de 8000 MiB; una sesion de escritorio completa en la misma GPU hizo que todas las configuraciones fueran aproximadamente un tercio mas lentas. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) porque el kit no es un modelo de lenguaje y no altera la salida del modelo objetivo.
+El coste por paso es de 45-47 ms en la RTX 4070 Ti (los expertos que fallan en cache se ejecutan en CPU) frente a 28 ms en la R9700.
 
 ## Requisitos de hardware
 
-- El kit no impone requisitos propios de VRAM: sus ficheros son de texto plano y el modelo de salida es un LightGBM de 300 arboles.
-- Los requisitos vienen del modelo objetivo Inkling 2 Mini y de su drafter DSpark. En las mediciones se uso el GGUF `Mainline_Support/UD-Q4_K_XL` de unsloth (tensores densos en Q8_0, expertos en NVFP4, cache KV en F16) y el drafter `dspark-Inkling-2-Mini-Q8_0`.
-- GPU probadas en la model card: Radeon R9700 (modelo completo en GPU), RTX 4070 Ti de 12 GB (expertos en RAM con cache de respaldo en caliente) y RX 480 de 8 GB (expertos en RAM).
-- Cabe en GPU de consumo con el modelo parcialmente en RAM; el rendimiento depende del ancho de banda de memoria y de la cache configurada.
-- Despliegue: fork Polaris de llama.cpp (rama `polaris`, a partir de `c52c9eaf6`, 2026-11-27), con las opciones de drafter indicadas y `-bs` (muestreo del objetivo en la GPU) como parte de la configuracion medida.
-- Latencia y throughput: ver la tabla de benchmarks; la ganancia del kit frente al drafter original es de 5-15% en texto facil y de 1,4 a 2,2 veces la del drafter original en texto dificil o a temperatura 1.0.
+- VRAM: el kit son ficheros de texto de tamano reducido; la VRAM la determina Inkling 2 Mini y su cache KV en F16.
+- GPU recomendadas: Radeon R9700 (modelo completo en GPU), RTX 4070 Ti de 12 GB (expertos en RAM con cache de 8.000 MiB y expertos fijados), RX 480 de 8 GB (2016) como caso extremo.
+- Cabe en GPU de consumo: si, con expertos en RAM en el caso de 12 GB y 8 GB.
+- Despliegue: fork Polaris de llama.cpp (rama `polaris`), con `llama-server` o el lanzador Local Coder.
+- Versiones minimas del fork: diccionario y salida voraz v1 desde `c52c9eaf6` (2026-11-27); salida muestreada v1 desde `c96e591b1` (2026-11-29); salidas v2 desde `759c7f146` (2026-12-04).
+- Latencia y throughput: ver tabla de benchmarks; 96,4 tok/s en R9700 a temperatura 0 y 80,9 tok/s a temperatura 1,0.
 
 ## Comparativa con modelos similares
 
-| Componente | Tipo | Funcion | Licencia | Disponibilidad |
+| Alternativa | Tipo | Rendimiento relativo | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Inkling-2-Mini-Draft-Kit (este) | kit de drafting (diccionario + salida aprendida) | acelerar el drafter DSpark de Inkling 2 Mini | MIT | Hugging Face, 0 descargas |
-| Drafter DSpark de Inkling 2 Mini (incluido con el modelo) | drafter especulativo | proponer tokens candidatos para verificacion | no disponible | incluido con el modelo objetivo |
-| `dspark-Inkling-2-Mini-Q8_0` de unsloth | drafter cuantizado en GGUF | drafter DSpark en Q8_0 para llama.cpp | no disponible | unsloth/Inkling-2-Mini-GGUF |
+| Drafter DSpark incluido (`dspark-Inkling-2-Mini-Q8_0` de unsloth) | Drafter de Inkling 2 Mini | 76,1 tok/s en R9700 a temp 0; 54,3 tok/s a temp 1,0 | No disponible | Hugging Face (unsloth/Inkling-2-Mini-GGUF) |
+| Sin drafter | Inferencia directa de Inkling 2 Mini | 65,4 tok/s en R9700 a temp 0; 60,4 tok/s a temp 1,0 | MIT (modelo) | Hugging Face (thinkingmachines/Inkling-2-Mini) |
+| Este kit (v2) | Diccionario + salidas aprendidas sobre el drafter DSpark | 96,4 tok/s en R9700 a temp 0; 80,9 tok/s a temp 1,0 | MIT | Hugging Face (Lanilen/Inkling-2-Mini-Draft-Kit) |
 
-No se dispone de informacion sobre otros kits de drafting comparables ni sobre modelos alternativos con los que comparar parametros, contexto o rendimiento.
+No se dispone de comparativas con kits de decodificacion especulativa de otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto por si mismo y no funciona sin Inkling 2 Mini y su drafter DSpark.
-- Requiere el fork Polaris de llama.cpp; no se indica compatibilidad con la version principal de llama.cpp ni con otros motores (vLLM, TGI, Ollama).
-- Las mediciones publicadas son del autor y corresponden a configuraciones concretas de hardware, cache y escritorio; el propio autor advierte de que una sesion de escritorio completa en la GPU reduce el rendimiento en aproximadamente un tercio.
-- La ganancia depende del tipo de texto: en texto facil la mejora sobre el drafter original es del 5-15%, y la ventaja grande aparece en texto dificil o a temperatura 1.0.
-- El modelo de salida aprendido puede introducir decisiones de parada suboptimas en distribuciones de texto distintas de las de evaluacion; el fichero de verificacion permite comprobar la implementacion, pero no se documentan sesgos especificos.
-- No se documentan idiomas soportados ni restricciones de uso comercial mas alla de la licencia MIT.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
+- No es un modelo de lenguaje: no genera texto por si solo y requiere Inkling 2 Mini y su drafter DSpark.
+- Depende de un fork concreto de llama.cpp (Polaris); las salidas v2 requieren el commit `759c7f146` o posterior.
+- Las mediciones son del autor y se han realizado con un unico GGUF y un conjunto de peticiones concreto; el rendimiento puede variar con otros textos o configuraciones.
+- En la RTX 4070 Ti, la salida voraz v1 muestra varianza entre ejecuciones (45,5-47,2 y 48,5-52,9 tok/s); la v2 reduce la varianza a menos del 0,5 %.
+- El coste por paso en la RTX 4070 Ti (45-47 ms) limita el beneficio de un token adicional por paso.
+- Las filas de la RTX 4070 Ti se midieron con un escritorio minimo en la GPU (0,1 GB), cache de 8.000 MiB y expertos fijados; otras configuraciones pueden dar resultados distintos.
+- No se han publicado datos sobre sesgos, alucinacion ni cobertura idiomatica del kit (dependen del modelo objetivo).
+- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lanilen/Inkling-2-Mini-Draft-Kit
 - Modelo objetivo: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- GGUF del modelo y drafter: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Fork Polaris de llama.cpp: https://github.com/Lanilen/llama.cpp
+- GGUF de unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Fork Polaris de llama.cpp: https://github.com/Lanilen/llama.cpp (rama `polaris`)
 - Guia de Inkling 2 Mini en el fork: https://github.com/Lanilen/llama.cpp/blob/polaris/docs/inkling2-mini.md#the-draft-kit-a-dictionary-and-a-learned-exit
+- Referencias arXiv citadas en las etiquetas: arxiv:2502.14856, arxiv:2605.26444, arxiv:2510.13847, arxiv:2602.13836

@@ -2,108 +2,119 @@
 
 ## Resumen
 
-Tarnkappe es un detector de datos personales (PII) para inglés y alemán, desarrollado por BetterPrivacy (autor de Hugging Face: ndrcsr). No es un modelo generativo, sino un etiquetador de tokens (token-classification) especializado en localizar información personal en texto: nombres, organizaciones, lugares, direcciones, correos electrónicos, teléfonos, IBAN, números de tarjeta e IPs. Su propuesta de valor es la eficiencia: un BiGRU de solo 2,5 millones de parámetros que corre en CPU a unos 1,5 ms por texto corto, sin necesidad de GPU ni de PyTorch en tiempo de ejecución.
+Tarnkappe es un detector de datos personales (PII) desarrollado por BetterPrivacy (publicado bajo el usuario ndrcsr) orientado a tareas de cumplimiento del RGPD/DSGVO en textos en aleman, ingles, frances y espanol. A diferencia de la mayoria de modelos abiertos de PII, que se centran casi exclusivamente en ingles, Tarnkappe cubre formas societarias y formatos de identificacion de Alemania, Austria, Suiza, Francia, Belgica y Espana (GmbH, e.V., SARL, Sarl, SRL, ASBL, S.L., DNI/NIE, NIR frances, numero de registro nacional belga, AHV suizo).
 
-El sistema es híbrido. La red neuronal se encarga de las entidades no estructuradas (personas, organizaciones y lugares), mientras que expresiones regulares, validaciones de checksum y la librería libphonenumber de Google cubren los datos estructurados. Está pensado específicamente para páginas web escaneadas, con un segundo filtro para detecciones de empresas y la posibilidad de compartir nombres entre todas las páginas de un mismo escaneo.
+Tecnicamente es un etiquetador BiGRU de 2,8 millones de parametros que se distribuye como ONNX int8 de 6 MB, acompanado de 52 MB de vectores de palabra para cuatro idiomas, con un consumo aproximado de 200 MB de memoria. No requiere GPU ni PyTorch en tiempo de ejecucion y procesa un texto en torno a 1,2 ms en CPU. El sistema es hibrido: la red neuronal se encarga de nombres, organizaciones y lugares, mientras que expresiones regulares, sumas de verificacion y la libreria libphonenumber de Google cubren los datos estructurados (telefonos, IBAN, tarjetas, IP, identificadores nacionales).
 
-Es relevante ahora porque ofrece una alternativa ligera y desplegable en cualquier infraestructura para tareas de anonimización y cumplimiento del RGPD/DSGVO, con licencias abiertas (código Apache 2.0, pesos CC BY-SA 4.0) y entrenamiento exclusivamente sobre datos con licencia abierta. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un proyecto reciente y de nicho.
+Su relevancia actual radica en que ofrece una alternativa ligera y ejecutable en local para anonimizacion y redaccion de documentos, con codigo Apache 2.0 y pesos CC BY-SA 4.0, entrenado unicamente con datos de licencia abierta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiGRU (etiquetador de tokens) sobre vectores de palabras congelados, más módulos de patrones y checksums |
-| Parametros totales | 2,5 millones |
+| Arquitectura | BiGRU (etiquetador de secuencias) combinado con patrones, sumas de verificacion y libphonenumber |
+| Parametros totales | 2,8 millones |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (por defecto, 5 MB) y float32 (10 MB) |
-| Idiomas soportados | inglés y alemán |
-| Licencia | pesos CC BY-SA 4.0; código Apache 2.0 |
-| Formato de pesos | ONNX (tagger.int8.onnx, tagger.onnx, orgcheck.onnx) y NPZ (vectors.npz) |
+| Tipos de cuantizacion | int8 (ONNX) |
+| Idiomas soportados | aleman, ingles, frances, espanol |
+| Licencia | CC BY-SA 4.0 (pesos); Apache 2.0 (codigo) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un etiquetador de tokens basado en una BiGRU de 2,5 millones de parámetros que opera sobre vectores de palabras congelados (procedentes de `en_core_web_md` y `de_core_news_md` de spaCy). No emplea un transformer; la arquitectura es deliberadamente compacta para maximizar la velocidad en CPU. El sistema completo combina la red neuronal con patrones, validaciones de checksum y libphonenumber para los datos estructurados, y añade un segundo modelo (`orgcheck.onnx`) con un léxico de organizaciones para filtrar detecciones de empresas y un fichero de instituciones conocidas sin forma jurídica.
+El modelo es un etiquetador BiGRU de 2,8 millones de parametros que opera sobre representaciones de palabra preentrenadas (52 MB de vectores para los cuatro idiomas). La inferencia se realiza en ONNX int8, sin dependencias de PyTorch ni de GPU. El pipeline declarado es `token-classification` y el sistema completo combina el componente neuronal con reglas deterministas: patrones para datos estructurados, sumas de verificacion para identificadores nacionales (DNI/NIE espanol, NIR frances, registro nacional belga, AHV suizo) y libphonenumber para telefonos.
 
-El entrenamiento se realizó exclusivamente sobre datos con licencia abierta: UNER English EWT (CC BY-SA 4.0), GermEval 2014, WNUT 2017 y Broad Twitter Corpus (CC BY 4.0), párrafos de Wikipedia en inglés y alemán etiquetados por GLiNER2-PII (texto CC BY-SA 4.0), nombres de empresas de fuentes CC0, plantillas de Presidio Research (MIT) y frases generadas. No se recopilaron datos personales reales para el entrenamiento; las páginas reales etiquetadas a mano se usan solo para pruebas. No se menciona el uso de RLHF ni DPO, algo esperable en un modelo de este tipo.
+Los datos de entrenamiento declarados son `wikimedia/wikipedia` y `universalner/universal_ner`, ambos de licencia abierta. La model card indica que el modelo se entreno solo con datos de licencia abierta y que las metricas de evaluacion son precision y recall. No se especifica el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO. Como innovacion practica destacan dos mecanismos: una segunda comprobacion que filtra detecciones de organizaciones, y el perfil `pages` junto con `detect_scan`, que comparten nombres de empresa entre todas las paginas de un mismo escaneo de una persona.
 
 ## Capacidades
 
-- Detección de personas, separando nombre y apellido.
-- Detección de organizaciones y lugares.
-- Detección de calles y códigos postales.
-- Detección de correos electrónicos, teléfonos, IBAN, números de tarjeta e IPs.
-- Anonimización y redacción: el método `redact` sustituye cada entidad por su etiqueta, por ejemplo `[FIRST_NAME]`, `[EMAIL]`.
-- Perfil `pages` para páginas web, con un segundo filtro sobre detecciones de empresas.
-- Función `detect_scan` para compartir nombres de empresas entre todas las páginas de un escaneo de una misma persona.
-- Inferencia en CPU sin GPU ni PyTorch en tiempo de ejecución.
-- Multilingüe limitado a inglés y alemán.
+- Deteccion de personas, divididas en nombre (`FIRST_NAME`) y apellido (`LAST_NAME`).
+- Deteccion de organizaciones, lugares, calles y codigos postales.
+- Deteccion de correo electronico, telefono, IBAN, numero de tarjeta, direccion IP e identificadores nacionales con verificacion de checksum.
+- Redaccion y anonimizacion mediante sustitucion por etiquetas (`[FIRST_NAME]`, `[ORGANIZATION]`, `[PHONE]`, etc.).
+- Perfil `pages` optimizado para paginas web escaneadas y `detect_scan` para agregar resultados de multiples paginas de una misma persona.
+- Cobertura multilingue en aleman, ingles, frances y espanol, con reglas especificas para Alemania, Austria, Suiza, Francia, Belgica y Espana.
+- Ejecucion en CPU sin GPU y sin PyTorch en tiempo de ejecucion.
+- No dispone de generacion de texto, tool calling, capacidades de agente ni vision.
 
 ## Casos de uso
 
-- Cumplimiento del RGPD/DSGVO: el modelo puede escanear textos y páginas web para localizar datos personales antes de publicarlos o almacenarlos, reduciendo el riesgo de exposición y facilitando auditorías de privacidad.
-- Anonimización de documentos antes de compartirlos: con `redact` se sustituyen nombres, correos, teléfonos e IBAN por etiquetas, lo que permite publicar o enviar textos sin datos identificativos.
-- Escaneo de exposición web de una persona: con `detect_scan` se procesan muchas páginas de un mismo individuo compartiendo los nombres de empresa entre ellas, útil para servicios de privacidad como el de BetterPrivacy.
-- Preprocesado de corpus para investigación: al correr en CPU a unos 600 textos por segundo, permite filtrar grandes volúmenes de texto antes de entrenar modelos o publicar datasets.
-- Enmascarado en pipelines de atención al cliente: detecta teléfonos, correos e IBAN en conversaciones o tickets antes de almacenarlos en sistemas de registro.
-- Procesamiento en entornos sin GPU: al pesar 5 MB en int8 y requerir unos 270 MB de memoria, se puede desplegar en servidores modestos, contenedores o dispositivos de borde.
-- Detección de datos estructurados en formularios o logs: los patrones y checksums permiten validar IBAN, tarjetas y teléfonos europeos (99,2 % de detección en el test sintético de 40 países).
+- Redaccion de avisos legales y paginas de equipo: el modelo detecta nombres, organizaciones, direcciones y correos en textos legales en frances, aleman o espanol, sustituyendolos por etiquetas antes de publicar o compartir el documento.
+- Cumplimiento del RGPD en documentacion interna: permite anonimizar expedientes, contratos o formularios antes de enviarlos a terceros o almacenarlos en entornos no certificados, con procesamiento local en CPU.
+- Escaneo de exposicion de datos en la web: el perfil `pages` y `detect_scan` estan disenados para recorrer paginas sobre una persona concreta y localizar donde aparecen sus datos, compartiendo nombres de empresa entre paginas.
+- Preprocesado para entrenamiento de modelos: eliminacion de PII de corpus antes de usar textos en pipelines de machine learning, reduciendo el riesgo de memorizacion de datos personales.
+- Enmascarado en registros y logs: integracion en pipelines de ingestion para redactar telefonos, correos e IBAN en tiempo real gracias a la latencia de aproximadamente 1,2 ms por texto.
+- Filtrado en atencion al cliente: anonimizacion de transcripciones de conversaciones antes de almacenarlas o analizarlas, cubriendo formatos telefonico y de identificacion de varios paises europeos.
+- Validacion de documentos financieros: deteccion de IBAN y numeros de tarjeta con checksum para marcar datos sensibles en procesos de revision documental.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del autor:
+Evaluacion v0.8.2 sobre 60 paginas reales francesas, suizas, belgas y espanolas (888 elementos, nunca usadas en entrenamiento):
 
-| Prueba | Resultado |
+| Categoria | Encontrados | Umbral de release |
+|---|---|---|
+| Todos los elementos | 97,2% (v0.7: 89,6%) | - |
+| Personas | 100% | 95% |
+| Organizaciones | 93,1% | 80% |
+| Lugares / calles / codigos postales | 98,3% / 98,4% / 94,9% | 85% / 90% / 90% |
+| Telefonos / correo | 98,4% / 100% | 95% / 99% |
+| Detecciones que son PII real | 86,0% (v0.7: 68,7%) | 85% |
+
+Evaluacion v0.7 sobre paginas web en ingles y aleman etiquetadas manualmente (perfil `pages`, 45 fragmentos de escaneos de cinco personas, 141 organizaciones y 60 personas):
+
+| Categoria | Encontrados | Detecciones correctas | Umbral de release |
+|---|---|---|---|
+| Personas | 100% | 92,1% | 95% encontrados, 85% correctos |
+| Organizaciones | 87,9% | 89,9% | 80% encontrados, 85% correctos |
+
+Benchmarks publicos, v0.8.2 (porcentaje de elementos encontrados, cualquier solapamiento cuenta):
+
+| Test | Encontrados |
 |---|---|
-| Personas en páginas web reales etiquetadas a mano (perfil `pages`) | 100 % encontradas, 92,1 % de detecciones correctas |
-| Organizaciones en páginas web reales etiquetadas a mano (perfil `pages`) | 87,9 % encontradas, 89,9 % de detecciones correctas |
-| Organizaciones en noticias políticas y blogs (test más pequeño) | 71 % encontradas |
-| Personas en texto web inglés (UNER EWT test) | 96,2 % encontradas |
-| Personas en Wikipedia/noticias alemanas (GermEval 2014 test) | 96,5 % encontradas |
-| Personas en tuits (Broad Twitter Corpus test) | 82,2 % encontradas |
-| Personas en texto de redes sociales (WNUT 2017 test) | 83,9 % encontradas |
-| Todo el PII en frases de Microsoft Presidio (plantillas no vistas en entrenamiento) | 97,5 % encontrado, 96,3 % de detecciones reales |
-| Teléfonos europeos de 40 países (test sintético held-out) | 99,2 % encontrados |
-| Empresas en extractos de Wikipedia inglesa no vistas en entrenamiento | 82,6 % encontradas |
+| Personas en texto web en ingles (UNER EWT test) | 96,2% |
+| Personas en Wikipedia/noticias en aleman (GermEval 2014 test) | 96,0% |
+| Personas en tweets (Broad Twitter Corpus test) | 86,3% |
+| Personas en texto de redes sociales (WNUT 2017 test) | 88,6% |
+| Toda la PII en frases de Microsoft Presidio (plantillas no vistas en entrenamiento) | 96,8% (95,1% de detecciones reales; v0.7: 97,4%) |
+| Organizaciones en las mismas frases de Presidio | 98,5% (v0.7: 97,0%) |
+| Personas en WikiNER frances / espanol test (F1 estricto) | 0,86 / 0,86 |
 
-Velocidad: 1,5 ms de mediana por texto corto, unos 600 textos por segundo en un núcleo de CPU y unos 270 MB de memoria.
+La model card senala que v0.8.0 y v0.8.1 fueron peores que v0.7 en organizaciones en ingles (Presidio 92,6%) y en noticias en aleman; v0.8.2 se reentreno y supera a v0.7 en ambos: F1 estricto 0,668 en texto web en ingles (v0.7: 0,646), 0,715 en GermEval (0,687) y 0,733 en German PUD (0,694).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está diseñado para CPU.
-- Memoria RAM: unos 270 MB en ejecución.
-- GPU recomendadas: ninguna necesaria; puede correr en cualquier CPU.
-- Cabe en cualquier hardware consumer, incluidos portátiles y dispositivos de borde.
-- Despliegue: paquete Python `tarnkappe` (instalable desde GitHub), ONNX Runtime; los pesos se cargan desde el Hub con `snapshot_download` o vienen incluidos en el paquete. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: 1,5 ms de mediana por texto corto y unos 600 textos por segundo en un núcleo de CPU.
+- Memoria aproximada de 200 MB en total, incluyendo el modelo ONNX int8 de 6 MB y los 52 MB de vectores de palabra.
+- Ejecucion en CPU sin GPU; no requiere PyTorch en tiempo de ejecucion.
+- Cabe en cualquier equipo de consumo, incluidos portatiles sin GPU dedicada.
+- Despliegue mediante el paquete `tarnkappe` instalado desde GitHub y descarga de pesos con `huggingface_hub`; el formato ONNX permite integracion con runtimes ONNX.
+- Latencia declarada de aproximadamente 1,2 ms por texto en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Tarnkappe | BiGRU + patrones, ONNX | 2,5 M | en, de | CC BY-SA 4.0 (pesos), Apache 2.0 (código) | PII en CPU, páginas web |
-| Microsoft Presidio | Framework de analizadores y reconocedores | no disponible | varios | MIT | PII con motores NLP intercambiables |
-| GLiNER2-PII | Modelo de NER zero-shot | no disponible | multilingüe | no disponible | PII con transformers |
-| spaCy NER (`en_core_web_md` / `de_core_news_md`) | CNN/transformer NER | no disponible | en, de | MIT | NER general, no específico de PII |
+| Tarnkappe | 2,8 M | no disponible | en, de, fr, es | CC BY-SA 4.0 (pesos), Apache 2.0 (codigo) | ONNX int8 |
+| Microsoft Presidio (analizador por defecto) | no disponible | no disponible | principalmente en | MIT (codigo) | libreria Python con modelos externos |
+| Modelos NER tipo spaCy / transformers (p. ej. XLM-R) | cientos de millones | no disponible | multilingue | variable segun modelo | safetensors / ONNX |
 
-No se dispone de datos de rendimiento comparables de los otros modelos en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa directa.
+La model card utiliza frases de Microsoft Presidio como benchmark externo, lo que indica que Presidio es la referencia mas directa en el ambito de deteccion de PII. No se dispone de datos comparativos de parametros, contexto ni rendimiento de esos sistemas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y alemán.
-- Las marcas pequeñas sin contexto a veces se pierden o se confunden con personas.
-- Rendimiento más débil en texto informal: alrededor del 82-84 % de personas encontradas en tuits y redes sociales.
-- No es una garantía de anonimización ni de cumplimiento legal; el autor indica que se use para reducir datos personales, no como solución definitiva.
-- Puede pasar por alto entidades; conviene combinarlo con revisión humana en contextos sensibles.
-- La licencia de los pesos es CC BY-SA 4.0: si se publica una versión modificada, hay que mantener la licencia y los créditos en el fichero `NOTICE`.
-- El código es Apache 2.0, pero los pesos no; revisar la compatibilidad con el uso comercial previsto.
-- No se han publicado datos sobre sesgos específicos más allá de las limitaciones de idioma y dominio indicadas.
-- Repositorio con 0 descargas y 0 likes: proyecto reciente, sin validación independiente conocida.
+- Las etiquetas de la evaluacion v0.8.2 se generaron con asistencia de IA y comprobacion regla por regla, y algunas reglas de frances y espanol se escribieron despues de leer las mismas paginas evaluadas; el autor lo califica como una primera prueba real.
+- La evaluacion v0.7 en ingles y aleman no se ha vuelto a ejecutar con v0.8.
+- El rendimiento baja en texto informal: 86,3% en tweets y 88,6% en redes sociales, frente a mas del 96% en texto web y Wikipedia.
+- Precisión del 86,0% en la evaluacion multilingue: aproximadamente una de cada siete detecciones no es PII real, lo que puede generar falsos positivos en redaccion automatica.
+- El modelo esta disenado para deteccion y enmascarado, no para generacion ni razonamiento; no sirve para tareas fuera de la clasificacion de entidades.
+- La licencia CC BY-SA 4.0 de los pesos impone atribucion y compartir igual en obras derivadas, lo que condiciona el uso comercial de modelos ajustados a partir de estos pesos.
+- No se especifican datos sobre sesgos, longitud maxima de contexto ni comportamiento fuera de los cuatro idiomas declarados.
+- La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ndrcsr/tarnkappe
-- Código, scripts de entrenamiento y resultados: https://github.com/ncserny/betterprivacy-tarnkappe
-- Resultados detallados: https://github.com/ncserny/betterprivacy-tarnkappe/blob/main/RESULTS.md
+- Hugging Face: https://huggingface.co/ndrcsr/tarnkappe
+- Repositorio GitHub: https://github.com/ncserny/betterprivacy-tarnkappe
+- Licencia de codigo (Apache 2.0): https://github.com/ncserny/betterprivacy-tarnkappe/blob/main/LICENSE
+- Licencia de pesos (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
 - BetterPrivacy: https://betterprivacy.me
-- GLiNER2-PII (usado para etiquetar datos de entrenamiento): https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi

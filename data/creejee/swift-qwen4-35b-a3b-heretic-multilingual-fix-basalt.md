@@ -2,94 +2,100 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Basalt es un paquete de pesos en formato `.basalt` v2 (motor propietario Basalt, orientado a GPUs NVIDIA Blackwell con arquitectura `sm_120`) derivado de la familia Qwen4-35B-A3B. Lo publica el usuario CreeJee como una mezcla de cinco modelos base y LoRAs: el modelo Swift de ukisai, la variante Heretic sin censura de OS-Software, la variante Basalt de ukisai, el LoRA langleak-fix de Baguvics y el LoRA Multilingual-Fix v3.2 de LPFchan. El resultado es un modelo multimodal (image-text-to-text) con arquitectura MoE, 35B de parametros totales y 3B activos por token, segun la nomenclatura del nombre.
+Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Basalt es un merge de modelos derivado de la familia Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, publicado por el usuario CreeJee. El modelo combina la base ukisai/Swift-Qwen4-35B-A3B con la variante OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic (abliterated, con rechazos eliminados), la correccion de fuga multilingue de Baguvics y la correccion multilingue v3.2 de LPFchan, todo fusionado en una sola pasada en FP32 desde BF16.
 
-El objetivo del paquete es triple: eliminar los rechazos de seguridad integrados (mediante la tecnica de ortogonalizacion de rechazos Heretic v3, que modifica 44 tensores de proyeccion en las capas 18 a 39 sin tocar los expertos enrutados), corregir la fuga de contexto largo (langleak-fix) y mejorar el soporte multilingue (Multilingual-Fix v3.2, con mencion explicita al coreano). Se distribuye en dos packs cuantizados: NVFP4 calibrado con GPTQ (32,05 GiB) y GSQ-RCO IQ3_XXS (29,09 GiB), ambos con vision en BF16, decodificacion especulativa DFlash2 y cabezas MTP de 1207 tensores.
-
-Es relevante ahora porque combina en un solo artefacto tres lineas de trabajo habitualmente separadas (abliteracion, correccion multilingue y cuantizacion de precision mixta para Blackwell), y porque el ecosistema Basalt esta emergiendo como alternativa a llama.cpp y vLLM para el despliegue nativo de FP4 en las GPUs RTX 50 y Blackwell de centro de datos.
+Se distribuye exclusivamente en formato Basalt, un formato de pesos empaquetado y cuantizado orientado a GPU NVIDIA Blackwell (sm_120), en cinco niveles de cuantizacion que van desde IQ3_XXS (29,09 GiB) hasta MXFP8 (57,65 GiB). El pipeline declarado es image-text-to-text, por lo que incluye vision (mmproj) ademas de generacion de texto, y soporta decodificacion especulativa con DFlash2 y MTP (1207). Su relevancia actual radica en que ofrece una variante sin rechazos de un modelo MoE de 35B con vision y contexto largo, optimizada para hardware Blackwell de consumo y profesional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B), con vision encoder BF16 (`mmproj`) y cabezas MTP |
-| Parametros totales | 35B (segun nomenclatura del modelo) |
-| Parametros activos | 3B (segun nomenclatura del modelo) |
-| Longitud de contexto | Hasta 65 536 tokens en el ejemplo de despliegue (`--max-context 65536`); maximo nativo no disponible |
-| Tipos de cuantizacion | NVFP4 (GPTQ calibrado), GSQ-RCO `Q2_0`/IQ3_XXS, `Q8_0` (tronco), `dense_i8`, `head_i8`, `IQ4_NL` (PLE), BF16 (vision) |
-| Idiomas soportados | Multilingue con correccion explicita para coreano; lista completa no disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos) con vision (mmproj), MTP y DFlash2 |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | Hasta 65.536 tokens (segun ejemplo de despliegue; no se especifica el maximo nativo) |
+| Tipos de cuantizacion | GSQ-RCO IQ3_XXS (3,25 bpw), GSQ-RCO IQ3_S (3,50 bpw), NVFP4, NVFP4-Q8PLE, MXFP8; PLE en IQ4_NL o Q8_0 |
+| Idiomas soportados | No disponible (incluye correccion multilingue y tag korean) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` v2 (packs propietarios del motor Basalt) |
+| Formato de pesos | Basalt (formato propietario empaquetado); no se distribuyen safetensors ni GGUF en este repo |
+| Tamano del repositorio | 204,4 GB |
+| Hardware objetivo | NVIDIA Blackwell sm_120 (RTX 50xx, RTX PRO 6000, etc.) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 35B de parametros totales y 3B activos, perteneciente a la familia Qwen4. Sobre esa base se aplican tres intervenciones encadenadas en un solo paso en FP32: la ortogonalizacion de rechazos Heretic v3 (que modifica 44 tensores de proyeccion densa en las capas 18 a 39, sin alterar los 40 expertos enrutados), el LoRA langleak-fix de Baguvics para corregir la fuga de contexto largo y el LoRA Multilingual-Fix v3.2 de LPFchan. El paquete incluye ademas un encoder de vision en BF16 y cabezas de prediccion multi-token (MTP) de 1207 tensores, lo que habilita decodificacion especulativa.
+El modelo es un transformer MoE con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que permite un coste de inferencia cercano a un modelo denso de 3B pese a la capacidad de un 35B. Incluye un modulo de vision (mmproj) para entrada image-text-to-text, un cabezal de prediccion multi-token (MTP 1207) y un drafter DFlash2 para decodificacion especulativa. La arquitectura de capas y el numero exacto de expertos enrutados no se detallan en la informacion disponible, aunque se menciona que la fusion Heretic afecta a 44 tensores de proyeccion en las capas 18 a 39 sin tocar ninguno de los 40 expertos enrutados.
 
-La innovacion tecnica principal es la cuantizacion de precision mixta: el pack NVFP4 usa GPTQ calibrado para los expertos y `dense_i8` para las proyecciones densas, mientras que el pack GSQ-RCO emplea cuantizacion `Q2_0` de ISTA-DASLab con tronco `Q8_0` y verificacion SHA-256 por seccion. Ambos packs superan comprobaciones de coseno T1 (0,996829 a 0,999457) y verificacion completa post-escritura. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset.
+El entrenamiento original corresponde a la familia Qwen4-35B-A3B, de la que no se proporcionan datos de tokens ni composicion del dataset. Sobre esa base se aplican tres modificaciones: la ortogonalizacion de rechazos Heretic v3 (OS-Software), que reduce o elimina los rechazos de seguridad integrados; la correccion langleak-fix de Baguvics (scale=1.0); y la correccion multilingue v3.2 de LPFchan (rank=37, scale=0.80 sobre lm_head). Todas las fusiones se realizan en una sola pasada en FP32 desde BF16 puro. No se indica si hubo RLHF o DPO adicional en estos derivados.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con contexto de hasta 65 536 tokens en el ejemplo de despliegue.
-- Procesamiento de imagen y texto (`image-text-to-text`), con encoder de vision en BF16.
-- Capacidades multilingues, con correccion especifica para coreano.
-- Modo sin censura: los rechazos de seguridad integrados estan sustancialmente reducidos o eliminados.
-- Decodificacion especulativa mediante cabezas MTP (1207 tensores) y drafter DFlash2.
-- Compatibilidad con el motor Basalt en GPUs Blackwell `sm_120`.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Generacion de texto y razonamiento multi-turno con contexto largo (hasta 65.536 tokens en el ejemplo de despliegue).
+- Capacidad de vision: entrada image-text-to-text mediante el modulo mmproj incluido en cada pack.
+- Decodificacion especulativa integrada con DFlash2 y MTP (1207), orientada a reducir latencia.
+- Correccion multilingue aplicada sobre el modelo base, con soporte declarado para coreano (tag korean) y mejoras generales de fuga multilingue.
+- Comportamiento sin rechazos (uncensored/abliterated): los rechazos de seguridad integrados estan sustancialmente reducidos o eliminados.
+- Compatibilidad con cuantizacion de precision reducida en Blackwell: NVFP4, MXFP8 y GSQ-RCO.
+- No se menciona soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Escritura creativa sin restricciones: el modelo elimina los rechazos integrados, lo que permite generar narrativa adulta o temas sensibles sin bloqueos, siempre que se respeten las leyes aplicables.
-- Investigacion en alineacion y seguridad: util para estudiar como responde un modelo abliterado frente a uno con salvaguardas, comparando el pack Heretic con el Clean del mismo autor.
-- Evaluacion de tecnicas de abliteracion: los 44 tensores modificados en capas 18 a 39 permiten analizar el efecto de la ortogonalizacion de rechazos sobre el comportamiento del modelo.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede extraer informacion de capturas, formularios o diagramas junto con el texto asociado.
-- Despliegue local en GPU Blackwell: los packs NVFP4 (24-32 GB VRAM) e IQ3_XXS (12-16 GB VRAM) permiten ejecutar un MoE de 35B en hardware de consumo de gama alta.
-- Traduccion y atencion al cliente multilingue: la correccion Multilingual-Fix v3.2 y el soporte de coreano lo hacen adecuado para mercados asiaticos, aunque la calidad por idioma no esta documentada.
-- Prototipado de agentes con vision: la combinacion de `mmproj`, MTP y decodificacion especulativa permite iterar rapidamente en pipelines multimodales locales.
+- Escritura creativa sin restricciones: el modelo permite generar narrativa, dialogos y contenido editorial sin los rechazos integrados del modelo base, adecuado para proyectos donde el filtrado automatico interfiere con el estilo o el genero.
+- Evaluacion de alineacion y seguridad: investigadores pueden usar esta variante abliterated como sujeto de estudio para medir hasta que punto la ortogonalizacion de rechazos degrada o preserva capacidades, comparandola con el modelo base con rechazos.
+- Procesamiento de documentos con imagenes: gracias al modulo de vision y al pipeline image-text-to-text, puede extraer texto y describir contenido de capturas, formularios o diagramas en flujos locales.
+- Asistencia multilingue en coreano y otros idiomas: las correcciones langleak-fix y Multilingual-Fix v3.2 buscan reducir fugas de idioma, util en traduccion y atencion al cliente en idiomas distintos del ingles.
+- Experimentacion local en GPU Blackwell de consumo: los packs IQ3_XXS e IQ3_S caben en 12-16 GB de VRAM (RTX 5070, 5070 Ti, 5080), lo que permite probar un MoE de 35B en hardware de gama media.
+- Despliegue en estaciones de trabajo con 24-32 GB de VRAM: el pack NVFP4 con PLE en IQ4_NL y offload a RAM del PLE permite servir el modelo en RTX 5090 o GPUs profesionales con 32 GB.
+- Servicio de inferencia de baja latencia: la decodificacion especulativa con DFlash2 y MTP reduce el coste por token, adecuada para aplicaciones interactivas donde la latencia importa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta verificaciones internas de integridad: coseno T1 entre 0,996829 y 0,999457, y verificacion SHA-256 por seccion con 20/20 y 18/18 secciones correctas en los packs NVFP4 e IQ3_XXS respectivamente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una imagen de graficas (`assets/plots/Qwen4-35B-A3B-benchmarks_bars.png`) pero no se proporcionan cifras numericas en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 24-32 GB para el pack NVFP4; 12-16 GB para el pack GSQ-RCO IQ3_XXS (segun la propia model card).
-- GPU recomendadas: NVIDIA Blackwell con `sm_120` (RTX 50 series y Blackwell de centro de datos). El motor Basalt no soporta arquitecturas anteriores segun la documentacion del repo.
-- Cabe en GPU de consumo: si, en RTX 5090 para NVFP4 y en GPUs de 16 GB para IQ3_XXS, siempre que sean Blackwell.
-- Opciones de despliegue: motor Basalt (`bin/basalt serve`). Para otras plataformas existen variantes GGUF (llama.cpp, Ollama, LM Studio), MLX (Apple Silicon) y Strata del mismo autor.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con DFlash2 y MTP deberia reducir la latencia, pero no se aportan cifras.
+- VRAM estimada segun pack (datos de la model card):
+  - GSQ-RCO IQ3_XXS: 12-16 GB de VRAM (PLE en IQ4_NL, 10,73 GiB).
+  - GSQ-RCO IQ3_S: 16-24 GB de VRAM (PLE en IQ4_NL, 10,73 GiB).
+  - NVFP4: 24-32 GB de VRAM (PLE en IQ4_NL, 10,73 GiB).
+  - NVFP4-Q8PLE: 24-32 GB de VRAM + 64 GB de RAM (PLE en Q8_0, 20,27 GiB en host).
+  - MXFP8: 48 GB o mas de VRAM, multi-GPU u offload a host (PLE en Q8_0, 20,27 GiB).
+- GPU recomendadas: RTX 5070, 5070 Ti y 5080 para los packs IQ3; RTX 5090 para NVFP4 y NVFP4-Q8PLE; RTX PRO 6000 o Blackwell de 96 GB para MXFP8.
+- Cabe en GPU de consumo: si, en RTX 50xx con los packs IQ3_XXS e IQ3_S (12-16 GB) y en RTX 5090 con NVFP4 (24-32 GB).
+- Opciones de despliegue: el runtime Basalt (`bin/basalt serve`), con flags como `--kv int8`, `--ple-io ram`, `--drafter dflash` o `--drafter mtp`, `--spec 4` y `--checkpoint-pool-mib 512`. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en este repositorio.
+- Latencia y throughput: no disponibles; la model card solo indica que la decodificacion especulativa con DFlash2 y MTP esta integrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Este modelo (Heretic Basalt) | 35B totales / 3B activos | 65 536 (configurado) | Apache 2.0 | `.basalt` v2 | Sin censura, vision, MTP, solo Blackwell |
-| Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt (Clean) | 35B / 3B | 65 536 (configurado) | Apache 2.0 | `.basalt` v2 | Misma base sin abliteracion |
-| Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF | 35B / 3B | no disponible | Apache 2.0 | GGUF (IQ3_XXS, UD-Q4_K_XL) | Compatible con llama.cpp y Ollama |
-| Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-MLX-Splash-4bit | 35B / 3B | no disponible | Apache 2.0 | MLX (oQ4e-mtp) | Solo Apple Silicon |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Basalt | 35B totales / 3B activos | Hasta 65.536 (ejemplo) | Si (mmproj) | Apache 2.0 | Basalt (5 packs) | Sin rechazos, correcciones multilingue, solo Blackwell sm_120 |
+| ukisai/Swift-Qwen4-35B-A3B (base) | 35B / 3B | No disponible | No disponible | No disponible | No disponible | Modelo base sin modificaciones Heretic ni multilingue |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B / 3B | No disponible | No disponible | No disponible | No disponible | Variante abliterated usada como fuente del merge |
+| Qwen4-35B-A3B (familia original) | 35B / 3B | No disponible | No disponible | No disponible | No disponible | Modelo original con rechazos de seguridad integrados |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: los rechazos de seguridad estan sustancialmente reducidos o eliminados, lo que implica riesgo de generar contenido danino, ilegal o sesgado. El autor lo restringe a investigacion, evaluacion de alineacion, escritura creativa y experimentacion local controlada.
-- Riesgo elevado de alucinacion: no se han publicado evaluaciones de fidelidad factual ni benchmarks de veracidad.
-- Dependencia de hardware: el motor Basalt solo funciona en GPUs Blackwell `sm_120`; no hay soporte para Ampere, Hopper ni arquitecturas anteriores en este formato.
-- Ecosistema inmaduro: Basalt es un motor propietario con poca comunidad, a diferencia de llama.cpp o vLLM, lo que limita el soporte y las integraciones.
-- Idiomas: la lista completa no esta documentada; solo se confirma la correccion para coreano y el caracter multilingue generico.
-- Procedencia de los datos de entrenamiento: no disponible, lo que impide evaluar sesgos de dataset.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero el caracter abliterado puede incumplir las politicas de proveedores de API o plataformas de distribucion.
-- Modelo derivado de multiples fusiones: la trazabilidad de cada componente (Heretic, langleak-fix, Multilingual-Fix) depende de la documentacion de repos de terceros.
+- Los rechazos de seguridad integrados estan sustancialmente reducidos o eliminados (Heretic v3); el modelo puede generar contenido que el modelo base rechazaria. El autor lo declara estrictamente para investigacion, evaluacion de alineacion, escritura creativa y experimentacion local controlada.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan estimar la fiabilidad factual tras las fusiones.
+- La ortogonalizacion de rechazos y las fusiones de LoRA pueden degradar capacidades respecto al modelo base; no se aportan metricas que lo confirmen o descarten.
+- La licencia Apache 2.0 se hereda del modelo base, pero el uso comercial de una variante sin rechazos conlleva responsabilidad plena del usuario sobre las salidas.
+- El formato Basalt y el runtime asociado solo estan documentados para NVIDIA Blackwell sm_120; no se indica soporte en GPUs anteriores, Apple Silicon (existen otros repos de la matriz para MLX) ni CPUs.
+- La longitud de contexto maxima nativa no se especifica; el ejemplo de despliegue usa `--max-context 65536`.
+- Los idiomas soportados no estan listados; solo se menciona coreano y correcciones multilingues genericas.
+- El repositorio ocupa 204,4 GB, lo que exige planificar el almacenamiento antes de descargar los cinco packs.
+- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en produccion sin verificacion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Basalt
-- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo base ukisai/Swift-Qwen4-35B-A3B: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Variante Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
 - Variante Basalt base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-Basalt
 - LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
 - LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Version Clean (sin abliteracion): https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt
-- Version GGUF Heretic: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF
-- Version MLX Heretic: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-MLX-Splash-4bit
-- Version Strata Heretic: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Strata
-- Script de reconstruccion NVFP4 con PLE Q8_0: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt/blob/main/scripts/build_basalt_nvfp4_q8ple.py
+- Variante MLX oQ3e-mtp (matriz del autor): https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ3e-mtp
+- Variante MLX 4bit (matriz del autor): https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-4bit
+- Variante MLX oQ6e-mtp (matriz del autor): https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ6e-mtp
+- Variante MLX oQ8e-mtp (matriz del autor): https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp

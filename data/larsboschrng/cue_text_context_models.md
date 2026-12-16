@@ -2,81 +2,83 @@
 
 ## Resumen
 
-CUE_text_context_models es un repositorio de pesos publicado por el usuario larsboschrng en Hugging Face que agrupa los componentes de texto del proyecto CUE (text context for the TIDE video models and planners). No se trata de un modelo único, sino de una colección de tres tipos de artefactos: adaptadores LoRA de un VLM que redacta descripciones de escena, LoRA de condicionamiento textual para el modelo de vídeo Wan y cabezas de planificación que producen trayectorias del ego a partir de las características del modelo de vídeo. El tamaño total del repositorio es de 24,1 GB y los pesos están en formato safetensors.
+CUE_text_context_models es un repositorio de artefactos de investigación publicado por el usuario larsboschrng en Hugging Face, no un modelo único. Forma parte del proyecto CUE, un sistema de planificación de trayectorias para conducción autónoma que combina un modelo visión-lenguaje (VLM), un modelo de vídeo generativo y cabezas de planificación. El repositorio reúne adaptadores LoRA, modelos fusionados y pesos de planificadores derivados de la familia Qwen3.5 (0.8B, 2B y 4B).
 
-La idea central del proyecto es un pipeline de conducción autónoma en el que un modelo visión-lenguaje describe la escena a partir de fotogramas pasados de la cámara frontal, esa descripción se inyecta como texto en un modelo de vídeo y una cabeza de planificación lee las características del vídeo para emitir la trayectoria del vehículo. Los adaptadores se construyen sobre la familia Qwen3.5 (variantes de 0,8B, 2B y 4B), con versiones supervisadas (SFT) y variantes de aprendizaje por refuerzo (GRPO y otras configuraciones de recompensa).
+La idea central es que un VLM describa en texto la escena a partir de fotogramas pasados de la cámara frontal; esa descripción se inyecta como condicionamiento textual en un modelo de vídeo, y una cabeza planificadora lee las características del vídeo para predecir la trayectoria del vehículo. El repositorio ocupa aproximadamente 90 GB e incluye tres tipos de artefactos: adaptadores LoRA del VLM generador de descripciones, LoRA de condicionamiento textual para el modelo de vídeo Wan y pesos de cabezas planificadoras de 35 ejecuciones.
 
-Es relevante para investigadores que trabajen en planificación basada en modelos generativos de vídeo y en el uso de contexto textual intermedio, porque publica los adaptadores intermedios y las cabezas de planificación de 21 ejecuciones, lo que permite reproducir y comparar configuraciones. No obstante, la información pública es escasa: no hay model card con métricas, licencia declarada ni idiomas especificados, y el código de entrenamiento e inferencia (paquetes `cue` y `tide`) no está incluido en el repositorio.
+Es relevante porque documenta un pipeline completo de integración texto-vídeo-planificación en conducción autónoma, con variantes de entrenamiento supervisado (SFT) y por refuerzo (GRPO), aunque no se trata de un modelo listo para uso general fuera del ecosistema de código `cue` y `tide`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre VLM Qwen3.5 (0,8B, 2B y 4B); LoRA de condicionamiento textual sobre el modelo de vídeo Wan; cabezas de planificación sobre características del modelo de vídeo |
-| Parametros totales | no disponible (el repositorio contiene adaptadores y cabezas, no un modelo único; los modelos base son Qwen3.5-0.8B, Qwen3.5-2B y Qwen3.5-4B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptadores LoRA, `adapter.safetensors` + `lora_config.json`, y `heads.pt` para las cabezas de planificación) |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre modelos VLM Qwen3.5-0.8B/2B/4B; LoRA de condicionamiento textual sobre el modelo de vídeo Wan; cabezas planificadoras (heads.pt) |
+| Parametros totales | No disponible (depende del artefacto; los modelos fusionados SFT sobre Qwen3.5-4B ocupan 8,46 GiB cada uno) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; los modelos fusionados se cargan en bfloat16) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors; heads.pt (PyTorch) para planificadores; adapter.safetensors + lora_config.json para el LoRA de Wan |
 
 ## Arquitectura y entrenamiento
 
-El repositorio se organiza en tres bloques. El primero, `prompter_adapters/<run>/`, contiene adaptadores LoRA PEFT con r = 16 y alpha = 32 sobre las proyecciones `q/k/v/o_proj`, `in_proj_qkv`, `in_proj_z` y `out_proj` del VLM que redacta las descripciones de escena. Hay ejecuciones supervisadas (`sft_*`) y variantes de aprendizaje por refuerzo (`grpo_*`, `wan*`, `wanrw_*`) con distintos conjuntos de recompensas y semillas. El segundo bloque, `wan_text_lora/<run>/`, contiene un LoRA de condicionamiento textual para el modelo Wan con r = 32 y alpha = 32 aplicado a la atención cruzada (`attn2.to_q/k/v/out`), en un formato propio de `cue.wan_lora`. El tercero, `planners/<run>/step_XXXXXXX/heads.pt`, incluye las cabezas de planificación (`ip` y `lora`) de 21 ejecuciones junto con `run_config.json`, `cue_args.json` y `state.json`.
+El repositorio agrupa tres componentes diferenciados. Primero, adaptadores LoRA del VLM que redacta descripciones, con r = 16 y alpha = 32, aplicados a las proyecciones `q/k/v/o_proj`, `in_proj_qkv`, `in_proj_z` y `out_proj`. Existen variantes supervisadas (`sft_*`) y variantes de aprendizaje por refuerzo (`grpo_*`, `wan*`, `wanrw_*`) con distintos esquemas de recompensa y semillas; algunas de estas últimas se entrenaron sobre los modelos fusionados `sft_true` o `sft_true_long`. Segundo, nueve modelos fusionados (`prompter_merged_sft/<run>`) que integran el adaptador en Qwen3.5-4B y son cargables directamente con `from_pretrained`. Tercero, LoRA de condicionamiento textual para el modelo de vídeo Wan, con r = 32 y alpha = 32 sobre la atención cruzada (`attn2.to_q/k/v/out`), y cabezas planificadoras (`ip` y `lora`) de 35 ejecuciones con sus ficheros de configuración (`run_config.json`, `cue_args.json`, `state.json`).
 
-Los adaptadores se entrenaron sobre Qwen3.5-4B, Qwen3.5-2B y Qwen3.5-0.8B según la ejecución; algunos adaptadores `wanrw_sft*` se entrenaron sobre los modelos supervisados ya fusionados (`prompter_merged_sft/sft_true` y `sft_true_long`). El repositorio incluye además dos modelos supervisados completos con el adaptador fusionado en Qwen3.5-4B, cargables con `from_pretrained`. No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni los detalles de las funciones de recompensa empleadas en las variantes GRPO.
+El entrenamiento se realizó en el marco de los paquetes Python `cue` y `tide`, no incluidos en el repositorio. No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset ni detalles de RLHF/DPO. Se menciona el uso de GRPO para las variantes de refuerzo y la existencia de scripts como `scripts/gen_prompts.py` para generar descripciones sobre un split de NAVSIM. El VLM se invoca con la plantilla de chat de Qwen3.5 con `enable_thinking=False`.
 
 ## Capacidades
 
-- Generación de descripciones de escena a partir de fotogramas de cámara frontal mediante el VLM adaptado (Qwen3.5 con LoRA).
-- Condicionamiento textual de un modelo de vídeo (Wan) mediante LoRA sobre la atención cruzada.
-- Planificación de trayectoria del ego a partir de características del modelo de vídeo mediante cabezas de planificación.
-- Aprendizaje por refuerzo aplicado a la generación de descripciones (variantes GRPO con distintas recompensas).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking: el código de `cue` invoca el VLM con `enable_thinking=False` en la plantilla de chat, según la model card.
+- Generación de descripciones textuales de escenas de conducción a partir de fotogramas de cámara frontal (VLM multimodal imagen-texto).
+- Condicionamiento textual de un modelo de vídeo generativo (Wan) mediante LoRA en atención cruzada.
+- Predicción de trayectoria del vehículo (ego trajectory) mediante cabezas planificadoras que leen características del modelo de vídeo.
+- Variantes de entrenamiento supervisado (SFT) y por refuerzo (GRPO) con distintos esquemas de recompensa.
+- Soporte de carga mediante PEFT (`PeftModel.from_pretrained`) y `AutoModelForImageTextToText` de transformers 5.x.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en planificación de conducción autónoma: el pipeline descripción de escena → modelo de vídeo → cabeza de planificación permite estudiar cómo el contexto textual intermedio afecta a la trayectoria predicha en el conjunto NAVSIM.
-- Reproducción de experimentos del proyecto CUE: los adaptadores y cabezas de 21 ejecuciones permiten replicar configuraciones SFT y GRPO y comparar sus efectos sobre la planificación.
-- Ablación del condicionamiento textual: al existir variantes con y sin texto (`wan_q4b` frente a configuraciones con descripción), se puede medir la contribución del texto al rendimiento del planificador.
-- Evaluación de recompensas en RL para VLMs: las variantes `grpo_*` y `wanrw_*` con distintos conjuntos de recompensa y semillas sirven para estudiar la estabilidad del entrenamiento por refuerzo en tareas de descripción de escena.
-- Generación de descripciones de escenas de conducción: el script `scripts/gen_prompts.py --vlm  --adapter <adapter folder>` produce descripciones de un split de NAVSIM, útil como dataset intermedio para otros modelos.
-- Experimentos con modelos de vídeo condicionados por texto: el LoRA `wan_text_lora` permite adaptar Wan2.1-T2V-1.3B a la condición textual de descripciones de escena sin reentrenar el modelo completo.
-- Inferencia de trayectorias con `scripts/plan_infer_ip2.py`: permite ejecutar el planificador sobre el subset `navtest` con distintas condiciones (`h1_d`, `1`, `none`) para comparar variantes.
+- Investigación en planificación de trayectorias para conducción autónoma: el pipeline completo (VLM → descripción → modelo de vídeo → cabeza planificadora) permite evaluar cómo el contexto textual mejora la predicción de trayectoria en el benchmark NAVSIM.
+- Experimentación con condicionamiento textual de modelos de vídeo: los LoRA de `wan_text_lora/<run>` permiten inyectar descripciones de escena en la atención cruzada de Wan sin reentrenar el modelo base.
+- Comparación de estrategias de entrenamiento: las variantes SFT frente a GRPO con distintos esquemas de recompensa y semillas permiten estudiar el efecto del refuerzo en la calidad de las descripciones generadas.
+- Reproducción de experimentos: los ficheros `run_config.json`, `cue_args.json`, `state.json` y `manifest.json` (con tamaños y sha256) facilitan la reproducibilidad de las 35 ejecuciones de planificadores.
+- Evaluación de VLM de distintos tamaños: los adaptadores sobre Qwen3.5-0.8B, 2B y 4B permiten estudiar el compromiso entre tamaño del modelo y calidad de las descripciones.
+- Integración en pipelines de investigación con `cue` y `tide`: los scripts `scripts/gen_prompts.py` y `scripts/plan_infer_ip2.py` permiten generar descripciones y ejecutar inferencia de planificación sobre splits de NAVSIM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 24,1 GB e incluye adaptadores y cabezas, no el modelo base completo; el consumo real depende del VLM base (Qwen3.5-0.8B, 2B o 4B) y del modelo de vídeo Wan2.1-T2V-1.3B.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; depende del VLM base y del modelo de vídeo empleados.
-- Opciones de despliegue: carga mediante `transformers` (5.20.2 o superior, necesario para Qwen3.5), `peft` 0.19.1 y torch 2.7.1; las cabezas de planificación se cargan con `cue.plan_ip.load_cue_ip` y el LoRA de vídeo con `cue.wan_lora.load_lora`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, los modelos fusionados SFT sobre Qwen3.5-4B ocupan 8,46 GiB cada uno en disco y se cargan en bfloat16, lo que implica un requisito de VRAM del orden de 8-10 GB solo para el VLM.
+- El repositorio completo ocupa aproximadamente 90 GB, por lo que se recomienda almacenamiento suficiente para descargar todos los artefactos.
+- GPU recomendadas: no disponible. No se especifican modelos de GPU en la documentación.
+- Cabida en GPU de consumo: no disponible. Un modelo de 4B en bfloat16 podría caber en GPUs de consumo con 12-16 GB de VRAM, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: carga mediante `transformers` 5.20.2, `peft` 0.19.1 y `torch` 2.7.1; el modelo de vídeo y los planificadores requieren el entorno de `environment/requirements_planners.txt` y el modelo base de `larsboschrng/TIDE_wan_pretrain`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores de contexto textual para planificación en conducción autónoma basados en modelos de vídeo).
+No disponible. No se proporcionan datos de rendimiento ni modelos comparables en la información disponible. Como referencia estructural, los adaptadores se construyen sobre la familia Qwen3.5 (0.8B, 2B, 4B), pero no se ofrecen métricas comparativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye el código de entrenamiento e inferencia: los paquetes `cue` y `tide` son necesarios y no están publicados en el repositorio.
-- Los planificadores requieren además los modelos de vídeo de `larsboschrng/TIDE_wan_pretrain` y una configuración específica (`adapted/from_steps_032000`, `empty_prompt_umt5.pt`).
-- La licencia no está declarada, por lo que no se puede confirmar el uso comercial.
-- No se especifican idiomas soportados ni sesgos conocidos.
-- No hay métricas publicadas de rendimiento ni de tasas de alucinación en las descripciones generadas.
-- El pipeline está diseñado específicamente para NAVSIM y conducción con cámara frontal; su generalización a otros dominios no está documentada.
-- Los adaptadores con base Qwen3.5-2B o 0.8B requieren esos modelos concretos; la model card advierte de que hay que comprobar que el identificador del Hub existe bajo ese nombre.
-- La fecha de creación del repositorio (2026-11-27) y la referencia a Qwen3.5 y a `transformers` 5.20.2 indican un ecosistema muy reciente; la compatibilidad con versiones anteriores no está garantizada.
+- El repositorio no es un modelo autónomo: requiere los paquetes Python `cue` y `tide` (no incluidos) y el modelo de vídeo de `larsboschrng/TIDE_wan_pretrain` para los planificadores.
+- La licencia no está especificada, por lo que no se puede confirmar el uso comercial.
+- Los idiomas soportados no están documentados.
+- La longitud de contexto no está documentada.
+- El VLM se invoca con `enable_thinking=False`; no se documenta el comportamiento con modo de razonamiento activado.
+- Algunos adaptadores tienen como base Qwen3.5-2B o 0.8B, y la model card advierte de que hay que verificar que el identificador del Hub exista bajo ese nombre, ya que las copias locales usadas en el entrenamiento tenían nombres distintos.
+- Riesgo de alucinación en las descripciones generadas por el VLM: no se documentan métricas de fidelidad de las descripciones.
+- El repositorio está orientado a investigación en conducción autónoma (NAVSIM) y no se documenta su validez fuera de ese dominio.
+- Las fechas de creación y actualización (2026) y el número de descargas y likes (0) indican que es un repositorio reciente y sin validación comunitaria.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/larsboschrng/CUE_text_context_models
-- Modelos de vídeo del proyecto: https://huggingface.co/larsboschrng/TIDE_wan_pretrain
-- Cabezas de planificación del proyecto: https://huggingface.co/larsboschrng/TIDE_planner_heads
+- Modelo de vídeo relacionado: https://huggingface.co/larsboschrng/TIDE_wan_pretrain
+- Cabezas planificadoras relacionadas: https://huggingface.co/larsboschrng/TIDE_planner_heads
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B

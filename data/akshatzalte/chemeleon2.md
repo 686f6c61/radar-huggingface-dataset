@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Chemeleon2 es un modelo de prediccion de propiedades moleculares publicado en Hugging Face por el usuario akshatzalte bajo licencia MIT. Se distribuye como un repositorio de la libreria `chemprop`, lo que indica que se trata de una red neuronal de grafos (graph neural network, GNN) orientada a tareas de quimica computacional, y no de un modelo de lenguaje generativo. Su proposito es predecir propiedades fisicoquimicas o biologicas de moleculas representadas como grafos atomicos, un caso de uso clasico en descubrimiento de farmacos y quimica de materiales.
+Chemeleon2 es un modelo de red neuronal de grafos (GNN) para prediccion de propiedades moleculares, desarrollado por el usuario akshatzalte y publicado en Hugging Face bajo la libreria chemprop. Se trata de un modelo preentrenado orientado a quimica computacional, disenado para servir como punto de partida en tareas downstream de prediccion de propiedades de moleculas representadas como grafos.
 
-El modelo se presenta explicitamente como un artefacto con pesos preentrenados ("pretraining" en sus tags), lo que sugiere que puede servir como base para fine-tuning en tareas downstream de regresion o clasificacion molecular. El repositorio ocupa 0,2 GB, un tamano coherente con un checkpoint de GNN de complejidad moderada, muy alejado de los ordenes de magnitud de los LLM.
+El modelo se apoya en el ecosistema chemprop, una libreria ampliamente usada en quimioinformatica para entrenar GNNs sobre grafos moleculares (atomo como nodo, enlace como arista). El preentrenamiento permite reutilizar representaciones aprendidas y reducir la cantidad de datos etiquetados necesarios en tareas especificas, algo relevante en dominios donde los datasets experimentales son pequenos y costosos de generar.
 
-Es relevante ahora porque la prediccion de propiedades moleculares con GNN preentrenadas se ha consolidado como una alternativa eficiente frente a los modelos generativos de quimica: requiere mucho menos computo, ofrece mejor calibracion en tareas de regresion y se integra directamente en pipelines de `chemprop`. La informacion publica disponible es, sin embargo, muy limitada: cero descargas, cero likes, sin pipeline declarado y con acceso restringido (gated), por lo que muchos datos tecnicos deben marcarse como no disponibles.
+La relevancia actual radica en la creciente demanda de modelos preentrenados para quimica y descubrimiento de farmacos que funcionen como base transferible. No obstante, la informacion publica disponible sobre esta ficha es muy limitada: no se detallan parametros, arquitectura exacta, datos de entrenamiento ni benchmarks, y el acceso al repositorio esta restringido (gated).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de grafos (GNN) implementada sobre la libreria `chemprop`; variante concreta no disponible |
+| Arquitectura | Red neuronal de grafos (GNN) sobre chemprop; detalles concretos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo sobre grafos moleculares, no sobre secuencias de texto) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (modelo sobre grafos, no sobre secuencias de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Idiomas soportados | no disponible (modelo de quimica, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | pesos compatibles con `chemprop` (formato exacto no disponible); repositorio de 0,2 GB |
+| Formato de pesos | no disponible (repositorio chemprop; tamano del repo 0.2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red neuronal de grafos para prediccion de propiedades moleculares, gestionada a traves de la libreria `chemprop`. Esta libreria es la implementacion de referencia del grupo de Coley (MIT) para modelos de message passing sobre grafos moleculares, donde cada atomo es un nodo y cada enlace quimico una arista, y la representacion se propaga por vecindades atomicas hasta producir un vector a nivel de molecula que alimenta una cabeza de prediccion. La variante concreta (por ejemplo, D-MPNN frente a arquitecturas mas recientes) no esta especificada en la informacion disponible.
+La informacion disponible indica que Chemeleon2 es un modelo basado en chemprop con etiquetas que lo identifican como graph-neural-network y pretraining. Chemprop implementa redes neuronales de grafos dirigidas por mensajes (message passing neural networks, MPNN) donde los atomos son nodos y los enlaces son aristas, y la prediccion se obtiene agregando las representaciones finales de los nodos.
 
-Los detalles de entrenamiento no estan publicados: se desconoce el numero de moleculas utilizadas en el preentrenamiento, la composicion del dataset (por ejemplo, ChEMBL, PubChem o ZINC), si se emplearon objetivos de enmascaramiento atomico, prediccion de descriptores o aprendizaje contrastivo, y si hubo etapas de ajuste supervisado. La etiqueta "pretraining" sugiere una fase autosupervisada previa, pero no hay documentacion que lo confirme. Tampoco se documentan innovaciones tecnicas adicionales.
+No se dispone de detalles sobre el numero de capas, dimension de las representaciones, funcion de agregacion, datos de preentrenamiento (numero de moleculas, fuentes como ChEMBL, PubChem o ZINC), ni sobre si se emplearon tecnicas de auto-supervision como enmascaramiento de atomos o prediccion de propiedades fisicoquimicas. Tampoco hay informacion sobre ajuste fino posterior, RLHF u otras tecnicas de alineacion, que en cualquier caso no son habituales en modelos de quimica.
 
 ## Capacidades
 
-- Prediccion de propiedades moleculares a partir de la estructura quimica representada como grafo.
-- Preentrenamiento orientado a servir como base para fine-tuning en tareas downstream de regresion y clasificacion.
-- Integracion nativa con el ecosistema `chemprop`, incluyendo sus utilidades de entrenamiento, validacion y prediccion.
-- Aplicable a tareas de quimica medicinal y quimica de materiales (propiedades fisicoquimicas, actividad biologica, toxicidad), segun la especializacion del checkpoint.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, no implementa agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Prediccion de propiedades moleculares a partir de grafos moleculares (representaciones atomo-enlace).
+- Preentrenamiento transferible: el modelo esta pensado como base para ajuste fino en tareas downstream de quimioinformatica.
+- Integracion con la libreria chemprop, lo que facilita su uso en pipelines existentes de quimica computacional.
+- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de grafos).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
+- Capacidades multilingues: no disponible (modelo no linguistico).
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Filtrado virtual en descubrimiento de farmacos: usar el modelo para puntuar bibliotecas de compuestos y priorizar candidatos con propiedades predichas favorables antes de sintesis o ensayos, aprovechando el bajo coste computacional de una GNN frente a metodos de docking o simulacion.
-- Prediccion de ADMET: estimar absorcion, distribucion, metabolismo, excrecion y toxicidad de moleculas candidatas para descartar tempranamente compuestos con perfiles desfavorables en pipelines preclinicos.
-- Optimizacion de propiedades en quimica de materiales: predecir solubilidad, estabilidad termica o conductividad de moleculas y polímeros candidatos para reducir ciclos experimentales.
-- Fine-tuning sobre datos propietarios: partir de los pesos preentrenados y ajustar con un dataset interno etiquetado (por ejemplo, resultados de ensayos de laboratorio) para construir un predictor especifico de la organizacion.
-- Enriquecimiento de bases de datos quimicas: aplicar el modelo de forma masiva sobre catalogos de compuestos para anadir propiedades predichas y facilitar busquedas por criterios fisicoquimicos.
-- Baseline en investigacion metodologica: emplear el checkpoint como referencia preentrenada al comparar nuevas arquitecturas de GNN o estrategias de representacion molecular.
-- Integracion en pipelines de quimioinformatica: incorporar el modelo como etapa de puntuacion dentro de flujos automatizados basados en RDKit y `chemprop` para generacion y evaluacion de moleculas.
+- Prediccion de propiedades ADMET en descubrimiento de farmacos: el modelo puede ajustarse con datos etiquetados de absorcion, distribucion, metabolismo, excrecion y toxicidad para priorizar candidatos antes de sintesis experimental, reduciendo costes de cribado.
+- Cribado virtual de bibliotecas quimicas: dado un conjunto de moleculas representadas como grafos, el modelo preentrenado puede evaluar propiedades de interes en lotes grandes, lo que permite filtrar bibliotecas de millones de compuestos.
+- Prediccion de solubilidad y propiedades fisicoquimicas: ajuste fino sobre datasets como ESOL o similares para estimar solubilidad acuosa, logP o punto de fusion, tareas habituales en quimica de materiales y formulacion.
+- Estimacion de toxicidad y seguridad: entrenamiento sobre datasets de toxicidad para clasificar compuestos peligrosos en etapas tempranas de desarrollo, con aplicaciones en regulacion y seguridad industrial.
+- Optimizacion de materiales y catalizadores: uso de las representaciones aprendidas para predecir propiedades de moleculas organicas o materiales funcionales, como actividad catalitica o estabilidad.
+- Investigacion academica en representacion molecular: el modelo sirve como baseline preentrenado para comparar metodos de GNN y estudiar transferencia entre tareas de quimica.
+- Integracion en pipelines de quimioinformatica con chemprop: al estar empaquetado para chemprop, puede incorporarse directamente en flujos de entrenamiento y evaluacion existentes sin reescribir la infraestructura.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamano del repositorio (0,2 GB) es plausible que quepa en GPUs consumer, pero no hay confirmacion oficial.
-- GPU recomendadas: no disponibles. Una GNN de este tamano probablemente se ejecute en GPUs de gama media (RTX 3060/4060 o superiores) o incluso en CPU para inferencia por lotes pequenos, si bien esto no esta documentado.
-- Cabe en GPU consumer: probablemente si, dado el tamano del checkpoint, sin datos oficiales que lo confirmen.
-- Opciones de despliegue: la via natural es la libreria `chemprop` (entrenamiento e inferencia); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 0.2 GB, lo que sugiere un modelo de dimension moderada, pero no se especifica el numero de parametros ni el consumo de memoria.
+- GPU recomendadas: no disponible. Al tratarse de un GNN sobre grafos moleculares, es probable que pueda ejecutarse en GPUs de gama media o incluso en CPU para inferencia por lotes pequenos, pero no hay datos confirmados.
+- Cabe en consumer GPU: no confirmado; por el tamano del repositorio (0.2 GB) es plausible que quepa en GPUs consumer, pero no se dispone de mediciones.
+- Opciones de despliegue: la libreria chemprop es el entorno natural de ejecucion; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos de grafos).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chemeleon2 | GNN (`chemprop`) | no disponible | no aplica | MIT | Hugging Face, acceso restringido (gated) |
-| Chemprop estandar (D-MPNN) | GNN | no disponible | no aplica | MIT | Codigo abierto en GitHub |
-| Modelos quimicos generativos tipo MolFormer/MolT5 | Transformer quimico | variable segun variante | secuencias SMILES | variable | Hugging Face |
+| Chemeleon2 (akshatzalte) | GNN / chemprop | no disponible | no aplica | MIT | Gated en Hugging Face |
+| Chemprop base (MIT) | GNN / MPNN | no disponible | no aplica | MIT | Codigo abierto en GitHub |
+| Modelos de quimica preentrenados tipo MolBERT / ChemBERTa | Transformer sobre SMILES | variable | variable | variable | Hugging Face |
 
-La comparacion cuantitativa de rendimiento no es posible: no hay benchmarks publicados para Chemeleon2 ni datos de parametros que permitan una comparacion directa con alternativas.
+No se dispone de datos suficientes para una comparativa cuantitativa fiable con alternativas concretas; la tabla anterior es orientativa y los campos no confirmados se marcan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: sin model card detallada, sin descripcion de datos de entrenamiento ni de la variante arquitectonica concreta.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que anade friccion a la evaluacion.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Riesgo de sobreajuste o sesgo de dominio: al desconocerse el dataset de preentrenamiento, no puede garantizarse el rendimiento fuera del espacio quimico cubierto.
-- Riesgo de extrapolacion: las GNN moleculares pueden producir predicciones poco fiables en scaffolds o familias quimicas alejadas de la distribucion de entrenamiento.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar que los datos de preentrenamiento no impongan restricciones adicionales, algo que no puede confirmarse con la informacion disponible.
-- No apto para tareas de lenguaje, vision, agentes o tool calling; su uso esta acotado a prediccion sobre grafos moleculares.
-- Para produccion se recomienda validacion externa con un conjunto de test propio antes de confiar en las predicciones.
+- La informacion publica es muy escasa: no hay datos de arquitectura, parametros, datos de entrenamiento ni evaluacion, lo que impide validar su rendimiento de forma independiente.
+- El acceso al repositorio esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar su uso en entornos automatizados o de produccion.
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si existe riesgo de predicciones poco fiables fuera de la distribucion de datos de entrenamiento (moleculas atipicas o scaffolds no vistos).
+- Sesgos conocidos: no disponibles; en modelos de quimica es habitual un sesgo hacia el espacio quimico representado en los datasets de entrenamiento (por ejemplo, moleculas organicas de bajo peso molecular).
+- Limitaciones de dominio: el modelo esta especializado en grafos moleculares y no es util para tareas de texto, vision u otras modalidades.
+- Restricciones de licencia: la licencia MIT permite uso comercial, pero las condiciones de acceso gated pueden anadir requisitos adicionales que deben revisarse antes de su uso en produccion.
+- Caveat para produccion: sin benchmarks ni documentacion tecnica detallada, no se recomienda su despliegue en entornos criticos sin una evaluacion propia previa sobre los datos del caso de uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/akshatzalte/chemeleon2
-- Libreria `chemprop` (repositorio oficial): https://github.com/chemprop/chemprop
+- Hugging Face: https://huggingface.co/akshatzalte/chemeleon2
+- Repositorio chemprop (libreria asociada): https://github.com/chemprop/chemprop

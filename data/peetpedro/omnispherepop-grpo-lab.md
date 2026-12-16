@@ -2,115 +2,113 @@
 
 ## Resumen
 
-`omnispherepop-grpo-lab` es un artefacto de investigación publicado por el usuario PeetPedro en Hugging Face, construido sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`. No se trata de un modelo nuevo entrenado desde cero, sino de un experimento reproducible que combina tres técnicas: GRPO (Group Relative Policy Optimization) con verificación de recompensa (RLVR) sobre tareas aritméticas tipo Countdown, cuantización ternaria mediante el motor OmnispherePop (1.58 bits por peso, empaquetado de 5 trits), y steering mecanicista de activaciones en la capa 22. El repositorio tiene un tamaño de 0.0 GB y cero descargas, lo que sugiere que los pesos pueden no estar materializados o que el contenido principal son los scripts y el cuaderno de reproducción.
+`PeetPedro/omnispherepop-grpo-lab` es un repositorio experimental de cuantización de precisión mixta y muy baja (sub-3 bits) publicado por el usuario PeetPedro en Hugging Face, que acompaña a los trabajos sobre Any-Rate, RLVR y TTT-Consolidate. No es un modelo entrenado desde cero, sino un laboratorio de resultados y artefactos de cuantización aplicados sobre dos modelos base de Qwen: `Qwen/Qwen3-1.7B` y `Qwen/Qwen2.5-1.5B-Instruct`, ambos con licencia Apache 2.0.
 
-El interés del artefacto es fundamentalmente metodológico: documenta con métricas detalladas cómo afecta la cuantización ternaria agresiva a un modelo de 1.5B parámetros, qué capas son más sensibles (KL divergencia hasta 43.5 veces mayor en L13 frente a L7), y cómo un parche ternario del delta de pesos de GRPO preserva el comportamiento del RLVR. Todo el experimento se ejecutó en una Tesla T4 gratuita de Google Colab en 14.5 minutos, lo que lo convierte en una referencia útil para quienes investigan eficiencia computacional y cuantización extrema en hardware de consumo.
+El objetivo declarado es estudiar cómo cuantizar por debajo de 4 bits sin entrenamiento de recuperación (zero-shot) sin que la precisión de razonamiento colapse a 0.0%, y comparar la compresibilidad de los deltas de pesos generados por RLVR frente a los generados por SFT/TTT-Consolidate. La relevancia actual reside en que propone una asignación no uniforme de bits por capa (2 planos ternarios en las capas sensibles y 1 plano en el resto), con rotación Walsh-Hadamard y escalado SmoothQuant, para alcanzar paridad con FP16 en torno a 2.97 bpw.
 
-La relevancia actual reside en que proporciona evidencia empírica sobre la intersección entre RLVR, cuantización ternaria e interpretabilidad mecanicista, un área poco documentada con números reproducibles. No obstante, conviene subrayar que los resultados de precisión absoluta son bajos (12.5% en el mejor caso sobre Countdown), por lo que debe interpretarse como un banco de pruebas y no como un modelo listo para producción.
+El repositorio tiene 0 descargas, 0 likes y un tamaño de 0.0 GB en el momento de la consulta, lo que sugiere que los pesos no están publicados o el repositorio contiene únicamente documentación, notebooks y figuras.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct), 28 capas, 196 proyecciones lineales, 1.31B pesos lineales |
-| Parametros totales | 1.5B (modelo base); 1.31B pesos lineales segun la model card |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | Ternaria 1.58b (5-trit packing, group size 128), `qdelta` A6P Q16.16 (niveles 3-6), FP16, LoRA r=16 (1.4% de parametros) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B y Qwen2.5-1.5B-Instruct) |
+| Parámetros totales | 1.7B (Qwen3-1.7B) y 1.5B (Qwen2.5-1.5B-Instruct) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | Ternaria progresiva Any-Rate de 1 plano (1.6 bpw) y 2 planos (3.2 bpw), con SmoothQuant(α=0.5) y rotación Walsh-Hadamard ortonormal (Had1) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repo de 0.0 GB; la model card referencia scripts `.py` y `.ipynb`, no safetensors ni GGUF) |
+| Formato de pesos | Safetensors (según tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct en FP16, un transformer decoder-only de 28 capas con 196 proyecciones lineales y 1.31B pesos lineales. Sobre esa base se aplican cinco etapas: (1) barrido de sensibilidad KL bajo cuantización ternaria OmnispherePop y `qdelta` A6P; (2) Dr. GRPO con LoRA en PyTorch puro durante 28 pasos sobre 48 tareas Countdown verificables; (3) anatomía de trit-flips y diff ternario 1.58b; (4) cuantización ternaria al 100% a 1.6 bpw con recuperación LoRA de 45 pasos; y (5) steering contrastivo de activaciones en la capa 22.
+El repositorio no define una arquitectura propia: hereda la de los modelos base Qwen3-1.7B (28 capas, 196 proyecciones lineales) y Qwen2.5-1.5B-Instruct. El trabajo técnico se centra en la cuantización post-entrenamiento (PTQ) y en la compresión de deltas de pesos. La técnica Any-Rate emplea planos de bits codificados con cuantización ternaria progresiva de 1 o 2 planos, combinada con SmoothQuant con α=0.5 para el escalado de activaciones y una prerrotación Walsh-Hadamard ortonormal. La asignación de bits no es uniforme: se mide la sensibilidad KL de cada capa a 1.6 bpw y se asignan 2 planos a las capas más sensibles (hubs tempranos y medios como L12, L9, L0 y L18) y 1 plano al resto.
 
-El motor OmnispherePop aplica cuantización ternaria con umbral `Δ = 0.7·mean|w|` y empaquetado de 5 trits por grupo de 128 pesos. El entrenamiento RLVR usa recompensa verificable mediante evaluación AST con `Fraction` exacta sobre tareas Countdown de 3 y 4 números. Una innovación destacable es la compresión del delta de pesos `ΔW` de GRPO: pasa de 2,620.4 MB en FP16 a 303.0 MB con empaquetado de 5 trits (88.4% de reducción), con un MSE de reconstrucción en la capa 14 de `8.44 × 10⁻¹⁰`. El experimento completo se ejecutó en 14.5 minutos sobre una Tesla T4 de 15.64 GB.
+En cuanto al entrenamiento, el repositorio documenta dos procedimientos. Por un lado, TTT-Consolidate sobre Qwen3-1.7B sin etiquetas externas: se muestrean K=6 rollouts por problema, se conservan solo las trazas verificadas con evaluador AST exacto (23/48, pass@6 = 47.9%) y se consolidan mediante 24 pasos de LoRA SFT (10.4 segundos en una T4). Por otro, un parche NAPO RLVR sobre el mismo modelo. La evaluación se realiza de forma greedy sobre 48 tareas aritméticas deterministas de Countdown, verificadas con un evaluador AST basado en `fractions.Fraction`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento aritmético verificable sobre tareas Countdown (composición de operaciones para alcanzar un objetivo numérico).
-- Formato XML estructurado para respuestas de razonamiento, con hasta 97.9% de cumplimiento tras Dr. GRPO.
-- Razonamiento multi-paso con cadenas de pensamiento cortas (47 tokens medios tras RLVR, frente a 105 en el base).
-- Cuantización ternaria extrema (1.58 bits por peso) con preservación del comportamiento RLVR mediante parcheo del delta de pesos.
-- Steering mecanicista de activaciones en capa 22 con coeficientes α ajustables (1.0, 1.5, 2.0).
-- Recuperación post-cuantización mediante LoRA de bajo rango (r=16, 1.4% de parámetros) en 45 pasos y 32 segundos.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni multilingüismo en la información disponible.
+- Generación de texto y razonamiento aritmético de varios pasos (tareas Countdown de 3 y 4 números).
+- Razonamiento zero-shot bajo cuantización sub-3 bits, con paridad aproximada frente a FP16 a 2.97 bpw en el modelo Qwen3-1.7B.
+- Compresión de deltas de pesos procedentes de RLVR (NAPO) y de SFT/TTT-Consolidate mediante codificaciones ternarias progresivas.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: el repositorio menciona Rust, MCP y etiquetas think en los tags, pero no se detallan capacidades concretas de modo pensamiento, visión ni audio.
 
 ## Casos de uso
 
-- Investigación en cuantización ternaria extrema: sirve como banco de pruebas reproducible para medir el impacto de 1.58 bpw sobre un transformer de 1.5B, con métricas de KL por capa y MSE de reconstrucción ya calculadas.
-- Estudio de RLVR en hardware de consumo: el cuaderno de Colab permite replicar un ciclo completo de GRPO con recompensa verificable en una T4 gratuita en menos de 15 minutos, útil para docencia o validación de pipelines.
-- Análisis de interpretabilidad mecanicista: la anatomía de trit-flips por tipo de proyección (atención 2.7× superior a `down_proj`) ofrece un punto de partida para estudiar qué componentes concentran la plasticidad del RL.
-- Compresión de deltas de fine-tuning: la técnica de empaquetar `ΔW` en 5 trits (303 MB frente a 2,620 MB) es aplicable a la distribución de actualizaciones LoRA o adaptadores en entornos con ancho de banda limitado.
-- Steering de activaciones para control de formato: el ajuste en L22 con α permite modular el cumplimiento de formato XML sin reentrenar, útil en pipelines que exigen salidas estructuradas.
-- Evaluación de recuperación post-PTQ: el protocolo de LoRA de recuperación en 32 segundos sirve para validar estrategias de rescate de modelos colapsados por cuantización agresiva.
-- Reproducibilidad de experimentos: los scripts `run_experiment.py`, `results.json` y el cuaderno permiten auditar cada resultado con paridad verificada contra el CLI en Rust (`0.00e+00`).
+- Investigación en cuantización extrema: reproducir los experimentos de asignación no uniforme de bits por capa sobre Qwen3-1.7B para estudiar la transición de fase entre 2.80 bpw y 2.97 bpw en tareas de razonamiento aritmético.
+- Despliegue de modelos de 1.5B-1.7B en hardware con VRAM muy limitada: usar la codificación de 1.6 bpw o 2.97 bpw para servir un modelo de razonamiento en GPUs de gama de consumo o incluso en entornos con menos de 2 GB de pesos.
+- Compresión de adaptadores y deltas de fine-tuning: aplicar la codificación ternaria progresiva con rotación Hadamard a deltas LoRA o a parches RLVR antes de distribuirlos, reduciendo el tamaño del artefacto sin perder la ganancia de precisión.
+- Evaluación de pipelines RLVR: comparar el efecto de comprimir deltas NAPO a 1.6 bpw frente a mantenerlos en FP16, dado que el repositorio reporta que la compresión a 1 plano mejora la precisión (35.4% frente a 31.2%).
+- Consolidación rápida de conocimiento en el borde: ejecutar TTT-Consolidate (24 pasos LoRA, ~10 segundos en T4) para adaptar el modelo a una tarea concreta a partir de rollouts verificados automáticamente.
+- Benchmarking reproducible de cuantización: utilizar el dataset público `eightb/omnispherepop-benchmarks` y el notebook de Colab para validar implementaciones propias de cuantización ternaria frente a los resultados publicados.
+- Integración en herramientas de desarrollo con Rust y MCP: el repositorio referencia la implementación `ospop` en Rust y el protocolo MCP, lo que permite incorporar la lógica de cuantización en flujos de herramientas locales.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 48 tareas Countdown held-out verificables (24 de 3 números, 24 de 4 números):
+Resultados de cuantización zero-shot sobre Qwen3-1.7B (28/28 capas, 48 tareas Countdown, evaluación greedy):
 
-| Configuracion | Acc total | Acc 3-num | Acc 4-num | Formato XML | Reward medio | Tokens medios |
+| Asignación | Capas 2-planos | bpw medio | KL_28 | Countdown | 3-Num | 4-Num | Formato |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FP16 Base | — | 16.00 | 0.000 | 25.0% | 45.8% | 4.2% | 27.1% |
+| Any-Rate 2-Plane + Had1 (sin SmoothQuant) | 28/28 | 3.20 | 13.650 | 0.0% | 0.0% | 0.0% | 0.0% |
+| rco_top_14 | 14/28 | 2.40 | 9.585 | 0.0% | 0.0% | 0.0% | 12.5% |
+| rco_top_18 | 18/28 | 2.63 | 8.173 | 0.0% | 0.0% | 0.0% | 14.6% |
+| rco_top_21 (transición de fase) | 21/28 | 2.80 | 6.283 | 14.6% | 25.0% | 4.2% | 33.3% |
+| control_reverse_bottom_21 (control causal) | 21/28 inverso | 2.80 | 13.321 | 0.0% | 0.0% | 0.0% | 0.0% |
+| rco_top_24 (paridad sub-3-bit) | 24/28 | 2.97 | 11.494 | 20.8% | 33.3% | 8.3% | 27.1% |
+| all_28_two_plane | 28/28 | 3.20 | 8.512 | 20.8% | 37.5% | 4.2% | 22.9% |
+
+Resultados de compresión del delta TTT-Consolidate (Qwen3-1.7B):
+
+| Codificación de ΔW_ttt | bpw | Energía retenida | Countdown | 3-Num | 4-Num | Formato |
 |---|---:|---:|---:|---:|---:|---:|
-| FP16 Base | 12.5% | 25.0% | 0.0% | 52.1% | 0.287 | 105 |
-| OmnispherePop ternario 28/28 (zero-shot) | 0.0% | 0.0% | 0.0% | 0.0% | 0.000 | 217 |
-| OmnispherePop QDelta A6P-L4 28/28 (zero-shot) | 0.0% | 0.0% | 0.0% | 0.0% | 0.000 | 224 |
-| OmnispherePop hibrido 4/28 ternario | 0.0% | 0.0% | 0.0% | 0.0% | 0.003 | 189 |
-| FP16 Dr. GRPO (RLVR, 28 pasos) | 4.2% | 8.3% | 0.0% | 97.9% | 0.342 | 47 |
-| FP16 Base + diff ternario 1.58b de GRPO | 4.2% | 8.3% | 0.0% | 97.9% | 0.335 | 47 |
-| OmnispherePop hibrido GRPO (4/28 ternario) | 6.2% | 8.3% | 4.2% | 83.3% | 0.313 | 72 |
-| OmnispherePop hibrido base + diff ternario GRPO | 4.2% | 4.2% | 4.2% | 87.5% | 0.298 | 65 |
-| OmnispherePop 100% ternario + LoRA 45 pasos (32s) | 0.0% | 0.0% | 0.0% | 100.0% | 0.150 | 60 |
-| FP16 Base + steering L22, α=1.5 | 8.3% | 16.7% | 0.0% | 50.0% | 0.233 | 107 |
-| OmnispherePop hibrido GRPO + steering L22, α=1.0 | 6.2% | 8.3% | 4.2% | 81.2% | 0.303 | 74 |
-| OmnispherePop hibrido GRPO + steering L22, α=2.0 | 6.2% | 8.3% | 4.2% | 85.4% | 0.317 | 70 |
+| FP16 Base (sin parche) | — | — | 25.0% | 45.8% | 4.2% | 27.1% |
+| 1-Plane Plain | 1.6 | 82.1% | 25.0% | 45.8% | 4.2% | 25.0% |
+| 1-Plane + Had1 | 1.6 | 81.1% | 31.2% | 58.3% | 4.2% | 31.2% |
+| Any-Rate 2-Plane Plain | 3.2 | 96.2% | 31.2% | 50.0% | 12.5% | 31.2% |
 
-Barrido de niveles A6P (Q16.16) sobre las 28 capas:
-
-| Nivel A6P | Umbral δ | Esparsidad | RMSE medio | KL global de logits |
-|---|---:|---:|---:|---:|
-| Level 3 | 0.031250 | 75.8% | 0.01582 | 14.30 |
-| Level 4 (óptimo) | 0.015625 | 46.7% | 0.01326 | 10.29 |
-| Level 5 | 0.007812 | 25.3% | 0.01471 | 13.28 |
-| Level 6 | 0.003906 | 13.0% | 0.01605 | 13.54 |
+La model card menciona además que la compresión RLVR/NAPO a 1.6 bpw alcanza 35.4% frente al 31.2% del modelo denso FP16, y que TTT-Consolidate con Any-Rate 2-planos/3-planos + Hadamard llega a 35.4% (3.2 bpw) y 37.5% (4.8 bpw, paridad exacta FP16 en tareas de 3 números). La tabla de resultados de NAPO no aparece completa en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el experimento completo se ejecutó en una Tesla T4 de 15.64 GB, incluyendo base FP16, LoRA y etapas de cuantización.
-- GPU recomendadas: Tesla T4 (validada), y por tamaño del modelo (1.5B) cabría esperar compatibilidad con RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB, A100 y H100, aunque solo la T4 está documentada en la información disponible.
-- Cabe en GPU de consumo: sí, al tratarse de un modelo de 1.5B en FP16 (aproximadamente 3 GB de pesos) o en ternario (aproximadamente 0.3 GB para el delta comprimido).
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. El repositorio incluye scripts en PyTorch puro (`run_experiment.py`), un cuaderno de Colab y un CLI en Rust (`ospop`) para auditoría.
-- Latencia y throughput: el ciclo completo de experimento (5 etapas) se completó en 14.5 minutos en T4; la recuperación LoRA de 45 pasos tardó 32.3 segundos. No se publican cifras de tokens por segundo en inferencia.
+- VRAM estimada para inferencia: en FP16, aproximadamente 3.4 GB de pesos para Qwen3-1.7B y 3.0 GB para Qwen2.5-1.5B; a 1.6 bpw, en torno a 0.34 GB de pesos; a 2.97 bpw, en torno a 0.63 GB de pesos (estimación a partir del número de parámetros y bpw, no publicada en el repositorio).
+- GPU recomendadas: los experimentos se ejecutaron en una Tesla T4 gratuita de Google Colab (0.00 CU). No se especifican otras GPU.
+- Cabe en GPU de consumo: por el tamaño de los modelos base (1.5B-1.7B) y las tasas de bits indicadas, sí cabe en GPUs de consumo con 4-8 GB de VRAM, aunque el repositorio no lo confirma explícitamente.
+- Opciones de despliegue: no se detallan en la información proporcionada. El repositorio referencia una implementación en Rust (`ospop`, publicada en crates.io) y el protocolo MCP, pero no menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTT-Consolidate se completa en 10.4 segundos en una T4 (24 pasos LoRA). No se publican cifras de latencia o throughput de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización destacada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| omnispherepop-grpo-lab | 1.5B (base) | No disponible | RLVR + cuantización ternaria + steering | Apache 2.0 | Repo de 0.0 GB, sin pesos publicados aparentemente |
-| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | No disponible en la informacion | Instruct generalista | Apache 2.0 | Pesos completos en Hugging Face |
-| Alternativas de cuantizacion ternaria (p. ej. BitNet) | No disponible | No disponible | Cuantizacion 1.58b nativa | No disponible | No disponible |
+| PeetPedro/omnispherepop-grpo-lab (sobre Qwen3-1.7B) | 1.7B | No disponible | Ternaria 1.6-3.2 bpw con Any-Rate + Hadamard | Apache 2.0 | Repositorio HF con 0 descargas, 0.0 GB |
+| Qwen/Qwen3-1.7B | 1.7B | No disponible | FP16/BF16 base | Apache 2.0 | Público en HF |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | No disponible | FP16/BF16 base | Apache 2.0 | Público en HF |
 
-La comparación directa con otros modelos de la misma categoría no está disponible en la información proporcionada, más allá del propio modelo base. El artefacto no compite en rendimiento generalista sino en reproducibilidad metodológica.
+No se dispone de datos de benchmarks de terceros ni de otros modelos cuantizados comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precisión absoluta baja: el mejor resultado en Countdown es 12.5% (FP16 base); tras RLVR cae a 4.2%, lo que indica que el entrenamiento optimiza formato y recompensa más que exactitud.
-- El repositorio tiene 0.0 GB y cero descargas; no está claro que los pesos estén publicados en formatos estándar (safetensors, GGUF). Verificar antes de intentar cargarlo.
-- La cuantización ternaria zero-shot colapsa el modelo al 0.0% de precisión y genera texto incoherente (217 tokens de gibberish, CE loss 11.262).
-- El modelo solo se ha evaluado en tareas Countdown de 3 y 4 números; no hay evidencia de generalización a otros dominios.
-- No se documentan idiomas soportados; se hereda el comportamiento del base Qwen2.5-1.5B-Instruct, pero sin evaluación específica.
-- Riesgo de alucinación no cuantificado: no se han publicado métricas de fidelidad fuera del benchmark aritmético.
-- Sesgos conocidos: no documentados en la información disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un artefacto de investigación con pesos posiblemente incompletos, la viabilidad en producción es dudosa.
-- El steering en L22 con α=1.5 degrada el formato XML al 50%, por lo que los coeficientes deben calibrarse por caso de uso.
-- La información de benchmarks proviene exclusivamente de la model card del autor; no hay validación independiente.
+- Los resultados se limitan a 48 tareas Countdown deterministas y a un único modelo base (Qwen3-1.7B); no hay evidencia de generalización a otras tareas o modelos.
+- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB: los pesos cuantizados podrían no estar publicados, por lo que la reproducibilidad depende de ejecutar el notebook o la implementación Rust.
+- Sin SmoothQuant(α=0.5), incluso la configuración de 3.20 bpw colapsa a 0.0% de precisión; la técnica es sensible a la combinación exacta de transformaciones.
+- La asignación de bits requiere medir la sensibilidad KL por capa, lo que añade un paso de calibración no trivial.
+- Los resultados de compresión de deltas RLVR frente a SFT/TTT son opuestos y dependen del tipo de delta; aplicar la misma codificación a deltas de distinta naturaleza puede degradar la precisión.
+- No se han publicado datos de sesgos, alucinación, cobertura de idiomas ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
+- Las referencias a arXiv (2611.34402, 2605.00649, 2611.02747, 2611.02104) y a fechas de 2026 no han podido verificarse en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PeetPedro/omnispherepop-grpo-lab
-- Cuaderno reproducible: https://huggingface.co/PeetPedro/omnispherepop-grpo-lab/blob/main/omnispherepop_grpo_colab.ipynb
-- Script de experimento: https://huggingface.co/PeetPedro/omnispherepop-grpo-lab/blob/main/run_experiment.py
-- Métricas crudas: https://huggingface.co/PeetPedro/omnispherepop-grpo-lab/blob/main/results.json
-- Motor de cuantización OmnispherePop: https://github.com/8b-is/omnispherepop
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Repositorio en Hugging Face: https://huggingface.co/PeetPedro/omnispherepop-grpo-lab
+- Paper Any-Rate: https://huggingface.co/papers/2611.34402
+- Implementación oficial Any-Rate: https://github.com/hoonki2002/Any-Rate
+- Deep-dive OmniLLL Part 3: https://pocoo.vaked.dev/posts/2026-11-28-omnilll-part-3-sub-3-bit-rco-rlvr-vs-ttt-loopkit.html
+- Dataset de benchmarks: https://huggingface.co/datasets/eightb/omnispherepop-benchmarks
+- Notebook de Colab: https://huggingface.co/PeetPedro/omnispherepop-grpo-lab/blob/main/omnispherepop_grpo_colab.ipynb
+- Implementación Omnispherepop v1.5.0: https://github.com/8b-is/omnispherepop
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

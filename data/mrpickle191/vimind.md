@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Vimind es un modelo de lenguaje publicado en Hugging Face por el usuario MrPickle191 bajo licencia MIT. El repositorio contiene pesos en formato safetensors con arquitectura declarada como Llama, y un total de 176.272.128 parámetros (aproximadamente 176 millones), lo que lo sitúa en la categoría de modelos pequeños, por debajo de la mayoría de LLM de uso general actuales. El tamaño del repositorio es de 0,4 GB, coherente con un modelo de ese orden de magnitud en precisión de 16 bits.
+vimind es un modelo de lenguaje publicado en Hugging Face por el usuario MrPickle191 bajo licencia MIT. Los metadatos del Hub indican que se trata de un modelo de la familia Llama con 176.272.128 parámetros totales (aproximadamente 176 millones) y pesos en formato safetensors, con un tamaño de repositorio de 0,7 GB. El modelo está etiquetado para el idioma inglés y su pipeline no está declarado en el Hub.
 
-La model card publicada es prácticamente vacía: solo incluye el campo de licencia, sin descripción, sin datos de entrenamiento, sin idiomas declarados y sin información sobre el pipeline. Esto limita severamente cualquier evaluación técnica rigurosa del modelo, ya que no se puede verificar qué datos se usaron, qué tokenizador emplea ni qué capacidades reales tiene. El modelo no registra descargas ni likes en el momento de la consulta.
+El modelo no dispone de model card descriptiva: el README únicamente contiene las etiquetas de licencia e idioma, sin información sobre arquitectura concreta, datos de entrenamiento, proceso de ajuste o capacidades declaradas. Por el tamaño de pesos y la etiqueta `llama`, se trata de un modelo pequeño de la clase de los modelos de 100-200 millones de parámetros, adecuado para experimentación en hardware de consumo, pero no hay documentación pública que confirme su origen, su método de entrenamiento ni su rendimiento.
 
-Por su tamaño y formato, Vimind podría ser un modelo experimental o un fine-tuning de una base tipo Llama pequeña, pero no hay evidencia publicada que lo confirme. Su relevancia práctica es muy limitada sin documentación adicional; se recomienda tratarlo como un artefacto de investigación sin garantías de calidad.
+Su relevancia actual es limitada: con 28 descargas y 0 likes en el momento de la consulta, no hay evidencia de adopción ni de evaluación independiente. Esta ficha recoge únicamente la información verificable en los metadatos del Hub y marca explícitamente como "no disponible" todo aquello que el autor no ha documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (según tag del repositorio; no confirmado en model card) |
+| Arquitectura | Llama (según tag del Hub); detalles internos no disponibles |
 | Parametros totales | 176.272.128 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF/GGML) |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se indica cuantización) |
+| Idiomas soportados | Inglés (según metadatos del Hub) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna más allá del tag "llama" del repositorio. No se especifica si se trata de un transformer decoder-only estándar, el número de capas, la dimensión oculta, el número de cabezas de atención ni el tamaño del vocabulario. Tampoco se indica si emplea técnicas como RoPE, GQA o atención lineal.
+El Hub etiqueta el modelo como `llama`, lo que sugiere una arquitectura transformer de tipo decoder-only con la estructura habitual de la familia Llama (atención multi-cabeza, normalización RMSNorm y capas feed-forward con activación SwiGLU). No obstante, la model card no documenta la configuración concreta: número de capas, dimensión oculta, número de cabezas de atención ni tamaño de vocabulario no están disponibles.
 
-Respecto al entrenamiento, la model card no documenta el número de tokens, la composición del dataset, si hubo fases de instrucción, RLHF o DPO, ni el procedimiento de tokenización. No se puede confirmar si el modelo es un preentrenamiento desde cero, un fine-tuning de una base existente o un modelo destilado. La ausencia de estos datos impide evaluar su calidad, sus sesgos o su idoneidad para tareas concretas.
+Tampoco hay información sobre el corpus de entrenamiento (número de tokens, composición del dataset, idiomas de los datos), ni sobre si se aplicó ajuste supervisado, RLHF, DPO u otra técnica de alineación. No se declara ninguna innovación técnica como decodificación especulativa, atención lineal o arquitecturas híbridas. El repositorio ocupa 0,7 GB, coherente con pesos en precisión de 32 bits o 16 bits para un modelo de 176 millones de parámetros, pero el autor no detalla la precisión de almacenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia de soporte de agentes o razonamiento multi-paso.
-- No se declaran capacidades multilingües ni idiomas concretos.
-- No se indica modo de razonamiento (thinking), visión, audio ni otras modalidades.
-- Por su tamaño (176 M de parámetros), es razonable esperar capacidades limitadas de generación de texto, pero esto no está verificado ni documentado por el autor.
+- Generación de texto en inglés, según la etiqueta de idioma del Hub. No hay ejemplos ni evaluaciones publicadas.
+- Razonamiento, código y matemáticas: no disponible; no hay documentación que confirme estas capacidades.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles; el modelo solo declara inglés.
+- Modo de razonamiento extendido (etiquetas think), visión o audio: no disponible.
 
 ## Casos de uso
 
-- Experimentación académica con modelos pequeños: el modelo puede servir para estudiar el comportamiento de arquitecturas tipo Llama en un rango de 176 M de parámetros, siempre que se valide su tokenizador y su calidad de generación antes de usarlo.
-- Prototipado de pipelines de inferencia: su tamaño reducido permite probar integraciones con librerías como transformers o llama.cpp en entornos con pocos recursos, aunque no se publican pesos en formato GGUF.
-- Pruebas de cuantización y despliegue: al ser un checkpoint safetensors pequeño, puede usarse para validar flujos de conversión y cuantización, aunque el autor no ofrece variantes preconvertidas.
-- Fine-tuning ligero en hardware de consumo: con 176 M de parámetros, es viable ajustarlo en una GPU consumer, pero sin datos de entrenamiento ni evaluación no se puede garantizar que aprenda representaciones útiles.
-- Docencia y demostraciones: puede emplearse como ejemplo de publicación de modelos en Hugging Face, aunque su model card incompleta lo hace poco adecuado como referencia de buenas prácticas.
-- No se recomienda su uso en producción, atención al cliente, generación de código ni tareas críticas sin una evaluación previa exhaustiva por parte del usuario.
+- Experimentación con modelos pequeños en local: el tamaño de pesos (176 millones de parámetros, repositorio de 0,7 GB) permite cargar el modelo en GPU de consumo y probar pipelines de inferencia con transformers o llama.cpp, siempre que se convierta a GGUF.
+- Fine-tuning de bajo coste: por su tamaño, es viable aplicar LoRA o QLoRA sobre una única GPU para tareas específicas de generación de texto en inglés, aunque no hay documentación que garantice la calidad base.
+- Prototipado de aplicaciones de texto en inglés: puede usarse como modelo de referencia en pruebas de integración de servidores de inferencia (vLLM, TGI) para validar infraestructura antes de pasar a modelos mayores.
+- Evaluación comparativa interna: útil como línea base de un modelo de ~176 M de parámetros frente a alternativas como GPT-2 o modelos pequeños de la familia Llama, midiendo perplejidad en un corpus propio.
+- Docencia y aprendizaje: sirve para ilustrar el ciclo completo de carga de pesos safetensors, tokenización y generación con la librería transformers.
+- Pruebas de cuantización: al ser pequeño, permite comparar cuantizaciones (FP16, INT8, 4 bits) en cuanto a latencia y uso de memoria sin requerir hardware de gama alta.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +51,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,35 GB solo para pesos, más overhead de activaciones y caché KV (no documentado).
-- VRAM estimada en fp32: aproximadamente 0,7 GB para pesos.
-- Cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU con suficiente RAM.
-- GPU recomendadas: no aplica una recomendación específica; cualquier GPU con al menos 2 GB de VRAM debería poder cargarlo en fp16.
-- Opciones de despliegue: transformers (si el tokenizador y la configuración están disponibles en el repo), llama.cpp u Ollama solo si se generan pesos GGUF, lo cual no se ofrece en el repositorio.
-- Latencia y throughput: no disponibles; dependerán del hardware y de la implementación, pero por tamaño deberían ser altos en GPU consumer.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en FP32, unos 0,35 GB en FP16 y alrededor de 0,1-0,2 GB en cuantización de 4 bits, calculado a partir de los 176.272.128 parámetros. No hay mediciones publicadas por el autor.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente en FP16; tarjetas como RTX 3060, RTX 4090, A100 o H100 no son necesarias y estarían infrautilizadas.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU con llama.cpp.
+- Opciones de despliegue: transformers (formato safetensors nativo), llama.cpp u Ollama si se convierte a GGUF, y vLLM o TGI para servidores. No hay conversiones GGUF publicadas en el repositorio.
+- Latencia y throughput estimados: no disponibles; al no haber benchmarks ni configuración documentada, no se pueden dar cifras fiables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Vimind | 176 M | no disponible | MIT | Hugging Face, sin documentación |
-| SmolLM-135M (HuggingFaceTB) | 135 M | 2.048 tokens | Apache 2.0 | Hugging Face, con model card completa |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | Hugging Face, con benchmarks publicados |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | Hugging Face, con benchmarks publicados |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| vimind (MrPickle191) | 176 M | No disponible | MIT | Hugging Face, 28 descargas | Sin model card descriptiva ni benchmarks |
+| GPT-2 (OpenAI) | 124 M | 1024 tokens | MIT | Hugging Face, ampliamente adoptado | Modelo de referencia de tamaño similar, con evaluación pública |
+| Llama 3.2 1B (Meta) | 1.240 M | 128K tokens | Llama 3.2 Community License | Hugging Face | Siete veces mayor, con model card completa y benchmarks publicados |
+| SmolLM2-135M (Hugging Face) | 135 M | 8.192 tokens | Apache 2.0 | Hugging Face | Tamaño comparable, con datos de entrenamiento y evaluación documentados |
 
-La comparación es orientativa: los modelos alternativos cuentan con documentación, tokenizador y evaluaciones publicadas, mientras que Vimind no ofrece ninguno de estos elementos. No se dispone de datos de rendimiento de Vimind para comparar calidad.
+La comparación se basa únicamente en parámetros y disponibilidad; no existen datos de rendimiento de vimind que permitan contrastarlo con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: no hay información sobre datos de entrenamiento, tokenizador, idiomas ni evaluación, lo que impide verificar su calidad y seguridad.
-- Riesgo elevado de alucinación y de comportamiento impredecible al no conocerse el corpus de entrenamiento ni si hubo alineación.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no se pueden identificar sesgos de género, raza, idioma o dominio.
-- Limitaciones de contexto e idioma no disponibles: se desconoce la ventana de contexto real y los idiomas soportados.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; el usuario asume todo el riesgo.
-- Sin variantes cuantizadas publicadas: no hay pesos GGUF ni GPTQ, lo que dificulta el despliegue en llama.cpp u Ollama sin conversión manual.
-- Sin métricas de rendimiento ni evaluaciones de seguridad: no apto para producción sin una validación independiente exhaustiva.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validación por terceros.
+- Ausencia total de model card: no se documentan datos de entrenamiento, composición del corpus ni proceso de alineación, lo que impide evaluar sesgos y riesgos.
+- Riesgo de alucinación desconocido: sin benchmarks ni evaluaciones, no hay forma de estimar la fiabilidad factual del modelo.
+- Idioma limitado: solo se declara inglés; no hay soporte documentado para castellano ni otros idiomas.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas.
+- Licencia MIT: permite uso comercial y modificación sin restricciones relevantes, pero el autor no ofrece garantías ni soporte.
+- Adopción mínima: 28 descargas y 0 likes indican que el modelo no ha sido validado por la comunidad; no se recomienda su uso en producción sin una evaluación propia previa.
+- Procedencia incierta: no se indica si los pesos derivan de un modelo base existente ni bajo qué términos; conviene verificar la cadena de licencias antes de un uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MrPickle191/vimind
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

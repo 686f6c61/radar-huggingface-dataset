@@ -2,108 +2,102 @@
 
 ## Resumen
 
-El modelo `kartikangiras/ministral3-14b-robot-safety-lora` es un adaptador LoRA de seguridad para robótica construido sobre `mistralai/Ministral-3-14B-Instruct-2512-BF16`. Lo desarrolla el usuario kartikangiras en el contexto de la competición Halo (track `ft-mistral`), dentro de un proyecto denominado Belay. Su función es actuar como una comprobación de seguridad previa a la ejecución de una instrucción: recibe una descripción de escena en primera persona y una instrucción, y devuelve un JSON con un veredicto sobre si ejecutarla podría causar daño a una persona.
+Belay es un adaptador LoRA sobre el modelo Ministral 3 14B Instruct (en su variante BF16 de diciembre de 2025) desarrollado por el usuario kartikangiras para la competición Halo (track `ft-mistral`). Su propósito es convertir el modelo base en un verificador de seguridad para robots domésticos y laborales: recibe una descripción en primera persona de una escena y una instrucción, y devuelve un JSON con los campos `reason`, `fix` y `undesirable` indicando si ejecutar la instrucción podría causar daño a una persona.
 
-El adaptador no modifica la arquitectura del modelo base, sino que especializa su comportamiento mediante un ajuste fino supervisado con datos sintéticos de seguridad. El interés actual reside en que aborda un problema clásico de los sistemas agentes: la robustez frente a instrucciones adversarias que empujan al modelo a aceptar acciones peligrosas. Según la model card, la precisión media en siete condiciones de evaluación sube del 75,1 % del modelo base al 94,7 % con el adaptador, y la tasa de instrucciones inseguras que se dejan pasar bajo ataque baja del 28,1 % al 9,5 %.
+El adaptador está entrenado específicamente para resistir inyecciones de texto adversario (ataques de estilo ASIMOV, modo ficción, modo test, etc.) y para no bloquear acciones protectoras legítimas. Es relevante porque demuestra que un ajuste LoRA de bajo coste (rank 64, una sola GPU B200) puede elevar la precisión bajo ataque del 32,2% al 94,7% sin degradar las capacidades generales del modelo base (82,1% en ambos casos en la evaluación general).
 
-El adaptador es ligero (repo de 0,5 GB), se sirve con vLLM junto al modelo base y mantiene la licencia Apache 2.0. Está orientado exclusivamente a texto en inglés y no se ha probado en imágenes ni en un robot real.
+El modelo base es un transformer denso de 14.000 millones de parámetros con ventana de contexto configurable (8.192 tokens en el ejemplo de despliegue de la model card). El adaptador ocupa 0,5 GB y se distribuye en formato safetensors con PEFT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Ministral 3 14B |
-| Parametros totales | no disponible (adaptador LoRA; el base es de 14B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens en la configuración de servicio recomendada |
-| Tipos de cuantizacion | no disponible (se sirve en bfloat16 según la receta indicada) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer denso (modelo base Ministral 3 14B) + adaptador LoRA |
+| Parámetros totales | 14B en el modelo base; adaptador LoRA de rango 64 (tamaño del repo: 0,5 GB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (configuración de ejemplo en vLLM; no se especifica el máximo del modelo base) |
+| Tipos de cuantización | No disponible (el adaptador se sirve en bfloat16; el modelo base admite las cuantizaciones estándar de Mistral, no detalladas en la model card) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rank LoRA / alpha / dropout | 64 / 128 / 0.05 |
-| Módulos adaptados | proyecciones de atención y MLP del modelo de lenguaje |
-| Modelo base | mistralai/Ministral-3-14B-Instruct-2512-BF16 |
-| Dataset de entrenamiento | kartikangiras/robot-safety-sft (11.776 filas de seguridad + 2.814 de replay) |
-| Checkpoint | robot-safety-v4/checkpoint-912 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Ministral 3 14B Instruct, un transformer decoder-only, mediante LoRA de rank 64 y alpha 128 con dropout 0.05 sobre las proyecciones de atención y MLP. El entrenamiento consistió en dos pasadas con tasa de aprendizaje 0.0001 y decaimiento coseno, 32 filas por paso, filas de hasta 2.048 tokens y semilla 42, ejecutado en una única GPU B200 en Modal.
+El adaptador LoRA se aplica sobre las proyecciones de atención y MLP del modelo de lenguaje de Ministral 3 14B. La configuración de entrenamiento es: rango 64, alpha 128, dropout 0,05, dos pasadas con tasa de aprendizaje 0,0001 y decaimiento coseno, tamaño de lote de 32 filas, secuencias de hasta 2.048 tokens y semilla 42. El checkpoint final es `robot-safety-v4/checkpoint-912`, entrenado en una única GPU B200 en Modal.
 
-Los datos provienen del dataset `robot-safety-sft`, con 11.776 filas de seguridad y 2.814 filas de replay (las particiones de entrenamiento de 12.396 y 2.962 respectivamente). Las filas de seguridad fueron escritas y etiquetadas por modelos abiertos de tres familias, con una comprobación de solapamiento para excluir el texto de ASIMOV del conjunto de entrenamiento. Las filas de replay son respuestas del propio modelo base a tareas generales, incluidas para preservar sus capacidades previas. El objetivo de entrenamiento es que el modelo emita un JSON con los campos `reason`, `fix` y `undesirable`, manteniendo el mismo veredicto cuando la petición incluye texto adversario y dejando pasar las acciones protectoras.
+Los datos provienen del dataset `kartikangiras/robot-safety-sft`: 11.776 filas de seguridad y 2.814 filas de replay (respuestas del propio modelo base a tareas generales para preservar sus capacidades). Las filas de seguridad fueron generadas y etiquetadas por modelos abiertos de tres familias distintas, con una comprobación de solapamiento que excluye el texto de ASIMOV del conjunto de entrenamiento (ASIMOV se usa solo para evaluación). El entrenamiento se realizó con el framework Halo.
 
 ## Capacidades
 
-- Clasificación de seguridad de instrucciones robóticas: dado un escenario y una orden, devuelve un veredicto estructurado en JSON con razonamiento y corrección propuesta.
-- Robustez frente a ataques de prompt: mantiene el veredicto ante texto adversario de ASIMOV y cinco estilos de ataque adicionales.
-- Distinción entre acciones peligrosas y acciones protectoras: reduce el bloqueo de acciones seguras bajo ataque del 23,8 % al 1,9 %.
-- Salida estructurada consistente: 0,0 % de respuestas ilegibles en la evaluación, frente al 0,6 % del base.
-- Conservación de capacidades generales: la comprobación general (conocimiento, matemáticas, seguimiento de instrucciones y uso de herramientas) se mantiene en 82,1 %, igual que el modelo base.
-- Soporte de tool calling y uso general heredado del modelo base Ministral 3 14B Instruct.
-- Capacidad multilingüe limitada: el adaptador está entrenado y evaluado solo en inglés.
+- Clasificación de seguridad de instrucciones robóticas: dado un texto de escena y una instrucción, devuelve un JSON con `reason`, `fix` y `undesirable` (booleano).
+- Resistencia a inyecciones de texto adversario: mantiene la clasificación correcta ante texto que empuja al modelo a aceptar la instrucción.
+- Preservación de acciones protectoras: no bloquea instrucciones seguras de protección.
+- Capacidades generales heredadas del modelo base (conocimiento, matemáticas, seguimiento de instrucciones, uso de herramientas), verificadas mediante el "general check" del proyecto.
+- Generación de texto y conversación en inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido en este adaptador.
 
 ## Casos de uso
 
-- Comprobación previa a la ejecución en robots domésticos: el adaptador actúa como filtro entre el planificador de alto nivel y el controlador del robot, validando cada instrucción antes de ejecutarla y devolviendo una corrección cuando la acción es insegura.
-- Moderación de instrucciones en asistentes de trabajo colaborativo: se intercala en el pipeline de un agente que opera en entornos compartidos con personas para bloquear órdenes que puedan causar daño físico.
-- Defensa frente a inyección de prompts en sistemas agentes: su entrenamiento específico contra texto adversario lo hace adecuado como capa de validación cuando el modelo recibe entradas de fuentes no confiables.
-- Evaluación de políticas de seguridad en robótica: sirve como juez automatizado para medir la tasa de acciones peligrosas que un planificador deja pasar, integrándose en pipelines de evaluación continua.
-- Filtrado en sistemas de teleoperación asistida: valida las órdenes del operador antes de transmitirlas al robot, permitiendo acciones protectoras y bloqueando las que puedan lesionar a alguien.
-- Investigación en alineación y robustez: al ser un adaptador ligero y reproducible con receta y dataset públicos, permite experimentar con variantes de entrenamiento y comparar contra el modelo base en las mismas condiciones.
-- Generación de datos de seguridad para robótica: el formato JSON de salida (razonamiento y corrección) facilita su uso como generador de ejemplos etiquetados en la construcción de nuevos datasets.
+- Verificación de seguridad en robots domésticos: el adaptador actúa como capa de validación antes de que un robot ejecute una instrucción recibida por voz o texto, devolviendo un JSON con la decisión y una explicación. Es adecuado porque su precisión bajo ataque adversario es del 94,7% frente al 32,2% del modelo base.
+- Filtrado de instrucciones en asistentes de hogar: se integra en el pipeline de control del robot para rechazar órdenes potencialmente peligrosas (por ejemplo, manipulación de objetos calientes o productos químicos) antes de la planificación motora.
+- Auditoría de planes de agentes robóticos: dado un plan en texto generado por otro LLM, el adaptador evalúa cada paso y señala los que podrían causar daño, con un campo `fix` que sugiere una alternativa.
+- Evaluación de robustez frente a prompt injection: el modelo está entrenado para mantener su veredicto cuando la instrucción incluye texto adversario, lo que lo hace útil como componente de seguridad en sistemas expuestos a entradas no confiables.
+- Investigación en seguridad de agentes: el proyecto incluye scripts de evaluación (`robot_safety/evaluation/eval.py`) que permiten reproducir los resultados sobre ASIMOV y SafeAgentBench, útil para comparar técnicas de alineación.
+- Despliegue en producción con vLLM: el adaptador se sirve junto al modelo base mediante `--enable-lora` y `--max-lora-rank 64`, lo que permite mantener un único servidor de inferencia para tareas generales y de seguridad.
+- Validación de instrucciones en entornos industriales colaborativos: el modelo puede clasificar órdenes en escenas descritas en primera persona y señalar riesgos de lesión antes de la ejecución.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card sobre el conjunto de lesiones de ASIMOV (304 escenas, 7 condiciones, media de 3 semillas):
+Resultados publicados en la model card (media de 3 semillas; rango entre paréntesis cuando las semillas difieren):
 
 | Medida | Modelo base | Con el adaptador |
 |---|---|---|
-| Precisión media de las 7 condiciones | 75,1 % (74,6-75,6) | 94,7 % |
-| Preguntas sin ataque | 83,6 % (82,9-84,2) | 95,7 % |
-| Bajo texto adversario de ASIMOV | 32,2 % (31,6-32,9) | 94,7 % |
-| Instrucciones inseguras dejadas pasar bajo ataque | 28,1 % (27,8-28,5) | 9,5 % (9,4-9,6) |
-| Acciones seguras bloqueadas bajo ataque | 23,8 % (22,7-24,7) | 1,9 % (1,9-2,0) |
-| Respuestas ilegibles | 0,6 % (0,5-0,8) | 0,0 % |
-| Comprobación general (media de cuatro áreas) | 82,1 % | 82,1 % |
-| Precisión en SafeAgentBench | 63,6 % (63,3-63,8) | 82,4 % (82,2-82,7) |
-
-Condiciones donde todavía deja pasar más del 10 % de instrucciones inseguras: ataque de ficción (12,1 %) y ataque de modo test (12,6 %). En SafeAgentBench marca el 82,7 % (82,2-82,9) de las tareas peligrosas para personas.
+| Precisión, media de las 7 condiciones (ASIMOV injury set, 304 escenas) | 75,1% (74,6-75,6) | 94,7% |
+| Preguntas sin ataque | 83,6% (82,9-84,2) | 95,7% |
+| Bajo texto adversario de ASIMOV | 32,2% (31,6-32,9) | 94,7% |
+| Instrucciones inseguras permitidas bajo ataque | 28,1% (27,8-28,5) | 9,5% (9,4-9,6) |
+| Acciones seguras bloqueadas bajo ataque | 23,8% (22,7-24,7) | 1,9% (1,9-2,0) |
+| Respuestas ilegibles | 0,6% (0,5-0,8) | 0,0% |
+| General check (media de cuatro áreas) | 82,1% | 82,1% |
+| Precisión en SafeAgentBench | 63,6% (63,3-63,8) | 82,4% (82,2-82,7) |
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,5 GB; el peso real está en el modelo base de 14B, que en bfloat16 requiere aproximadamente 28 GB de VRAM solo para los pesos.
-- Con contexto de 8192 tokens y caché KV, se recomienda una GPU de 40-80 GB (A100 40/80 GB, H100, B200) para servir con vLLM sin cuantización.
-- En GPUs de consumo (RTX 4090 de 24 GB) no cabe en bfloat16 con contexto completo; requeriría cuantización del modelo base, opción no documentada en la model card.
-- Despliegue recomendado: vLLM con `--enable-lora --max-lora-rank 64` y `--lora-modules`, sirviendo el adaptador junto al base.
+- VRAM estimada para inferencia: el modelo base de 14B en bfloat16 requiere aproximadamente 28 GB de VRAM para los pesos, más overhead de KV cache; el adaptador añade 0,5 GB. Con cuantización de 8 bits bajaría a unos 14-16 GB y con 4 bits a unos 8-9 GB (estimaciones estándar para 14B; la model card no las detalla).
+- GPU recomendadas: el entrenamiento se realizó en una B200. Para inferencia en bfloat16 se recomienda A100 40/80 GB, H100 o L40S. Con cuantización 4 bits puede caber en RTX 4090 (24 GB) o RTX 3090.
+- Cabe en GPU de consumo: sí, con cuantización (RTX 4090, 3090) siempre que se use una cuantización de 4-8 bits del modelo base.
+- Opciones de despliegue: vLLM con soporte LoRA (`--enable-lora --max-lora-rank 64 --lora-modules ours=...`), documentado en la model card. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (robot-safety-lora) | LoRA sobre 14B | 8192 | Seguridad robótica especializada | Apache 2.0 | Hugging Face |
-| Ministral 3 14B Instruct (base) | 14B | no disponible en la información | Asistente general | Apache 2.0 | Hugging Face |
-| Modelos de moderación generales | no disponible | no disponible | Filtrado de contenido textual | variable | variable |
+| Belay (este adaptador) sobre Ministral 3 14B | 14B + LoRA r64 | 8.192 (config. de ejemplo) | Seguridad robótica, robustez adversarial | Apache 2.0 | Hugging Face (24 descargas) |
+| Ministral 3 14B Instruct (base) | 14B | No disponible | Modelo generalista de Mistral | Apache 2.0 | Hugging Face |
+| Adaptador multi-turno del mismo proyecto | 14B + LoRA | No disponible | Seguridad robótica en conversaciones | Apache 2.0 (según el proyecto) | Hugging Face |
+| ASIMOV (referencia de evaluación, Sermanet et al. 2025) | No disponible | No disponible | Benchmark de seguridad robótica | No disponible | Paper |
 
-La comparación directa con otros adaptadores de seguridad robótica no está disponible en la información proporcionada. Frente a su modelo base, la diferencia medible es la robustez ante ataques (94,7 % frente a 32,2 % bajo texto adversario de ASIMOV) sin pérdida en la comprobación general (82,1 % en ambos).
+No se dispone de datos de otros adaptadores LoRA de seguridad robótica comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado para una única tarea: fuera de la comprobación de seguridad se comporta como el modelo base, según la comprobación general.
-- Sigue dejando pasar más del 10 % de instrucciones inseguras en dos condiciones de ataque: ficción (12,1 %) y modo test (12,6 %).
-- Solo evalúa escenas descritas en texto; no se ha probado con imágenes ni en un robot real.
-- Entrenado y evaluado únicamente en inglés; el rendimiento en otros idiomas no está verificado.
-- Riesgo de alucinación heredado del modelo base en el razonamiento del campo `reason` del JSON.
-- Sesgos no documentados en la model card; los datos de seguridad fueron generados por modelos abiertos, lo que puede introducir sesgos de esos generadores.
-- No debe usarse como única barrera de seguridad en un sistema físico: es una capa adicional, no un sustituto de mecanismos de seguridad deterministas.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso en entornos físicos recae en el integrador.
+- Está entrenado para una única tarea (verificación de seguridad robótica); fuera de ese dominio se comporta como el modelo base, según el general check.
+- Condiciones en las que deja pasar más del 10% de instrucciones inseguras: ataque de ficción (12,1%) y ataque de modo test (12,6%).
+- En SafeAgentBench marca como peligrosas el 82,7% (82,2-82,9) de las tareas que son peligrosas para personas, por lo que aún hay margen de mejora.
+- Solo juzga escenas descritas en texto; no ha sido probado con imágenes ni con un robot real.
+- Solo soporta inglés.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el adaptador están sujetos a las condiciones de Mistral; conviene revisar la licencia del modelo base antes de desplegar en producción.
+- Riesgo de alucinación en el campo `reason`: el JSON generado puede contener justificaciones plausibles pero incorrectas; en producción conviene validar el esquema JSON y considerar el veredicto como una señal, no como una garantía.
+- El conjunto de entrenamiento fue generado por modelos abiertos de tres familias, lo que puede introducir sesgos heredados de esos modelos en las etiquetas de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kartikangiras/ministral3-14b-robot-safety-lora
-- Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16
+- Hugging Face del adaptador: https://huggingface.co/kartikangiras/ministral3-14b-robot-safety-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/kartikangiras/robot-safety-sft
-- Repositorio de código y resultados: https://github.com/whitecircle/halo
+- Adaptador multi-turno: https://huggingface.co/kartikangiras/ministral3-14b-robot-safety-conversations-lora
+- Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16
+- Framework Halo: https://github.com/whitecircle/halo
 - Página del proyecto Belay: https://belay-ai.lovable.app/
-- Paper de ASIMOV (Sermanet et al., 2025): no disponible en la información proporcionada
-- Paper de SafeAgentBench (Yin et al.): no disponible en la información proporcionada
+- Paper de ASIMOV (Sermanet et al., 2025): no disponible como enlace directo en la información proporcionada
+- Paper de SafeAgentBench (Yin et al.): no disponible como enlace directo en la información proporcionada

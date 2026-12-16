@@ -5,7 +5,7 @@
   "author": "yuhuanstudio",
   "url": "https://huggingface.co/yuhuanstudio/Yunmo-Next-1B-Instruct-MLX-4bit",
   "created_at": "2026-11-25T01:04:36.000Z",
-  "updated_at": "2026-11-25T01:05:28.000Z",
+  "updated_at": "2026-12-15T10:47:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": 1013956456,
   "parameters_human": "1.01B",

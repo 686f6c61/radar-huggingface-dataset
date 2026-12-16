@@ -2,95 +2,95 @@
 
 ## Resumen
 
-samrpo-table6_adaptive-dvao_s43 es un ajuste fino por aprendizaje por refuerzo del modelo deepseek-ai/DeepSeek-R1-Distill-Qwen-7B, publicado por el usuario noMushroom. Se trata de un checkpoint experimental de la familia SA-MRPO, orientado a mejorar el razonamiento matematico mediante una recompensa multiple que combina correccion de la respuesta con una penalizacion cuadratica sobre la longitud de la respuesta. El objetivo es reducir la verbosidad del modelo base sin sacrificar precision en tareas de matematicas.
+samrpo-table6_adaptive-dvao_s43 es un checkpoint experimental de investigación publicado por el usuario noMushroom, derivado mediante ajuste fino por refuerzo (RL) del modelo deepseek-ai/DeepSeek-R1-Distill-Qwen-7B. Forma parte de los experimentos SA-MRPO (un marco de optimización de política con múltiples recompensas) y, concretamente, corresponde a la variante DVAO con semilla 43 y configuración de razonamiento adaptativo.
 
-El modelo conserva la arquitectura Qwen2 del modelo base, con 7.615.616.512 parametros (aproximadamente 7,6 mil millones) en un transformer denso. El entrenamiento se realizo durante una sola epoca (149 pasos) sobre el dataset DeepScaleR-Preview, con 4 respuestas por prompt, 256 prompts por paso, tasa de aprendizaje de 1e-6 y un limite de 4.096 tokens por respuesta. El ajuste se enmarca en un regimen de razonamiento adaptativo con un objetivo de longitud entre 1.024 y 2.048 tokens.
+El modelo hereda la arquitectura Qwen2 del checkpoint base de DeepSeek, con 7.615.616.512 parámetros en precisión float32 y una ventana de contexto que no se detalla en la documentación disponible. Su interés radica en que ejemplifica una línea de trabajo centrada en controlar la longitud de las cadenas de razonamiento mediante recompensas de longitud cuadráticas, un problema relevante para desplegar modelos de razonamiento en producción sin disparar costes de inferencia.
 
-La relevancia de esta publicacion es principalmente metodologica: sirve como evidencia reproducible de los experimentos SA-MRPO (tablas 4 y 6, figuras 2-3 del articulo asociado) y como checkpoint de referencia para quienes investigan tecnicas de control de longitud en modelos de razonamiento. No es un modelo pensado para produccion generalista, sino un artefacto de investigacion con resultados de evaluacion externa publicados y una licencia permisiva (MIT) heredada del modelo base.
+No es un modelo destinado a uso general: es un artefacto reproducible asociado a las tablas 4 y 6 y a las figuras 2-3 de un artículo sobre SA-MRPO, pensado para que otros investigadores puedan replicar y comparar resultados de entrenamiento con RL sobre tareas matemáticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2) |
+| Arquitectura | Transformer tipo Qwen2 (derivada de DeepSeek-R1-Distill-Qwen-7B) |
 | Parametros totales | 7.615.616.512 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (el modelo base DeepSeek-R1-Distill-Qwen-7B soporta 128K tokens; no confirmado en esta ficha) |
-| Tipos de cuantizacion | No disponible en la model card; el checkpoint se distribuye en float32 |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32; admite cuantizacion estandar de transformers/GGUF no verificada) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del DeepSeek-R1-Distill-Qwen-7B, que a su vez es un destilado de razonamiento de DeepSeek-R1 sobre la arquitectura Qwen2. Por tanto, hereda un transformer decoder-only denso con atencion multi-cabeza estandar y sin mecanismos de mezcla de expertos. El checkpoint se publica en float32, lo que explica el tamano del repositorio (30,5 GB) frente a los aproximadamente 15 GB que ocuparian los mismos pesos en bfloat16.
+El modelo parte de DeepSeek-R1-Distill-Qwen-7B, un transformer denso de la familia Qwen2 destilado a partir de DeepSeek-R1. Sobre esa base se aplicó un ajuste fino con aprendizaje por refuerzo denominado DVAO, dentro del marco SA-MRPO, con una semilla fija (43) y una configuración de razonamiento adaptativo que combina una recompensa de corrección con una recompensa cuadrática de longitud acotada entre L_min = 1024 y L_max = 2048 tokens.
 
-El entrenamiento emplea aprendizaje por refuerzo con recompensa multiple (multi-reward) bajo el metodo SA-MRPO, en la variante DVAO, con semilla 43. La recompensa combina la correccion de la respuesta con una penalizacion cuadratica sobre la longitud, con cotas (L_min, L_max) = (1024, 2048) tokens. Se entreno durante una epoca (149 pasos) sobre DeepScaleR-Preview, con 4 respuestas por prompt, 256 prompts por paso, tasa de aprendizaje 1e-6 y limite de 4.096 tokens por respuesta. La configuracion exacta esta en `samrpo/configs/table6_adaptive.yaml` del repositorio de codigo asociado. No se documentan en la model card detalles sobre la composicion del dataset mas alla de su nombre, ni sobre el uso de RLHF/DPO adicional.
+El entrenamiento se realizó durante una época (149 pasos) sobre el conjunto DeepScaleR-Preview, con 4 respuestas por prompt, 256 prompts por paso, tasa de aprendizaje de 1e-6 y un límite de 4096 tokens por respuesta. El objetivo de la recompensa de longitud es penalizar o premiar la extensión de la cadena de razonamiento según se acerque a la ventana objetivo, de modo que el modelo aprenda a razonar de forma más concisa sin perder precisión en tareas matemáticas. El repositorio contiene la política final en float32.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico: el modelo esta especializado en resolver problemas de matematicas con cadenas de razonamiento, heredando la capacidad del DeepSeek-R1-Distill-Qwen-7B.
-- Razonamiento de multiples pasos con control de longitud: el entrenamiento con recompensa de longitud cuadratica busca respuestas mas concisas (media de 504 tokens en la evaluacion externa).
-- Generacion de codigo y matematicas: capacidades heredadas del modelo base, aunque no se documentan evaluaciones especificas en la model card.
-- Soporte de tool calling / function calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado especificamente.
-- Capacidades multilingues: no documentadas; los idiomas no estan disponibles en la ficha.
-- Capacidad especial: modo de razonamiento adaptativo con objetivo de longitud entre 1024 y 2048 tokens.
+- Generación de texto y razonamiento matemático de varios pasos, heredado del modelo base destilado de DeepSeek-R1.
+- Resolución de problemas de competición (AIME, AMC, MATH, Minerva) con cadenas de razonamiento explícitas.
+- Control adaptativo de la longitud de la respuesta gracias a la recompensa de longitud cuadrática del entrenamiento.
+- Conversación multi-turno básica (etiqueta `conversational` en el Hub).
+- Compatibilidad con `text-generation-inference` y endpoints estándar de transformers.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Investigacion en RL para modelos de razonamiento: el checkpoint sirve como referencia reproducible de los experimentos SA-MRPO (tablas 4 y 6, figuras 2-3), util para validar implementaciones propias del metodo.
-- Estudio del control de longitud en cadenas de razonamiento: permite analizar el efecto de la penalizacion cuadratica sobre la verbosidad y la precision en tareas de matematicas.
-- Evaluacion comparativa de tecnicas de recompensa multiple: al ser un checkpoint con semilla y configuracion documentadas, facilita la reproducibilidad de experimentos academicos.
-- Generacion de soluciones matematicas concisas: para entornos donde se prioriza brevedad (media de 504 tokens) frente a explicaciones largas, como resumenes de resoluciones paso a paso.
-- Base para ajustes posteriores: al estar bajo licencia MIT y en float32, puede servir como punto de partida para nuevos entrenamientos por refuerzo o destilaciones.
-- Prototipado de pipelines de evaluacion: el repositorio incluye un comando de evaluacion (`python -m samrpo.evaluate`) que facilita integrar el modelo en flujos de validacion automatizada.
+- Evaluación reproducible de métodos de RL: el checkpoint está pensado para reproducir las tablas 4 y 6 y las figuras 2-3 del artículo de SA-MRPO, ejecutando `scripts/eval_math.py` con el código publicado.
+- Investigación sobre control de longitud en razonamiento: permite comparar políticas entrenadas con recompensa de longitud cuadrática frente a baselines sin esa penalización, midiendo precisión y tokens medios por respuesta.
+- Generación de soluciones matemáticas concisas: con una media de 504 tokens por respuesta en evaluación, es adecuado para escenarios donde el coste por token importa y se prefiere una cadena de razonamiento acotada.
+- Benchmarking de destilación de modelos de razonamiento: sirve como referencia para estudiar cuánto rendimiento se conserva tras un ajuste RL de una época sobre un modelo destilado de 7B.
+- Docencia e investigación académica: al estar bajo licencia MIT y publicarse en float32, puede inspeccionarse y modificarse libremente en entornos universitarios.
+- Base para experimentos de ajuste posterior: al ser un checkpoint intermedio de una línea de experimentos, puede utilizarse como punto de partida para nuevas variantes de SA-MRPO con otras semillas o configuraciones.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion externa publicados en la model card (decodificacion greedy, limite de 4.096 tokens):
+Evaluación externa con decodificación greedy y límite de 4096 tokens, según la model card:
 
 | Benchmark | Problemas | Precision (%) | Tokens medios de respuesta |
 |---|---|---|---|
-| AIME24 | 30 | 6,67 | 633 |
-| AMC23 | 83 | 46,99 | 535 |
-| MATH500 | 500 | 71,80 | 421 |
-| Minerva | 272 | 25,74 | 425 |
-| Media | | 37,80 | 504 |
+| AIME24 | 30 | 6.67 | 633 |
+| AMC23 | 83 | 46.99 | 535 |
+| MATH500 | 500 | 71.80 | 421 |
+| Minerva | 272 | 25.74 | 425 |
+| Media | — | 37.80 | 504 |
 
-No se proporcionan resultados comparativos con el modelo base ni con otros modelos en la informacion disponible.
+No se han publicado en la información disponible resultados comparativos frente a otros checkpoints de la misma serie ni frente al modelo base sin ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint se distribuye en float32 (unos 30,5 GB), por lo que en precision completa requiere aproximadamente 30-32 GB de VRAM. En bfloat16 o float16 se reduce a unos 15-16 GB.
-- GPU recomendadas: A100 (40/80 GB), H100, o GPUs consumer de gama alta con 16-24 GB para versiones en media precision (RTX 4090, RTX 3090, A6000).
-- Cabe en GPU consumer: si, en cuantizacion de 8 bits o en bfloat16 en GPUs con 16 GB o mas; en float32 requiere GPUs profesionales.
-- Opciones de despliegue: transformers (soporte nativo, con `device_map="auto"`), ademas de vLLM, llama.cpp u Ollama si se generan cuantizaciones GGUF (no incluidas en el repositorio).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en float32: aproximadamente 30,5 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica requiere GPUs de 40 GB o más (A100 40GB/80GB, H100).
+- En cuantización de 16 bits (bf16/fp16) el peso ronda los 15 GB, lo que permite ejecución en una RTX 4090 de 24 GB con margen para contexto moderado.
+- En cuantizaciones de 8 bits o 4 bits (no publicadas oficialmente, pero habituales en llama.cpp/GGUF) podría caber en GPUs consumer de 12-16 GB, aunque no hay artefactos GGUF en el repositorio.
+- Opciones de despliegue: transformers con `device_map="auto"`, text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el Hub). El script de evaluación del autor usa `--tp` con 4 GPUs por defecto.
+- Latencia y throughput: no disponibles. Los tokens medios por respuesta (421-633 según benchmark) dan una idea del coste computacional típico, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Razonamiento matematico | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| samrpo-table6_adaptive-dvao_s43 | 7,6 B | No disponible | Media 37,80 % en AIME24/AMC23/MATH500/Minerva | MIT | Hugging Face |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B | 7,6 B | 128K (segun modelo base) | No disponible en esta ficha | MIT | Hugging Face |
-| Qwen2.5-7B-Instruct | 7,6 B | 128K | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| samrpo-table6_adaptive-dvao_s43 | 7,6B | No disponible | MIT | Checkpoint RL experimental sobre DeepSeek-R1-Distill-Qwen-7B |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B | 7,6B | No disponible en esta ficha | MIT | Modelo base destilado; referencia directa del ajuste |
+| Qwen2-7B | 7,6B | 32K (según documentación de Qwen2) | Apache 2.0 | Modelo original de la familia Qwen2, sin ajuste de razonamiento |
 
-La comparativa se limita al modelo base y a un modelo de tamano similar de la familia Qwen2; no se dispone de resultados de benchmarks de los alternativos en la informacion proporcionada.
+No se dispone de datos de benchmarks del modelo base ni de Qwen2-7B en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint experimental de investigacion, no un modelo validado para produccion; la model card lo describe como parte de los experimentos SA-MRPO.
-- Precision baja en AIME24 (6,67 %), lo que limita su uso en problemas de competicion de alta dificultad.
-- Sesgos conocidos: no documentados en la model card; al heredar del modelo base, puede arrastrar los sesgos de este.
-- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; no se documentan mitigaciones especificas.
-- Limitaciones de contexto o idioma: los idiomas soportados no estan disponibles; el contexto maximo no se especifica en la ficha (el modelo base soporta 128K, pero no se confirma para este checkpoint).
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, aunque el autor no ofrece garantias.
-- Caveat para produccion: el checkpoint se distribuye en float32 (30,5 GB), lo que encarece el despliegue; se recomienda convertir a bfloat16 o cuantizar antes de usarlo en entornos con recursos limitados.
-- El entrenamiento se realizo en una sola epoca (149 pasos) sobre un unico dataset, lo que reduce la diversidad de dominio del ajuste.
+- Es un checkpoint de investigación con 57 descargas y 0 likes; no hay evidencia de validación en producción ni de uso comunitario.
+- Precisión baja en AIME24 (6,67 %) y Minerva (25,74 %), lo que indica limitaciones claras en problemas matemáticos de alta dificultad.
+- No se documentan idiomas soportados; el entrenamiento se centró en matemáticas en inglés, por lo que el rendimiento multilingüe es incierto.
+- No se documenta la longitud de contexto efectiva del checkpoint, aunque el entrenamiento usó respuestas de hasta 4096 tokens.
+- Riesgo de alucinación inherente a los modelos de razonamiento destilados, especialmente fuera del dominio matemático.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero el modelo no está pensado ni validado para ello.
+- Los pesos están en float32 (30,5 GB), lo que complica el despliegue sin cuantización previa.
+- Al ser un artefacto asociado a una tabla concreta de un artículo, su comportamiento está fuertemente condicionado por la configuración de entrenamiento (semilla 43, ventana de longitud 1024-2048); no debe extrapolarse a otras configuraciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/noMushroom/samrpo-table6_adaptive-dvao_s43
+- Hugging Face: https://huggingface.co/noMushroom/samrpo-table6_adaptive-dvao_s43
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
-- Repositorio de codigo asociado (referenciado en la model card): configuracion `samrpo/configs/table6_adaptive.yaml` y comando `python -m samrpo.evaluate` (URL del repositorio no disponible en la informacion proporcionada).
+- Configuración de entrenamiento referenciada: `samrpo/configs/table6_adaptive.yaml` (en el repositorio de código del autor, no enlazado en la información disponible)
+- No se han encontrado otros enlaces (paper, blog, demo) en la información proporcionada.

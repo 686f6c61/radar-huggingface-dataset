@@ -5,7 +5,7 @@
   "author": "rSalone",
   "url": "https://huggingface.co/rSalone/Qwen4-35B-A3B-Tegiwa-JA-uncensored-GGUF",
   "created_at": "2026-12-12T18:30:36.000Z",
-  "updated_at": "2026-12-15T14:11:03.000Z",
+  "updated_at": "2026-12-16T10:08:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1064,
+  "downloads_30d": 2323,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

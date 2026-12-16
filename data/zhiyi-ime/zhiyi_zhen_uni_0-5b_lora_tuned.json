@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "zhiyi-ime/zhiyi_zhen_uni_0.5B_lora_tuned",
+  "slug": "zhiyi-ime-zhiyi_zhen_uni_0-5b_lora_tuned",
+  "author": "zhiyi-ime",
+  "url": "https://huggingface.co/zhiyi-ime/zhiyi_zhen_uni_0.5B_lora_tuned",
+  "created_at": "2026-12-12T02:34:16.000Z",
+  "updated_at": "2026-12-16T20:12:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "input-method",
+    "pinyin",
+    "zhuyin",
+    "jyutping",
+    "traditional-chinese",
+    "ime",
+    "code-switching",
+    "speculative-decoding",
+    "conversational",
+    "zh",
+    "en",
+    "arxiv:2503.01840",
+    "base_model:Qwen/Qwen2.5-0.5B",
+    "base_model:finetune:Qwen/Qwen2.5-0.5B",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 46,
+  "trending_score": 0,
+  "parameters": 630167424,
+  "parameters_human": "630.2M",
+  "storage_bytes": 2694158312,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "rektboiz - 知乎",
+      "url": "https://www.zhihu.com/people/yang-zheng-zhu-3",
+      "snippet": "2 days ago · 饶毅今天另一篇文章说“很多人长期误认为学术不端是国内学者造成，而留学生学了“国际先进”的科学，如果出问题只会是 …"
+    }
+  ]
+}

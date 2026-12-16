@@ -5,13 +5,15 @@
   "author": "micropower",
   "url": "https://huggingface.co/micropower/OPI-tiny-4.8M",
   "created_at": "2026-12-15T18:25:46.000Z",
-  "updated_at": "2026-12-15T18:25:46.000Z",
+  "updated_at": "2026-12-15T19:43:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "safetensors",
+    "en",
     "license:mit",
     "region:us"
   ],
@@ -20,11 +22,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 38577884,
+  "storage_human": "39 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

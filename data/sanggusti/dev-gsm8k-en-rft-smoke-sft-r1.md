@@ -1,83 +1,81 @@
 # sanggusti/dev-gsm8k-en-rft-smoke-sft-r1
 
 ## Resumen
-`sanggusti/dev-gsm8k-en-rft-smoke-sft-r1` es un checkpoint de ajuste fino supervisado (SFT) publicado en Hugging Face por el usuario sanggusti. Por el identificador se deduce que se trata de una ejecución de prueba ("smoke") sobre un subconjunto de GSM8K en inglés, combinando SFT con un paso previo o posterior de refinamiento (RFT, rejection fine-tuning o reinforcement fine-tuning). No es un modelo fundacional nuevo, sino un artefacto experimental derivado de la familia Qwen 3.5, tal como indica la etiqueta de arquitectura `qwen3_5_text`.
 
-El modelo tiene 1.881.825.088 parámetros (aproximadamente 1,9 mil millones) según los pesos en safetensors, lo que lo sitúa en la gama de modelos pequeños aptos para GPU de consumo. El repositorio ocupa 3,9 GB, coherente con pesos en precisión bf16 o fp16. La model card es la plantilla automática de Hugging Face sin rellenar: no aporta información sobre datos de entrenamiento, hiperparámetros, licencia ni evaluación.
+`sanggusti/dev-gsm8k-en-rft-smoke-sft-r1` es un checkpoint de ajuste fino (LoRA) derivado de `Qwen/Qwen3.5-2B`, publicado por el usuario `sanggusti` como parte de un estudio de "native-preference-tuning". Se trata de un experimento de desarrollo (smoke/pilot run) entrenado con la técnica RFT-SFT sobre un subconjunto de 914 filas del dataset `sanggusti/gsm8k-en-rft`, orientado a mejorar el razonamiento matemático en inglés.
 
-Su relevancia es limitada y de carácter interno: se trata de un smoke test, con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados. Debe tratarse como un artefacto de investigación reproducible, no como un modelo listo para producción.
+El modelo no está registrado en ninguna serie experimental oficial ni ha sido evaluado: la propia model card indica explícitamente que no existen resultados de benchmarks asociados. Su relevancia es, por tanto, exclusivamente metodológica y de trazabilidad de experimentos, no de rendimiento en producción. El repositorio ocupa 3,9 GB y se distribuye en formato safetensors con la librería `transformers`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia `qwen3_5_text`, segun tag de Hugging Face) |
-| Parametros totales | 1.881.825.088 (~1,9 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors, admite cuantizacion a GGUF/AWQ/GPTQ mediante herramientas externas |
-| Idiomas soportados | no disponible (el identificador sugiere entrenamiento en ingles por el sufijo `-en-`) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Qwen3.5 (tag `qwen3_5_text`); detalles internos no disponibles |
+| Parámetros totales | No disponible (recuento sin verificar; no inferir del tamaño del repo) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en safetensors) |
+| Idiomas soportados | Inglés (según `language: [en]` de la model card) |
+| Licencia | MIT (según frontmatter de la model card; el campo de licencia de HF aparece como no disponible) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-La etiqueta `qwen3_5_text` indica que el checkpoint parte de un modelo de la familia Qwen 3.5 en su variante solo texto. No se especifica el numero de capas, dimensiones ocultas, cabezas de atencion ni si emplea atencion lineal o hibrida; la model card no aporta detalles arquitectonicos. El tamano de 1,9 B de parametros sugiere una configuracion compacta, probablemente con atencion por grupos (GQA) para reducir el coste de KV cache, aunque esto no esta confirmado en la informacion disponible.
 
-El entrenamiento se realizo con TRL (tag `trl`) en modo SFT (`sft` en tags), sobre un dataset derivado de GSM8K en ingles, segun el identificador. El sufijo `rft-smoke-sft` apunta a una ejecucion de prueba que combina refinamiento por rechazo (RFT) y ajuste supervisado, pero no se documentan el numero de tokens, la composicion del dataset, el uso de RLHF/DPO, ni los hiperparametros (learning rate, batch size, precision). La model card incluye la referencia generica a Lacoste et al. (2019) para el calculo de emisiones, pero no rellena los campos de hardware ni horas de computo.
+El checkpoint parte de `Qwen/Qwen3.5-2B` y aplica un ajuste fino con LoRA de rango 16 (`lora_r: 16`), `lora_alpha: 32` y `lora_dropout: 0.05`. Los módulos objetivo del adaptador incluyen `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `out_proj` y varios módulos de proyección de atención lineal (`in_proj_qkv`, `in_proj_a`, `in_proj_b`, `in_proj_z`), lo que sugiere que el modelo base incorpora capas de atención con proyecciones específicas, aunque no se detalla la arquitectura completa.
+
+El entrenamiento se realizó sobre 914 filas del dataset `sanggusti/gsm8k-en-rft` (revisión `5c8d0bac27dd53837dab067dc344a30ebf727b77`), con cobertura de 0,914. No se documentan el número total de tokens, la composición detallada del dataset ni si hubo fases adicionales de RLHF o DPO. La model card describe el método como "RFT-SFT (LoRA)" dentro de un estudio de preferencia nativa, pero no se registran hiperparámetros más allá de los del adaptador LoRA.
 
 ## Capacidades
-- Generacion de texto conversacional en formato chat (tag `conversational`), heredado del modelo base Qwen 3.5.
-- Razonamiento matematico basico orientado a problemas de aritmetica de primaria, dado el ajuste sobre GSM8K.
-- Generacion de cadenas de razonamiento paso a paso, previsiblemente con etiquetas think si el modelo base las emplea (no confirmado en la informacion disponible).
-- Soporte de tool calling / function calling: no confirmado para este checkpoint concreto; depende del modelo base y del ajuste, que no lo documenta.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingues: no documentadas; el identificador sugiere foco en ingles.
-- Vision y audio: no disponibles (variante solo texto).
+
+- Generación de texto en inglés, heredada del modelo base `Qwen/Qwen3.5-2B`.
+- Razonamiento matemático orientado a problemas de tipo GSM8K, dado el dataset de entrenamiento.
+- Ajuste específico mediante LoRA sobre módulos de atención y MLP.
+- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés documentado en la model card.
 
 ## Casos de uso
-- Evaluacion de pipelines de SFT con TRL: el checkpoint sirve como referencia para validar que un flujo de entrenamiento con TRL produce artefactos cargables en `transformers` y compatibles con endpoints. Es su uso mas realista dado su caracter de smoke test.
-- Reproduccion de experimentos de RFT sobre GSM8K: util para investigadores que quieran comparar la evolucion de un modelo pequeno antes y despues del refinamiento por rechazo en tareas de aritmetica.
-- Pruebas de integracion en entornos de inferencia: al pesar 3,9 GB, permite validar despliegues con vLLM, TGI o llama.cpp en una sola GPU antes de escalar a modelos mayores.
-- Generacion de soluciones matematicas de primaria en ingles: adecuado para prototipos de tutoria automatica o correccion de ejercicios, siempre con validacion humana.
-- Baseline en investigacion sobre alucinacion en razonamiento: su tamano reducido y su ajuste especifico a GSM8K lo hacen util para estudiar como modelos pequenos fallan en problemas aritmeticos.
-- Fine-tuning posterior como punto de partida: al ser un checkpoint SFT pequeno, puede servir de base para experimentos de DPO o RLHF en dominios acotados.
-- Docencia y formacion: ejemplo didactico de como se publica un checkpoint SFT con TRL y que metadatos minimos deberia incluir una model card.
+
+- Reproducción de experimentos de ajuste fino: el checkpoint sirve como referencia para replicar la técnica RFT-SFT con LoRA sobre `Qwen/Qwen3.5-2B` y el dataset `sanggusti/gsm8k-en-rft`, permitiendo comparar hiperparámetros del adaptador.
+- Investigación en métodos de preferencia: al formar parte de un estudio de "native-preference-tuning", puede usarse como punto de partida para analizar cómo el ajuste LoRA afecta al razonamiento matemático en modelos de 2B.
+- Evaluación comparativa de checkpoints intermedios: útil para medir el efecto de un smoke run frente a versiones posteriores del mismo estudio, siempre que se ejecuten evaluaciones propias dado que el autor no las ha publicado.
+- Generación de problemas matemáticos de nivel escolar en inglés: el ajuste sobre GSM8K en inglés lo hace potencialmente adecuado para tareas de resolución de problemas aritméticos de varios pasos, aunque sin garantías de rendimiento al no estar evaluado.
+- Banco de pruebas para pipelines de `transformers`: al estar en safetensors y con `library_name: transformers`, puede integrarse en scripts de carga y generación para validar infraestructura antes de usar checkpoints mayores.
+- Estudio de trazabilidad y reproducibilidad: el repositorio incluye referencias a `data/dataset_revisions.json`, `logs/<series>/<benchmark>/<lang>/<condition>/` y `docs/experiments.md`, lo que lo convierte en un caso práctico para diseñar sistemas de registro de experimentos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card deja la seccion de evaluacion sin rellenar y no hay datos de MMLU, GSM8K, HumanEval ni otras metricas.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente: "No evals of this checkpoint found in `logs/` (unevaluated)."
 
 ## Requisitos de hardware
-- VRAM estimada en bf16/fp16: aproximadamente 3,8 GB solo para pesos, mas KV cache y activaciones; en la practica, entre 5 y 7 GB para contexto moderado.
-- VRAM estimada en cuantizacion 8 bits: alrededor de 2 GB para pesos; en 4 bits, alrededor de 1,2 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A10, L4; tambien A100/H100 para despliegues por lotes.
-- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas en bf16, y en GPUs de 4-6 GB con cuantizacion a 4 u 8 bits.
-- Opciones de despliegue: `transformers` (libreria declarada), vLLM y TGI para serving, llama.cpp/Ollama tras conversion a GGUF, y endpoints compatibles (tag `endpoints_compatible`).
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+
+- VRAM estimada para inferencia: no disponible. El tamaño del repo (3,9 GB) corresponde a los pesos en safetensors, pero el recuento de parámetros no está verificado y no debe inferirse de él.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: `transformers` (librería declarada). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sanggusti/dev-gsm8k-en-rft-smoke-sft-r1 | ~1,9 B | no disponible | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-Math-1.5B-Instruct | 1,5 B | 4.096 tokens | Apache 2.0 | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,7 B | 8.192 tokens | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `sanggusti/dev-gsm8k-en-rft-smoke-sft-r1` | No disponible | No disponible | Sin evaluar | MIT (según model card) | Hugging Face |
+| `Qwen/Qwen3.5-2B` (modelo base) | 2B (según nombre) | No disponible | No disponible | No disponible | Hugging Face |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion es orientativa: el checkpoint analizado no declara licencia ni contexto, y su proposito es experimental, mientras que las alternativas son modelos publicados con documentacion completa y uso comercial permitido. No se dispone de datos de rendimiento del checkpoint para comparar metricas.
+No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos alternativos.
 
 ## Limitaciones y advertencias
-- Model card vacia: no hay informacion sobre sesgos, datos de entrenamiento ni evaluacion; no debe asumirse ningun comportamiento seguro.
-- Licencia no declarada: no se puede garantizar el uso comercial; contactar con el autor antes de cualquier despliegue productivo.
-- Riesgo de alucinacion elevado: al ser un modelo pequeno ajustado a un dominio estrecho (GSM8K en ingles), es probable que falle fuera de ese dominio y que genere razonamientos plausibles pero incorrectos.
-- Idiomas: el identificador sugiere entrenamiento solo en ingles; el rendimiento en castellano es previsiblemente pobre y no esta documentado.
-- Contexto desconocido: no se puede planificar su uso en conversaciones largas sin verificar la configuracion del modelo base.
-- Caracter de smoke test: cero descargas y cero likes, sin garantia de mantenimiento ni de que los pesos correspondan a un entrenamiento completo.
-- Sin datos de evaluacion: no hay evidencia publica de su calidad en GSM8K ni en otras tareas, por lo que no debe citarse como referencia de rendimiento.
-- Posible dependencia de etiquetas think del modelo base: si el modelo base las usa, el formato de salida puede requerir post-procesado; no confirmado.
+
+- Checkpoint de desarrollo (pilot/smoke run): los hiperparámetros más allá del nombre del run no están registrados en el repositorio.
+- Sin evaluar: no existen exportaciones de sweep que referencien este checkpoint, por lo que no hay evidencia de rendimiento.
+- Entrenado únicamente en inglés y sobre un subconjunto de 914 filas, lo que limita la generalización.
+- La licencia aparece como MIT en el frontmatter de la model card, pero el campo de licencia de Hugging Face figura como no disponible; conviene verificar antes de uso comercial.
+- El recuento de parámetros no está verificado y no debe inferirse del tamaño del repositorio.
+- Al derivar de un modelo base de 2B, es previsible una capacidad limitada en tareas complejas de razonamiento, aunque no hay mediciones que lo confirmen.
+- Riesgo de alucinación y sesgos: no documentados por el autor.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-en-rft-smoke-sft-r1
-- TRL (libreria de entrenamiento): https://github.com/huggingface/trl
-- Paper de referencia para emisiones citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact
-- No se han encontrado papers, blogs, repos ni demos adicionales especificos de este checkpoint en la informacion disponible.
+- Dataset: https://huggingface.co/datasets/sanggusti/gsm8k-en-rft
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

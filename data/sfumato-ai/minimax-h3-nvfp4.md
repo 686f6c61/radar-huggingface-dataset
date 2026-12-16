@@ -2,117 +2,98 @@
 
 ## Resumen
 
-MiniMax-H3-NVFP4 es una versión cuantizada a NVFP4 de los pesos del DiT (Diffusion Transformer) de MiniMax-H3, un modelo generativo de vídeo y audio con variantes Ref2VA, FL2VA e Image. La publicación corre a cargo de sfumato-ai, que distribuye estos pesos precalibrados para su propio runtime `tela`, y el modelo base original es de MiniMaxAI. El objetivo es reducir el peso del DiT hasta unos 12,83 GB manteniendo una fidelidad perceptiva alta frente al oráculo INT8 de 21 GB, de modo que el modelo pueda ejecutarse en GPUs Blackwell de consumo y de estación de trabajo.
+MiniMax-H3-NVFP4 es una distribucion cuantizada en NVFP4 de los pesos DiT (Diffusion Transformer) de MiniMax-H3, un modelo de generacion de video y audio-video de MiniMaxAI. La cuantizacion la ha realizado Sfumato (sfumato-ai) para su runtime `tela`, y cubre las variantes `Ref2VA` (referencia a video y audio), `FL2VA` (primer/ultimo fotograma a video y audio) y MiniMax-H3-Image (texto a imagen). El repositorio pesa 189,8 GB y contiene los pesos precalibrados en 12,83 GB de NVFP4 nativo.
 
-La cuantización es nativa Blackwell en formato NVFP4 (E2M1 con escala de bloque de 16 elementos en UE4M3), combinada con una rama de bajo rango BF16 de rango 32 (SVDQuant/HSVDQuant), búsqueda SmoothQuant y AWQ para las escalas de activación, y GPTQ con realimentación de error tipo Cholesky sobre bloques de 16 elementos extendiendo el esquema Four-Over-Six. Según la model card, esto permite alcanzar 24,67 dB de PSNR medio (0,815 de SSIM) en tareas Ref2VA frente al oráculo INT8, con un pico de VRAM de 16,2–16,4 GiB.
+El modelo emplea cuantizacion de bloques de 16 elementos con valores `E2M1` y escalas `UE4M3`, una rama de bajo rango SVDQuant de rango 32 en BF16 y GPTQ con retroalimentacion de error de Cholesky y el metodo Four-Over-Six. Esta orientado exclusivamente a GPU Blackwell: `sm_120` (RTX 5090, RTX PRO 6000) y `sm_121` (DGX Spark GB10). En GPUs RTX 30/40 el autor recomienda usar la variante `sfumato-ai/MiniMax-H3-INT4`.
 
-Es relevante ahora porque permite ejecutar generación de vídeo con audio y sustitución de referencias (Ref2VA) en hardware Blackwell consumer (RTX 5090, RTX PRO 6000) y en DGX Spark GB10, algo que el modelo en BF16 o INT8 no permite por tamaño. La ficha se centra en los pesos cuantizados; los detalles de arquitectura del modelo base no se detallan en la información disponible.
+Su relevancia actual radica en que reduce el peso de los pesos DiT a 12,83 GB permitiendo inferencia de video e imagen de alta resolucion (hasta 16,82 MP en imagen) en hardware Blackwell de consumo, con 7,3-8,2 s de DiT y 14,3 GiB de VRAM en el ejemplo de render de imagen documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) del modelo base MiniMax-H3, cuantizado a NVFP4 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Diffusion Transformer (DiT) de MiniMax-H3, con cuantizacion NVFP4 de bloques de 16 elementos (`E2M1` + `UE4M3`) y rama SVDQuant de rango 32 en BF16 |
+| Parametros totales | no disponible (los pesos DiT cuantizados ocupan 12,83 GB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A4-FP, E2M1 + escala UE4M3 por bloque de 16 + escala FP32 por tensor), NVFP4A8 (W4A8-FP, activaciones MXFP8), rama BF16 de bajo rango (rango 32), VAE vídeo decodificador INT8 opcional |
+| Tipos de cuantizacion | NVFP4 nativo (`dit=nvfp4`), activaciones MXFP8 de 8 bits (`dit=nvfp4a8`), decodificador de VAE de video en INT8 (`vae-video-dec=int8`); el autor referencia tambien INT4 para RTX 30/40 |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-and-h3-image-community-licenses (other) |
-| Formato de pesos | safetensors (tres checkpoints: ref2va, fl2va, image) |
-| Tamano del repo | 151,3 GB |
-| Tamano de los pesos DiT NVFP4 | 12,83 GB |
-| Hardware objetivo | Blackwell: sm_120 (RTX 5090, RTX PRO 6000) y sm_121 (DGX Spark GB10) |
-| Modelo base | MiniMaxAI/MiniMax-H3 y MiniMaxAI/MiniMax-H3-Image |
-| Pipeline | image-to-video |
-| Runtime | tela (sfumato-ai/tela) |
+| Licencia | `minimax-h3-and-h3-image-community-licenses` (licencia `other` del repositorio) |
+| Formato de pesos | safetensors (`dit/minimax-h3-ref2va-nvfp4.safetensors`, `dit/minimax-h3-fl2va-nvfp4.safetensors`, `dit/minimax-h3-image-nvfp4.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniMax-H3 es un modelo generativo de vídeo con audio basado en un DiT, con variantes Ref2VA (referencia a vídeo con audio), FL2VA y una variante de imagen (MiniMax-H3-Image). La información disponible no detalla el número de parámetros, la composición del dataset de entrenamiento ni si hubo RLHF o DPO; esos datos corresponden a la model card del modelo base, que no se incluye aquí.
+Los pesos originales pertenecen a MiniMax-H3, un modelo de difusion con arquitectura DiT para generacion de video con audio y para generacion de imagen. Sfumato no reentrena el modelo: aplica un pipeline de cuantizacion post-entrenamiento calibrado nativamente en C++ y CUDA dentro de `tela`, sin dependencias de Python. El layout NVFP4 de Blackwell usa valores `E2M1` escalados cada 16 elementos por una escala `UE4M3` sin signo de 8 bits, mas una escala por tensor FP32 `weight_scale_2`.
 
-La innovación de esta publicación está en el pipeline de cuantización, ejecutado íntegramente en C++ y CUDA dentro de `tela`, sin dependencias de Python. Cada matriz de pesos del DiT se almacena en E2M1 de Blackwell con escala por bloque de 16 elementos en UE4M3 y una escala FP32 por tensor. Sobre cada capa se normalizan las RMS empíricas de activación y de peso por sus medias geométricas y se buscan candidatos SmoothQuant y AWQ para minimizar el error FP4 conjunto de pesos y activaciones; la escala por canal resultante (1,6 MB en total) se fusiona en los kernels de normalización y cuantización. Antes del redondeo a 4 bits, cada capa absorbe sus 32 direcciones singulares principales ponderadas por la Hessiana en una rama BF16 de bajo rango (unos 300 MB en 200 capas). Finalmente, con Hessianas reales de denoising capturadas, cada bloque de 16 elementos aplica GPTQ con realimentación de error de Cholesky entre columnas, extendiendo Four-Over-Six; para los checkpoints de vídeo y audio la Hessiana se balancea como H_bal = H_v / tr(H_v) + 0,15 · H_a / tr(H_a).
+El proceso de calibracion combina cuatro tecnicas. Primero, una busqueda SmoothQuant + AWQ invariante a escala que normaliza RMS de activaciones y pesos por su media geometrica y elige candidatos que minimizan el error FP4 conjunto, fusionando la `smooth_scale` por canal en los kernels de normalizacion y cuantizacion de `tela`. Segundo, una rama SVDQuant de rango 32 en BF16 que absorbe las 32 direcciones singulares dominantes ponderadas por Hessian antes del redondeo a 4 bits. Tercero, GPTQ con retroalimentacion de error de Cholesky y Four-Over-Six por bloque de 16 elementos, usando el esquema `hessian_nvfp4_schur_r32_v2`.
+
+La calibracion se realizo con Hessians nativos capturados sobre el conjunto `sfumato-ai/tela-calibration-suite`: para `Ref2VA` v2, 64 clips estratificados con 5,13 M de tokens de video y 122,6 k de audio por capa; para `FL2VA` v2, 64 clips con 4.694.193 tokens de video y 122.604 de audio por capa en las 200 capas lineales; para `H3-Image` v2, 32 imagenes fijas con 483.804 tokens por capa. En los dos primeros casos se aplico un trace-blend con `--av-lambda 0.35` y `K=0`; en imagen, `--av-lambda 0` y `K=0`.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imagen de referencia con audio (Ref2VA), incluyendo sustitución de la persona de un vídeo por la de una imagen de referencia.
-- Generación de vídeo first-last frame con audio (FL2VA).
-- Generación de imágenes de alta resolución (hasta 16,82 MP en el ejemplo de la model card) con referencia facial.
-- Generación conjunta de vídeo y audio, con opción de audio forzado (`--audio forced`).
-- Soporte de LoRA en BF16 con fusión en el checkpoint cuantizado (por ejemplo, `pika_h3_flex_ref2va_v1_bf16`).
-- Dos modos de precisión sobre el mismo checkpoint: NVFP4 (W4A4) y NVFP4A8 (W4A8 con activaciones MXFP8).
-- Captura de Hessianas durante el render para recalibrar y cuantizar checkpoints propios.
-- No se documentan en la información disponible capacidades de tool calling, agentes ni razonamiento multi-paso, por tratarse de un modelo generativo multimodal y no de un LLM.
+- Generacion de video a partir de referencias (`Ref2VA`): sustituye o incorpora personas y elementos de imagenes de referencia en un video.
+- Generacion de video a partir de primer y ultimo fotograma (`FL2VA`).
+- Generacion de audio y video conjunto, con opcion de audio forzado (`--audio forced`).
+- Generacion de imagen texto-a-imagen de alta resolucion (ejemplo documentado de 3552x4736, 16,82 MP).
+- Edicion de video con reemplazo de sujeto mediante referencias combinadas de imagen y video.
+- Soporte de LoRAs en modo rama (`--lora ...:1.0:branch`), incluido el LoRA `pika_h3_flex_ref2va_v1_bf16.safetensors`.
+- Ejecucion en dos niveles de precision de activaciones sobre el mismo checkpoint: `dit=nvfp4` (FP4) y `dit=nvfp4a8` (activaciones MXFP8 de 8 bits).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues; el modelo es generativo multimodal de imagen y video, no un LLM conversacional.
 
 ## Casos de uso
 
-- Sustitución de personajes en vídeo (Ref2VA): dado un vídeo guía y una imagen de referencia, el modelo reemplaza la persona del vídeo por la de la imagen manteniendo coherencia temporal y audio; el modo NVFP4A8 ofrece mayor fidelidad (25,43 dB frente a 24,67 dB) al coste de activaciones de 8 bits.
-- Retrato fotorrealista de alta resolución: con el checkpoint de imagen se generan retratos de hasta 16,82 MP (3552x4736) en 7,3–8,2 s de DiT y 14,3 GiB de VRAM en Blackwell, adecuado para producción editorial o avatares de alta calidad.
-- Generación de vídeo con audio para publicidad o redes: FL2VA permite interpolar entre primer y último fotograma con audio sincronizado, útil para clips cortos con guion visual fijo.
-- Prototipado en estación de trabajo Blackwell: con 16,2–16,4 GiB de pico de VRAM en RTX PRO 6000 o RTX 5090, un equipo individual puede iterar prompts, semillas y referencias sin recurrir a clústeres.
-- Sustitución facial en postproducción: combinando `--ref face.png` con el checkpoint de imagen se obtienen retratos consistentes con la identidad de referencia, aplicable a doblaje visual o corrección de casting.
-- Investigación en cuantización de modelos generativos: el pipeline reproducible (`tela quantize --format nvfp4`) y las Hessianas capturadas permiten estudiar el impacto de NVFP4, SVDQuant y GPTQ en modelos de difusión de vídeo.
-- Despliegue en DGX Spark GB10 (sm_121): al ser un formato nativo Blackwell, permite ejecutar el modelo en un dispositivo de sobremesa con memoria unificada, útil para demos y entornos de desarrollo.
+- Produccion de retratos fotorrealistas de alta resolucion: con `minimax-h3-image-nvfp4.safetensors` y una imagen de referencia de 640x768 se generan stills de hasta 3552x4736 (16,82 MP) en 7,3-8,2 s de DiT con 14,3 GiB de VRAM, adecuado para impresion o material de campana.
+- Reemplazo de sujeto en video: usando `Ref2VA` con una hoja de personaje (`--ref sheet.png:0.92mp`) y un video guia, se sustituye la persona del video por la del personaje, con audio forzado si se necesita conservar la pista original.
+- Prototipado de video con primer y ultimo fotograma: `FL2VA` permite interpolar o animar entre dos imagenes fijas, util para storyboards y animaticos en preproduccion.
+- Generacion de video con audio sincronizado: las variantes `Ref2VA` y `FL2VA` producen video y audio conjuntamente, lo que sirve para clips cortos con locucion o ambiente sin postproduccion de audio.
+- Edicion de video en flujos de VFX: la combinacion de referencias de imagen y video con LoRAs de rama permite aplicar estilos o identidades concretas sobre metraje existente.
+- Render local en estaciones Blackwell: al ser un build NVFP4 de 12,83 GB, se puede desplegar en RTX 5090 o RTX PRO 6000 para iterar sin depender de la nube, y en DGX Spark GB10 (`sm_121`) para entornos de desarrollo compactos.
+- Integracion en pipelines de Comfy-Org: el repositorio declara compatibilidad con `MiniMax-H3-Image` de Comfy-Org, por lo que puede usarse como nodo de generacion de imagen dentro de flujos de ComfyUI.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos frente al oráculo INT8 de 21 GB en la misma GPU (RTX PRO 6000, sm_120):
-
-| Tarea y formato | Precisión | PSNR (dB) | SSIM | VRAM pico |
-|---|---|---:|---:|---:|
-| Ref2VA swaps, NVFP4 (W4A4-FP) | n=4 media | 24,67 | 0,8152 | 16,2–16,4 GiB |
-| Ref2VA swaps, NVFP4A8 (W4A8-FP) | n=4 media | 25,43 | 0,8387 | 16,2–16,4 GiB |
-| Ref2VA, NVFP4, escena Night Car | — | 30,06 | no disponible | no disponible |
-| Imagen 16,82 MP, NVFP4 | — | no disponible | no disponible | 14,3 GiB |
-
-Tiempos de referencia: 7,3–8,2 s de DiT para una imagen de 16,82 MP en Blackwell; exportación NVFP4 rápida con LoRA plegada en unos 19 s en RTX PRO 6000. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no ser un modelo de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento documentados son de inferencia en el ejemplo de quickstart: 7,3-8,2 s de DiT y 14,3 GiB de VRAM para un still de 16,82 MP en Blackwell con `dit=nvfp4`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,3 GiB para imagen 16,82 MP en NVFP4; 16,2–16,4 GiB de pico para Ref2VA en NVFP4 y NVFP4A8.
-- GPU compatibles: exclusivamente Blackwell, sm_120 (RTX 5090, RTX PRO 6000) y sm_121 (DGX Spark GB10). En RTX 30/40 debe usarse `sfumato-ai/MiniMax-H3-INT4`.
-- Cabe en GPU consumer Blackwell: RTX 5090 (32 GB) y RTX PRO 6000; DGX Spark GB10 por memoria unificada.
-- Despliegue: runtime `tela` (repositorio sfumato-ai/tela); los checkpoints se descargan a `~/.tela/models/diffusion_models/`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un LLM.
-- Latencia: 7,3–8,2 s de DiT por imagen de 16,82 MP; no se publica throughput de vídeo.
-- Almacenamiento: el repo completo ocupa 151,3 GB, aunque solo se descargan los checkpoints DiT necesarios (12,83 GB en NVFP4).
+- VRAM estimada: 14,3 GiB en el ejemplo documentado de render de imagen de 16,82 MP con `dit=nvfp4`; el peso DiT cuantizado ocupa 12,83 GB.
+- GPU obligatorias: Blackwell exclusivamente, `sm_120` (RTX 5090, RTX PRO 6000) y `sm_121` (DGX Spark GB10). En RTX 30/40 el autor indica usar `sfumato-ai/MiniMax-H3-INT4`.
+- Cabe en GPU de consumo: si, en RTX 5090 (sm_120) segun el ejemplo de quickstart con 14,3 GiB de VRAM.
+- Despliegue: runtime `tela` (repositorio `github.com/sfumato-ai/tela`), con subcomandos `tela render` y `tela quantize`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Descarga: `huggingface-cli download sfumato-ai/MiniMax-H3-NVFP4` de los tres safetensors DiT a `~/.tela/models/diffusion_models/`.
+- Latencia y throughput: 7,3-8,2 s de DiT para imagen de 16,82 MP en Blackwell; no hay datos de throughput para video.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano DiT | Hardware | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| sfumato-ai/MiniMax-H3-NVFP4 | NVFP4 / NVFP4A8 | 12,83 GB | Blackwell sm_120/sm_121 | community (other) | Hugging Face |
-| sfumato-ai/MiniMax-H3-INT4 | INT4 | no disponible | RTX 30/40 | community (other) | Hugging Face |
-| MiniMaxAI/MiniMax-H3 (base) | BF16 | no disponible | GPU de datacenter | community (other) | Hugging Face |
-| Oráculo INT8 de referencia | INT8 | 21 GB | RTX PRO 6000 | — | referencia interna de evaluación |
-
-No se dispone de datos de otros modelos de generación de vídeo con audio comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sfumato-ai/MiniMax-H3-NVFP4 | no disponible (DiT 12,83 GB en NVFP4) | no disponible | 7,3-8,2 s DiT y 14,3 GiB VRAM en still de 16,82 MP (Blackwell) | minimax-h3-and-h3-image-community-licenses | Hugging Face, solo Blackwell sm_120/sm_121 |
+| sfumato-ai/MiniMax-H3-INT4 | no disponible | no disponible | no disponible | no disponible | Hugging Face, orientado a RTX 30/40 |
+| MiniMaxAI/MiniMax-H3 (base) | no disponible | no disponible | no disponible | minimax-h3-and-h3-image-community-licenses | Hugging Face, pesos oficiales sin cuantizar |
+| sfumato-ai/MiniMax-H3-Singularity | no disponible | no disponible | no disponible | no disponible | Hugging Face, builds NVFP4 y W4A8 para el fine-tune Singularity v1.3 |
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: solo funciona en Blackwell (sm_120/sm_121); en RTX 30/40 hay que usar la variante INT4.
-- Dependencia de runtime: los pesos están calibrados para `tela`; no se garantiza su uso en otros motores de inferencia.
-- Pérdida de fidelidad frente al oráculo INT8: 24,67 dB de PSNR y 0,815 de SSIM en NVFP4 implican diferencias perceptibles en caras y estructuras finas; NVFP4A8 mejora a 25,43 dB y 0,839.
-- Riesgo de artefactos y alucinación visual: como modelo generativo, puede producir identidades inconsistentes, deformaciones anatómicas o audio desincronizado, especialmente con referencias de baja resolución o prompts ambiguos.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al ser un modelo entrenado con datos audiovisuales, puede reproducir sesgos de representación de personas.
-- Idiomas: no disponibles; no se especifica cobertura multilingüe en texto ni en audio.
-- Licencia: `minimax-h3-and-h3-image-community-licenses`, con condiciones específicas para uso comercial; es necesario revisar el archivo LICENSE antes de producción.
-- Tamaño del repo: 151,3 GB, lo que exige planificación de almacenamiento y ancho de banda en la descarga.
-- Datos de arquitectura del modelo base (parámetros, contexto, dataset) no disponibles en esta ficha.
+- Restriccion de hardware severa: solo funciona en Blackwell `sm_120` y `sm_121`; en RTX 30/40 hay que usar la variante INT4.
+- Licencia `other` con nombre `minimax-h3-and-h3-image-community-licenses`: hay que revisar el archivo LICENSE antes de cualquier uso comercial, ya que las condiciones no se detallan en la informacion disponible.
+- Al ser una cuantizacion de 4 bits con rama de bajo rango, existe perdida de fidelidad respecto a los pesos oficiales; el autor ofrece `dit=nvfp4a8` con activaciones MXFP8 de 8 bits para mayor fidelidad sobre el mismo checkpoint.
+- El repositorio pesa 189,8 GB aunque los pesos DiT NVFP4 ocupen 12,83 GB, por lo que el espacio en disco para la descarga completa es considerable.
+- No se documentan sesgos, idiomas soportados ni evaluaciones de alucinacion para este build.
+- La calibracion depende de un conjunto concreto (`tela-calibration-suite`) y de hiperparametros fijos (`--av-lambda 0.35`, `K=0`); cambios en el dominio de uso pueden degradar la calidad respecto a la calibracion.
+- El modelo es generativo de imagen y video, no un LLM: no tiene soporte documentado de tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4
+- Hugging Face: https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4
 - Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Modelo base MiniMax-H3-Image: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
+- MiniMax-H3-Image (Comfy-Org): https://huggingface.co/Comfy-Org/MiniMax-H3-Image
 - Variante INT4 para RTX 30/40: https://huggingface.co/sfumato-ai/MiniMax-H3-INT4
+- Fine-tune Singularity con builds NVFP4 y W4A8: https://huggingface.co/sfumato-ai/MiniMax-H3-Singularity
 - Runtime tela: https://github.com/sfumato-ai/tela
-- Prompts de calibración: https://github.com/sfumato-ai/tela/tree/main/docs/calibration
-- Metodología de calibración: https://github.com/sfumato-ai/tela/blob/main/docs/calibration.md
-- Métricas de evaluación: https://huggingface.co/datasets/sfumato-ai/tela-showcase/blob/main/metrics/metrics_r18_nvfp4_v2.json
-- Resumen de evaluación de cuantización: https://huggingface.co/datasets/sfumato-ai/tela-showcase/blob/main/metrics/quant_eval_summary.json
-- Paper SmoothQuant: https://arxiv.org/abs/2211.10438
-- Paper AWQ: https://arxiv.org/abs/2306.00978
-- Paper SVDQuant: https://arxiv.org/abs/2411.05007
-- Paper HSVDQuant: https://arxiv.org/abs/2610.11315
-- Paper GPTQ: https://arxiv.org/abs/2210.17323
-- Paper Four Over Six: https://arxiv.org/abs/2512.02010
+- Conjunto de calibracion: https://huggingface.co/datasets/sfumato-ai/tela-calibration-suite
+- SmoothQuant (arXiv:2211.10438): https://arxiv.org/abs/2211.10438
+- AWQ (arXiv:2306.00978): https://arxiv.org/abs/2306.00978
+- SVDQuant (arXiv:2411.05007): https://arxiv.org/abs/2411.05007
+- HSVDQuant (arXiv:2610.11315): https://arxiv.org/abs/2610.11315
+- Four Over Six (arXiv:2512.02010): https://arxiv.org/abs/2512.02010
+- GPTQ (arXiv:2210.17323): https://arxiv.org/abs/2210.17323

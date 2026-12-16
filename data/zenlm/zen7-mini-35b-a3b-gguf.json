@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF",
   "created_at": "2026-12-13T00:24:39.000Z",
-  "updated_at": "2026-12-15T18:12:25.000Z",
+  "updated_at": "2026-12-16T09:47:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5437,
+  "downloads_30d": 7207,
   "trending_score": 0,
   "parameters": 35896231808,
   "parameters_human": "35.90B",

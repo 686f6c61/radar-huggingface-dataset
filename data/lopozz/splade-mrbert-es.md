@@ -2,124 +2,109 @@
 
 ## Resumen
 
-`lopozz/splade-MrBERT-es` es un codificador disperso (sparse encoder) del tipo SPLADE asimétrico e "inference-free", ajustado a partir de `BSC-LT/MrBERT-es` mediante la librería `sentence-transformers`. Lo desarrolla el usuario `lopozz` y su función es mapear frases y párrafos a vectores dispersos de 51.200 dimensiones para búsqueda semántica y recuperación léxica-dispersa (retrieval), usando producto escalar como función de similitud.
+splade-MrBERT-es es un codificador disperso (sparse encoder) asimétrico de tipo SPLADE, publicado por el usuario lopozz y afinado a partir del modelo base BSC-LT/MrBERT-es. Su función es transformar consultas y documentos en vectores dispersos de 51.200 dimensiones mediante una arquitectura "inference-free": la consulta se representa con un `SparseStaticEmbedding` entrenado (sin pasar por el transformer), mientras que los documentos sí atraviesan el encoder transformer con pooling SPLADE (max + ReLU). La similitud se calcula por producto escalar.
 
-La relevancia de esta arquitectura radica en que los codificadores SPLADE producen representaciones dispersas compatibles con índices invertidos, lo que permite combinar el comportamiento de un motor de búsqueda léxico tradicional (BM25) con las ventajas de un modelo neuronal de recuperación. La variante "inference-free" separa la codificación de consultas de la de documentos: la consulta se representa con un `SparseStaticEmbedding` congelable de 51.200 dimensiones, mientras que los documentos pasan por el transformer completo y un `SpladePooling` con activación ReLU y estrategia de max-pooling.
+El modelo está pensado para recuperación de información dispersa y búsqueda semántica, un nicho donde combina la eficiencia de los índices invertidos clásicos (vectores muy dispersos, con ~8,6 dimensiones activas por consulta y ~218 por documento) con la calidad semántica de un transformer. Se entrenó sobre el dataset `unicamp-dl/mmarco` (528.161 ejemplos) con las pérdidas `SpladeLoss`, `SparseMultipleNegativesRankingLoss` y `FlopsLoss`.
 
-El modelo declara entrenamiento sobre tuplas de pregunta-respuesta del dataset `unicamp-dl/mmarco` (528.161 ejemplos) y está etiquetado con el idioma italiano (`it`), aunque su modelo base es de la familia MrBERT-es (español) y el nombre del repositorio contiene el sufijo `-es`. Esta discrepancia entre el identificador, el modelo base y la etiqueta de idioma debe tenerse en cuenta antes de usarlo en producción.
+Es relevante porque reduce drásticamente el coste de codificar consultas en producción (al no ejecutar el transformer en el lado de la query) manteniendo un rendimiento sólido en recuperación: nDCG@10 de 0,820 y Recall@10 de 0,917 sobre mmarco según los datos declarados por el autor. Existe una inconsistencia de etiquetado de idioma en la model card (declara `it` pero el modelo base y los ejemplos son en español), que conviene tener en cuenta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | SparseEncoder asimétrico e inference-free: Router con sub-módulos `query` (SparseStaticEmbedding, 51200 dims) y `document` (Transformer ModernBertForMaskedLM + SpladePooling max/ReLU) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens (máxima longitud de secuencia declarada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | `it` (italiano) según la model card; modelo base de familia española (MrBERT-es) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Dimensionalidad de salida | 51200 dimensiones (vectores dispersos) |
-| Funcion de similitud | Producto escalar (dot product) |
-| Pipeline | feature-extraction |
-| Libreria | sentence-transformers |
-| Tamano del repo | 0.6 GB |
-| Dataset de entrenamiento | unicamp-dl/mmarco (528.161 ejemplos) |
-| Funciones de perdida | SpladeLoss, SparseMultipleNegativesRankingLoss, FlopsLoss |
+| Arquitectura | SparseEncoder asimétrico inference-free: Router con ruta `query` (SparseStaticEmbedding, dim 51.200) y ruta `document` (transformer ModernBertForMaskedLM + SpladePooling max/ReLU) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | `it` declarado en la model card (el modelo base es español, BSC-LT/MrBERT-es; los ejemplos de la card están en español) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa la arquitectura SPLADE en su variante asimétrica "inference-free". La estructura concreta es un `SparseEncoder` con un `Router` que despacha a dos sub-módulos según el rol del texto: para consultas, un `SparseStaticEmbedding` de 51.200 dimensiones con parámetro `frozen: False`; para documentos, un transformer `ModernBertForMaskedLM` que produce `token_embeddings` seguido de un `SpladePooling` con estrategia `max`, activación `relu` y dimensión de embedding de 51.200. El modelo base es `BSC-LT/MrBERT-es` (revisión 34a7cc86e0d0a2b77e802d07a189db1c0ef2e7d4), un modelo de la familia BERT entrenado para español por el Barcelona Supercomputing Center.
+El modelo sigue el patrón de SPLADE asimétrico "inference-free" implementado en sentence-transformers. Un `Router` separa las entradas en dos sub-módulos: las consultas pasan por un `SparseStaticEmbedding` de 51.200 dimensiones congelable/entrenable que mapea tokens directamente a pesos dispersos, sin ejecutar el transformer; los documentos pasan por el transformer `ModernBertForMaskedLM` (heredado de BSC-LT/MrBERT-es) y después por una capa `SpladePooling` con estrategia `max` y activación ReLU sobre las 51.200 dimensiones del vocabulario extendido. La similitud entre consulta y documento es el producto escalar de ambos vectores dispersos.
 
-El entrenamiento se realizó sobre el dataset `unicamp-dl/mmarco` con 528.161 ejemplos, presumiblemente tuplas de pregunta-respuesta, y emplea tres funciones de pérdida combinadas: `SpladeLoss`, `SparseMultipleNegativesRankingLoss` y `FlopsLoss`. Esta última es característica de SPLADE y penaliza el número de dimensiones activas para controlar la eficiencia computacional de los vectores dispersos resultantes. La combinación de pérdidas busca equilibrar la calidad de recuperación con la dispersión de las representaciones.
-
-La innovación principal es la separación de la codificación de consultas: al usar un embedding estático para las queries, se elimina la necesidad de ejecutar el transformer en tiempo de consulta, reduciendo la latencia de búsqueda a una simple operación de lookup y producto escalar. Los documentos, en cambio, sí requieren una pasada completa por el transformer, pero se codifican una sola vez y se indexan de forma persistente.
+El entrenamiento se realizó con la librería sentence-transformers sobre `unicamp-dl/mmarco` (528.161 pares), combinando `SpladeLoss`, `SparseMultipleNegativesRankingLoss` (contraste con negativos en batch) y `FlopsLoss`, que penaliza el número de dimensiones activas para mantener la dispersión. El resultado declarado es una media de ~8,56 dimensiones activas por consulta (ratio de dispersión 0,99983) y ~218 por documento (ratio 0,99574), con un coste medio de FLOPs de ~1,057. No se especifica en la información disponible el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO (no aplica habitualmente a este tipo de encoder).
 
 ## Capacidades
 
-- Generación de representaciones dispersas para recuperación de información (retrieval) mediante producto escalar.
-- Búsqueda semántica y recuperación léxica-dispersa sobre corpus documentales.
-- Codificación asimétrica: consultas mediante embedding estático e inference-free; documentos mediante transformer completo.
-- Representaciones de alta dimensionalidad (51.200 dims) con fuerte dispersión: 8,56 dimensiones activas de media en consultas y 218,22 en documentos.
-- Soporte de secuencias largas de hasta 8.192 tokens, adecuado para documentos extensos.
-- Integración con la librería `sentence-transformers` mediante la clase `SparseEncoder`.
-- No soporta tool calling ni function calling (es un modelo de embeddings, no generativo).
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües limitadas: la model card declara únicamente italiano.
-- No dispone de modo thinking, visión ni audio.
+- Codificación de texto en vectores dispersos de 51.200 dimensiones para recuperación de información y búsqueda semántica.
+- Recuperación asimétrica consulta-documento con producto escalar.
+- Modo inference-free para consultas: codificación de queries sin coste de transformer.
+- Soporte de secuencias largas de hasta 8.192 tokens por documento.
+- Integración nativa con la librería sentence-transformers (`SparseEncoder`) y con el ecosistema de índices invertidos dispersos.
+- Capacidad multilingüe: no disponible (la card declara únicamente `it`, aunque el modelo base es español).
+- Tool calling, agentes, razonamiento multi-paso, visión, audio o modo thinking: no disponibles; es un modelo de extracción de características, no generativo.
 
 ## Casos de uso
 
-- Motor de búsqueda documental en italiano: el modelo indexa documentos como vectores dispersos de 51.200 dimensiones y resuelve consultas con un embedding estático, lo que permite latencias de búsqueda muy bajas al evitar ejecutar el transformer en tiempo de query.
-- Recuperación en pipelines RAG: se puede usar como retriever de primera etapa para alimentar un LLM generativo, aprovechando los 8.192 tokens de contexto para indexar fragmentos largos sin truncamiento agresivo.
-- Búsqueda semántica sobre bases de conocimiento extensas: la dispersión de los vectores (ratio de 0,9957 en documentos) permite almacenar los índices en estructuras invertidas convencionales, reduciendo el coste de memoria frente a embeddings densos.
-- Filtrado y deduplicación de corpus: la representación dispersa permite comparar documentos entre sí mediante producto escalar para detectar duplicados o near-duplicates en grandes colecciones textuales.
-- Sistemas de preguntas y respuestas sobre documentación técnica: el entrenamiento sobre tuplas de QA del dataset mMARCO está orientado específicamente a emparejar preguntas con pasajes relevantes.
-- Recuperación aumentada en asistentes conversacionales en italiano: se integra en la fase de recuperación de contexto antes de la generación, con la ventaja de que las consultas de usuario se codifican sin coste de transformer.
-- Indexación de documentación legal o administrativa en italiano: la ventana de 8.192 tokens permite procesar artículos o secciones completas sin fragmentación excesiva.
+- Búsqueda semántica en producción con baja latencia: al usar `SparseStaticEmbedding` para las consultas, el coste de codificar la query es prácticamente nulo; el transformer solo se ejecuta al indexar documentos, lo que reduce la latencia percibida por el usuario y el coste de CPU/GPU en el camino crítico.
+- Recuperación híbrida léxico-semántica: los vectores dispersos son compatibles con índices invertidos tipo Lucene/OpenSearch/Elasticsearch, permitiendo combinar las ventajas de BM25 con expansión semántica de términos (SPLADE) en un único índice.
+- Indexación de documentación técnica o corpus largos: con 8.192 tokens de contexto por documento, puede codificar artículos extensos, informes o páginas completas sin troceado agresivo, manteniendo coherencia semántica en la representación.
+- Sistemas de preguntas y respuestas sobre corpus (RAG): como primera etapa de recuperación sobre una base documental, alimentando después un modelo generativo con los pasajes recuperados; la dispersión extrema (~218 dimensiones activas por documento) reduce el almacenamiento del índice frente a embeddings densos.
+- Búsqueda en catálogos y bases de conocimiento internas: la combinación de expansión de términos y bajo coste de consulta encaja en escenarios con millones de documentos y consultas frecuentes, donde el presupuesto de inferencia por query es limitado.
+- Filtrado y deduplicación semántica de grandes colecciones: la codificación de documentos en vectores dispersos permite calcular similitudes por producto escalar de forma eficiente para agrupar o descartar contenidos redundantes antes de etapas posteriores.
+- Evaluación y prototipado de pipelines de recuperación: al integrarse con sentence-transformers, se puede comparar frente a recuperadores densos o léxicos con métricas estándar (nDCG@10, MRR@10, Recall@10) antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model-index, evaluados sobre el dataset `mmarco` en la tarea de recuperación dispersa. No están verificados (`verified: false`).
+Resultados declarados por el autor en el model-index (no verificados), tarea de recuperación de información dispersa sobre el dataset `mmarco`:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Dot Accuracy@10 | 0,9215 |
 | Dot Precision@10 | 0,0975 |
 | Dot Recall@10 | 0,9168 |
-| Dot NDCG@10 | 0,8199 |
+| Dot nDCG@10 | 0,8199 |
 | Dot MRR@10 | 0,7921 |
 | Dot MAP@10 | 0,7861 |
-| Query Active Dims | 8,5613 |
+| Query Active Dims | 8,561 |
 | Query Sparsity Ratio | 0,99983 |
-| Corpus Active Dims | 218,2212 |
+| Corpus Active Dims | 218,22 |
 | Corpus Sparsity Ratio | 0,99574 |
 | Avg FLOPs | 1,0567 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en esta misma tabla.
+No se han publicado en la información disponible resultados comparativos frente a otros modelos en la misma tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 0,6 GB en safetensors; en fp32 la inferencia del transformer documental requiere aproximadamente 1-2 GB de VRAM, dependiendo del batch size y de la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para codificación documental por lotes; para throughput alto se recomiendan A100, H100 o L40S.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4080 y RTX 4090, incluso con batches moderados y secuencias largas.
-- Opciones de despliegue: `sentence-transformers` con la clase `SparseEncoder`; el pipeline `feature-extraction` de Hugging Face; integración con motores de búsqueda dispersa compatibles con índices invertidos. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que están orientadas a modelos generativos.
-- Latencia y throughput: no disponibles de forma explícita. La naturaleza inference-free de las consultas reduce la latencia de query a un lookup estático y un producto escalar, pero no se publican cifras medidas.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,6 GB en safetensors, por lo que la inferencia en precisión nativa (fp32/bf16) debería caber con holgura en GPUs consumer de 8-16 GB, aunque no se confirma el dato.
+- GPU recomendadas: no disponible. Por tamaño del repo, cualquier GPU con al menos ~2-4 GB de VRAM libre debería ser suficiente para el transformer de documentos; la ruta de consulta (`SparseStaticEmbedding`) es esencialmente una tabla de búsqueda y puede ejecutarse en CPU.
+- Cabe en GPU consumer: previsiblemente sí (RTX 3060, RTX 4090, etc.), dado el tamaño del repo, aunque no hay confirmación en la información disponible.
+- Opciones de despliegue: sentence-transformers (librería oficial), con exportación a formatos compatibles con el ecosistema (no se detallan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a un encoder disperso de este tipo).
+- Latencia y throughput estimados: no disponibles. La arquitectura inference-free implica que la codificación de consultas evita el transformer, lo que reduce la latencia en el lado de query, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Dimensiones | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| lopozz/splade-MrBERT-es | SPLADE asimétrico inference-free | 8192 | 51200 (disperso) | apache-2.0 | Hugging Face |
-| SPLADE estándar (p. ej. naver/splade-cocondenser-ensembledistil) | SPLADE simétrico | 512 típicamente | 30522 (disperso) | apache-2.0 | Hugging Face |
-| BM25 | Recuperación léxica | no aplica | vocabulario | dominio público | ubicuo |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| splade-MrBERT-es (este modelo) | SPLADE asimétrico inference-free | 8.192 tokens | Apache 2.0 | Hugging Face (lopozz) |
+| BSC-LT/MrBERT-es (modelo base) | Encoder transformer español (masked LM) | no disponible | no disponible | Hugging Face (BSC-LT) |
+| SPLADE estándar (p. ej. naver/splade-cocondenser-ensembledistil) | SPLADE simétrico | 512 tokens típicamente | no disponible | Hugging Face |
+| Recuperadores léxicos BM25 | Léxico clásico | sin límite de tokens | según implementación | Elasticsearch/Lucene |
 
-No se dispone en la información proporcionada de comparativas de rendimiento verificadas frente a estos u otros modelos de la misma categoría. La comparación se limita a características estructurales.
+No se dispone de datos comparativos de rendimiento frente a estos modelos en la información proporcionada; la comparativa se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- La model card declara el idioma `it` (italiano), pero el nombre del repositorio termina en `-es` y el modelo base es `BSC-LT/MrBERT-es`, de familia española. Existe una discrepancia clara entre identificador, base y etiqueta de idioma que debe verificarse empíricamente antes de usar el modelo en producción.
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`) y proceden exclusivamente del autor; no han sido replicados de forma independiente.
-- Riesgo de alucinación no aplica directamente al ser un modelo de recuperación, pero sí existe riesgo de recuperar pasajes irrelevantes; el Precision@10 de 0,0975 es bajo en términos absolutos, lo que sugiere que una fracción importante de los resultados top-10 no es relevante.
-- La dispersión de los vectores (ratio 0,99983 en consultas y 0,99574 en documentos) implica que el índice invertido resultante puede ser grande pese a la dispersión, especialmente en corpus masivos.
-- El modelo no es generativo: no puede producir texto, responder preguntas directamente ni ejecutar tool calling; solo genera representaciones para recuperación.
-- Licencia apache-2.0: permite uso comercial con atribución, pero el modelo base `BSC-LT/MrBERT-es` puede tener condiciones adicionales que conviene revisar.
-- No se documentan sesgos específicos, pero al derivar de un modelo BERT entrenado sobre corpus web, puede heredar sesgos de género, origen o ideología presentes en los datos de preentrenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- La fecha de creación (2026-11-19) es posterior a la fecha actual, lo que puede indicar un artefacto de metadatos o un modelo de publicación programada; conviene verificar la integridad del repositorio.
+- Inconsistencia de idioma: la model card declara `it` (italiano) en el campo `language` y en los tags, pero el modelo base es BSC-LT/MrBERT-es (español) y los ejemplos de la card están en español. Conviene verificar el idioma real antes de usarlo en producción.
+- Riesgo de alucinación: no aplica en el sentido generativo (no produce texto), pero la expansión de términos de SPLADE puede introducir términos espurios en la representación que degraden la precisión en dominios muy específicos.
+- Precisión@10 baja (0,0975) según los datos declarados: es coherente con recuperación dispersa de alta recall, pero implica que las primeras posiciones contienen muchos resultados no relevantes; para aplicaciones que dependen de precisión alta en el top-k, puede requerir re-ranking posterior.
+- Sesgos: no hay información sobre sesgos del modelo base ni del dataset de entrenamiento (`unicamp-dl/mmarco`), que proviene de MS MARCO traducido y puede heredar sesgos de dominio web.
+- Limitaciones de contexto: 8.192 tokens por documento; documentos más largos requerirán troceado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base BSC-LT/MrBERT-es, no detallada en la información disponible.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en noviembre de 2026; es un modelo reciente y poco validado por la comunidad.
+- Los benchmarks declarados están marcados como no verificados (`verified: false`) y proceden del propio autor.
+- No se especifican tipos de cuantización ni requisitos de hardware, lo que dificulta planificar el despliegue sin pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lopozz/splade-MrBERT-es
 - Modelo base: https://huggingface.co/BSC-LT/MrBERT-es
-- Dataset de entrenamiento: https://huggingface.co/datasets/unicamp-dl/mmarco
+- Documentación de Sparse Encoder (sentence-transformers): https://www.sbert.net/docs/sparse_encoder/usage/usage.html
 - Documentación de Sentence Transformers: https://sbert.net
-- Documentación de Sparse Encoder: https://www.sbert.net/docs/sparse_encoder/usage/usage.html
 - Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
 - Sparse Encoders en Hugging Face: https://huggingface.co/models?library=sentence-transformers&other=sparse-encoder
-- Paper SPLADE (arXiv:2108.13897): https://arxiv.org/abs/2108.13897
-- Paper BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
-- Paper sobre eficiencia en SPLADE (arXiv:2205.04733): https://arxiv.org/abs/2205.04733
-- Paper SimCSE / representaciones contrastivas (arXiv:1807.03748): https://arxiv.org/abs/1807.03748
-- Paper sobre pérdidas contrastivas (arXiv:2004.05665): https://arxiv.org/abs/2004.05665
+- Dataset mmarco: https://huggingface.co/datasets/unicamp-dl/mmarco
+- Artículos referenciados en los tags: arxiv:2108.13897, arxiv:1908.10084, arxiv:2205.04733, arxiv:1807.03748, arxiv:2004.05665

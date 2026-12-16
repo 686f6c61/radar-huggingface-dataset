@@ -2,94 +2,85 @@
 
 ## Resumen
 
-MiniTranslator-2B es un modelo de traduccion automatica de 2.000 millones de parametros desarrollado por Caldalis y empaquetado por la comunidad litert-community para el runtime LiteRT-LM de Google. Resuelve el problema de la traduccion multilingue en dispositivo (on-device), permitiendo traducir entre chino, ingles y otras 20 lenguas sin conexion a la nube ni envio de datos a servidores externos. Su relevancia actual radica en que demuestra que un modelo de traduccion de calidad puede ejecutarse en telefonos moviles de gama alta con aceleracion por GPU y CPU.
+MiniTranslator-2B es un modelo de traduccion automatica de 2.000 millones de parametros desarrollado por Caldalis y empaquetado por la comunidad litert-community para el runtime LiteRT-LM de Google. Cubre la traduccion entre chino, ingles y otras 20 lenguas (entre ellas espanol, aleman, frances, japones, coreano, arabe, ruso, hindi, turco o ucraniano), lo que lo convierte en una alternativa compacta y multilingue para tareas de traduccion en dispositivo.
 
-El repositorio que nos ocupa no contiene los pesos originales en formato convencional, sino un unico fichero `MiniTranslator-2B_int8.litertlm` de 2,55 GB con cuantizacion dinamica INT8, optimizado para el runtime LiteRT-LM v0.20.1. El modelo base es Caldalis/MiniTranslator-2B, de arquitectura no especificada en la informacion disponible, con una ventana de contexto efectiva de 4.096 tokens (prompt mas respuesta combinados). La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+La relevancia de esta publicacion concreta radica en el formato: no se distribuyen pesos en safetensors sino dos ficheros `.litertlm` cuantizados a INT8 (2,55 y 2,56 GB) pensados para ejecutarse en moviles Android, macOS y Linux mediante `litert-lm`. El modelo base es Caldalis/MiniTranslator-2B y la licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-La propuesta de valor es clara: traduccion de 22 idiomas con latencia de primera respuesta de unos 4,4 segundos y velocidad de decodificacion de 15-16 tokens por segundo en un Snapdragon Galaxy S26, todo ello en local. Esto lo hace adecuado para aplicaciones de traduccion en tiempo real, viajes, atencion al cliente multilingue y escenarios con requisitos estrictos de privacidad.
+La ficha se centra en la variante LiteRT-LM; los datos de arquitectura interna y entrenamiento del modelo base no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 2B (2.000 millones) |
+| Arquitectura | no disponible (modelo base de 2B parametros; arquitectura interna no detallada) |
+| Parametros totales | 2B (segun nombre y model card) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4.096 tokens (prompt + respuesta combinados) |
-| Tipos de cuantizacion | INT8 dinamica (unico formato publicado en este repo) |
-| Idiomas soportados | 22: zh, en, ja, ko, ar, de, fr, es, ru, bn, cs, et, fa, he, id, kn, ro, ta, te, tl, tr, uk |
+| Longitud de contexto | 2.048 tokens en `MiniTranslator-2B_int8_v0200.litertlm`; 4.096 tokens en `MiniTranslator-2B_int8.litertlm` |
+| Tipos de cuantizacion | INT8 (estatico en el fichero v0200; INT8 dinamico en el fichero general) |
+| Idiomas soportados | zh, en, ja, ko, ar, de, fr, es, ru, bn, cs, et, fa, he, id, kn, ro, ta, te, tl, tr, uk (22 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM, INT8 dinamico, 2,55 GB) |
+| Formato de pesos | LiteRT-LM (`.litertlm`), pesos en seccion TFLiteWeights |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (transformer, MoE, SSM u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del repositorio litert-community se centra en el empaquetado y la ejecucion con LiteRT-LM, no en los detalles de entrenamiento del modelo original.
+No se dispone de informacion sobre la arquitectura interna del modelo base Caldalis/MiniTranslator-2B: la model card de esta variante solo describe el empaquetado para LiteRT-LM. Se sabe que el modelo tiene 2.000 millones de parametros y que esta especializado en traduccion, con un pipeline declarado de `translation`.
 
-La innovacion tecnica destacable de este repositorio es el propio proceso de conversion a LiteRT-LM: los pesos se almacenan en una seccion TFLiteWeights y el runtime genera una cache de CPU de 2,26 GB en el primer uso. El modelo se ejecuta con decodificacion greedy (`--top-k 1`), que el autor original recomienda para traduccion. La cuantizacion INT8 dinamica reduce el tamano a 2,55 GB manteniendo, segun las comprobaciones de salida documentadas, resultados identicos o equivalentes al modelo original en FP32/BF16 para las pruebas realizadas. El runtime soporta ejecucion en CPU y GPU en Android, y solo CPU en macOS (la GPU del Mac M4 Max no fue verificada).
+El proceso de publicacion en litert-community consiste en la conversion del modelo base a dos ficheros LiteRT-LM con pesos INT8: uno con cuantizacion estatica orientado a prompts y respuestas de hasta 2.048 tokens (mas rapido en GPU de Pixel 11 Pro, Snapdragon Galaxy S26 y Mac M4 Max), y otro con cuantizacion INT8 dinamica que admite hasta 4.096 tokens. No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Traduccion automatica entre 22 idiomas, incluyendo chino, ingles, japones, coreano, arabe, aleman, frances, espanol, ruso, bengali, checo, estonio, persa, hebreo, indonesio, kannada, rumano, tamil, telugu, tagalo, turco y ucraniano.
-- Traduccion bidireccional: el prompt especifica el idioma de destino en lenguaje natural (por ejemplo, "Translate the following text into Chinese" o "将以下文本翻译成英语").
-- Salida controlada: con la instruccion adecuada ("Output only the translation"), el modelo devuelve unicamente el texto traducido, sin explicaciones adicionales.
-- Ejecucion en dispositivo sin conexion, con backend CPU o GPU.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
-- No se menciona un modo de razonamiento (thinking mode); las pruebas se realizaron con "thinking off".
+- Traduccion entre 22 idiomas, incluyendo chino, ingles, espanol, aleman, frances, japones, coreano, arabe, ruso, hindi, turco, ucraniano, bengali, checo, estonio, persa, hebreo, indonesio, kannada, rumano, tamil, telugu y tagalo.
+- Traduccion bidireccional con instrucciones en el idioma del prompt (por ejemplo, pedir la traduccion al chino en chino o al ingles en ingles).
+- Decodificacion greedy recomendada por el autor (`--top-k 1`) para maximizar la fidelidad de la traduccion.
+- Ejecucion en dispositivo (on-device) mediante LiteRT-LM en CPU y GPU de Android, macOS y Linux.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Traduccion en tiempo real en aplicaciones moviles: el modelo se ejecuta en el propio telefono (Snapdragon Galaxy S26, Pixel 11 Pro) con 15-16 tokens/s de decodificacion, lo que permite traducir mensajes de chat o correos sin enviar datos a la nube. Es adecuado por su tamano reducido (2,55 GB) y su licencia Apache 2.0.
-- Privacidad en traduccion de documentos sensibles: al ejecutarse en local, contratos, informes medicos o comunicaciones internas no salen del dispositivo, cumpliendo requisitos de RGPD y confidencialidad.
-- Atencion al cliente multilingue: integrado en una app de soporte, puede traducir las consultas de usuarios en 22 idiomas al idioma del agente y viceversa, con contexto de hasta 4.096 tokens por interaccion.
-- Traduccion para viajeros sin conectividad: en zonas sin cobertura, el modelo traduce menus, senales o conversaciones en el dispositivo, con latencia de primera respuesta de unos 4,4 segundos.
-- Localizacion de contenido en pipelines de publicacion: traduccion de articulos, descripciones de producto o entradas de blog a multiples idiomas mediante scripts que invocan el runtime LiteRT-LM, con salida limpia (solo traduccion) gracias a la instruccion "Output only the translation".
-- Traduccion de subtitulos o transcripciones: con 4.096 tokens de contexto se pueden procesar fragmentos de dialogo de varios minutos; la decodificacion greedy y la salida controlada facilitan el postprocesado automatico.
-- Integracion en asistentes de voz o chat en dispositivos embebidos: el modelo cabe en telefonos de gama alta y puede combinarse con reconocimiento de voz local para un pipeline de traduccion completamente offline.
+- Traduccion offline en moviles Android: el modelo cabe en 2,55 GB y se ejecuta con LiteRT-LM en CPU y GPU de dispositivos como Snapdragon Galaxy S26 o Pixel 11 Pro, lo que permite traducir texto sin conexion a la red.
+- Traduccion de contenido en aplicaciones de mensajeria: con 2.048 tokens de contexto en el fichero v0200 se cubren conversaciones multi-turno y mensajes largos, manteniendo latencias de primer token de unos 4,4 segundos en CPU de movil.
+- Localizacion de documentacion tecnica: el soporte de 22 idiomas y la licencia Apache 2.0 permiten integrar el modelo en pipelines de traduccion de manuales y articulos sin coste de licencia.
+- Traduccion en entornos de escritorio macOS: se ejecuta en CPU y GPU de un Mac M4 Max con `litert-lm`, util para herramientas de escritorio que traduzcan texto seleccionado sin enviar datos a la nube.
+- Procesamiento de textos largos con el fichero de contexto extendido: `MiniTranslator-2B_int8.litertlm` admite hasta 4.096 tokens, adecuado para articulos, correos extensos o fragmentos de codigo con comentarios.
+- Traduccion en servidores Linux sin GPU: el modelo funciona en CPU con `litert-lm` (versiones 0.19.0 a 0.20.1), lo que permite desplegarlo en contenedores ligeros para tareas por lotes.
+- Traduccion de idiomas de bajos recursos: la inclusion de bengali, kannada, tamil, telugu, tagalo, estonio, checo o persa amplia la cobertura frente a modelos centrados solo en lenguas europeas.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de velocidad de ejecucion, no de calidad de traduccion (BLEU, COMET u otras metricas). Se presentan a continuacion los datos de rendimiento disponibles:
+La model card proporciona datos de velocidad en CPU (4 hilos) para `MiniTranslator-2B_int8.litertlm` con LiteRT-LM v0.20.1, sobre un prefill de 1.024 tokens y 256 tokens decodificados:
 
-| Metrica | Snapdragon Galaxy S26 (CPU, 4 hilos) |
-|---|---|
-| Prefill | 235,40–238,76 tokens/s |
-| Decodificacion | 15,30–16,37 tokens/s |
-| Tiempo hasta el primer token | 4,35–4,42 s |
+| Dispositivo | Prefill (tokens/s) | Decode (tokens/s) | Time to first token (s) |
+|---|---|---|---|
+| Snapdragon Galaxy S26 (CPU, 4 hilos) | 235,40-238,76 | 15,30-16,37 | 4,35-4,42 |
 
-Prueba realizada con LiteRT-LM v0.20.1 el 2026-12-05, con un prefill de 1.024 tokens y 256 tokens decodificados. No se han publicado resultados de benchmarks de calidad de traduccion (MMLU, HumanEval, GSM8K, BLEU, COMET) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad de traduccion (BLEU, COMET, MMLU u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el fichero INT8 ocupa 2,55 GB; el runtime genera ademas una cache de CPU de 2,26 GB en el primer uso, por lo que se recomienda disponer de al menos 5-6 GB de memoria libre.
-- GPU recomendadas: no se especifican modelos de GPU de escritorio; las pruebas se realizaron en la GPU integrada de un Snapdragon Galaxy S26 y un Pixel 11 Pro (Android), y en la CPU de un Mac M4 Max.
-- Cabe en GPU de consumo: no hay datos para GPU de escritorio; en moviles de gama alta (Snapdragon Galaxy S26, Pixel 11 Pro) funciona tanto en CPU como en GPU.
-- Opciones de despliegue: LiteRT-LM v0.20.1 (requiere Python 3.10 o superior) mediante el comando `litert-lm run --from-huggingface-repo litert-community/MiniTranslator-2B MiniTranslator-2B_int8.litertlm --backend cpu --top-k 1 --prompt ...`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en Snapdragon Galaxy S26 (CPU, 4 hilos), 235-239 tokens/s de prefill, 15-16 tokens/s de decodificacion y 4,35-4,42 s hasta el primer token. En Mac M4 Max (CPU) se verifico la correccion de las respuestas, pero no se publicaron cifras de velocidad.
+- VRAM/almacenamiento: cada fichero `.litertlm` ocupa aproximadamente 2,55-2,56 GB; el repositorio completo pesa 5,1 GB.
+- GPU recomendadas: se ha verificado en GPU de Pixel 11 Pro, Snapdragon Galaxy S26 y Mac M4 Max. No hay datos para A100, H100 ni RTX 4090.
+- Cabe en dispositivos consumer: si, en moviles de gama alta (Pixel 11 Pro, Galaxy S26) y en Mac con chip M4 Max; no se documenta su ejecucion en GPU de sobremesa.
+- Opciones de despliegue: `litert-lm` (CLI y API Python), versiones 0.19.0 a 0.20.2; requiere Python 3.10 o superior en la version 0.20.1. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 235-239 tokens/s de prefill y 15-16 tokens/s de decode en CPU de Snapdragon Galaxy S26; tiempo hasta el primer token de 4,35-4,42 s. En GPU de movil y Mac M4 Max el fichero v0200 fue mas rapido que el dinamico, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. No obstante, por categoria (traduccion multilingue de ~2B parametros y despliegue en dispositivo) podrian considerarse alternativas como NLLB-200 o M2M-100, pero no se han proporcionado datos de parametros, contexto, rendimiento ni licencia de estos en la informacion disponible, por lo que la comparacion cuantitativa no esta disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Formato on-device |
-|---|---|---|---|---|
-| MiniTranslator-2B (este repo) | 2B | 4.096 tokens | Apache 2.0 | LiteRT-LM INT8 |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada (ni parametros, ni contexto, ni rendimiento de alternativas como NLLB, M2M-100 o modelos de traduccion de tamano similar). Por tanto, la comparativa se marca como no disponible.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto limitada: el prompt (incluidos los tokens que anade la plantilla de chat) y la respuesta deben caber juntos en 4.096 tokens; textos largos requieren fragmentacion.
-- Solo se publica cuantizacion INT8 en este repositorio; no hay versiones FP16, BF16 ni GGUF para otros runtimes.
-- Dependencia del runtime LiteRT-LM: la version 0.20.1 es la verificada; versiones anteriores (0.18.1, 0.19.0, 0.20.0) presentan problemas documentados como `DEADLINE_EXCEEDED` en llamadas bloqueantes de mas de 10 minutos, fallos en cascada tras un error de contexto y un SIGSEGV en Pixel 8a con builds Android de 0.18.0/0.18.1.
-- En scripts, es necesario anadir `< /dev/null` al comando para evitar que `litert-lm run` lea la entrada estandar hasta el final y se quede bloqueado.
-- Descargas interrumpidas pueden dejar ficheros corruptos en la cache (`~/.litert-lm/cache/huggingface/litert-community/MiniTranslator-2B/`) sin aviso de error; si aparecen bus errors o `too large for file size`, hay que borrar el fichero y volver a descargar.
-- Riesgo de alucinacion y variacion en la traduccion: las comprobaciones de salida muestran diferencias menores entre ejecuciones (por ejemplo, `该模型没有默认的系统提示。` frente a `该模型没有默认的系统提示词。`), atribuibles a la cercania de los logits de los dos tokens candidatos.
-- No se documentan sesgos linguisticos ni de dominio; al ser un modelo de traduccion, puede fallar en jerga tecnica, dialectos o textos muy especializados.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar el aviso de licencia y atribucion.
-- No se dispone de informacion sobre el proceso de entrenamiento ni sobre evaluaciones de calidad (BLEU/COMET), lo que dificulta estimar su rendimiento frente a modelos especializados de traduccion.
+- El fichero `MiniTranslator-2B_int8_v0200.litertlm` limita prompt y respuesta a 2.048 tokens en conjunto (incluidos los tokens que anade la plantilla de chat); el fichero `MiniTranslator-2B_int8.litertlm` amplia el limite a 4.096 tokens.
+- En scripts, `litert-lm run` lee stdin hasta el final cuando no es una terminal; hay que anadir `< /dev/null` para evitar bloqueos con pipes abiertos.
+- Descargas interrumpidas sin error pueden quedar en la cache (`~/.litert-lm/cache/huggingface/...`) y reutilizarse; si falla con bus error o `too large for file size`, hay que borrar el `.litertlm` y repetir.
+- Con LiteRT-LM 0.18.1, 0.19.0 y 0.20.0, una llamada bloqueante `send_message` que siga generando tras 10 minutos falla con `DEADLINE_EXCEEDED`; se recomienda `send_message_async` o reducir `max_output_tokens`.
+- En LiteRT-LM 0.18.1 y 0.19.1, un mensaje que no cabe en el contexto provoca que todos los mensajes posteriores de esa conversacion fallen; hay que iniciar una conversacion nueva.
+- En Pixel 8a con builds Android de LiteRT-LM v0.18.0/v0.18.1 se ha reportado un SIGSEGV al construir el motor GPU para ficheros con pesos en seccion TFLiteWeights (issue #3986); esta variante no se probo en esas builds.
+- No se han verificado las respuestas en GPU de Mac M4 Max para ninguno de los dos ficheros.
+- No hay informacion sobre sesgos, tasas de alucinacion ni evaluacion de calidad de traduccion; al ser un modelo especializado en traduccion, no debe usarse como modelo generalista de razonamiento o codigo.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/litert-community/MiniTranslator-2B
 - Modelo base: https://huggingface.co/Caldalis/MiniTranslator-2B
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Issue LiteRT-LM #3986 (crash en Pixel 8a): https://github.com/google-ai-edge/LiteRT-LM/issues/3986
+- Issue de LiteRT-LM sobre crash en GPU en Pixel 8a: https://github.com/google-ai-edge/LiteRT-LM/issues/3986

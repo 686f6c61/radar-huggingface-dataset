@@ -2,121 +2,96 @@
 
 ## Resumen
 
-DDRNet23-Slim es un modelo de segmentación semántica de imágenes orientado a escenas de carretera, desarrollado originalmente por un tercero (la implementación de referencia está en el repositorio `chenjun2hao/DDRNet.pytorch`) y empaquetado y optimizado por Qualcomm para su despliegue en dispositivos con hardware Qualcomm (Snapdragon y Dragonwing). Resuelve el problema de la segmentación semántica en tiempo real en el borde: clasifica cada píxel de una imagen de entrada en una de 19 clases, con una resolución de entrada de 2048x1024, y está pensado para aplicaciones de conducción autónoma y asistencia a la conducción.
+DDRNet23-Slim es un modelo de segmentacion semantica de imagenes orientado a escenas de carretera, desarrollado originalmente en el ecosistema DDRNet y redistribuido por Qualcomm con artefactos pre-exportados y optimizados para sus dispositivos (Snapdragon y Dragonwing). Resuelve el problema de segmentacion densa en tiempo real con un presupuesto computacional muy reducido: 6,13 millones de parametros y 21,7 MB en float, lo que lo hace apto para inferencia en NPU de movil y plataformas embebidas.
 
-El modelo es una red convolucional (no es un transformer ni un modelo de lenguaje) con 6,13 millones de parámetros, un tamaño en coma flotante de 21,7 MB y 6,11 MB en cuantización w8a8. Su relevancia actual radica en que Qualcomm distribuye artefactos pre-exportados en ONNX, QNN_DLC y TFLite, tanto en float como en w8a8, listos para ejecutarse en la NPU de los chipsets de la compañía, con latencias que en los modelos de gama alta bajan de los 10 ms por inferencia.
-
-No es un modelo generativo ni multilingüe: es un componente de visión por computador especializado, con licencia MIT, y su interés para desarrolladores e investigadores está en la eficiencia de despliegue en el borde más que en capacidades cognitivas generales.
+La relevancia actual radica en su empaquetado listo para produccion: el repositorio incluye pesos en ONNX (float y w8a8), QNN_DLC y TFLite, con metricas de latencia medidas sobre NPU de distintos chipsets. No es un modelo de lenguaje ni multimodal generativo, sino un segmentador convolutional con 19 clases de salida pensado para conduccion autonoma y asistencia a la conduccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional DDRNet (Deep Dual-Resolution Network), variante Slim de 23 capas |
+| Arquitectura | Red neuronal convolucional (DDRNet, Deep Dual-Resolution Network) |
 | Parametros totales | 6,13 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; resolución de entrada 2048x1024) |
-| Tipos de cuantizacion | float y w8a8 (cuantización de pesos y activaciones a 8 bits) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision; resolucion de entrada 2048x1024) |
+| Tipos de cuantizacion | float y w8a8 (cuantizacion de 8 bits en pesos y activaciones) |
+| Idiomas soportados | No disponible (modelo de vision, sin componente de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, QNN_DLC, TFLite; checkpoint original `.pth` (PyTorch) |
-| Numero de clases de salida | 19 |
-| Tamano del modelo (float) | 21,7 MB |
-| Tamano del modelo (w8a8) | 6,11 MB |
-| Resolucion de entrada | 2048x1024 |
+| Formato de pesos | PyTorch (.pth de origen), ONNX, QNN_DLC, TFLite |
 
 ## Arquitectura y entrenamiento
 
-DDRNet (Deep Dual-Resolution Network) es una arquitectura convolucional diseñada para segmentación semántica en tiempo real. Su rasgo principal es una rama de doble resolución: mantiene en paralelo una rama de alta resolución y otra de baja resolución, con fusiones bilaterales entre ambas a lo largo de la red, lo que permite preservar detalle espacial fino sin renunciar a un campo receptivo amplio. La variante Slim reduce el número de canales y de bloques para rebajar el coste computacional, lo que explica sus 6,13 M de parámetros y su idoneidad para NPUs de móvil.
+DDRNet (Deep Dual-Resolution Network) es una arquitectura convolucional de dos ramas con resolucion dual: una rama de alta resolucion que preserva detalle espacial y una rama de baja resolucion que captura contexto semantico, con fusiones bilaterales entre ambas a lo largo de la red. La variante DDRNet23-Slim reduce el numero de canales y bloques respecto a DDRNet23 completo, lo que explica su tamano de 6,13 M de parametros y su latencia de milisegundos en NPU.
 
-El checkpoint indicado en la model card es `DDRNet23s_imagenet.pth`, lo que sugiere un preentrenamiento en ImageNet seguido de ajuste para segmentación semántica de escenas de carretera con 19 clases (el conjunto típico de este tipo de tareas es Cityscapes, aunque la model card no lo confirma explícitamente). No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, ni sobre el uso de RLHF/DPO (no aplicable en un modelo de segmentación). La innovación destacable no está en el entrenamiento sino en el pipeline de exportación de Qualcomm AI Hub, que compila el modelo para la NPU con precisión float o w8a8 y perfila la latencia y el consumo de memoria por chipset.
+El checkpoint de origen es `DDRNet23s_imagenet.pth`, es decir, el backbone se inicializa con pesos preentrenados en ImageNet y se afina para segmentacion semantica de escenas de carretera con 19 clases de salida. La informacion disponible no detalla el numero de tokens ni la composicion exacta del dataset de segmentacion, ni si se empleo RLHF/DPO (no aplica en un modelo discriminativo). La innovacion practica destacable no es arquitectonica sino de despliegue: Qualcomm compila, perfila y evalua el modelo con Qualcomm AI Hub Workbench sobre NPU de sus chipsets.
 
 ## Capacidades
 
-- Segmentación semántica de imágenes: asigna una de 19 clases a cada píxel de una entrada de 2048x1024.
-- Especialización en escenas de carretera: pensado para conducción autónoma y asistencia a la conducción (vehículos, viario, peatones y clases afines).
-- Inferencia en tiempo real en el borde: latencias de 9 a 36 ms en float según chipset, con la NPU como unidad de cómputo principal.
-- Ejecución en NPU de Qualcomm: artefactos QNN_DLC y ONNX/TFLite listos para Snapdragon y Dragonwing.
-- Cuantización w8a8: reduce el modelo de 21,7 MB a 6,11 MB para despliegue con memoria limitada.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo thinking, visión generativa, audio ni otras capacidades multimodales más allá de la segmentación de imagen.
+- Segmentacion semantica densa de imagenes con 19 clases de salida, orientada a escenas de carretera (vehiculos, peatones, carril, vegetacion, etc.).
+- Inferencia en tiempo real: 9,26 ms en Snapdragon 8 Elite Gen 5 For Galaxy Mobile (ONNX float, NPU) a resolucion 2048x1024.
+- Ejecucion en NPU de movil y plataformas embebidas con consumo de memoria reducido (rangos de 5 a 289 MB segun chipset y precision).
+- Doble precision de despliegue: float (mayor fidelidad) y w8a8 (menor huella, 6,11 MB frente a 21,7 MB).
+- Exportacion a ONNX, QNN_DLC y TFLite para distintos runtimes.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual y discriminativo.
 
 ## Casos de uso
 
-- Conducción autónoma y ADAS: el modelo segmenta la escena de carretera píxel a píxel para identificar calzada, carriles, vehículos y peatones; su latencia inferior a 10 ms en chipsets de gama alta permite integrarlo en el bucle de percepción en tiempo real.
-- Asistencia a la conducción en movilidad: al ejecutarse en la NPU de un Snapdragon 8 Gen 3 con 19,6 ms por inferencia en float, es viable en un teléfono o en una unidad de infoentretenimiento sin depender de la nube.
-- Vehículos industriales y robots de almacén: sobre plataformas Dragonwing (QCS8550, IQ-8275), con latencias de 25 a 33 ms, se puede usar para navegación basada en segmentación del suelo y del entorno.
-- Preprocesado para pipelines de percepción: la máscara de 19 clases sirve como entrada a módulos posteriores de detección, planificación o control, reduciendo el coste de procesar la imagen completa en etapas siguientes.
-- Prototipado e investigación en segmentación eficiente: al ser un checkpoint PyTorch con licencia MIT y exportable mediante la librería `ai-hub-models`, es útil como línea base reproducible para comparar técnicas de cuantización o de arquitecturas ligeras.
-- Despliegue en dispositivos de borde con memoria restringida: la variante w8a8 de 6,11 MB cabe en presupuestos de memoria muy ajustados, lo que permite incorporar segmentación en hardware embebido con NPU Qualcomm.
-- Análisis de vídeo a bordo: con latencias de decenas de milisegundos por fotograma, se puede procesar vídeo a decenas de FPS en el dispositivo, evitando transmitir imágenes a un servidor.
+- Asistencia a la conduccion en vehiculo: el modelo segmenta la escena frontal a 2048x1024 y 9-25 ms por fotograma en NPU, lo que permite alimentar modulos de deteccion de carril y obstaculos dentro del bucle de percepcion.
+- Sistemas ADAS embebidos en movil o SoC automotriz: al ocupar 6,11 MB en w8a8 y ejecutarse en NPU, cabe en plataformas Dragonwing con presupuesto de memoria muy ajustado.
+- Robotica de interior y exterior con camaras de bajo coste: la segmentacion a 19 clases sirve para navegacion basada en regiones transitables y evitacion de obstaculos en robots moviles.
+- Analisis de video para infraestructura vial: procesado offline de grabaciones de trafico para clasificar carretera, vehiculos, peatones y vegetacion en pipelines de analitica.
+- Prototipado rapido en Android: el asset TFLite permite integrar el segmentador en una app Android sin cadena de exportacion propia.
+- Fine-tuning para dominios especificos: al estar bajo licencia MIT y en PyTorch, se puede reentrenar con pesos propios y reexportar con Qualcomm AI Hub Models para nuevas clases o resoluciones.
+- Evaluacion comparativa de NPU: las metricas publicadas por chipset permiten usar el modelo como referencia de rendimiento de segmentacion en dispositivos Qualcomm.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de calidad de segmentación (mIoU, accuracy por clase) sobre conjuntos como Cityscapes. Sí incluye una tabla de rendimiento de inferencia por chipset, de la que se recogen las entradas en float y w8a8 para los principales dispositivos:
+No se han publicado resultados de benchmarks de calidad (mIoU, accuracy) en la informacion disponible. La model card solo reporta metricas de latencia y memoria por chipset. Extracto representativo en ONNX float (NPU):
 
-| Chipset | Precision | Runtime | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 Mobile | float | ONNX | 9,066 | 30 - 212 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | float | ONNX | 9,26 | 5 - 208 | NPU |
-| Snapdragon X2 Elite | float | ONNX | 9,521 | 24 - 24 | NPU |
-| Snapdragon 8 Elite Gen 6 Mobile | float | ONNX | 9,812 | 29 - 209 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | float | ONNX | 13,765 | 37 - 220 | NPU |
-| Dragonwing Q-8750 | float | ONNX | 13,765 | 37 - 220 | NPU |
-| Snapdragon 8 Gen 3 Mobile | float | ONNX | 19,643 | 29 - 289 | NPU |
-| Snapdragon X Elite | float | ONNX | 24,776 | 24 - 24 | NPU |
-| Dragonwing IQ-X7181 | float | ONNX | 24,776 | 24 - 24 | NPU |
-| Dragonwing QCS8550 (Proxy) | float | ONNX | 25,349 | 24 - 40 | NPU |
-| Dragonwing IQ-8275 | float | ONNX | 32,533 | 5 - 33 | NPU |
-| Dragonwing IQ-9075 | float | ONNX | 32,691 | 6 - 34 | NPU |
-| Snapdragon 8 Gen 1 Mobile | float | ONNX | 35,777 | 29 - 295 | NPU |
-| QCS8450 | float | ONNX | 35,777 | 29 - 295 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | w8a8 | ONNX | 26,648 | 30 - 231 | NPU |
-| Snapdragon X2 Elite | w8a8 | ONNX | 26,851 | 24 - 24 | NPU |
-| Snapdragon 8 Gen 3 Mobile | w8a8 | ONNX | 37,856 | 2 - 240 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | w8a8 | ONNX | 39,843 | 31 - 225 | NPU |
-| Dragonwing IQ-8275 | w8a8 | ONNX | 49,453 | 24 - 34 | NPU |
-| Snapdragon 8 Gen 1 Mobile | w8a8 | ONNX | 53,05 | 7 - 245 | NPU |
-| Snapdragon X Elite | w8a8 | ONNX | 53,252 | 24 - 24 | NPU |
-| Dragonwing QCS6490 | w8a8 | ONNX | 109,793 | 24 - 33 | NPU |
+| Chipset | Precision | Tiempo de inferencia (ms) | Rango de memoria pico (MB) |
+|---|---|---|---|
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | float | 9,26 | 5 - 208 |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | float | 9,066 | 30 - 212 |
+| Snapdragon X2 Elite | float | 9,521 | 24 - 24 |
+| Snapdragon 8 Gen 3 Mobile | float | 19,643 | 29 - 289 |
+| Snapdragon 8 Gen 1 Mobile | float | 35,777 | 29 - 295 |
+| Dragonwing IQ-8275 | float | 32,533 | 5 - 33 |
 
-No se han publicado resultados de benchmarks de calidad (mIoU u otras métricas de segmentación) en la información disponible.
+En w8a8 la latencia aumenta en los chipsets listados (por ejemplo, 26,648 ms en Snapdragon 8 Elite Gen 5 For Galaxy Mobile y 53,05 ms en Snapdragon 8 Gen 1 Mobile), a cambio de reducir el tamano del modelo de 21,7 MB a 6,11 MB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido de GPU de escritorio; el modelo está pensado para NPU móvil. El tamaño de pesos es de 21,7 MB en float y 6,11 MB en w8a8, con picos de memoria de trabajo de hasta 295 MB según chipset y precisión.
-- GPU recomendadas: no se proporcionan requisitos para GPU de escritorio; la tabla de rendimiento solo cubre chipsets Qualcomm (Snapdragon y Dragonwing) ejecutando sobre NPU.
-- Cabe en hardware de consumo: sí, en el sentido de que está diseñado para móviles y portátiles con Snapdragon; no se documenta su ejecución en GPU de consumo como RTX 4090.
-- Opciones de despliegue: ONNX Runtime (versión 1.30.0 en los artefactos publicados), QNN_DLC con QAIRT 2.51, y TFLite; también exportación personalizada mediante la librería `ai-hub-models`.
-- Latencia y throughput estimados: entre 9,066 y 35,777 ms por inferencia en float y entre 26,648 y 109,793 ms en w8a8, según el chipset listado en la tabla anterior.
+- VRAM estimada para inferencia: no aplica en el sentido de GPU de escritorio; el modelo pesa 21,7 MB en float y 6,11 MB en w8a8, con memoria pico medida entre 5 y 295 MB segun chipset.
+- GPU recomendadas: el despliegue objetivo son NPU de Qualcomm (Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, QCS8550, QCS8450, QCS6490). Para ejecucion en GPU de escritorio se puede usar el ONNX float en cualquier GPU convencional, aunque no hay metricas publicadas para ese escenario.
+- Cabe en consumer GPU: si, con enorme holgura; es un modelo de 6,13 M de parametros.
+- Opciones de despliegue: ONNX Runtime (float y w8a8), Qualcomm AI Engine Direct / QAIRT con QNN_DLC, TFLite, y exportacion personalizada mediante la libreria Qualcomm AI Hub Models.
+- Latencia y throughput estimados: 9,066-35,777 ms por inferencia en float sobre NPU de movil a 2048x1024; 26,648-109,793 ms en w8a8 segun chipset.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de otros modelos de segmentación semántica (por ejemplo, variantes de DeepLab, BiSeNet, SegFormer o DDRNet de otros repositorios) con los que comparar parámetros, contexto, rendimiento, licencia y disponibilidad. Por tanto, la comparativa se indica como no disponible.
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DDRNet23-Slim (este) | 6,13 M | Imagen 2048x1024, 19 clases | MIT | Hugging Face + Qualcomm AI Hub |
+| DDRNet23 completo | No disponible en la informacion | Imagen de segmentacion | No disponible | Repositorio DDRNet.pytorch |
+| Otras redes de segmentacion en tiempo real (p. ej. variantes de la familia BiSeNet) | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DDRNet23-Slim (Qualcomm) | 6,13 M | 2048x1024 | 9-36 ms float en NPU Snapdragon/Dragonwing | MIT | Hugging Face y Qualcomm AI Hub |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de los modelos alternativos en la informacion proporcionada, por lo que la comparativa cuantitativa de rendimiento queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de segmentación semántica, no un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
-- Especializado en escenas de carretera: su rendimiento fuera de ese dominio (imágenes médicas, satelitales, interiores no viales) no está documentado y probablemente sea deficiente.
-- No se publican métricas de calidad de segmentación (mIoU, precisión por clase) en la model card, por lo que no es posible evaluar su precisión real sin ejecutarlo sobre un conjunto de validación propio.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de segmentación errónea en condiciones adversas (lluvia, noche, oclusión) no documentadas.
-- Sesgos conocidos: no disponibles; al entrenarse para escenas de carretera, puede estar sesgado hacia la composición de dichos datasets (entornos urbanos, determinados países).
-- Limitaciones de idioma: no aplica; no procesa texto.
-- La licencia MIT permite uso comercial, pero conviene revisar las condiciones de los artefactos pre-exportados y de Qualcomm AI Hub Workbench, que requieren registro y pueden tener términos propios.
-- El rendimiento publicado corresponde a la NPU de chipsets Qualcomm concretos con versiones específicas de QAIRT y ONNX Runtime; extrapolar esas cifras a otro hardware no es válido.
-- La cuantización w8a8 reduce el tamaño pero aumenta la latencia en varios chipsets de la tabla (por ejemplo, de 9,26 a 26,648 ms en el Snapdragon 8 Elite Gen 5 For Galaxy), por lo que no debe asumirse que siempre sea más rápida.
+- El modelo esta especializado en escenas de carretera con 19 clases; su rendimiento fuera de ese dominio (interiores, imagenes medicas, documentos) no esta documentado y previsiblemente sera pobre.
+- No se han publicado metricas de calidad (mIoU) en la informacion disponible, por lo que no se puede verificar la fidelidad de la segmentacion.
+- La cuantizacion w8a8 reduce el tamano pero incrementa la latencia en los chipsets reportados; conviene medir el impacto en calidad antes de usarla en produccion.
+- Riesgo de sesgo por dominio: el dataset de entrenamiento no esta descrito, por lo que pueden existir sesgos geograficos, de iluminacion o de tipo de via.
+- Licencia MIT: permite uso comercial y modificacion, pero no incluye garantias ni soporte.
+- Las metricas de latencia corresponden a compilaciones concretas (QAIRT 2.51, ONNX Runtime 1.30.0) y pueden variar con otras versiones de SDK o configuraciones.
+- El repositorio ocupa 1,9 GB por los multiples artefactos exportados; el modelo en si es de apenas decenas de MB.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qualcomm/DDRNet23-Slim
-- Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/ddrnet23_slim
-- Repositorio de la librería ai-hub-models (modelo DDRNet23-Slim): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/ddrnet23_slim
+- Hugging Face: https://huggingface.co/qualcomm/DDRNet23-Slim
+- Qualcomm AI Hub - DDRNet23-Slim: https://aihub.qualcomm.com/models/ddrnet23_slim
+- Repositorio Qualcomm AI Hub Models (DDRNet23-Slim): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/ddrnet23_slim
+- Implementacion original DDRNet.pytorch: https://github.com/chenjun2hao/DDRNet.pytorch
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Implementación de referencia DDRNet en PyTorch: https://github.com/chenjun2hao/DDRNet.pytorch
-- Paper de DDRNet (arXiv:2101.06085): https://arxiv.org/abs/2101.06085
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
+- Paper de referencia (arXiv 2101.06085): https://arxiv.org/abs/2101.06085

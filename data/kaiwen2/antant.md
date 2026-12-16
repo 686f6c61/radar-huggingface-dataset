@@ -2,99 +2,93 @@
 
 ## Resumen
 
-`antant` es un repositorio de checkpoints de políticas de aprendizaje por refuerzo para manipulación robótica diestra, publicado por el usuario kaiwen2 bajo licencia Apache 2.0. No es un modelo de lenguaje ni un modelo generativo de propósito general, sino un paquete de artefactos de despliegue para una tarea concreta: manipulación de rotulador y borrador (`marker_eraser`) con una mano diestra Wuji Hand 2.2 de 20 grados de libertad montada sobre un brazo Franka FR3 de 7 grados de libertad. El repositorio corresponde al paquete sim-to-real `policy-1124` (Sprint 3, S3R2 y S4).
+`kaiwen2/antant` es un repositorio de checkpoints de políticas de control para robótica, no un modelo de lenguaje. Lo publica el usuario `kaiwen2` bajo licencia Apache 2.0 y contiene políticas entrenadas mediante refuerzo (reinforcement learning) para tareas de manipulación diestra con un sistema compuesto por una mano robótica Wuji Hand 2.2 de 20 grados de libertad (DoF) y un brazo Franka FR3 de 7 DoF, lo que suma 27 DoF de actuación. La tarea concreta es el almacenamiento y la manipulación de un borrador de pizarra (whiteboard marker-eraser).
 
-Cada política se distribuye en varios formatos: un grafo ONNX autocontenido de unos 6 MB (opset 17, con normalización empírica integrada y la media determinista del actor), pesos del actor en PyTorch, un `config.json` con metadatos de despliegue y los checkpoints completos de entrenamiento `rsl_rl` (actor, crítico y estado del optimizador Adam). El modelo opera a 50 Hz (`ctrl_dt=0.02`), con `obs_dim=809` y `action_dim=20`, y está pensado para inferencia sin PyTorch usando únicamente `numpy` y `onnxruntime`.
+El repositorio se organiza en torno a la versión `policy-1124` e incluye pesos en formato ONNX (`policy.onnx`), un actor en PyTorch (`actor_only.pt`), checkpoints completos (`model_*.pt`), ficheros `config.json` y parámetros YAML. La propuesta técnica central es el entrenamiento sim-to-real con políticas "reference-free" (sin trayectoria de referencia en el despliegue) y robustez frente a perturbaciones de dominio, oclusiones y retrasos de sensores, con énfasis en el uso de corrientes de motor como observación adicional.
 
-Su relevancia es acotada pero práctica: ofrece políticas ya entrenadas y validadas en MuJoCo con dominio aleatorizado (DR) y distintos niveles de estrés perceptivo, además de trayectorias de referencia en bucle abierto. La política recomendada, `eraser_stow_pyr`, alcanza una supervivencia de episodio de 0,986 en D0 y 0,879 en D2 con cono elíptico, y de 0,957 y 0,749 con cono piramidal, lo que la convierte en la opción más robusta del paquete para transferencia sim-to-real.
+Es relevante ahora porque documenta métricas de supervivencia y precisión bajo condiciones de dominio aleatorizado (DR) y fuera de distribución (OOD), incluyendo comparativas entre políticas con y sin observación de corriente y con y sin referencia, lo que permite evaluar de forma cuantitativa la transferencia de simulación a realidad en manipulación diestra de alta dimensionalidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP actor (política de RL) exportada a ONNX; entrenamiento con `rsl_rl` (actor-crítico) |
-| Parametros totales | no disponible (pesos del actor ~6 MB en ONNX y en `actor_only.pt`; checkpoint completo ~42 MB) |
+| Arquitectura | Política de control por reinforcement learning (actor; arquitectura interna no disponible) |
+| Parametros totales | no disponible (tamaño del repo: 0,6 GB; ONNX ~4-6 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; observación de dimensión fija `obs_dim=809` |
-| Tipos de cuantizacion | no disponible (exportación ONNX en precisión nativa; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de control robótico, sin capacidades lingüísticas) |
+| Longitud de contexto | no aplica (modelo de control robótico, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), PyTorch `.pt` (`actor_only.pt`, `model_*.pt`), JSON de configuración, YAML de parámetros, `.npz` para trayectorias |
-
-Parámetros de despliegue adicionales: `action_dim=20`, `ctrl_dt=0.02` (50 Hz), `action_scale=0.05`, `residual_clip=0.6`, `ema_alpha=0.5`. Tamaño total del repositorio: 0,3 GB.
+| Formato de pesos | ONNX (`policy.onnx`), PyTorch (`actor_only.pt`, `model_*.pt`), configuración JSON y YAML |
 
 ## Arquitectura y entrenamiento
 
-La política es una MLP determinista que actúa como media del actor dentro de un esquema actor-crítico entrenado con `rsl_rl`. La exportación ONNX incluye una capa `EmpiricalNormalization` seguida de la MLP del actor, de modo que el grafo es autocontenido y no requiere preprocesado externo de observaciones. El autor verifica una diferencia máxima absoluta inferior a `1e-4` frente a la implementación en PyTorch. El entrenamiento se realizó en MuJoCo con aleatorización de dominio activada, `cover_board=1`, `arm=follow` y `solref=(1.0, 2.0)`, sobre la tarea `WujiHand2_MarkerEraser_S3` y sus variantes de clip (`e`, `pfull2`, `efull2`).
+El repositorio agrupa políticas entrenadas con aprendizaje por refuerzo para un sistema de 27 DoF (Wuji Hand 2.2 con 20 DoF más Franka FR3 con 7 DoF). La model card distingue tres familias: políticas SimToolReal "reference-free" (`WujiHand2_MarkerEraser_STR_E`), políticas de seguimiento de referencia endurecidas para sim-to-real (`WujiHand2_MarkerEraser_S3_E` sobre `e2.npz`) y baselines heredados de la Sprint 3. Las variantes indican el número de entradas y salidas del actor, por ejemplo 397 → 27, 317 → 27, 889 → 20 y 809 → 20, lo que sugiere observaciones de alta dimensionalidad que incluyen estado del robot, objetivos de hover y, en algunas variantes, corrientes de motor (`motor_obs=s2r`).
 
-Se documentan variantes entrenadas bajo condiciones de percepción adversas: `objcam_heavy` con sesgo de ±10 mm, jitter de 2,5 mm, latencia de 60–120 ms y ráfagas de hasta 3 s; y `objcam_blind` con pérdida permanente de percepción tras el agarre. Estas variantes mejoran la supervivencia en D2 de 0,645 a 0,855 y de 0,406 a 0,852 respectivamente (256 episodios). El paquete incluye además trayectorias de referencia en bucle abierto a 50 Hz en formato `.npz` (eraser stow de 8,5 s, pen half de 29 s, full episode de 39 s).
+El entrenamiento emplea aleatorización de dominio (DR) en tres niveles denominados D0, D1 y D2, junto con escenarios OOD específicos como guante rígido (`S3_glove`), retraso de 40-60 ms (`S7`), deslizamiento a 0,15 m/s, corriente severamente degradada (`C1_severe_OOD`), sensor de corriente muerto (`C2_dead`) y oclusión tras la recogida (`blind_after_pick`). Se mencionan además componentes como `finger_lag=2,10` y un "V3 decoupled hover-goal", aunque no se detalla la arquitectura de red ni el algoritmo de RL (PPO, SAC, etc.) en la información disponible.
 
 ## Capacidades
 
-- Control de manipulación diestra de 20 grados de libertad (Wuji Hand 2.2) sobre brazo Franka FR3 de 7 grados de libertad.
-- Ejecución de la tarea `marker_eraser`: agarre, estiba del borrador y manipulación de rotulador.
-- Inferencia determinista a 50 Hz sin dependencia de PyTorch (solo `numpy` + `onnxruntime`).
-- Robustez frente a ruido perceptivo: sesgo, jitter, latencia y pérdida total de cámara de objeto tras el agarre.
-- Reanudación de entrenamiento de RL con checkpoints completos (actor, crítico y optimizador).
-- Reproducción de trayectorias de referencia en bucle abierto.
-- No soporta tool calling, agentes, razonamiento multi-paso, multilingüismo ni visión general; sus entradas son observaciones proprioceptivas y perceptivas de dimensión 809 específicas de la tarea.
+- Control de manipulación diestra de 27 DoF sobre mano Wuji Hand 2.2 y brazo Franka FR3.
+- Ejecución de la tarea de almacenamiento y manipulación de borrador de pizarra (`MarkerEraser`).
+- Políticas reference-free: ejecución sin trayectoria de referencia en el despliegue (`str_e2_s2rcurrent`, `str_e2_nocurrent`, `str_e2_blind_s2rcurrent`).
+- Políticas de seguimiento de referencia endurecidas para sim-to-real (`s4_e2_s2rcurrent`, `s4_e2_nocurrent`, `s4_e2_blind_s2rcurrent`).
+- Uso opcional de corrientes de motor como observación (`motor_obs=s2r`) para mejorar robustez y precisión de asentamiento.
+- Operación bajo oclusión tras la recogida (`blind_after_pick`) en variantes específicas.
+- Asignación autónoma de roles entre dedos (anular, meñique, palma) manteniendo libres pulgar, índice y medio en la política `str_e2_s2rcurrent`.
+- Exportación a ONNX para PC de control en tiempo real sin dependencia de PyTorch.
 
 ## Casos de uso
 
-- Despliegue sim-to-real de manipulación diestra: usar `policy.onnx` con `onnxruntime` en un bucle de control a 50 Hz sobre el robot físico, sin instalar PyTorch, gracias al grafo autocontenido con normalización integrada.
-- Investigación en robustez perceptiva: emplear `objcam_heavy` y `objcam_blind` como líneas base para estudiar degradación y recuperación ante latencia, sesgo y pérdida de cámara en tareas de agarre.
-- Reentrenamiento y ajuste fino: cargar `model_*.pt` (42 MB con crítico y Adam) para reanudar el entrenamiento RL con las mismas `params/{agent,env}.yaml`.
-- Evaluación comparativa de políticas: usar las métricas de supervivencia D0/D1/D2 con conos elíptico y piramidal como protocolo reproducible en MuJoCo.
-- Validación de control en simulación: cargar `actor_only.pt` en el visor Viser para inspección rápida de políticas antes de desplegar.
-- Reproducción de demostraciones: reproducir los clips `.npz` (`e`, `e2`, `eep`, `pfull2`, `efull2`) como referencias en bucle abierto para calibración o comparación.
-- Integración en pipelines de CI para robótica: verificar que la exportación ONNX mantiene la tolerancia `< 1e-4` frente a PyTorch en cada iteración del modelo.
+- Control en tiempo real en PC sin PyTorch: la exportación ONNX (~4-6 MB) permite desplegar la política en un PC de control con latencia baja y sin el stack de entrenamiento, usando el modo `--mode onnx` del script de descarga.
+- Manipulación diestra de objetos con mano de 20 DoF: la política `str_e2_s2rcurrent` gestiona la colocación y el asentamiento del borrador con precisión de asentamiento de cinco dedos por debajo de 15 mm en el 51-66 % de los episodios según el nivel de DR, adecuada para tareas de pick-and-place con manos antropomórficas.
+- Recuperación ante oclusiones de cámara: las variantes `blind_after_pick` mantienen una supervivencia del 88,5 % en D2 sin visión tras la recogida, útiles en celdas donde el objeto queda oculto por la propia mano o el brazo.
+- Robótica con sensores ruidosos o retrasados: la variante `str_e2_s2rcurrent` mantiene un 94,1 % de supervivencia con retraso de 40-60 ms (`S7`) y un 80,5 % con guante rígido OOD, lo que la hace apta para hardware real con latencias de bus no ideales.
+- Evaluación comparativa de técnicas sim-to-real: el repositorio incluye pares con y sin corriente y con y sin referencia, lo que permite medir el efecto de cada componente (por ejemplo, +51 % relativo en asentamiento ciego al añadir corrientes).
+- Integración en pipelines de investigación en RL robótico: los checkpoints `model_*.pt`, `actor_only.pt`, `config.json` y `params/*.yaml` permiten reanudar entrenamiento o hacer fine-tuning sobre la tarea `MarkerEraser`.
+- Despliegue en configuraciones de brazo más mano: las políticas de 20 salidas (`s4_e2_*`) y de 27 salidas (`str_e2_*`) cubren distintos espacios de acción según se controle solo la mano o mano y brazo conjuntamente.
 
 ## Benchmarks y rendimiento
 
-Evaluación en MuJoCo (`cover_board=1`, `arm=follow`, DR activado, `solref=(1.0, 2.0)`). Supervivencia de episodio a 1024 episodios (256 en las variantes de percepción):
+Los datos disponibles son métricas de supervivencia y precisión de la model card, no benchmarks de modelos de lenguaje.
 
-| Política | Cono | D0 | D1 | D2 | Estado |
+| Política | Entradas → salidas | D0 | D1 | D2 | Otras métricas |
 |---|---|---|---|---|---|
-| `eraser_stow_pyr` | elíptico | 0,986 | 0,982 | 0,879 | Pasa D2 |
-| `eraser_stow_pyr` | piramidal | 0,957 | 0,944 | 0,749 | Pasa D2 |
-| `eraser_stow` | elíptico | 0,999 | 0,999 | 0,896 | Pasa D2 |
-| `eraser_stow` | piramidal | 0,712 | 0,684 | 0,459 | Pasa D2 |
-| `eraser_stow_objcam_heavy` | — | — | — | 0,855 (desde 0,645) | Pasa D2 (ruido perceptivo alto) |
-| `eraser_stow_objcam_blind` | — | — | — | 0,852 (desde 0,406) | Pasa D2 (ciego en mano) |
-| `pen_half` | elíptico | 0,691 | 0,694 | 0,652 | No pasa la puerta; calidad de escritura 0 |
-| `full_episode` | elíptico | 0,556 | 0,512 | 0,123 | No pasa la puerta; calidad de escritura ~0 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, por tratarse de un modelo de control robótico.
+| `str_e2_s2rcurrent` | 397 → 27 | 99,4 % | 99,2 % | 92,8 % | Lift 99,0/99,2/92,2 %; hover 55,4-56,5 mm; `S3_glove` 80,5 %; `S7` 94,1 %; slip 92,4 % |
+| `str_e2_nocurrent` | 317 → 27 | 98,4 % | 98,2 % | 93,0 % | Asentamiento <15 mm 66,2/65,8/51,4 % (p50 13,6-14,4 mm); `S3_glove` 65,2 % |
+| `str_e2_blind_s2rcurrent` | 397 → 27 | — | — | 88,5 % (blind) | Asentamiento <15 mm 30,7 % (p50 18,0 mm); +51 % relativo con corrientes |
+| `s4_e2_s2rcurrent` | 889 → 20 | 97,9 % | 97,3 % | 85,5 % | `stage_all` 35,7/33,4/16,4 %; `C1_severe_OOD` 87,7 %; `C2_dead` 85,7 % |
+| `s4_e2_nocurrent` | 809 → 20 | 97,5 % | 97,3 % | 88,3 % | — |
+| `s4_e2_blind_s2rcurrent` | 889 → 20 | — | — | — | +8,2/+7,7 pp en D0/D1; +5,1 pp y 2,0× stage_all en D2 blind; +12,3 pp heavy; +9,4 pp en S7 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; el grafo ONNX ocupa ~6 MB y la inferencia se ejecuta con `onnxruntime` en CPU, por lo que no requiere GPU dedicada.
-- GPU recomendadas: no se especifican; cualquier GPU compatible con `onnxruntime` (CUDA o TensorRT) es suficiente. Para entrenamiento RL se requiere hardware más potente, no documentado.
-- Cabe en cualquier GPU de consumo e incluso en CPU; el cuello de botella es la latencia del bucle de control a 50 Hz, no la memoria.
-- Opciones de despliegue: `onnxruntime` (recomendado para sim-to-real sin PyTorch), PyTorch para carga del actor o reanudación de entrenamiento, MuJoCo para evaluación, Viser para visualización.
-- Latencia y throughput: control a 50 Hz (`ctrl_dt=0.02`); no se publican cifras de latencia de inferencia por paso.
+- VRAM para inferencia: no disponible de forma explícita. El tamaño del checkpoint ONNX (~4-6 MB) indica que la política cabe holgadamente en cualquier GPU consumer, aunque no se publican mediciones.
+- GPU recomendadas: no disponibles. Por el tamaño del modelo, cualquier GPU con soporte ONNX Runtime sería suficiente; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU consumer: sí, por el tamaño del artefacto ONNX, aunque no se documenta latencia medida.
+- Opciones de despliegue: ONNX Runtime en PC de control en tiempo real (modo `--mode onnx`) y PyTorch para carga de `actor_only.pt` o `model_*.pt`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de control).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / observación | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `antant` (kaiwen2) | Política RL para manipulación diestra | ~6 MB (actor) | `obs_dim=809`, 50 Hz | Apache 2.0 | Hugging Face |
-| Políticas `rsl_rl` genéricas para locomoción | Política RL | no disponible | variable | variable | Repositorios de investigación |
-| Políticas de manipulación con pinza paralela | Política RL | no disponible | variable | variable | Repositorios de investigación |
+No se han publicado comparativas con otras políticas de manipulación diestra en la información disponible. Dentro del propio repositorio, la comparación relevante es entre variantes:
 
-No se dispone de datos de benchmarks comparables con alternativas concretas en la información proporcionada; la comparación se limita a categoría y formato.
+| Variante | Referencia | Corrientes | Salidas | D0/D1/D2 |
+|---|---|---|---|---|
+| `str_e2_s2rcurrent` | No | Sí | 27 | 99,4/99,2/92,8 % |
+| `str_e2_nocurrent` | No | No | 27 | 98,4/98,2/93,0 % |
+| `s4_e2_s2rcurrent` | Sí | Sí | 20 | 97,9/97,3/85,5 % |
+| `s4_e2_nocurrent` | Sí | No | 20 | 97,5/97,3/88,3 % |
 
 ## Limitaciones y advertencias
 
-- Modelo específico de tarea: no es un modelo de lenguaje ni un modelo generativo; solo ejecuta la tarea `marker_eraser` con el hardware Wuji Hand 2.2 + Franka FR3.
-- Dependencia del hardware: el espacio de observación (`obs_dim=809`) y de acción (`action_dim=20`) está acoplado a esa configuración concreta de mano y brazo.
-- Riesgo de fallo en transferencia sim-to-real: las métricas de supervivencia provienen de MuJoCo; no se documentan resultados en robot físico.
-- Políticas no aprobadas: `pen_half` y `full_episode` no pasan la puerta de calidad (supervivencia D2 de 0,652 y 0,123; calidad de escritura nula o casi nula).
-- Sin datos de sesgo, alucinación o multilingüismo aplicables, al no ser un modelo lingüístico.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; verificar la procedencia de los datos de entrenamiento antes de uso en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha; madurez y mantenimiento no verificables.
+- El repositorio no contiene un modelo de lenguaje: no tiene capacidades de generación de texto, código ni multilingües, por lo que las filas de idiomas, contexto y cuantización no aplican.
+- Las métricas publicadas provienen del propio autor y no se han verificado de forma independiente; los números de supervivencia corresponden a condiciones de simulación con DR y escenarios OOD definidos, no a despliegues reales documentados.
+- La tarea está acotada a `MarkerEraser` con Wuji Hand 2.2 y Franka FR3; no se garantiza generalización a otros objetos, manos o brazos.
+- La arquitectura de red, el algoritmo de RL y los detalles del dataset de entrenamiento no están disponibles, lo que dificulta la reproducibilidad.
+- El número de descargas y likes es 0 y el repositorio es reciente (creado el 2026-11-28), sin evidencia de uso en producción.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las dependencias del código de descarga y de los parámetros YAML incluidos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kaiwen2/antant
-- Repositorio de código referenciado: `policy-1124` (script `scripts/download_checkpoints.py`, tarea `src/wuji_mjlab/tasks/marker_eraser/`) — URL no disponible en la información proporcionada.

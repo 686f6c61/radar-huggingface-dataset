@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 902,
+  "downloads_30d": 1198,
   "trending_score": 0,
   "parameters": 228208215,
   "parameters_human": "228.2M",
@@ -101,6 +101,42 @@
       "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
       "metric": "Median seconds per 20-second clip on Apple M4 Metal",
       "value": 12.82
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, CrispASR 0.8.60 Q4_K on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "12-second test excerpts",
+      "value": 8
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, CrispASR 0.8.60 Q4_K on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "Original mix vs dialogue plus effects, mean SI-SDR (dB)",
+      "value": 8.393
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, CrispASR 0.8.60 Q4_K on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "Vocal track vs dialogue plus effects, mean SI-SDR (dB)",
+      "value": -2.334
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, CrispASR 0.8.60 Q4_K on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "Vocal tracks closer than the original mix out of eight",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, CrispASR 0.8.60 Q4_K on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "Full-duration MP4 runs out of four, 0.8.59 and 0.8.60",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, CrispASR 0.8.60 Q4_K on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "Full-duration runs after WAV conversion out of four, 0.8.59 and 0.8.60",
+      "value": 4
     }
   ],
   "sources": []

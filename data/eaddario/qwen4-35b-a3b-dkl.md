@@ -1,85 +1,84 @@
 # eaddario/Qwen4-35B-A3B-DKL
 
 ## Resumen
+Qwen4-35B-A3B-DKL es una cuantizacion GGUF experimental del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario eaddario. El modelo base Qwen4-35B-A3B pertenece a la serie Qwen4 de Qwen (Alibaba) y emplea una arquitectura hibrida de atencion lineal y atencion dispersa (sparse attention) disenada para inferencia eficiente en secuencias largas, con una ventana de contexto nativa de 1.000.000 de tokens y embeddings n-gram. El nombre indica una variante MoE de 35.000 millones de parametros totales con 3.000 millones activos.
 
-Qwen4-35B-A3B-DKL es una cuantización experimental en formato GGUF del modelo Qwen4-35B-A3B, publicado por el usuario eaddario bajo licencia Apache 2.0. Se trata de un artefacto derivado, no de un modelo entrenado desde cero: el autor aplica una técnica propia denominada "Degrade-one Delta-KL", basada en minimizar la divergencia de Kullback-Leibler entre las distribuciones de salida del modelo original y la versión cuantizada, combinada con un proceso de calibración mediante el dataset eaddario/imatrix-calibration.
+La particularidad de esta publicacion es el metodo de cuantizacion: "degrade-one Delta-KL", que asigna un presupuesto global de bits por peso (bpw) o de tamano de fichero midiendo, para cada tensor individual, la distorsion KL (divergencia de Kullback-Leibler) que produce cuantizarlo mientras el resto se mantiene en precision original. El resultado son ficheros GGUF compatibles con llama.cpp estandar, aunque la generacion de las puntuaciones Delta-KL requiere un fork especifico de llama.cpp.
 
-El modelo base, Qwen4-35B-A3B, es una arquitectura Mixture of Experts con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, según se deduce de la nomenclatura A3B. La ficha resulta relevante para desarrolladores que necesitan ejecutar un modelo MoE de ese tamaño en hardware limitado mediante cuantización GGUF, pero debe tratarse con cautela: el repositorio se publicó en diciembre de 2026, cuenta con cero descargas y cero likes, y la model card está incompleta (indica "Upload in progress...").
-
-La información disponible es muy escasa: no se detallan los niveles de cuantización concretos, ni los resultados de la técnica Delta-KL, ni datos de entrenamiento del modelo base. Todo lo que no aparece en la model card o en los metadatos de Hugging Face se marca en esta ficha como "no disponible".
+Es relevante porque propone una alternativa empirica y orientada a la salida a los criterios habituales de asignacion de bits (por sensibilidad de activaciones o por capas), aplicada a un modelo MoE de contexto extremadamente largo pensado para despliegue local y autoalojado. La publicacion es experimental, con licencia Apache 2.0 y solo idioma ingles declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) heredada del modelo base Qwen4-35B-A3B; detalles no disponibles |
-| Parametros totales | 35B (según nomenclatura del modelo base) |
-| Parametros activos | ~3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Hibrida de atencion lineal y atencion dispersa (sparse attention), con embeddings n-gram; MoE segun el nombre del modelo |
+| Parametros totales | 56.376.690.560 (metadatos del Hub; el nombre indica 35B) |
+| Parametros activos | 3B (segun el sufijo A3B del nombre; no confirmado en la model card) |
+| Longitud de contexto | 1.000.000 de tokens (nativa, segun la model card del modelo base) |
+| Tipos de cuantizacion | GGUF con asignacion por bpw objetivo o tamano de fichero; sonda q2_K (o q4_0 si la longitud de fila no es multiplo de 256) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repo de 443,2 GB; incluye conversiones y variantes) |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B se construye sobre la arquitectura Qwen4, que combina atencion lineal con atencion dispersa para reducir el coste de cache y acelerar la inferencia en secuencias largas, habilitando una ventana nativa de 1.000.000 de tokens. Incorpora embeddings n-gram para mejorar la calidad sin incrementar el coste computacional ni la memoria del acelerador. La model card del modelo base menciona mejoras en eficiencia de tokens (menos rondas de interaccion y razonamiento mas conciso) y capacidades agenticas de largo horizonte, asi como codigo para entregables visuales y creativos (frontend, modelado 3D, desarrollo de juegos).
 
-El modelo es una cuantización del Qwen4-35B-A3B, por lo que hereda la arquitectura MoE del base: 35B parámetros totales con aproximadamente 3B activos por token. No se dispone de información sobre el número de expertos, la estrategia de enrutamiento ni la composición del dataset de entrenamiento original en la información proporcionada.
-
-La innovación específica de este repositorio es el método "Degrade-one Delta-KL": una técnica de cuantización que, según la denominación del autor, degrada selectivamente componentes minimizando la divergencia KL respecto al modelo de referencia. El proceso se calibra con el dataset eaddario/imatrix-calibration, lo que sugiere el uso de matrices de importancia (imatrix) para guiar la cuantización. No se han publicado detalles del algoritmo, ni métricas de perplejidad o divergencia resultantes, ni el número de tokens de calibración empleados. No hay evidencia de RLHF, DPO ni fases de alineación adicionales en este artefacto.
+Esta publicacion concreta no entrena el modelo: lo cuantiza. El proceso descrito por el autor es: conversion de safetensors a GGUF F16, estimacion de perplejidad base con wikitext-2-raw-v1 y guardado de logits, recoleccion de imatrix y generacion de sondas Delta-KL, cuantizacion al bpw objetivo y evaluacion de perplejidad, divergencia KL, ARC (Easy+Challenge), GPQA-Diamond, HellaSwag, MMLU-Redux, TruthfulQA y WinoGrande. La imatrix se genera con el dataset eaddario/imatrix-calibration. La sonda Delta-KL cuantiza un tensor cada vez, lo descomprime a la precision original y compara las distribuciones de probabilidad del siguiente token frente al modelo sin modificar. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion, RLHF/DPO).
 
 ## Capacidades
-
-- Generación de texto en inglés (único idioma declarado en los metadatos).
-- Razonamiento y conocimiento general heredados del modelo base Qwen4-35B-A3B, aunque el grado de degradación introducido por la cuantización no está documentado.
-- Capacidad de ejecución local en formato GGUF mediante runtimes compatibles (llama.cpp y derivados).
-- Soporte de tool calling, agentes o modos de razonamiento extendido: no disponible en la información proporcionada.
-- Capacidades multimodales: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas a inglés según la model card.
+- Generacion de texto conversacional en ingles.
+- Razonamiento de largo horizonte y tareas agenticas multi-paso, segun las mejoras declaradas para la arquitectura Qwen4.
+- Contexto nativo de 1.000.000 de tokens, adecuado para documentos extensos y sesiones largas.
+- Codigo, incluido desarrollo frontend y entregables creativos (3D, juegos) segun la model card del modelo base.
+- Eficiencia de tokens mejorada: menos rondas de interaccion y razonamiento mas conciso por nivel de esfuerzo.
+- Compatibilidad con llama.cpp estandar para inferencia (las puntuaciones Delta-KL requieren el fork).
+- Soporte de tool calling y agentes: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Despliegue local en estaciones de trabajo: al estar en formato GGUF, puede ejecutarse con llama.cpp u Ollama en equipos sin GPU de datacenter, aprovechando la activación de solo ~3B parámetros por token para reducir el coste computacional por inferencia.
-- Evaluación de técnicas de cuantización: investigadores que estudien métodos basados en divergencia KL pueden usar este repositorio como caso de estudio comparativo frente a cuantizaciones estándar del mismo modelo base.
-- Prototipado de asistentes en inglés: generación de texto y conversación en entornos de desarrollo donde no se requiera latencia de producción ni garantías de calidad certificadas.
-- Pruebas de pipelines de inferencia MoE: validar el comportamiento de runtimes GGUF con arquitecturas de mezcla de expertos antes de invertir en versiones de mayor fidelidad.
-- Experimentación académica con modelos derivados: análisis del impacto de la calibración con imatrix en la fidelidad de las distribuciones de salida.
-- Uso educativo: estudio de cómo se documenta y publica una cuantización experimental y de los riesgos asociados a artefactos sin validación comunitaria.
+- Despliegue local en hardware de consumo: las variantes GGUF permiten ejecutar el modelo con llama.cpp en GPUs consumer o CPU, eligiendo el bpw segun la VRAM disponible; el metodo Delta-KL busca minimizar la perdida de calidad a igual tamano de fichero.
+- Procesamiento de documentos muy largos: con 1.000.000 de tokens de contexto nativo, el modelo puede analizar libros completos, bases de codigo o historiales extensos sin troceado agresivo.
+- Asistentes agenticos de largo horizonte: tareas que requieren mantener estado y contexto durante muchas interacciones, con menor coste por tarea gracias a la eficiencia de tokens declarada.
+- Generacion de codigo y prototipado frontend: el modelo base declara mejoras en codigo para entregables visuales y creativos, util en pipelines de desarrollo asistido.
+- Evaluacion de tecnicas de cuantizacion: el repo sirve como referencia para investigadores que comparan asignacion por Delta-KL frente a metodos clasicos (imatrix estandar, bpw uniforme) usando las metricas publicadas.
+- Servidores de inferencia autoalojados: compatible con llama.cpp y, por tanto, con despliegues tipo servidor OpenAI-compatible (endpoints_compatible en los tags del Hub).
+- Investigacion sobre modelos MoE dispersos: permite estudiar el comportamiento de un MoE de ~56.000 millones de parametros totales con ~3.000 millones activos en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card describe el protocolo de evaluacion (perplejidad sobre wikitext-2-raw-v1, divergencia KL, ARC Easy+Challenge, GPQA-Diamond, HellaSwag, MMLU-Redux, TruthfulQA y WinoGrande), pero no incluye las cifras obtenidas.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible con precisión, ya que no se especifican los niveles de cuantización publicados. Como referencia orientativa para un modelo de 35B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 20-22 GB, pero este dato no está confirmado para este repositorio.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: probable en configuraciones de 24 GB (por ejemplo, RTX 3090 o RTX 4090) si se publican cuantizaciones de 4 bits o inferiores, pero no confirmado.
-- Opciones de despliegue: llama.cpp y runtimes compatibles con GGUF (Ollama, LM Studio, entre otros); compatibilidad con vLLM o TGI no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma numerica. Depende del bpw elegido; el repo ocupa 443,2 GB en total, por lo que las variantes individuales son sustancialmente menores.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano de parametros totales (~56.000 millones) y el caracter MoE (~3.000 millones activos), el modelo completo en F16 no cabe en GPUs consumer; las variantes cuantizadas de bajo bpw podrian caber en GPUs consumer de gama alta, pero no hay datos confirmados.
+- Cabe en GPU consumer: no confirmado; depende de la variante GGUF seleccionada.
+- Opciones de despliegue: llama.cpp (estandar para los GGUF producidos); el fork del autor es necesario solo para generar las puntuaciones Delta-KL, no para inferir. Otras opciones (vLLM, Ollama, TGI) no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-DKL (este) | 35B totales / ~3B activos | no disponible | GGUF | Apache 2.0 | Experimental, 0 descargas |
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | safetensors (presumible) | Apache 2.0 | Modelo oficial de referencia |
-| Otras cuantizaciones GGUF del base | 35B totales / ~3B activos | no disponible | GGUF | Apache 2.0 | no disponible |
+| Qwen4-35B-A3B-DKL (esta publicacion) | ~56,4B totales (metadatos), ~3B activos segun nombre | 1.000.000 | Apache 2.0 | GGUF en Hugging Face | Cuantizacion experimental Delta-KL |
+| Qwen/Qwen4-35B-A3B (base) | ~56,4B totales (metadatos) | 1.000.000 | Apache 2.0 | Safetensors en Hugging Face | Modelo original sin cuantizar |
+| Otras cuantizaciones GGUF de Qwen4-35B-A3B (p. ej. Bartowski, Unsloth, ISTA DAS Lab) | Igual que el base | 1.000.000 | Apache 2.0 | GGUF en Hugging Face | Mencionadas por el autor como referencias de comparacion; sin datos numericos disponibles |
 
-La comparación con alternativas de la misma categoría (otras cuantizaciones GGUF del mismo modelo base) no puede completarse porque no se han publicado datos de rendimiento ni de niveles de cuantización en este repositorio.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Artefacto experimental sin validación comunitaria: cero descargas y cero likes en el momento de redactar esta ficha.
-- Model card incompleta ("Upload in progress..."): faltan especificaciones de cuantización, metodología detallada y resultados.
-- Riesgo de degradación de calidad no cuantificado: la técnica Delta-KL no viene acompañada de métricas de perplejidad ni de divergencia respecto al modelo base.
-- Solo inglés declarado: no apto para producción en castellano u otros idiomas sin evaluación previa.
-- Riesgo de alucinación inherente al modelo base, no evaluado en esta versión cuantizada.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías de calidad hace recomendable una evaluación exhaustiva antes de cualquier despliegue en producción.
-- Posibles sesgos heredados del modelo base Qwen4-35B-A3B, no documentados en este repositorio.
-- No se dispone de información sobre el contexto máximo soportado tras la cuantización.
+- Publicacion experimental: el propio autor advierte de que estas versiones son experimentales y deben tratarse con cautela antes de usarlas en produccion.
+- Metodo de cuantizacion no integrado en llama.cpp principal: la generacion de puntuaciones Delta-KL requiere un fork; existe un pull request (#33794) abierto sin garantia de fusion.
+- Solo ingles declarado: el soporte multilingue del modelo base no se refleja en los metadatos de esta publicacion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de TruthfulQA con cifras; el riesgo es el habitual en modelos generativos de este tamano.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
+- La sonda Delta-KL usa q2_K (o q4_0) y omite tensores sin tipo de sonda adecuado, lo que puede dejar tensores sin medir.
+- El tamano del repo (443,2 GB) implica requisitos de almacenamiento considerables para descargar todas las variantes.
+- La diferencia entre los parametros totales de los metadatos (~56,4B) y el nombre del modelo (35B) no se explica en la informacion disponible; conviene verificarla antes de planificar el despliegue.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/eaddario/Qwen4-35B-A3B-DKL
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de calibración: https://huggingface.co/datasets/eaddario/imatrix-calibration
+- Dataset de calibracion imatrix: https://huggingface.co/datasets/eaddario/imatrix-calibration
+- Pull request en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33794
+- Blog de Qwen4-Max (mencionado en la model card del base): https://qwen.ai/blog?id=qwen4-max
+- Referencia arXiv citada en los tags: https://arxiv.org/abs/2311.12022

@@ -28,13 +28,13 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 3,
-  "downloads_30d": 264,
+  "likes": 4,
+  "downloads_30d": 629,
   "trending_score": 0,
   "parameters": 105619640018,
   "parameters_human": "105.62B",
-  "storage_bytes": 420759264200,
-  "storage_human": "420.8 GB",
+  "storage_bytes": 211413315205,
+  "storage_human": "211.4 GB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "formats": [

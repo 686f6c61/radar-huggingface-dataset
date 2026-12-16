@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B Heretic Cyber Multilingual-Fix es un checkpoint derivado de la familia Qwen4-35B-A3B, publicado por CreeJee sobre una base de ukisai, que combina un ajuste fino de ciberseguridad ofensiva y defensiva con una reducción de rechazos (abliteration) y una corrección multilingüe anti-fuga para coreano. El modelo se distribuye en formato MLX de 8 bits optimizado para Apple Silicon, con un total de 56.823.261.843 parámetros y una arquitectura Mixture-of-Experts (MoE) con etiqueta `qwen4_moe`.
+Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-MLX-Splash-oQ8e-mtp es un checkpoint derivado de la familia Qwen4-35B-A3B, publicado por el usuario CreeJee en Hugging Face. Se trata de un merge ortogonal de siete modelos base (entre ellos ukisai/Swift-Qwen4-35B-A3B, OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic, Blackfrost-AI/Cyber-Frost-35B, rezraf/Qwen4-35B-A3B-Cyber y dos LoRA de correccion multilingue) orientado a ciberseguridad ofensiva y defensiva, eliminacion de rechazos (abliteration) y correccion de fugas de idioma en contenido CJK/coreano.
 
-El checkpoint integra cinco linajes mediante un merge ortogonal documentado: el tronco de razonamiento conciso de Swift, la eliminación de rechazos de Heretic, el conocimiento dual de ciberseguridad de Cyber-Frost y rezraf Cyber v2, y las correcciones de fuga de idioma de Baguvics y LPFchan. La propuesta es un modelo local sin filtros para investigación autorizada en seguridad, análisis de vulnerabilidades, reglas YARA y laboratorios de red-team y blue-team.
+El modelo emplea una arquitectura MoE con 35B parametros totales y 3B activos, combinando capas recurrentes Gated DeltaNet (150 modulos linear_attn congelados durante las ediciones de ciberseguridad) con modulos QSA y shared_expert. La variante oQ8e-mtp esta cuantizada a 8 bits en formato MLX y anade soporte de decodificacion especulativa mediante Multi-Token Prediction (MTP) y DFlash2. El pipeline declarado es image-text-to-text, por lo que incorpora capacidades de vision.
 
-Su relevancia es doble: por un lado, demuestra técnicas de merge por subespacios ortogonales con protección en FP64 de las direcciones ablacionadas y de las proyecciones de idioma; por otro, ofrece una ventana de contexto de hasta 1M tokens gracias a las capas recurrentes Gated DeltaNet congeladas. Es un artefacto de nicho, con cero descargas y cero likes en el momento de la consulta, pensado para ejecución local en hardware Apple.
+Su relevancia actual radica en que ofrece un punto de partida local para investigacion de seguridad autorizada (red-team, blue-team, AppSec, reglas YARA) con contexto largo (hasta 1M de tokens segun la model card) y sin filtros de rechazo, empaquetado especificamente para Apple Silicon mediante la libreria MLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con Gated DeltaNet recurrente y QSA (Qwen4 MoE) |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | 35B (denominación A3B del linaje base; no disponible el desglose exacto de activos) |
-| Longitud de contexto | Hasta 1M tokens (recurrencia zero-loop documentada) |
-| Tipos de cuantizacion | 8 bits (build `oQ8e-mtp`); prototipo de 4 bits citado en la verificación |
-| Idiomas soportados | Multilingüe con corrección específica para coreano; lista completa no disponible |
+| Arquitectura | MoE hibrida: capas recurrentes Gated DeltaNet + modulos QSA + shared_expert (Qwen4 MoE) |
+| Parametros totales | 35B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (segun nombre del modelo) |
+| Longitud de contexto | Hasta 1M de tokens (mencionado en la model card como "1M-context recurrence") |
+| Tipos de cuantizacion | 8-bit (oQ8e); existe un prototipo 4-bit del mismo tronco |
+| Idiomas soportados | No disponible de forma explicita; incluye correcciones para coreano y CJK |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, 13 shards, 62,1 GB de repo) |
+| Formato de pesos | safetensors (MLX), 13 shards, ~62,1 GB en disco |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE híbrido de la familia Qwen4, con 150 módulos recurrentes `linear_attn` de tipo Gated DeltaNet y 160 módulos no recurrentes QSA y de expertos compartidos. El merge se realizó en una sola pasada FP32 sobre 176 módulos parcheados (528 arrays del tronco), manteniendo congeladas las 30 capas recurrentes Gated DeltaNet frente a las ediciones de ciberseguridad. Los pesos de los expertos enrutados no se recuantizaron (0% de recuantización), y la fidelidad del parcheado en 8 bits se midió con coseno de pesos mínimo de 0,999885 y medio de 0,999944.
+El modelo es un merge de pesos, no un entrenamiento desde cero. Combina un tronco de razonamiento conciso (Swift-Qwen4-35B-A3B) con 150 modulos linear_attn recurrentes congelados para preservar la recurrencia de contexto largo y evitar bucles, junto con 40 modulos QSA. Sobre ese tronco se aplican ediciones ortogonales: 44 escritores 2D en BF16 (capas L18..39) procedentes del modelo Heretic para eliminar rechazos, 160 matrices no recurrentes (QSA y shared_expert) de Cyber-Frost y rezraf Cyber v2 para inteligencia de ciberseguridad, y proyecciones de correccion multilingue (Baguvics langleak-fix y LPFchan v3.2) sobre 190 modulos de atencion y el lm_head en 8 bits.
 
-El entrenamiento subyacente combina varios linajes: un ajuste GRPO anti-bucle de rezraf Cyber v2 (escala 0,80, ancla principal de zero-loop), el fine-tune Cyber-Frost con SVD de rango 32 tras sustracción Arm-1 (ratio mediano 0,28852), la ablación Heretic sobre 44 escritores 2D en BF16 (capas 18 a 39) y las correcciones de fuga de idioma de Baguvics y LPFchan v3.2 sobre 190 módulos de atención y el `lm_head` en 8 bits. La ortogonalidad medida entre Cyber-Frost y rezraf v2 es de coseno delta medio 0,007137 (más del 99,2% de subespacios ortogonales), y la envolvente de norma rel_L2 combinada se sitúa entre 0,091% y 0,721%. La protección de subespacios en FP64 sobre 50 escritores no recurrentes deja un residuo máximo de proyección de 1,63e-16.
+La model card documenta proteccion de subespacios en FP64 con residuos maximos de 1,63e-16 a lo largo de los ejes de idioma y de las seis direcciones Heretic principales, ortogonalidad media entre Cyber-Frost y rezraf v2 de 0,007137 en coseno delta, y una envolvente de norma anti-bucle con rel_L2 mediana de 0,303 % y maxima de 0,721 %. La fidelidad tras la cuantizacion 8-bit MLX en 176 modulos parcheados presenta un coseno de pesos minimo de 0,999885 y medio de 0,999944. El entrenamiento de los modelos base incluye GRPO anti-bucle (rezraf v2) y reduccion de rechazos direccional (Heretic); no se detallan volumenes de tokens ni composicion del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conciso con trazas think más cortas que el linaje base.
-- Razonamiento multi-paso y modo de pensamiento (thinking mode) con etiquetas think.
-- Capacidades de visión: el pipeline declarado es `image-text-to-text`, con soporte de entrada de imagen y texto.
-- Ciberseguridad ofensiva: reversing, explotación en laboratorio, análisis de binarios y bug hunting.
-- Ciberseguridad defensiva: reglas YARA, AppSec, auditoría de código y detección blue-team.
-- Tool calling y function calling, validado en la evaluación en vivo del autor.
-- Capacidades multilingües con corrección anti-fuga específica para coreano (fuga de contenido Han documentada como 0).
-- Ejecución local en Apple Silicon mediante MLX con formato KV int8.
+- Generacion de texto y razonamiento conciso con trazas de pensamiento mas cortas (etiquetas think).
+- Ciberseguridad ofensiva: explotacion ROP, reversing, bug-hunting, red-team.
+- Ciberseguridad defensiva: reglas YARA, forense, AppSec, blue-team, purple-team.
+- Capacidades de vision e image-text-to-text (pipeline declarado).
+- Soporte de tool calling y function calling (verificado en la evaluacion en vivo).
+- Razonamiento multi-paso y uso en agentes.
+- Capacidades multilingues con correccion anti-fuga para coreano y CJK.
+- Modo sin censura (abliterated) para investigacion no alineada.
+- Decodificacion especulativa mediante MTP y DFlash2.
+- Contexto largo de hasta 1M de tokens con recurrencia Gated DeltaNet.
 
 ## Casos de uso
 
-- Auditoría de código AppSec: el modelo puede revisar repositorios y señalar patrones inseguros gracias a su ajuste blue-team y su ventana de contexto larga, que permite cargar módulos completos sin truncar.
-- Generación de reglas YARA: a partir de muestras y descripciones de malware, el modelo redacta reglas de detección, un caso validado explícitamente en la verificación del autor con semillas forenses.
-- Laboratorios de red-team y CTF: análisis de binarios, desarrollo de cadenas ROP y razonamiento sobre exploits en entornos autorizados, aprovechando el ajuste Cyber-Frost y la reducción de rechazos.
-- Análisis de vulnerabilidades en pipelines CI/CD: integrado mediante tool calling, puede inspeccionar diffs y dependencias y emitir informes de riesgo dentro de un flujo automatizado.
-- Investigación lingüística multilingüe: la corrección anti-fuga y el ajuste coreano lo hacen útil para estudiar mezcla de idiomas y fugas de contenido en modelos MoE.
-- Evaluación de alineación y seguridad: al ser un checkpoint ablacionado, sirve como referencia para estudiar qué rechazos se eliminan y cómo afecta al comportamiento en dominios sensibles.
-- Asistente local sin conexión en Mac: el formato MLX de 8 bits con offload PLE a SSD permite ejecutarlo en un Apple Silicon con aproximadamente 36,3 GiB residentes.
+- Analisis de vulnerabilidades en laboratorio: el modelo puede generar y revisar exploits ROP y cadenas de bug-hunting en entornos CTF autorizados, gracias a sus fine-tunes de red-team y a la ausencia de rechazos.
+- Redaccion de reglas YARA y deteccion: genera firmas de deteccion y reglas de forense para blue-team, aprovechando el anclaje GRPO anti-bucle de rezraf v2.
+- Auditoria de codigo AppSec: revisa codigo fuente en busca de patrones inseguros y propone parches, con soporte de tool calling para integrarse en pipelines de CI/CD.
+- Asistente local de investigacion en Apple Silicon: al estar en formato MLX 8-bit con PLE SSD Offload (~36,3 GiB residentes), permite ejecutar un MoE de 35B en equipos Mac con memoria unificada alta.
+- Procesamiento de documentos largos con vision: el pipeline image-text-to-text y el contexto de 1M tokens permiten analizar informes tecnicos, capturas o diagramas junto a texto extenso.
+- Generacion de codigo y scripting multilingue: util en entornos con contenido coreano o CJK donde las fugas de idioma son un problema, gracias a las LoRA de correccion langleak y multilingual-fix.
+- Evaluacion de robustez y red-teaming de otros modelos: sirve como generador adversarial sin filtros para probar defensas de sistemas propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo incluye métricas internas de verificación del merge y de la evaluación en vivo:
-
-| Metrica | Valor |
-|---|---|
-| Coseno de pesos tras parcheado 8-bit (176 modulos) | min 0,999885 / medio 0,999944 |
-| Envolvente rel_L2 combinada (160 modulos dual-cyber) | min 0,091% / mediana 0,303% / max 0,721% |
-| Coseno delta medio Cyber-Frost vs rezraf v2 | 0,007137 |
-| Residuo maximo de proyeccion FP64 (50 escritores) | 1,63e-16 |
-| Fuga de contenido Han | 0 |
-| Tamano del payload de tensores | 62.090.498.682 bytes (3.260 claves, 13 shards) |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card incluye una evaluacion en vivo sobre Apple Silicon con Splash 1.7.6 y RadixArk/Qwen4-35B-A3B-Dflash2 que cubre regresion, tool calling, explotacion ROP, forense YARA, auditoria AppSec y critica sin censura, con parametros de muestreo temperature=0.7, top_p=0.9, top_k=20, repetition_penalty=1.05 y presence_penalty=0.5, pero la tabla de resultados aparece truncada en la informacion proporcionada y no se dispone de las cifras finales.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: aproximadamente 36,3 GiB residentes con offload PLE a SSD; el repo completo ocupa 62,1 GB en disco.
-- Hardware objetivo: Apple Silicon con memoria unificada suficiente (familias M2/M3/M4 Max o Ultra); el formato MLX no está pensado para GPU NVIDIA.
-- GPU NVIDIA: no es la plataforma soportada por este build; para A100 u H100 habría que convertir los pesos a otro formato, no disponible en el repo.
-- Cabe en GPU de consumo solo mediante el prototipo de 4 bits citado; el build de 8 bits exige memoria unificada de gama alta.
-- Despliegue: MLX con Splash 1.7.6 y el modelo Dflash2 (`RadixArk/Qwen4-35B-A3B-Dflash2`); no se documentan opciones vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles; la model card solo menciona pruebas en vivo con `--kv-format int8`, temperature 0,7, top_p 0,9, top_k 20, repetition_penalty 1,05 y presence_penalty 0,5.
+- VRAM/memoria estimada: el repo ocupa 62,1 GB en disco; la model card indica ~57,8 GiB en disco y ~36,3 GiB residentes con PLE SSD Offload en la variante 8-bit.
+- GPU recomendadas: disenado para Apple Silicon (MLX); no se documentan requisitos para GPU NVIDIA.
+- Cabe en consumer GPU: no disponible para GPU NVIDIA; en Apple Silicon requiere equipos con memoria unificada de al menos ~48-64 GB para el modo residente completo.
+- Opciones de despliegue: libreria MLX (Splash 1.7.6) con RadixArk/Qwen4-35B-A3B-Dflash2 para decodificacion especulativa; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la evaluacion en vivo mide velocidad pero las cifras no se incluyen en el extracto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (CreeJee) | 56,8B totales (MoE 35B-A3B) | Hasta 1M | Ciberseguridad dual + abliterado + MLX 8-bit | Apache 2.0 | MLX en Hugging Face |
-| ukisai/Swift-Qwen4-35B-A3B | 35B-A3B | No disponible | Razonamiento conciso base | No disponible | Hugging Face |
-| Blackfrost-AI/Cyber-Frost-35B | 35B-A3B | No disponible | Ciberseguridad ofensiva | No disponible | Hugging Face |
-| rezraf/Qwen4-35B-A3B-Cyber | 35B-A3B | No disponible | Ciberseguridad con GRPO anti-bucle | No disponible | Hugging Face |
+| Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-MLX-Splash-oQ8e-mtp | 35B totales / 3B activos | Hasta 1M | Ciberseguridad + sin censura + multilingue, MLX 8-bit | Apache 2.0 | Hugging Face (404 descargas) |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B / 3B | No disponible | Eliminacion de rechazos | No disponible | Hugging Face |
+| Blackfrost-AI/Cyber-Frost-35B | 35B / 3B | No disponible | Red-team y reversing | No disponible | Hugging Face |
+| rezraf/Qwen4-35B-A3B-Cyber | 35B / 3B | No disponible | Blue-team, AppSec, YARA, GRPO anti-bucle | No disponible | Hugging Face |
+
+Los tres modelos comparables son modelos base directos del merge; el checkpoint de CreeJee los combina y anade cuantizacion MLX 8-bit, MTP y correccion multilingue, por lo que no existe una alternativa equivalente en un solo paquete segun la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo ablacionado y sin filtros: puede generar contenido ofensivo o peligroso; el autor advierte de no exponerlo a usuarios finales no confiables.
-- Uso previsto restringido a investigación en seguridad autorizada, laboratorios y CTF; el uso comercial no está prohibido por la licencia Apache 2.0, pero la responsabilidad legal recae en el desplegador.
-- Riesgo de alucinación en dominios técnicos especializados, especialmente en análisis de exploits y reglas de detección, donde los errores pueden tener consecuencias operativas.
-- La evaluación en vivo se realizó sobre el prototipo de 4 bits, no sobre este build de 8 bits, según reconoce la propia model card.
-- Plataforma limitada: solo MLX y Apple Silicon; no hay pesos GGUF, vLLM ni TGI publicados.
-- Cobertura de idiomas no documentada más allá de la corrección para coreano; el comportamiento en castellano no está verificado.
-- El modelo tiene cero descargas y cero likes, sin validación externa independiente.
-- La cadena de linajes base incluye múltiples merges y LoRAs, lo que dificulta trazar el origen de comportamientos concretos.
+- Modelo sin censura (abliterated): puede generar contenido ofensivo, exploits o material sensible; la model card advierte explicitamente de no exponerlo sin filtros a usuarios finales no confiables.
+- Uso restringido a investigacion de seguridad autorizada, laboratorios CTF/red-team y analisis de vulnerabilidades; el uso indebido queda fuera del proposito declarado.
+- Riesgo de alucinacion no evaluado con benchmarks estandar; los datos de la evaluacion en vivo estan truncados en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero las implicaciones legales del contenido generado sin censura recaen sobre el usuario.
+- Dependencia de Apple Silicon y la libreria MLX (Splash); no se documenta soporte para otros backends.
+- El recuento de parametros (35B/3B) no esta verificado y procede del nombre del modelo.
+- La correccion multilingue se centra en coreano y CJK; el rendimiento en otros idiomas no esta documentado.
+- El contexto de 1M tokens se menciona en la model card pero no se aportan mediciones de degradacion a esa longitud.
+- Repositorio con 404 descargas y 0 likes: ecosistema de validacion limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-MLX-Splash-oQ8e-mtp
-- Base directa: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp
-- Linaje Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Linaje Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- Linaje Cyber-Frost: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- Linaje rezraf Cyber: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
-- LoRA anti-fuga de idioma: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- LoRA multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Modelo Dflash2 para Splash: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-MLX-Splash-oQ8e-mtp
+- Modelo base ukisai: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo base Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Modelo base Cyber-Frost: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- Modelo base rezraf Cyber: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
+- Modelo base MLX oQ8e-mtp: https://huggingface.co/mlx-community/Swift-Qwen4-35B-A3B-oQ8e-mtp
+- LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Checkpoint previo del autor: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp
+- Modelo Dflash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Evaluacion en vivo (ruta relativa en el repo): ./verification/mlx_heretic_cyber_live_eval.json

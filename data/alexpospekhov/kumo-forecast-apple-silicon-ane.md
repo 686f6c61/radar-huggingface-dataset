@@ -2,53 +2,52 @@
 
 ## Resumen
 
-Kumo-Forecast-Apple-Silicon-ANE es una conversión nativa para Apple Core AI del modelo nvidia/Kumo-Forecast v1.2.0, un predictor de series temporales multivariantes de 313,38 millones de parámetros con backbone T5 de 24 capas y atención cruzada entre canales tolerante a valores ausentes (missingness-aware). Lo publica el desarrollador independiente alexpospekhov y su objetivo es ejecutar el modelo original de NVIDIA íntegramente en hardware Apple, sin depender de PyTorch ni de CUDA.
+Kumo-Forecast-Apple-Silicon-ANE es una conversion nativa para Apple Core AI del modelo nvidia/Kumo-Forecast v1.2.0, un predictor de series temporales multivariantes de 313,38 millones de parametros con backbone T5 de 24 capas y atencion cruzada entre canales consciente de valores ausentes (missingness-aware). Lo publica alexpospekhov como paquete compilado listo para ejecutarse en Apple Silicon, con variantes para Neural Engine (ANE), GPU Metal en FP16/FP32 y GPU con cuantizacion LUT8.
 
-La relevancia de esta conversión es práctica: permite inferencia on-device en el Neural Engine (ANE) de los chips Apple Silicon a 44 predicciones por segundo con 0 % de uso de GPU, o 84 predicciones por segundo en la GPU Metal de un M3 Max. El paquete incluye cuatro variantes compiladas ahead-of-time (ANE FP16, GPU FP16, GPU FP32 y GPU LUT8) generadas con coreai-build 3610.5.4, con verificación numérica frente a un oráculo FP64 independiente.
+El modelo resuelve el problema del pronostico zero-shot de series temporales multivariantes con huecos en los datos, un escenario habitual en telemetria de sensores, meteorologia o finanzas. La relevancia de esta conversion es que permite inferencia 100 % en dispositivo (on-device) sin GPU dedicada ni nube: alcanza 44 pronosticos por segundo usando solo el Neural Engine con 0 % de uso de GPU, o 84 pronosticos por segundo en la GPU Metal de un M3 Max, con latencias medianas de 11,86 a 22,73 ms para una entrada de contexto 1x7x96 y un horizonte de pronostico 1x7x24.
 
-El modelo hereda la licencia Apache 2.0 del modelo base de NVIDIA y se distribuye únicamente como paquetes compilados `.h15c.aimodelc`, sin ficheros pickle. Está orientado a forecasting de series temporales multivariantes con canales incompletos, no a generación de texto.
+La ficha cubre la variante convertida para Apple; los datos de arquitectura y entrenamiento del modelo original no se detallan en la informacion disponible y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder tipo T5 (24 capas) con atencion cruzada entre canales (BackboneLFPlusCRS) |
+| Arquitectura | T5 BackboneLFPlusCRS de 24 capas, con atencion cruzada entre canales consciente de valores ausentes (missingness-aware cross-channel attention) |
 | Parametros totales | 313,38 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Entrada 1x7x96 (7 canales, 96 pasos); horizonte de salida 1x7x24 |
-| Tipos de cuantizacion | FP16 (ANE y GPU), FP32 (GPU), LUT8 (GPU, paletizacion de 8 bits) |
-| Idiomas soportados | en (la model card solo declara ingles; el modelo opera sobre datos numericos) |
+| Longitud de contexto | Entrada de contexto 1x7x96 (7 canales x 96 pasos) y horizonte de pronostico 1x7x24; no se especifica una ventana mayor |
+| Tipos de cuantizacion | FP16 (ANE y GPU), FP32 (GPU) y LUT8 (GPU, 8 bits por paleta); palettization 8-bit per_tensor y per_grouped_channel (group size 32) falla en compilacion ANE |
+| Idiomas soportados | en (el modelo es de series temporales; el campo de idioma es el declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquetes compilados Core AI `.h15c.aimodelc` (sin safetensors ni GGUF) |
+| Formato de pesos | Paquetes compilados Core AI `.h15c.aimodelc` (con SHA256SUMS); el modelo base esta en nvidia/Kumo-Forecast |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un T5 de 24 capas adaptado a series temporales multivariantes, con un mecanismo de atención cruzada entre canales que incorpora una formulación enmascarada para tolerar segmentos ausentes en las observaciones. La conversión mantiene esa arquitectura y sustituye las ramas dependientes de datos dentro de `cross_channel_attn` por una formulación enmascarada sin ramas, de modo que `torch.export` puede trazar el grafo sin errores `GuardOnDataDependentSymNode`. También reemplaza el troceado de parches basado en `aten.unfold` por un reshape estático exacto y traslada al host la precomputación de `obs_attn_bias`.
+La arquitectura es un backbone T5 de 24 capas adaptado a pronostico de series temporales multivariantes, con 313,38 millones de parametros y un modulo de atencion cruzada entre canales que trata explicitamente la ausencia de datos. La entrada se organiza como tensor 1x7x96 (7 canales, 96 pasos temporales) y la salida como 1x7x24 (7 canales, 24 pasos de horizonte). La normalizacion RevIN y el sesgo de atencion de observaciones (obs_attn_bias) se mantienen como preprocesado ligero en el host, fuera del grafo estatico.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos corresponden al modelo original de NVIDIA y no se detallan en la información proporcionada. La innovación destacable de esta ficha es el proceso de portado: cuatro variantes compiladas ahead-of-time con coreai-build 3610.5.4, verificación frente a un oráculo IEEE-754 de doble precisión y una coincidencia de 118,97 dB SNR (3,21e-7 MAE) entre el bundle FP32 exportado y el PyTorch original. La normalización RevIN y el sesgo de atención de observaciones permanecen como preprocesado ligero en el host, fuera del grafo estático.
+Durante la conversion a Core AI se introdujeron tres cambios tecnicos: se sustituyo el ramificado dependiente de datos dentro de cross_channel_attn por una formulacion enmascarada sin ramas para que `torch.export` trace sin errores GuardOnDataDependentSymNode; se reemplazo el recorte de parches con aten.unfold por un reshape estatico exacto y se movio el calculo previo de obs_attn_bias al host, logrando que el bundle FP32 de GPU iguale al PyTorch original con 118,97 dB de SNR (3,21e-7 de MAE); y se compilaron cuatro variantes ahead-of-time con coreai-build 3610.5.4 (ANE FP16 en una region ANE fusionada, GPU FP16, GPU FP32 y GPU LUT8). No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Predicción de series temporales multivariantes: genera horizontes de 24 pasos a partir de ventanas de entrada de 96 pasos y 7 canales.
-- Tolerancia a valores ausentes: la atención cruzada enmascarada permite pronosticar con segmentos incompletos en las observaciones de entrada.
-- Forecasting zero-shot sobre telemetría real, validado con datos de la boya NOAA 42036 durante el huracán Milton.
-- Ejecución on-device en Apple Neural Engine (variante FP16) y en GPU Metal (FP16, FP32 y LUT8).
-- Inferencia asíncrona mediante la API `coreai.runtime` con `AIModel.load` y `load_function("main")`.
-- No soporta generación de texto, tool calling, agentes, visión ni audio: es un modelo puramente numérico de series temporales.
+- Pronostico zero-shot de series temporales multivariantes con horizonte de 24 pasos a partir de 96 pasos de contexto en 7 canales.
+- Manejo explicito de valores ausentes mediante atencion cruzada entre canales consciente de missingness (missingness-aware).
+- Inferencia on-device en Apple Silicon: ejecucion en Neural Engine (ANE) o en GPU Metal segun la variante.
+- Preprocesado ligero en host para normalizacion RevIN y sesgo de atencion de observaciones.
+- Verificacion de integridad de los paquetes compilados mediante SHA256SUMS.
+- No dispone de generacion de texto, codigo ni matematicas, ni de tool calling, agentes o capacidades multimodales: es un modelo especializado de forecasting.
 
 ## Casos de uso
 
-- Monitorización meteorológica y oceanográfica: el modelo pronostica presión barométrica y otras variables de boyas con un MAE de 1,74 hPa en el ciclo diurno y 3,08 hPa en la aproximación de un huracán, ejecutándose en el propio dispositivo de campo.
-- Predicción de demanda energética: con ventanas de 96 pasos y 7 canales se pueden modelar consumo, temperatura y otras covariables para planificar carga horaria en instalaciones con hardware Apple.
-- Mantenimiento predictivo industrial: la tolerancia a valores ausentes permite alimentar el modelo con lecturas intermitentes de sensores sin imputación previa.
-- Analítica financiera on-device: forecasting de series multivariantes de precios y volúmenes en estaciones de trabajo Mac sin enviar datos a la nube, gracias a los 44 forecasts/s en ANE.
-- Aplicaciones móviles y de escritorio para macOS: integración en apps nativas mediante Core AI con latencias de 11,5 a 22,7 ms por predicción, aptas para actualizaciones en tiempo real.
-- Investigación en series temporales: banco de pruebas para comparar precisión FP16/FP32/LUT8 frente a un oráculo FP64 en hardware Apple, con SNR medido entre 40,25 y 118,97 dB.
-- Prototipado de sistemas de alerta temprana: la variante GPU FP16 a 84 forecasts/s permite reevaluar ventanas deslizantes con frecuencia superior a la de adquisición de sensores.
+- Telemetria meteorologica y oceanica en dispositivo: el modelo pronostica variables como presion barometrica o viento a partir de estaciones o boyas con huecos de datos; en la model card se reporta un MAE de 1,74 hPa diurno y 3,08 hPa en aproximacion de huracan frente a la verdad de la boya NOAA 42036 durante el huracan Milton.
+- Monitorizacion industrial y de sensores IoT: con 96 pasos de contexto y 7 canales, se puede predecir la evolucion de magnitudes de planta (temperatura, presion, caudal) y detectar desviaciones antes de que ocurran, ejecutando el modelo en el propio portatil o estacion Apple sin nube.
+- Pronostico financiero o de demanda con series incompletas: la atencion consciente de missingness permite alimentar series con valores faltantes sin imputacion previa, util para demanda horaria o indicadores economicos con 7 variables correlacionadas.
+- Aplicaciones de escritorio o moviles con requisitos de privacidad: al ejecutarse 100 % en ANE con 0 % de GPU, los datos de sensores no salen del dispositivo, lo que encaja en entornos sanitarios, energeticos o industriales con restricciones de confidencialidad.
+- Procesamiento por lotes de alta frecuencia en Mac: con 44 pronosticos por segundo en ANE y 84 por segundo en GPU Metal de un M3 Max, es viable recalcular pronosticos cada pocos segundos para cientos de series en un portatil.
+- Prototipado e investigacion en Apple Silicon: los runners independientes y benchmarks del repositorio kumo-apple-silicon permiten comparar variantes FP16, FP32 y LUT8 frente a un oraculo FP64 para validar pipelines de forecasting antes de desplegar en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en un Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC) para entrada 1x7x96 y horizonte 1x7x24, verificados contra un oráculo FP64:
+Resultados medidos en Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC) para entrada 1x7x96 y horizonte 1x7x24 con segmentos ausentes reales, verificados contra un oraculo IEEE-754 FP64 independiente:
 
 | Variante | Tamano (MB) | Mediana (ms) | Coseno FP64 | SNR (dB) |
 |---|---:|---:|---:|---:|
@@ -57,42 +56,41 @@ Resultados medidos en un Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC
 | Core AI GPU FP32 | 1.252,7 | 12,21 | 1,000000 | 118,97 |
 | Core AI GPU LUT8 | 317,8 | 54,78 | 0,999954 | 40,25 |
 
-Latencias p10 en el mejor caso: 21,28 ms en ANE con 0 B de swap, 11,51 ms en GPU FP16 con 6,2 MB de IOAccelerator y 11,57 ms en GPU FP32 con 9,4 MB. Sobre telemetría real de la boya NOAA 42036, la variante ANE FP16 completa en 18,5 a 20,8 ms con coseno 1,000000 y MAE normalizado de 0,0014 a 0,0017 (SNR físico de 103,4 a 105,7 dB). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a este tipo de modelo.
+Latencia p10 en el mejor caso: 21,28 ms en ANE al 100 % con 0 B de swap, 11,51 ms en GPU FP16 con 6,2 MB de IOAccelerator y 11,57 ms en GPU FP32 con 9,4 MB de IOAccelerator. En telemetria real de la boya NOAA 42036 durante el huracan Milton, ANE FP16 termina en 18,5 a 20,8 ms con coseno 1,000000 y MAE normalizado de 0,0014 a 0,0017 (SNR fisica sin centrar de 103,4 a 105,7 dB; SNR sintetica de media cero de 49,97 dB). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no aplican a un modelo de series temporales.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: chips Apple Silicon con Neural Engine; los paquetes `.h15c` requieren M3 Max (identificador h15c) y macOS 27.3 o superior.
-- Memoria: el modelo base ocupa 2,8 GB en el repositorio; las variantes compiladas pesan entre 317,8 MB (LUT8) y 1.252,7 MB (FP32). Con 48 GB de memoria unificada en M3 Max no se observa swap.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas; esta conversión es exclusiva de Apple Core AI.
-- Cabe en hardware consumer Apple Silicon; no se especifican otros chips compatibles más allá de M3 Max.
-- Despliegue: runtime `coreai.runtime` 1.0.0 con `USE_OS_COREAI=1`; los runners y scripts están en el repositorio kumo-apple-silicon. No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento: 44 forecasts/s en ANE al 100 %, 84 forecasts/s en GPU Metal; latencias p50 de 11,86 a 54,78 ms según variante.
+- VRAM/memoria: al ser Apple Silicon con memoria unificada, el consumo depende de la variante: 317,8 MB en LUT8, unos 626-627 MB en FP16 y 1.252,7 MB en FP32, mas el overhead del runtime Core AI.
+- GPU recomendadas: Apple M3 Max (48 GB) es la plataforma donde se midieron los benchmarks; el modelo esta pensado para Apple Silicon con Neural Engine (h15c, macOS 27.3 o superior).
+- Cabe en hardware de consumo: si, en equipos Apple Silicon compatibles con Core AI; no hay datos de ejecucion en GPU NVIDIA o AMD.
+- Opciones de despliegue: runtime Core AI (`coreai.runtime`, con `USE_OS_COREAI=1` y coreai-core 1.0.0), paquetes `.h15c.aimodelc` para ANE o GPU Metal; el modelo base nvidia/Kumo-Forecast se puede usar en PyTorch. Core ML 9 falla en la conversion por un nodo alias FX no soportado.
+- Latencia y throughput: 44 pronosticos/s en ANE (0 % GPU) y 84 pronosticos/s en GPU Metal de M3 Max; medianas de 11,86-22,73 ms segun variante.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo base nvidia/Kumo-Forecast (mismo backbone T5 de 313,38 M de parametros, licencia Apache 2.0), del que esta conversion es una version cuantizada y compilada para Apple Silicon.
+
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Kumo-Forecast-Apple-Silicon-ANE | 313,38 M | 1x7x96 entrada / 1x7x24 salida | Apache 2.0 | Core AI, solo Apple Silicon |
-| nvidia/Kumo-Forecast (base) | 313,38 M | no disponible en la informacion | Apache 2.0 | PyTorch, multiplataforma |
-| Alternativas de forecasting de series temporales | no disponible | no disponible | no disponible | no disponible |
-
-La comparación relevante es con el modelo base de NVIDIA: misma arquitectura y pesos, pero este port añade ejecución nativa en ANE/GPU Apple con verificación FP64 y elimina la dependencia de PyTorch. No se dispone de datos de otros modelos comparables en la información proporcionada.
+| alexpospekhov/Kumo-Forecast-Apple-Silicon-ANE | 313,38 M | 1x7x96 -> 1x7x24 | Apache 2.0 | Hugging Face (Core AI, Apple Silicon) |
+| nvidia/Kumo-Forecast | 313,38 M | 1x7x96 -> 1x7x24 | Apache 2.0 | Hugging Face (modelo base) |
+| Otros modelos de forecasting | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se distribuyen paquetes compilados `.h15c.aimodelc`; no hay pesos en safetensors ni GGUF, lo que impide reutilizar el modelo fuera de Core AI.
-- La compilación ANE de la paletización de 8 bits falla (`aneCompileStatus=1`) con coreai-build 3610.5.4; la variante LUT8 solo funciona en GPU y es 4,6 veces más lenta que GPU FP16 por la descompalización software.
-- La conversión a Core ML 9 falla por un nodo alias FX no soportado.
-- RevIN y `obs_attn_bias` quedan fuera del grafo estático como preprocesado en el host, lo que añade pasos manuales al pipeline.
-- Requiere M3 Max (h15c) y macOS 27.3 o superior; no se garantiza compatibilidad con otros chips Apple Silicon.
-- El modelo solo declara inglés y opera sobre datos numéricos; no es un modelo de lenguaje y no admite prompts en lenguaje natural.
-- Riesgo de alucinación no aplicable en el sentido habitual, pero sí de deriva en predicciones fuera de la distribución de entrenamiento; no se documentan sesgos específicos.
-- Licencia Apache 2.0 permite uso comercial, pero los créditos de los pesos originales corresponden a NVIDIA Corporation.
+- El modelo es exclusivo de pronostico de series temporales: no genera texto, codigo ni mantiene conversaciones, por lo que no debe evaluarse con benchmarks de lenguaje.
+- Requiere Apple Silicon con Core AI y macOS 27.3 o superior (h15c); no hay soporte documentado para otras plataformas.
+- La palettization 8-bit en ANE falla en compilacion (`aneCompileStatus=1`) con coreai-build 3610.5.4, y la variante GPU LUT8 es 4,6 veces mas lenta que GPU FP16 por la dequantizacion en software.
+- Core ML 9 no es una via de conversion valida (falla por un nodo alias FX no soportado).
+- RevIN y obs_attn_bias quedan fuera del grafo estatico como preprocesado en host, lo que exige replicar ese pipeline en la aplicacion cliente.
+- La model card solo declara ingles como idioma; no hay informacion sobre sesgos, riesgo de alucinacion en el sentido de forecasting (extrapolacion fuera de distribucion) ni sobre el dataset de entrenamiento del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda conservar la atribucion a NVIDIA Corporation y el aviso de licencia.
+- El repositorio tiene 61 descargas y 0 likes en el momento de la consulta: es una conversion reciente y poco validada por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alexpospekhov/Kumo-Forecast-Apple-Silicon-ANE
+- Hugging Face: https://huggingface.co/alexpospekhov/Kumo-Forecast-Apple-Silicon-ANE
 - Modelo base: https://huggingface.co/nvidia/Kumo-Forecast
-- Repositorio de código y scripts: https://github.com/alexpospekhov/kumo-apple-silicon
-- Colección en Hugging Face: https://huggingface.co/collections/alexpospekhov/nvidia-kumo-on-apple-neural-engine-6b1e41427e2c851c14d978ee
-- Paper: https://huggingface.co/papers/2402.03885
+- Repositorio GitHub: https://github.com/alexpospekhov/kumo-apple-silicon
+- Coleccion en Hugging Face: https://huggingface.co/collections/alexpospekhov/nvidia-kumo-on-apple-neural-engine-6b1e41427e2c851c14d978ee
+- DOI: 10.57967/hf/12399

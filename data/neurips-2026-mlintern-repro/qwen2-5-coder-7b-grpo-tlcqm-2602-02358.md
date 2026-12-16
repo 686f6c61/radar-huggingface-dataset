@@ -2,98 +2,94 @@
 
 ## Resumen
 
-`qwen2.5-coder-7b-grpo-tlcqm-2602.02358` es un adaptador LoRA de PEFT sobre el modelo base Qwen2.5-Coder-7B-Instruct, publicado por la organizacion Neurips-2026-MLIntern-Repro como artefacto de reproducibilidad del articulo arXiv:2602.02358v2. No es un modelo de proposito general, sino un checkpoint experimental de 40 pasos de entrenamiento con GRPO (Group Relative Policy Optimization) sobre una tarea concreta de emparejamiento de cuantiles condicionales (TLCQM) evaluada en un entorno OpenEnv alojado en Maritime.
+Este repositorio contiene un adaptador LoRA de PEFT entrenado mediante GRPO (Group Relative Policy Optimization) sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct. Lo publica la organizacion Neurips-2026-MLIntern-Repro como artefacto de reproducibilidad asociado al articulo arXiv:2602.02358v2, titulado *Transfer Learning Through Conditional Quantile Matching* (TLCQM). El adaptador se entrena con TRL `GRPOTrainer` durante 40 pasos sobre una GPU Modal A100-80GB contra un servidor OpenEnv alojado en Maritime.
 
-El adaptador se entrena con TRL GRPOTrainer sobre una GPU Modal A100-80GB, con rango LoRA 32 y alpha 64 aplicado a las proyecciones q/k/v/o/gate/up/down. El objetivo declarado es verificar si el refuerzo con recompensas estructuradas mejora el rendimiento del modelo base en una tarea numerica con puertas de validacion estrictas.
+El objetivo concreto es adaptar el modelo para que genere, a partir de una especificacion cientifica, un modulo Python autocontenido basado en NumPy y SciPy que implemente cuatro rutinas estadisticas de transferencia de aprendizaje: `conditional_crps_loss_and_grad`, `conditional_crps_estimate`, `kernel_mean_matching` y `calibrate_and_diagnose`. Se trata, por tanto, de un artefacto de investigacion sobre RL aplicado a codigo cientifico, no de un modelo de proposito general.
 
-Su relevancia es metodologica mas que practica: documenta de forma honesta un resultado negativo. Tanto el modelo base como el adaptador entrenado obtienen 0.0000 en la metrica estricta `r_eval` sobre el conjunto held-out, y el entrenamiento solo produce una mejora marginal en la recompensa modelada (`r_train` de 0.0375 a 0.0438). Es un ejemplo de trazabilidad de experimentos y de comprobaciones anti-reward-hacking.
+Su relevancia radica en que documenta de forma transparente un bucle completo de post-entrenamiento con RL (GRPO + LoRA + verificador remoto + sandbox) y expone sus limitaciones: tras 40 pasos de GRPO de un solo turno, la evaluacion estricta en el conjunto de validacion held-out se mantiene en `r_eval = 0.0000`. El repositorio ocupa 0,3 GB y acumula 40 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA PEFT |
-| Parametros totales | 7B en el modelo base; adaptador LoRA de rango 32 (tamano del repo: 0.3 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-7B-Instruct) |
-| Tipos de cuantizacion | no disponible (adaptador en safetensors; el modelo base admite las cuantizaciones habituales de Qwen2.5) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA de PEFT (`r=32`, `lora_alpha=64`, `lora_dropout=0.05`) sobre `q/k/v/o/gate/up/down_proj` |
+| Parametros totales | No disponible en la informacion proporcionada (el modelo base Qwen2.5-Coder-7B-Instruct tiene 7B; el adaptador LoRA anade un subconjunto no especificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
-| Configuracion LoRA | r=32, lora_alpha=64, lora_dropout=0.05 sobre q/k/v/o/gate/up/down_proj |
-| Libreria | PEFT 0.17.1, TRL 0.21.0, Transformers 4.55.4, PyTorch 2.7.1 |
-| Pipeline | text-generation |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA), libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7B parametros. El entrenamiento utiliza GRPOTrainer de TRL con 40 pasos, learning rate 1e-5, longitud maxima de completado de 2048 tokens y un total de 523.245 tokens generados. El entorno de recompensa es un servidor OpenEnv alojado en Maritime, y la tarea TLCQM consiste en producir codigo Python que resuelva un problema de emparejamiento de cuantiles condicionales, evaluado mediante puertas numericas multiplicativas.
+El adaptador se aplica sobre Qwen/Qwen2.5-Coder-7B-Instruct, un transformer decoder-only orientado a codigo. El entrenamiento emplea GRPO (Group Relative Policy Optimization) mediante el `GRPOTrainer` de TRL, con un adaptador LoRA de rango 32 y alpha 64, dropout 0,05, aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Se ejecutaron 40 pasos de entrenamiento sobre una A100-80GB en Modal.
 
-La innovacion tecnica del artefacto no esta en el modelo sino en el andamiaje de evaluacion: ejecucion de codigo en subprocesos aislados sin red, con timeout de reloj, limite de memoria via RLIMIT_AS y una allowlist de imports validada por AST (`heldout/eval/allowlist.py`). Se incluyen cinco baselines triviales o de trampa (`trivial_mean_matching.py`, `trivial_constant.py`, `cheat_pooled_crps.py`, `cheat_hardcoded_beta.py`, `cheat_marginal_ot.py`) que puntuan 0.0 en la puerta estricta, mientras que el oraculo de referencia (`solution/solve.sh`) puntua 1.0, lo que valida que la recompensa no es trivialmente explotable.
+El bucle de RL conecta el `GRPOTrainer` con un servidor OpenEnv alojado en Maritime mediante WebSocket (`openenv-2602-02358-tlcqm`), que actua como verificador, y con sandboxes CPU de Harbor 1.4 en Modal (`harbor-2602-02358-tlcqm`) para ejecutar el codigo generado de forma aislada y sin red. La recompensa proviene de un verificador numerico multi-funcion con ocho puertas de evaluacion (sintaxis, cumplimiento de API, correccion numerica y sub-puertas binarias). No se menciona en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generacion de codigo Python orientada a tareas numericas y estadisticas (emparejamiento de cuantiles condicionales).
-- Razonamiento multi-paso dentro del bucle de agente del entorno OpenEnv.
-- Generacion de texto conversacional (pipeline declarado: text-generation, conversational).
-- Capacidad base de Qwen2.5-Coder-7B-Instruct: generacion de codigo, matemáticas, tool calling y comprension multilingue de lenguajes de programacion (heredada, no re-entrenada de forma general).
-- No se documentan modos especiales (thinking, vision, audio) en este adaptador.
-- El adaptador no anade capacidades nuevas fuera del dominio TLCQM; su efecto medido es marginal.
+- Generacion de codigo Python cientifico autocontenido usando solo NumPy, SciPy y la biblioteca estandar.
+- Implementacion de rutinas estadisticas especificas del articulo TLCQM: perdida CRPS condicional con gradiente analitico, calibracion de cuantiles condicionales con restriccion de bola l1, pesos de importancia por Kernel Mean Matching (KMM) acotados, y calibracion y diagnostico condicional inverso (apendice C.3).
+- Generacion de candidatos sintacticamente validos y realistas para pruebas de estres de verificadores automaticos (incluye casos limite como errores de broadcasting de NumPy y bucles de optimizacion lentos).
+- Capacidad de conversacion y plantillas de chat heredadas del modelo base (`apply_chat_template`).
+- Punto de partida (warm start) para continuar entrenamiento GRPO con mayor longitud de generacion (3.072-4.096 tokens), grupos de rollout mayores o ejecucion multi-turno con retroalimentacion de trazas.
+- No se documenta en la informacion proporcionada soporte de tool calling, razonamiento multi-paso, vision, audio ni capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de RL: sirve para replicar el resultado de arXiv:2602.02358v2 con los mismos hiperparametros (40 pasos GRPO, lr 1e-5, A100-80GB) y comparar contra el checkpoint publicado.
-- Auditoria de reward hacking: util como caso de estudio de un entorno con baselines de trampa que puntuan 0.0 y un oraculo que puntua 1.0, para validar disenos de recompensa.
-- Investigacion en GRPO sobre tareas de codigo: permite medir el efecto de 40 pasos de refuerzo sobre un modelo de 7B en una tarea numerica con puertas estrictas.
-- Docencia y formacion: ejemplo real de resultado negativo documentado con logs (`trainer_state.json`) y trazas de agente (`trace-2602-02358-tlcqm-cursor`).
-- Desarrollo de entornos OpenEnv: el adaptador y su dataset Harbor sirven como plantilla para montar entornos de RL con verificacion de codigo aislada.
-- Evaluacion de pipelines de verificacion: probar el comportamiento de un modelo de codigo frente a restricciones de imports, memoria y tiempo de ejecucion.
+- Reproducibilidad de un bucle completo de RL post-entrenamiento: permite verificar de extremo a extremo la conexion entre TRL `GRPOTrainer` en GPU Modal, el servidor OpenEnv de Maritime por WebSocket y los sandboxes CPU de Harbor 1.4 en Modal, usando el dataset `harbor-2602-02358-tlcqm` como fuente de tareas.
+- Investigacion en modelado de recompensas (reward shaping) para codigo cientifico: sirve para estudiar por que el GRPO de un solo turno se estanca en verificadores numericos multi-funcion (la conformidad sintactica y de API sube de 6/8 a 7/8 mientras los errores de broadcasting y las sub-puertas binarias mantienen `r_eval = 0.0000`).
+- Punto de partida para ejecuciones GRPO mas largas o multi-turno: el adaptador puede reanudarse con `max_completion_length` de 3.072-4.096 tokens, grupos de rollout mayores o retroalimentacion multi-turno de `step()`.
+- Pruebas de estres de verificadores automaticos: el modelo genera candidatos de codigo cientifico realistas y sintacticamente validos que permiten probar timeouts de sandbox, limites `RLIMIT_AS` y listas de permitidos de importaciones por AST.
+- Evaluacion de pipelines de calificacion locales: el codigo generado puede puntuarse contra las ocho puertas del verificador oficial con `scripts/local_grade.py` o en un sandbox Modal sin red mediante Harbor.
+- Estudio de transferencia de aprendizaje estadistico: como generador de implementaciones de referencia (no verificadas) de las cuatro rutinas TLCQM para comparar con el solver oraculo `tasks/tlcqm-crps/solution/tlcqm_solver.py`.
 
 ## Benchmarks y rendimiento
 
-Evaluacion held-out con el verificador de Harbor (8 completados muestreados por modelo):
+Los unicos datos de evaluacion presentes en la informacion proporcionada son los siguientes, extraidos de la model card:
 
-| Modelo | Muestras | `r_eval` estricto medio | `r_train` modelado medio | `r_train` maximo |
-|---|---:|---:|---:|---:|
-| Base Qwen/Qwen2.5-Coder-7B-Instruct | 8 | 0.0000 | 0.0375 | 0.0500 |
-| Adaptador GRPO 40 pasos | 8 | 0.0000 | 0.0438 | 0.0500 |
+| Metrica | Resultado |
+|---|---|
+| Cumplimiento de sintaxis/API tras 40 pasos de GRPO | 6/8 -> 7/8 |
+| Evaluacion estricta held-out (`r_eval`) | 0.0000 |
+| Pasos de entrenamiento | 40 (GRPO, un solo turno) |
+| Hardware de entrenamiento | Modal A100-80GB |
 
-Resultado declarado por el autor: 40 pasos de GRPO elevan ligeramente la recompensa modelada (0.0375 a 0.0438; 7/8 frente a 6/8 pasando la estructura sintactica/API inicial), pero ni el base ni el checkpoint entrenado superan las 8 puertas numericas multiplicativas estrictas (`r_eval = 0.0000` en ambos casos). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento: una GPU A100-80GB en Modal (funcion `modal_grpo.py`), con 523.245 tokens generados en 40 pasos.
-- Inferencia: el adaptador pesa 0.3 GB; requiere cargar el modelo base Qwen2.5-Coder-7B-Instruct (unos 15 GB en fp16, aproximadamente 4-5 GB en cuantizacion de 4 bits).
-- GPU consumer: cabe en RTX 4090 (24 GB) en fp16 con margen, y en GPUs de 8-12 GB con cuantizacion del modelo base.
-- Despliegue: compatible con PEFT/vLLM/TGI cargando el adaptador sobre el base; llama.cpp y Ollama requeririan fusionar el adaptador (merge) y convertir a GGUF, no incluido en el repo.
+- VRAM estimada para inferencia: no disponible de forma explicita; al cargar el modelo base Qwen2.5-Coder-7B-Instruct en `bfloat16` con `device_map="auto"` se requiere aproximadamente el peso del modelo base mas el adaptador LoRA (0,3 GB en disco). El ejemplo de la model card usa `torch_dtype=torch.bfloat16`.
+- GPU recomendadas: el entrenamiento se realizo en A100-80GB. Para inferencia, el modelo base de 7B en bfloat16 cabe en GPUs consumer de gama alta (por ejemplo, RTX 4090 de 24 GB) y en GPUs de datacenter como A100 o H100.
+- Cabe en GPU consumer: si, siempre que se disponga de VRAM suficiente para el modelo base de 7B en bfloat16 o en cuantizacion (no se documentan recetas de cuantizacion especificas para el adaptador).
+- Opciones de despliegue: carga mediante `peft.PeftModel.from_pretrained` sobre el modelo base con `transformers`; el ejemplo de la model card usa `transformers` + `peft`. No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | `r_eval` TLCQM | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Este adaptador (GRPO 40 pasos) | 7B + LoRA r=32 | no disponible | 0.0000 | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-Coder-7B-Instruct (base) | 7B | no disponible | 0.0000 | Apache 2.0 | Hugging Face (modelo oficial) |
-| Oracolo de referencia (`solution/solve.sh`) | no aplica | no aplica | 1.0 | no disponible | Dataset Harbor del autor |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este adaptador (Qwen2.5-Coder-7B-Instruct + LoRA GRPO TLCQM) | Base 7B + LoRA (r=32) | No disponible | RL post-entrenamiento para codigo cientifico TLCQM | Apache 2.0 | Hugging Face, 40 descargas |
+| Qwen/Qwen2.5-Coder-7B-Instruct (modelo base) | 7B | No disponible en la informacion proporcionada | Modelo de codigo instruct de proposito general | Apache 2.0 | Hugging Face |
+| Solver oraculo `tlcqm_solver.py` (dataset `harbor-2602-02358-tlcqm`) | No aplica (codigo de referencia) | No aplica | Implementacion verificada de las rutinas TLCQM | No disponible | Dataset en Hugging Face |
 
-No se dispone de comparaciones con otros adaptadores GRPO de la misma tarea en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparativa cuantitativa con otros adaptadores GRPO o modelos de codigo de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Resultado negativo: el adaptador no supera ninguna de las 8 puertas numericas estrictas (`r_eval = 0.0000`), por lo que no es apto para uso en produccion en la tarea TLCQM.
-- Entrenamiento muy corto (40 pasos, 523.245 tokens): insuficiente para extraer conclusiones generales sobre la eficacia de GRPO en esta tarea.
-- El adaptador esta especializado en un dominio muy estrecho; no mejora capacidades generales de codigo respecto al base.
-- Riesgo de alucinacion y de generar codigo sintacticamente valido pero numericamente incorrecto, como muestran las 6/8 y 7/8 completados que solo pasan la estructura inicial.
-- Idiomas soportados no declarados; el comportamiento multilingue es el heredado del base y no ha sido validado.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de rendimiento ni soporte.
-- Repositorio con 0 descargas y 0 likes: no hay validacion de la comunidad ni mantenimiento previsto.
-- No se han publicado benchmarks estandar; cualquier extrapolacion de rendimiento fuera de TLCQM carece de respaldo.
+- No es un solver estadistico listo para produccion: tras 40 pasos de GRPO de un solo turno, la evaluacion estricta held-out permanece en `r_eval = 0.0000`. Para una implementacion verificada de TLCQM debe usarse el solver oraculo del dataset `harbor-2602-02358-tlcqm`.
+- El entrenamiento es corto (40 pasos) y de un solo turno; el modelo puede generar codigo sintacticamente valido pero numericamente incorrecto, con errores de broadcasting de NumPy o bucles de optimizacion lentos.
+- Riesgo de alucinacion en APIs y firmas de funciones: el adaptador esta especializado en un conjunto muy reducido de cuatro funciones; fuera de ese dominio su comportamiento no esta caracterizado.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada; los idiomas soportados no se detallan.
+- Restricciones de licencia: Apache 2.0, lo que permite uso comercial del adaptador, pero el uso debe respetar tambien la licencia del modelo base Qwen2.5-Coder-7B-Instruct.
+- Caveat de produccion: el adaptador depende de la version exacta del modelo base y de la libreria `peft`; la carga requiere descargar el modelo base completo (7B) ademas del adaptador de 0,3 GB.
+- El repositorio tiene muy poca traccion (40 descargas, 0 likes) y fecha de creacion en 2026; debe tratarse como artefacto de investigacion, no como modelo validado en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Neurips-2026-MLIntern-Repro/qwen2.5-coder-7b-grpo-tlcqm-2602.02358
+- Hugging Face del adaptador: https://huggingface.co/Neurips-2026-MLIntern-Repro/qwen2.5-coder-7b-grpo-tlcqm-2602.02358
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Paper: https://arxiv.org/abs/2602.02358v2
-- Space de reproduccion: https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/repro-2602-02358-tlcqm
-- Dataset del entorno Harbor: https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/harbor-2602-02358-tlcqm
-- Space OpenEnv: https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/openenv-2602-02358-tlcqm
-- Traza del agente Cursor: https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/trace-2602-02358-tlcqm-cursor
+- Dataset y entorno Harbor: https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/harbor-2602-02358-tlcqm
+- Articulo arXiv: https://arxiv.org/abs/2602.02358v2

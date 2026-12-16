@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Nexus-Walker/sft-pilot-v0.12.0-results",
+  "slug": "nexus-walker-sft-pilot-v0-12-0-results",
+  "author": "Nexus-Walker",
+  "url": "https://huggingface.co/Nexus-Walker/sft-pilot-v0.12.0-results",
+  "created_at": "2026-12-16T14:03:21.000Z",
+  "updated_at": "2026-12-16T14:03:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "research",
+    "evaluation",
+    "lora",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

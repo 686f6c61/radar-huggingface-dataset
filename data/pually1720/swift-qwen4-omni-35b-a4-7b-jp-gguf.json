@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 7515,
+  "downloads_30d": 8610,
   "trending_score": 0,
   "parameters": 20480458752,
   "parameters_human": "20.48B",
@@ -60,11 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Home | Riot Games",
-      "url": "https://www.riotgames.com/pl",
-      "snippet": "Rekrutacja trwa! Połącz siły z Riot, aby kształtować ścieżkę swojej kariery i tworzyć niezapomniane wrażenia dla graczy."
-    }
-  ]
+  "sources": []
 }

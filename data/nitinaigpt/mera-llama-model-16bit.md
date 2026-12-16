@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Mera-llama-model-16bit es un ajuste fino (fine-tuning) del modelo Llama 3 de 8.000 millones de parametros, publicado por el usuario NitinAIGPT en Hugging Face. El modelo parte de la version cuantizada en 4 bits de Unsloth (`unsloth/llama-3-8b-bnb-4bit`) y se ha entrenado con la libreria Unsloth junto con TRL de Hugging Face, segun indica el propio autor en la model card. El resultado se distribuye en formato de 16 bits (safetensors) y esta pensado para generacion de texto conversacional en ingles.
+`NitinAIGPT/mera-llama-model-16bit` es un ajuste fino (fine-tuning) del modelo Llama 3 de 8.000 millones de parámetros, publicado por el usuario NitinAIGPT en Hugging Face. Se ha obtenido a partir de la versión cuantizada en 4 bits `unsloth/llama-3-8b-bnb-4bit` y se distribuye en precisión de 16 bits (safetensors), lo que explica que el repositorio ocupe 16,1 GB. El modelo está orientado a generación de texto conversacional en inglés y hereda la licencia Llama 3.
 
-La relevancia de esta ficha es limitada: se trata de un modelo derivado de Llama 3 8B, una arquitectura densa de tipo transformer decoder-only ampliamente conocida, pero la model card no aporta informacion sobre el dataset de ajuste, el numero de tokens de entrenamiento, la metodologia (SFT, DPO, RLHF) ni resultados de evaluacion. El repositorio, ademas, aparece con un tamano de 0,0 GB y cero descargas, lo que sugiere que los pesos podrian no estar efectivamente subidos o que el repositorio esta vacio en el momento de la consulta.
+La relevancia de esta ficha es limitada: se trata de un experimento personal de fine-tuning, con 135 descargas y ningún "like" en el momento de la consulta, sin benchmarks publicados ni documentación técnica detallada del proceso de entrenamiento. Resulta útil como ejemplo de flujo de trabajo con Unsloth y TRL, pero no como modelo de referencia para producción. La model card es mínima y no aporta información sobre el dataset, la duración del entrenamiento ni las capacidades específicas adquiridas tras el ajuste.
 
-Por tanto, esta ficha describe las caracteristicas heredadas de la familia Llama 3 8B y senala explicitamente los datos que el autor no ha publicado. Cualquier uso en produccion deberia ir precedido de una validacion propia, dado que no hay evidencia publica del comportamiento del ajuste fino.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Llama 3 8B) |
-| Parametros totales | 8.030 millones (8B, segun el modelo base) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (valor estandar de Llama 3 8B; no confirmado por el autor) |
-| Tipos de cuantizacion | Pesos publicados en 16 bits; el modelo base era bnb-4bit; no se documentan otras variantes |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer decoder-only (familia Llama 3), derivada de `unsloth/llama-3-8b-bnb-4bit` |
+| Parámetros totales | 8.030.261.248 (≈8,03 B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (el modelo base Llama 3 8B soporta 8.192 tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantización | Pesos publicados en 16 bits (safetensors); el modelo base de partida estaba en 4 bits (bitsandbytes). No se documentan otras cuantizaciones |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Llama 3 (llama3) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3 8B: un transformer decoder-only denso con atencion multi-cabeza agrupada (GQA), normalizacion RMSNorm, activacion SwiGLU y codificacion posicional RoPE. El modelo base `unsloth/llama-3-8b-bnb-4bit` es una version de Llama 3 8B cuantizada en 4 bits mediante bitsandbytes, optimizada por Unsloth para reducir el consumo de memoria durante el ajuste fino. El autor indica que el entrenamiento se realizo con Unsloth y TRL, lo que sugiere un flujo de SFT (supervised fine-tuning) con LoRA o QLoRA, aunque no se especifica el rango, el dataset, el numero de pasos ni la composicion de los datos.
+La arquitectura subyacente es la de Llama 3 8B: un transformer decoder-only con atención multi-cabeza agrupada (GQA) y normalización RMSNorm, en la línea de la familia Llama 3 de Meta. El ajuste se realizó partiendo de `unsloth/llama-3-8b-bnb-4bit`, una versión cuantizada en 4 bits del Llama 3 8B original, y se exportó finalmente en 16 bits.
 
-No hay informacion sobre el corpus de ajuste, el numero de tokens vistos durante el entrenamiento, ni si se aplicaron tecnicas de alineacion adicionales como DPO o RLHF. Tampoco se documentan innovaciones tecnicas propias del ajuste. La unica innovacion mencionada es el uso de Unsloth para acelerar el entrenamiento (el autor afirma "2x faster"), lo cual es una caracteristica de la herramienta, no del modelo.
+Según la model card, el entrenamiento se llevó a cabo con Unsloth y la librería TRL de Hugging Face, lo que, según el autor, permitió entrenar "2x más rápido". No se especifica el número de tokens de entrenamiento, la composición del dataset, si se aplicó RLHF/DPO, ni hiperparámetros como la tasa de aprendizaje o el número de épocas. Tampoco se documentan innovaciones técnicas propias más allá del uso del stack Unsloth/TRL.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada de Llama 3 8B.
-- Razonamiento basico y respuesta a instrucciones, sujeto a la calidad no documentada del ajuste fino.
-- Generacion de codigo y matematicas a nivel del modelo base Llama 3 8B (no verificado en este ajuste).
-- Soporte de tool calling y function calling: no documentado por el autor; Llama 3 8B base no lo soporta de forma nativa.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: limitadas al ingles segun la model card, aunque Llama 3 8B base tiene cierto soporte multilingue no oficial.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto conversacional en inglés, heredada del modelo base Llama 3 8B.
+- Razonamiento y respuesta a instrucciones generales (capacidad esperable del base, no verificada en la model card).
+- Generación de código y matemáticas básicas (capacidad esperable del base, no verificada).
+- Soporte de tool calling / function calling: no disponible en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según la etiqueta `language: en`.
+- Capacidades especiales (modo pensamiento, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en ingles: el modelo puede mantener dialogos multi-turno dentro de la ventana de contexto heredada de Llama 3 8B (8.192 tokens), adecuado para pruebas de concepto y demos internas.
-- Generacion de texto en tareas de redaccion asistida: borradores de correos, resumenes o parrafos descriptivos en ingles, siempre con revision humana dado que no hay evaluacion publicada.
-- Experimentacion academica con ajuste fino: sirve como ejemplo de pipeline Unsloth + TRL para investigadores que quieran replicar el flujo de entrenamiento.
-- Base para nuevos ajustes finos: al estar en 16 bits y con licencia Apache 2.0, puede reutilizarse como punto de partida para tareas especificas.
-- Chatbots de bajo coste en entornos controlados: con 8B parametros puede desplegarse en una unica GPU consumer cuantizado, util para entornos de desarrollo o pruebas sin requisitos de alta concurrencia.
-- Generacion de codigo en entornos de prueba: aunque no hay benchmarks, el modelo base Llama 3 8B tiene capacidades de programacion razonables; conviene validar la calidad del ajuste antes de usarlo en produccion.
+- Experimentación con fine-tuning: el modelo sirve como ejemplo reproducible de un pipeline Unsloth + TRL sobre Llama 3 8B cuantizado en 4 bits, útil para desarrolladores que quieran replicar el flujo en sus propios datasets.
+- Prototipado de chatbots conversacionales en inglés: al estar ajustado para conversación (`conversational`), puede emplearse en demos locales de chat con transformers o text-generation-inference.
+- Evaluación comparativa de ajustes finos: permite comparar el efecto del fine-tuning frente al Llama 3 8B base en tareas concretas, siempre que se documente el dataset empleado.
+- Pruebas de despliegue con TGI: la etiqueta `text-generation-inference` indica compatibilidad con el servidor TGI de Hugging Face para servir el modelo vía API HTTP.
+- Integración en pipelines de generación de texto con transformers: al publicarse en safetensors y con la librería transformers, puede cargarse directamente con `AutoModelForCausalLM`.
+- Investigación académica sobre ajuste fino eficiente en memoria: útil como caso de estudio del impacto de partir de un modelo 4-bit y exportar a 16 bits en el rendimiento final.
+- Generación de contenido en inglés de uso interno: para tareas de redacción o resumen no críticas, siempre con revisión humana dada la ausencia de benchmarks.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni comparaciones con el modelo base.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ningún otro conjunto de evaluación, ni comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 16 bits: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV, por lo que se recomiendan 20-24 GB.
-- VRAM estimada en cuantizacion 4 bits: aproximadamente 5-6 GB para pesos, con 8-10 GB recomendados en total.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para 16 bits; RTX 3090, RTX 4080 o RTX 4070 Ti para cuantizacion 4 bits.
-- Cabe en GPU consumer: si, en RTX 4090 a 16 bits y en GPUs de 8-12 GB con cuantizacion 4 bits.
-- Opciones de despliegue: transformers, vLLM, TGI, llama.cpp y Ollama (previa conversion a GGUF), dado que la arquitectura es Llama 3.
-- Latencia y throughput estimados: no disponibles; dependeran del hardware y del backend. Como referencia, Llama 3 8B en una RTX 4090 con vLLM suele alcanzar decenas de tokens por segundo, pero no hay medicion para este ajuste concreto.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 16 GB solo para pesos (8,03 B × 2 bytes), más overhead de activaciones y KV cache; en la práctica se recomiendan 20-24 GB para contexto moderado.
+- VRAM estimada en cuantización 4 bits (si se recuantiza): aproximadamente 5-6 GB para pesos, lo que permite ejecución en GPUs consumer.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para la versión 16-bit; RTX 3090/4090 o incluso RTX 4070 Ti para versiones recuantizadas a 4/8 bits.
+- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) en 16 bits con contexto moderado; en GPUs de 8-12 GB solo tras recuantizar a 4/8 bits.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM; llama.cpp u Ollama requerirían convertir los pesos a GGUF, no incluido en el repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mera-llama-model-16bit | 8B | 8.192 (heredado) | Apache 2.0 | Hugging Face, repo de 0,0 GB | Sin benchmarks ni documentacion de entrenamiento |
-| Llama 3 8B (Meta) | 8B | 8.192 | Llama 3 Community License | Hugging Face, ampliamente usado | Modelo base oficial, con evaluaciones publicas |
-| Mistral 7B | 7,3B | 32.768 | Apache 2.0 | Hugging Face | Contexto mayor y licencia permisiva |
-| Gemma 7B | 8,5B | 8.192 | Gemma Terms of Use | Hugging Face | Restricciones de uso comercial |
+| NitinAIGPT/mera-llama-model-16bit | 8,03 B | No disponible (base: 8.192) | Sin benchmarks publicados | Llama 3 | Hugging Face, 135 descargas |
+| meta-llama/Meta-Llama-3-8B | 8,03 B | 8.192 tokens | Benchmarks públicos de Meta (MMLU, HumanEval, etc.) | Llama 3 | Hugging Face, ampliamente usado |
+| unsloth/llama-3-8b-bnb-4bit | 8,03 B (4 bits) | 8.192 tokens | Similar al base en tareas generales | Llama 3 | Hugging Face, modelo base de este ajuste |
+| Mistral-7B-Instruct-v0.3 | 7,24 B | 32.768 tokens | Benchmarks públicos | Apache 2.0 | Hugging Face |
+
+La comparativa muestra que este ajuste no aporta métricas propias ni ventajas documentadas frente al Llama 3 8B original; su principal diferencia es el proceso de fine-tuning con Unsloth/TRL y la exportación en 16 bits.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre el dataset de entrenamiento, lo que impide evaluar sesgos, calidad y riesgos de contaminacion.
-- Riesgo de alucinacion inherente a los modelos de 8B, agravado por la falta de evaluacion del ajuste.
-- Idiomas: solo se declara ingles; el rendimiento en castellano no esta garantizado.
-- Contexto limitado a 8.192 tokens (valor del modelo base, no confirmado por el autor), insuficiente para tareas de documentos largos.
-- El repositorio muestra un tamano de 0,0 GB y cero descargas, lo que sugiere que los pesos podrian no estar disponibles o que el repositorio esta incompleto; conviene verificar antes de integrarlo.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Llama 3 8B conviene revisar las condiciones de la licencia original de Meta, ya que la model card no aclara como se resuelve la compatibilidad.
-- Sin soporte documentado de tool calling ni de modo agente; no recomendable para pipelines que dependan de function calling sin validacion previa.
-- No hay garantias de mantenimiento ni soporte por parte del autor.
+- Ausencia total de benchmarks: no hay evidencia pública de que el fine-tuning mejore al modelo base; podría degradarlo.
+- Dataset de entrenamiento no documentado: se desconoce la composición, el tamaño y la calidad de los datos, lo que impide evaluar sesgos introducidos.
+- Riesgo de alucinación: heredado de Llama 3 8B y potencialmente alterado por el ajuste sin control documentado.
+- Idioma: solo inglés según la model card; no se garantiza un rendimiento correcto en castellano u otros idiomas.
+- Licencia Llama 3: restringe el uso comercial según los términos de Meta (política de uso aceptable, umbral de 700 millones de usuarios mensuales, obligación de atribución); es necesario revisar la licencia completa antes de usarlo en producción.
+- Repositorio de 16,1 GB: el almacenamiento y la descarga son costosos frente a alternativas cuantizadas.
+- Modelo de autor individual con 135 descargas y 0 likes: sin mantenimiento ni soporte comunitario demostrado.
+- No se documenta compatibilidad con tool calling, agentes ni contexto extendido más allá del base.
+- Etiquetas `base_model:finetune` y `unsloth` indican un flujo experimental; no se recomienda su uso en producción sin evaluación propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NitinAIGPT/mera-llama-model-16bit
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/llama-3-8b-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Documentacion de TRL: https://huggingface.co/docs/trl
-- Wikipedia sobre Llama: https://en.wikipedia.org/wiki/Llama_(language_model)
+- Hugging Face: https://huggingface.co/NitinAIGPT/mera-llama-model-16bit
+- Modelo base: https://huggingface.co/unsloth/llama-3-8b-bnb-4bit
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- TRL de Hugging Face: https://github.com/huggingface/trl

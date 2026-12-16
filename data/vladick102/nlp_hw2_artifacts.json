@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "Vladick102/nlp_hw2_artifacts",
+  "slug": "vladick102-nlp_hw2_artifacts",
+  "author": "Vladick102",
+  "url": "https://huggingface.co/Vladick102/nlp_hw2_artifacts",
+  "created_at": "2026-12-16T18:42:58.000Z",
+  "updated_at": "2026-12-16T18:52:01.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "uk",
+    "base_model:Qwen/Qwen3-8B-Base",
+    "base_model:adapter:Qwen/Qwen3-8B-Base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2641035066,
+  "storage_human": "2.6 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B-Base, meta-llama/Llama-3.1-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

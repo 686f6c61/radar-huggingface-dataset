@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Inkling 2 Mini Lean es una derivación cuantizada y ligeramente ajustada del modelo base thinkingmachines/Inkling-2-Mini, desarrollada por Kith Precision Services (publicada bajo el identificador nbKPS). Se trata de un modelo de mezcla de expertos (MoE) de 24 capas con 128 expertos por capa y 8 activos por token, entrenado originalmente para una ventana de contexto de hasta 1 millón de tokens. Su propósito es permitir la ejecución completa del modelo en una única GPU de 24 GB mediante cuantización agresiva a aproximadamente 3,3 bits por peso, conservando todos los expertos del original sin poda.
+Inkling-2-Mini-Lean-GGUF es una derivación cuantizada y ligeramente afinada del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario nbKPS (Kith Precision Services) bajo licencia Apache 2.0. Se trata de una mezcla de expertos (MoE) de 26.976.354.816 parámetros totales con 24 capas, 128 expertos por capa y 8 activos por token, cuya característica principal es haber sido cuantizada a aproximadamente 3,30 bits por peso para que el modelo completo —sin podar ningún experto— quepa en una sola GPU de 24 GB.
 
-La relevancia de esta ficha radica en que demuestra una estrategia de compresión que combina cuantización mixta (IQ2_S, IQ3_S, Q8_0 y F32 selectivo) con un ajuste fino LoRA de bajo rango sobre las proyecciones de salida de atención de las capas 20-23. El resultado es un modelo de 10.748.822.880 bytes que mantiene la arquitectura MoE íntegra y un contexto entrenado de 1M de tokens, orientado a tareas de código, ingeniería de software, uso agéntico de herramientas y razonamiento. Es texto puro: la torre de visión del original no está incluida.
+El modelo es solo texto: la torre de visión del original no está incluida. Además de la cuantización IQ2_S/IQ3_S en los expertos y Q8_0 en atención, embeddings y salida, incorpora un pequeño ajuste fino con LoRA de rango 8 sobre las proyecciones de salida de atención de las capas 20-23, entrenado con respuestas generadas por el propio modelo. El contexto entrenado alcanza 1 millón de tokens.
 
-El modelo se distribuye en formato GGUF y requiere un parche específico para llama.cpp (versión b12800) que gestione el ancho de experto rellenado con ceros. Está pensado para desarrolladores que quieran desplegar localmente un MoE de contexto largo en hardware de consumo profesional (RTX 3090) con licencia Apache-2.0.
+Su relevancia práctica reside en que permite ejecutar un MoE de casi 27.000 millones de parámetros en hardware de consumo (RTX 3090, Strix Halo o Apple Silicon) con decodificación especulativa sin modelo borrador, mediante el servidor Annul, y con soporte en llama.cpp previa aplicación de un parche para el ancho de experto rellenado con ceros.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Mixture of Experts (MoE), 24 capas (capas 6-17 repetidas tres veces), 128 expertos por capa, 8 activos por token |
-| Parámetros totales | no disponible (pesos de 10.748.822.880 bytes a 3,30 bits por peso) |
-| Parámetros activos | 8 expertos por token (recuento de parámetros activos no disponible) |
-| Longitud de contexto | entrenado hasta 1.000.000 tokens |
-| Tipos de cuantización | IQ2_S / IQ3_S en expertos, Q8_0 en atención, embeddings y salida, F32 en cuatro salidas de atención ajustadas |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (con Model Acceptable Use Policy de Thinking Machines Lab para versiones modificadas) |
-| Formato de pesos | GGUF |
+| Parametros totales | 26.976.354.816 |
+| Parametros activos | No disponible (8 expertos activos por token; el numero exacto de parametros activos no se indica) |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | IQ2_S, IQ3_S (expertos); Q8_0 (atención, embeddings y salida); F32 (cuatro salidas de atención afinadas) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (10.748.822.880 bytes, 3,30 bits por peso) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE del Inkling 2 Mini original: 24 capas con las capas 6 a 17 repetidas tres veces (looping), 128 expertos por capa y 8 expertos activos por token. El ajuste fino consistió en un LoRA de rango 8 aplicado sobre la proyección de salida de atención de las capas 20-23, entrenado con 73 prompts de código, ingeniería de software, uso agéntico de herramientas, razonamiento y formato de respuesta. Las respuestas se generaron con el propio modelo y se conservaron solo las correctas y completas, incluyendo el razonamiento y la respuesta final sin editar; el LoRA se fusionó a precisión completa.
+La arquitectura es una mezcla de expertos con 24 capas, donde las capas 6 a 17 se aplican tres veces en bucle, con 128 expertos por capa y 8 activos por token. Los pesos de los expertos están cuantizados de forma mixta: IQ2_S para las proyecciones gate y up de las capas 0-19 e IQ3_S para las capas 20-23; en las proyecciones down, IQ3_S para las capas 0-5 y 20-23, e IQ2_S para las capas 6-19. Atención, embeddings y salida usan Q8_0, mientras que las cuatro salidas de atención afinadas se mantienen en F32. La matriz de importancia para la cuantización se calculó sobre texto general y sobre texto generado por el propio modelo.
 
-La cuantización emplea una matriz de importancia calculada sobre texto general y sobre texto generado por el propio modelo. Los expertos usan IQ2_S para las proyecciones gate y up de las capas 0-19 e IQ3_S para las capas 20-23; las proyecciones down usan IQ3_S en las capas 0-5 y 20-23, e IQ2_S en las capas 6-19. Atención, embeddings y salida se cuantizan a Q8_0, mientras que las cuatro salidas de atención ajustadas permanecen en F32. Una innovación destacable es el relleno con ceros del ancho de experto: los expertos tienen 1152 de ancho y los bloques IQ2_S/IQ3_S son de 256, por lo que cada proyección down se rellena con columnas de ceros hasta 1280 y la activación de entrada se rellena en tiempo de ejecución, preservando el producto exacto sin relleno. Esto exige un parche específico para llama.cpp.
+El ajuste fino consistió en un LoRA de rango 8 sobre la proyección de salida de atención de las capas 20-23, entrenado con 73 prompts de programación, ingeniería de software, uso de herramientas agénticas, razonamiento y formato de respuesta, conservando únicamente las respuestas correctas y completas generadas por el propio modelo base. El LoRA se fusionó en los pesos a precisión completa. Una innovación técnica destacable es el relleno con ceros del ancho de experto: los expertos tienen un ancho de 1152 y los bloques IQ2_S/IQ3_S son de 256, por lo que las proyecciones down se rellenan con columnas de ceros hasta 1280 y la activación se rellena en tiempo de ejecución, de modo que el producto es exactamente el mismo que sin relleno. Esto requiere un parche en llama.cpp (etiqueta b12800) o el servidor Annul. La perplejidad en texto general (ventanas de 2048 tokens, 69 fragmentos) es de 6,128 ± 0,057, frente a 5,959 antes de la cuantización (+2,8 %).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento configurable ("reasoning effort low" recomendado).
-- Generación de código y tareas de ingeniería de software, uno de los focos del ajuste fino.
-- Uso agéntico de herramientas y function calling, incluido en los prompts de entrenamiento del LoRA.
-- Formato de respuesta estructurado y controlado.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidad de visión: no incluida (el modelo es solo texto; la torre de visión del original se ha eliminado).
-- No se mencionan capacidades de audio ni otras modalidades.
+- Generación de texto en modo conversacional, con etiquetas think para razonamiento explícito.
+- Programación y tareas de ingeniería de software, según los dominios del ajuste fino.
+- Uso de herramientas y function calling en escenarios agénticos.
+- Razonamiento multi-paso y planificación de agentes.
+- Capacidades multilingües: no disponibles (los idiomas no están documentados).
+- Contexto largo de hasta 1 millón de tokens, entrenado para esa longitud.
+- Solo texto: no incluye visión ni audio (la torre de visión del original fue eliminada).
 
 ## Casos de uso
 
-- Asistencia de código en local: el modelo puede integrarse en un servidor llama.cpp con `--jinja` para autocompletado y generación de funciones en un flujo de desarrollo, aprovechando su enfoque en código y su ventana de contexto larga para incluir varios ficheros de referencia.
-- Agentes autónomos con tool calling: al haber sido ajustado con prompts de uso agéntico de herramientas, puede gestionar bucles de razonamiento y llamadas a funciones en pipelines de automatización, con tres carriles concurrentes de 131.072 tokens cada uno en una RTX 3090.
-- Análisis de repositorios completos: con contexto entrenado de 1M de tokens y carriles de 131k tokens, permite revisar documentación extensa, especificaciones o bases de código sin truncar, útil para auditorías y revisiones de código.
-- Chat multi-turno de contexto largo: el servidor configurado con `--no-kv-unified` y caché KV en q8_0 permite mantener conversaciones prolongadas con historial extenso en una sola GPU de 24 GB.
-- Prototipado de investigación en MoE: al conservar todos los expertos y publicar el parche de llama.cpp, sirve para estudiar el comportamiento de MoE cuantizados a baja precisión y validar estrategias de relleno de experto.
-- Despliegue en hardware de consumo profesional: con aproximadamente 71 tokens/s para un usuario y 40 tokens/s con tres usuarios concurrentes en RTX 3090, es adecuado para entornos de desarrollo individuales o pequeños equipos que no dispongan de clústeres de GPU.
-- Generación de documentación técnica y respuestas estructuradas: el ajuste sobre formato de respuesta y la temperatura recomendada de 0,85 permiten producir salidas consistentes para herramientas internas.
+- Asistente de programación en local: el modelo puede generar y revisar código en un portátil o estación con GPU de 24 GB, gracias a su cuantización de 3,30 bits por peso y a su contexto de 1M tokens para incluir repositorios completos en la ventana.
+- Agentes autónomos de uso de herramientas: su entrenamiento en uso agéntico y su soporte de tool calling lo hacen adecuado para bucles de planificación y ejecución con múltiples pasos, ejecutados en un servidor Annul con decodificación especulativa sin borrador.
+- Análisis de documentos extensos: con 1M de tokens de contexto puede procesar contratos, informes técnicos o libros completos en una sola pasada, sin fragmentación.
+- Atención al cliente con historial largo: conversaciones multi-turno con memoria extensa, desplegado en hardware de consumo como RTX 3090 o Strix Halo con 8 a 24 carriles concurrentes.
+- Servicio de inferencia de bajo coste: al caber en una GPU de 24 GB y soportar lotes de hasta 16 peticiones concurrentes en Strix Halo (191 tok/s agregados), es viable para equipos pequeños o entornos de desarrollo.
+- Evaluación e investigación de MoE cuantizados: útil para estudiar el impacto de la cuantización IQ2_S/IQ3_S y del relleno de ancho de experto en calidad y rendimiento, con perplejidad documentada.
+- Generación de código en pipelines de CI/CD: integrado vía API compatible con endpoints (el repositorio está marcado como endpoints_compatible) para revisión automática de cambios o generación de pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento publicado es la perplejidad:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de calidad son de perplejidad:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Perplejidad en texto general (ventanas de 2048 tokens, 69 fragmentos) | 6,128 ± 0,057 |
-| Perplejidad de los mismos pesos antes de cuantizar | 5,959 |
-| Incremento de perplejidad por cuantización | +2,8% |
+| Perplejidad en texto general (2048 tokens, 69 fragmentos) | 6,128 ± 0,057 |
+| Perplejidad antes de cuantizar | 5,959 |
+| Incremento por cuantización | +2,8 % |
 
-Rendimiento medido en una NVIDIA RTX 3090 (24 GB):
+Rendimiento medido con Annul (SoloSpec sin borrador, KV TQ4, contexto 1M):
 
-| Escenario | Valor |
-|---|---|
-| Generación, un usuario | ~71 tokens/s |
-| Generación, tres usuarios concurrentes | ~40 tokens/s cada uno |
-| Prefill en prompt de 32k tokens | ~471 tokens/s |
+| Hardware | Configuracion | Resultado |
+|---|---|---|
+| RTX 3090 (24 GB, sm_86, 8 carriles) | C=1 greedy thinking | 80,08 tok/s (B=6/N=5); 76,14 tok/s (B=8/N=6) |
+| RTX 3090 | C=1 directo greedy / muestreo (t=0,7) | 68,38 / 67,73 tok/s |
+| RTX 3090 | Prefill 2.716 tokens | 2.392,4 tok/s (TTFT 1,13 s) |
+| RTX 3090 | C=4 greedy / muestreo | 125,80 / 112,83 tok/s agregados |
+| RTX 3090 | C=8 greedy / muestreo | 249,34 / 243,56 tok/s agregados (+21,2 % sobre borrador separado) |
+| AMD Ryzen AI Max+ 395 (128 GB, gfx1151, 24 carriles) | C=1 greedy thinking | 38,68 tok/s |
+| AMD Ryzen AI Max+ 395 | Prefill 2.716 tokens | 1.547,4 tok/s (TTFT 1,75 s) |
+| AMD Ryzen AI Max+ 395 | C=4 greedy / muestreo | 79,55 / 70,48 tok/s agregados |
+| AMD Ryzen AI Max+ 395 | C=8 greedy / muestreo | 130,25 / 133,31 tok/s agregados (+32,7 % sobre borrador separado) |
+| AMD Ryzen AI Max+ 395 | C=16 greedy / muestreo | 191,89 / 191,42 tok/s agregados (12,0 tok/s por carril) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo ocupa 10.748.822.880 bytes (~10,75 GB) en disco; con caché KV en q8_0 y tres carriles de 131.072 tokens cabe en una GPU de 24 GB.
-- GPU recomendadas: NVIDIA RTX 3090 (24 GB) es la tarjeta de referencia medida; se espera funcionamiento en tarjetas de 24 GB o más (RTX 4090, A100, H100), aunque no se han publicado medidas en estas.
-- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB según las mediciones del autor; no se confirma para tarjetas de 16 GB o menos.
-- Opciones de despliegue: llama.cpp con el parche `patches/inkling2-expert-pad-b12800.patch` aplicado sobre la etiqueta de release b12800; el binario `llama-server` con `-ngl 999 -fa on -np 3 -c 393216 --no-kv-unified -ctk q8_0 -ctv q8_0 -ub 128 --jinja`. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: ~71 tokens/s con un usuario, ~40 tokens/s con tres usuarios concurrentes y ~471 tokens/s de prefill en un prompt de 32k tokens, medidos en RTX 3090.
+- VRAM estimada: aproximadamente 10,7 GB de pesos (3,30 bits por peso), más caché KV; con cuantización TQ4 de KV cabe holgadamente en 24 GB para contexto de 1M.
+- GPU recomendadas: NVIDIA RTX 3090 (24 GB, sm_86), AMD Ryzen AI Max+ 395 / Strix Halo (128 GB de memoria unificada, gfx1151) y Apple Silicon (arm64, Catalyst-Metal).
+- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB; no se documentan pruebas en GPUs de menos memoria.
+- Opciones de despliegue: servidor Annul (Apache 2.0, decodificación especulativa SoloSpec sin borrador, compresión KV TQ4) y llama.cpp con el parche `patches/inkling2-expert-pad-b12800.patch` sobre la etiqueta b12800 (tres cambios: cuantizador, cargador `inkling2` y grafo MoE).
+- Latencia y throughput: ver tabla de benchmarks (TTFT de 1,13 s en RTX 3090 y 1,75 s en Strix Halo para prefill de 2.716 tokens; hasta 249 tok/s agregados en RTX 3090 con C=8).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El único punto de referencia es el modelo base del que deriva:
+No se dispone de datos de modelos comparables en la información proporcionada. Como referencia estructural, el propio modelo base thinkingmachines/Inkling-2-Mini comparte arquitectura y parámetros (26.976.354.816) pero no está cuantizado, incluye torre de visión y no tiene el ajuste fino LoRA; su perplejidad antes de cuantizar es 5,959 frente a 6,128 de esta versión.
 
-| Modelo | Relación | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| thinkingmachines/Inkling-2-Mini | Modelo base | 1M tokens | Apache-2.0 | no disponible | Incluye torre de visión; sin cuantizar |
-| nbKPS/Inkling-2-Mini-Lean-GGUF | Derivado cuantizado | 1M tokens (entrenado) | Apache-2.0 | GGUF | Solo texto; ~3,3 bits por peso; +2,8% de perplejidad |
-
-No se dispone de datos para comparar con alternativas de la misma categoría (otros MoE cuantizados o modelos de código de tamaño similar).
+| Inkling-2-Mini-Lean-GGUF | 26.976.354.816 (MoE) | 1M | No | Apache 2.0 | GGUF (3,30 bpw) |
+| thinkingmachines/Inkling-2-Mini | 26.976.354.816 (MoE) | 1M | Si | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo cuantizado, puede fallar donde el original acierta, especialmente en tareas alejadas de código y razonamiento; el autor recomienda verificar los resultados críticos.
-- El ajuste fino se realizó sobre respuestas generadas por el propio modelo, lo que puede introducir sesgos hacia sus propios patrones de respuesta.
-- No incluye la torre de visión del original: no admite entradas de imagen.
-- Los idiomas soportados no están documentados.
-- Requiere un parche específico de llama.cpp (b12800); el código estándar no lee el ancho de experto rellenado, lo que limita el despliegue en herramientas que no admitan el parche.
-- La licencia Apache-2.0 se acompaña de la Model Acceptable Use Policy de Thinking Machines Lab, aplicable a versiones modificadas; debe revisarse antes de uso comercial o despliegue público.
-- Si se despliega a terceros, debe informarse a los usuarios de que interactúan con una IA.
-- No se han publicado benchmarks estándar, por lo que la evaluación de capacidades debe basarse en pruebas propias.
-- El uso de tres carriles concurrentes y ventanas de 131k tokens requiere ajustar `-ub`, `-c` y la caché KV para no exceder la VRAM.
+- Es una derivación independiente de Kith Precision Services, no hecha ni avalada por Thinking Machines Lab.
+- Solo texto: no incluye la torre de visión del modelo original.
+- La cuantización a 3,30 bits por peso degrada la perplejidad un 2,8 % respecto a los pesos sin cuantizar.
+- Los archivos con ancho de experto rellenado no se cargan en llama.cpp estándar: requieren el parche indicado o el servidor Annul.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un ajuste fino sobre respuestas propias del modelo, puede heredar y amplificar sesgos del base.
+- Idiomas soportados no documentados; no hay garantía de cobertura multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado conviene verificar las condiciones del modelo base.
+- El ajuste fino se realizó con solo 73 prompts, por lo que su efecto es limitado y específico de los dominios cubiertos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nbKPS/Inkling-2-Mini-Lean-GGUF
+- Repositorio Hugging Face: https://huggingface.co/nbKPS/Inkling-2-Mini-Lean-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Thinking Machines Lab: https://thinkingmachines.ai
-- Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy
+- Servidor Annul: https://github.com/Kith-Precision-Services/annul
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

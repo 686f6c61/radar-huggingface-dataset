@@ -2,108 +2,105 @@
 
 ## Resumen
 
-Pix2Text MFR 1.5 ONNX Cache es una exportación optimizada del modelo de reconocimiento de fórmulas matemáticas Pix2Text MFR 1.5, desarrollado originalmente por breezedeus y reempaquetado por Strange Lab. El modelo convierte imágenes de fórmulas matemáticas en código LaTeX, resolviendo el problema de digitalizar ecuaciones presentes en documentos escaneados, PDFs académicos o capturas de pantalla. La aportación principal de esta versión es la integración de una caché KV en el decodificador exportado a ONNX, que reutiliza el estado de atención entre tokens generados y reduce el coste computacional de la decodificación autorregresiva.
+Pix2Text MFR 1.5 con caché ONNX es un export del modelo de reconocimiento de fórmulas matemáticas (MFR, *Math Formula Recognition*) de Pix2Text 1.5, publicado por el usuario strangelab a partir del checkpoint original de breezedeus. Su función es convertir imágenes de fórmulas matemáticas en código LaTeX, y su rasgo diferencial es que el decodificador reutiliza el estado de atención (KV cache) entre tokens generados, lo que acelera la inferencia en CPU sin alterar las salidas.
 
-La arquitectura es un transformer vision-encoder-decoder: un codificador visual procesa la imagen de la fórmula y un decodificador autorregresivo genera la secuencia LaTeX correspondiente. Los pesos del codificador y del decodificador se mantienen en FP32 respecto al checkpoint original, y Optimum fusiona las rutas de decodificador inicial y con caché para que compartan pesos. El paquete completo ocupa 119,83 MB, con una variante FP16 de almacenamiento de 76,22 MB que produce resultados idénticos.
+El modelo mantiene la arquitectura vision-encoder-decoder del original y los pesos FP32 del decodificador; Optimum fusiona las rutas de decodificador inicial y con caché para compartir pesos. En las mediciones del autor sobre un Apple M4, el tiempo total para 80 recortes de fórmulas baja de 31,43 s a 10,71 s (2,9× más rápido) y la mediana por fórmula en 32 recortes de UniMER-Test pasa de 177 ms a 107 ms, con salidas LaTeX idénticas en los 80 casos.
 
-La relevancia de esta ficha radica en que ofrece una mejora de rendimiento medible y verificable sobre el modelo original en hardware de consumo (Apple M4 CPU), sin alterar las salidas LaTeX. Es una opción práctica para integrar OCR matemático offline en aplicaciones de escritorio, pipelines de digitalización de documentación científica o herramientas de accesibilidad.
+Es relevante porque ofrece OCR matemático offline y ligero (unos 120 MB en FP32, o 76,22 MB en la variante con encoder en FP16) ejecutable con ONNX Runtime en equipos sin GPU, y ya está integrado como lector seleccionable en la aplicación MathClip 0.2.1 para Windows.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-encoder-decoder con caché KV en decodificador, exportado a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (límite de generación observado de 256 tokens en pruebas) |
-| Tipos de cuantizacion | FP32 (este paquete); variante FP16 de almacenamiento disponible en paquete separado |
-| Idiomas soportados | no disponible (la salida es LaTeX, independiente del idioma natural) |
+| Arquitectura | Vision-encoder-decoder (transformer, según la referencia arXiv:1706.03762) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (límite de generación observado de 256 tokens en las pruebas del autor) |
+| Tipos de cuantización | FP32 (paquete principal); FP16 en el encoder para la variante de almacenamiento reducido |
+| Idiomas soportados | no disponible (la tarea es reconocimiento de fórmulas a LaTeX, no generación de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (con tokenizer y encoder/decoder separados) |
+| Formato de pesos | ONNX (exportado con Optimum; librería declarada: transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Pix2Text MFR 1.5 es un transformer de tipo vision-encoder-decoder especializado en reconocimiento de fórmulas matemáticas (MFR, Math Formula Recognition). El codificador visual transforma la imagen de entrada en una representación latente, y el decodificador genera la secuencia LaTeX token a token de forma autorregresiva. Esta exportación mantiene el codificador y los pesos del decodificador en FP32 respecto al checkpoint original de breezedeus, y añade una ruta de decodificación con caché KV que reutiliza el estado de atención de tokens previos, evitando recomputar la atención completa en cada paso.
+El modelo es un export ONNX del checkpoint breezedeus/pix2text-mfr-1.5, que sigue el esquema vision-encoder-decoder: un encoder procesa la imagen de la fórmula y un decoder autorregresivo genera la secuencia LaTeX. El export conserva el encoder original y los pesos FP32 del decodificador, e introduce una ruta de decodificación con caché KV que reutiliza el estado de atención entre tokens; Optimum fusiona ambas rutas (sin caché y con caché) para que compartan pesos, de modo que el cambio no duplica el tamaño del modelo.
 
-La innovación técnica principal es la fusión de las rutas de decodificador inicial y con caché mediante Optimum, de modo que ambas comparten los mismos pesos y la caché se activa con `use_cache=True`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. Las pruebas de rendimiento se realizaron con ONNX Runtime 1.32.0 sobre CPU Apple M4, con cuatro hilos y preprocesamiento por defecto.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO en el modelo base. La innovación técnica destacable de este export es exclusivamente de inferencia: la caché KV en el decodificador, que según las mediciones del autor reduce la latencia en CPU entre un 40 % y un 65 % según el escenario, manteniendo salidas idénticas al decodificador original.
 
 ## Capacidades
 
-- Reconocimiento de fórmulas matemáticas en imágenes y conversión a código LaTeX.
-- Procesamiento de fórmulas manuscritas, impresas simples y impresas complejas (evaluado sobre UniMER-Test).
-- Decodificación con caché KV activable mediante `use_cache=True`, que acelera la generación sin alterar la salida.
-- Integración con la librería Pix2Text 1.1.7 y con la aplicación MathClip 0.2.1 para Windows.
-- Ejecución offline mediante ONNX Runtime, sin dependencia de servicios en la nube.
-- Procesamiento por lotes de recortes de fórmulas (evaluado con 80 recortes) y de páginas completas con múltiples ecuaciones.
-- No soporta tool calling, function calling ni razonamiento multi-paso; es un modelo especializado de image-to-text.
+- Reconocimiento de fórmulas matemáticas en imágenes y conversión a LaTeX.
+- Procesamiento de recortes individuales de fórmulas y de páginas completas de PDF con alta densidad de ecuaciones.
+- Ejecución offline en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Decodificación con caché KV activable mediante `use_cache=True` en Pix2Text 1.1.7.
+- Integración directa como motor de OCR en MathClip 0.2.1 (Windows) con el selector "Pix2Text MFR 1.5 (Cached)".
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni multimodalidad más allá de imagen a texto.
 
 ## Casos de uso
 
-- Digitalización de artículos científicos: el modelo convierte las ecuaciones de PDFs académicos en LaTeX editable, procesando páginas con múltiples fórmulas en una mediana de 11,77 s por página en CPU Apple M4, lo que permite reconstruir documentos completos de forma automatizada.
-- Herramientas de escritorio para investigadores: integrado en MathClip 0.2.1, permite capturar una ecuación de la pantalla y obtener su LaTeX con una mediana de 77 ms por fórmula en modo caché, adecuado para flujos de trabajo interactivos.
-- Generación de material docente: conversión de exámenes y apuntes escaneados a LaTeX para su inclusión en repositorios o plataformas de e-learning, aprovechando la licencia MIT para uso comercial.
-- Accesibilidad: transcripción de fórmulas presentes en imágenes a texto LaTeX que pueda ser leído por lectores de pantalla o procesado por herramientas de síntesis.
-- Pipelines de publicación técnica: integración en procesos de conversión de documentación heredada (manuales, tesis) a formatos estructurados, con la ventaja de ejecutarse offline y sin coste por llamada.
-- Procesamiento por lotes en servidores sin GPU: al ejecutarse sobre ONNX Runtime en CPU, puede desplegarse en entornos con recursos limitados; los 80 recortes se procesaron en 10,71 s con cuatro hilos.
-- Preprocesamiento de datasets matemáticos: extracción masiva de pares imagen-LaTeX para construir corpus de entrenamiento o evaluación de otros modelos.
+- Digitalización de artículos científicos: convertir recortes de ecuaciones de PDFs de arXiv o revistas a LaTeX para reutilizarlas en manuscritos, con una mediana de 107 ms por fórmula en CPU.
+- Procesamiento por lotes de páginas con ecuaciones: el modelo procesa páginas completas de PDF con una mediana de 11,77 s por página en Apple M4, adecuado para pipelines de conversión masiva de documentación técnica.
+- OCR offline en escritorio: MathClip 0.2.1 integra este lector para convertir capturas de pantalla de ecuaciones a LaTeX sin conexión ni descarga adicional de modelos.
+- Extracción de fórmulas para bases de conocimiento: alimentar índices de búsqueda o sistemas de gestión de documentación científica con el LaTeX extraído de figuras y ecuaciones.
+- Accesibilidad de material matemático: generar transcripciones LaTeX de libros y apuntes escaneados para lectores de pantalla o para su renderizado posterior.
+- Edición y corrección de apuntes: convertir fotos de pizarras o cuadernos con fórmulas a LaTeX editable, verificando la salida antes de usarla debido a los fallos en fórmulas complejas.
+- Integración en pipelines CI de documentación: regenerar y validar el LaTeX de figuras matemáticas en repositorios de documentación técnica ejecutándose en runners sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre CPU Apple M4:
+Resultados declarados por el autor (no verificados) en Apple M4 CPU:
 
-| Metrica | Stock | Cached |
+| Prueba | Original | Con caché |
 |---|---:|---:|
 | 80 recortes de fórmulas, tiempo total (4 hilos) | 31,43 s | 10,71 s |
-| 32 recortes UniMER-Test, mediana por fórmula (2 hilos) | 177 ms | 107 ms |
-| 4 páginas PDF con muchas ecuaciones, mediana por página | 15,10 s | 11,77 s |
-| Salidas LaTeX idénticas al stock (de 80 recortes) | — | 80/80 |
-| Tamaño de archivos del modelo | 119,65 MB (referencia) | 119,83 MB |
+| 32 recortes de UniMER-Test, mediana por fórmula (2 hilos) | 177 ms | 107 ms |
+| 4 páginas de PDF con muchas ecuaciones, mediana por página | 15,10 s | 11,77 s |
+| Coincidencia LaTeX con el original (80 recortes) | — | 80/80 |
 
-Pruebas comparativas en MathClip 0.2.1 (144 fórmulas UniMER-Test, CPU Apple M4, tiempos excluyen fallos):
+Comparativa MathClip 0.2.1 en CPU (144 fórmulas de UniMER):
 
-| Metrica | Default | Cached |
+| Métrica | Lector por defecto | Con caché |
 |---|---:|---:|
-| Fórmulas devueltas (de 144) | 123 | 123 |
-| Mediana por fórmula completada | 142 ms | 77 ms |
-| Coincidencias con referencia ignorando espacios | 60 | 60 |
-| Fallos por límite de longitud (256 tokens) | 21 | 21 |
+| Fórmulas devueltas | 123/144 | 123/144 |
+| Mediana por fórmula devuelta | 142 ms | 77 ms |
+| Coincidencias con referencia (ignorando espacios) | 60 | 60 |
+| Límite de 256 tokens alcanzado | 21 | 21 |
+
+Fórmulas complejas impresas de UniMER (48 casos, sin reintento, salida ausente puntúa cero): 27 salidas LaTeX devueltas, 27 compiladas por pdfLaTeX y 20 coincidencias CDM completas. Tamaño de descarga: 119,83 MB (FP32) frente a 119,65 MB del modelo de referencia; la variante FP16 del encoder ocupa 76,22 MB.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para ejecución en CPU; el paquete ONNX ocupa 119,83 MB en disco (variante FP16: 76,22 MB).
-- GPU recomendadas: no se han publicado pruebas en GPU; el modelo está optimizado y evaluado para CPU (Apple M4). Puede ejecutarse en GPU mediante ONNX Runtime con el provider CUDA, pero no hay datos de rendimiento disponibles.
-- Cabe en cualquier GPU de consumo y en CPU de gama baja; el factor limitante es la memoria RAM (inferior a 1 GB para los pesos).
-- Opciones de despliegue: ONNX Runtime (versión probada 1.32.0), librería Pix2Text 1.1.7, aplicación MathClip 0.2.1 para Windows.
-- Latencia estimada: 107 ms por fórmula (mediana, 2 hilos, caché) y 11,77 s por página con múltiples ecuaciones en CPU Apple M4; en MathClip, 77 ms por fórmula en modo caché.
-- Throughput: 80 recortes en 10,71 s con cuatro hilos (aproximadamente 7,5 fórmulas por segundo).
+- VRAM: no requiere GPU; el modelo está pensado para inferencia en CPU con ONNX Runtime. El paquete ocupa 119,83 MB en disco (FP32) o 76,22 MB (FP16 en el encoder).
+- GPU recomendadas: no disponibles; el export está orientado a CPU y las mediciones publicadas son en Apple M4.
+- Cabe en cualquier equipo consumer: las pruebas se realizaron en un Apple M4 con 2 y 4 hilos de CPU.
+- Opciones de despliegue: ONNX Runtime, Pix2Text 1.1.7 con `use_cache=True`, y la aplicación MathClip 0.2.1 para Windows.
+- Latencia y throughput estimados: mediana de 107 ms por fórmula (2 hilos, UniMER-Test) y 77 ms en MathClip; 11,77 s por página con ecuaciones; 10,71 s para 80 recortes con 4 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pix2text-mfr-1.5-onnx-cache (este) | no disponible | no disponible | 107 ms/fórmula (M4, caché) | MIT | Hugging Face, ONNX |
-| breezedeus/pix2text-mfr-1.5 (stock) | no disponible | no disponible | 177 ms/fórmula (M4) | MIT | Hugging Face, PyTorch |
-| Variante FP16 de almacenamiento (strangelab) | no disponible | no disponible | Idéntico en 32 imágenes UniMER-Test | MIT | Hugging Face, ONNX |
-
-No se dispone de datos de benchmarks de otros modelos de OCR matemático (como LaTeX-OCR o Nougat) en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa con ellos.
+| pix2text-mfr-1.5-onnx-cache (este) | no disponible | no disponible | 107 ms/fórmula (M4, 2 hilos); 80/80 salidas idénticas al original | MIT | Hugging Face, ONNX |
+| breezedeus/pix2text-mfr-1.5 (original) | no disponible | no disponible | 177 ms/fórmula (mismas condiciones) | MIT | Hugging Face |
+| pix2text-mfr-1.5-onnx-cache-fp16-storage | no disponible | no disponible | Idéntico en 32 muestras de UniMER-Test; 76,22 MB | MIT | Hugging Face |
+| MathClip lector por defecto | no disponible | no disponible | 142 ms/fórmula; 60 coincidencias con referencia | no disponible | MathClip 0.2.1 |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser un modelo especializado en LaTeX, el riesgo de sesgo social es bajo, pero puede fallar en notaciones matemáticas poco comunes o en alfabetos no latinos.
-- Riesgo de alucinación: en 21 de 144 fórmulas complejas ambos lectores alcanzaron el límite de 256 tokens, generando salidas potencialmente incompletas o incorrectas; se recomienda revisar la salida antes de usarla.
-- Limitaciones de contexto: el límite de generación observado es de 256 tokens, insuficiente para fórmulas muy largas o anidadas.
-- Limitaciones de idioma: no se especifican idiomas soportados; la salida es LaTeX, pero el reconocimiento puede degradarse con caligrafía o símbolos no presentes en el dataset de entrenamiento.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación con atribución; sin embargo, el modelo base también es MIT, por lo que no hay restricciones adicionales conocidas.
-- Caveat para producción: los benchmarks son mediciones del autor no verificadas y realizadas únicamente en CPU Apple M4; el rendimiento en Windows u otras arquitecturas puede diferir. Las salidas LaTeX equivalentes pueden diferir en su escritura (espacios, comandos alternativos), lo que afecta a comparaciones automáticas.
-- El modelo no soporta tool calling ni razonamiento multi-paso; su uso está acotado a la transcripción de imágenes a LaTeX.
+- En fórmulas complejas el modelo falla: en 48 fórmulas complejas de UniMER solo devolvió 27 salidas y 20 coincidencias CDM completas; conviene revisar la salida antes de usarla.
+- Alcanza el límite de 256 tokens en fórmulas largas (21 de 144 casos en las pruebas de MathClip), lo que provoca salidas ausentes.
+- Equivalencias LaTeX: dos salidas equivalentes pueden diferir en su escritura, por lo que la comparación textual con referencias no refleja siempre la corrección matemática.
+- Los benchmarks son mediciones del autor no verificadas (`verified: false`) y en un único hardware (Apple M4); no hay datos en GPU ni en otros procesadores.
+- No hay información sobre sesgos, idiomas ni comportamiento fuera del dominio de fórmulas matemáticas.
+- Licencia MIT: permite uso comercial, pero el modelo base y el export no incluyen garantías; las limitaciones de reconocimiento deben tenerse en cuenta en producción.
+- El contexto y el tamaño en parámetros no están disponibles, lo que dificulta estimar requisitos fuera de las condiciones medidas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache
+- Modelo en Hugging Face: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache
 - Modelo base: https://huggingface.co/breezedeus/pix2text-mfr-1.5/tree/1cef9f0bdcd6a4c63df7de1311fb0894593340cc
-- Variante FP16 de almacenamiento: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache-fp16-storage
-- Informe de usuario (issue): https://github.com/breezedeus/Pix2Text/issues/202
-- MathClip 0.2.1: https://github.com/KnightChaser/MathClip/releases/tag/v0.2.1
-- Código de motores MathClip: https://github.com/KnightChaser/MathClip/tree/c475718d9a4536e822f666570a0342253f055e6a/mathclip/ocr
-- Dataset UniMER: https://huggingface.co/datasets/wanderkid/UniMER_Dataset/tree/2343ddd963290469da36ca83e3a56c66e068add9
-- Revisión de archivos probada: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache/tree/e5ab741795ec843da9e8e9996125f2a715e655d8
+- Variante FP16: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache-fp16-storage
+- Issue de Pix2Text con el informe de usuario: https://github.com/breezedeus/Pix2Text/issues/202
+- MathClip 0.2.1 (Windows): https://github.com/KnightChaser/MathClip/releases/tag/v0.2.1
+- Motores OCR de MathClip: https://github.com/KnightChaser/MathClip/tree/c475718d9a4536e822f666570a0342253f055e6a/mathclip/ocr
+- Paper de referencia de la arquitectura: https://arxiv.org/abs/1706.03762

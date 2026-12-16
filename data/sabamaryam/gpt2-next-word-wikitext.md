@@ -2,93 +2,101 @@
 
 ## Resumen
 
-GPT-2 fine-tuned on WikiText-103 es un ajuste fino del modelo GPT-2 de OpenAI sobre el conjunto de datos WikiText-103 de Salesforce. Lo publica el usuario sabamaryam en Hugging Face y su proposito declarado es la prediccion de la siguiente palabra o de texto continuado. Se trata de un modelo de 124,4 millones de parametros, la variante pequena original de GPT-2, con licencia MIT.
+`gpt2-next-word-wikitext` es un ajuste fino (fine-tuning) del modelo GPT-2 de 124 millones de parametros de OpenAI, publicado por el usuario sabamaryam en Hugging Face. El modelo parte de `openai-community/gpt2` y se ha entrenado sobre el corpus WikiText-103 (configuracion `wikitext-103-raw-v1` de Salesforce) con el objetivo declarado de mejorar la prediccion de la siguiente palabra y la generacion de texto enciclopedico en ingles.
 
-El modelo parte de los pesos de openai-community/gpt2 y se ha reentrenado sobre textos de Wikipedia en ingles, lo que desplaza su distribucion hacia un registro enciclopedico. La model card reporta una perdida de validacion de 3,6062, equivalente a una perplejidad de 36,83, que es el unico dato de rendimiento disponible.
+Se trata de un modelo causal de lenguaje de proposito general y tamano pequeno, pensado para tareas de autocompletado, demostraciones educativas y experimentos de modelado del lenguaje. Su relevancia es limitada: no compite con modelos frontera, pero sirve como ejemplo reproducible de un pipeline completo de fine-tuning (limpieza, tokenizacion, bloques de 128 tokens, entrenamiento en una unica GPU T4 de Google Colab durante 2000 pasos) con licencia MIT y pesos en safetensors y ONNX.
 
-Su relevancia es limitada y de caracter educativo o experimental: no es un modelo instructivo, no soporta tool calling ni razonamiento multi-paso, y su ventana de contexto hereda los 1024 tokens de GPT-2. Resulta util como referencia para tareas de modelado de lenguaje en ingles y como ejemplo de ajuste fino de un transformer decoder pequeno.
+El modelo declara una perplejidad de validacion de 36,83 sobre WikiText-103, y su autora advierte explicitamente de que se trata de un predictor estadistico de palabras, no de una base de conocimiento, por lo que no es adecuado para responder preguntas factuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2) |
-| Parametros totales | 124.439.808 |
+| Arquitectura | Transformer causal decoder-only (GPT-2) |
+| Parametros totales | 124.439.808 (~124M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (heredada de GPT-2) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de GPT-2, aunque no se documenta) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento uso bloques de 128 tokens) |
+| Tipos de cuantizacion | no disponible (el repo incluye pesos en safetensors y ONNX; la model card no detalla cuantizaciones) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de GPT-2 en su variante de 124 millones de parametros: un transformer decoder-only con atencion causal, 12 capas, 12 cabezas de atencion y una dimension de embedding de 768. El modelo se ha ajustado fino a partir de los pesos preentrenados de openai-community/gpt2, por lo que conserva el tokenizador BPE original y la ventana de contexto de 1024 tokens.
+El modelo es un GPT-2 estandar de 124M de parametros: transformer causal decoder-only con atencion multi-cabeza y embeddings posicionales aprendidos. No incorpora innovaciones arquitectonicas propias; hereda la arquitectura de `openai-community/gpt2`.
 
-El conjunto de datos de ajuste es Salesforce/wikitext, en concreto WikiText-103, compuesto por articulos de Wikipedia en ingles verificados. La model card no detalla el numero de tokens de entrenamiento, la configuracion de hiperparametros, el numero de epocas ni si se aplicaron tecnicas de alineacion como RLHF o DPO; no hay informacion disponible sobre estos extremos. El unico dato reportado es la perdida de validacion de 3,6062 (perplejidad 36,83). No se documentan innovaciones tecnicas adicionales.
+El ajuste fino se realizo sobre WikiText-103 (`Salesforce/wikitext`, configuracion `wikitext-103-raw-v1`). Los datos de entrenamiento consistieron en 100.000 parrafos convertidos en 77.280 bloques de 128 tokens, con 1.894 bloques de validacion. El preprocesado elimino parrafos vacios y anadio un token EOS tras cada parrafo. Se entreno durante 2.000 pasos con optimizador AdamW (weight decay 0,01), tasa de aprendizaje 1e-5 con decaimiento lineal y 100 pasos de warmup, batch size de 2, en una unica GPU NVIDIA T4 de Google Colab, guardando el checkpoint con mejor perdida de validacion. No se menciona uso de RLHF, DPO ni tecnicas de alineacion.
 
 ## Capacidades
 
-- Generacion de texto en ingles: continuacion de texto y prediccion de la siguiente palabra, que es el objetivo declarado del ajuste.
-- Modelado de lenguaje: calculo de probabilidades y perplejidad sobre texto en ingles.
-- Relleno y continuacion de fragmentos con estilo enciclopedico, dado el dominio de entrenamiento (Wikipedia).
-- No dispone de modo instructivo ni de plantilla de chat documentada.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- Sin capacidades de vision, audio ni thinking mode.
-- Multilingue: no disponible; solo se declara ingles.
+- Generacion de texto en ingles con estilo formal y enciclopedico (Wikipedia).
+- Prediccion de la siguiente palabra y autocompletado de frases cortas.
+- Generacion autoregresiva con decodificacion por muestreo (top-k, top-p) o greedy.
+- Capacidad multilingue limitada al ingles; el autor advierte de resultados debiles en otros idiomas.
+- No dispone de soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo de razonamiento (thinking), vision, audio ni capacidades multimodales.
+- No dispone de ventana de contexto extendida declarada; el entrenamiento se realizo con bloques de 128 tokens.
 
 ## Casos de uso
 
-- Prediccion de siguiente palabra en prototipos: el modelo puede integrarse en una interfaz de escritura asistida en ingles para sugerir la continuacion inmediata de una frase, que es exactamente la tarea para la que se ajusto.
-- Evaluacion de tecnicas de ajuste fino: sirve como caso de referencia para comparar curvas de perdida y perplejidad al reentrenar GPT-2 sobre un corpus distinto, gracias a que la model card publica la perdida de validacion.
-- Generacion de texto de relleno con registro enciclopedico: util para poblar entornos de prueba o demostraciones que necesiten parrafos en ingles con estilo de Wikipedia sin depender de APIs externas.
-- Docencia y experimentacion: su tamano de 124 millones de parametros permite ejecutarlo y modificarlo en hardware modesto, lo que lo hace adecuado para practicas sobre transformers decoder-only.
-- Calculo de perplejidad sobre corpus en ingles: puede emplearse como modelo de referencia para medir la calidad o la deriva de un conjunto de datos textual en ingles.
-- Baseline en pipelines de NLP: como punto de partida para tareas de clasificacion o generacion mediante ajuste posterior, dado su bajo coste computacional y su licencia permisiva.
+- Autocompletado de texto en editores y formularios: el modelo puede sugerir continuaciones cortas de frases en ingles formal, aprovechando su ajuste sobre texto enciclopedico para mantener un tono informativo.
+- Demostraciones educativas de modelado del lenguaje: sirve para ilustrar conceptos de perplejidad, decodificacion y fine-tuning en cursos de NLP, dado su tamano reducido y su entrenamiento reproducible en una sola GPU.
+- Generacion de parrafos breves de estilo enciclopedico: util para prototipos que necesiten texto descriptivo en ingles con formato similar a Wikipedia, siempre con revision humana.
+- Prototipado rapido de pipelines de transformers: el modelo se carga con `pipeline("text-generation", ...)` o `AutoModelForCausalLM`, lo que facilita pruebas de integracion en entornos de desarrollo.
+- Experimentos de investigacion sobre perplexity y tokenizacion: su perplejidad declarada de 36,83 sobre WikiText-103 permite usarlo como linea base en comparaciones academicas.
+- Pruebas de despliegue en entornos ligeros: al tener 124M de parametros y pesos en safetensors y ONNX, puede integrarse en servicios de inferencia modestos para validar flujos de despliegue.
+- Generacion de texto sintetico de relleno en ingles: para datos de prueba en aplicaciones que requieran texto formal sin valor factual.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Perdida de validacion | 3,6062 |
-| Perplejidad | 36,83 |
+Datos declarados por el autor en el model-index de la model card (no verificados):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Metrica | Dataset | Valor |
+|---|---|---|
+| Perplexity | WikiText-103 (wikitext-103-raw-v1, validation) | 36,83 |
+| Validation loss | WikiText-103 (validation) | 3,6062 |
+
+Evolucion de la perplejidad durante el entrenamiento (declarada por el autor):
+
+| Paso | 250 | 500 | 750 | 1000 | 1250 | 1500 | 1750 | 2000 |
+|---|---|---|---|---|---|---|---|---|
+| Perplexity | 42,64 | 39,56 | 38,43 | 37,85 | 37,33 | 37,12 | 36,91 | 36,83 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,5 GB de pesos, mas memoria para activaciones y cache KV, en torno a 1-2 GB en total.
-- En FP16/BF16: unos 0,25 GB de pesos; en cuantizacion de 8 bits, alrededor de 0,13 GB.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU.
-- Despliegue posible con transformers, llama.cpp (tras conversion a GGUF), Ollama o Text Generation Inference; no se documenta soporte especifico de vLLM para esta variante, aunque GPT-2 es compatible con motores de inferencia estandar.
-- Latencia y throughput: no disponibles; por el tamano del modelo se espera una latencia muy baja en GPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 (124M de parametros), y menos de 0,3 GB en cuantizaciones de 8 o 4 bits.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; el modelo cabe en RTX 3060, RTX 4090, T4, A100 o H100 sin problemas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna, e incluso en CPU para inferencia de baja latencia.
+- Opciones de despliegue: transformers (pipeline y AutoModelForCausalLM), text-generation-inference (el repo esta marcado como `endpoints_compatible`), ONNX Runtime (hay pesos ONNX en el repo), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no se documenta en la model card.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El entrenamiento se realizo en una T4, lo que sugiere que la inferencia en GPU consumer sera muy rapida para secuencias cortas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| sabamaryam/gpt2-next-word-wikitext | 124,4 M | 1024 | MIT | Ajuste fino de GPT-2 sobre WikiText-103; perplejidad 36,83 |
-| openai-community/gpt2 | 124 M | 1024 | MIT | Modelo base original, preentrenado en WebText; sin ajuste a Wikipedia |
-| openai-community/gpt2-medium | 355 M | 1024 | MIT | Variante mayor de la misma familia, mayor capacidad y coste |
-| distilgpt2 | 82 M | 1024 | Apache 2.0 | Version destilada de GPT-2, mas ligera y rapida |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-103 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gpt2-next-word-wikitext | 124M | no disponible (entrenado con 128 tokens) | 36,83 (declarada) | MIT | Hugging Face |
+| openai-community/gpt2 | 124M | 1024 tokens | no disponible en la informacion | MIT | Hugging Face |
+| gpt2-medium | 355M | 1024 tokens | no disponible en la informacion | MIT | Hugging Face |
+| gpt2-large | 774M | 1024 tokens | no disponible en la informacion | MIT | Hugging Face |
 
-No hay datos de benchmarks comparativos publicados para el modelo ajustado, por lo que la comparacion se limita a parametros, contexto y licencia.
+La comparativa se limita a la familia GPT-2 porque el modelo es un ajuste fino de `openai-community/gpt2`. No se dispone de datos de perplejidad de los modelos base en la informacion proporcionada para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al derivar de GPT-2 y entrenarse sobre Wikipedia en ingles, hereda los sesgos del corpus original y la sobrerrepresentacion de perspectivas anglosajonas y enciclopedicas.
-- Riesgo de alucinacion: alto en generacion libre; el modelo no verifica hechos y puede producir afirmaciones plausibles pero falsas.
-- Limitacion de idioma: solo se declara ingles; su rendimiento en castellano no esta documentado y previsiblemente sera deficiente.
-- Limitacion de contexto: ventana de 1024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Sin alineacion: no hay evidencia de RLHF, DPO ni filtros de seguridad, por lo que puede generar contenido inapropiado.
-- Uso comercial: la licencia MIT lo permite, pero el autor no ofrece garantias ni soporte; conviene verificar las condiciones del modelo base y del dataset WikiText-103.
-- Madurez: el repositorio no tiene descargas ni likes y la model card es minima, por lo que no hay validacion externa de su calidad en produccion.
+- Entrenamiento corto (2.000 pasos) sobre un subconjunto de WikiText-103, por lo que la calidad de generacion es limitada.
+- Funciona mejor con ingles formal de estilo Wikipedia; el lenguaje coloquial, la jerga y otros idiomas pueden dar resultados debiles.
+- La salida imita el formato de WikiText (por ejemplo, `word , word .`), ya que los datos estaban pre-tokenizados de esa forma; se recomienda un postprocesado para limpiar espacios.
+- Puede producir texto inexacto, repetitivo o sesgado; el propio autor cita el ejemplo de que el prompt "The capital of France is" genero "the city of Marseille".
+- No es adecuado para responder preguntas factuales ni como base de conocimiento.
+- Licencia MIT: permite uso comercial con atribucion, pero el modelo hereda los sesgos de WikiText-103 y de GPT-2.
+- El contexto de entrenamiento fue de 128 tokens; no hay evidencia de buen rendimiento en secuencias mas largas.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sabamaryam/gpt2-next-word-wikitext
+- Hugging Face: https://huggingface.co/sabamaryam/gpt2-next-word-wikitext
 - Modelo base: https://huggingface.co/openai-community/gpt2
-- Dataset WikiText-103: https://huggingface.co/datasets/Salesforce/wikitext
-- Paper de GPT-2 (Language Models are Unsupervised Multitask Learners): https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
-- Paper de WikiText (Pointer Sentinel Mixture Models): https://arxiv.org/abs/1609.07843
+- Dataset: https://huggingface.co/datasets/Salesforce/wikitext
+- Perfil del autor: https://huggingface.co/sabamaryam

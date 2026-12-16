@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "toandev/SalBot-4B-Instruct-GGUF",
+  "slug": "toandev-salbot-4b-instruct-gguf",
+  "author": "toandev",
+  "url": "https://huggingface.co/toandev/SalBot-4B-Instruct-GGUF",
+  "created_at": "2026-12-16T16:11:16.000Z",
+  "updated_at": "2026-12-16T16:13:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "text-generation",
+    "vi",
+    "en",
+    "base_model:toandev/SalBot-4B-Instruct",
+    "base_model:quantized:toandev/SalBot-4B-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 9667216448,
+  "storage_human": "9.7 GB",
+  "context_length": 262144,
+  "base_model": "toandev/SalBot-4B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

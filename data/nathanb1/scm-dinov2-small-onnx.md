@@ -2,89 +2,86 @@
 
 ## Resumen
 
-`nathanb1/scm-dinov2-small-onnx` es una exportación a formato ONNX del modelo de visión `facebook/dinov2-small` de Meta AI, publicada por el usuario nathanb1. No se trata de un modelo de lenguaje ni de un modelo entrenado desde cero, sino de una conversión de pesos destinada a su uso dentro del ecosistema SCM (concretamente mediante el comando `scm encoders pull`). Su valor, por tanto, reside en la portabilidad y en la reproducibilidad del grafo exportado, no en capacidades nuevas.
+`nathanb1/scm-dinov2-small-onnx` es una exportación a formato ONNX del modelo de visión `facebook/dinov2-small` de Meta AI, publicada por el usuario nathanb1 dentro del ecosistema de herramientas SCM (`scm encoders pull`). No es un modelo nuevo: se trata de una conversión de pesos y grafo de cómputo para su uso con ONNX Runtime, con el objetivo de simplificar el despliegue en entornos de inferencia sin PyTorch.
 
-DINOv2 es un modelo de codificador visual (vision transformer) entrenado con aprendizaje autosupervisado, diseñado para producir representaciones de imagen robustas y transferibles sin necesidad de etiquetas. La variante `small` emplea parches de 14×14 sobre recortes de 224×224, lo que da una secuencia de 257 tokens (1 token CLS más 256 parches) y una dimensión de embedding de 384. La exportación fija el tamaño espacial en 224 y deja el batch dinámico, con opset 17.
+El modelo subyacente, DINOv2-small, es un Vision Transformer (ViT) entrenado de forma auto-supervisada que produce representaciones visuales de propósito general a partir de imágenes de 224×224 píxeles. La exportación mantiene la arquitectura original (384 dimensiones de embedding, 257 tokens de secuencia: 1 token CLS más 256 parches de 14×14) y añade salidas auxiliares como las últimas cuatro capas normalizadas.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto derivado con cero descargas y cero likes en el momento de la consulta, útil para quien necesite ejecutar DINOv2-small en entornos ONNX Runtime en CPU sin depender de PyTorch. La verificación frente a la implementación de referencia en torch reporta una diferencia máxima absoluta de 1,83e-5 y una similitud coseno de 1.0 sobre el embedding agrupado (pooled).
+Su relevancia es práctica: ofrece una alternativa ligera (86,7 MB en disco) y portable para tareas de extracción de características visuales, búsqueda por similitud o clasificación con cabezales ligeros, con licencia Apache-2.0 y verificación numérica frente al modelo original en PyTorch (diferencia máxima absoluta de 1,83e-5 y similitud coseno de 1,0 en el embedding pooled).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision transformer (ViT) DINOv2, parches 14×14, crop 224×224 |
-| Parametros totales | no disponible (no declarado en la model card; el fichero ONNX pesa 86.713.391 bytes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; secuencia visual fija de 257 tokens (1 CLS + 256 parches) |
-| Tipos de cuantizacion | no disponible (exportacion en float32) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Arquitectura | Vision Transformer (ViT) DINOv2-small, exportado a ONNX |
+| Parametros totales | No disponible en la informacion proporcionada (el archivo `model.onnx` ocupa 86.713.391 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada de imagen fija de 224×224, secuencia de 257 tokens (1 CLS + 256 parches de 14×14) |
+| Tipos de cuantizacion | No disponible; los tensores de entrada y salida son float32 |
+| Idiomas soportados | No disponible (modelo de vision, sin componente textual) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx`), opset 17, batch dinamico, tamano espacial fijo 224 |
+| Formato de pesos | ONNX (opset 17, batch dinamico, tamano espacial fijo a 224) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `facebook/dinov2-small` es un vision transformer autosupervisado desarrollado por Meta AI, presentado en el articulo *DINOv2: Learning Robust Visual Features without Supervision* (arXiv:2304.07193, 2023). DINOv2 combina objetivos de destilacion autosupervisada (autodistillation) con tecnicas de aumento de datos y regularizacion para aprender representaciones visuales generales que funcionan como features congelados en tareas downstream (clasificacion, segmentacion, recuperacion, profundidad, etc.). No se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento ni de la composicion del dataset LVD-142M original.
+La arquitectura corresponde a DINOv2-small de Meta AI, un Vision Transformer con embedding de dimensión 384 y 257 tokens de secuencia para entradas de 224×224 (token CLS más 256 parches de 14×14). El grafo ONNX expone tres salidas: `last_hidden_state` con forma `[batch, 257, 384]`, `pooler_output` con forma `[batch, 384]` y `hidden_states_normed_last4` con forma `[batch, 4, 257, 384]`. La entrada es `pixel_values` en float32 con forma `[batch, 3, 224, 224]`.
 
-La exportacion concreta se realizo con `tools/encoders/onnx_export.py` de SCM, convirtiendo de torch a ONNX en CPU con torch 2.15.0+cpu, transformers 4.57.6, onnx 1.23.2 y onnxruntime 1.32.0. El grafo resultante tiene una entrada `pixel_values` de tipo float32 con forma `[batch, 3, 224, 224]` y tres salidas: `last_hidden_state` `[batch, 257, 384]`, `pooler_output` `[batch, 384]` y `hidden_states_normed_last4` `[batch, 4, 257, 384]`. La verificacion frente a torch reporta max-abs 1.83e-5 y coseno 1.0 sobre el pooled embedding, lo que indica una fidelidad numerica alta.
+El entrenamiento original de DINOv2 es auto-supervisado, sin etiquetas, combinando destilación de un modelo profesor con objetivos de auto-destilación; el paper de referencia es arXiv:2304.07193. La exportación se realizó con la herramienta `tools/encoders/onnx_export.py` de SCM (torch → ONNX, CPU), usando torch 2.15.0+cpu, transformers 4.57.6, onnx 1.23.2 y onnxruntime 1.32.0, y se verificó frente a PyTorch con una diferencia máxima absoluta de 1,83e-5 y similitud coseno de 1,0 en el embedding pooled. No se proporcionan datos sobre el número de tokens de entrenamiento ni sobre el dataset de DINOv2 en la información disponible.
 
 ## Capacidades
 
-- Extraccion de features visuales densas a partir de imagenes RGB de 224×224, con salida de 257 tokens de dimension 384.
-- Embedding global de imagen (`pooler_output`, vector de 384 dimensiones) apto para recuperacion, similitud y clasificacion lineal.
-- Representaciones de las cuatro ultimas capas normalizadas (`hidden_states_normed_last4`) para tareas que requieren features multinivel.
-- Soporte de batch dinamico en la dimension de lote.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
-- No dispone de capacidades multilingues, vision-lenguaje, audio ni modo thinking.
-- No incluye cabezas de tarea especificas (clasificacion, deteccion, segmentacion); solo el codificador.
+- Extracción de características visuales de propósito general a partir de imágenes RGB de 224×224.
+- Generación de embeddings de imagen de 384 dimensiones (`pooler_output`) aptos para búsqueda por similitud, clustering y recuperación.
+- Acceso a representaciones por parche (`last_hidden_state`) y a las últimas cuatro capas normalizadas (`hidden_states_normed_last4`), útil para cabezales de segmentación o clasificación densa.
+- Soporte de batch dinámico en la dimensión de lote, lo que permite procesar lotes variables sin reexportar el grafo.
+- Ejecución en CPU mediante ONNX Runtime; no requiere PyTorch en tiempo de inferencia.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multilingües, al ser un modelo puramente visual.
 
 ## Casos de uso
 
-- Recuperacion de imagenes por similitud: usar `pooler_output` como embedding de 384 dimensiones e indexar en un motor vectorial para busqueda visual; la fidelidad numerica verificada frente a torch permite sustituir la inferencia PyTorch por ONNX Runtime sin recalibrar indices.
-- Clasificacion de imagenes con features congelados: extraer embeddings y entrenar una regresion logistica o un MLP ligero encima, aprovechando la calidad de las representaciones autosupervisadas de DINOv2 sin reentrenar el codificador.
-- Deduplicacion y control de calidad de datasets visuales: calcular embeddings por imagen y detectar duplicados o imagenes corruptas mediante distancia coseno, con despliegue en CPU sin GPU.
-- Segmentacion semantica ligera: usar `hidden_states_normed_last4` como entrada a una cabeza de segmentacion o a un decoder tipo linear probe, ya que se exponen features de multiples capas.
-- Preprocesado en pipelines de vision clasicos: servir el codificador como microservicio ONNX en entornos sin PyTorch (por ejemplo, contenedores minimos) gracias a que solo depende de ONNX Runtime.
-- Prototipado de sistemas de recomendacion visual: generar embeddings de catalogo de productos y calcular similitudes para recomendaciones "mas como esto", con latencia baja en CPU y batch dinamico.
-- Integracion en SCM: descargar el encoder con `scm encoders pull` para pipelines internos que ya consumen el manifiesto y el grafo exportado.
+- Búsqueda visual por similitud: usar `pooler_output` como vector de 384 dimensiones para indexar un catálogo de imágenes y recuperar las más parecidas mediante distancia coseno o producto interior.
+- Clasificación de imágenes con cabezales ligeros: congelar el encoder ONNX y entrenar una regresión logística o un MLP sobre los embeddings para tareas de clasificación con pocos datos.
+- Deduplicación y agrupamiento de imágenes: calcular embeddings en lote y aplicar clustering (k-means, HDBSCAN) para detectar duplicados o agrupar contenido visual.
+- Sistemas de recomendación visual: generar embeddings de productos o contenidos y alimentar un motor de recomendación basado en vecinos cercanos.
+- Segmentación o detección con cabezales densos: aprovechar `last_hidden_state` o `hidden_states_normed_last4` para tareas por parche, como segmentación semántica ligera.
+- Despliegue en entornos con restricciones de dependencias: al ser un único `model.onnx` de 86,7 MB ejecutable con ONNX Runtime, encaja en servicios en contenedores, edge o funciones serverless donde no se quiere instalar PyTorch.
+- Verificación de integridad en pipelines: el repositorio incluye hashes SHA-256 de `model.onnx` y `manifest.json`, lo que permite validar la descarga en un pipeline de CI/CD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la verificacion numerica de la exportacion frente a torch: max-abs 1.83e-5 y similitud coseno 1.0 sobre el pooled embedding. No se aportan cifras de throughput ni latencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la verificación numérica de la exportación frente a PyTorch: diferencia máxima absoluta de 1,83e-5 y similitud coseno de 1,0 en el embedding pooled.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero ONNX ocupa aproximadamente 86,7 MB en float32; en GPU el consumo es bajo (por debajo de 1 GB incluyendo activaciones para batch pequeno), aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060 en adelante); para cargas de alto throughput, A100 o H100 si se procesan lotes grandes, aunque el modelo es pequeno y probablemente limitado por CPU en muchos escenarios.
-- Cabe en GPU de consumo: si, con margen amplio, en cualquier GPU moderna con al menos 2 GB de VRAM.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), con soporte de batch dinamico; el tamano espacial esta fijo en 224, por lo que no admite otras resoluciones sin reexportar.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el archivo `model.onnx` ocupa 86,7 MB y los tensores son float32, por lo que el consumo en memoria es reducido y cabe en CPU.
+- GPU recomendadas: no se especifican; al ser un modelo pequeño de visión, cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 4090, A100, H100) puede ejecutarlo, aunque no se aportan cifras de rendimiento.
+- Cabe en GPU de consumo: sí, por tamaño (86,7 MB en disco y arquitectura small de 384 dimensiones), aunque no se proporcionan mediciones.
+- Opciones de despliegue: ONNX Runtime (versión verificada 1.32.0), con soporte de CPU y GPU; también puede consumirse desde el ecosistema SCM mediante `scm encoders pull`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / entrada | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `nathanb1/scm-dinov2-small-onnx` | no disponible | imagen 224×224, secuencia 257 | Apache-2.0 | ONNX | Exportacion derivada de DINOv2-small, verificada frente a torch |
-| `facebook/dinov2-small` | no disponible | imagen 224×224, secuencia 257 | Apache-2.0 | safetensors / PyTorch | Modelo original de Meta AI; requiere PyTorch |
-| `facebook/dinov2-base` | no disponible | imagen 224×224 (parches 14) | Apache-2.0 | safetensors / PyTorch | Variante mayor de la misma familia, mayor coste computacional |
-| `openai/clip-vit-base-patch32` | no disponible | imagen 224×224 + texto | MIT (segun repositorio) | safetensors / PyTorch | Codificador vision-lenguaje, no equivalente puro de vision |
+| `nathanb1/scm-dinov2-small-onnx` | No disponible (archivo ONNX de 86,7 MB) | Imagen 224×224, secuencia de 257 tokens | Apache-2.0 | ONNX (opset 17) | Exportación verificada frente a PyTorch |
+| `facebook/dinov2-small` | No disponible en la informacion proporcionada | Imagen 224×224, secuencia de 257 tokens | Apache-2.0 | PyTorch / safetensors (no confirmado) | Modelo original de Meta AI del que deriva esta exportación |
+| `facebook/dinov2-base` | No disponible en la informacion proporcionada | Imagen 224×224 | Apache-2.0 | PyTorch | Variante mayor de la familia DINOv2; no disponible en la informacion proporcionada |
 
-La comparacion se limita a la familia DINOv2 y a alternativas de codificador visual; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer diferencias de rendimiento entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de vision sin capacidades de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- Entrada restringida: tamano espacial fijo en 224×224; no admite resoluciones distintas sin reexportar el grafo.
-- Sin cabezas de tarea: solo codificador; cualquier tarea downstream requiere anadir una cabeza y entrenarla.
-- Sesgos: al derivar de DINOv2-small, hereda los sesgos del dataset de entrenamiento original (LVD-142M), no documentados en esta ficha.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero los embeddings pueden producir similitudes erroneas en dominios muy alejados de los datos de entrenamiento.
-- Licencia Apache-2.0: permite uso comercial, pero conviene conservar el aviso de licencia y la atribucion a Meta AI y al autor de la exportacion.
-- Artefacto con cero descargas y cero likes: sin validacion comunitaria; la unica garantia es la verificacion numerica declarada por el autor.
-- No hay informacion sobre cuantizaciones disponibles ni sobre soporte de otros formatos de pesos.
-- La fecha de creacion indicada (2026-11-25) es posterior a la de esta ficha; conviene verificar la vigencia del repositorio antes de usarlo en produccion.
+- Es una exportación de un modelo existente, no un modelo nuevo; cualquier limitación de DINOv2-small se hereda.
+- El tamaño espacial de entrada está fijo a 224×224 en el grafo ONNX; no admite resoluciones arbitrarias sin reexportar.
+- Solo se soporta batch dinámico; otras dimensiones no son dinámicas según la model card.
+- Los tensores son float32; no se ofrece una versión cuantizada en el repositorio.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- No se han publicado benchmarks de rendimiento en la información disponible, por lo que no se pueden comparar métricas de calidad frente a otras variantes.
+- La licencia Apache-2.0 permite uso comercial, pero conviene conservar el archivo `LICENSE` incluido en el repositorio y la atribución a Meta AI.
+- El repositorio tiene muy pocas descargas (20) y ningún like, lo que sugiere que no es una exportación ampliamente validada por la comunidad.
+- No se proporciona información sobre sesgos del modelo subyacente en la documentación disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nathanb1/scm-dinov2-small-onnx
+- Repositorio en Hugging Face: https://huggingface.co/nathanb1/scm-dinov2-small-onnx
 - Modelo base: https://huggingface.co/facebook/dinov2-small
 - Paper DINOv2: https://arxiv.org/abs/2304.07193
-- Revision del modelo base citada: `ed25f3a31f01632728cabb09d1542f84ab7b0056`

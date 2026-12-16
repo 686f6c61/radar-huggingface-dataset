@@ -59,6 +59,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Questions on India's new criminal laws",
+      "dataset": "Adaption AutoScientist held-out split of sheru_v5_reason (augmented)",
+      "metric": "Win rate vs base Llama-3.3-70B-Instruct (AI judge, ties count half)",
+      "value": 0.926
+    },
+    {
+      "task": "Questions on India's new criminal laws",
+      "dataset": "Adaption AutoScientist held-out split of sheru_v5_reason (augmented)",
+      "metric": "Domain eval (general legal questions) vs base",
+      "value": 0.894
+    }
+  ],
   "sources": []
 }

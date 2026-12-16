@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Pictor-27B-4bit es una cuantización a 4 bits del modelo Pictor-27B, desarrollado por CodeImageGen (Wang, Liang, Leng y Zheng) y publicado en el artículo arXiv:2612.02434 sobre generación de imágenes basada en código. Pictor-27B no es un modelo de difusión: recibe un prompt de texto y escribe un programa JavaScript que, al renderizarse en un navegador headless (Chrome), produce la imagen. Esta versión cuantizada, publicada por el usuario viswamaicoe, reduce el peso de 50 GiB a 16,7 GiB para que quepa en una sola máquina pequeña (una DGX Spark) y pueda servirse con vLLM usando kernels Marlin.
+Pictor-27B-4bit es una cuantización a 4 bits del modelo Pictor-27B, desarrollado por CodeImageGen y cuantizado por el usuario viswamaicoe. Pictor-27B es un modelo de generación de imágenes basado en código: en lugar de producir píxeles directamente, genera un programa JavaScript que, al ejecutarse en un navegador headless (Chrome), renderiza la imagen descrita por el prompt. El modelo base deriva de Qwen3.8-27B y ha sido ajustado específicamente para esta tarea de generación de imágenes mediante código.
 
-El modelo base es Qwen3.8-27B, un transformer de 64 capas con atención completa y atención lineal, del que se conservan 26.895.998.464 parámetros. La cuantización es GPTQ de 4 bits por peso (redondeo al más cercano, simétrico, grupos de 128, sin datos de calibración), aplicada a las proyecciones de atención, atención lineal y MLP de las 64 capas decodificadoras; embeddings, cabeza de salida, normas y los pequeños parámetros de atención lineal se mantienen en fp16. La cabeza MTP opcional del original (decodificación especulativa) no está incluida.
+La relevancia de esta versión cuantizada radica en que reduce el peso de los pesos de aproximadamente 50 GiB (fp16) a 16,7 GiB, permitiendo su despliegue en una única máquina pequeña como una DGX Spark. El modelo se sirve con vLLM usando sus kernels Marlin, con un rendimiento medido de unos 12 tokens de salida por segundo para una imagen y entre 70 y 140 tokens por segundo con 16 imágenes simultáneas.
 
-La relevancia de esta ficha es doble: por un lado, documenta el primer checkpoint cuantizado de Pictor-27B y su rendimiento medido con y sin la librería de herramientas `pictor-toolkit`; por otro, muestra un paradigma alternativo de generación de imágenes (código ejecutable en lugar de difusión) con un coste de tokens por imagen muy inferior cuando se usa el toolkit (450-492 tokens frente a 3.716-4.054 en solitario).
+El modelo se acompaña de una librería de herramientas (pictor-toolkit) que proporciona 146 objetos predefinidos dibujados por el propio modelo y un sistema de composición de escenas, lo que mejora significativamente las métricas de evaluación en prompts compuestos por objetos de la librería.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.8-27B) con atención completa y atención lineal, 64 capas decodificadoras |
-| Parametros totales | 26.895.998.464 (26,9 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 14.336 tokens (`max_model_len` en el ejemplo de uso) |
-| Tipos de cuantizacion | GPTQ 4 bits por peso, grupos de 128, simétrico, sin calibración; embeddings, cabeza de salida, normas y parámetros pequeños de atención lineal en fp16 |
+| Arquitectura | Transformer con capas de atención lineal (linear-attention) y 64 capas decodificadoras; derivado de Qwen3.8-27B |
+| Parametros totales | 27B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 14.336 tokens (max_model_len configurado en vLLM) |
+| Tipos de cuantizacion | GPTQ 4-bit, simétrico, redondeo al más cercano, grupos de 128, sin datos de calibración |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato de checkpoint GPTQ), 17,8 GB de repo |
+| Formato de pesos | safetensors (formato de checkpoint GPTQ) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Pictor-27B se construye sobre Qwen3.8-27B, un transformer de 64 capas que combina atención completa con atención lineal, y está especializado en generar programas JavaScript que renderizan imágenes. El prompt de sistema del ejemplo de uso exige definir `async function render(stage)` sobre un elemento DOM de 512x512 y prohíbe llamar a servicios de generación de imágenes. No hay datos disponibles en la información proporcionada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; el artículo de referencia (arXiv:2612.02434) aborda el benchmarking y las recompensas del paradigma de generación de imágenes basada en código.
+Pictor-27B-4bit es una cuantización post-entrenamiento del modelo Pictor-27B, que a su vez deriva de Qwen3.8-27B. La arquitectura subyacente es un transformer de 64 capas decodificadoras que combina mecanismos de atención estándar con capas de atención lineal. El modelo está especializado en generar programas JavaScript que renderizan imágenes vectoriales en un elemento DOM de 512x512 píxeles mediante una función `async function render(stage)`.
 
-La cuantización de esta versión concreta se realizó con redondeo al más cercano, simétrico, 4 bits, grupos de 128 y sin datos de calibración, siguiendo el formato de checkpoint GPTQ. Se cuantizaron las proyecciones de atención, atención lineal y MLP de las 64 capas decodificadoras. La cabeza MTP opcional del modelo original, usada para decodificación especulativa, no se incluye en este checkpoint. El autor indica que no se ejecutó una comparación completa de benchmarks contra los pesos fp16; como referencia, el artículo reporta GenEval2 GM 49,5 para fp16 sobre los 800 prompts completos.
+La cuantización se realizó mediante GPTQ con redondeo al más cercano, simétrico, a 4 bits con grupos de 128 y sin datos de calibración. Se cuantizaron las proyecciones de atención, atención lineal y MLP de las 64 capas decodificadoras, mientras que los embeddings, la cabeza de salida, las normalizaciones y los pequeños parámetros de atención lineal se mantuvieron en fp16. La cabeza MTP opcional del modelo original (para decodificación especulativa) no está incluida en esta versión cuantizada. El script de cuantización está disponible en el repositorio pictor-toolkit.
+
+El entrenamiento del modelo base Pictor-27B se describe en el artículo "Code-based Image Generation: Benchmarking, Baselines, and Improved Rewards" (arXiv:2612.02434). No se dispone de detalles sobre el número de tokens de entrenamiento ni la composición del dataset en la información proporcionada.
 
 ## Capacidades
 
-- Generación de código JavaScript a partir de descripciones en lenguaje natural, con la imagen como resultado del renderizado del programa en Chrome headless.
-- Generación de imágenes de estilo vectorial/ilustración, no fotorrealistas (el autor lo indica explícitamente).
-- Dibujo manual de formas: el modelo puede construir cada elemento de la escena por sí mismo, a un coste de unos 4.000 tokens por imagen.
-- Uso de una librería de herramientas externa (`pictor-toolkit`) con 146 objetos predefinidos y una herramienta de escena que coloca objetos para que recuentos, colores y posiciones coincidan con el prompt.
-- Conversacional: la model card muestra el uso con plantilla de chat de Qwen y `enable_thinking=False`.
-- No se documentan en la información disponible capacidades de tool calling genérico, agentes multi-paso, visión, audio ni multilingüismo más allá del prompt en inglés de los ejemplos.
+- Generación de imágenes mediante código: produce programas JavaScript que renderizan ilustraciones vectoriales en un navegador headless.
+- Generación de código: escribe JavaScript funcional que define una función `render(stage)` para construir imágenes en un DOM de 512x512.
+- Razonamiento visual: interpreta descripciones textuales y las traduce a instrucciones de dibujo procedural.
+- Tool calling / function calling: no disponible explícitamente, pero el modelo se integra con la librería pictor-toolkit que proporciona 146 objetos predefinidos y un sistema de composición de escenas.
+- Capacidades multilingües: no disponible.
+- Modo de pensamiento: el chat template soporta la opción `enable_thinking=False` (etiquetas think).
+- Generación de imágenes vectoriales estilo ilustración (no fotorrealistas).
 
 ## Casos de uso
 
-- Generación de ilustraciones vectoriales a partir de texto en pipelines automatizados: el modelo escribe el programa JavaScript y un renderizador lo ejecuta en Chrome headless para producir el PNG, lo que permite integrarlo en flujos por lotes con `generate.py`.
-- Prototipado rápido de assets gráficos para interfaces: al devolver código en lugar de píxeles, el resultado es editable y versionable en un repositorio, lo que encaja en equipos de front-end que necesitan ilustraciones reproducibles.
-- Despliegue en hardware de gama única: con 16,7 GiB de pesos en 4 bits cabe en una DGX Spark y se sirve con vLLM 0.27.1, lo que permite ofrecer generación de imágenes sin infraestructura de GPU de gran tamaño.
-- Servicio de alto rendimiento en lote: el autor mide unos 70-140 tokens de salida por segundo con 16 peticiones simultáneas, aproximadamente 7 segundos por imagen con el toolkit, adecuado para colas de generación por lotes.
-- Investigación sobre generación de imágenes basada en código: al ser una cuantización del checkpoint de referencia, sirve para reproducir y comparar el paradigma código-frente-a-difusión con menos VRAM.
-- Evaluación de cuantización: útil para estudiar la degradación de un modelo generador de código al pasar de fp16 a 4 bits GPTQ (GenEval2 GM 44,6-49,0 frente a 49,5 en fp16 sobre los 800 prompts).
+- Generación de ilustraciones vectoriales para documentación técnica: el modelo puede producir diagramas e ilustraciones sencillas a partir de descripciones textuales, renderizadas como SVG o canvas en el navegador, adecuado para documentación de proyectos open source.
+- Creación de assets para prototipado web: genera código JavaScript que dibuja elementos gráficos directamente en el DOM, útil para prototipos rápidos sin depender de servicios externos de generación de imágenes.
+- Automatización de contenido visual en pipelines: con la librería pictor-toolkit, el modelo puede generar escenas compuestas a partir de 146 objetos predefinidos, reduciendo el número de tokens por imagen de ~4.000 a ~450 y el tiempo de renderizado de ~26 s a ~7 s con 16 imágenes simultáneas.
+- Generación de imágenes en entornos con restricciones de privacidad: al ejecutarse localmente con vLLM y renderizarse en Chrome headless, no requiere enviar prompts a servicios externos de text-to-image.
+- Investigación en generación de imágenes basada en código: el modelo sirve como baseline para estudiar la generación procedural de imágenes mediante programas, con métricas GenEval2 disponibles.
+- Evaluación de cuantización: esta versión 4-bit permite comparar el rendimiento de Pictor-27B en hardware limitado (DGX Spark) frente a los pesos fp16, con métricas GenEval2 GM de 44,6 a 49,0 frente a 49,5 del modelo fp16 en el conjunto completo de 800 prompts.
+- Generación de escenas con objetos de la librería: para prompts compuestos por objetos del toolkit, el modelo alcanza un GenEval2 GM de 68,3 frente a 58,6 sin el toolkit.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre este checkpoint, 200 prompts no vistos por fila, una muestra por prompt, juez GenEval2:
-
 | Metrica | Modelo solo | Con toolkit |
 |---|---|---|
-| GenEval2 GM, cuarto reservado de los 800 prompts | 44,6 | 66,8 (+22,2; IC 95% +15,9 a +28,6) |
-| Prompts estilo GenEval2 sobre objetos nuevos de la librería | 58,6 | 68,3 (+9,7; +2,8 a +16,7) |
+| GenEval2 GM (cuarto held-out de 800 prompts) | 44,6 | 66,8 (+22,2; IC 95% +15,9 a +28,6) |
+| GenEval2-style prompts sobre objetos de la librería | 58,6 | 68,3 (+9,7; IC 95% +2,8 a +16,7) |
 | Prompts que terminan en imagen | 193 y 195 de 200 | 200 y 200 |
 | Tokens de salida por imagen | 4.054 y 3.716 | 450 y 492 |
-| Tiempo por imagen, 16 a la vez | ~26 s | ~7 s |
+| Tiempo por imagen, 16 simultáneas | ~26 s | ~7 s |
 
-Referencia del modelo fp16 original según el artículo: GenEval2 GM 49,5 sobre los 800 prompts completos. No se ejecutó una comparación completa de benchmarks contra fp16 para este checkpoint.
+Referencia: el artículo reporta GenEval2 GM de 49,5 para los pesos fp16 en los 800 prompts completos. Esta versión cuantizada obtiene entre 44,6 y 49,0 en cuartos de 200 prompts, una muestra por prompt. No se realizó una comparación completa de benchmarks contra los pesos fp16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 16,7 GiB de pesos en 4 bits, más overhead de KV cache y activaciones; el autor lo valida en una DGX Spark (memoria unificada), por lo que en GPU discreta conviene prever al menos 20-24 GiB.
-- GPU recomendadas: DGX Spark (validada por el autor); por tamaño, encaja en A100 40 GB, L40S, RTX 4090 24 GB y RTX 5090. No se documenta su funcionamiento en GPUs de 16 GB.
-- Cabe en consumer GPU: sí, en RTX 4090/5090 de 24 GB o superiores, siempre que se ajuste el contexto a 14.336 tokens y se controle el tamaño de lote.
-- Opciones de despliegue: vLLM 0.27.1 con torch 2.13 y kernels Marlin (probado por el autor); el formato GPTQ permite otros backends compatibles, pero no se documentan en la información disponible. Para el pipeline completo se usa el renderizador del repositorio de código y `generate.py`.
-- Latencia y throughput: ~12 tokens de salida por segundo con una imagen; 70-140 tokens por segundo con 16 peticiones simultáneas; ~26 s por imagen en solitario y ~7 s con el toolkit a 16 en paralelo.
+- VRAM estimada: 16,7 GiB para los pesos cuantizados a 4 bits (frente a ~50 GiB en fp16).
+- GPU recomendadas: DGX Spark (probado y medido); cualquier GPU con al menos ~18-20 GiB de VRAM efectiva para pesos más overhead de contexto.
+- Cabe en consumer GPU: sí, en GPUs con 24 GiB o más (RTX 4090, RTX 3090) para inferencia con contexto moderado; el modelo fue probado en DGX Spark.
+- Opciones de despliegue: vLLM 0.27.1 con torch 2.13 (probado, usando kernels Marlin); el pipeline pictor-toolkit usa Chrome headless para renderizar las imágenes generadas.
+- Latencia y throughput: ~12 tokens de salida por segundo para una imagen; 70-140 tokens por segundo con 16 imágenes simultáneas en DGX Spark. Tiempo por imagen: ~26 s (solo modelo) o ~7 s (con toolkit) con 16 imágenes simultáneas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Paradigma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pictor-27B-4bit (este) | 26,9 B | 14.336 | Código JS renderizado | Apache-2.0 | Hugging Face, 0 descargas |
-| Pictor-27B (fp16) | 27 B aprox. | no disponible | Código JS renderizado | Apache-2.0 | Hugging Face (CodeImageGen) |
-| Qwen3.8-27B (base) | 27 B aprox. | no disponible | LLM de texto | Apache-2.0 (según la model card) | Hugging Face |
+| Pictor-27B-4bit | 27B (4-bit) | 14.336 | Generación de imágenes por código JS | Apache-2.0 | Hugging Face |
+| Pictor-27B (fp16) | 27B | 14.336 | Generación de imágenes por código JS | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B | 27B | no disponible | Modelo de texto general | Apache-2.0 | Hugging Face |
 
-No se dispone en la información proporcionada de resultados comparativos con modelos de difusión (Stable Diffusion, FLUX, etc.) ni con otros generadores de imágenes basados en código; esa comparación no está disponible.
+No se dispone de datos de benchmarks comparativos con modelos de text-to-image tradicionales (como Stable Diffusion o Flux) en la información proporcionada, ya que Pictor-27B opera en un paradigma distinto (generación de código en lugar de difusión).
 
 ## Limitaciones y advertencias
 
-- Las imágenes son ilustraciones de estilo vectorial, no fotografías; el autor lo advierte explícitamente.
-- La mejora con el toolkit solo está demostrada en prompts compuestos por objetos de la librería; en escenas de forma libre no se ha demostrado que el toolkit sea mejor que el modelo solo.
-- La cuantización a 4 bits puede degradar la calidad del código generado; el autor no ejecutó una comparación completa contra fp16 y solo aporta datos parciales (44,6-49,0 frente a 49,5 en GenEval2 GM).
-- No se incluye la cabeza MTP de decodificación especulativa del original, por lo que se pierde esa optimización de latencia.
-- Riesgo de alucinación en el código: el programa puede no renderizar correctamente o fallar en tiempo de ejecución; el pipeline del toolkit repara o aplica fallback cuando un programa falla, pero el modelo en solitario no tiene esa garantía.
-- Sin datos sobre sesgos, cobertura idiomática ni comportamiento fuera del inglés de los ejemplos; los idiomas soportados figuran como no disponibles.
-- La licencia Apache-2.0 permite uso comercial, pero al ser una versión modificada de Pictor-27B y de Qwen3.8-27B conviene conservar los avisos de atribución correspondientes.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de esta cuantización.
+- Las imágenes generadas son ilustraciones vectoriales, no fotografías; el modelo no produce fotorrealismo.
+- La mejora con el toolkit se demuestra en prompts compuestos por objetos de la librería; en escenas de forma libre no se ha demostrado que el toolkit sea mejor que el modelo solo.
+- La cuantización a 4 bits puede degradar la calidad respecto a los pesos fp16; no se realizó una comparación completa de benchmarks contra fp16.
+- La cabeza MTP opcional para decodificación especulativa no está incluida en esta versión.
+- No se dispone de información sobre sesgos conocidos ni sobre el riesgo de alucinación específico de este modelo.
+- No se dispone de información sobre idiomas soportados más allá de lo indicado en la model card.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo es una versión modificada de Pictor-27B y Qwen3.8-27B; deben respetarse las atribuciones correspondientes.
+- El modelo requiere un renderizador (Chrome headless) y la librería pictor-toolkit para producir imágenes finales; el modelo por sí solo genera código JavaScript.
+- El recuento de parámetros no está verificado; no se deben inferir tamaños de pesos o VRAM a partir del nombre del modelo.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/viswamaicoe/Pictor-27B-4bit
+- Hugging Face: https://huggingface.co/viswamaicoe/Pictor-27B-4bit
 - Modelo base Pictor-27B: https://huggingface.co/CodeImageGen/Pictor-27B
-- Artículo de referencia: arXiv:2612.02434, "Code-based Image Generation: Benchmarking, Baselines, and Improved Rewards" (Wang, Liang, Leng, Zheng, 2026)
-- Repositorio de código con `pictor-toolkit`, renderizador, `generate.py` y `quantize_int4.py`: no disponible la URL exacta en la información proporcionada
+- Repositorio pictor-toolkit: https://github.com/trulm-research/pictor-toolkit
+- Script de cuantización: https://github.com/trulm-research/pictor-toolkit/blob/main/quantize_int4.py
+- Artículo (arXiv): arXiv:2612.02434 — "Code-based Image Generation: Benchmarking, Baselines, and Improved Rewards"

@@ -2,107 +2,87 @@
 
 ## Resumen
 
-HeOCR literature-measured v1.0 es un modelo de reconocimiento óptico de caracteres (OCR) basado en Tesseract, especializado en hebreo literario moderno sin puntuación vocálica (unpointed Hebrew). Lo desarrolla HeOCR y se distribuye como un fine-tune directo de Rivok Tesseract Full (Rivok/tesseract-heb-rivok), empaquetado en un único fichero de pesos `heocr_literature.traineddata` en formato int8 bajo licencia Apache-2.0.
+heocr-literature-measured (también publicado como heocr-tess-literature v1.1) es un modelo de reconocimiento óptico de caracteres (OCR) basado en Tesseract, desarrollado por HeOCR y especializado en texto literario hebreo moderno sin puntos diacríticos (unpointed). Se obtiene mediante fine-tuning directo de Rivok/tesseract-heb-rivok (Rivok Full), un modelo Tesseract para hebreo, y se distribuye como un archivo de pesos `heocr_literature.traineddata` en cuantización int8 bajo licencia Apache-2.0.
 
-El modelo no es una red neuronal de gran tamaño ni un transformer generativo: es un motor Tesseract afinado sobre pares de líneas de escaneos de dominio público y textos de lectura de Project Ben-Yehuda, complementado con pares de línea de HeOCR historical-print y replay de Rivok v2. Su relevancia radica en que aborda un nicho concreto, el OCR de impresión literaria hebrea sin nikud, con una metodología de evaluación poco habitual en OCR: conjunto de test congelado antes de ejecutar ningún lector, puntuación registrada previamente y reproducción independiente.
+El modelo resuelve la transcripción de líneas escaneadas procedentes de libros de dominio público en hebreo, un caso de uso con demanda específica en digitalización de patrimonio bibliográfico. Su relevancia radica en la combinación de un entrenamiento con datos reales de escaneos (Internet Archive y textos de Project Ben-Yehuda) y un proceso explícito de descontaminación frente a los conjuntos de evaluación retenidos. No es un modelo generativo de lenguaje: es un motor OCR de arquitectura Tesseract, por lo que sus capacidades se limitan a reconocimiento de texto en imagen.
 
-En la evaluación retenida PBY-H v0 (36 páginas de 12 obras literarias hebreas de dominio público, 1.017 líneas puntuadas y 53.547 caracteres de referencia), el modelo obtiene un CER del 7,03 % y un WER del 21,0 %, superando de forma estadísticamente significativa a Google Cloud Vision, Google Document AI, Tesseract `heb` y Rivok PaddleOCR, y quedando estadísticamente a la par de Rivok Tesseract Lite, Rivok Tesseract Full y su predecesor HeOCR old-print v1.1.
+La versión v1.1 se retrenó tras eliminar del conjunto de entrenamiento todas las líneas recortadas de las páginas escaneadas que componen el benchmark de Rivok, además de líneas de un libro cuyo estatus de dominio público en Israel no pudo confirmarse, sustituyéndolas por líneas de las mismas fuentes y cohorte.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Tesseract (motor LSTM de OCR), fine-tune de Rivok Tesseract Full |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (OCR por líneas, no modelo generativo) |
-| Tipos de cuantizacion | int8 (pesos empaquetados en `.traineddata`) |
-| Idiomas soportados | hebreo (`he`), impresión literaria sin puntuación vocálica |
+| Arquitectura | Tesseract (motor OCR LSTM, no transformer) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo OCR por línea de imagen) |
+| Tipos de cuantización | int8 (archivo `.traineddata` empaquetado) |
+| Idiomas soportados | hebreo (he), texto literario moderno sin puntos |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.traineddata` (Tesseract), fichero `heocr_literature.traineddata` |
+| Formato de pesos | Tesseract `.traineddata` (`heocr_literature.traineddata` / `heocr-tess-literature-v1.1.traineddata`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un motor Tesseract afinado, no un transformer ni un modelo híbrido. Se parte de Rivok Tesseract Full y se entrena sobre pares de líneas (imagen, texto) procedentes de escaneos de dominio público y de textos de lectura de Project Ben-Yehuda, junto con pares de línea de HeOCR historical-print y replay de Rivok v2. El checkpoint publicado corresponde a 35.000 muestras vistas, seleccionado sobre un conjunto de desarrollo separado bajo una regla registrada antes del entrenamiento.
+El modelo es un checkpoint Tesseract en formato `.traineddata` derivado por fine-tuning de Rivok/tesseract-heb-rivok. No emplea una arquitectura transformer ni un mecanismo de atención de contexto largo: opera sobre imágenes de línea recortadas y produce la transcripción correspondiente. El archivo distribuido es int8 y procede del checkpoint en el paso 35.000 de entrenamiento.
 
-La innovación destacable no está en la arquitectura sino en el protocolo de evaluación: conjunto PBY-H v0 congelado antes de ejecutar ningún lector, registro previo de la ejecución del modelo, puntuación única sobre el conjunto y reproducción independiente del resultado. La métrica es CER a nivel de página con normalización `line_fold_v1`, con intervalos de confianza calculados mediante bootstrap emparejado sobre las 12 obras (2.000 remuestreos, semilla 0). El SHA-256 del fichero de pesos publicado es `98e460d2b7de924371d94dccd16e6b6803537b31892e3830979c97ddb7d58c50`.
+El conjunto de entrenamiento consta de 36.192 líneas, con la misma mezcla de cohortes que v1.0: imágenes reales de líneas procedentes de libros escaneados de dominio público (escaneos de Internet Archive, textos de Project Ben-Yehuda), más las cohortes de replay y renderizadas de v1.0. Se realizaron 35.000 pasos de entrenamiento. Cada conjunto de entrenamiento superó la comprobación de descontaminación de HeOCR contra todos sus conjuntos de evaluación retenidos sin descartar nada, de modo que ninguna imagen de página de un conjunto retenido está presente en los datos de entrenamiento. Antes de la publicación, el archivo se comparó con v1.0 sobre un conjunto de desarrollo sin resultados peores; las cifras de desarrollo son internas y no se publican.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en hebreo literario moderno sin puntuación vocálica.
-- Procesamiento de páginas escaneadas procedentes de Internet Archive y Wikimedia Commons.
-- Segmentación y reconocimiento por líneas mediante el pipeline estándar de Tesseract.
-- Integración con la herramienta `heocr` 0.3.0a2 para la ejecución del modelo.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No es un modelo generativo: no produce texto libre, solo transcribe imágenes.
-- Capacidad multilingüe limitada al hebreo; no se documentan otros idiomas.
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales.
+- Reconocimiento OCR de texto hebreo moderno sin puntos diacríticos en impresión literaria.
+- Procesamiento de imágenes de línea procedentes de escaneos de libros de dominio público.
+- Integración en pipelines Tesseract estándar mediante el archivo `.traineddata`.
+- No dispone de generación de texto, razonamiento, código, matemáticas ni visión general: es exclusivamente un motor OCR.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al hebreo (`he`); no se declaran otros idiomas.
+- No incluye modo de pensamiento ni capacidades de audio.
 
 ## Casos de uso
 
-- Digitalización de obras literarias hebreas de dominio público: el modelo transcribe páginas escaneadas de ediciones literarias sin nikud con un CER del 7,03 %, adecuado para pipelines de preservación digital en bibliotecas y archivos.
-- Corpus para investigación en humanidades: permite convertir ediciones impresas hebreas en texto plano alineable con transcripciones de referencia como las de Project Ben-Yehuda, facilitando estudios lingüísticos y literarios a escala.
-- Enriquecimiento de archivos tipo Project Ben-Yehuda: sirve para cotejar y completar textos ya transcritos por voluntarios, detectando discrepancias entre la edición impresa y la lectura digitalizada.
-- Procesamiento por lotes en servidores sin GPU: al ser un motor Tesseract int8, se ejecuta en CPU y encaja en infraestructuras modestas para digitalizar grandes volúmenes de páginas.
-- Sustitución de servicios OCR en la nube para hebreo: ofrece un CER inferior al de Google Cloud Vision (7,54 %) y Google Document AI (8,66 %) en este dominio, con la ventaja de ejecución local y licencia Apache-2.0.
-- Verificación de calidad de digitalizaciones: comparar la salida del modelo con el texto de referencia permite priorizar qué páginas requieren revisión humana en un flujo de control de calidad.
-- Investigación en evaluación de OCR: el protocolo congelado y reproducible del conjunto PBY-H v0 sirve como base metodológica para comparar lectores OCR en otros dominios.
+- Digitalización de patrimonio bibliográfico: transcripción por líneas de libros hebreos escaneados de dominio público, usando el `.traineddata` como idioma personalizado en Tesseract para obtener texto plano indexable.
+- Construcción de corpus para investigación lingüística: extracción masiva de texto hebreo sin puntos desde escaneos de Internet Archive o Project Ben-Yehuda, aprovechando que el modelo se entrenó con ese tipo de fuentes.
+- Pipelines de OCR por lotes en servidores: despliegue con `tesseract --tessdata-dir` sobre directorios de imágenes recortadas por línea, con bajo consumo de memoria al ser un modelo int8.
+- Búsqueda full-text sobre archivos históricos: generación de capas de texto para PDF escaneados y posterior indexación en motores de búsqueda.
+- Revisión asistida de ediciones literarias: transcripción preliminar que un corrector humano valida, reduciendo el tiempo de tecleo en obras hebreas de imprenta.
+- Evaluación comparativa de motores OCR: uso como referencia especializada en hebreo literario frente a modelos Tesseract genéricos o a modelos OCR basados en transformer.
 
 ## Benchmarks y rendimiento
 
-Evaluación retenida PBY-H v0, estrato sin puntuación: 36 páginas de 12 obras literarias hebreas de dominio público, 1.164 líneas totales, 147 enmascaradas por divergencia entre edición y texto de referencia, 1.017 líneas puntuadas y 53.547 caracteres de referencia. Métrica: CER a nivel de página con normalización `line_fold_v1`.
-
-| Lector | CER (%) | WER (%) | Cambio relativo de CER del modelo (cota superior unilateral al 97,5 %) |
-|---|---:|---:|---|
-| HeOCR literature-measured v1.0 | 7,03 | 21,0 | — |
-| Rivok Tesseract Lite | 7,22 | 20,7 | −2,5 % (+7,1 %) |
-| HeOCR old-print v1.1 (anterior) | 7,33 | 22,1 | −4,0 % (+0,4 %) |
-| Google Cloud Vision | 7,54 | 24,5 | −6,7 % (−0,5 %) |
-| Rivok Tesseract Full | 7,67 | 22,6 | −8,3 % (+1,6 %) |
-| Google Document AI OCR | 8,66 | 25,8 | −18,7 % (−8,9 %) |
-| Tesseract `heb` fast | 10,57 | 32,1 | −33,4 % (−21,5 %) |
-| Tesseract `heb` best | 11,02 | 32,3 | −36,2 % (−28,7 %) |
-| Rivok PaddleOCR | 13,68 | 43,6 | −48,6 % (−43,3 %) |
-
-El OCR integrado de Google Drive no se ejecutó porque su API rechazó el hebreo como idioma de OCR. El modelo es mejor que Google Cloud Vision, Google Document AI, Tesseract y Rivok PaddleOCR (cotas superiores por debajo de cero), aunque frente a Vision el margen es estrecho (cota superior −0,5 %). Está estadísticamente a la par de Rivok Lite, Rivok Full y HeOCR v1.1, por lo que no supone un salto claro respecto a v1.1.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las cifras de evaluación retenida están pendientes y que se añadirán cuando la evaluación de HeOCR puntúe el archivo; también advierte de que las cifras de la tarjeta de v1.0 no son trasladables a v1.1. Las cifras de desarrollo son internas y no se reportan.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo es un motor Tesseract int8 que se ejecuta en CPU.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU estándar.
-- Compatibilidad con GPU de consumo: no aplica, al no necesitar aceleración gráfica.
-- Opciones de despliegue: binario o librería Tesseract con el fichero `heocr_literature.traineddata`, y la herramienta `heocr` 0.3.0a2.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible; al ser un modelo Tesseract int8, la inferencia se ejecuta típicamente en CPU con huella de memoria reducida.
+- GPU recomendadas: no disponible; no se requiere GPU para el uso estándar de Tesseract.
+- Cabe en cualquier equipo consumer: el formato `.traineddata` está pensado para ejecutarse en CPU.
+- Opciones de despliegue: Tesseract (CLI o librería) con `--tessdata-dir` apuntando al archivo `heocr_literature.traineddata`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | CER (%) en PBY-H v0 | Licencia | Disponibilidad |
-|---|---|---:|---|---|
-| HeOCR literature-measured v1.0 | Tesseract int8 | 7,03 | Apache-2.0 | Hugging Face y Zenodo |
-| Rivok Tesseract Full | Tesseract | 7,67 | no disponible | Hugging Face |
-| HeOCR old-print v1.1 | Tesseract | 7,33 | no disponible | Hugging Face |
-| Google Cloud Vision | Servicio en la nube | 7,54 | propietaria | API de pago |
-| Google Document AI OCR | Servicio en la nube | 8,66 | propietaria | API de pago |
-| Tesseract `heb` best | Tesseract | 11,02 | Apache-2.0 | open source |
+| Modelo | Tipo | Idiomas | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HeOCR/heocr-literature-measured | Tesseract OCR (fine-tune) | he | int8 | Apache-2.0 | Hugging Face |
+| Rivok/tesseract-heb-rivok | Tesseract OCR (base) | he | no disponible | no disponible en la información proporcionada | Hugging Face |
+| HeOCR/heocr-tess-literature v1.0 | Tesseract OCR (versión previa) | he | no disponible | Apache-2.0 | Hugging Face (rama v1.0) |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un fine-tune de Rivok Tesseract Full y queda estadísticamente a la par de él en este conjunto; no es una mejora clara respecto a HeOCR v1.1.
-- El conjunto de evaluación tiene solo 12 obras, por lo que los intervalos de confianza son amplios.
-- Otros textos de Project Ben-Yehuda son públicos y pueden aparecer en los datos de entrenamiento de cualquier lector, incluido este; el solapamiento de texto está etiquetado, no excluido. Solo se excluyen imágenes de página exactas.
-- Una línea de entrenamiento comparte texto con otro conjunto retenido de HeOCR (impresión con puntuación); no afecta a este conjunto.
-- Las páginas con puntuación vocálica de este conjunto (2 obras) son solo indicativas y no se reportan.
-- Las referencias son el texto corregido por voluntarios de Project Ben-Yehuda, que es un texto de lectura, no una transcripción diplomática.
-- Especializado exclusivamente en hebreo literario impreso sin nikud; no se documenta rendimiento en otros idiomas ni en manuscritos.
-- Riesgo de errores de transcripción en ediciones con tipografías inusuales o escaneos de baja calidad; no se documentan sesgos específicos más allá de las limitaciones del corpus.
-- Licencia Apache-2.0: permite uso comercial, pero debe conservarse el aviso NOTICE con las atribuciones y licencias de las fuentes.
+- Ámbito restringido: solo hebreo moderno sin puntos diacríticos en impresión literaria; no se garantiza su comportamiento en hebreo con puntos, manuscritos, prensa o tipografías no literarias.
+- Evaluación pendiente: no hay cifras públicas de evaluación retenida para v1.1, por lo que el rendimiento real en producción no está cuantificado.
+- Las métricas de v1.0 no son válidas para v1.1 según la propia model card.
+- Riesgo de errores de reconocimiento en escaneos de baja calidad, inclinación, ruido o tipografías inusuales; se recomienda validación humana en flujos críticos.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial; deben respetarse las atribuciones del archivo NOTICE del repositorio.
+- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- La model card advierte de que se eliminaron líneas de un libro cuyo estatus de dominio público en Israel no pudo confirmarse; conviene revisar el NOTICE antes de redistribuir datos derivados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HeOCR/heocr-literature-measured
-- Modelo base Rivok Tesseract Full: https://huggingface.co/Rivok/tesseract-heb-rivok
-- Archivo Zenodo: https://doi.org/10.5281/zenodo.24620176
-- Project Ben-Yehuda: https://benyehuda.org
-- Internet Archive: https://archive.org
-- Wikimedia Commons: https://commons.wikimedia.org
+- Hugging Face: https://huggingface.co/HeOCR/heocr-literature-measured
+- Modelo base: https://huggingface.co/Rivok/tesseract-heb-rivok
+- Versión v1.0: https://huggingface.co/HeOCR/heocr-tess-literature/tree/v1.0
+- Project Ben-Yehuda (fuente de textos citada): no disponible como enlace en la información proporcionada
+- Internet Archive (fuente de escaneos citada): no disponible como enlace en la información proporcionada

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Tuibingu03/sbert-mast-dyncluster-event",
+  "slug": "tuibingu03-sbert-mast-dyncluster-event",
+  "author": "Tuibingu03",
+  "url": "https://huggingface.co/Tuibingu03/sbert-mast-dyncluster-event",
+  "created_at": "2026-12-16T16:06:42.000Z",
+  "updated_at": "2026-12-16T16:08:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "roberta",
+    "sentence-similarity",
+    "event-clustering",
+    "contrastive-learning",
+    "mast",
+    "vi",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 134998272,
+  "parameters_human": "135.0M",
+  "storage_bytes": 549468703,
+  "storage_human": "549 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

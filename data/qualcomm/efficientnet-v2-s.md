@@ -2,104 +2,110 @@
 
 ## Resumen
 
-EfficientNet-V2-s es una red neuronal convolucional para clasificación de imágenes, publicada originalmente por Google Research y reempaquetada por Qualcomm para su despliegue optimizado en dispositivos con hardware Snapdragon y Dragonwing. El modelo clasifica imágenes del dataset ImageNet y también puede emplearse como backbone en arquitecturas más complejas (detección, segmentación, clasificación multietiqueta). Qualcomm distribuye pesos pre-exportados a formatos ONNX, QNN_DLC y TFLite, compilados y perfilados con Qualcomm AI Hub Workbench para ejecución en la NPU del dispositivo.
+EfficientNet-V2-s es un modelo de clasificación de imágenes basado en la arquitectura EfficientNetV2, en su variante "small", publicado por Qualcomm en su repositorio de Hugging Face. El modelo original procede de la implementación de `torchvision` y ha sido reexportado y optimizado por Qualcomm para su despliegue en dispositivos con aceleración NPU de la compañía (Snapdragon, Dragonwing y QCS). Clasifica imágenes del dataset ImageNet y puede emplearse como backbone en modelos más complejos.
 
-A diferencia de un modelo generativo, este es un clasificador visual puro: recibe una imagen de 384x384 píxeles y devuelve logits sobre las 1.000 clases de ImageNet. Con 21,4 millones de parámetros y un tamaño de 81,7 MB en float (27,2 MB en cuantización w8a16), está pensado para inferencia en el borde (edge), no en servidor. La relevancia actual reside en su latencia: entre 2 y 11 ms por imagen en las NPU de las últimas generaciones Snapdragon, lo que lo hace apto para pipelines de visión en tiempo real en móvil, wearables y dispositivos IoT.
+El interés de esta ficha radica en que no se distribuye como un checkpoint de PyTorch convencional, sino como artefactos preexportados en ONNX, QNN_DLC y TFLITE, con precisión float y cuantización w8a16, listos para ejecutarse en el runtime QAIRT 2.51. Con 21,4 millones de parámetros, una resolución de entrada de 384x384 y un tamaño en disco de 81,7 MB en float (27,2 MB en w8a16), está pensado para inferencia de baja latencia en el borde.
 
-La licencia es BSD-3-Clause, lo que permite uso comercial sin restricciones significativas. El repositorio de Hugging Face contiene únicamente los artefactos de despliegue y la documentación de exportación; no incluye el código de entrenamiento ni la model card original de Google.
+La relevancia actual es práctica: permite integrar clasificación de imágenes en aplicaciones móviles y de borde con latencias de entre 2 y 17 ms según el chipset, sin necesidad de reentrenar ni convertir el modelo manualmente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNetV2 (CNN con bloques MBConv y Fused-MBConv, scaling compuesto) |
+| Arquitectura | EfficientNetV2-s (CNN con compound scaling y bloques MBConv/Fused-MBConv) |
 | Parametros totales | 21,4 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 384x384) |
-| Tipos de cuantizacion | float (FP32/FP16 según runtime), w8a16 (pesos 8 bits, activaciones 16 bits) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de imagen 384x384) |
+| Tipos de cuantizacion | float y w8a16 (pesos de 8 bits, activaciones de 16 bits) |
+| Idiomas soportados | no disponible (modelo de visión, sin componente textual) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX, QNN_DLC, TFLite (pesos originales PyTorch vía torchvision) |
+| Formato de pesos | ONNX, QNN_DLC, TFLITE (y checkpoint PyTorch en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-EfficientNetV2-s es una CNN que combina bloques Fused-MBConv en las etapas iniciales (para acelerar el entrenamiento en hardware moderno) con bloques MBConv en las etapas profundas, siguiendo el esquema de scaling compuesto que ajusta simultáneamente profundidad, anchura y resolución. La resolución de entrada es 384x384 y el checkpoint distribuido está entrenado sobre ImageNet (1.000 clases). El modelo original se describe en el paper arXiv:2104.00298 ("EfficientNetV2: Smaller Models and Faster Training").
+EfficientNetV2-s es una red neuronal convolucional que aplica escalado compuesto (profundidad, anchura y resolución) sobre bloques MBConv y Fused-MBConv, con atención squeeze-and-excitation. La implementación de referencia proviene de `torchvision.models.efficientnet`, y el checkpoint distribuido está entrenado sobre ImageNet. El modelo opera con una resolución de entrada de 384x384 píxeles.
 
-Qualcomm no ha reentrenado el modelo: parte de la implementación de `torchvision.models.efficientnet` y exporta los pesos a formatos compilables para la NPU. El proceso de exportación incluye compilación con Qualcomm AI Hub Workbench y perfilado en dispositivos reales. La cuantización w8a16 se aplica como paso de optimización posterior, reduciendo el tamaño de 81,7 MB a 27,2 MB. No se documentan en la información disponible detalles sobre el dataset de entrenamiento más allá de ImageNet, ni sobre técnicas de RLHF/DPO (no aplicables a un clasificador).
+Qualcomm no ha publicado detalles adicionales sobre el proceso de entrenamiento (número de tokens o imágenes, composición del dataset, uso de técnicas de regularización como progressive learning o AutoAugment) en la información disponible. La aportación de Qualcomm se centra en la exportación y optimización para sus runtimes: compilación con Qualcomm AI Hub Workbench, perfilado y evaluación en dispositivos reales, y generación de artefactos en ONNX, QNN_DLC y TFLITE con precisión float y w8a16.
 
 ## Capacidades
 
-- Clasificación de imágenes en las 1.000 clases de ImageNet.
-- Uso como backbone para modelos de visión más complejos (detección, segmentación, clasificación multietiqueta) mediante extracción de features.
-- Inferencia en NPU de Qualcomm con latencias de milisegundos (ver tabla de rendimiento).
-- Soporte de cuantización w8a16 para reducir huella de memoria y acelerar la inferencia.
-- Exportación a ONNX, QNN_DLC y TFLite para distintos runtimes.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual y discriminativo.
+- Clasificación de imágenes de ImageNet (1.000 clases) a resolución 384x384.
+- Uso como backbone para modelos de visión más complejos (detección, segmentación, clasificación fine-tuned).
+- Inferencia acelerada en NPU de Qualcomm mediante los runtimes ONNX Runtime y QAIRT.
+- Ejecución en dispositivos móviles y de borde (Snapdragon, Dragonwing, QCS).
+- Exportación personalizada con pesos fine-tuned y formas de entrada propias mediante la librería Qualcomm AI Hub Models.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al ser un modelo exclusivamente de visión.
 
 ## Casos de uso
 
-- Clasificación de imágenes en tiempo real en móvil: con latencias de 2-4 ms en Snapdragon 8 Elite y 8 Gen 3, el modelo puede procesar flujos de cámara a 30-60 FPS en la NPU sin cargar la CPU.
-- Preprocesado en pipelines de visión en el dispositivo: usar el modelo como primer filtro para decidir si una imagen requiere un modelo mayor (p. ej., descartar imágenes irrelevantes antes de enviarlas a un servidor).
-- Backbone para modelos de detección o segmentación en el borde: al ser exportable a ONNX y QNN_DLC, se puede integrar como extractor de features en arquitecturas tipo YOLO o DeepLab adaptadas a NPU.
-- Moderación de contenido visual en aplicaciones móviles: clasificación rápida de imágenes subidas por el usuario para bloquear categorías no permitidas antes de la subida a la nube.
-- Automatización industrial y IoT: en dispositivos Dragonwing (QCS8550, IQ-8275), el modelo corre en 5-8 ms, apto para inspección visual de piezas en líneas de producción con hardware de bajo consumo.
-- Aplicaciones de accesibilidad: descripción de escenas o etiquetado automático de fotos en el dispositivo, sin enviar imágenes a servidores externos, preservando la privacidad.
-- Filtrado y organización de galerías fotográficas: clasificación local de fotos por categoría para búsqueda y agrupación en aplicaciones de galería.
+- Clasificación de imágenes en aplicaciones móviles: el modelo puede ejecutarse en la NPU de un Snapdragon 8 Gen 3 con una latencia de 4,076 ms en float y 3,656 ms en w8a16, lo que permite clasificar fotogramas de cámara en tiempo real sin salir del dispositivo.
+- Moderación de contenido en el borde: integrado en un pipeline de captura de imagen, clasifica escenas o categorías antes de subir el contenido a la nube, reduciendo ancho de banda y latencia.
+- Etiquetado automático de galerías fotográficas: con 21,4 M de parámetros y 27,2 MB en w8a16, cabe en el almacenamiento de un móvil y permite organizar imágenes localmente por categoría.
+- Backbone para fine-tuning en tareas específicas: al estar basado en la implementación de `torchvision`, se puede reentrenar con un dataset propio y reexportar con formas de entrada personalizadas usando la librería Qualcomm AI Hub Models.
+- Inspección visual en dispositivos industriales de borde: sobre chipsets Dragonwing (por ejemplo, IQ-8275 con 4,914 ms en w8a16), el modelo puede clasificar piezas o defectos en líneas de producción con latencias por debajo de 10 ms.
+- Prototipado de visión en PC y portátiles con Snapdragon X Elite: la variante ONNX float se ejecuta en 5,611 ms con un pico de memoria de 46 MB, adecuada para aplicaciones de escritorio que requieran clasificación rápida sin GPU dedicada.
+- Evaluación comparativa de runtimes: los artefactos preexportados permiten medir el impacto de float frente a w8a16 en distintos chipsets sin necesidad de convertir el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (top-1/top-5 en ImageNet) en la información disponible. La model card solo incluye métricas de latencia y memoria por dispositivo. Se reproduce un subconjunto representativo:
+No se han publicado resultados de benchmarks de precisión (top-1/top-5 en ImageNet) en la información disponible. Sí se incluyen métricas de latencia y memoria por chipset en la model card:
 
-| Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad |
+| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
 |---|---|---|---|---|---|
-| ONNX | float | Snapdragon 8 Elite Extreme Gen 6 | 1,976 | 0-84 | NPU |
-| ONNX | float | Snapdragon 8 Elite Gen 5 | 2,247 | 2-201 | NPU |
-| ONNX | float | Snapdragon X2 Elite | 2,951 | 2-2 | NPU |
-| ONNX | float | Snapdragon 8 Gen 3 | 4,076 | 0-167 | NPU |
-| ONNX | float | Snapdragon 8 Gen 1 | 11,218 | 0-196 | NPU |
-| ONNX | w8a16 | Snapdragon 8 Elite Gen 5 | 1,985 | 1-167 | NPU |
-| ONNX | w8a16 | Snapdragon 8 Gen 1 | 6,798 | 1-218 | NPU |
-| ONNX | w8a16 | Dragonwing QCS6490 | 16,826 | 1-6 | NPU |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 1,976 | 0 - 84 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 2,247 | 2 - 201 | NPU |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 2,288 | 0 - 80 | NPU |
+| Snapdragon X2 Elite | ONNX | float | 2,951 | 2 - 2 | NPU |
+| Snapdragon 8 Elite For Galaxy Mobile | ONNX | float | 3,085 | 0 - 196 | NPU |
+| Snapdragon 8 Gen 3 Mobile | ONNX | float | 4,076 | 0 - 167 | NPU |
+| Snapdragon X Elite | ONNX | float | 5,611 | 46 - 46 | NPU |
+| Qualcomm Dragonwing IQ-8275 | ONNX | float | 7,877 | 0 - 6 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 11,218 | 0 - 196 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a16 | 1,985 | 1 - 167 | NPU |
+| Snapdragon 8 Elite For Galaxy Mobile | ONNX | w8a16 | 2,492 | 0 - 164 | NPU |
+| Snapdragon 8 Gen 3 Mobile | ONNX | w8a16 | 3,656 | 0 - 205 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | w8a16 | 6,798 | 1 - 218 | NPU |
+| Qualcomm Dragonwing IQ-8275 | ONNX | w8a16 | 4,914 | 1 - 7 | NPU |
+| Qualcomm Dragonwing QCS6490 | ONNX | w8a16 | 16,826 | 1 - 6 | NPU |
 
-La cuantización w8a16 reduce la latencia entre un 10 % y un 40 % según el chipset, a costa de una posible pérdida de precisión no cuantificada en la información disponible.
+No se dispone de datos de precisión comparada en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el modelo float ocupa 81,7 MB de pesos; en w8a16, 27,2 MB. La memoria pico medida en NPU varía entre 1 MB y 218 MB según chipset y precisión.
-- GPU recomendadas: no aplica en el contexto de Qualcomm; el modelo está optimizado para NPU de Snapdragon y Dragonwing. En servidor podría ejecutarse en cualquier GPU con ONNX Runtime, pero no se proporcionan métricas.
-- Cabe en cualquier dispositivo móvil moderno con NPU Snapdragon (8 Gen 1 en adelante) y en la mayoría de SoCs con soporte ONNX/TFLite.
-- Opciones de despliegue: ONNX Runtime (1.30.0), Qualcomm QAIRT 2.51 (QNN_DLC), TFLite. La librería `qai-hub-models` permite reexportar con pesos personalizados.
-- Latencia: 2-11 ms en float en chipsets de gama alta; 2-17 ms en w8a16. Throughput estimado de 90-500 imágenes/segundo según dispositivo, aunque no se documenta explícitamente.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo ocupa 81,7 MB en float y 27,2 MB en w8a16, y la memoria pico medida en dispositivos va de 1 MB a 218 MB según el chipset y la precisión.
+- GPU recomendadas: el modelo está optimizado para NPU de Qualcomm (Snapdragon 8 Gen 1/3/Elite/Elite Gen 5/Elite Gen 6, Snapdragon X Elite/X2 Elite, Dragonwing IQ-8275/IQ-9075/IQ-X7181/Q-8750/QCS6490/QCS8450/QCS8550). No se proporcionan métricas para GPU NVIDIA o AMD.
+- Cabe en hardware de consumo: sí, en móviles y portátiles con Snapdragon; también en cualquier equipo capaz de ejecutar ONNX Runtime o TFLITE en CPU.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), TFLITE, y la librería Qualcomm AI Hub Models para exportación personalizada.
+- Latencia y throughput estimados: latencias de 1,976 ms a 16,826 ms según chipset y precisión (ver tabla anterior). No se proporciona throughput en imágenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Enfoque |
-|---|---|---|---|---|
-| EfficientNet-V2-s (este) | 21,4 M | 384x384 | BSD-3-Clause | CNN, optimizado NPU Qualcomm |
-| EfficientNet-B0 | ~5,3 M | 224x224 | Apache-2.0 (torchvision) | CNN, referencia ligera |
-| MobileNetV3-Large | ~5,4 M | 224x224 | Apache-2.0 (torchvision) | CNN móvil, menor precisión |
-| ResNet-50 | ~25,6 M | 224x224 | BSD-3-Clause (torchvision) | CNN clásica, mayor coste |
+No se dispone de datos de benchmarks de precisión de este modelo en la información proporcionada, por lo que la comparativa se limita a características estructurales frente a alternativas de la misma familia y categoría.
 
-No se dispone de datos de precisión comparada en la información proporcionada, por lo que la comparación se limita a parámetros, resolución y licencia. EfficientNet-V2-s ofrece mayor resolución de entrada (384x384) que MobileNetV3 o EfficientNet-B0, lo que suele traducirse en mejor precisión a costa de más cómputo.
+| Modelo | Parametros | Resolucion de entrada | Licencia | Formatos disponibles | Optimizacion NPU Qualcomm |
+|---|---|---|---|---|---|
+| EfficientNet-V2-s (Qualcomm) | 21,4 M | 384x384 | BSD-3-Clause | ONNX, QNN_DLC, TFLITE, PyTorch | Sí (QAIRT 2.51) |
+| EfficientNetV2-s (torchvision) | 21,4 M | 384x384 | BSD-3-Clause | PyTorch | No |
+| EfficientNet-B0 (torchvision) | 5,3 M | 224x224 | BSD-3-Clause | PyTorch | No |
+| ResNet-50 (torchvision) | 25,6 M | 224x224 | BSD-3-Clause | PyTorch | No |
+
+La ventaja diferencial de la versión de Qualcomm es la disponibilidad de artefactos preexportados y perfilados para NPU, con métricas de latencia por chipset; las alternativas de `torchvision` requieren conversión manual y no incluyen optimización para hardware Qualcomm.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador de ImageNet: no genera texto, no razona y no soporta instrucciones en lenguaje natural.
-- La precisión top-1/top-5 no se documenta en la model card de Qualcomm; hay que remitirse al paper original o a torchvision para validar el rendimiento real.
-- La cuantización w8a16 puede degradar la precisión; no se proporcionan métricas de dicha degradación.
-- El modelo está entrenado sobre ImageNet, con los sesgos de clases y de representación de ese dataset (categorías occidentales, desbalance de clases).
-- No se documentan sesgos adicionales ni evaluaciones de robustez frente a imágenes adversarias.
-- Licencia BSD-3-Clause: permite uso comercial y modificación, pero requiere mantener el aviso de copyright y no ofrece garantías.
-- El repositorio de Hugging Face solo contiene artefactos de despliegue; para reentrenar o afinar hay que partir de torchvision.
-- No apto para tareas fuera de visión por computador (texto, audio, series temporales).
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado sobre ImageNet, hereda los sesgos de dicho dataset (clases desequilibradas, sesgo geográfico y cultural en las categorías).
+- Riesgo de alucinación: no aplica en el sentido de generación de texto; el riesgo es de clasificación errónea en imágenes fuera de la distribución de ImageNet.
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto. La entrada está fijada a 384x384 en los artefactos preexportados, aunque se puede reexportar con formas personalizadas.
+- Restricciones de licencia: BSD-3-Clause permite uso comercial, modificación y redistribución con atribución y sin endoso; es una licencia permisiva.
+- Caveats para producción: los artefactos están compilados para QAIRT 2.51 y ONNX Runtime 1.30.0; versiones distintas pueden requerir reexportación. Las métricas de latencia corresponden a chipsets concretos y no son extrapolables a otros hardware. No se han publicado métricas de precisión (top-1/top-5) en la información disponible, por lo que conviene validar el rendimiento en el dataset objetivo antes de desplegar. El modelo no incluye preprocesado de imagen en los artefactos; el integrador debe aplicar la normalización y el redimensionado adecuados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/EfficientNet-V2-s
 - Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/efficientnet_v2_s
-- Repositorio ai-hub-models: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/efficientnet_v2_s
-- Workbench: https://workbench.aihub.qualcomm.com
-- Implementación de referencia (torchvision): https://github.com/pytorch/vision/blob/main/torchvision/models/efficientnet.py
-- Paper EfficientNetV2: https://arxiv.org/abs/2104.00298
-- Descarga de assets (ejemplo ONNX float): https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/efficientnet_v2_s/releases/v0.68.0/efficientnet_v2_s-onnx-float.zip
-- Qualcomm (empresa): https://www.qualcomm.com/
+- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/efficientnet_v2_s
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Implementación de referencia en torchvision: https://github.com/pytorch/vision/blob/main/torchvision/models/efficientnet.py
+- Paper EfficientNetV2 (arXiv:2104.00298): https://arxiv.org/abs/2104.00298
+- Web de Qualcomm: https://www.qualcomm.com/
+- Página de empresa de Qualcomm: https://www.qualcomm.com/company

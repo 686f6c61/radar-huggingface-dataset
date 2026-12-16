@@ -2,88 +2,101 @@
 
 ## Resumen
 
-`sanggusti/dev-gsm8k-min-grpo-100-r1` es un ajuste fino (fine-tuning) de un modelo de la familia Qwen (la etiqueta de arquitectura del Hub es `qwen3_5_text`) publicado por el usuario sanggusti en Hugging Face. El nombre del repositorio indica que se ha entrenado sobre el conjunto de datos GSM8K (problemas aritmeticos de nivel escolar) utilizando GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo, con un presupuesto de 100 pasos o iteraciones y la variante "min" del pipeline de entrenamiento. El modelo cuenta con 1.881.825.088 parametros (~1,88 mil millones), lo que lo situa en el rango de modelos pequenos aptos para hardware de consumo.
+`sanggusti/dev-gsm8k-min-grpo-100-r1` es un checkpoint de ajuste fino derivado de `Qwen/Qwen3.5-2B`, publicado por el usuario sanggusti como parte de un estudio de "native-preference-tuning" (ajuste por preferencias nativo) sobre lenguas de bajos recursos. Concretamente, se ha entrenado con GRPO (Group Relative Policy Optimization) sobre el conjunto de datos GSM8K traducido al idioma `min` (minangkabau), con el objetivo de mejorar el rendimiento aritmetico en ese idioma.
 
-El problema que aborda es el razonamiento matematico de varios pasos: el ajuste con GRPO sobre GSM8K busca mejorar la precision en problemas aritmeticos mediante refuerzo sobre respuestas correctas, en lugar de simple imitacion supervisada. Es relevante como ejemplo reproducible de un pipeline de RL aplicado a un modelo pequeno, y por su compatibilidad con `transformers` y endpoints estandar.
+El modelo se distribuye en formato safetensors con la libreria `transformers`, ocupa 3,9 GB en el repositorio y esta etiquetado con el tipo de arquitectura `qwen3_5_text`. Se trata de un checkpoint de desarrollo ("pilot/smoke run"), no de un lanzamiento estable: la propia model card advierte de que los hiperparametros mas alla del nombre del run no estan registrados en el repositorio.
 
-La model card es una plantilla autogenerada sin contenido sustantivo: no documenta datos de entrenamiento, hiperparametros, licencia ni idiomas. Toda la informacion tecnica disponible procede de los metadatos del Hub (tags, tamano de parametros y tamano del repo).
+Su relevancia es fundamentalmente metodologica: sirve como evidencia empirica de que el ajuste por preferencias con GRPO sobre un modelo base de ~2B parametros puede aplicarse a tareas de razonamiento matematico en una lengua de bajos recursos, manteniendo a la vez un rendimiento razonable en ingles (0,7938 de exactitud en el split de evaluacion en `en` frente a 0,2585 en `min`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (etiqueta `qwen3_5_text`; base concreta no disponible) |
-| Parametros totales | 1.881.825.088 (~1,88 mil millones) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5_text`) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado; no se infiere del tamano del repo) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican GGUF) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | `min` (minangkabau) declarado en la model card; evaluacion tambien en `en` |
+| Licencia | MIT (segun la model card; el campo de licencia de la ficha de HF no esta disponible) |
+| Formato de pesos | safetensors |
+| Modelo base | `Qwen/Qwen3.5-2B` |
+| Metodo de entrenamiento | GRPO con LoRA (r=16, alpha=32, dropout=0,05) |
+| Tamano del repositorio | 3,9 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de la familia Qwen, segun la etiqueta `qwen3_5_text` del Hub. El modelo base exacto del que parte no se especifica en la informacion disponible. El ajuste se realizo con TRL (tag `trl`) usando GRPO (tag `grpo`), un algoritmo de optimizacion de politica que genera multiples respuestas por prompt, las puntua con una funcion de recompensa y actualiza el modelo para favorecer las respuestas mejor valoradas sin necesidad de un modelo critico separado.
+El checkpoint parte de `Qwen/Qwen3.5-2B`, un modelo de la familia Qwen3.5 con arquitectura transformer y etiqueta de tipo `qwen3_5_text` en Hugging Face. Sobre ese modelo base se aplica un ajuste fino con LoRA de rango 16 (`lora_r=16`), `lora_alpha=32` y `lora_dropout=0,05`, dirigido a un conjunto amplio de modulos: `in_proj_qkv`, `k_proj`, `up_proj`, `in_proj_z`, `down_proj`, `gate_proj`, `in_proj_a`, `q_proj`, `v_proj`, `in_proj_b`, `out_proj` y `o_proj`. La presencia de modulos `in_proj_*` sugiere componentes de tipo SSM o hibridos en la arquitectura base, aunque la model card no lo detalla.
 
-El nombre del repositorio sugiere que el entrenamiento se hizo sobre GSM8K con 100 pasos o iteraciones y una configuracion "min". No se documentan el numero de tokens de entrenamiento, la composicion del dataset, la funcion de recompensa concreta ni si hubo etapas previas de SFT o DPO. La model card no aporta hiperparametros, regimen de precision ni detalles de infraestructura.
+El metodo de optimizacion es GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo sin modelo critico que compara respuestas dentro de un grupo para estimar la ventaja. El entrenamiento se realiza sobre GSM8K en el idioma `min` (minangkabau), dentro de un estudio de "native-preference-tuning" cuyo objetivo es evaluar si el ajuste por preferencias transfiere capacidades de razonamiento matematico a lenguas de bajos recursos. La model card no registra el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases adicionales de SFT o DPO; la tabla de "Training data" aparece vacia. El checkpoint se describe explicitamente como un "dev run" fuera del registro oficial del estudio.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento aritmetico de varios pasos, presumiblemente reforzado sobre GSM8K mediante GRPO.
-- Compatibilidad con la API de `transformers` y con endpoints compatibles (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso general: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto autoregresiva en el idioma `min` y en ingles.
+- Razonamiento matematico de tipo GSM8K (problemas aritmeticos de varios pasos) tras el ajuste con GRPO.
+- Evaluacion con el scorer `numeric_match_locale`, lo que indica que el modelo produce respuestas numericas comparables localmente.
+- Decodificacion determinista soportada (temperatura 0,0 en la evaluacion) y generacion hasta 2048 tokens.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el ajuste se limita a GSM8K.
+- Capacidades multilingues: limitadas a `min` y `en` segun la evaluacion publicada.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de pipelines de RL: el modelo sirve como banco de pruebas para reproducir un ciclo GRPO sobre un modelo pequeno y medir el efecto de 100 pasos de refuerzo en tareas aritmeticas.
-- Investigacion en razonamiento matematico: permite comparar la precision en GSM8K antes y despues del ajuste, aislando el efecto del refuerzo frente al SFT.
-- Generacion de cadenas de razonamiento en entornos educativos: util para prototipar asistentes que expliquen la resolucion paso a paso de problemas aritmeticos, con la cautela de verificar cada resultado.
-- Fine-tuning posterior: al ser un modelo de ~1,88 mil millones de parametros en safetensors, se puede reutilizar como punto de partida para otros ajustes con TRL sobre datasets propios.
-- Despliegue en entornos de bajos recursos: su tamano permite ejecutarlo en una unica GPU de consumo para demos y pruebas de integracion con la API de `transformers`.
-- Benchmark interno de tecnicas de RL: sirve para comparar GRPO frente a otras variantes (PPO, DPO) manteniendo constante el modelo base y el dataset.
+- Investigacion sobre ajuste por preferencias en lenguas de bajos recursos: el checkpoint sirve como punto de partida reproducible para estudiar como GRPO con LoRA afecta al rendimiento en minangkabau frente al modelo base.
+- Evaluacion comparativa de metodos de RLHF/GRPO: util para medir el delta de exactitud entre el modelo base y el checkpoint ajustado sobre el split de `gsm8k-min`.
+- Generacion de soluciones aritmeticas en minangkabau: el modelo puede responder problemas de GSM8K en `min` con una exactitud del ~25,85 %, util como linea base en tareas educativas o de traduccion asistida.
+- Prototipado de pipelines de evaluacion multilingue: el scorer `numeric_match_locale` y los splits `gsm8k-min` y `gsm8k-en` permiten montar benchmarks reproducibles con intervalos de Wilson al 95 %.
+- Estudio de transferencia cross-lingue: comparar el rendimiento en `en` (0,7938) frente a `min` (0,2585) para analizar la brecha de capacidades entre idiomas de altos y bajos recursos.
+- Base para ajustes adicionales: al ser un LoRA sobre Qwen3.5-2B, puede combinarse con otros adaptadores o continuar el entrenamiento con datos adicionales de `min`.
+- Generacion de texto general en minangkabau: aunque no es su objetivo principal, el modelo hereda las capacidades generativas del base Qwen3.5-2B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados en la model card son los siguientes, con scorer `numeric_match_locale`, temperatura 0,0, max tokens 2048 e intervalos de Wilson al 95 %:
+
+| Eval | Condicion | Exactitud | n | Base | Delta | Datos de evaluacion |
+|---|---|---|---|---|---|---|
+| min | dev eval (fuera de la matriz) | 0,2585 [0,236; 0,283] | 1319 | ? | ? | `sanggusti/gsm8k-min@d468efb6` |
+| en | dev eval (fuera de la matriz) | 0,7938 [0,771; 0,815] | 1319 | ? | ? | `sanggusti/gsm8k-en@7b1298ef` |
+
+Los valores de referencia del modelo base y los deltas no estan registrados en la model card (aparecen como `?`). No se han publicado resultados de MMLU, HumanEval, GSM8K estandar ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 3,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 5 y 7 GB para contextos moderados.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 2 GB de pesos; en 4 bits, alrededor de 1 GB, aunque no se publican pesos GGUF oficiales.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores para bf16; A100/H100 no son necesarias por el tamano del modelo.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bf16 y en tarjetas con 4-6 GB si se cuantiza.
-- Opciones de despliegue: `transformers` (libreria declarada), servidores compatibles con la API de OpenAI por el tag `endpoints_compatible`; vLLM, TGI o llama.cpp requeririan conversion o verificacion no documentada.
+- VRAM estimada para inferencia: no disponible de forma fiable. El recuento de parametros no esta verificado y la model card no lo documenta; el tamano del repositorio (3,9 GB) incluye pesos y posibles artefactos de entrenamiento, por lo que no debe usarse para inferir VRAM.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del tamano real del modelo base Qwen3.5-2B, que no se detalla en la informacion proporcionada.
+- Opciones de despliegue: al publicarse en safetensors con `transformers`, es desplegable con la libreria `transformers` y, presumiblemente, con servidores compatibles (vLLM, TGI) si el modelo base lo soporta; no se documentan conversiones a GGUF ni a Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sanggusti/dev-gsm8k-min-grpo-100-r1 | ~1,88 mil millones | no disponible | GRPO sobre GSM8K | no disponible | Hugging Face |
-| Qwen2.5-1.5B-Instruct | ~1,54 mil millones | 32.768 tokens (segun modelo base Qwen2.5) | SFT + preferencias | Apache 2.0 (Qwen2.5) | Hugging Face |
-| DeepSeek-R1-Distill-Qwen-1.5B | ~1,78 mil millones | 32.768 tokens (segun modelo base) | Destilacion de razonamiento | MIT (DeepSeek-R1) | Hugging Face |
+| `sanggusti/dev-gsm8k-min-grpo-100-r1` | no disponible (base Qwen3.5-2B) | no disponible | min: 0,2585; en: 0,7938 (scorer `numeric_match_locale`) | MIT | Hugging Face (124 descargas) |
+| `Qwen/Qwen3.5-2B` (modelo base) | ~2B (segun nombre) | no disponible | no disponible en la informacion proporcionada | no disponible | Hugging Face |
+| Otros checkpoints de ajuste GRPO sobre Qwen3.5-2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa es orientativa: los datos de los modelos alternativos corresponden a sus fichas publicas y no se han verificado contra este repositorio. El modelo de sanggusti no documenta licencia ni contexto, lo que limita la comparacion directa.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria; la informacion proporcionada solo incluye el checkpoint y su modelo base.
 
 ## Limitaciones y advertencias
 
-- Model card autogenerada sin informacion sustantiva: no hay datos de sesgos, riesgos ni recomendaciones de uso.
-- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de integrarlo en produccion.
-- Riesgo de alucinacion elevado en tareas fuera de GSM8K, al ser un ajuste especializado y de pocos pasos.
-- Posible sobreajuste al formato de GSM8K y a la funcion de recompensa empleada; el rendimiento en matematicas fuera de ese dataset no esta documentado.
-- Sin informacion sobre idiomas: no se garantiza un comportamiento correcto en castellano.
-- Sin datos de evaluacion: no hay evidencia publicada de mejora frente al modelo base.
-- Repositorio con 0 descargas y 0 likes: no hay validacion por parte de la comunidad.
-- El tag `qwen3_5_text` no identifica con precision el modelo base, lo que dificulta reproducir el entrenamiento.
+- Checkpoint de desarrollo ("pilot/smoke run"): los hiperparametros mas alla del nombre del run no estan registrados en el repositorio, lo que dificulta la reproducibilidad.
+- Brecha de rendimiento entre idiomas: 0,2585 en `min` frente a 0,7938 en `en`, lo que indica que el ajuste en minangkabau no alcanza el nivel del ingles en la misma tarea.
+- La tabla de datos de entrenamiento aparece vacia en la model card; no se documenta el numero de filas, revision ni cobertura del dataset.
+- Los valores de referencia del modelo base y los deltas no estan publicados, por lo que no puede cuantificarse la mejora atribuible al ajuste GRPO.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano del repositorio.
+- Licencia MIT declarada en la model card, pero el campo de licencia de la ficha de Hugging Face no esta disponible; conviene verificar la licencia del modelo base Qwen3.5-2B antes de uso comercial.
+- No se documentan capacidades de tool calling, agentes, vision ni audio; el alcance es exclusivamente texto y razonamiento aritmetico.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
+- Uso en produccion: no recomendado sin una evaluacion adicional, dado el caracter de checkpoint de desarrollo y la ausencia de datos de contexto, cuantizacion y despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-min-grpo-100-r1
-- Perfil del autor: https://huggingface.co/sanggusti
-- Documentacion de TRL (GRPO): https://huggingface.co/docs/trl
-- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de ML: https://mlco2.github.io/impact
+- Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-min-grpo-100-r1
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Dataset de evaluacion en minangkabau: https://huggingface.co/datasets/sanggusti/gsm8k-min
+- Dataset de evaluacion en ingles: https://huggingface.co/datasets/sanggusti/gsm8k-en

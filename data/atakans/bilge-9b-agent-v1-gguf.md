@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Bilge-9B-Agent-v1 es un modelo de lenguaje de 9.031.693.312 parámetros (aproximadamente 9B) especializado en razonamiento con llamada a herramientas (tool calling) en turco e inglés. Lo desarrolla el usuario atakans sobre la base BILGEM-AI/Bilge-9B-base, un modelo de la familia Qwen3 según las etiquetas del repositorio, y esta ficha concreta corresponde a la versión cuantizada en GGUF del modelo fusionado atakans/Bilge-9B-Agent-v1.
+Bilge-9B-Agent-v1-GGUF es la distribucion en formato GGUF del modelo atakans/Bilge-9B-Agent-v1, un modelo de lenguaje de 9.031 millones de parametros especializado en tool calling y razonamiento agentico en turco e ingles. Lo desarrolla el usuario atakans sobre la base BILGEM-AI/Bilge-9B-base, un modelo de arquitectura tipo Qwen3 segun las etiquetas del repositorio, y se ha afinado en dos etapas: SFT seguido de GRPO (Group Relative Policy Optimization) para reforzar la precision en llamadas a herramientas.
 
-El modelo resuelve el problema de la generación fiable de llamadas a funciones (JSON válido, selección de herramienta y abstención cuando no procede usar ninguna) en un contexto bilingüe turco-inglés, un nicho poco cubierto por los modelos generalistas. Su entrenamiento combina una primera fase de ajuste supervisado (SFT) con una segunda fase de optimización por política con GRPO, lo que según la model card eleva la tasa de acierto estricto en dominio del 87,5 % al 89,0 % y la validez del JSON de herramientas del 98,3 % al 99,4 %.
+El modelo resuelve un problema concreto: la mayoria de los modelos open source con buen soporte de function calling estan dominados por el ingles, mientras que el turco queda relegado a un rendimiento pobre en tareas de agentes. Bilge-9B-Agent-v1 cubre ese hueco con un entrenamiento especifico sobre un dataset propio de 4.800 filas de tool calling agentico en turco, combinado con datos de function calling en ingles (NousResearch/hermes-function-calling-v1) y datos de instrucciones en turco (TFLai/Turkish-Alpaca).
 
-La relevancia actual reside en su empaquetado práctico: se distribuye en dos cuantizaciones GGUF (Q8_0 de 9,0 GB y Q4_K_M de 5,2 GB) que caben en GPU de consumo, con velocidades medidas en una RTX 4090 de 89,7 y 139,4 tokens por segundo respectivamente a 16K de contexto. La longitud máxima de contexto no se especifica en la información disponible.
+Esta variante GGUF es relevante porque permite ejecutar el modelo en hardware de consumo: la cuantizacion Q4_K_M ocupa 5,2 GB y alcanza 139,4 tok/s en una RTX 4090 con 6,6 GiB de VRAM a 16K de contexto, lo que lo hace desplegable en estaciones de trabajo convencionales mediante llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, según etiquetas del repositorio); detalles de capas y atención no disponibles |
-| Parametros totales | 9.031.693.312 (aproximadamente 9B) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (los ejemplos de despliegue usan -c 16384) |
-| Tipos de cuantizacion | Q8_0 (9,0 GB) y Q4_K_M (5,2 GB) en esta ficha GGUF |
-| Idiomas soportados | Turco (tr) e inglés (en) |
-| Licencia | bilge-community-1.0 (license: other; enlace a bilge.gov.tr/license) |
-| Formato de pesos | GGUF (modelo fusionado en BF16 disponible en el repo base) |
+| Arquitectura | Transformer tipo Qwen3 (según etiquetas del repo; detalles no disponibles) |
+| Parametros totales | 9.031.693.312 (9,03B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 16.384 tokens (valor usado en los benchmarks del autor; maximo nativo no disponible) |
+| Tipos de cuantizacion | Q8_0 y Q4_K_M |
+| Idiomas soportados | Turco (tr) e ingles (en) |
+| Licencia | bilge-community-1.0 (licencia custom, enlace en bilge.gov.tr/license) |
+| Formato de pesos | GGUF (derivado del modelo BF16 fusionado atakans/Bilge-9B-Agent-v1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BILGEM-AI/Bilge-9B-base, un transformer de aproximadamente 9B parámetros que las etiquetas identifican con la familia Qwen3. Sobre esa base se aplica un entrenamiento en dos etapas: primero un ajuste supervisado (SFT) y después una fase de GRPO (Group Relative Policy Optimization, una variante de RL sin modelo crítico separado). Esta combinación está orientada específicamente a mejorar la calidad de las llamadas a herramientas y la decisión de abstenerse cuando no hay herramienta adecuada.
+El modelo parte de BILGEM-AI/Bilge-9B-base, un modelo de 9.000 millones de parametros con arquitectura de tipo Qwen3 segun las etiquetas del repositorio. El autor no publica en la model card detalles sobre el numero de capas, dimensiones de atencion ni la composicion exacta del dataset de preentrenamiento de la base, por lo que esa informacion queda como no disponible.
 
-Los datos de entrenamiento provienen de tres conjuntos declarados: atakans/tr-agentic-tool-calling-v1 (4.800 filas de datos agénticos y GRPO en turco), NousResearch/hermes-function-calling-v1 y TFLai/Turkish-Alpaca. No se especifica el número total de tokens de entrenamiento ni la composición exacta del dataset. La model card indica que el parámetro --repeat-penalty 1.0 está preconfigurado en los metadatos del GGUF para el caso de uso de tool calling.
+El afinamiento se realizo en dos etapas: una primera fase de SFT (supervised fine-tuning) y una segunda fase de GRPO, una variante de aprendizaje por refuerzo con recompensas relativas de grupo, orientada a mejorar la precision en la generacion de llamadas a herramientas. Los datos de entrenamiento combinan tres fuentes: atakans/tr-agentic-tool-calling-v1 (dataset propio de 4.800 filas de tool calling agentico en turco), NousResearch/hermes-function-calling-v1 (function calling en ingles) y TFLai/Turkish-Alpaca (instrucciones en turco). La model card indica que el GGUF lleva preajustado el parametro repeat-penalty a 1.0 en sus metadatos, algo que el autor recomienda mantener para tool calling.
 
 ## Capacidades
 
-- Generación de llamadas a herramientas (tool calling / function calling) con salida JSON válida en el 99,4 % de los casos según la evaluación del autor.
-- Razonamiento agéntico multi-paso orientado a la selección y encadenamiento de herramientas.
-- Abstención controlada: decide no invocar ninguna herramienta cuando la consulta no lo requiere (56,0 % de acierto en el conjunto de evaluación de abstención).
-- Generalización a herramientas no vistas en entrenamiento (zero-shot): 66,0 % de acierto estricto y 77,1 % de conformidad de esquema con 10 herramientas nuevas.
-- Capacidades bilingües turco-inglés, con mejor rendimiento declarado en inglés (96,0 %) que en turco (86,7 %) en el conjunto en dominio.
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (thinking mode) en la información disponible.
+- Generacion de texto conversacional en turco e ingles.
+- Tool calling y function calling con salida JSON estructurada (99,4% de JSON valido en los benchmarks del autor).
+- Razonamiento agentico multi-paso, entrenado explicitamente con GRPO sobre tareas de agente.
+- Capacidad de abstencion: el modelo puede decidir no invocar herramientas cuando no corresponde (56,0% de acierto en abstencion segun el autor).
+- Generalizacion zero-shot a herramientas no vistas durante el entrenamiento (66,0% de exito en un conjunto de 100 preguntas con 10 herramientas nuevas).
+- Soporte de etiquetas think (modo de razonamiento) heredado de la familia Qwen3 segun las etiquetas del repo.
 
 ## Casos de uso
 
-- Automatización de atención al cliente en turco: el modelo puede gestionar conversaciones multi-turno e invocar herramientas de consulta de pedidos o estado de cuenta, con un JSON de llamada válido en el 99,4 % de los casos, lo que reduce errores de integración en producción.
-- Agentes de back-office para empresas turcas: encadenamiento de varias herramientas (consulta de bases de datos, envío de correos, actualización de registros) gracias a su entrenamiento específico en razonamiento agéntico multi-paso.
-- Integración en pipelines de CI/CD y asistentes de desarrollo: al soportar function calling estructurado, puede conectarse a APIs de compilación, despliegue o monitorización y decidir qué acción ejecutar según el contexto.
-- Despliegue en local con llama.cpp: la cuantización Q4_K_M (5,2 GB, 139,4 tok/s en RTX 4090) permite ejecutar el agente en estaciones de trabajo con GPU de consumo sin depender de la nube, útil para entornos con requisitos de privacidad.
-- Enrutamiento de consultas y selección de herramienta: el modelo puede actuar como capa de decisión que determina si una petición requiere una herramienta, cuál y con qué argumentos, incluyendo la abstención cuando no procede.
-- Asistentes bilingües turco-inglés para soporte técnico: permite atender a usuarios en ambos idiomas con un único modelo y mantener la coherencia en la generación de llamadas a funciones.
-- Evaluación y prototipado de sistemas agénticos: su conjunto de datos de entrenamiento público (atakans/tr-agentic-tool-calling-v1, 4.800 filas) y sus métricas de abstención y zero-shot facilitan reproducir y comparar pipelines de tool calling en turco.
+- Atencion al cliente automatizada en turco: el modelo gestiona conversaciones multi-turno con 16K tokens de contexto y puede invocar funciones de consulta de pedidos, devoluciones o estado de cuenta, manteniendo el JSON valido en el 99,4% de los casos segun los datos del autor.
+- Agentes de automatizacion de back-office: integracion en pipelines que requieren decidir entre llamar a una API o responder directamente, aprovechando la capacidad de abstencion (56,0%) para evitar invocaciones innecesarias.
+- Asistentes de desarrollo para equipos turcohablantes: generacion y ejecucion de llamadas a herramientas en entornos donde el idioma de trabajo es el turco, un nicho poco cubierto por modelos open source.
+- Sistemas RAG con function calling: el modelo puede decidir cuando consultar un indice vectorial o una base de datos como herramienta y devolver la respuesta en el idioma del usuario.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: la version Q4_K_M (5,2 GB, 6,6 GiB VRAM, 139,4 tok/s en RTX 4090) permite ejecutar el agente en local con llama.cpp u Ollama.
+- Evaluacion de agentes en turco: util como modelo de referencia para benchmarks de tool calling en turco, dado que el autor publica resultados detallados de SFT frente a GRPO.
+- Prototipado de agentes con herramientas nuevas: la generalizacion zero-shot a herramientas no vistas (66,0%) permite probar esquemas de herramientas nuevos sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 300 preguntas reservadas (held-out):
+Resultados publicados por el autor sobre 300 preguntas held-out:
 
-| Benchmark | Base (Bilge-9B-base) | Etapa 1 (SFT) | Etapa 2 (SFT + GRPO) |
+| Benchmark | Base (Bilge-9B-base) | Stage 1 (SFT) | Stage 2 (SFT + GRPO) |
 |---|---:|---:|---:|
-| Acierto estricto en dominio (200: 150 TR + 50 EN) | 0,0 % | 87,5 % | 89,0 % (TR 86,7 %, EN 96,0 %) |
-| JSON de herramienta válido | 0,0 % | 98,3 % | 99,4 % |
-| Abstención (sin herramienta) | no disponible | 48,0 % | 56,0 % |
-| Zero-shot con herramientas no vistas (100, 10 nuevas) | 0,0 % | 64,0 % | 66,0 % (esquema 77,1 %) |
+| In-Domain Strict Pass (200: 150 TR + 50 EN) | 0,0% | 87,5% | 89,0% (TR 86,7%, EN 96,0%) |
+| Tool JSON Valid | 0,0% | 98,3% | 99,4% |
+| Abstention (No-Tool) | — | 48,0% | 56,0% |
+| Zero-Shot Unseen Tools (100, 10 herramientas nuevas) | 0,0% | 64,0% | 66,0% (Schema 77,1%) |
 
-Rendimiento de inferencia medido en RTX 4090 con contexto de 16K:
+Rendimiento de inferencia en RTX 4090 con 16K de contexto:
 
-| Cuantización | Tamano | VRAM | Velocidad |
+| Cuantizacion | Tamano | Velocidad | VRAM |
 |---|---:|---:|---:|
-| Q8_0 | 9,0 GB | 10,2 GiB | 89,7 tok/s |
-| Q4_K_M | 5,2 GB | 6,6 GiB | 139,4 tok/s |
+| Q8_0 | 9,0 GB | 89,7 tok/s | 10,2 GiB |
+| Q4_K_M | 5,2 GB | 139,4 tok/s | 6,6 GiB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6,6 GiB para Q4_K_M y 10,2 GiB para Q8_0 a 16K de contexto (datos medidos por el autor en RTX 4090).
-- GPU recomendadas: RTX 4090 para las velocidades declaradas; cualquier GPU con al menos 10-12 GB de VRAM para Q4_K_M y 12-16 GB para Q8_0. Para servidores, A100 o H100 permitirían mayor paralelismo y contextos más largos, aunque no se aportan cifras.
-- Cabe en GPU de consumo: sí, Q4_K_M en tarjetas de 8 GB o más (con margen ajustado) y Q8_0 en tarjetas de 12 GB o más.
-- Opciones de despliegue: llama.cpp (llama-server) es el método documentado, con --jinja, plantilla de chat propia y --repeat-penalty 1.0. Al ser GGUF, también es compatible con Ollama y otros runners basados en llama.cpp; el soporte en vLLM o TGI no está confirmado para este formato.
-- Latencia y throughput: 139,4 tok/s (Q4_K_M) y 89,7 tok/s (Q8_0) en RTX 4090 a 16K de contexto, según el autor.
+- VRAM estimada para inferencia: 6,6 GiB con Q4_K_M y 10,2 GiB con Q8_0 a 16K de contexto (datos del autor en RTX 4090).
+- GPU recomendadas: RTX 4090 para los datos medidos; cualquier GPU con al menos 8 GB de VRAM puede ejecutar Q4_K_M a contextos menores. Para Q8_0 se recomienda un minimo de 12 GB de VRAM.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 4080, RTX 3090 y tarjetas con 8-12 GB de VRAM usando Q4_K_M.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama y cualquier runtime compatible con GGUF. El autor proporciona un comando concreto para llama-server con `-c 16384 -ngl 99 --jinja --chat-template-file chat_template.jinja --repeat-penalty 1.0`.
+- Latencia y throughput: 139,4 tok/s con Q4_K_M y 89,7 tok/s con Q8_0 en RTX 4090 a 16K de contexto. No hay datos para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bilge-9B-Agent-v1 (GGUF) | ~9B | no disponible | Tool calling TR/EN, SFT + GRPO | bilge-community-1.0 | Hugging Face (GGUF y BF16) |
-| Qwen3-8B | ~8B | no disponible en esta ficha | Modelo generalista multilingüe | Apache 2.0 (según familia Qwen3) | Hugging Face |
-| Hermes 3 (8B) | ~8B | no disponible en esta ficha | Function calling generalista | Llama 3 Community License (según variante) | Hugging Face |
+| Bilge-9B-Agent-v1-GGUF | 9,03B | 16K (usado) | Si, con GRPO | bilge-community-1.0 | GGUF en Hugging Face |
+| Qwen3-8B | 8B aprox. | No disponible en esta ficha | Si | Apache 2.0 (segun familia Qwen3) | Hugging Face |
+| Llama 3.1 8B Instruct | 8B | 128K | Si | Llama 3.1 Community License | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada; la comparación se limita a parámetros, enfoque y licencia.
+La comparativa se limita a los datos disponibles en esta ficha; no se han publicado cifras comparativas directas con Qwen3-8B o Llama 3.1 8B en la informacion proporcionada. La principal diferencia de Bilge-9B-Agent-v1 es su especializacion en turco y su licencia comunitaria propia, que no es Apache 2.0 ni una licencia estandar permisiva.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al entrenarse con Turkish-Alpaca y Hermes, puede heredar sesgos de esos conjuntos.
-- Riesgo de alucinación: aunque el 99,4 % de los JSON son válidos, la validez sintáctica no garantiza que los argumentos sean correctos; la abstención solo acierta en el 56,0 %, por lo que puede invocar herramientas innecesarias o no invocarlas cuando debería.
-- Limitaciones de idioma: solo turco e inglés; el rendimiento en turco (86,7 %) es inferior al de inglés (96,0 %) en el conjunto en dominio.
-- Contexto: la longitud máxima no está documentada; los ejemplos usan 16K y no se garantiza un comportamiento correcto más allá.
-- Licencia: bilge-community-1.0 (license: other) con enlace a bilge.gov.tr/license; es imprescindible revisar sus términos antes de uso comercial, ya que no es una licencia de código abierto estándar.
-- Producción: el autor advierte de mantener --repeat-penalty 1.0 para tool calling; cambiarlo puede degradar la calidad de las llamadas. El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que carece de validación externa.
-- El rendimiento zero-shot con herramientas nuevas (66,0 %) es notablemente inferior al rendimiento en dominio (89,0 %), lo que limita su uso con esquemas de herramientas no vistos durante el entrenamiento.
+- La licencia bilge-community-1.0 es una licencia custom: es imprescindible revisar los terminos en https://bilge.gov.tr/license antes de cualquier uso comercial o redistribucion.
+- El modelo solo soporta turco e ingles; no hay datos de rendimiento en otros idiomas.
+- La abstencion (decidir no llamar a una herramienta) solo acierta en el 56,0% de los casos segun el autor, lo que implica un riesgo relevante de invocaciones espurias en produccion.
+- La generalizacion a herramientas no vistas es del 66,0%, con un 77,1% de esquema valido: en dominios con esquemas muy distintos a los de entrenamiento puede fallar.
+- El contexto maximo nativo no esta documentado; los 16K son el valor usado en los benchmarks, no necesariamente el limite del modelo.
+- Riesgo de alucinacion en respuestas conversacionales: no se han publicado evaluaciones especificas de factualidad.
+- El parametro repeat-penalty debe mantenerse en 1.0 para tool calling; valores distintos pueden degradar la validez del JSON.
+- No hay informacion sobre sesgos del modelo ni sobre la composicion completa del dataset de preentrenamiento de la base.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/atakans/Bilge-9B-Agent-v1-GGUF
-- Modelo fusionado BF16: https://huggingface.co/atakans/Bilge-9B-Agent-v1
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Dataset de entrenamiento agéntico en turco: https://huggingface.co/datasets/atakans/tr-agentic-tool-calling-v1
-- Dataset Hermes function calling: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
-- Dataset Turkish-Alpaca: https://huggingface.co/datasets/TFLai/Turkish-Alpaca
+- Repositorio GGUF: https://huggingface.co/atakans/Bilge-9B-Agent-v1-GGUF
+- Modelo base BF16: https://huggingface.co/atakans/Bilge-9B-Agent-v1
+- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Dataset de tool calling agentico en turco: https://huggingface.co/datasets/atakans/tr-agentic-tool-calling-v1
+- Dataset de function calling en ingles: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
+- Dataset de instrucciones en turco: https://huggingface.co/datasets/TFLai/Turkish-Alpaca
 - Licencia: https://bilge.gov.tr/license

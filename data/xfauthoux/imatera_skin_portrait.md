@@ -2,94 +2,86 @@
 
 ## Resumen
 
-Imatera Skin Portrait es un adaptador LoRA de rango 16 desarrollado por el usuario xfauthoux para el modelo de difusion FLUX.2 [dev] de Black Forest Labs. Su proposito es corregir uno de los defectos mas citados del modelo base en generacion de retratos: el exceso de suavizado de la piel, que produce un aspecto plastico y poco fotografico. El LoRA anade microtextura realista (poros, ridulas, pecas, variacion de tono) sin necesidad de prompt de activacion.
+Imatera Skin Portrait es un LoRA (Low-Rank Adaptation) de rango 16 desarrollado por el usuario xfauthoux para el modelo de generacion de imagenes FLUX.2 [dev] de Black Forest Labs. Su proposito es corregir el aspecto excesivamente liso que produce el modelo base en retratos fotograficos, anadiendo realismo de piel: poros, ridulas, pecas y tonos mas naturales. Fue creado para el proyecto Imatera (imatera.fr) y se distribuye como adaptador PEFT en formato safetensors.
 
-El adaptador se publica como pesos PEFT en formato `pytorch_lora_weights.safetensors`, con un tamano de repositorio de 0.3 GB, y esta pensado para cargarse directamente en ComfyUI mediante `LoraLoaderModelOnly` sobre el UNET de FLUX.2 [dev]. No modifica el pipeline de texto a imagen ni requiere arquitectura adicional: es un ajuste de bajo rango sobre el modelo de difusion existente.
+El adaptador no requiere palabra de activacion (trigger word) y se recomienda aplicarlo con una fuerza de 0.6, pudiendo subirse hasta 1.0 para un resultado mas documental. El repositorio ocupa 0.3 GB y esta pensado para cargarse directamente en ComfyUI mediante el nodo LoraLoaderModelOnly sobre el UNET de FLUX.2 [dev].
 
-Es relevante para estudios y desarrolladores que generan retratos editoriales o fotografia de producto con personas y necesitan un acabado documental, ya que el autor documenta comparativas antes/despues con seed fija y fuerza recomendada de 0.6. La licencia figura como desconocida, lo que condiciona su uso comercial hasta que el autor la aclare.
+Es relevante porque los modelos de difusion de ultima generacion tienden a un acabado "plasticoso" en la piel, y este tipo de LoRA de bajo rango permite ajustar ese comportamiento sin reentrenar el modelo base ni consumir recursos adicionales significativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo de difusion FLUX.2 [dev] |
-| Parametros totales | no disponible (rango 16; repo de 0.3 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (text-to-image; el contexto lo fija FLUX.2 [dev]) |
-| Tipos de cuantizacion | no disponible (pesos LoRA en safetensors; la cuantizacion depende del UNET base) |
-| Idiomas soportados | no disponible (los prompts del ejemplo estan en ingles) |
-| Licencia | unknown |
-| Formato de pesos | safetensors (`pytorch_lora_weights.safetensors`, formato PEFT) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre FLUX.2 [dev] |
+| Parametros totales | no disponible (rango 16; tamano del repo 0.3 GB) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica (modelo text-to-image) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (prompts en ingles segun ejemplos) |
+| Licencia | flux-dev-non-commercial-license (FLUX [dev] Non-Commercial) |
+| Formato de pesos | safetensors (PEFT, `pytorch_lora_weights.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA de rango 16 aplicado sobre FLUX.2 [dev], el modelo de difusion de Black Forest Labs. El adaptador no introduce cambios arquitectonicos: inyecta matrices de bajo rango en las capas del UNET, de modo que el modelo base conserva su comportamiento general y el LoRA desplaza la distribucion de salida hacia texturas de piel mas realistas. El archivo se distribuye en formato PEFT y se carga con `LoraLoaderModelOnly` en ComfyUI, encadenado entre `UNETLoader` (flux2_dev) y `BasicGuider`.
+Se trata de un adaptador LoRA de rango 16 disenado para inyectarse en las capas del modelo base FLUX.2 [dev], un modelo de difusion texto-a-imagen de Black Forest Labs. El LoRA modifica el comportamiento del modelo base en la generacion de texturas de piel en retratos, sin alterar la arquitectura subyacente ni requerir un modelo completo adicional.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes, el numero de pasos, la resolucion de entrenamiento ni si se aplicaron tecnicas de regularizacion o captions especificos. El autor no documenta hiperparametros de entrenamiento ni curva de perdida. Tampoco se indica si el ajuste se hizo sobre el modelo completo o sobre una variante cuantizada. La unica informacion tecnica verificable es el rango (16), la ausencia de palabra de activacion y la fuerza recomendada (0.6, ampliable hasta 1.0).
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes utilizadas, el numero de pasos de entrenamiento ni la composicion de los datos. Tampoco se documenta el uso de tecnicas como RLHF o DPO (no aplicables en este contexto de difusion). La unica innovacion tecnica destacable es el propio enfoque de LoRA de bajo rango para ajuste fino de estilos fotograficos sobre un modelo de difusion moderno.
 
 ## Capacidades
 
-- Generacion de retratos fotograficos con microtextura de piel: poros, ridulas, pecas y variacion de tez.
-- Correccion del sesgo de suavizado del FLUX.2 [dev] base, sin cambiar el estilo global de la imagen.
-- Funciona sin trigger word: se activa por la sola presencia del LoRA en el grafo, lo que simplifica los prompts.
-- Compatible con el pipeline text-to-image de FLUX.2 [dev]: herencia de sus capacidades de composicion, iluminacion y encuadre.
-- Ajuste de intensidad continuo entre 0.0 y 1.0, con 0.6 como punto de equilibrio recomendado.
-- Integracion directa en ComfyUI mediante nodos nativos (`LoraLoaderModelOnly`).
-- No aporta capacidades de tool calling, agentes, vision ni audio: es exclusivamente un adaptador de generacion de imagen.
+- Generacion de retratos fotograficos realistas con textura de piel mejorada (poros, ridulas, pecas, tono natural).
+- Funciona como adaptador sobre FLUX.2 [dev], heredando las capacidades de generacion texto-a-imagen del modelo base.
+- No requiere palabra de activacion: el efecto se aplica directamente al cargar el LoRA.
+- Fuerza ajustable entre 0.6 (recomendada) y 1.0 (rendimiento mas documental).
+- Compatible con ComfyUI mediante `UNETLoader` + `LoraLoaderModelOnly` + `BasicGuider`.
+- No dispone de capacidades de tool calling, agentes, vision ni audio (es un modelo text-to-image).
+- Capacidades multilingues: no documentadas; los ejemplos de prompt estan en ingles.
 
 ## Casos de uso
 
-- Retrato editorial para publicaciones: con fuerza 0.6 y prompts de iluminacion natural (ventana, 85 mm, f/2) se obtienen imagenes con acabado de revista sin retoque posterior de piel.
-- Fotografia de producto con modelo humano: campanas de cosmetica o moda que requieren tez realista para que el producto no desentone con una piel excesivamente lisa.
-- Generacion de avatares y material de marca: retratos consistentes para webs corporativas o fichas de equipo, donde el aspecto plastico del modelo base resulta poco creible.
-- Previsualizacion de casting y storyboards: generacion rapida de referencias de personajes con edad y rasgos especificos (por ejemplo, mujer de 45 anos con canas incipientes y pecas) antes de una sesion real.
-- Ilustracion editorial y prensa: imagenes de acompanamiento con estetica documental, donde la textura de piel aporta verosimilitud y evita la sensacion de imagen sintetica.
-- Prototipado de pipelines de difusion: banco de pruebas para estudiar como un LoRA de bajo rango modifica la distribucion de texturas sin reentrenar el modelo base, util en investigacion sobre control fino de modelos generativos.
-- Contenido para formacion y simulacros: retratos de personas ficticias con rasgos realistas para materiales que no pueden usar imagenes de personas reales por proteccion de datos.
+- Retratos editoriales de alta gama: el LoRA anade textura de piel realista (poros, pecas, ridulas) que el modelo base suaviza en exceso, adecuado para simulaciones de fotografia profesional con luz natural.
+- Generacion de avatares realistas para aplicaciones: permite crear retratos con aspecto fotografico creible para perfiles, demos o prototipos de producto, con control sobre el nivel de realismo via fuerza del LoRA.
+- Pruebas de concepto en estudios de fotografia o agencias: generar variaciones de retratos con estetica editorial antes de una sesion real, usando prompts detallados (edad, iluminacion, optica).
+- Prototipado de campanas de imagen de marca: generar retratos consistentes con un estilo fotografico controlado (fondo neutro, luz de ventana, 85mm f/2) para validar direccion creativa.
+- Investigacion en generacion de imagenes: como caso de estudio de ajuste fino de bajo rango (LoRA rango 16) sobre modelos de difusion para modificar un atributo concreto (realismo de piel) sin reentrenar el modelo base.
+- Educacion y divulgacion: demostrar el impacto de un LoRA en la textura de piel comparando el modelo base frente a distintas fuerzas (0.6, 1.0) con la misma semilla y prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente aporta una comparativa cualitativa antes/despues con prompt, seed (424242), 28 pasos, guidance 4.0, sampler euler y resolucion 896x1152.
-
-| Configuracion | Resultado descrito |
-|---|---|
-| Sin LoRA | Piel suavizada, aspecto plastico |
-| LoRA 0.6 | Textura realista con rasgos faciales estables |
-| LoRA 1.0 | Textura mas documental, pero enfria y desatura la imagen y altera ligeramente los rasgos |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el LoRA en si ocupa muy poco (repo de 0.3 GB); el requisito real lo marca FLUX.2 [dev], no el adaptador.
-- GPU recomendadas: no disponible en la informacion proporcionada para FLUX.2 [dev]; el adaptador no anade requisitos propios.
-- GPU de consumo: no disponible; depende de la variante y cuantizacion del modelo base que se cargue.
-- Despliegue: ComfyUI es la via documentada por el autor (`UNETLoader` → `LoraLoaderModelOnly` → `BasicGuider`). Otros entornos compatibles con PEFT y safetensors no estan documentados.
-- Latencia y throughput: no disponibles; el coste adicional del LoRA sobre la inferencia del modelo base no se ha medido publicamente.
+- VRAM estimada para inferencia: no disponible de forma especifica para el LoRA; depende del modelo base FLUX.2 [dev]. El adaptador en si ocupa 0.3 GB en disco.
+- GPU recomendadas: no disponible en la informacion proporcionada; al ser un adaptador sobre FLUX.2 [dev], los requisitos vendran determinados por el modelo base.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI (via `UNETLoader`, `LoraLoaderModelOnly` y `BasicGuider`). Otras opciones de despliegue no documentadas.
+- Latencia y throughput: no disponibles. Los ejemplos de la model card usan 28 pasos, guidance 4.0, sampler euler y resolucion 896x1152.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Rango / fuerza | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Imatera Skin Portrait (xfauthoux) | LoRA de textura de piel | FLUX.2 [dev] | rango 16; 0.6 recomendado | unknown | Hugging Face, 0 descargas |
-| FLUX.2 [dev] sin adaptador | Modelo de difusion completo | - | - | la de Black Forest Labs | Hugging Face |
-| Otros LoRA de piel para FLUX | LoRA de textura | FLUX.1 / FLUX.2 | no disponible | variable | ecosistema ComfyUI / Civitai |
+| Imatera Skin Portrait (este LoRA) | LoRA rango 16 sobre FLUX.2 [dev] | no disponible (0.3 GB) | no aplica | FLUX [dev] Non-Commercial | Hugging Face (xfauthoux) |
+| FLUX.2 [dev] (modelo base) | Modelo de difusion texto-a-imagen | no disponible en la informacion | no aplica | FLUX [dev] Non-Commercial | Hugging Face (black-forest-labs) |
+| Otros LoRA de retrato sobre FLUX | LoRA | no disponible | no aplica | no disponible | no disponible |
 
-No se dispone de datos verificables de benchmarks ni de alternativas equivalentes documentadas en la informacion proporcionada, por lo que la comparacion cuantitativa con otros LoRA de realismo de piel no esta disponible.
+No se dispone de datos de rendimiento comparativo entre este LoRA y alternativas similares.
 
 ## Limitaciones y advertencias
 
-- Licencia `unknown`: no hay autorizacion explicita para uso comercial; conviene contactar con el autor antes de integrarlo en produccion.
-- A partir de fuerza 0.8-1.0 el LoRA enfria y desatura la imagen completa y modifica ligeramente los rasgos faciales; el propio autor lo advierte.
-- Sin trigger word, el efecto se aplica siempre que el LoRA este cargado, lo que impide desactivarlo selectivamente por prompt.
-- Especifico de retratos: puede introducir textura no deseada en primeros planos de otras superficies (productos, tejidos, fondos).
-- No hay datos de sesgo demografico: se desconoce como responde ante distintos tonos de piel, edades o etnias, un riesgo relevante en generacion de personas.
-- Riesgo de alucinacion visual inherente a los modelos de difusion: rasgos, manos y detalles anatomicos pueden ser inconsistentes, y el LoRA no corrige ese comportamiento.
-- Sin informacion sobre el dataset de entrenamiento: no se puede descartar contaminacion con imagenes de personas reales ni evaluar su procedencia.
-- Modelo practicamente sin adopcion (0 descargas, 0 likes) y sin validacion independiente; el repositorio se actualizo por ultima vez en noviembre de 2026.
-- Depende de FLUX.2 [dev]: cualquier restriccion de licencia o limitacion del modelo base se hereda.
+- A partir de fuerza 0.8-1.0, el LoRA enfria y desatura toda la imagen y modifica ligeramente los rasgos faciales, segun advierte el autor.
+- Licencia no comercial: al ser derivado de FLUX.2 [dev], su uso esta sujeto a la FLUX [dev] Non-Commercial License de Black Forest Labs. Para uso comercial es necesario consultar las licencias de BFL (https://bfl.ai/licensing).
+- Riesgo de alucinacion: no aplica en el sentido de texto, pero como todo modelo de difusion puede generar artefactos o anatomia incorrecta en retratos.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar el comportamiento de FLUX.2 [dev], puede reflejar los sesgos del modelo base en representacion de personas.
+- Limitaciones de idioma: no documentadas; los ejemplos de prompt estan en ingles.
+- Caveat de produccion: el LoRA modifica rasgos faciales a fuerzas altas, por lo que conviene validar la fuerza optima (0.6 recomendada) antes de desplegar en produccion.
+- No se documentan requisitos de hardware especificos ni benchmarks de calidad objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xfauthoux/Imatera_skin_portrait
+- Hugging Face: https://huggingface.co/xfauthoux/Imatera_skin_portrait
 - Modelo base FLUX.2 [dev]: https://huggingface.co/black-forest-labs/FLUX.2-dev
-- Sitio del desarrollador (Imatera): https://imatera.fr
-- Repositorio de ComfyUI (entorno de carga documentado): https://github.com/comfyanonymous/ComfyUI
+- Licencia FLUX [dev] Non-Commercial: https://huggingface.co/black-forest-labs/FLUX.2-dev/blob/main/LICENSE.txt
+- Licencias comerciales de Black Forest Labs: https://bfl.ai/licensing
+- Proyecto Imatera: https://imatera.fr

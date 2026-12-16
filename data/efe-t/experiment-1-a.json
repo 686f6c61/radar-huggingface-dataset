@@ -43,29 +43,24 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Google Scholar",
-      "url": "https://scholar.google.com/",
-      "snippet": "Google Scholar provides a simple way to broadly search for scholarly literature. Search across a wide variety of disciplines and sources: articles, theses, books, abstracts and court opinions."
+      "title": "efe-T/Experiment-1-A · Hugging Face",
+      "url": "https://huggingface.co/efe-T/Experiment-1-A",
+      "snippet": "Downloads are not tracked for this model. How to track Inference Providers NEW This model isn't deployed by any Inference …"
     },
     {
-      "title": "Researchers let AI models run a simulated society. Claude was the ...",
-      "url": "https://fortune.com/2026/05/28/ai-model-simulation-claude-chatgpt-grok-gemini/",
-      "snippet": "An AI startup ran five simulations, each controlled by a different model. The results varied wildly."
+      "title": "efe-T (Efe Aydın) - Hugging Face",
+      "url": "https://huggingface.co/efe-T",
+      "snippet": "Sep 1, 2026 · Freedom in design, precision in compute. No impositions. Just architectures. Independent thinker. Experimental builder."
     },
     {
-      "title": "EFE_Agent/EXPERIMENT_DESIGN.md at master - GitHub",
-      "url": "https://github.com/dengxian06/EFE_Agent/blob/master/EXPERIMENT_DESIGN.md",
-      "snippet": "Contribute to dengxian06/EFE_Agent development by creating an account on GitHub."
+      "title": "efe-T/experimental-Pretrained-base-model · Hugging Face",
+      "url": "https://cdn-avatars.qwak.ai/efe-T/experimental-Pretrained-base-model",
+      "snippet": "Bu depoda yayımlanan özgün HGpt kodu ve model ağırlıkları Apache License 2.0 kapsamında sunulur. Üçüncü taraf kodu, tokenizer …"
     },
     {
-      "title": "courses/published/ai-computer-science/05_action/lab-protocols ... - GitHub",
-      "url": "https://github.com/ActiveInferenceInstitute/courses/blob/main/published/ai-computer-science/05_action/lab-protocols/05_action-lab.md",
-      "snippet": "Set up the T-maze model (4 states, 3 obs, 3 actions) from Module 02. Create the corresponding DiscreteEnvironment and ActiveInferenceAgent. Run 8 steps. Record states, observations, actions, and EFE values. Did the agent visit the cue location before choosing an arm?"
-    },
-    {
-      "title": "Google AI Studio",
-      "url": "https://aistudio.google.com/",
-      "snippet": "Build with Google AI Studio Go from prompt to production with Gemini, Veo, Nano Banana, and more"
+      "title": "efe-T / Experiment-1-A - Pirate Face",
+      "url": "https://pirateface.co/efe-T/Experiment-1-A",
+      "snippet": "Experiment-1-A Modded-GPT training experiment on pre-tokenized GPT-2 FineWeb-Edu shards. The repository contains custom …"
     }
   ]
 }

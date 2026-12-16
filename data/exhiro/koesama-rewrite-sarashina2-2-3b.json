@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "exhiro/KoeSama-rewrite-sarashina2.2-3b",
+  "slug": "exhiro-koesama-rewrite-sarashina2-2-3b",
+  "author": "exhiro",
+  "url": "https://huggingface.co/exhiro/KoeSama-rewrite-sarashina2.2-3b",
+  "created_at": "2026-12-16T17:23:23.000Z",
+  "updated_at": "2026-12-16T17:29:11.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "text-generation",
+    "ja",
+    "en",
+    "base_model:sbintuitions/sarashina2.2-3b-instruct-v0.1",
+    "base_model:quantized:sbintuitions/sarashina2.2-3b-instruct-v0.1",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3355609600,
+  "parameters_human": "3.36B",
+  "storage_bytes": 2066390112,
+  "storage_human": "2.1 GB",
+  "context_length": 8192,
+  "base_model": "sbintuitions/sarashina2.2-3b-instruct-v0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

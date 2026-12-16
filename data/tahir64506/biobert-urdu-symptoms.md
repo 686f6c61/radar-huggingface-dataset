@@ -2,97 +2,92 @@
 
 ## Resumen
 
-BioBERT Urdu Symptoms es un modelo de clasificación de texto derivado de BioBERT, ajustado por el usuario Tahir64506 para clasificar frases de síntomas en inglés dentro de 18 condiciones clínicas respiratorias y relacionadas. Forma parte de un proyecto de voz en urdu: el audio en urdu se transcribe y se traduce al inglés, y este modelo se encarga de mapear la frase resultante a una de las 18 categorías. El modelo tiene 108.324.114 parámetros y un repositorio de 0,4 GB en formato safetensors.
+BioBERT Urdu Symptoms es un modelo de clasificación de texto derivado de `dmis-lab/biobert-base-cased-v1.2`, ajustado por Tahir64506 en el marco de un proyecto de clasificación de síntomas por voz en urdu de la Universidad Iqra. El modelo recibe una descripción de síntomas en inglés y predice una de 18 condiciones clínicas (desde bronquitis o neumonía hasta ataque de pánico o GERD). Forma parte de una cadena más amplia en la que el audio en urdu se transcribe con Whisper y se traduce al inglés con NLLB-200 antes de llegar al clasificador.
 
-El modelo se presenta con la etiqueta de idioma "en" y pipeline de text-classification. A pesar del nombre, no procesa urdu directamente: la cadena de urdu se resuelve aguas arriba mediante ASR y traducción, y el clasificador opera solo sobre texto en inglés. Está pensado como componente de un sistema de triaje sintomático, no como herramienta diagnóstica.
-
-La relevancia actual es limitada: se trata de un ajuste fino pequeño sobre datos sintéticos del dataset DDXPlus, sin licencia declarada y sin descargas ni interacciones en Hugging Face. Su interés es principalmente como ejemplo de pipeline multimodal (voz en urdu → texto en inglés → clasificación clínica) y por sus métricas reportadas en el conjunto de test de DDXPlus.
+Con 108,3 millones de parámetros y una ventana de contexto de 128 tokens, es un modelo compacto de tipo encoder BERT, entrenado sobre frases en inglés generadas a partir de registros sintéticos de pacientes de DDXPlus. Su relevancia radica en que demuestra un pipeline completo de bajo coste para triaje preliminar multilingüe, aunque su naturaleza sintética y su alcance limitado a 18 condiciones lo sitúan en el terreno de la demostración académica, no del uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (BioBERT), transformer encoder |
+| Arquitectura | BERT (encoder transformer, base model `dmis-lab/biobert-base-cased-v1.2`) |
 | Parametros totales | 108.324.114 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (el pipeline completo incluye ASR y traduccion desde urdu) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 tokens (longitud máxima usada en entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers) |
+| Idiomas soportados | en (inglés) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un encoder BERT basado en BioBERT, con 108,3 millones de parámetros, ajustado para clasificación de secuencias en 18 clases. La model card no detalla hiperparámetros de entrenamiento, número de épocas, tasa de aprendizaje ni composición exacta del dataset más allá de indicar que las frases se generaron a partir de pacientes sintéticos del dataset DDXPlus (licencia CC BY 4.0). No se menciona uso de RLHF, DPO ni técnicas de alineación; es un ajuste supervisado estándar de clasificación.
+El modelo es un ajuste fino (*fine-tuning*) de BioBERT base cased v1.2, un encoder transformer de 12 capas y 108 millones de parámetros preentrenado sobre literatura biomédica en inglés. La cabeza de clasificación se entrena para predecir 18 clases correspondientes a condiciones clínicas: exacerbación aguda de EPOC/infección, laringitis aguda, otitis media aguda, rinosinusitis aguda, sinusitis alérgica, anafilaxia, anemia, bronquitis, broncoespasmo/exacerbación asmática aguda, cefalea en racimo, GERD, gripe, ataque de pánico, neumonía, tuberculosis, infección del tracto respiratorio superior (URTI), faringitis viral y tos ferina.
 
-Las 18 condiciones cubiertas son: URTI, Influenza, Pneumonia, Bronchitis, Viral pharyngitis, Acute laryngitis, Acute otitis media, Acute rhinosinusitis, Allergic sinusitis, Bronchospasm / acute asthma exacerbation, Acute COPD exacerbation / infection, Tuberculosis, GERD, Anemia, Panic attack, Cluster headache, Anaphylaxis y Whooping cough. El texto de entrenamiento es sintético y con plantillas, lo que constituye la principal limitación estructural del modelo.
+Los datos de entrenamiento son frases en inglés construidas a partir de registros sintéticos de pacientes del dataset DDXPlus, con una partición de 65.300 ejemplos de entrenamiento, 8.163 de validación y 8.163 de test. El ajuste se realizó durante 3 épocas con tamaño de lote 32, tasa de aprendizaje 2e-5 y longitud máxima de 128 tokens. No se documentan técnicas de RLHF, DPO ni innovaciones de decodificación; se trata de un ajuste supervisado convencional sobre texto templado.
 
 ## Capacidades
 
-- Clasificación de texto en inglés en 18 condiciones clínicas predefinidas.
-- Salida de etiqueta única (top-1) y probabilidades por clase, lo que permite calcular top-3.
-- Integración en pipelines de voz: recibe la traducción al inglés de una transcripción en urdu.
-- Compatible con text-embeddings-inference y endpoints de Hugging Face según los tags del repositorio.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene modo thinking, visión ni audio nativo.
-- Capacidad multilingüe limitada al inglés en el clasificador; el urdu se gestiona fuera del modelo.
+- Clasificación de texto en inglés en 18 categorías de condiciones clínicas.
+- Salida con probabilidades por clase (soporta `top_k` en el pipeline de transformers).
+- Integración directa con el pipeline `text-classification` de Hugging Face.
+- Compatible con Text Embeddings Inference y endpoints compatibles (según los tags del repositorio).
+- No dispone de generación de texto, razonamiento multi-paso, tool calling, capacidades de agente, visión ni audio.
+- El soporte multilingüe es indirecto: el modelo solo procesa inglés; el urdu se gestiona en etapas externas (Whisper para ASR y NLLB-200 para traducción).
 
 ## Casos de uso
 
-- Triaje sintomático en inglés: clasificar una frase como "I have fever, cough and chest pain" en una de las 18 condiciones para orientar la derivación, usando la probabilidad top-1 y top-3 como señal de confianza.
-- Componente de un pipeline de voz en urdu: combinar ASR en urdu, traducción automática al inglés y este clasificador para construir un asistente de voz de síntomas; la model card reporta 62,00 % de top-1 y 82,67 % de top-3 en 150 clips sintéticos en ese escenario completo.
-- Investigación sobre clasificación clínica con datos sintéticos: usar el modelo como línea base para comparar con clasificadores entrenados en datos reales y medir la brecha de dominio.
-- Filtrado previo en sistemas de telemedicina: descartar o priorizar consultas según la condición detectada, siempre con revisión humana posterior.
-- Generación de etiquetas auxiliares en datasets de síntomas: aplicar el clasificador a grandes volúmenes de frases en inglés para preetiquetar y luego revisar manualmente.
-- Docencia y prototipado: demostrar el flujo completo de un sistema de clasificación clínica con transformers, text-embeddings-inference y endpoints, sin coste de entrenamiento.
+- Triaje preliminar en aplicaciones de salud digital: el modelo clasifica descripciones de síntomas en inglés y devuelve las tres condiciones más probables, útil como orientación inicial antes de derivar a un profesional.
+- Investigación en pipelines de voz multilingüe: sirve como componente de clasificación en un sistema que convierte audio en urdu a texto y lo traduce al inglés, permitiendo evaluar el impacto de cada etapa (ASR, traducción, clasificación).
+- Docencia y demostración de ajuste fino de BioBERT: el modelo ilustra un flujo completo de fine-tuning sobre datos sintéticos con métricas reproducibles.
+- Prototipado de asistentes conversacionales de síntomas: al aceptar texto corto (hasta 128 tokens), encaja en diálogos breves de preguntas y respuestas sobre síntomas.
+- Evaluación comparativa de modelos biomédicos: su rendimiento en el conjunto de test sintético (94,39% top-1) permite contrastar arquitecturas encoder en tareas de clasificación clínica controlada.
+- Filtrado y enrutamiento en sistemas de atención: las predicciones top-3 (99,29% de acierto en test) pueden usarse para dirigir al paciente hacia el especialista o recurso adecuado en un entorno simulado.
+- Análisis de sesgos y robustez en datos sintéticos: útil para estudiar cómo se degrada el rendimiento al pasar de texto templado a lenguaje natural real.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| Accuracy | 94,39 % | DDXPlus test split (8.163 frases) |
-| Macro-F1 | 94,54 % | DDXPlus test split (8.163 frases) |
-| Top-3 accuracy | 99,29 % | DDXPlus test split (8.163 frases) |
-| Top-1 accuracy (pipeline completo en urdu) | 62,00 % | 150 clips sintéticos |
-| Top-3 accuracy (pipeline completo en urdu) | 82,67 % | 150 clips sintéticos |
+| Test | Accuracy (top-1) | Macro-F1 | Top-3 |
+|---|---|---|---|
+| Frases de test en inglés (8.163) | 94,39% | 94,54% | 99,29% |
+| Sistema completo desde audio en urdu (150 clips generados por ordenador) | 62,00% | no disponible | 82,67% |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+El autor advierte que la puntuación del sistema completo es optimista, ya que se introdujeron correcciones de texto tras revisar los mismos clips evaluados. No se han publicado comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB (108,3 M de parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, menos de 1 GB.
-- VRAM estimada en fp16: aproximadamente 0,22 GB.
-- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1650, RTX 3060, RTX 4090, así como en CPU.
-- GPU recomendadas para alto throughput: T4, L4, A10G, A100; el modelo es lo bastante pequeño para que la latencia esté dominada por el preprocesado y la red.
-- Opciones de despliegue: transformers con pipeline de text-classification, text-embeddings-inference, endpoints de Hugging Face, ONNX Runtime y TorchServe.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera un throughput alto en GPU y aceptable en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en FP32 para los 108 millones de parámetros, y menos de 0,3 GB en FP16 o int8.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en CPU con latencia baja para textos cortos.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4090, GTX 1660 o incluso iGPU modernas.
+- Opciones de despliegue: `transformers` (pipeline), Text Embeddings Inference (tag del repositorio), servidores de inferencia compatibles con endpoints de Hugging Face; también es convertible a ONNX o cuantizable con las herramientas estándar de Hugging Face.
+- Latencia y throughput estimados: no disponible en la información proporcionada; por tamaño y longitud de entrada (128 tokens), se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BioBERT Urdu Symptoms (este) | 108,3 M | no disponible | Clasificacion en 18 condiciones | no disponible | Hugging Face, 0 descargas |
-| BioBERT base (dmis-lab/biobert-base-cased-v1.1) | 108,3 M | 512 tokens (BERT estándar) | Representaciones biomédicas, ajustable | Apache 2.0 | Hugging Face, ampliamente usado |
-| ClinicalBERT (emilyalsentzer/Bio_ClinicalBERT) | 108,3 M | 512 tokens (BERT estándar) | Representaciones clínicas en inglés | MIT | Hugging Face, ampliamente usado |
-| PubMedBERT (microsoft/BiomedNLP-PubMedBERT-base-uncased-abstract) | 109,5 M | 512 tokens (BERT estándar) | Representaciones biomédicas | MIT | Hugging Face, ampliamente usado |
+| Tahir64506/biobert-urdu-symptoms | 108,3 M | 128 tokens | Clasificación de 18 síntomas | no disponible | Hugging Face |
+| dmis-lab/biobert-base-cased-v1.2 | 108,3 M | 512 tokens | Modelo base biomédico | Apache 2.0 (según el repositorio original) | Hugging Face |
+| dmis-lab/biobert-v1.1 | 108,3 M | 512 tokens | Modelo base biomédico | Apache 2.0 (según el repositorio original) | Hugging Face |
+| Modelos de clasificación clínica basados en RoBERTa | ~125 M | 512 tokens | Clasificación de texto biomédico | variable | Hugging Face |
 
-La comparación con los BERT biomédicos de referencia es aproximada: este modelo es un ajuste fino de clasificación, mientras que los otros son checkpoints base sin cabeza de clasificación específica para estas 18 condiciones.
+La comparativa se limita a modelos encoder de tamaño similar; no se dispone de resultados de benchmarks comparativos publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El texto de entrenamiento es sintético y generado con plantillas a partir de DDXPlus; el rendimiento en habla real de pacientes será previsiblemente inferior, como sugiere la caída a 62,00 % de top-1 en el pipeline completo en urdu.
-- Cualquier síntoma fuera de las 18 condiciones se fuerza a una de ellas: el modelo no tiene clase "otra" ni mecanismo de rechazo.
-- No es un dispositivo médico ni sustituye el diagnóstico profesional; la propia model card lo advierte explícitamente.
-- Licencia no declarada: no hay autorización explícita para uso comercial, lo que impide su adopción en producción sin aclaración del autor.
-- El clasificador opera solo en inglés; el rendimiento en urdu depende de la calidad del ASR y de la traducción aguas arriba.
-- Riesgo de alucinación de etiqueta: al ser un clasificador cerrado, siempre devuelve una de las 18 clases con una probabilidad, que puede ser alta incluso ante entradas irrelevantes.
-- Sesgos potenciales derivados de la distribución sintética de DDXPlus, que no refleja necesariamente la prevalencia ni la presentación real de síntomas en poblaciones clínicas.
-- Sin descargas ni validación externa conocida; no hay evidencia de uso en producción ni de evaluación por terceros.
-- Contexto máximo no documentado; se asume el estándar de BERT (512 tokens), pero no está confirmado en la información disponible.
+- Los datos de entrenamiento son sintéticos y templados; el rendimiento con lenguaje natural de pacientes reales será previsiblemente inferior.
+- Solo cubre 18 condiciones; cualquier otra enfermedad se fuerza a una de esas clases, generando predicciones incorrectas con alta confianza.
+- El modelo puede mostrarse seguro incluso cuando se equivoca (calibración no documentada).
+- El sistema completo desde audio en urdu obtiene 62,00% top-1 en 150 clips, y esa cifra es optimista por correcciones manuales posteriores.
+- No es un dispositivo médico ni debe usarse para diagnóstico; el propio autor recomienda acudir a un profesional sanitario.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Solo procesa inglés; el soporte de urdu depende de etapas externas de ASR y traducción.
+- Ventana de contexto de 128 tokens, insuficiente para descripciones largas de síntomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tahir64506/biobert-urdu-symptoms
-- Dataset DDXPlus: https://figshare.com/articles/dataset/DDXPlus_Dataset/20043374
-- BioBERT (modelo base de referencia): https://huggingface.co/dmis-lab/biobert-base-cased-v1.1
-- Documentación de text-embeddings-inference: https://huggingface.co/docs/text-embeddings-inference
+- Modelo base: https://huggingface.co/dmis-lab/biobert-base-cased-v1.2
+- Repositorio de BioBERT: https://github.com/dmis-lab/biobert
+- Dataset DDXPlus (referenciado en la model card): no disponible como enlace directo en la información proporcionada
+- Whisper (OpenAI): https://github.com/openai/whisper
+- NLLB-200 (Meta): https://huggingface.co/facebook/nllb-200-distilled-600M

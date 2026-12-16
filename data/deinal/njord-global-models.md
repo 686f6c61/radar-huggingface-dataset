@@ -2,86 +2,83 @@
 
 ## Resumen
 
-Njord global models es una coleccion de checkpoints preentrenados para la prediccion global de la dinamica oceanica, desarrollada por el autor deinal y publicada bajo licencia MIT. El repositorio contiene dos familias de modelos: Njord (`graph_efm`), una red neuronal de grafos (GNN) probabilistica de variables latentes disenada para prediccion por ensembles, y SeaCast (`graph_fm`), una GNN jerarquica determinista. Ambos operan sobre mallas esfericas y pronostican el estado del oceano a un paso diario a partir de los dos estados oceanicos anteriores, incorporando forzamiento atmosferico.
+Njord global models es una coleccion de checkpoints preentrenados para prediccion oceanica global desarrollados por el autor deinal, publicados en Hugging Face bajo licencia CC BY-SA 4.0. Incluye dos familias de modelos: Njord (`graph_efm`), una red neuronal de grafos (GNN) probabilistica con variables latentes orientada a prediccion por conjuntos (ensemble), y SeaCast (`graph_fm`), una GNN jerarquica determinista. Ambos operan sobre mallas esfericas globales y generan predicciones diarias a partir de dos estados oceanicos previos, con forzamiento atmosferico.
 
-El modelo predice 27 variables oceanicas: altura del nivel del mar (`zos`), concentracion y grosor del hielo marino (`siconc`, `sithick`) y temperatura, salinidad y componentes de velocidad (`thetao`, `so`, `uo`, `vo`) en seis niveles de profundidad (0, 47, 92, 222, 318 y 541 m). La arquitectura emplea una dimension oculta de 256 y, en el caso de Njord, seis capas de procesador sobre una malla de clusters esfericos k-means de tres niveles; SeaCast usa tres capas de procesador sobre una malla icosaedrica jerarquica de tres niveles con seis divisiones.
+El modelo predice 27 variables oceanicas: altura de la superficie del mar (`zos`), concentracion y grosor del hielo marino (`siconc`, `sithick`) y temperatura, salinidad y componentes de velocidad (`thetao`, `so`, `uo`, `vo`) en seis profundidades (0, 47, 92, 222, 318 y 541 m). La relevancia actual radica en que sustituye o complementa modelos numericos de circulacion oceanica con inferencia neuronal rapida, y su publicacion incluye grafos preconstruidos y configuraciones de entrenamiento reproducibles.
 
-La relevancia de esta publicacion radica en que ofrece checkpoints listos para usar de un pipeline de entrenamiento en cuatro etapas (preentrenamiento a 1°, ajuste fino a 0,25° y dos etapas de ajuste sobre analisis con desenrollado temporal creciente), lo que facilita la reproducibilidad y la experimentacion en prediccion oceanica basada en aprendizaje profundo, un campo donde los modelos fundacionales geoespaciales estan cobrando peso frente a los sistemas numericos tradicionales.
+La arquitectura emplea 6 capas de procesador y dimension oculta 256 en Njord, y 3 capas con dimension oculta 256 en SeaCast. El repositorio ocupa 2,6 GB e incluye ocho checkpoints correspondientes a cuatro etapas de entrenamiento por familia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Graph Neural Network (GNN); Njord: GNN probabilistica de variables latentes (`graph_efm`); SeaCast: GNN jerarquica determinista (`graph_fm`) |
+| Arquitectura | Graph Neural Network (GNN); Njord: GNN probabilistica con variables latentes (`graph_efm`); SeaCast: GNN jerarquica determinista (`graph_fm`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada de 2 pasos temporales (dos estados oceanicos previos), paso diario |
-| Tipos de cuantizacion | no disponible (checkpoints en precision de entrenamiento `bf16-mixed`) |
-| Idiomas soportados | no aplica (modelo geoespacial, no linguistico) |
-| Licencia | MIT |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de 2 pasos temporales; salida diaria) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en precision mixta bf16 durante entrenamiento) |
+| Idiomas soportados | no aplica (modelo de datos geoespaciales, no linguistico) |
+| Licencia | CC BY-SA 4.0 |
 | Formato de pesos | checkpoints PyTorch (`.ckpt`: `last.ckpt` y `min_val_loss.ckpt`) |
 
 ## Arquitectura y entrenamiento
 
-Njord (`graph_efm`) es una GNN probabilistica de variables latentes que modela la incertidumbre mediante un objetivo ELBO con `kl_beta` ajustable, lo que permite generar ensembles de pronostico. Emplea seis capas de procesador, dimension oculta de 256 (con dimensiones separadas de 128 para la rejilla y los nodos de malla, y 32 para las aristas) y opera sobre una malla de clusters esfericos k-means de tres niveles con 20 refinamientos. SeaCast (`graph_fm`) es una variante determinista y jerarquica con tres capas de procesador sobre una malla icosaedrica jerarquica de tres niveles con seis divisiones. Ambos usan `input_steps 2` y forzamiento atmosferico (ERA5).
+Njord (`graph_efm`) es una GNN probabilistica con variables latentes disenada para prediccion por conjuntos, con 6 capas de procesador, dimension oculta 256 y una malla de clusters esfericos k-means de 3 niveles. SeaCast (`graph_fm`) es una GNN jerarquica determinista con 3 capas de procesador, dimension oculta 256 y una malla icosaedrica jerarquica de 3 niveles con 6 divisiones. Ambas predicen a paso temporal diario a partir de dos estados oceanicos previos y reciben forzamiento atmosferico (ERA5).
 
-El entrenamiento se estructura en cuatro etapas por modelo. La etapa 1 preentrena a 1° sobre reanalisis con ERA5 (entrenamiento 1993-2021, validacion 2022); la etapa 2 ajusta a 0,25° sobre reanalisis; las etapas 3 y 4 ajustan sobre datos de analisis (entrenamiento 2023, validacion enero-junio de 2024) con desenrollado temporal de 2 y 7 pasos respectivamente. Para Njord, el preentrenamiento ejecuta tres subetapas (100 epocas de autoencoder con `kl_beta 0`, 200 epocas de ELBO a un paso con `kl_beta 0.1` y 25 epocas de ELBO desenrollado a 2 pasos) con learning rate coseno desde 1e-3; el ajuste fino usa calentamiento lineal de 5 epocas de 1e-5 a 1e-4 y decaimiento coseno, incluyendo una subetapa final con peso CRPS de 1e6. La funcion de perdida esta ponderada por latitud, con pesos de 0,5 para `zos`, `siconc` y `sithick` y de 0,17 para las variables por nivel de profundidad, con recorte de `siconc` a [0, 1] y `sithick` a valores no negativos. Los checkpoints finales son la ejecucion 9561 (Njord) y 7692 (SeaCast).
+El entrenamiento consta de cuatro etapas por modelo: preentrenamiento sobre reanalisis a 1 grado, ajuste fino sobre reanalisis a 0,25 grados, y dos etapas adicionales de ajuste fino sobre analisis a 0,25 grados con desenrollado temporal creciente (2 y 7 pasos). Los datos de reanalisis cubren entrenamiento 1993-2021 y validacion 2022; los de analisis cubren entrenamiento 2023 y validacion enero-junio de 2024. La funcion de perdida pondera por latitud, con peso 0,5 para `zos`, `siconc` y `sithick`, y 0,17 para las variables por nivel de profundidad, con recorte de `siconc` a [0, 1] y `sithick` a valores no negativos. El preentrenamiento de Njord usa un esquema de tres fases (autoencoder, ELBO de un paso y ELBO desenrollado) con `kl_beta` creciente y una fase final con peso CRPS de 1e6.
 
 ## Capacidades
 
-- Pronostico global del oceano a un paso diario a partir de dos estados previos, con forzamiento atmosferico.
-- Prediccion de 27 variables fisicas: nivel del mar, hielo marino y temperatura, salinidad y velocidades en seis profundidades.
-- Prediccion probabilistica por ensembles (Njord, `graph_efm`) mediante variables latentes y objetivo ELBO.
-- Prediccion determinista de alta resolucion (SeaCast, `graph_fm`).
-- Desenrollado temporal multi-paso (hasta 7 pasos en la etapa final de ajuste).
-- Operacion sobre mallas esfericas globales (clusters k-means o icosaedrica jerarquica) a resoluciones de 1° y 0,25°.
-- No soporta tool calling, agentes ni capacidades linguisticas o multimodales; es un modelo cientifico de dominio especifico.
+- Prediccion oceanica global diaria de 27 variables fisicas en seis profundidades.
+- Prediccion probabilistica por conjuntos mediante variables latentes (Njord) y prediccion determinista (SeaCast).
+- Integracion de forzamiento atmosferico (ERA5) como entrada del modelo.
+- Desenrollado autorregresivo multi-paso (hasta 7 pasos en la etapa final de ajuste).
+- Operacion sobre mallas esfericas globales con resolucion de 1 grado y 0,25 grados.
+- No es un modelo linguistico: no soporta generacion de texto, codigo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Prediccion operativa del estado del oceano: generar pronosticos diarios globales de temperatura, salinidad y corrientes a 0,25° para alimentar sistemas de monitorizacion oceanica, aprovechando el ajuste fino sobre datos de analisis.
-- Prediccion de hielo marino: estimar concentracion y grosor (`siconc`, `sithick`) con recorte fisico incorporado en la perdida, util para planificacion de rutas en latitudes polares.
-- Ensembles de incertidumbre: usar la variante Njord (`graph_efm`) para generar multiples miembros de pronostico y cuantificar la incertidumbre en variables criticas como la temperatura superficial.
-- Investigacion en modelizacion climatica: comparar el rendimiento de GNNs frente a modelos numericos de circulacion oceanica en experimentos de sensibilidad y validacion retrospectiva.
-- Asimilacion y downscaling: emplear las etapas de ajuste a 0,25° como base para experimentos de superresolucion de campos oceanicos a partir de reanalisis de menor resolucion.
-- Docencia y prototipado: partir de checkpoints preentrenados para experimentar con arquitecturas GNN en mallas esfericas sin entrenar desde cero, dado el pipeline reproducible de cuatro etapas.
-- Acoplamiento con modelos atmosfericos: integrar las predicciones oceanicas como entrada en sistemas acoplados oceano-atmosfera para estudios de interaccion a escala diaria.
+- Prediccion operativa de oleaje y nivel del mar: el modelo genera `zos` diario a partir de dos estados previos, util para alertas costeras y gestion de puertos con inferencia mas rapida que un modelo numerico acoplado.
+- Seguimiento de hielo marino: `siconc` y `sithick` permiten estimar concentracion y grosor del hielo para planificacion de rutas maritimas en latitudes polares.
+- Prediccion de temperatura y salinidad en profundidad: las variables `thetao` y `so` en seis niveles (0 a 541 m) sirven para estudios de estratificacion termica y salina del oceano.
+- Asimilacion y comparacion con reanalisis: los checkpoints ajustados sobre analisis a 0,25 grados permiten evaluar el error frente a productos de reanalisis en ventanas de validacion (2022 y 2024).
+- Investigacion climatica reproducible: los grafos preconstruidos y las configuraciones publicadas permiten replicar el entrenamiento en clusters de 8 a 16 nodos.
+- Prediccion por conjuntos para cuantificar incertidumbre: la variante probabilistica Njord con ELBO y CRPS genera distribuciones de prediccion utiles en evaluacion de riesgo.
+- Benchmarking de modelos neuronales de oceano: sirve como linea base frente a modelos numericos de circulacion en tareas de prediccion a corto plazo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (RMSE, ACC, CRPS u otras) ni comparaciones numericas con sistemas de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 2,6 GB, lo que da una cota superior aproximada del peso de los checkpoints, pero no se detalla el consumo en inferencia.
-- GPU recomendadas: no disponible de forma explicita; el entrenamiento documentado usa `precision bf16-mixed` y configuraciones multi-nodo (8 nodos para preentrenamiento, 16 para ajuste fino), lo que sugiere GPUs de datacenter (A100/H100) para entrenamiento.
-- Cabe en GPU de consumo: no confirmado; dado el tamano de los checkpoints (orden de gigabytes) es plausible en GPUs con suficiente VRAM, pero no hay datos oficiales.
-- Opciones de despliegue: el codigo de referencia es el repositorio `deinal/njord` (modulo `neural_lam.train_model`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 2,6 GB en disco con ocho checkpoints.
+- GPU recomendadas: no disponible; el entrenamiento documentado usa precision mixta bf16 y entre 8 y 16 nodos.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: el flujo documentado usa el repositorio Njord (`neural_lam.train_model`) con PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de comparaciones publicadas en la informacion proporcionada. Como referencia cualitativa de categoria (modelos de prediccion oceanica basados en aprendizaje profundo), podrian considerarse sistemas como FourCastNet o GraphCast en el ambito atmosferico, pero no se aportan metricas comparativas para Njord/SeaCast, por lo que la comparacion cuantitativa se indica como no disponible.
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Njord global models (este) | GNN probabilistica y jerarquica | no disponible | 1 grado y 0,25 grados, paso diario | CC BY-SA 4.0 | Hugging Face |
+| Modelos numericos de circulacion oceanica | Fisica numerica | no aplica | variable | variable | institucional |
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Njord (`graph_efm`) | no disponible | 2 estados previos, paso diario | MIT | Hugging Face |
-| SeaCast (`graph_fm`) | no disponible | 2 estados previos, paso diario | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos de otros modelos neuronales de prediccion oceanica en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio cientifico especifico: no es un modelo de lenguaje y no debe evaluarse con criterios de NLP.
-- No se han publicado metricas de rendimiento ni validaciones independientes en la informacion disponible, lo que impide valorar su calidad predictiva frente a sistemas operativos.
-- Dependencia de forzamiento atmosferico (ERA5) y de los datos de reanalisis/analisis empleados en el entrenamiento; su comportamiento fuera de ese regimen no esta documentado.
-- Cobertura temporal de entrenamiento limitada (1993-2021 en reanalisis, 2023 en analisis); el rendimiento en periodos o escenarios no representados es incierto.
-- Profundidad maxima de prediccion de 541 m; no cubre la columna oceanica completa.
-- Requiere reproducir el pipeline de datos (zarrs, grafos preconstruidos y configuraciones) para su uso correcto; los paths de las configuraciones apuntan a `njord_global_data/`.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias; verificar la procedencia y licencia de los datos de entrenamiento antes de un despliegue en produccion.
-- Sesgos y limitaciones fisicas: no se documentan sesgos especificos, pero al ser un modelo aprendido puede producir campos fisicamente inconsistentes fuera de las condiciones de entrenamiento.
+- Licencia CC BY-SA 4.0: permite uso comercial pero exige atribucion y compartir derivados bajo la misma licencia.
+- Modelo especializado en datos geoespaciales; no es aplicable a tareas de lenguaje, codigo o vision.
+- La informacion disponible no detalla sesgos ni tasas de alucinacion (concepto no aplicable a un modelo fisico, pero si el error de prediccion).
+- No se publican metricas de error ni benchmarks en la informacion disponible, por lo que el rendimiento real no puede evaluarse a partir de la ficha.
+- Los datos de entrenamiento y validacion tienen ventanas temporales acotadas (1993-2024); el comportamiento fuera de ese rango no esta documentado.
+- Las configuraciones de analisis normalizan con estadisticas del reanalisis a 0,25 grados, lo que condiciona la reproducibilidad si se usan otros datos.
+- El despliegue requiere descargar tanto los checkpoints como el dataset de grafos (`deinal/njord-graphs`) y disponer de los zarrs de datos en rutas especificas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/deinal/njord-global-models
-- Grafos preconstruidos (dataset): https://huggingface.co/datasets/deinal/njord-graphs
+- Hugging Face: https://huggingface.co/deinal/njord-global-models
 - Repositorio GitHub: https://github.com/deinal/njord
+- Dataset de grafos: https://huggingface.co/datasets/deinal/njord-graphs

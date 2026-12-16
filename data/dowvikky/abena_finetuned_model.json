@@ -1,0 +1,175 @@
+{
+  "schema": 2,
+  "id": "DowVikky/Abena_finetuned_model",
+  "slug": "dowvikky-abena_finetuned_model",
+  "author": "DowVikky",
+  "url": "https://huggingface.co/DowVikky/Abena_finetuned_model",
+  "created_at": "2026-12-16T13:40:40.000Z",
+  "updated_at": "2026-12-16T13:59:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "bert",
+    "sentence-similarity",
+    "feature-extraction",
+    "generated_from_trainer",
+    "dataset_size:58664",
+    "loss:CachedMultipleNegativesRankingLoss",
+    "arxiv:1908.10084",
+    "arxiv:2101.06983",
+    "base_model:Ghana-NLP/abena-base-asante-twi-uncased",
+    "base_model:finetune:Ghana-NLP/abena-base-asante-twi-uncased",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 177853440,
+  "parameters_human": "177.9M",
+  "storage_bytes": 711436112,
+  "storage_human": "711 MB",
+  "context_length": null,
+  "base_model": "Ghana-NLP/abena-base-asante-twi-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.9651741293532339
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Accuracy@5",
+      "value": 0.9900497512437811
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Accuracy@10",
+      "value": 1
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Precision@1",
+      "value": 0.9651741293532339
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Precision@10",
+      "value": 0.1
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Recall@1",
+      "value": 0.9651741293532339
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Recall@10",
+      "value": 1
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.9822165463189838
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Mrr@10",
+      "value": 0.9766445550027639
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi dev",
+      "metric": "Cosine Map@10",
+      "value": 0.9766445550027639
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.953125
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Accuracy@5",
+      "value": 1
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Accuracy@10",
+      "value": 1
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Precision@1",
+      "value": 0.953125
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Precision@10",
+      "value": 0.09999999999999999
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Recall@1",
+      "value": 0.953125
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Recall@10",
+      "value": 1
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.9826998321986621
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Mrr@10",
+      "value": 0.9765625
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "twi test",
+      "metric": "Cosine Map@10",
+      "value": 0.9765625
+    }
+  ],
+  "sources": []
+}

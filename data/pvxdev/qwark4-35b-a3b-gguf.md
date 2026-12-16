@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Qwark4-35B-A3B es un ajuste fino (post-entrenamiento orientado a razonamiento) del modelo Qwen/Qwen4-35B-A3B, distribuido como GGUF listo para ejecutar por el equipo Qwark (pvxdev). Se trata de un modelo de mezcla de expertos (MoE) con 35B parametros totales y 3B activos por token, al que el autor anade una tabla "Per-Layer Engram" de 20B parametros, resultando en 55.518.065.792 parametros reales segun safetensors. El objetivo declarado es comprimir el modelo base en BF16 (unos 110 GB) hasta un unico GGUF de 35,78 GiB mediante cuantizacion de precision mixta, manteniendo o mejorando el rendimiento en matematicas de competicion, codigo, conocimiento en ruso e ingles y sintesis de investigacion.
+Qwark4-35B-A3B-GGUF es una distribucion cuantizada en 4 bits de precision mixta del modelo Qwen4-35B-A3B, publicada por el usuario pvxdev (equipo Qwark). Se trata de un modelo MoE (Mixture of Experts) multimodal de tipo image-text-to-text con capacidad de razonamiento, afinado especificamente para mejorar el rendimiento en matematicas, codigo y conocimiento tras la cuantizacion. El modelo base completo en BF16 pesa 114 GB, mientras que esta version Q4_K_M ocupa 35,78 GiB, es decir, 3,2 veces menos.
 
-El modelo es multimodal (pipeline image-text-to-text) e incluye un proyector de vision `mmproj-BF16.gguf`. Soporta modo de razonamiento con control de `reasoning_effort` (low, high, xhigh) y modo sin razonamiento instantaneo. La licencia es Apache 2.0 y los idiomas declarados son ingles y ruso. Es relevante ahora porque permite ejecutar en una sola GPU de 48 GB (o en GPUs de consumo de 24-32 GB con offload de la tabla Engram a RAM del sistema) un modelo que en BF16 requeriria servidores multi-GPU.
-
-El autor reporta resultados notables en benchmarks externos (AIME 2025 al 100%, HumanEval+ al 87,2%, RuMMLU al 87,0%) y una comparacion favorable frente a GigaChat 3.5 Ultra Reasoning (432B-A28B). Estos datos proceden de la model card del autor y no han sido verificados de forma independiente.
+La relevancia de esta ficha radica en que el autor afirma que la version cuantizada a 4 bits supera al original BF16 en 4 de 5 benchmarks externos (AIME 2025, AIME 2026, MMLU-Pro y HumanEval+), algo poco habitual al comprimir un modelo de razonamiento. Ademas, incluye vision nativa mediante un proyector mmproj-BF16.gguf y control de esfuerzo de razonamiento (reasoning_effort) con modos low, high, xhigh y no-thinking. El modelo esta orientado a un publico bilingue ingles-ruso y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con tabla Per-Layer Engram de 20B; multimodal con proyector de vision |
-| Parametros totales | 55.518.065.792 (35B MoE + 20B Per-Layer Engram) |
-| Parametros activos | 3B por token |
-| Longitud de contexto | No disponible como cifra unica; los benchmarks se ejecutan a 16K, 64K y 96K |
-| Tipos de cuantizacion | GGUF Q4_K_M de precision mixta (release principal); KV cache Q8_0 en las mediciones |
-| Idiomas soportados | Ingles (en), ruso (ru) |
+| Arquitectura | MoE (Mixture of Experts) tipo transformer, con Per-Layer Engram de 20B parametros segun la model card |
+| Parametros totales | 55.518.065.792 (metadatos del Hub); la model card indica 35B MoE + 20B Per-Layer Engram |
+| Parametros activos | 3B por token (A3B) |
+| Longitud de contexto | No disponible de forma explicita; los benchmarks se ejecutan con contextos de 16K, 64K y 96K |
+| Tipos de cuantizacion | GGUF Q4_K_M (precision mixta, 35,78 GiB); proyector de vision mmproj-BF16.gguf; KV cache Q8_0 |
+| Idiomas soportados | Ingles (en) y ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (incluye `mmproj-BF16.gguf` para vision) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token. Qwark4 anade una tabla Per-Layer Engram de 20B parametros, lo que eleva el total a 55.518.065.792 parametros. La distribucion se realiza en GGUF con cuantizacion de precision mixta Q4_K_M, que comprime los aproximadamente 110 GB en BF16 hasta 35,78 GiB (una reduccion de aproximadamente 3x). El proyector de vision se mantiene en BF16.
+El modelo base Qwen4-35B-A3B es una arquitectura MoE con 35B parametros totales y 3B activos por token, a la que se anade un componente Per-Layer Engram de 20B parametros que eleva el total a aproximadamente 55,5B. Qwark4 aplica un post-entrenamiento orientado a razonamiento sobre ese base y despues una cuantizacion de precision mixta a 4 bits (Q4_K_M) con tecnicas de imatrix, segun las etiquetas del repositorio. La model card menciona mejoras en chat real en ruso e ingles, sintesis de investigacion multi-fuente y menos bloqueos en etiquetas think ante prompts analiticos densos.
 
-Segun la model card, el ajuste fino esta orientado a razonamiento ("reasoning post-train") y mejora la fluidez bilingue ruso/ingles, la sintesis de investigacion multi-fuente, la calidad de chat cotidiano y el razonamiento aplicado en codigo y STEM. El autor menciona el uso de tecnicas de cuantizacion con imatrix (tag `imatrix`) y precision mixta. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO.
+La innovacion principal declarada es que la cuantizacion a 4 bits no degrada el rendimiento de razonamiento, sino que lo mejora respecto al BF16 original en varios benchmarks, atribuido a la combinacion de post-entrenamiento especifico y cuantizacion de precision mixta. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas concretas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento controlable (`reasoning_effort`: low, high, xhigh) y modo sin razonamiento instantaneo.
-- Razonamiento matematico de competicion (AIME, HMMT).
-- Generacion de codigo (HumanEval+).
-- Vision multimodal nativa mediante el proyector `mmproj-BF16.gguf` incluido (pipeline image-text-to-text).
-- Capacidades bilingues en ingles y ruso, con especial enfasis declarado en evitar filtraciones de tokens entre alfabetos (cross-script token leakage).
-- Sintesis de investigacion multi-fuente y estructura de respuestas analiticas densas.
-- Compatibilidad con endpoints (`endpoints_compatible`) y con runners basados en llama.cpp.
-- Soporte de plantilla Jinja y formato de razonamiento deepseek (`--reasoning-format deepseek --jinja`).
+- Generacion de texto y razonamiento multi-paso, con control de esfuerzo mediante reasoning_effort (low, high, xhigh) y modo sin razonamiento instantaneo.
+- Razonamiento matematico avanzado: resultados de 100,0% en AIME 2025 y 96,7% en AIME 2026 y HMMT Feb 2025.
+- Generacion de codigo: 87,2% en HumanEval+.
+- Conocimiento general y profesional: 87,0% en MMLU-Pro y 84,3% en GPQA Diamond.
+- Capacidad multimodal de vision nativa (image-text-to-text) mediante el proyector mmproj-BF16.gguf incluido.
+- Soporte bilingue ingles-ruso, con mejoras declaradas en calidad de chat y ausencia de fugas de tokens entre alfabetos.
+- Compatibilidad con llama.cpp y runners basados en llama.cpp, con soporte de formato de razonamiento deepseek y plantillas jinja.
+- No se menciona soporte explicito de tool calling, function calling ni uso como agente en la informacion disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico y STEM en produccion: el modelo alcanza el 100% en AIME 2025 y el 96,7% en HMMT Feb 2025 segun el autor, por lo que es adecuado para tutoria automatica, verificacion de soluciones y generacion de problemas con solucion.
-- Generacion y revision de codigo: con 87,2% en HumanEval+ y soporte de plantillas Jinja, puede integrarse en pipelines de CI/CD para revision de parches y generacion de tests.
-- Atencion al cliente bilingue ruso/ingles: la mejora declarada en fluidez y ausencia de filtraciones entre alfabetos lo hace apto para conversaciones multi-turno en ambos idiomas.
-- Analisis de documentos e imagenes: gracias al proyector de vision incluido, puede procesar capturas, diagramas y documentos escaneados junto con texto.
-- Investigacion y sintesis multi-fuente: el ajuste declarado en "deep-research synthesis" lo orienta a resumir y estructurar informacion de varias fuentes.
-- Despliegue en hardware limitado: al caber en una GPU de 48 GB o en GPUs de consumo de 24-32 GB con offload de la tabla Engram a RAM, permite servir un modelo de 55B parametros en infraestructura asequible.
-- Asistentes con razonamiento controlable: el control de `reasoning_effort` permite ajustar coste y latencia segun la tarea (low para chat, xhigh para analisis denso).
+- Razonamiento matematico y resolucion de problemas: el modelo obtiene 100,0% en AIME 2025 y 96,7% en AIME 2026, por lo que es adecuado para tutoria matematica avanzada, generacion de soluciones paso a paso y verificacion de problemas de competicion con contextos de hasta 64K-96K tokens.
+- Generacion de codigo en produccion: con 87,2% en HumanEval+ y soporte en llama.cpp, puede integrarse en pipelines de CI/CD para autocompletado, revision de codigo y generacion de tests en entornos con GPU unica de 48 GB.
+- Atencion al cliente bilingue ingles-ruso: el modelo esta afinado para chat natural en ambos idiomas sin fugas entre alfabetos, lo que lo hace util para soporte multi-turno en mercados rusohablantes con despliegue local.
+- Analisis de documentos e imagenes: al incluir vision nativa via mmproj-BF16.gguf, puede procesar capturas, diagramas o documentos escaneados junto con texto para extraccion de informacion y resumenes.
+- Investigacion y sintesis multi-fuente: la model card destaca mejoras en deep research y estructura de sintesis, adecuado para resumir informes largos dentro de ventanas de 64K tokens.
+- Despliegue en hardware de consumo: al ocupar 35,78 GiB en Q4_K_M y permitir offload del Per-Layer Engram a RAM del sistema, puede ejecutarse en GPUs de 24-32 GB para prototipado local y aplicaciones de escritorio.
+- Evaluacion comparativa de modelos: util como referencia de que una cuantizacion a 4 bits bien construida puede igualar o superar al BF16 original, para equipos que necesitan reducir costes de inferencia.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card del autor (evaluacion local en llama.cpp, `pass@1`, sin herramientas externas). No verificados de forma independiente.
+Los datos provienen de la model card del autor, evaluados en local con llama.cpp (Q4_K_M, 35,78 GiB, pass@1, sin herramientas externas). La columna Qwen4-35B-A3B corresponde a BF16 completo (114 GB) en AIME 2025/2026, GPQA Diamond, MMLU-Pro y HumanEval+, y a Q4_K_M emparejado en HMMT Feb 2025 y RuMMLU.
 
-| Benchmark | Protocolo | Ctx | Qwark4 (Q4_K_M) | Qwen4-35B-A3B (Q4_K_M) | GigaChat 3.5 (432B-A28B) | DeepSeek-V4.1 Flash (552B) | Gemini 3.1 Pro | GPT-5.4-mini |
+| Benchmark | Protocolo | Ctx | Qwark 4 (Q4_K_M) | Qwen4-35B-A3B | GigaChat 3.5 (432B-A28B) | DeepSeek-V4.1 Flash (552B) | Gemini 3.1 Pro | GPT-5.4-mini |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| AIME 2025 | 30 completos, pass@1 | 64K | 100,0% | 96,7% | 89,0% (mean@32) | 99,0% | 93,3% | 85,3% |
-| AIME 2026 | 30 completos, pass@1 | 96K / 64K | 96,7% (96K) | 93,3% (64K) | 92,0% (mean@32) | 100,0% | 98,1% | no disponible |
-| HMMT Feb 2025 | 30 completos, SymPy | 64K | 96,7% | 93,3% | 83,1% (mean@8) | 91,9% | 94,7% | no disponible |
-| GPQA Diamond | 197 completos, pass@1 | 64K | 84,3% | 86,9% (BF16) | 82,3% | 90,9% | 94,3% | 86,9% |
-| MMLU-Pro | 200 estratificados, pass@1 | 16K | 87,0% | 87,0% | 75,7% | 74,1% | 91,0% | no disponible |
-| HumanEval+ | 164 completos, pass@1 | 16K | 87,2% | 84,8% | 75,6% | 79,4% (HE) | 90,5% | no disponible |
-| RuMMLU | 100 completos, pass@1 | 16K | 87,0% | 86,0% | no disponible | no disponible | no disponible | no disponible |
+| AIME 2025 | Full 30, pass@1 | 64K | 100,0% | 96,9% (BF16) | 89,0% | 99,0% | 93,3% | 85,3% |
+| AIME 2026 | Full 30, pass@1 | 96K | 96,7% | 94,0% (BF16) | 92,0% | 100,0% | 98,1% | no disponible |
+| HMMT Feb 2025 | Full 30, SymPy | 64K | 96,7% | 93,3% (Q4) | 83,1% | 91,9% | 94,7% | no disponible |
+| GPQA Diamond | Full 197, pass@1 | 64K | 84,3% | 86,9% (BF16) | 82,3% | 90,9% | 94,3% | 86,9% |
+| MMLU-Pro | 200 estrat., pass@1 | 16K | 87,0% | 84,9% (BF16) | 75,7% | 74,1% | 91,0% | no disponible |
+| HumanEval+ | Full 164, pass@1 | 16K | 87,2% | 86,0% (BF16) | 75,6% | 79,4% (HE) | 90,5% | no disponible |
+| RuMMLU | Full 100, pass@1 | 16K | 87,0% | 86,0% (Q4) | no disponible | no disponible | no disponible | no disponible |
 
-El autor reporta 6 de 6 victorias frente a GigaChat 3.5 Ultra Reasoning (432B-A28B) en benchmarks compartidos, con media del 92,0% frente al 83,0% y una reduccion de errores del 53%, con 9x menos parametros activos (3B frente a 28B).
+Segun el autor, Qwark 4 supera al BF16 original en 4 de 5 benchmarks externos y gana 6 de 6 frente a GigaChat 3.5 Ultra Reasoning (432B-A28B) con 9 veces menos parametros activos y 12 veces menos parametros totales. Estos datos son declaraciones del autor y no se han verificado de forma independiente en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF principal ocupa 35,78 GiB; el proyector de vision `mmproj-BF16.gguf` anade espacio adicional.
-- GPU recomendadas: una sola GPU de 48 GB (el autor mide en RTX PRO 5000) para ejecucion completa en VRAM.
-- GPU de consumo: cabe en GPUs de 24-32 GB si se hace offload de la tabla Per-Layer Engram de 20B a la RAM del sistema.
-- Despliegue: llama.cpp y runners basados en llama.cpp; KV cache Q8_0 y flash attention en las mediciones del autor.
-- Throughput medido: aproximadamente 238 tok/s en un solo stream (RTX PRO 5000, llama.cpp, Q8_0 KV cache, flash attention).
-- No se dispone de datos de latencia para otras configuraciones.
+- VRAM estimada para inferencia: 35,78 GiB en Q4_K_M para los pesos del modelo, mas KV cache en Q8_0 y el proyector de vision mmproj-BF16.gguf.
+- GPU recomendadas: RTX PRO 5000 (48 GB) segun el autor, con aproximadamente 238 tok/s en un unico stream con llama.cpp, KV cache Q8_0 y flash attention.
+- Cabe en GPU de consumo: si, en GPUs de 24-32 GB haciendo offload de la tabla Per-Layer Engram de 20B a la RAM del sistema.
+- Opciones de despliegue: llama.cpp y runners basados en llama.cpp (formato GGUF). No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: aproximadamente 238 tok/s por stream en RTX PRO 5000 con las condiciones indicadas; no se proporcionan datos de latencia ni de throughput en otros hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwark4-35B-A3B | 55,5B / 3B | Hasta 96K en benchmarks | AIME 2025 100%, HumanEval+ 87,2%, RuMMLU 87,0% | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B (base) | 35B / 3B | No disponible como cifra unica | AIME 2025 96,7%, HumanEval+ 84,8% (Q4_K_M) | Apache 2.0 | Hugging Face (BF16 y cuantizaciones) |
-| GigaChat 3.5 Ultra Reasoning | 432B / 28B | No disponible | AIME 2025 89,0%, MMLU-Pro 75,7% | No disponible | Modelo propietario ruso |
-| DeepSeek-V4.1 Flash | 552B | No disponible | AIME 2025 99,0%, GPQA 90,9% | No disponible | No disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Rendimiento destacado | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwark4-35B-A3B-GGUF | 55,5B (35B MoE + 20B Engram) | 3B | hasta 96K en benchmarks | Apache 2.0 | AIME 2025 100,0%; MMLU-Pro 87,0%; HumanEval+ 87,2% | GGUF en Hugging Face |
+| Qwen4-35B-A3B (BF16) | 35B MoE + 20B Engram | 3B | no disponible | Apache 2.0 | AIME 2025 96,9%; MMLU-Pro 84,9%; HumanEval+ 86,0% | BF16 (114 GB) en Hugging Face |
+| GigaChat 3.5 Ultra Reasoning | 432B (A28B) | 28B | no disponible | no disponible | AIME 2025 89,0%; MMLU-Pro 75,7%; HumanEval+ 75,6% | no disponible |
+| DeepSeek-V4.1 Flash | 552B | no disponible | no disponible | no disponible | AIME 2025 99,0%; GPQA Diamond 90,9%; MMLU-Pro 74,1% | no disponible |
+
+Qwark4 destaca por ofrecer rendimiento competitivo con un modelo de 3B parametros activos y un peso de 35,78 GiB, frente a alternativas de cientos de miles de millones de parametros. La comparativa se basa en datos de la model card del autor y de las fichas oficiales de los proveedores.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden de la model card del autor y no han sido verificados de forma independiente; deben tomarse con cautela.
-- Solo se declaran idiomas ingles y ruso; el rendimiento en castellano u otros idiomas no esta documentado.
-- Riesgo de alucinacion inherente a los modelos de razonamiento; el modo de pensamiento puede producir "stalls" en prompts analiticos densos segun el autor (aunque afirma haberlos reducido).
-- El modelo base es Qwen4-35B-A3B; los sesgos de ese modelo base pueden persistir pese al ajuste fino.
-- La cuantizacion Q4_K_M introduce perdida de precision; el autor reporta cero regresiones frente al base cuantizado, pero no frente al BF16 en todos los benchmarks (GPQA muestra 84,3% frente a 86,9% BF16 del base).
-- El offload de la tabla Engram a RAM del sistema en GPUs de 24-32 GB puede degradar el throughput respecto a la medicion de 238 tok/s.
-- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo base Qwen4-35B-A3B para uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un release muy reciente (creado el 2026-12-13) sin validacion comunitaria.
+- Los resultados de benchmarks son declaraciones del autor y no se han verificado de forma independiente en la informacion disponible.
+- El modelo esta afinado principalmente para ingles y ruso; el rendimiento en otros idiomas no esta documentado.
+- La cuantizacion a 4 bits puede introducir degradaciones en tareas no cubiertas por los benchmarks reportados.
+- En GPQA Diamond el modelo obtiene 84,3%, por debajo del BF16 original (86,9%), lo que indica que la cuantizacion no es uniformemente superior.
+- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base Qwen4-35B-A3B.
+- Requiere hardware con al menos 24-32 GB de VRAM o offload a RAM del sistema para el Per-Layer Engram, lo que puede afectar al rendimiento.
+- No se menciona soporte de tool calling ni de agentes, lo que limita su uso en pipelines que dependan de function calling.
+- La model card menciona etiquetas think; el autor reporta menos bloqueos en prompts analiticos densos, pero no se cuantifica la tasa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pvxdev/Qwark4-35B-A3B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Telegram del equipo: https://t.me/qwarkai
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Telegram del equipo Qwark: https://t.me/qwarkai
 - Aplicacion web: https://askqwark.com

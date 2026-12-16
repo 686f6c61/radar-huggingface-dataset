@@ -2,87 +2,91 @@
 
 ## Resumen
 
-model_5 es un modelo vision-language-action (VLA) derivado de pi0.5, la arquitectura de Physical Intelligence para control robótico, y ajustado con LeRobot 0.7.0 para el brazo robótico de bajo coste SO-101. Lo publica el usuario GleefulWash como un fine-tune de SiddharthMaramreddy/pi05_so101_box_tray, que a su vez parte de lerobot/pi05_base. El modelo resuelve una tarea muy acotada: dado un par de imagenes de camara (muneca y frontal) y una instruccion de texto entre cinco posibles, genera una secuencia de posiciones articulares para ejecutar agarres sobre objetos concretos.
+`GleefulWash/pi05_so101_model_5` es un modelo de vision-lenguaje-accion (VLA) derivado de pi0.5 de Physical Intelligence, ajustado con LeRobot 0.7.0 para controlar un brazo robotico SO-101. El autor, GleefulWash, lo entrena sobre 152 demostraciones del dataset `so101_5_objects` durante 20.000 pasos con LoRA de rango 32 y tamano de lote 4, partiendo del checkpoint intermedio `SiddharthMaramreddy/pi05_so101_box_tray`, que a su vez desciende de `lerobot/pi05_base`.
 
-Se entreno durante 20.000 pasos con batch 4 y LoRA de rango 32 sobre 152 demostraciones del dataset GleefulWash/so101_5_objects. El repositorio ocupa 9,7 GB e incluye tanto el modelo fusionado como los adaptadores LoRA de cada checkpoint. Es un ejemplo tipico de adaptacion de un VLA generalista a un montaje fisico concreto: mismo brazo, misma calibracion, mismas camaras y mismos objetos que en los datos de entrenamiento.
+El modelo recibe imagenes de dos camaras (muneca y frontal) a 640x480, seis posiciones articulares en grados (con pinza en rango 0-100) y una instruccion textual en ingles; como salida predice 50 posiciones articulares futuras a 30 fps. Esta especializado en cinco instrucciones literales de recogida de objetos ("pick up the tape", "pick up the blue box", "pick up the red box", "pick up the blackk box" y "pick up the juice box"), por lo que su utilidad fuera de ese conjunto de tareas y de ese brazo concreto es muy limitada.
 
-Su relevancia es practica para quien experimenta con robotica de sobremesa: demuestra el flujo completo de fine-tuning de pi0.5 con LeRobot sobre hardware asequible, aunque con limitaciones declaradas por el propio autor (escalado de acciones distorsionado por lecturas defectuosas y necesidad de reajuste en otros montajes).
+Su relevancia es acotada: se trata de un experimento de ajuste fino de bajo coste (LoRA) sobre un VLA de proposito general, publicado con el codigo, los datasets y una guia asociados en un repositorio de GitHub. El propio autor advierte de que el escalado de acciones quedo distorsionado por lecturas defectuosas de articulaciones en las demostraciones y remite a `model_5b` como version corregida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action pi0.5 (VLA basado en modelo vision-lenguaje con cabeza de acciones) |
-| Parametros totales | no disponible (el autor indica que el recuento no esta verificado) |
+| Arquitectura | Vision-language-action (VLA) pi0.5, ajustada con LoRA (r=32) sobre `SiddharthMaramreddy/pi05_so101_box_tray` |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no debe inferirse el tamano de los pesos a partir de el) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar en el repo) |
+| Longitud de contexto | no disponible (la entrada es una unica frase de instruccion, sin ventana de contexto declarada) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (las instrucciones de entrenamiento estan en ingles) |
-| Licencia | gemma (terminos de uso de Gemma) |
-| Formato de pesos | safetensors (modelo fusionado en la raiz; adaptadores LoRA en adapters/step_*) |
+| Licencia | gemma (se aplican los terminos de uso de Gemma) |
+| Formato de pesos | safetensors (repo raiz con el modelo fusionado completo; `adapters/step_*` con los LoRA de cada checkpoint) |
+
+Datos adicionales del repositorio: tamano de 9,7 GB, libreria `lerobot`, pipeline `robotics`, 28 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura pi0.5 de Physical Intelligence, un VLA que combina un backbone vision-lenguaje con un cabezal de prediccion de acciones. La entrada son dos camaras (muneca y frontal) a 640x480, seis posiciones articulares en grados (con pinza en rango 0-100) y una frase de instruccion; la salida son 50 posiciones articulares futuras a 30 fps. El ajuste se realizo con LeRobot 0.7.0 mediante LoRA de rango 32 durante 20.000 pasos con batch de 4, sobre 152 demostraciones del dataset so101_5_objects.
+El modelo es un VLA pi0.5: una politica que mapea observaciones multimodales (imagenes de camaras y estado articular) mas una instruccion en lenguaje natural a una secuencia de acciones motoras. La variante aqui publicada se obtiene por ajuste fino con LoRA de rango 32 sobre el checkpoint `SiddharthMaramreddy/pi05_so101_box_tray`, que a su vez parte de `lerobot/pi05_base` (pi0.5 de Physical Intelligence). El entrenamiento se realizo con LeRobot 0.7.0 durante 20.000 pasos, con tamano de lote 4, sobre 152 demostraciones del dataset `GleefulWash/so101_5_objects`.
 
-Las frases de entrenamiento son cinco, con la ortografia exacta empleada en los datos: "pick up the tape", "pick up the blue box", "pick up the red box", "pick up the blackk box" (con la errata incluida) y "pick up the juice box". El repositorio contiene el modelo fusionado en la raiz y, en adapters/step_*, los LoRA de cada checkpoint guardado, que requieren los pesos del modelo base SiddharthMaramreddy/pi05_so101_box_tray junto con la lista de camaras y la normalizacion del config.json de este repo. No se documentan innovaciones adicionales ni detalles sobre el dataset de preentrenamiento del modelo base.
+La entrada combina dos camaras a 640x480 (muneca y frontal), seis posiciones articulares en grados con la pinza en rango 0-100 y una frase de instruccion. La salida son 50 posiciones articulares futuras a 30 fps, es decir, un horizonte de accion de aproximadamente 1,67 segundos. El repositorio raiz contiene el modelo fusionado completo; la carpeta `adapters/step_*` guarda el LoRA de cada checkpoint guardado, que requiere los pesos del modelo base junto con la lista de camaras y la normalizacion del `config.json` de este repositorio. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de acciones roboticas: produce 50 posiciones articulares futuras a 30 fps a partir de observaciones visuales y una instruccion textual.
-- Percepcion visual multi-camara: procesa simultaneamente imagenes de muneca y frontales a 640x480.
-- Seguimiento de instrucciones de agarre: reconoce cinco comandos concretos (cinta, caja azul, caja roja, caja negra, caja de zumo).
-- Control de pinza: modela la apertura y cierre del gripper en el rango 0-100.
-- Integracion con LeRobot: cargable mediante PI05Policy.from_pretrained con la libreria lerobot.
-- No se documenta soporte de tool calling, agentes multi-paso, vision generalista, audio ni modo de razonamiento explicito.
+- Generacion de trayectorias de accion para un brazo SO-101: predice 50 posiciones articulares futuras a 30 fps a partir de observaciones visuales y estado articular.
+- Seguimiento de instrucciones en lenguaje natural, restringido a cinco frases literales de entrenamiento: "pick up the tape", "pick up the blue box", "pick up the red box", "pick up the blackk box" y "pick up the juice box" (la grafia "blackk" es la usada en el entrenamiento).
+- Percepcion visual con dos camaras simultaneas (muneca y frontal) a 640x480.
+- Control de pinza con rango 0-100 integrado en el vector de estado articular.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo de pensamiento, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigacion en robotica de sobremesa: sirve como punto de partida reproducible para estudiar el fine-tuning de pi0.5 con LeRobot sobre un brazo SO-101, ya que el flujo completo (dataset, LoRA, checkpoints) esta documentado en el repo.
-- Demostraciones de pick-and-place en laboratorio: el modelo ejecuta agarres de objetos concretos sobre una mesa fija, util para validar pipelines de percepcion-accion antes de escalar a tareas mas complejas.
-- Base para nuevos fine-tunes: los adaptadores LoRA en adapters/step_* permiten reanudar el entrenamiento o adaptar el modelo a un nuevo conjunto de objetos partiendo del modelo base.
-- Docencia en VLA: su tamano de dataset (152 demos) y su alcance acotado lo hacen manejable para cursos o talleres sobre aprendizaje por imitacion.
-- Pruebas de integracion con LeRobot 0.7.0: sirve para verificar la carga de politicas PI05Policy y la coherencia de config.json en entornos de desarrollo.
-- Evaluacion de robustez ante errores de calibracion: el propio autor documenta un fallo de escalado de acciones por lecturas defectuosas, lo que lo convierte en un caso de estudio sobre calidad de datos en robotica.
-- No es adecuado como componente de produccion sin reentrenamiento: su alcance esta limitado a un brazo, una calibracion y cinco objetos.
+- Recogida de objetos en laboratorio: el modelo ejecuta las cinco instrucciones de pick-up aprendidas sobre la mesa, los objetos y la calibracion exactos del autor; es adecuado como banco de pruebas reproducible para experimentos de VLA.
+- Punto de partida para ajuste fino propio: al estar publicado con LoRA y con los datasets, sirve como inicializacion para quien quiera adaptar un pi0.5 a su propio brazo SO-101 con sus propias demostraciones.
+- Evaluacion comparativa de metodos de ajuste: permite contrastar LoRA r=32 con 20.000 pasos y lote 4 frente a otras configuraciones (por ejemplo, `model_5b` o `model_6` del mismo autor) sobre el mismo dataset.
+- Docencia e investigacion en robotica: el repositorio asociado incluye codigo, panel y guia, lo que facilita reproducir el pipeline completo de LeRobot 0.7.0 en un entorno academico.
+- Pruebas de integracion de politicas en LeRobot: la carga se reduce a `PI05Policy.from_pretrained("GleefulWash/pi05_so101_model_5")`, util para validar infraestructura de inferencia robotica antes de entrenar modelos propios.
+- Analisis de robustez ante datos defectuosos: el autor documenta que unas lecturas defectuosas de articulaciones distorsionaron el escalado de acciones, lo que convierte a este checkpoint en un caso de estudio sobre control de calidad de demostraciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que el escalado de acciones se vio distorsionado por lecturas defectuosas de articulaciones en las demostraciones y que model_5b corrige ese problema, sin cifras de exito ni comparativas cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito, metricas de error de posicion ni comparaciones cuantitativas con otros checkpoints.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el recuento de parametros no esta verificado y el autor advierte explicitamente de no inferir tamano ni VRAM a partir del mismo.
-- Tamano en disco: 9,7 GB para el repositorio completo (modelo fusionado mas adaptadores LoRA).
-- GPU recomendadas: no disponibles en la documentacion; al tratarse de un VLA con backbone vision-lenguaje, se requiere una GPU con memoria suficiente para el modelo base pi0.5, cuyo requisito concreto no se detalla.
-- Compatibilidad con GPU de consumo: no confirmada; depende del backbone subyacente y de la precision empleada.
-- Opciones de despliegue: carga mediante lerobot (PI05Policy.from_pretrained); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a politicas roboticas.
-- Latencia y throughput: no disponibles; la salida esta especificada a 30 fps (50 acciones futuras), pero no se publican mediciones reales de inferencia.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 9,7 GB, pero el recuento de parametros no esta verificado y no debe inferirse el tamano de los pesos ni la VRAM a partir de el.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: LeRobot 0.7.0 mediante `PI05Policy.from_pretrained`; el resto de backends (vLLM, llama.cpp, Ollama, TGI) no se documentan para este modelo.
+- Latencia y throughput estimados: no disponible; la salida se define a 30 fps (50 posiciones articulares futuras), pero no se publican mediciones reales de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Base | Entrenamiento | Uso previsto | Licencia | Estado |
 |---|---|---|---|---|---|
-| GleefulWash/pi05_so101_model_5 | no disponible | no disponible | VLA para SO-101, 5 objetos | gemma | Hugging Face |
-| SiddharthMaramreddy/pi05_so101_box_tray | no disponible | no disponible | VLA para SO-101 (modelo base del fine-tune) | no disponible | Hugging Face |
-| lerobot/pi05_base | no disponible | no disponible | VLA generalista pi0.5 | no disponible | Hugging Face |
-
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
+| `GleefulWash/pi05_so101_model_5` | `SiddharthMaramreddy/pi05_so101_box_tray` (desde `lerobot/pi05_base`) | 20.000 pasos, lote 4, LoRA r=32, 152 demos | SO-101, 5 instrucciones literales | gemma | Publicado; el autor senala que el escalado de acciones esta distorsionado |
+| `GleefulWash/pi05_so101_model_5b` | Mismo linaje | No disponible | SO-101 | gemma | Correccion del problema de escalado de acciones de model_5 |
+| `GleefulWash/pi05_so101_model_6` | Mismo linaje | No disponible | SO-101 | gemma | Version mas reciente segun el autor |
+| `SiddharthMaramreddy/pi05_so101_box_tray` | `lerobot/pi05_base` | No disponible | SO-101, tarea de caja y bandeja | No disponible | Modelo base del ajuste fino |
+| `lerobot/pi05_base` | pi0.5 (Physical Intelligence) | No disponible | VLA de proposito general | No disponible | Modelo fundacional |
 
 ## Limitaciones y advertencias
 
-- Entrenado para un unico brazo con su calibracion, posiciones de camara, mesa y objetos concretos; el autor recomienda fine-tuning con demostraciones propias antes de usarlo en otro montaje.
-- Escalado de acciones distorsionado por lecturas defectuosas de articulaciones en las demostraciones originales; el autor remite a model_5b como version corregida.
-- Vocabulario de instrucciones muy limitado: solo cinco frases, una de ellas con errata ("blackk"), por lo que instrucciones fuera de ese conjunto no estan garantizadas.
-- Riesgo de alucinacion en el sentido de generar trayectorias no validas fisicamente; no hay evaluacion cuantitativa de tasa de exito publicada.
-- Licencia gemma: los terminos de uso de Gemma imponen condiciones adicionales para uso comercial que deben revisarse antes de desplegar el modelo.
-- Uso en robot real con riesgo fisico: el autor pide limitar la velocidad y mantener la mano cerca del boton de parada.
-- Sin datos de sesgos, cobertura multilingue ni rendimiento en dominios fuera del entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la calidad del modelo.
+- El escalado de acciones esta distorsionado por unas pocas lecturas defectuosas de articulaciones en las demostraciones; el autor indica que `model_5b` corrige ese problema.
+- Entrenado con un unico brazo, su calibracion, sus posiciones de camara, su mesa y sus objetos: no se espera que funcione en otro montaje sin ajuste fino con demostraciones propias.
+- Solo reconoce cinco frases literales en ingles, incluida la grafia "blackk"; cualquier otra instruccion queda fuera de la distribucion de entrenamiento.
+- El autor recomienda limitar la velocidad y mantener una mano cerca del boton de parada al ejecutarlo en un brazo real.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al ser una politica motora, el fallo se manifiesta como acciones erroneas sobre hardware fisico.
+- Licencia gemma: se aplican los terminos de uso de Gemma, que imponen condiciones y restricciones para uso comercial; deben revisarse antes de cualquier despliegue productivo.
+- El recuento de parametros del repositorio no esta verificado; no deben inferirse requisitos de memoria a partir del tamano del repo.
+- Publicado como experimento con 28 descargas y 0 likes; no hay evidencia de validacion externa ni de uso en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GleefulWash/pi05_so101_model_5
-- Modelo base: https://huggingface.co/SiddharthMaramreddy/pi05_so101_box_tray
-- Modelo original pi0.5 de LeRobot: https://huggingface.co/lerobot/pi05_base
-- Dataset de entrenamiento: https://huggingface.co/datasets/GleefulWash/so101_5_objects
+- Codigo, panel y guia: https://github.com/Tushaarkolipakula/LeRobot
+- Dataset `so101_5_objects`: https://huggingface.co/datasets/GleefulWash/so101_5_objects
+- Dataset `so101_black_box`: https://huggingface.co/datasets/GleefulWash/so101_black_box
+- Modelo `model_6`: https://huggingface.co/GleefulWash/pi05_so101_model_6
+- Modelo `model_5b`: https://huggingface.co/GleefulWash/pi05_so101_model_5b
+- Modelo `black_box_v1`: https://huggingface.co/GleefulWash/pi05_so101_black_box_v1
+- Modelo base del ajuste fino: https://huggingface.co/SiddharthMaramreddy/pi05_so101_box_tray
+- Modelo fundacional pi0.5 de LeRobot: https://huggingface.co/lerobot/pi05_base

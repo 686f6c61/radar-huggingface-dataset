@@ -2,90 +2,98 @@
 
 ## Resumen
 
-El modelo `Anivashisht/halo-gemma-4-e2b-upfall-v2-lora` es un adaptador LoRA (Low-Rank Adaptation) desarrollado por el usuario Anivashisht sobre el modelo base `google/gemma-4-E2B`. Su proposito es la deteccion de caidas en video, entrenado especificamente para el benchmark UP-Fall en el marco de la competicion White Circle Halo (pista `ft-gemma`). No es un modelo generativo de proposito general, sino un ajuste fino orientado a una tarea de clasificacion binaria (caida / no caida) a partir de secuencias de video.
+`Anivashisht/halo-gemma-4-e2b-upfall-v2-lora` es un adaptador LoRA de tipo PEFT entrenado sobre el modelo base `google/gemma-4-E2B` para la deteccion de caidas en video, desarrollado por el usuario Anivashisht en el marco de la competicion White Circle Halo (pista `ft-gemma`). El adaptador no es un modelo autonomo: se carga sobre los pesos congelados de Gemma 4 E2B y anade la capacidad de puntuar ventanas de video de 2 segundos como caida o no caida mediante una interfaz de streaming que procesa 4 fotogramas JPG y texto de pose (RT-DETR + ViTPose-base) cada 0,25 segundos.
 
-El adaptador modifica las proyecciones de atencion y MLP del modelo base (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) con un rango LoRA de 16 y alpha de 32. La interfaz de inferencia es en streaming: cada 0,25 segundos el modelo puntua una ventana de 2 segundos compuesta por 4 fotogramas JPG y lineas de texto de pose generadas por RT-DETR y ViTPose-base, calculando el margen de logits entre los tokens de respuesta `" true"` y `" false"`.
+El modelo resuelve un problema acotado de vision-lenguaje aplicado a monitorizacion de personas: decidir si una secuencia de video contiene una caida, comparando el margen de logits entre los tokens de respuesta `" true"` y `" false"`. Su relevancia practica reside en que demuestra que un adaptador LoRA pequeno (repo de 0,1 GB, rango 16) puede transformar un modelo multimodal generalista en un detector de eventos especializado con F1 de clip de 0,95 en evaluacion sellada por sujeto, reduciendo las falsas alarmas del 100 % al 8,11 % frente al modelo base sin ajustar.
 
-La relevancia de este adaptador radica en su mejora sustancial sobre el modelo base en la tarea de deteccion de caidas: el F1 de clip pasa de 0,6064 a 0,95 en una evaluacion sellada con sujetos no vistos, y la tasa de falsas alarmas por hora monitoreada se reduce de 187,35 a 15,19. Es un ejemplo de como un ajuste fino ligero y de bajo coste (1965 ventanas de entrenamiento, 246 pasos) puede transformar el comportamiento de un modelo multimodal en una tarea de seguridad concreta.
+La ficha se basa exclusivamente en la informacion publicada en la model card y en los metadatos de Hugging Face; los datos no disponibles se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer multimodal (modelo base `google/gemma-4-E2B`) |
-| Parametros totales | no disponible (adaptador LoRA de 0,1 GB; parametros del base no especificados) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (interfaz de streaming con ventana de 2 s y 4 fotogramas) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal `google/gemma-4-E2B` |
+| Parametros totales | No disponible (adaptador LoRA con r=16, alpha=32, dropout 0,05) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (repositorio PEFT, ~0,1 GB) |
+| Modelo base | `google/gemma-4-E2B` (rev `433813a669639fd7eaa83155828e9000ed357d53`) |
+| Libreria | peft |
+| Modulos adaptados | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `google/gemma-4-E2B` mediante PEFT/LoRA con rango `r=16`, `alpha=32` y dropout `0,05`, aplicado a las proyecciones de atencion y MLP del modelo de lenguaje (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El entrenamiento sigue la receta "Stock Halo SFT" (`scripts/training/sft.py`, configuracion `e2b_sft_v2.yaml.tmpl`) con optimizador de tasa de aprendizaje `1,5e-4` coseno, tamano de lote efectivo 16 y 2 epocas (246 pasos) sobre 1.965 ventanas equilibradas de UP-Fall (945 caidas y 1.020 no caidas) distribuidas en 11 sujetos de entrenamiento.
+El adaptador se entrena con la receta estandar de Halo SFT (`scripts/training/sft.py`, configuracion `scripts/fall_stream_v2/configs/e2b_sft_v2.yaml.tmpl`) aplicando LoRA de rango 16, alpha 32 y dropout 0,05 sobre las proyecciones de atencion y MLP del modelo de lenguaje de Gemma 4 E2B. El entrenamiento usa tasa de aprendizaje 1,5e-4 con decaimiento coseno, tamano de lote efectivo 16 y 2 epocas (246 pasos) sobre 1.965 ventanas equilibradas del dataset UP-Fall (945 de caida y 1.020 de no caida, procedentes de 11 sujetos de entrenamiento).
 
-La interfaz de inferencia es en streaming: cada 0,25 segundos el modelo procesa una ventana de 2 segundos con 4 fotogramas JPG (presupuesto de vision 70) mas lineas de texto de pose generadas por RT-DETR y ViTPose-base. A partir de ahi calcula el margen de logits en fp32 entre los tokens de respuesta `" true"` y `" false"`. La regla de alerta congelada, ajustada en el conjunto de desarrollo, es de 0,25 s, 1-de-1 y margen `>= +4.375` (para el modelo base la regla era `>= +0.875`). Los pesos del adaptador y su configuracion tienen hashes SHA-256 publicados en la model card.
+La interfaz de inferencia es especifica: cada 0,25 segundos el modelo puntua una ventana de 2 segundos compuesta por 4 fotogramas JPG (presupuesto de vision 70) mas lineas de texto con pose dispersa generada por RT-DETR y ViTPose-base. La decision se toma calculando el margen en fp32 entre los logits de los tokens de respuesta `" true"` y `" false"`, con una regla de alerta congelada de `0.25 s`, `1-of-1` y `margin >= +4.375` (frente a `margin >= +0.875` para el modelo base). El adaptador incluye hashes SHA-256 de pesos (`a73aa4ae...`) y de configuracion (`881da3f9...`) para verificacion de reproducibilidad.
 
 ## Capacidades
 
-- Deteccion de caidas en video en streaming, con puntuacion cada 0,25 segundos sobre ventanas de 2 segundos.
-- Clasificacion binaria caida / no caida mediante margen de logits entre tokens de respuesta.
-- Procesamiento multimodal de entrada: fotogramas de video (4 JPG por ventana) y texto de pose (RT-DETR + ViTPose-base).
-- Integracion con pipelines de vision por computador para extraccion de pose y deteccion de personas.
-- Capacidad de operar con reglas de alerta calibradas sobre el conjunto de desarrollo.
-- No se documentan capacidades de tool calling, agentes multi-paso, generacion de codigo ni matematicas; el adaptador esta especializado en la tarea de deteccion de caidas.
+- Clasificacion binaria de ventanas de video como caida o no caida mediante el margen de logits entre los tokens `" true"` y `" false"`.
+- Procesamiento multimodal conjunto de fotogramas de imagen y texto estructurado de pose (RT-DETR + ViTPose-base).
+- Funcionamiento en streaming con evaluacion cada 0,25 s sobre ventanas deslizantes de 2 s.
+- Generacion de alertas con regla de decision calibrada en desarrollo (margen >= +4.375).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, matematicas, codigo ni multilingues especificas del adaptador.
+- El modelo base Gemma 4 E2B es multimodal, pero el adaptador solo ha sido entrenado y evaluado para la tarea de deteccion de caidas.
 
 ## Casos de uso
 
-- Monitorizacion de personas mayores en residencias: el adaptador puede puntuar ventanas de 2 segundos cada 0,25 segundos sobre video de camaras fijas, generando alertas cuando el margen supera el umbral calibrado. Es adecuado porque su F1 de clip de 0,95 en sujetos no vistos reduce falsos positivos frente al modelo base.
-- Teleasistencia domiciliaria: integrado en un pipeline con RT-DETR y ViTPose-base, permite detectar caidas en tiempo real con una mediana de tiempo de alerta de 1,41 segundos, adecuada para activar protocolos de emergencia.
-- Investigacion en benchmarks de deteccion de caidas: sirve como referencia reproducible para comparar metodos sobre UP-Fall, con receta de entrenamiento y evaluacion publicadas (`train_v2.sh`, `eval_v2.sh`).
-- Prototipado de sistemas de seguridad en entornos controlados: util para validar arquitecturas de streaming multimodal con reglas de alerta ajustables antes de desplegar en produccion.
-- Analisis post-hoc de grabaciones: el modelo puede procesar secuencias de video ya almacenadas para identificar episodios de caida y generar informes de incidentes.
-- Educacion y formacion en vision por computador: ejemplo documentado de ajuste fino LoRA sobre un modelo multimodal para una tarea de clasificacion temporal con ventanas deslizantes.
+- Monitorizacion de caidas en residencias y entornos asistenciales: el adaptador puede integrarse en un pipeline que extraiga fotogramas y pose cada 0,25 s y dispare alertas cuando el margen supere +4.375, con una tasa de falsas alarmas medida de 15,19 por hora monitorizada en el conjunto sellado.
+- Investigacion en deteccion de eventos con vision-lenguaje: sirve como referencia reproducible (hashes de pesos y configuracion, scripts de entrenamiento y evaluacion) para comparar adaptadores LoRA sobre modelos multimodales en tareas de video.
+- Prototipado de sistemas de teleasistencia: permite sustituir clasificadores dedicados por un modelo generativo ajustado que combina senal visual y esqueleto de pose en una unica puntuacion.
+- Evaluacion de tecnicas de calibracion de umbrales: el margen de logits entre tokens de respuesta ofrece una senal continua util para ajustar el compromiso entre sensibilidad (114 de 114 clips de caida detectados) y falsos positivos (12 de 148 clips sin caida).
+- Docencia y experimentacion con PEFT: el repositorio de 0,1 GB y la receta LoRA r=16 permiten reproducir el ajuste en hardware modesto y estudiar el efecto del adaptador frente al modelo base (F1 de clip 0,6064 frente a 0,95).
+- Analisis de video en entornos controlados de laboratorio: adecuado para validar algoritmos sobre el dataset UP-Fall antes de plantear despliegues reales, dado que el entrenamiento se hizo con voluntarios sanos y caidas escenificadas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sellada sobre 262 clips no vistos (sujetos 2, 4, 15 y 16), con 9.590 looks densos, 3 repeticiones deterministas por lado e intervalos de confianza bootstrap del 95%:
+Evaluacion sellada sobre 262 clips no vistos (sujetos 2, 4, 15 y 16), 9.590 looks densos, 3 repeticiones deterministas por lado e intervalos de confianza bootstrap de 1.000 remuestreos de clip:
 
-| Metrica | `google/gemma-4-E2B` base | LoRA entrenado (`arm_g1_s42` ckpt-246) |
+| Metrica | `google/gemma-4-E2B` sin ajustar | LoRA entrenado (`arm_g1_s42`, ckpt-246) |
 |---|---:|---:|
-| F1 de clip [IC 95%] | 0,6064 [0,5525; 0,6633] | 0,95 [0,9182; 0,9764] |
-| AUROC de look [IC 95%] | 0,2669 [0,2381; 0,2979] | 0,9661 [0,9567; 0,9746] |
+| F1 de clip [IC 95 %] | 0,6064 [0,5525; 0,6633] | 0,95 [0,9182; 0,9764] |
+| AUROC por look [IC 95 %] | 0,2669 [0,2381; 0,2979] | 0,9661 [0,9567; 0,9746] |
 | Clips de caida detectados (de 114) | 114,0 | 114,0 |
-| Clips sin caida con falsa alarma (de 148) | 148,0 (100%) | 12,0 (8,11%) |
-| Falsas alarmas por hora monitoreada | 187,3481 | 15,1904 |
+| Clips sin caida con falsa alarma (de 148) | 148,0 (100 %) | 12,0 (8,11 %) |
+| Falsas alarmas por hora monitorizada | 187,3481 | 15,1904 |
 | Mediana de tiempo hasta alerta (s) | 1,3432 | 1,4089 |
-| F1 de clip nativo sin calibrar `thr=0.0` (FA) | 0,6064 (148/148) | 0,8321 (46/148) |
-| F1 de clip con semillas de reentrenamiento 43 / 44 | 0,6064 | 0,95 / 0,95 |
+| F1 de clip con umbral nativo sin calibrar `thr=0.0` (FA) | 0,6064 (148/148) | 0,8321 (46/148) |
+| F1 de clip en semillas de reentrenamiento independientes 43 / 44 | 0,6064 | 0,95 / 0,95 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base `google/gemma-4-E2B` y de su cuantizacion, no especificada.
-- GPU recomendadas: no disponibles; el adaptador LoRA en si ocupa 0,1 GB, pero requiere cargar el modelo base completo.
-- Cabe en GPU de consumo: no disponible, condicionado al tamano y cuantizacion del modelo base.
-- Opciones de despliegue: PEFT (libreria declarada), con scripts de entrenamiento y evaluacion (`train_v2.sh`, `eval_v2.sh`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: la interfaz puntua cada 0,25 segundos con ventana de 2 segundos y 4 fotogramas; la mediana de tiempo hasta alerta es de 1,4089 segundos. No se publican cifras de throughput.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base `google/gemma-4-E2B` y del presupuesto de vision (70) y del numero de fotogramas (4 JPG por look).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan frameworks de servicio (vLLM, llama.cpp, Ollama, TGI); la libreria declarada es `peft`, con scripts de entrenamiento y evaluacion propios (`train_v2.sh`, `eval_v2.sh`).
+- Latencia y throughput: no disponibles; la cadencia de evaluacion es de un look cada 0,25 s y la mediana de tiempo hasta alerta es de 1,4089 s.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de deteccion de caidas en video ni adaptadores LoRA equivalentes sobre Gemma 4 E2B.
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Anivashisht/halo-gemma-4-e2b-upfall-v2-lora` | No disponible (LoRA r=16 sobre Gemma 4 E2B) | No disponible | F1 de clip 0,95; AUROC 0,9661; 15,19 FA/h | Apache 2.0 | Hugging Face, 27 descargas |
+| `google/gemma-4-E2B` (base sin ajustar) | No disponible | No disponible | F1 de clip 0,6064; AUROC 0,2669; 187,35 FA/h | Apache 2.0 | Hugging Face |
+| Otros adaptadores de deteccion de caidas | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con grabaciones de laboratorio de UP-Fall (voluntarios sanos, caidas escenificadas, secuencias ADL recortadas de 12,0 s); la tasa de falsas alarmas de 15,1904 por hora no calibra un despliegue domestico sin restricciones de multiples horas.
-- Las etiquetas originales de UP-Fall / OmniFall estan sujetas a licencia CC BY-NC 4.0 (investigacion no comercial), lo que limita el uso comercial de los datos de entrenamiento subyacentes.
-- El tiempo mediano hasta la alerta es ligeramente superior al del modelo base sin ajustar (1,4089 s frente a 1,3432 s).
-- No proporciona consejo medico; la model card lo declara explicitamente.
-- No se documentan sesgos especificos, riesgos de alucinacion en texto generativo ni limitaciones de idioma, al tratarse de un adaptador especializado en clasificacion binaria.
-- La licencia del adaptador es Apache 2.0, pero el modelo base Gemma 4 tiene su propia licencia enlazada, que debe revisarse para uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria independiente.
+- Entrenado sobre grabaciones de laboratorio UP-Fall con voluntarios sanos, caidas escenificadas y secuencias ADL recortadas a 12,0 s; la tasa de falsas alarmas de 15,1904 por hora no calibra un despliegue domestico sin restricciones de varias horas.
+- Las anotaciones temporales de OmniFall tienen licencia CC BY-NC-SA 4.0 y los fotogramas de UP-Fall estan sujetos a los terminos de investigacion del dataset; conviene revisar su compatibilidad con usos comerciales.
+- La mediana de tiempo hasta alerta es ligeramente peor que la del modelo base con politica de alerta permanente (1,4089 s frente a 1,3432 s).
+- No proporciona asesoramiento medico; es un adaptador para benchmarks de deteccion de caidas en video.
+- El margen de logits no esta calibrado de forma nativa: con `thr=0.0` el F1 de clip baja a 0,8321 y se producen 46 falsas alarmas de 148 clips sin caida.
+- No se documentan sesgos, cobertura idiomatica ni comportamiento fuera del dominio de UP-Fall.
+- La licencia declarada es Apache 2.0, pero el enlace de licencia apunta a la licencia de Gemma 4; deben verificarse ambas condiciones antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Anivashisht/halo-gemma-4-e2b-upfall-v2-lora
+- Repositorio Hugging Face: https://huggingface.co/Anivashisht/halo-gemma-4-e2b-upfall-v2-lora
 - Modelo base: https://huggingface.co/google/gemma-4-E2B
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Competicion White Circle Halo: no disponible (no se proporciona URL)
-- Paper o blog del autor: no disponible
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Scripts y receta de entrenamiento citados en la model card: `scripts/training/sft.py`, `scripts/fall_stream_v2/configs/e2b_sft_v2.yaml.tmpl`, `scripts/fall_stream_v2/train_v2.sh`, `scripts/fall_stream_v2/eval_v2.sh` (no se proporcionan URL directas)

@@ -2,84 +2,87 @@
 
 ## Resumen
 
-`iamonyx/documentation-atelier` no es un modelo de inteligencia artificial, sino un repositorio de documentación técnica publicado en Hugging Face por el colectivo o estudio Onyx. Se presenta como la "biblioteca técnica pública" de un proyecto de fabricación de un personaje virtual llamado Onyx, descrito como una peluche naranja animada mediante rig Live2D, modelado 3D, vídeo generado en local y voz sintetizada. El repositorio recoge guías, normas y bases de conocimiento elaboradas durante el desarrollo del personaje, no pesos de red neuronal.
+El repositorio `iamonyx/documentation-atelier` no contiene un modelo de inteligencia artificial entrenado, sino la biblioteca tecnica publica del "atelier Onyx", un proyecto de personaje virtual (peluche digital) fabricado en Montreal. El autor, iamonyx, publica aqui guias, normas y bases de conocimiento en frances que documentan la cadena de produccion 100 % local del personaje: desde el diseno por capas y el rig Live2D hasta la generacion de video, la voz y la publicacion diaria.
 
-El contenido se organiza en documentos Markdown que cubren la cadena de IA local (selección de modelos, orden de etapas de imagen a vídeo), normas audiovisuales de publicación, control de calidad previo a publicación, especificaciones de capas para el rig 2D, planes de la vía 3D con Blender y motores como Unreal 5 y Unity/VRM, así como bases de competencias sobre animación, expresión, humor y producción audiovisual. También incluye un documento de veille de modelos rápidos en Hugging Face fechado el 23 de noviembre de 2026.
+El contenido se organiza en documentos tecnicos versionados: normas audiovisuales (por ejemplo, -14 LUFS / -1 dBTP, H.264, 1080 x 1920), fichas de control pre-publicacion, especificaciones de capas, planes para una via 3D con Blender y Unreal 5, y bases de conocimiento sobre animacion, humor, expresiones y produccion audiovisual. No hay pesos, arquitectura de red neuronal ni datos de entrenamiento asociados al repositorio.
 
-Por tanto, la relevancia de este repositorio no reside en capacidades de inferencia, sino en su valor como material de referencia metodológica para equipos que construyen personajes virtuales con un pipeline íntegramente local. No se dispone de información sobre arquitectura, parámetros, contexto ni benchmarks, ya que no se trata de un modelo entrenado.
+Su relevancia es como referencia documental para equipos que construyan pipelines de produccion de contenido con IA local, no como recurso para evaluar un modelo. Los documentos publicados son copias sanitizadas de un repositorio de trabajo interno, sin identificadores personales ni detalles de infraestructura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es un repositorio de documentación) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | fr (francés) |
-| Licencia | other (documentación publicada para lectura y referencia; los textos siguen siendo propiedad del atelier, según la model card) |
-| Formato de pesos | no disponible (el repositorio contiene documentos Markdown, no pesos) |
+| Arquitectura | No aplica: el repositorio contiene documentacion tecnica, no un modelo de IA |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Frances (fr) |
+| Licencia | other (documentacion publicada para lectura y referencia; los textos siguen siendo propiedad del atelier) |
+| Formato de pesos | No aplica: no hay pesos (sin safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni una arquitectura de red neuronal. Se trata de un conjunto de documentos Markdown versionados que describen procesos, normas y conocimientos del atelier Onyx. Según la model card, cada documento se versiona primero en el repositorio de trabajo interno y las versiones publicadas son "copias públicas saneadas", sin identificadores personales ni detalles de infraestructura interna.
+No existe arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio. El contenido es un conjunto de documentos Markdown en frances que describen la cadena de produccion del personaje Onyx: guia de la cadena IA local (`GUIDE-CHAINE-IA-LOCALE.md`), normas audiovisuales (`NORMES-AV-V1.md`), ficha de control pre-publicacion (`FICHE-CONTROLE-PRE-PUBLICATION-V1.md`), sistema de imagenes de archivo (`SYSTEME-IMAGES-ARCHIVES-V1.md`), procedencia de contenidos (`PROVENANCE-V1.md`), especificacion de capas (`COUCHES-SPEC.md`) y una veille de modelos rapidos en Hugging Face con fecha 2026-11-23 (`VEILLE-MODELES-RAPIDES-HF-2026-11-23.md`).
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset, RLHF, DPO ni innovaciones técnicas de modelado. El contenido técnico relevante para un lector de IA se limita a la descripción de una cadena de IA 100 % local para generación de imagen y vídeo, y a una veille de modelos rápidos en Hugging Face, cuyos detalles concretos no se reproducen en la información disponible.
+La parte de via 3D y juegos incluye un plan de etapas 0 a 6 (`PLAN-VOIE-3D-V1.md`), un guia de Blender con modelado, armadura y medidas (`GUIDE-BLENDER-V1.md`), una ficha de decision de motor con recomendacion de doble via (`FICHE-DECISION-MOTEUR-V1.md`) y un horizonte de juegos con Unreal 5 prioritario y live diario en Unity/VRM (`HORIZON-JEUX-VIDEO-V1.md`). Las bases de conocimiento del personaje cubren animacion y cine, expresiones y comunicacion no verbal, humor, escenificacion y produccion audiovisual, fichas de escenas tipo y timings faciales (parpadeos, miradas, micro-movimientos).
+
+El metodo de mantenimiento declarado es que cada documento se versiona primero en el repositorio de trabajo del atelier y luego llega aqui como copia publica sanitizada; si un documento y la practica divergen, se corrige el documento, nunca la practica en silencio.
 
 ## Capacidades
 
-- No es un modelo generativo: no genera texto, código, matemáticas ni visión por sí mismo.
-- Documenta una cadena de IA local para producción de imagen y vídeo, con modelos, roles y orden de etapas.
-- Define normas audiovisuales de publicación: −14 LUFS / −1 dBTP, codec H.264, resolución real 1080 × 1920 y etiquetado de contenido generado por IA.
-- Incluye una ficha de control previa a publicación para validar cada pieza antes de su salida.
-- Especifica un sistema de uniformización de imágenes de archivo (placa clara única, grade común, puerta de color).
-- Propone un sistema de procedencia de contenidos mediante firmas y manifiestos.
-- Contiene una especificación de capas del personaje para rig 2D (corte, nombrado y orden).
-- Recoge bases de conocimiento sobre animación y cine, expresión no verbal, humor, guionización y producción audiovisual de formatos cortos.
-- Incluye fichas de escenas tipo y timings faciales (parpadeos, miradas, micromovimientos).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No es un modelo de IA: no genera texto, codigo, matematicas, vision ni audio por si mismo.
+- Documentacion de referencia para construir una cadena de IA 100 % local (modelos, roles, orden de etapas, de imagen a video).
+- Normas audiovisuales de publicacion: -14 LUFS / -1 dBTP, H.264, 1080 x 1920 real, etiquetado de contenido generado por IA.
+- Ficha de control pre-publicacion aplicable a cada pieza antes de salir.
+- Especificacion de capas del personaje para rig 2D (recorte, nomenclatura, orden).
+- Procedencia de contenidos mediante firmas y manifiestos.
+- Plan de via 3D con etapas definidas, guia de Blender y decision de motor (Unreal 5 prioritario, Unity/VRM para live diario).
+- Bases de conocimiento sobre animacion, expresiones, humor, escenificacion y timings faciales.
+- Veille de modelos rapidos en Hugging Face con candidatos medidos, retenidos y descartados.
+- Soporte de tool calling, agentes, razonamiento multi-paso y capacidades multilingues: no aplica (no es un modelo).
 
 ## Casos de uso
 
-- Referencia metodológica para pipelines de IA local: un equipo que quiera montar una cadena de generación de imagen a vídeo sin servicios en la nube puede usar `GUIDE-CHAINE-IA-LOCALE.md` como plantilla de etapas, roles de modelo y orden de ejecución.
-- Definición de normas de publicación audiovisual: el documento `NORMES-AV-V1.md` sirve para fijar criterios concretos de loudness (−14 LUFS / −1 dBTP), codec y resolución vertical 1080 × 1920 en un flujo de formatos cortos.
-- Control de calidad previo a publicación: la ficha de control `FICHE-CONTROLE-PRE-PUBLICATION-V1.md` puede adaptarse como checklist obligatoria en un pipeline de contenido generado por IA antes de cada entrega.
-- Diseño de rig 2D para personajes virtuales: `COUCHES-SPEC.md` ofrece una convención de capas, nombrado y orden reutilizable por artistas técnicos que preparen un personaje para Live2D.
-- Planificación de una vía 3D con Blender y motores: `PLAN-VOIE-3D-V1.md`, `GUIDE-BLENDER-V1.md` y `FICHE-DECISION-MOTEUR-V1.md` documentan un plan por etapas y un criterio de decisión entre Unreal 5 y Unity/VRM para un proyecto de mascota virtual.
-- Uniformización de archivo visual: `SYSTEME-IMAGES-ARCHIVES-V1.md` describe cómo homogeneizar imágenes históricas con una placa clara, un grade común y una puerta de color, aplicable a archivos de marca o de producto.
-- Trazabilidad y procedencia de contenido generado: `PROVENANCE-V1.md` plantea firmas y manifiestos para demostrar el origen de las piezas publicadas, útil en flujos con requisitos de atribución o etiquetado de IA.
-- Base de conocimiento para escritura de personaje: los documentos de `COMPETENCES-*` y `FICHES-SCENES-ANIMATION-V1.md` pueden alimentar un sistema de prompting o una wiki interna para mantener coherencia de tono y humor en un personaje virtual.
+- Diseno de un pipeline de produccion audiovisual local: usar `GUIDE-CHAINE-IA-LOCALE.md` y `NORMES-AV-V1.md` como especificacion base para montar una cadena de generacion de video con modelos locales, fijando parametros concretos de loudness, codec y resolucion.
+- Control de calidad pre-publicacion: aplicar `FICHE-CONTROLE-PRE-PUBLICATION-V1.md` como checklist obligatoria a cada pieza generada antes de publicarla, reduciendo el riesgo de publicar contenido fuera de norma.
+- Rigging 2D de un personaje: seguir `COUCHES-SPEC.md` para recortar, nombrar y ordenar las capas del personaje y alimentar el rig Live2D de forma consistente.
+- Trazabilidad de contenido generado: implantar `PROVENANCE-V1.md` (firmas y manifiestos) para demostrar el origen de cada pieza que sale del estudio, util en entornos con requisitos de auditoria.
+- Planificacion de una via 3D: usar `PLAN-VOIE-3D-V1.md` y `GUIDE-BLENDER-V1.md` para organizar las etapas 0 a 6, desde la ficha de modelo hasta el modelo que pasa la puerta estricta, con medidas y armadura definidas.
+- Decision de motor de juego: consultar `FICHE-DECISION-MOTEUR-V1.md` y `HORIZON-JEUX-VIDEO-V1.md` para elegir entre Unreal 5 (socle 3D motor-neutro) y Unity/VRM (live diario), con criterios de momento de decision.
+- Documentacion de animacion y humor de un personaje: reutilizar `COMPETENCES-ANIMATION-CINEMA-V1.md`, `COMPETENCES-HUMOUR-V1.md` y `FICHE-TIMINGS-VISAGE-V1.md` como base de conocimiento para escribir guiones y animar micro-movimientos faciales coherentes.
+- Seleccion de modelos rapidos: usar `VEILLE-MODELES-RAPIDES-HF-2026-11-23.md` como registro de candidatos medidos y descartados para justificar elecciones tecnicas en un proyecto de IA local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable; no hay métricas de MMLU, HumanEval, GSM8K ni equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable; la unica referencia a mediciones es la veille de modelos rapidos, que no incluye cifras en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- No aplica para inferencia de un modelo: no hay pesos que cargar.
-- Requisitos de hardware para el repositorio en sí: ninguno relevante; basta con un cliente Git o el navegador para leer los documentos Markdown.
-- La cadena de IA local descrita en `GUIDE-CHAINE-IA-LOCALE.md` implicaría requisitos de GPU, pero la información proporcionada no detalla modelos concretos, cuantizaciones ni VRAM estimada.
-- Opciones de despliegue del repositorio: clonado local, lectura directa en Hugging Face o publicación estática de los Markdown.
+- VRAM estimada para inferencia: no aplica (el repositorio no contiene pesos ni modelo).
+- GPU recomendadas: no aplica.
+- Cabe en consumer GPU: no aplica.
+- Opciones de despliegue: no aplica (no hay servidor de inferencia; el contenido son documentos Markdown).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada repositorios comparables de documentación de atelier para personajes virtuales. La búsqueda web devuelta (documentación de Azure Container Instances) no guarda relación con este repositorio y no permite establecer comparaciones.
+No disponible. El repositorio es documentacion tecnica, no un modelo, por lo que no existe una categoria de modelos comparables con la que contrastar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede invocarse para generación de texto, código, visión ni ninguna otra tarea de inferencia.
-- Idioma único: el contenido está en francés; no hay versiones en castellano ni en otros idiomas.
-- Licencia "other": la model card indica que los textos siguen siendo propiedad del atelier y que el personaje Onyx, sus archivos maestros y referencias canónicas no se publican en ningún repositorio. El uso comercial o la redistribución no están autorizados de forma explícita.
-- Documentación saneada: las versiones publicadas son copias sin identificadores personales ni detalles de infraestructura, por lo que pueden faltar detalles operativos necesarios para reproducir el pipeline.
-- Riesgo de desactualización: los documentos se corrigen cuando divergen de la práctica, pero no se especifica una cadencia de actualización ni un historial de cambios público.
-- Sin métricas verificables: no hay benchmarks, evaluaciones ni datos de rendimiento que permitan validar las afirmaciones técnicas del contenido.
-- Sin comunidad: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación externa o mantenimiento comunitario.
-- El documento de veille de modelos está fechado el 23 de noviembre de 2026; conviene verificar su vigencia antes de reutilizar sus conclusiones.
+- No es un modelo de IA: no debe evaluarse ni desplegarse como tal; no hay pesos, tokenizador ni configuracion de inferencia.
+- Idioma unico: todo el contenido esta en frances; no hay version en castellano ni en otros idiomas.
+- Licencia `other`: los textos siguen siendo propiedad del atelier y se publican solo para lectura y referencia; el uso comercial o la redistribucion derivada requiere revisar `LICENCE.md`.
+- El personaje Onyx, sus archivos maestros y sus referencias canonicas no se publican en ningun repositorio, por lo que la documentacion no es suficiente para reproducir el personaje completo.
+- Las copias publicas estan sanitizadas: pueden faltar detalles de infraestructura interna presentes en el repositorio de trabajo, lo que limita la reproducibilidad exacta.
+- Fechas de creacion y actualizacion (2026-11-23 y 2026-11-27) y la veille con fecha 2026-11-23: verificar vigencia antes de reutilizar recomendaciones de modelos.
+- Sin descargas ni likes registrados en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- Riesgo de alucinacion y sesgos: no aplica al no ser un modelo generativo; el riesgo se traslada a quien interprete los documentos como especificaciones cerradas sin contrastarlos con la practica.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/iamonyx/documentation-atelier
-- Documentación de Azure Container Instances (resultado de búsqueda no relacionado con el repositorio): https://learn.microsoft.com/en-us/azure/container-instances/
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código (`porte-fidelite`, `file-gpu`, `gabarits-porte-3d`, `onyx-agent`, `charte-graphique`) ni demos del proyecto Onyx.
+- Repositorios vecinos citados en la model card (sin URL directa en la informacion proporcionada): `porte-fidelite`, `file-gpu`, `gabarits-porte-3d`, `onyx-agent`, `charte-graphique`
+- Documento de licencia citado en la model card: `LICENCE.md` (sin URL directa en la informacion proporcionada)
+- Papers, blogs, demos y repositorios adicionales: no disponibles en la informacion proporcionada.

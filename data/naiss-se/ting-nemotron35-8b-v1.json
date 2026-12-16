@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "naiss-se/ting-nemotron35-8b-v1",
+  "slug": "naiss-se-ting-nemotron35-8b-v1",
+  "author": "naiss-se",
+  "url": "https://huggingface.co/naiss-se/ting-nemotron35-8b-v1",
+  "created_at": "2026-12-16T05:33:50.000Z",
+  "updated_at": "2026-12-16T14:48:18.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers",
+  "languages": [
+    "sv",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "ministral3",
+    "feature-extraction",
+    "swedish",
+    "decision-model",
+    "system-one",
+    "nemotron-3.5",
+    "calibration",
+    "conformal-prediction",
+    "public-administration",
+    "custom_code",
+    "naiss",
+    "sv",
+    "en",
+    "dataset:naiss-se/swedish-decision-bench-v1",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+    "base_model:finetune:nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+    "license:openmdw-1.1",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 8489553920,
+  "parameters_human": "8.49B",
+  "storage_bytes": 16996779834,
+  "storage_human": "17.0 GB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "NAISS | The National Academic Infrastructure for Supercomputing in …",
+      "url": "https://www.naiss.se/",
+      "snippet": "NAISS, in collaboration with HPE and NVIDIA, is organising a five-day, on-site hackathon in Stockholm in April 2027. The purpose is …Read more"
+    }
+  ]
+}

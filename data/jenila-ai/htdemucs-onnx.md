@@ -2,88 +2,95 @@
 
 ## Resumen
 
-HTDemucs (ONNX, INT8) es una exportación en formato ONNX del modelo de separación de fuentes musicales HTDemucs de Meta AI, adaptada para inferencia en CPUs de teléfonos móviles. El modelo original separa una mezcla musical estéreo en cuatro pistas (batería, bajo, otros y voz) y esta versión cuantiza dinámicamente a INT8 los pesos de las capas MatMul y Gemm mediante `quantize_dynamic` de ONNX Runtime, manteniendo las convoluciones en FP32. El resultado es un artefacto de unos 85 MB, aproximadamente la mitad del export FP32 del que deriva, y cerca de un 18 % más rápido en una CPU Apple M1 con cuatro hilos.
+HTDemucs (ONNX, FP32 e INT8) es una exportación a formato ONNX del modelo de separación de fuentes musicales HTDemucs de Meta AI, que divide una mezcla estéreo en cuatro pistas (batería, bajo, otros y voz). Lo publica la cuenta jenila-ai y deriva del export FP32 de Ghilda/htdemucs-onnx, a su vez convertido desde los pesos MIT originales de Meta.
 
-La relevancia de esta ficha es acotada: no se trata de un modelo de lenguaje ni de un modelo generativo nuevo, sino de una conversión de despliegue de un modelo de audio ya existente. Su interés práctico está en la posibilidad de ejecutar separación de fuentes de cuatro pistas en dispositivos con recursos limitados, sin GPU, usando ONNX Runtime como runtime único. El modelo no incluye las etapas de STFT/iSTFT: el llamante debe calcular el espectrograma y reconstruir las pistas a partir de las salidas.
+La aportación principal es una versión cuantizada dinámicamente a INT8 (pesos de MatMul y Gemm, convoluciones en FP32) pensada para ejecutar el modelo con ONNX Runtime en CPU de teléfono. El resultado reduce el tamaño del fichero a la mitad (de 174 MB a 85 MB) con una diferencia de 35-41 dB SNR respecto al FP32 y un 18 % más de velocidad en un Apple M1 con cuatro hilos.
 
-El repositorio es pequeño (0,1 GB), tiene licencia MIT y no registra descargas ni interacciones en el momento de la consulta. La información disponible procede exclusivamente de la model card del autor y de los metadatos de Hugging Face; no hay paper asociado ni resultados de benchmarks publicados en la información proporcionada.
+El modelo tiene una forma de entrada fija (segmento estéreo de 7,8 s a 44,1 kHz, 343.980 muestras) y no incluye STFT/iSTFT: el llamador debe calcular el espectrograma y reconstruir las pistas. Es, por tanto, una pieza de infraestructura para pipelines de separación de audio en dispositivos con recursos limitados, no un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HTDemucs (red híbrida tiempo-frecuencia de Meta AI), exportada a ONNX; pesos MatMul/Gemm cuantizados a INT8, convoluciones en FP32 |
+| Arquitectura | HTDemucs (red híbrida espectro-temporal de Meta AI para separación de fuentes) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de 7,8 s de audio estéreo a 44,1 kHz (343.980 muestras) |
-| Tipos de cuantizacion | INT8 dinámica (`quantize_dynamic` de ONNX Runtime) sobre MatMul y Gemm; convoluciones en FP32; entradas y salidas en FP32 |
-| Idiomas soportados | no disponible (modelo de audio, no lingüístico) |
+| Longitud de contexto | no aplica (modelo de audio; segmento fijo de 7,8 s, 343.980 muestras) |
+| Tipos de cuantizacion | FP32 y INT8 (cuantización dinámica de pesos MatMul y Gemm; convoluciones en FP32) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`htdemucs_int8.onnx`, 84.912.686 bytes) |
+| Formato de pesos | ONNX (`htdemucs.onnx`, `htdemucs_int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es HTDemucs, el modelo híbrido de separación de fuentes musicales de Meta AI que combina procesamiento en el dominio temporal y en el dominio espectral. Esta exportación concreta no entrena nada: parte del export FP32 de `Ghilda/htdemucs-onnx`, a su vez convertido desde los pesos originales `htdemucs` de Meta bajo licencia MIT, y aplica cuantización dinámica INT8 mediante ONNX Runtime. Las convoluciones permanecen en FP32 y solo las operaciones MatMul y Gemm se cuantizan, lo que limita la pérdida de precisión.
+HTDemucs es la red híbrida de Demucs de Meta AI que combina una rama espectral (procesamiento sobre STFT) y una rama temporal (procesamiento sobre la forma de onda) para separar una mezcla musical en cuatro pistas. El export ONNX mantiene la topología de la red original, pero fija las formas de entrada: `mix` de forma 1 x 2 x 343.980 (estéreo a 44,1 kHz, 7,8 s) y `mag` de forma 1 x 4 x 2048 x 336 (STFT con n_fft 4096 y hop 1024, representada como canales complejos). La STFT y la iSTFT quedan fuera del grafo, de modo que el usuario debe calcularlas y reconstruir las pistas.
 
-El modelo tiene una forma de entrada fija y no incorpora STFT ni iSTFT. Recibe dos entradas: `mix`, una forma de onda estéreo de 1 x 2 x 343.980 (7,8 s a 44,1 kHz), y `mag`, un STFT representado como canales complejos de 1 x 4 x 2048 x 336 (n_fft 4096, hop 1024). El llamante debe calcular el espectrograma antes de la inferencia y reconstruir las cuatro pistas a partir de las salidas. Respecto al export FP32, las salidas difieren entre 37 y 41 dB SNR en la rama espectral y entre 35 y 40 dB SNR en la rama temporal, medido sobre tres ventanas de un mismo registro. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens o horas de audio, ni sobre etapas de ajuste fino o RLHF, más allá de lo que documenta el proyecto Demucs de Meta.
+El fichero `htdemucs.onnx` es idéntico byte a byte al export FP32 del commit `850cd894` de Ghilda/htdemucs-onnx, incluido aquí para no depender de otra cuenta. Sobre ese FP32 se aplicó `quantize_dynamic` de ONNX Runtime para obtener `htdemucs_int8.onnx`, cuantizando solo los pesos de MatMul y Gemm a INT8 y dejando las convoluciones en FP32. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens (no aplica) ni si hubo etapas de ajuste fino posteriores; esos datos corresponden al trabajo original de Meta AI y no se detallan en la model card.
 
 ## Capacidades
 
-- Separación de fuentes musicales en cuatro pistas: batería, bajo, otros y voz, a partir de una mezcla estéreo.
-- Procesamiento de audio estéreo a 44,1 kHz en ventanas fijas de 7,8 s (343.980 muestras); el manejo de pistas de mayor duración requiere segmentación por parte del llamante.
-- Inferencia sobre CPU sin GPU, gracias a la cuantización INT8 dinámica y al runtime ONNX Runtime.
-- Entradas y salidas en FP32, con espectrograma calculado externamente (n_fft 4096, hop 1024).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de capacidades multilingües, de visión ni de audio generativo; es un modelo discriminativo de separación de fuentes.
+- Separación de fuentes musicales en cuatro pistas: batería, bajo, otros y voz.
+- Procesamiento de audio estéreo a 44,1 kHz sobre segmentos de 7,8 s (343.980 muestras).
+- Ejecución en CPU mediante ONNX Runtime, con variante INT8 optimizada para CPU de teléfono.
+- Entrada espectral precomputada (`mag`, STFT con n_fft 4096 y hop 1024) más forma de onda (`mix`).
+- Inferencia determinista con formas de entrada fijas (no admite longitudes variables sin troceado externo).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- No incluye STFT/iSTFT; el pipeline de espectrograma y reconstrucción es responsabilidad del llamador.
 
 ## Casos de uso
 
-- Aplicaciones móviles de edición musical: el modelo cabe en el almacenamiento de un teléfono (85 MB) y se ejecuta en CPU, lo que permite separar pistas de una canción en el propio dispositivo sin enviar audio a un servidor.
-- Preprocesado para pipelines de transcripción: separar la pista de voz antes de alimentar un sistema ASR mejora la relación señal-ruido en grabaciones musicales o con acompañamiento, usando la salida de voz del modelo como entrada del transcriptor.
-- Remezcla y karaoke: extraer la pista de voz y la de acompañamiento para generar versiones sin voz de canciones, con segmentación de 7,8 s gestionada por la aplicación.
-- Aislar instrumentos para producción musical: obtener batería y bajo por separado para analizar ritmo, tempo o líneas de bajo en herramientas de análisis musical.
-- Aplicaciones offline en dispositivos embebidos: al no requerir GPU ni servicios externos, encaja en escenarios de privacidad donde el audio no debe salir del dispositivo.
-- Filtrado y limpieza de archivos de audio: separar componentes para eliminar o atenuar una fuente concreta (por ejemplo, ruido musical de fondo) antes de un proceso de restauración.
-- Prototipado e investigación en separación de fuentes: servir como referencia ligera y reproducible en ONNX Runtime para comparar frente al export FP32 en términos de SNR y latencia.
+- Separación de pistas en apps móviles de karaoke o edición musical: el modelo INT8 (85 MB) cabe en el almacenamiento de un teléfono y se ejecuta en CPU con ONNX Runtime, procesando la canción por ventanas de 7,8 s con solapamiento.
+- Eliminación de voz para crear bases instrumentales: se ejecuta el modelo y se descartan las pistas de voz, conservando batería, bajo y otros; útil en apps de práctica musical o generación de versiones instrumentales.
+- Aislamiento de voz para transcripción o doblaje: extraer la pista de voz antes de pasar el audio a un sistema ASR mejora la relación señal-ruido en entornos con música de fondo.
+- Extracción de batería o bajo para muestras y remezclas: productores que necesitan stems limpios de un tema concreto pueden obtenerlos localmente sin subir el audio a servicios en la nube.
+- Procesamiento por lotes en servidores sin GPU: al ser ONNX, se puede integrar en pipelines con ONNX Runtime en CPU para separar catálogos de canciones, eligiendo FP32 para máxima fidelidad o INT8 para mayor velocidad y menor huella.
+- Integración en dispositivos embebidos o edge con presupuesto de memoria reducido: la variante INT8 y la ausencia de dependencias de PyTorch facilitan el despliegue en hardware con pocos recursos.
+- Prototipado de investigación en separación de fuentes: el export ONNX permite comparar la calidad del modelo original con la versión cuantizada midiendo diferencias en SNR (35-41 dB) sin montar el stack de PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de fidelidad frente al export FP32: diferencias de 37-41 dB SNR en la rama espectral y 35-40 dB SNR en la rama temporal sobre tres ventanas de un registro, además de una reducción de tamaño a la mitad y una mejora de velocidad de aproximadamente el 18 % en una CPU Apple M1 con cuatro hilos. No hay datos de SDR, SI-SNR ni métricas estándar de separación de fuentes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de fidelidad de la cuantización frente al export FP32:
+
+| Metrica | Valor |
+|---|---|
+| Diferencia SNR, rama espectral (INT8 vs FP32) | 37-41 dB |
+| Diferencia SNR, rama temporal (INT8 vs FP32) | 35-40 dB |
+| Reduccion de tamano (INT8 vs FP32) | ~50 % (174 MB -> 85 MB) |
+| Aceleracion en Apple M1, 4 hilos | ~18 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está pensado para inferencia en CPU. En GPU, el consumo sería mínimo por el tamaño del artefacto (85 MB), pero no se documentan requisitos.
-- GPU recomendadas: no disponible; el autor orienta el modelo a CPUs de teléfonos.
-- Cabe en cualquier CPU consumer y en dispositivos móviles; en GPU consumer (RTX 4090, etc.) funcionaría, pero no es el objetivo declarado.
-- Opciones de despliegue: ONNX Runtime (runtime nativo para el que se exportó), con posibilidad de usar los execution providers de ONNX Runtime para CPU, GPU o aceleradores móviles; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible salvo la referencia de aproximadamente un 18 % más rápido que el export FP32 en Apple M1 con cuatro hilos; no se publican tiempos absolutos por ventana.
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el fichero INT8 ocupa 84,9 MB y el FP32 174,3 MB, por lo que la memoria de trabajo es del orden de cientos de MB según el runtime.
+- GPU recomendadas: no se especifican; el modelo está orientado a CPU (ONNX Runtime) y la cuantización INT8 se hizo pensando en CPU de teléfono.
+- Cabe en cualquier GPU consumer (RTX 4090, etc.) y en CPU de portátil o móvil; el caso de uso declarado es CPU móvil.
+- Opciones de despliegue: ONNX Runtime (librería declarada `onnxruntime`), en CPU o con ejecución en otros proveedores compatibles con ONNX. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un modelo de audio).
+- Latencia y throughput: solo se conoce un ~18 % de mejora de velocidad del INT8 frente al FP32 en un Apple M1 con cuatro hilos; no hay cifras absolutas de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Cuantización | Tamaño | Contexto de audio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| jenila-ai/htdemucs-onnx (este) | ONNX | INT8 dinámica (MatMul/Gemm) | 84,9 MB | 7,8 s fijos a 44,1 kHz | MIT | Hugging Face |
-| Ghilda/htdemucs-onnx | ONNX | FP32 | no disponible (aproximadamente el doble) | 7,8 s fijos a 44,1 kHz | MIT | Hugging Face |
-| HTDemucs original (Meta AI) | PyTorch | FP32 | no disponible | no disponible | MIT | GitHub facebookresearch/demucs |
+| Modelo | Parametros | Entrada | Cuantizacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| jenila-ai/htdemucs-onnx (este) | no disponible | Segmento fijo 7,8 s, 44,1 kHz estéreo | FP32 e INT8 | MIT | ONNX |
+| Ghilda/htdemucs-onnx | no disponible | Segmento fijo 7,8 s, 44,1 kHz estéreo | FP32 | MIT (heredada de Meta) | ONNX |
+| HTDemucs original (facebookresearch/demucs) | no disponible | Variable, con STFT incluida | FP32 (PyTorch) | MIT | PyTorch |
 
-La comparativa se limita a las variantes documentadas en la model card. No se dispone de datos sobre otros modelos de separación de fuentes (por ejemplo, variantes de Demucs, Spleeter o MDX) en la información proporcionada, por lo que no se incluyen cifras de rendimiento comparativo.
+La diferencia clave frente al original de Meta es el formato (ONNX sin STFT/iSTFT y con forma fija) y la disponibilidad de una variante INT8 para CPU. Frente al export de Ghilda, este repositorio replica el FP32 byte a byte y añade el INT8. No se dispone de datos de benchmarks comparativos entre estas variantes más allá de las cifras de SNR y velocidad citadas.
 
 ## Limitaciones y advertencias
 
-- Modelo de audio, no de lenguaje: no genera texto, no razona y no soporta agentes ni tool calling; cualquier expectativa en ese sentido es incorrecta.
-- Entrada de forma fija: solo acepta ventanas de 7,8 s a 44,1 kHz; audio de mayor duración exige segmentación y reconstrucción manual, con posible coste en discontinuidades entre ventanas.
-- No incluye STFT/iSTFT: el llamante debe implementar el cálculo del espectrograma (n_fft 4096, hop 1024) y la reconstrucción de las pistas; un error en esta etapa degrada la calidad de salida.
-- Pérdida de fidelidad por cuantización: diferencias de 35-41 dB SNR frente al FP32, aceptables para reproducción pero no idénticas al modelo original.
-- Sesgos: no documentados; al ser un modelo de separación de fuentes, los sesgos se refieren a posibles artefactos según el tipo de música, instrumentación o calidad de la mezcla, sin datos publicados al respecto.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero pueden aparecer artefactos espectrales o fugas entre pistas en mezclas difíciles.
-- Licencia MIT: permite uso comercial y modificación, manteniendo el aviso de copyright; conviene verificar las condiciones del proyecto Demucs original y de los pesos de los que deriva.
-- Madurez: repositorio sin descargas ni interacciones y creado en noviembre de 2026; no hay garantía de mantenimiento ni de soporte por parte del autor.
-- Idiomas: no disponible; el modelo no procesa texto, por lo que la cobertura lingüística no es un criterio aplicable.
+- La entrada tiene forma fija (7,8 s, 343.980 muestras); procesar audio más largo exige trocear en ventanas y gestionar solapamientos y reconstrucción por parte del llamador.
+- No incluye STFT ni iSTFT: hay que calcular el espectrograma con n_fft 4096 y hop 1024 y reconstruir las pistas externamente; un error en esta parte degrada la calidad.
+- La cuantización INT8 introduce una diferencia de 35-41 dB SNR respecto al FP32; para usos que exijan máxima fidelidad conviene usar la variante FP32.
+- Solo se han publicado métricas de fidelidad de cuantización, no métricas de calidad de separación (SDR, SIR, SAR) en este repositorio; no se puede evaluar el rendimiento musical a partir de la información disponible.
+- No hay información sobre sesgos, idiomas ni dominios musicales cubiertos; el modelo está entrenado para música estéreo a 44,1 kHz y puede degradarse en otros formatos o contenidos.
+- Licencia MIT: permite uso comercial con atribución y sin garantía; conviene revisar el fichero LICENSE del repositorio y la licencia de los pesos originales de Meta.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso ni validación independiente.
+- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento; cualquier expectativa de ese tipo es inaplicable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jenila-ai/htdemucs-onnx
-- Export FP32 de referencia: https://huggingface.co/Ghilda/htdemucs-onnx
-- Repositorio Demucs de Meta AI: https://github.com/facebookresearch/demucs
-- Sitio del autor: https://www.jenila.com
+- Repositorio en Hugging Face: https://huggingface.co/jenila-ai/htdemucs-onnx
 - Licencia: https://huggingface.co/jenila-ai/htdemucs-onnx/blob/main/LICENSE
+- Export FP32 de referencia: https://huggingface.co/Ghilda/htdemucs-onnx
+- Repositorio original de Demucs (Meta AI): https://github.com/facebookresearch/demucs
+- Sitio del autor: https://www.jenila.com

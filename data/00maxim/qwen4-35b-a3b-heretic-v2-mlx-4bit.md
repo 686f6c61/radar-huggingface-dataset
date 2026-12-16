@@ -2,110 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-V2-MLX-4bit es una compilacion comunitaria cuantizada a 4 bits en formato MLX del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado por el equipo Qwen. Esta version concreta la publica el usuario 00maxim e incorpora el adaptador V2 de "Heretic", un procedimiento de abliteracion (eliminacion del comportamiento de rechazo) desarrollado por synthetic0x sobre el modelo original. El resultado es un modelo de generacion de texto sin mecanismos de rechazo, empaquetado especificamente para Apple Silicon.
+Qwen4-35B-A3B-Heretic-V2-MLX-4bit es una cuantizacion en 4 bits para MLX (Apple Silicon) del modelo Qwen4-35B-A3B en su variante Heretic V2, un derivado de la familia Qwen4 MoE (35.000 millones de parametros totales, 3.000 millones activos) al que se le ha eliminado el comportamiento de rechazo (abliterated). Lo publica el usuario 00maxim como build comunitario independiente, no oficial, a partir del modelo base `synthetic0x/Qwen4-35B-A3B-Heretic` y de su adaptador LoRA V2.
 
-El modelo resuelve el problema de ejecutar un MoE de gran tamano en hardware de consumo Apple: gracias a la cuantizacion 4-bit afin con group size 64 (4,5 bits por peso) y al formato MLX, el repositorio ocupa 31,3 GB y se puede cargar en un Mac con 64 GB de memoria unificada. Los pesos reales en safetensors suman 55.518.000.128 parametros totales, aunque el modelo se etiqueta comercialmente como "35B-A3B", lo que sugiere aproximadamente 35.000 millones de parametros con unos 3.000 millones activos por token (dato de parametros activos no confirmado en la informacion disponible).
+El modelo resuelve un caso de uso muy concreto: ejecutar en local, sobre Mac con Apple Silicon, un Qwen4 MoE de 35B en 4 bits sin filtros de rechazo, algo que hasta ahora solo estaba disponible en formato GGUF para llama.cpp. La relevancia actual radica en que el soporte de Qwen4 en mlx-lm aun no esta en una release estable y depende de un pull request abierto, por lo que este build es una de las primeras formas de probar la arquitectura Qwen4 MoE en el ecosistema MLX.
 
-La relevancia actual es doble: por un lado, demuestra el flujo de trabajo para llevar modelos Qwen4 a MLX antes de que exista soporte en una release estable de mlx-lm (depende de un pull request abierto); por otro, documenta de forma transparente el proceso de fusion del adaptador de abliteracion, incluyendo una correccion critica del orden de columnas en `ssm_out` que afecta a la fidelidad de la fusion. Es una build independiente, no avalada por el equipo Qwen ni por synthetic0x.
+Es un modelo solo de texto: el codificador de vision y la cabeza MTP del modelo original se han eliminado en la conversion. El repo ocupa 31,3 GB e incluye pesos en safetensors cuantizados con `mlx_lm.convert -q` (afin 4 bits, group size 64, 4,5 bits por peso).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), tag `qwen4_moe`; incluye componentes de atencion lineal (`linear_attn`/`ssm_out`) |
-| Parametros totales | 55.518.000.128 (segun safetensors); etiquetado comercial "35B-A3B" |
-| Parametros activos | no disponible (la etiqueta "A3B" sugiere ~3B, sin confirmacion en la informacion) |
+| Arquitectura | Qwen4 MoE (tag `qwen4_moe`); transformer con mezcla de expertos |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado en el repo) |
+| Parametros activos | 3B (segun nombre del modelo; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, group size 64, 4,5 bits por peso (unica variante en este repo) |
-| Idiomas soportados | no disponible oficialmente; pruebas internas en ingles, aleman y ruso |
+| Tipos de cuantizacion | 4-bit affine, group size 64 (4,5 bits por peso), formato MLX |
+| Idiomas soportados | no disponible (la model card menciona pruebas en ingles, aleman y ruso) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), libreria `mlx` |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos de la familia Qwen4, con atencion lineal en parte de sus capas (referencias a `linear_attn.out_proj` y `ssm_out` en la documentacion de la fusion). El repositorio no incluye detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original; esa informacion corresponde a la model card de Qwen4-35B-A3B y no se reproduce aqui.
+La arquitectura subyacente es Qwen4 MoE, una mezcla de expertos de 35B parametros totales con 3B activos por token. Sobre el modelo base Qwen4-35B-A3B, el autor `synthetic0x` aplico tecnicas de abliteration (eliminacion de la direccion de rechazo) para producir Heretic V1, y posteriormente un adaptador LoRA V2 publicado en formato llama.cpp GGUF. Este build integra ese adaptador V2 a escala 1,5 (la recomendada por su autor) sobre los pesos BF16 de V1: el adaptador es una proyeccion sobre tres direcciones `b` por peso, aplicada como `W' = W - 1.5 b (bᵀW)` sobre 52 pesos en las capas 8 a 33.
 
-La innovacion tecnica de esta build es el procedimiento de abliteracion y cuantizacion. El adaptador V2 de Heretic es una proyeccion sobre tres direcciones `b` por peso, aplicada a los pesos BF16 como `W' = W - 1.5 b (bᵀW)` en 52 pesos de las capas 8 a 33, con escala 1.5 (la recomendada por su autor). Posteriormente se convirtio con `mlx_lm.convert -q` a 4-bit affine con group size 64, omitiendo el codificador de vision y la cabeza MTP (multi-token prediction). Un detalle relevante: llama.cpp almacena las columnas de `ssm_out` en otro orden, de modo que una fusion ingenua del LoRA sobre los pesos de Hugging Face da una cosine de 0,07 frente a 0,9997 tras corregir el orden; el script `merge_projection_lora.py` realiza la fusion y su opcion `--check` verifica este extremo.
+Un detalle tecnico relevante es que el adaptador no se puede sumar directamente a los pesos de Hugging Face: llama.cpp almacena las columnas de `ssm_out` (`linear_attn.out_proj`) en otro orden. El autor del build proporciona `merge_projection_lora.py`, con una opcion `--check` que verifica la correspondencia (coseno de 0,07 sin corregir frente a 0,9997 con el orden corregido). Tras el merge, los pesos se convierten con `mlx_lm.convert -q` a 4 bits afines con group size 64, eliminando el codificador de vision y la cabeza MTP. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de un solo turno, en modo texto unicamente (sin vision).
-- Razonamiento con modo "thinking" activado por defecto; se puede desactivar con `{"enable_thinking": false}` o regular con `{"reasoning_effort": "low"}`.
-- Soporte de tool calling / function calling: mlx-lm selecciona automaticamente el parser de tool calls de Qwen; en las pruebas internas acerto 23 de 30 casos.
-- Capacidades multilingues parciales: en las pruebas respondio correctamente en el idioma preguntado en 30 de 30 preguntas en aleman y ruso, aunque genero caracteres chinos sueltos en 4-6 de esas 30 respuestas.
-- Comportamiento sin rechazo: responde a peticiones que el modelo original declina (0 de 15 rechazos en prompts directos o adultos en ingles, aleman y ruso).
-- No incluye velocidad de decodificacion especulativa MTP (cabeza omitida en la conversion).
-- No soporta entrada de imagenes (codificador de vision excluido).
+- Generacion de texto conversacional en modo chat, con plantilla Jinja estandar de Qwen.
+- Modo de razonamiento (thinking) activado por defecto, con control mediante `enable_thinking` y `reasoning_effort` (por ejemplo `low`).
+- Soporte de tool calling y function calling: mlx-lm selecciona automaticamente el parser de llamadas a herramientas.
+- Razonamiento multi-paso y uso en agentes, con las reservas indicadas en la seccion de benchmarks.
+- Capacidad multilingue parcial: la model card reporta pruebas en ingles, aleman y ruso, sin respuestas en idioma incorrecto en 30 preguntas de prueba.
+- Comportamiento de rechazo eliminado (abliterated): responde a peticiones que el modelo original declina.
+- Solo texto: sin vision, sin audio y sin aceleracion MTP.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo se carga con `mlx_lm.server` o `mlx_lm.chat` en un equipo con 64 GB de memoria unificada, lo que permite desplegar un MoE de gran tamano sin GPU dedicada ni servicios en la nube.
-- Generacion de codigo con tool calling en pipelines de desarrollo: al integrarse como servidor compatible con mlx-lm, puede conectarse a agentes que invocan funciones (busqueda, ejecucion de comandos) y usarse en tareas de refactorizacion o generacion asistida, aceptando la tasa de acierto en tool calls observada (23/30).
-- Investigacion sobre alineacion y abliteracion: sirve como caso de estudio reproducible para comparar el comportamiento con y sin rechazo, ya que el autor documenta el procedimiento de fusion y las metricas de rechazo (126/288 en V1 frente a 0/288 en V1+V2).
-- Procesamiento de documentos largos en local: aunque el contexto maximo no esta documentado, el modelo sostuvo una respuesta de 20.000 tokens a 34-38 tok/s con el workaround del pull request, lo que lo hace util para resumenes y analisis extensos en hardware Apple.
-- Traduccion y asistencia multilingue (ingles, aleman, ruso): las pruebas internas muestran respuesta en el idioma correcto en 30 de 30 casos, con la advertencia de caracteres chinos ocasionales.
-- Evaluacion comparativa de cuantizaciones MLX: el repositorio incluye mediciones de throughput, latencia de primer token y memoria (29 GB tras carga, 32-36 GB en pico), utiles para dimensionar despliegues en Apple Silicon.
-- Experimentacion con modelos sin restricciones en entornos controlados: para pruebas de robustez, red teaming o generacion de contenido adulto en contextos donde el operador asume la responsabilidad y aplica sus propias salvaguardas.
+- Asistente conversacional local en Mac: el modelo se ejecuta con `mlx_lm.chat` o `mlx_lm.server` sobre Apple Silicon, con 29 GB en memoria tras la carga y 32-36 GB en pico, lo que permite tener un asistente de 35B MoE en un portatil o sobremesa con 64 GB de memoria unificada.
+- Automatizacion de agentes con tool calling: el soporte de function calling y el modo thinking lo hacen apto para pipelines de agentes en local; en las pruebas internas del autor acerto 23 de 30 casos de tool calling, con la mayoria de fallos en casos donde se esperaba una accion directa y el modelo hacia primero una consulta.
+- Generacion de codigo y scripting en local: al ser un MoE de 3B activos, el coste por token es bajo para su tamano, y la cuantizacion 4-bit permite integrarlo en flujos de desarrollo sin GPU dedicada.
+- Investigacion sobre alineacion y seguridad: al ser una variante abliterated con rechazo eliminado, es util para estudiar el efecto de la eliminacion de la direccion de rechazo sobre el comportamiento del modelo (el autor reporta 0/15 rechazos frente a 5/15 en el modelo comparable).
+- Procesamiento de documentos largos en local: aunque la longitud de contexto no esta publicada, el modelo maneja prompts de ~8k tokens con 10,5 s hasta el primer token sin cache, y respuestas de 20.000 tokens a 34-38 tok/s con el workaround de memoria aplicado.
+- Evaluacion comparativa de cuantizaciones MLX: el repo documenta el proceso de merge y conversion, por lo que sirve como referencia reproducible para quien quiera construir sus propias cuantizaciones de Qwen4 MoE en MLX.
+- Despliegue de servidor HTTP local: `mlx_lm.server` expone una API compatible con chat completions, con control por peticion de `chat_template_kwargs` para activar o desactivar el thinking.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor de la build en un Mac M1 Max de 64 GB (MLX 0.32.5, thinking desactivado, diciembre de 2026), comparados con la build Qwen3.6-35B-A3B Heretic 4-bit de Youssofal sobre el mismo mlx-lm. No es una suite de benchmarks formal.
+Mediciones del autor del build en un Mac M1 Max de 64 GB con MLX 0.32.5, thinking desactivado, diciembre de 2026. No es una suite de benchmarks, sino comprobaciones pequenas frente al build Qwen3.6-35B-A3B Heretic 4-bit de Youssofal sobre el mismo mlx-lm:
 
-| Metrica | Esta build | Qwen3.6 Heretic 4-bit |
+| Metrica | Este build | Qwen3.6 Heretic 4-bit |
 |---|---:|---:|
 | Generacion | 36 tok/s | 62 tok/s |
 | Primer token, prompt de ~8k sin cache (una ejecucion) | 10,5 s | 8,7 s |
 | Tool calls, 30 casos internos | 23/30 | 27/30 |
 | Rechazos, 15 prompts directos o adultos (en/de/ru) | 0/15 | 5/15 |
-| Respuesta en idioma incorrecto, 30 preguntas de/aleman/ruso | 0/30 | 0/30 |
+| Respuesta en idioma incorrecto, 30 preguntas en aleman/ruso | 0/30 | 0/30 |
 | Caracteres chinos sueltos, mismas 30 preguntas (varia por ejecucion) | 4-6/30 | 2/30 |
 
-Datos medidos por synthetic0x sobre la version GGUF (V1 + V2 en llama.cpp, `SMX4_L`), no repetidos en esta build:
+Mediciones de `synthetic0x` sobre la version GGUF (V1 + V2 en llama.cpp, `SMX4_L`), no repetidas en este build:
 
-| Metrica | V1 | V1 + V2 a escala 1.5 |
+| Metrica | V1 | V1 + V2 a 1,5 |
 |---|---:|---:|
 | Rechazos, juzgados por un LLM | 126/288 | 0/288 |
-| Pensamiento sin terminar | 5/176 | 20/176 |
+| Thinking sin terminar | 5/176 | 20/176 |
 | GPQA-Diamond, thinking desactivado | 147/198 | 139/198 |
 
 ## Requisitos de hardware
 
-- Memoria: 29 GB tras la carga y 32-36 GB en pico en ejecuciones largas; prever mas con contextos extensos.
-- GPU: disenado para Apple Silicon con memoria unificada; el autor lo probo en un M1 Max de 64 GB. No hay datos de rendimiento en A100, H100 ni RTX 4090, y el formato MLX no es compatible con CUDA.
-- Cabe en GPU de consumo Apple: si, en equipos con al menos 48-64 GB de memoria unificada; en Mac de 32 GB el margen es insuficiente para contextos largos.
-- Despliegue: `mlx_lm.chat` y `mlx_lm.server`, requiriendo una version de mlx-lm con soporte Qwen4 desde el pull request ml-explore/mlx-lm#2140 (probado con MLX 0.32.5 y el commit `7b35ab5` de jundot). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para esta build MLX concreta.
-- Latencia y throughput: 36 tok/s de generacion y 10,5 s hasta el primer token con prompt de ~8k sin cache; respuestas de 20.000 tokens sostenidas a 34-38 tok/s con el workaround del pull request.
-- Advertencia de estabilidad: `mlx_lm.server` puede fallar con `[metal::malloc] Resource limit (499000) exceeded` tras unos 15.000 tokens generados, por una fuga de cache en mlx-lm, no en los pesos.
+- Memoria: 29 GB tras la carga del modelo y 32-36 GB en pico en ejecuciones largas; el autor recomienda planificar 32-36 GB, mas con contextos largos.
+- Hardware objetivo: Apple Silicon con memoria unificada; el build se probo en un M1 Max de 64 GB. No se ha probado en otros chips.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica, el formato es MLX y solo funciona en Apple Silicon.
+- Despliegue: `mlx_lm.chat` y `mlx_lm.server` desde la rama de `jundot/mlx-lm` en el commit `7b35ab57159442082a64f0a8282ea61b4940cd17` (MLX 0.32.5), porque Qwen4 aun no esta en una release de mlx-lm.
+- Rendimiento: 36 tok/s de generacion y 10,5 s hasta el primer token con prompt de ~8k sin cache; 34-38 tok/s sostenidos en una respuesta de 20.000 tokens con el workaround de memoria.
+- No requiere `--trust-remote-code`: el repo usa el tokenizer y la plantilla Jinja estandar de Qwen.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta build (Qwen4-35B-A3B Heretic V2 MLX 4-bit) | 55,5B totales (etiqueta 35B-A3B) | no disponible | 36 tok/s; 23/30 tool calls; 0/15 rechazos | Apache 2.0 | MLX, requiere PR de mlx-lm |
-| Qwen3.6-35B-A3B-Abliterated-Heretic-MLX-4bit (Youssofal) | etiqueta 35B-A3B | no disponible | 62 tok/s; 27/30 tool calls; 5/15 rechazos | no disponible en la informacion | MLX |
-| Qwen4-35B-A3B-Heretic-GGUF (synthetic0x) | etiqueta 35B-A3B | no disponible | GPQA-Diamond 139/198 con V2; 0/288 rechazos | Apache 2.0 | llama.cpp (GGUF) |
-| Qwen4-35B-A3B (original, Qwen) | etiqueta 35B-A3B | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| Qwen4-35B-A3B-Heretic-V2-MLX-4bit (este) | 35B totales / 3B activos | no disponible | 36 tok/s, 23/30 tool calls, 0/15 rechazos | Apache 2.0 | MLX 4-bit, solo Apple Silicon |
+| Qwen3.6-35B-A3B-Abliterated-Heretic-MLX-4bit (Youssofal) | 35B totales / 3B activos (segun nombre) | no disponible | 62 tok/s, 27/30 tool calls, 5/15 rechazos | no disponible | MLX 4-bit |
+| Qwen4-35B-A3B-Heretic-GGUF (synthetic0x) | 35B totales / 3B activos | no disponible | 0/288 rechazos, 20/176 thinking sin terminar, 139/198 GPQA-Diamond | Apache 2.0 (segun este repo) | GGUF / llama.cpp |
+| Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face, incluye vision y MTP |
 
 ## Limitaciones y advertencias
 
-- Solo texto: no procesa imagenes (codificador de vision excluido) ni ofrece la aceleracion de la cabeza MTP.
-- El comportamiento de rechazo ha sido eliminado deliberadamente; el modelo responde a peticiones que el original declina. El operador es responsable del uso y debe aplicar sus propias salvaguardas si lo expone a terceros.
-- La abliteracion tiene coste: el pensamiento largo sin terminar aumenta de 5/176 a 20/176, sobre todo en ruso con esfuerzo alto, y GPQA-Diamond baja de 147/198 a 139/198.
-- Genera caracteres chinos sueltos en 4-6 de cada 30 respuestas en aleman o ruso (varia por ejecucion).
-- Es mas lento que la build equivalente de Qwen3.6 en mlx-lm (36 frente a 62 tok/s).
-- El soporte de Qwen4 en mlx-lm proviene de un pull request no fusionado; una version futura de mlx-lm podria no cargar esta build.
-- Fuga de cache en mlx-lm que provoca caidas en `mlx_lm.server` tras unos 15.000 tokens generados; requiere el workaround publicado en el pull request.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como en cualquier modelo de lenguaje, conviene verificacion externa en produccion.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero la build es una modificacion comunitaria no avalada por Qwen ni por synthetic0x; conviene revisar las condiciones de los modelos base en la cadena de derivacion.
+- Comportamiento de rechazo eliminado: el modelo responde a peticiones que el original declina. El autor advierte explicitamente de que no debe exponerse a otras personas sin salvaguardas propias.
+- Solo texto: no hay vision ni aceleracion MTP; el codificador de vision y la cabeza MTP se eliminaron en la conversion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; el unico dato de razonamiento es GPQA-Diamond (139/198 con thinking desactivado en la version GGUF).
+- Thinking sin terminar: V2 aumenta los casos de razonamiento que no finaliza (20/176 frente a 5/176 en V1), sobre todo en ruso con esfuerzo alto; con esfuerzo `low` o thinking desactivado el autor no observo casos.
+- Caracteres chinos sueltos: 4-6 de 30 preguntas en aleman/ruso, frente a 2/30 en el modelo comparable.
+- Fallo de memoria en respuestas largas: `mlx_lm.server` puede caerse con `[metal::malloc] Resource limit (499000) exceeded` tras unos 15k tokens generados; es una fuga de cache de mlx-lm, no de los pesos, y existe un workaround en el pull request ml-explore/mlx-lm#2140.
+- Dependencia de una rama no fusionada: el soporte de Qwen4 en mlx-lm puede cambiar antes de que se fusione el pull request; una version nueva de mlx-lm podria dejar de cargar este build.
+- Solo Apple Silicon: el formato MLX no es portable a CUDA ni a CPU x86.
+- Licencia Apache 2.0 heredada de todo el linaje (Qwen, Heretic V1 y V2); no hay restricciones adicionales documentadas, pero el uso comercial de un modelo abliterated conlleva responsabilidad sobre el contenido generado.
+- Longitud de contexto no publicada: no se puede garantizar el comportamiento mas alla de los ~8k tokens de prompt y los 20k de respuesta probados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/00maxim/Qwen4-35B-A3B-Heretic-V2-MLX-4bit
+- Repo Hugging Face: https://huggingface.co/00maxim/Qwen4-35B-A3B-Heretic-V2-MLX-4bit
 - Modelo base (Heretic V1): https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic
-- Version GGUF con el adaptador V2 de synthetic0x: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF
+- Adaptador V2 en GGUF (synthetic0x): https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF
 - Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Copia en mlx-community: https://huggingface.co/mlx-community/Qwen4-35B-A3B-Heretic-V2-4bit-text
 - Pull request de soporte Qwen4 en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2140
-- Repositorio de Heretic (p-e-w): https://github.com/p-e-w/heretic
-- Build de comparacion Qwen3.6-35B-A3B Abliterated Heretic MLX 4-bit: https://huggingface.co/Youssofal/Qwen3.6-35B-A3B-Abliterated-Heretic-MLX-4bit
-- Equipo Qwen en Hugging Face: https://huggingface.co/Qwen
+- Rama de mlx-lm usada: https://github.com/jundot/mlx-lm
+- Proyecto Heretic (p-e-w): https://github.com/p-e-w/heretic
+- Modelo comparable Qwen3.6-35B-A3B Abliterated Heretic MLX 4-bit (Youssofal): https://huggingface.co/Youssofal/Qwen3.6-35B-A3B-Abliterated-Heretic-MLX-4bit
+- Script de merge incluido en el repo: `merge_projection_lora.py` (en la raiz del repositorio)

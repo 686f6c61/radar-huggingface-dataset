@@ -2,87 +2,93 @@
 
 ## Resumen
 
-Salist-Pocket-2B-litert-lm es un modelo publicado en Hugging Face por el usuario sl-hapy bajo el identificador `sl-hapy/Salist-Pocket-2B-litert-lm`. Por el nombre se deduce que se trata de un modelo de aproximadamente 2.000 millones de parametros, empaquetado en formato LiteRT-LM, el runtime de Google para ejecutar modelos de lenguaje en dispositivos (edge y movil). El sufijo "Pocket" refuerza esa orientacion a inferencia local en hardware de baja potencia.
+Salist Pocket 2B es un modelo multimodal de 1.881.825.088 parámetros (aproximadamente 2.2B según el autor) desarrollado por Salist Labs (sl-hapy), orientado a la ejecución completamente offline en dispositivos móviles y de escritorio. Se distribuye en formato GGUF y LiteRT-LM, lo que lo hace compatible con motores de inferencia en dispositivo como LiteRT-LM de Google para Android y con el ecosistema GGUF. Su foco principal es el persa (farsi), con soporte adicional de inglés, y combina comprensión de imágenes (512x512), modo de razonamiento con etiquetas think y llamada a herramientas (tool calling).
 
-La model card publicada es practicamente vacia: solo incluye la declaracion de licencia (Polyform Strict License 1.0.0, referenciada como "other") y no aporta informacion sobre arquitectura, datos de entrenamiento, contexto, idiomas ni capacidades. El repositorio no registra descargas ni interacciones en el momento de la consulta, y fue creado y actualizado el mismo dia (13 de diciembre de 2026), lo que sugiere una publicacion reciente y sin validacion comunitaria.
+El modelo emplea una arquitectura híbrida de 24 capas (18 GDN, presumiblemente Gated DeltaNet, y 6 capas de atención completa), un vocabulario de 248 000 tokens y una ventana de contexto de 262 000 tokens según la model card. El pipeline declarado en el Hub es image-text-to-text, lo que confirma sus capacidades de visión. Es relevante porque representa uno de los primeros modelos en formato LiteRT-LM diseñados específicamente para persa y para despliegue en dispositivo, un nicho poco cubierto por los modelos occidentales dominantes.
 
-Por tanto, esta ficha se basa en inferencias a partir del nombre y del formato de despliegue, y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Es relevante para desarrolladores interesados en modelos pequenos ejecutables en dispositivo, pero debe tratarse con cautela hasta que exista documentacion tecnica verificable.
+La licencia es PolyForm Strict 1.0.0, una licencia restrictiva que limita el uso comercial y la redistribución, por lo que conviene revisar sus términos antes de integrarlo en productos. El repositorio ocupa 27.7 GB, lo que indica que incluye múltiples cuantizaciones y artefactos auxiliares además de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, se infiere un transformer de ~2B; sin confirmar) |
-| Parametros totales | ~2B (inferido del nombre; no confirmado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el formato LiteRT-LM suele implicar pesos cuantizados, pero el autor no lo especifica) |
-| Idiomas soportados | no disponible |
-| Licencia | Polyform Strict License 1.0.0 |
-| Formato de pesos | LiteRT-LM (inferido del sufijo del repositorio; no confirmado en la model card) |
+| Arquitectura | Transformer híbrido: 24 capas (18 GDN + 6 de atención completa) |
+| Parametros totales | 1 881 825 088 (aprox. 2.2B según el autor) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262 000 tokens (según la model card) |
+| Tipos de cuantizacion | No disponible (formato GGUF y LiteRT-LM; cuantizaciones concretas no detalladas) |
+| Idiomas soportados | Persa (fa), inglés (en) |
+| Licencia | PolyForm Strict 1.0.0 (license: other) |
+| Formato de pesos | GGUF y LiteRT-LM |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El nombre del repositorio sugiere un modelo denso de aproximadamente 2.000 millones de parametros convertido al formato LiteRT-LM para inferencia en dispositivo, pero se trata de una deduccion a partir de la nomenclatura, no de un dato documentado por el autor.
+La arquitectura es un transformer híbrido de 24 capas, de las cuales 18 son capas GDN (Gated DeltaNet, un mecanismo de atención lineal recurrente) y 6 son capas de atención completa. Este diseño híbrido busca reducir el coste computacional y de memoria en contexto largo, algo crítico para inferencia en dispositivo, manteniendo la ventana de contexto declarada de 262 000 tokens. El vocabulario es de 248 000 tokens, un tamaño elevado que sugiere un tokenizador optimizado para persa y para reducir el número de tokens por palabra en ese idioma.
 
-Tampoco se detalla ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, mezcla de expertos, modos de razonamiento, etc.). Cualquier afirmacion al respecto seria especulativa y no debe tomarse como base para decisiones de ingenieria.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por instrucciones. La model card menciona un dataset asociado, sl-hapy/salist-persian-benchmarks, que parece ser un conjunto de evaluación más que de entrenamiento. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa. Las capacidades de visión operan a resolución 512x512 según la model card.
 
 ## Capacidades
 
-- Generacion de texto: presumiblemente soportada por tratarse de un modelo de lenguaje, aunque no hay documentacion que lo confirme.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el autor no declara idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto conversacional en persa e inglés.
+- Comprensión de imágenes (image-text-to-text) a resolución 512x512.
+- Modo de razonamiento con etiquetas think (thinking mode).
+- Llamada a herramientas (tool calling / function calling).
+- Ejecución completamente offline en dispositivo (on-device), orientada a móvil y escritorio.
+- Soporte de conversaciones multi-turno gracias a la ventana de contexto declarada de 262 000 tokens.
+- Capacidades multilingües limitadas a persa e inglés.
+- No se documentan capacidades de audio ni de generación de código específicas en la información disponible.
 
 ## Casos de uso
 
-- Prototipado en dispositivo: el formato LiteRT-LM esta pensado para ejecutar modelos en moviles y hardware embebido; un modelo de ~2B encaja en ese escenario para asistentes locales sin conexion, siempre que se valide su calidad real.
-- Asistentes de texto offline en aplicaciones Android: integracion mediante el runtime LiteRT-LM para tareas de generacion corta (autocompletado, resumen de notas) sin enviar datos a la nube.
-- Clasificacion y etiquetado de texto en el borde: uso como modelo pequeno para tareas supervisadas con prompts acotados, reduciendo coste de infraestructura.
-- Filtrado y moderacion local de contenido: despliegue en dispositivo para prefiltrar texto antes de enviarlo a un modelo mayor en servidor.
-- Educacion y demos de IA en el borde: experimentacion con inferencia local en talleres y pruebas de concepto, dado el tamano manejable del modelo.
-- Evaluacion comparativa de runtimes: util como banco de pruebas para medir latencia y consumo de LiteRT-LM frente a otras alternativas de despliegue en dispositivo.
-
-En todos los casos, la idoneidad es hipotetica: sin benchmarks ni model card tecnica, es imprescindible una evaluacion propia antes de llevarlo a produccion.
+- Asistente personal offline en móvil Android: el modelo puede ejecutarse mediante LiteRT-LM sin conexión, gestionando conversaciones multi-turno en persa con contexto largo (hasta 262 000 tokens) y manteniendo la privacidad al no enviar datos a la nube.
+- Atención al cliente en persa: con tool calling puede consultar bases de datos o APIs internas (estado de pedidos, reservas) y responder en farsi de forma natural, aprovechando el vocabulario de 248 000 tokens para reducir errores de tokenización en ese idioma.
+- Accesibilidad para usuarios con discapacidad visual: la capacidad de visión a 512x512 permite describir imágenes capturadas por la cámara del móvil y leer texto en pantalla, todo en dispositivo y sin latencia de red.
+- Procesamiento de documentos con imágenes: extracción de información de capturas, formularios o recibos en persa combinando visión y razonamiento con etiquetas think para verificar la coherencia de los datos extraídos.
+- Agentes locales con múltiples pasos: el soporte de tool calling y el modo de razonamiento permiten construir agentes que encadenen llamadas a herramientas locales (calendario, archivos, cálculos) en un entorno sin conexión.
+- Evaluación y benchmarking de modelos persas: el dataset sl-hapy/salist-persian-benchmarks asociado facilita reproducir evaluaciones comparativas frente a otros modelos en tareas de persa.
+- Prototipado de aplicaciones de escritorio con GGUF: al distribuirse en GGUF, puede integrarse en herramientas como llama.cpp u Ollama para pruebas rápidas en portátiles sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Para un modelo de ~2B, una estimacion orientativa en FP16 seria de unos 4-5 GB, y en cuantizaciones de 4 bits de aproximadamente 1,5-2 GB, pero son calculos genericos no confirmados por el autor.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar funcionamiento en GPUs de consumo como RTX 3060/4060 en adelante, pero no hay validacion publicada.
-- Compatibilidad con GPU de consumo: probable por el tamano, no confirmada.
-- Opciones de despliegue: el repositorio apunta a LiteRT-LM como runtime principal. El soporte en vLLM, llama.cpp, Ollama o TGI no esta documentado y dependeria de que existan conversiones de pesos, que no se han publicado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 1.88B parámetros, en cuantización de 4 bits se situaría en torno a 1-1.5 GB de memoria, y en 8 bits en torno a 2-2.5 GB, pero estos valores son estimaciones basadas en el tamaño de parámetros y no datos publicados por el autor.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, el modelo está pensado para ejecución en dispositivo (móvil y escritorio), por lo que no requiere GPU de centro de datos.
+- Cabe en GPU de consumo: sí, por tamaño (1.88B parámetros) es apto para GPUs de consumo como RTX 3060 o superiores, aunque el autor no publica requisitos específicos.
+- Opciones de despliegue: LiteRT-LM (motor de Google para Android y dispositivo), GGUF (compatible con llama.cpp, Ollama y otros motores GGUF). El Hub indica endpoints_compatible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Salist-Pocket-2B-litert-lm | ~2B (inferido) | no disponible | Polyform Strict 1.0.0 | LiteRT-LM (inferido) | Sin documentacion tecnica ni benchmarks |
-| Gemma 2 2B | 2,6B | 8K | Gemma Terms | safetensors, GGUF | Modelo de Google con model card completa y amplio ecosistema |
-| Qwen2.5 1.5B | 1,5B | 32K | Apache 2.0 | safetensors, GGUF | Buen soporte multilingue y de codigo, benchmarks publicados |
-| Phi-3-mini | 3,8B | 4K-128K | MIT | safetensors, GGUF | Enfocado a razonamiento y codigo, amplia adopcion |
+| Salist Pocket 2B | 1.88B | 262 000 | fa, en | PolyForm Strict 1.0.0 | GGUF, LiteRT-LM |
+| Gemma 2B | 2.6B | 8 192 | Multilingüe | Gemma Terms | safetensors, GGUF |
+| Qwen2.5 1.5B | 1.5B | 32 768 | Multilingüe | Apache 2.0 | safetensors, GGUF |
+| Llama 3.2 1B | 1.2B | 128 000 | Multilingüe | Llama 3.2 Community | safetensors, GGUF |
 
-La comparacion es estructural: los tres modelos de referencia cuentan con documentacion, benchmarks y comunidad, mientras que Salist-Pocket-2B-litert-lm carece de todos esos elementos en el momento de la consulta.
+Nota: los datos de los modelos comparables son de conocimiento general y no provienen de la información proporcionada; se incluyen como referencia de categoría. Salist Pocket 2B destaca por su contexto declarado de 262 000 tokens y por el enfoque específico en persa y en formato LiteRT-LM, pero su licencia restrictiva y la falta de benchmarks publicados limitan la comparación objetiva de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se puede verificar arquitectura, contexto, idiomas ni calidad.
-- Sin benchmarks ni evaluaciones publicadas: el rendimiento real es desconocido.
-- Licencia Polyform Strict 1.0.0: es una licencia restrictiva que limita el uso comercial y la redistribucion; conviene revisar el texto completo antes de cualquier uso en produccion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje y no cuantificado en este caso por falta de evaluaciones.
-- Sesgos: desconocidos, al no documentarse los datos de entrenamiento.
-- Soporte de idiomas incierto: no se declara ningun idioma, por lo que el rendimiento en castellano no esta garantizado.
-- Ecosistema limitado: sin conversiones a GGUF ni integracion conocida en frameworks habituales, el despliegue queda ligado a LiteRT-LM.
-- Repositorio sin actividad: cero descargas y cero likes en la fecha de consulta, lo que reduce la probabilidad de soporte comunitario.
+- Licencia PolyForm Strict 1.0.0: restringe el uso comercial y la redistribución; es imprescindible revisar los términos antes de cualquier despliegue en producción.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real frente a modelos de tamaño similar no está verificado de forma independiente.
+- El soporte de idiomas se limita a persa e inglés; no hay evidencia de calidad en otros idiomas.
+- Riesgo de alucinación no cuantificado; como modelo de 2B parámetros, es esperable una tasa de error mayor que modelos de mayor tamaño en tareas de razonamiento complejo.
+- La ventana de contexto declarada de 262 000 tokens no está respaldada por benchmarks de recuperación en contexto largo en la información disponible.
+- El tamaño del repositorio (27.7 GB) sugiere múltiples artefactos; conviene verificar qué cuantizaciones están realmente disponibles antes de descargar.
+- No se documentan sesgos conocidos ni datos de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
+- El modo de razonamiento con etiquetas think puede incrementar la latencia y el consumo de tokens en dispositivo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sl-hapy/Salist-Pocket-2B-litert-lm
-- Licencia Polyform Strict 1.0.0: https://polyformproject.org/licenses/strict/1.0.0/
-- Documentacion de LiteRT-LM (runtime de Google): https://ai.google.dev/edge/litert
+- Modelo base relacionado: https://huggingface.co/sl-hapy/Salist-Pocket-2B
+- README en inglés: https://huggingface.co/sl-hapy/Salist-Pocket-2B/blob/main/README_EN.md
+- Dataset de benchmarks: https://huggingface.co/datasets/sl-hapy/salist-persian-benchmarks
+- GitHub: https://github.com/sl-HapY/salist-pocket
+- Space de demostración: https://huggingface.co/spaces/sl-hapy/Salist-Pocket
+- Sitio web: https://salist.ir
+- Apoyo financiero: https://daramet.com/salist

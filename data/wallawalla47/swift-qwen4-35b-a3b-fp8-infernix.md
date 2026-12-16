@@ -2,107 +2,103 @@
 
 ## Resumen
 
-Swift Qwen4-35B-A3B FP8 Infernix es un artefacto de despliegue para el motor de inferencia Infernix, creado por wallawalla47 a partir del fine-tune Swift Qwen4-35B-A3B de UkisAI. No es un modelo entrenado desde cero, sino un empaquetado bit-exacto en formato propietario `.infernix` que permite ejecutar un modelo MoE multimodal de 35 mil millones de parámetros (con 3 mil millones activos) en una única GPU de consumo RTX 5090 de 32 GB, manteniendo los expertos en FP8 en RAM detrás de una caché de VRAM.
+Swift-Qwen4-35B-A3B-FP8-Infernix es un artefacto de inferencia empaquetado por el usuario wallawalla47 para el motor Infernix, un motor C++/CUDA orientado a ejecutar modelos MoE grandes en una única GPU de consumo. El artefacto deriva del fine-tune Swift-Qwen4-35B-A3B de ukisai, a su vez basado en Qwen4-35B-A3B de Qwen, y se distribuye en cuantización FP8 con los expertos enrutados fuera de la VRAM (offload a RAM o SSD detrás de una caché de expertos en GPU).
 
-El modelo base, Qwen4-35B-A3B, es un transformer MoE multimodal de Qwen con torre de visión, atención híbrida (Gated DeltaNet y atención dispersa), hyper-connections y embeddings por capa (PLE) que leen una tabla n-gram de más de 160 millones de filas. El fine-tune de UkisAI, Swift, se presenta como una variante de razonamiento eficiente que genera menos tokens de pensamiento que el modelo original. La conversión preserva los pesos del modelo principal y de la torre de visión sin cambios; solo los drafters (MTP y DFlash2) se recuantizan.
+El modelo es un MoE multimodal (image-text-to-text) de aproximadamente 35.000 millones de parámetros totales con unos 3.000 millones activos por token, según la convención de nomenclatura A3B. La conversión es bit-exacta para el modelo principal y la torre de visión: los pesos se almacenan sin modificar y solo los drafters se recuantizan. Incluye además un drafter MTP, el drafter DFlash2 de RadixArk, una cabeza de propuesta para `--lm-head-draft` y copias de 2 bits de las cabezas.
 
-La relevancia de este artefacto es acotada pero específica: demuestra una receta de offload de expertos para MoE de gran tamaño en hardware Blackwell de consumo, con decodificación especulativa y decodificación multi-token. Su utilidad práctica depende por completo del motor Infernix, de código cerrado en la práctica para este formato, y de la disponibilidad de un volumen n-gram externo de unos 20 GB que no se incluye en el repositorio.
+Su relevancia radica en que permite ejecutar un MoE de 35B con contexto de hasta 32.768 tokens en una RTX 5090 de 32 GB, algo que no sería posible manteniendo los 30 GiB de expertos FP8 residentes en la tarjeta. La tabla de n-gramas PLE (160.003.584 filas) no está incluida en el repositorio y debe obtenerse de los volúmenes publicados de Qwen4-35B-A3B.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con atención híbrida (Gated DeltaNet y atención dispersa), hyper-connections, embeddings por capa (PLE) y torre de visión |
-| Parámetros totales | 35 mil millones (modelo base Qwen4-35B-A3B) |
-| Parámetros activos | 3 mil millones (MoE) |
-| Longitud de contexto | 32.768 tokens en las pruebas del autor (`--max-context 32768`); máximo no disponible |
-| Tipos de cuantización | FP8 para pesos del modelo principal y expertos; INT8 para KV cache; drafters recuantizados; cabezas en copias de 2 bits |
+| Arquitectura | Transformer MoE con atención híbrida (Gated DeltaNet y atención dispersa), hyper-connections, PLE con tabla de n-gramas y torre de visión |
+| Parametros totales | ~35B (según nomenclatura 35B-A3B) |
+| Parametros activos | ~3B (según nomenclatura A3B) |
+| Longitud de contexto | 32.768 tokens (verificado con `--max-context 32768`) |
+| Tipos de cuantizacion | FP8 para el modelo principal; drafters recuantizados; cabezas en 2 bits; tabla n-gramas en FP8 o BF16-P12 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.infernix` (formato propietario del motor Infernix, dos ficheros de 32 GB y 8,11 GB) |
-| Tamaño del repositorio | 40,2 GB |
+| Formato de pesos | `.infernix` (dos ficheros: 32.000.000.000 y 8.110.240.000 bytes); tabla n-gramas en `.ngram` |
+| Tamano del repo | 40,2 GB |
 | Motor requerido | Infernix release windows-2026.12.11 (`main` en `3c059182d`) o posterior |
-| Hardware de referencia | NVIDIA RTX 5090 (Blackwell, `sm_120a`, 32 GB) |
-| Volumen n-gram externo | 20.480.462.848 bytes (tabla Qwen FP8), no incluido en el repositorio |
+| Hardware objetivo | NVIDIA RTX 5090 (Blackwell, `sm_120a`, 32 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un MoE multimodal de Qwen con 35 mil millones de parámetros totales y 3 mil millones activos por token. La arquitectura combina capas de atención Gated DeltaNet con atención dispersa, hyper-connections y embeddings por capa que consultan una tabla n-gram de 160.003.584 filas. Incorpora una torre de visión para entrada image-text-to-text y un drafter MTP (multi-token prediction) para decodificación especulativa. El fine-tune Swift de UkisAI modifica las proyecciones de atención (Gated DeltaNet y atención dispersa) con valores BF16 propios, mientras que expertos enrutados, router, expertos compartidos, hyper-connections y torre de visión conservan los bytes del checkpoint de Qwen; la tabla n-gram es idéntica byte a byte a la de Qwen.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atención híbrida que combina Gated DeltaNet (atención lineal) con atención dispersa, además de hyper-connections y per-layer embeddings (PLE) que consultan una tabla de n-gramas de 160.003.584 filas. El fine-tune Swift de ukisai se presenta como una variante "reasoning-efficient" que, según su model card, razona con notablemente menos tokens que el modelo base; el método y los benchmarks están en la tarjeta de ukisai.
 
-La conversión a formato Infernix es bit-exacta para el modelo principal y la torre de visión: cada peso se almacena sin cambios. Solo los drafters, que proponen tokens para que el modelo los verifique, se recuantizan. El artefacto integra en dos ficheros el modelo de texto, el drafter MTP, el drafter DFlash2 de RadixArk, la torre de visión, una cabeza de propuesta para `--lm-head-draft` y copias de 2 bits de las cabezas. Los 30 GiB de expertos enrutados en FP8 no caben en la VRAM de la tarjeta junto al resto del modelo, por lo que residen en RAM o SSD detrás de una caché de expertos en VRAM. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada.
+La conversión realizada por wallawalla47 es bit-exacta: cada peso del modelo principal y de la torre de visión se almacena sin cambios, y solo los drafters (que proponen tokens para que el modelo los verifique) se recuantizan. Según la información disponible, los expertos enrutados, el router, los expertos compartidos, las hyper-connections y la torre de visión conservan los bytes de Qwen, mientras que las proyecciones de atención (Gated DeltaNet y atención dispersa) son los valores BF16 propios de Swift. El artefacto integra decodificación especulativa mediante un drafter MTP y el drafter DFlash2 de RadixArk, además de una cabeza de propuesta para `--lm-head-draft`. Los 30 GiB de expertos FP8 enrutados residen en RAM o SSD detrás de una caché de expertos en VRAM.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con modo de pensamiento eficiente: el fine-tune Swift genera menos tokens de razonamiento que el modelo base, según UkisAI.
-- Entrada multimodal image-text-to-text mediante torre de visión integrada.
-- Decodificación especulativa con drafter MTP y drafter DFlash2 de RadixArk.
-- Decodificación multi-token (MTP) para acelerar la generación.
-- Cabeza de propuesta para `--lm-head-draft`, orientada a mejorar la aceptación especulativa.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think), optimizado para reducir el número de tokens de razonamiento respecto al base.
+- Procesamiento multimodal image-text-to-text mediante torre de visión incluida en el artefacto.
+- Generación de código y matemáticas (capacidades heredadas de Qwen4-35B-A3B; sin benchmarks específicos en la información disponible).
+- Decodificación especulativa con drafter MTP y DFlash2 para acelerar la inferencia.
+- Conversación multi-turno con contexto de hasta 32.768 tokens.
 - Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible.
-- Capacidades de audio: no disponibles.
+- Sidecar opcional de "refusal-cut" (`ablation/refusal-cut-v1-qwen4-35b-a3b/`) para modificar el comportamiento de rechazo.
+- Adaptador de bucle Looped Qwen4-35B-A3B (Jason Titus, MIT) incluido en `loop-adapter/`.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de 35B en una RTX 5090: el artefacto permite ejecutar el modelo completo en una GPU de consumo de 32 GB gracias al offload de los 30 GiB de expertos FP8 a RAM con caché en VRAM. Adecuado para desarrolladores que quieren probar un MoE grande sin acceso a A100 o H100.
-- Razonamiento con presupuesto de tokens reducido: el fine-tune Swift genera menos tokens de pensamiento que el base, lo que reduce latencia y coste por consulta en tareas de razonamiento encadenado donde la longitud del razonamiento importa.
-- Procesamiento de documentos con imagen y texto: la torre de visión integrada permite tareas image-text-to-text, como extracción de información de capturas, diagramas o formularios escaneados, en un único modelo.
-- Prototipado de pipelines especulativos: la inclusión de drafter MTP, drafter DFlash2 y cabeza de propuesta `--lm-head-draft` sirve para evaluar técnicas de decodificación especulativa sobre un MoE real en hardware Blackwell.
-- Evaluación de recetas de cuantización bit-exacta: el artefacto y su `conversion.json` documentan por tensor la conversión, útil para investigadores que estudian el impacto de preservar pesos frente a recuantizar drafters.
-- Despliegue de un asistente conversacional con contexto de 32.768 tokens: suficiente para conversaciones multi-turno largas o documentos extensos en una sola GPU, con KV cache en INT8 para ajustar el uso de VRAM.
-- Investigación sobre alineación y rechazo: el sidecar opcional `ablation/refusal-cut-v1-qwen4-35b-a3b` permite comparar el comportamiento del modelo con y sin un corte de rechazo, útil en estudios de seguridad y alineación.
+- Asistente de razonamiento en estación de trabajo local: ejecutar un MoE de 35B con modo de pensamiento en una RTX 5090 gracias al offload de expertos a RAM, útil para desarrolladores que necesitan razonamiento de calidad sin depender de la nube.
+- Análisis de documentos e imágenes: la torre de visión y el contexto de 32.768 tokens permiten procesar capturas, diagramas o páginas escaneadas junto con texto largo en una sola pasada.
+- Generación y revisión de código en local: el modelo puede integrarse en flujos de edición asistida siempre que el pipeline admita el motor Infernix; no hay datos publicados sobre tool calling, por lo que la integración con CI/CD requeriría validación previa.
+- Investigación sobre decodificación especulativa: el artefacto incluye drafter MTP y DFlash2, lo que lo convierte en un banco de pruebas para medir aceleración de inferencia en MoE con offload de expertos.
+- Experimentación con cuantización y offload: útil para estudiar el equilibrio entre tamaño de caché de expertos en VRAM, latencia y throughput en GPUs de 32 GB.
+- Evaluación de fine-tunes con razonamiento eficiente: comparar Swift frente a Qwen4-35B-A3B base en número de tokens de pensamiento y calidad de respuesta usando el mismo motor y volumen n-gramas.
+- Despliegue con modificación de rechazos: el sidecar de refusal-cut permite estudiar cómo cambia el comportamiento del modelo al alterar la política de rechazo en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que UkisAI publica método y benchmarks del fine-tune Swift en su propia card, pero no se incluyen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la tarjeta de ukisai/Swift-Qwen4-35B-A3B-FP8 para el método y los benchmarks del fine-tune, y no incluye cifras propias de MMLU, HumanEval, GSM8K ni de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM: en las pruebas del autor con `--max-context 32768` y KV cache INT8, la caché de expertos retuvo 8.543 de los 10.240 expertos (3,0 MiB cada uno) en una RTX 5090 de 32 GB.
-- GPU recomendada: NVIDIA RTX 5090 (Blackwell, `sm_120a`, 32 GB). Otras tarjetas no han sido probadas según el autor.
-- RAM: necesaria para alojar los expertos FP8 no residentes en VRAM (aproximadamente 30 GiB de expertos enrutados) y, opcionalmente, el volumen n-gram de 20,48 GB si se mantiene en memoria con `--ngram-residency`.
-- Almacenamiento: se recomienda NVMe tanto para los ficheros del artefacto (40,2 GB) como para el volumen n-gram (20,48 GB), ya que el motor puede leerlos desde SSD.
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB con offload de expertos a RAM. No se ha verificado en otras GPU de consumo.
-- Opciones de despliegue: exclusivamente el motor Infernix (C++/CUDA) en versión windows-2026.12.11 o posterior. No hay soporte para vLLM, llama.cpp, Ollama ni TGI en el formato `.infernix`.
-- Herramienta de planificación: `infernix-serve --plan plan.json` informa qué cabe en la máquina del usuario.
+- VRAM: los pesos densos, los drafters, la caché KV y la caché de expertos comparten la tarjeta; con `--max-context 32768` el artefacto está diseñado para caber en 32 GB de VRAM, dejando los 30 GiB de expertos FP8 enrutados en RAM o SSD.
+- GPU recomendada: NVIDIA RTX 5090 (Blackwell, `sm_120a`, 32 GB), única tarjeta probada y sobre la que se ha ajustado el motor.
+- Otras GPU: no han sido probadas según la información disponible.
+- Almacenamiento: se recomienda NVMe para el artefacto (40,2 GB) y para el volumen n-gramas (20,48 GB en FP8 o 34,49 GB en BF16-P12).
+- RAM: debe alojar los expertos enrutados (30 GiB) si se opta por residencia en RAM en lugar de SSD.
+- Despliegue: exclusivamente mediante el motor Infernix (release windows-2026.12.11 o posterior); no hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato y motor | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
 |---|---|---|---|---|---|
-| Swift Qwen4-35B-A3B FP8 Infernix (este artefacto) | 35B totales, 3B activos | 32.768 en pruebas | `.infernix`, motor Infernix | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen4-35B-A3B-FP8-Infernix | 35B totales, 3B activos | no disponible | `.infernix`, motor Infernix | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | safetensors y otras | no disponible | Hugging Face |
-| Swift Qwen4-35B-A3B (FP8) de UkisAI | 35B totales, 3B activos | no disponible | FP8, ecosistema estándar | no disponible | Hugging Face |
-
-El artefacto se distingue de sus alternativas por el formato propietario y el offload de expertos, no por capacidades del modelo. Frente al checkpoint de UkisAI, pierde portabilidad pero gana la posibilidad de ejecutarse en una RTX 5090. Frente al artefacto de Qwen del mismo autor, la diferencia es el fine-tune Swift y sus proyecciones de atención propias.
+| Swift-Qwen4-35B-A3B-FP8-Infernix | ~35B totales, ~3B activos | 32.768 | Apache 2.0 | `.infernix` / Infernix | Fine-tune Swift, offload de expertos, drafters MTP y DFlash2 |
+| Qwen4-35B-A3B-FP8-Infernix | ~35B totales, ~3B activos | 32.768 | Apache 2.0 | `.infernix` / Infernix | Mismo recetario sobre el modelo base de Qwen; sin el fine-tune Swift |
+| Qwen4-35B-A3B (base) | ~35B totales, ~3B activos | no disponible | no disponible | safetensors (BF16/FP8) | Modelo original de Qwen; requiere más VRAM sin offload |
+| Swift-Qwen4-35B-A3B-FP8 (ukisai) | ~35B totales, ~3B activos | no disponible | no disponible | safetensors FP8 | Checkpoint de origen del fine-tune; no empaquetado para Infernix |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor Infernix: el formato `.infernix` no es estándar y requiere una versión concreta del motor (windows-2026.12.11 o posterior). No se puede cargar en vLLM, llama.cpp, Ollama ni TGI.
-- El volumen n-gram no está incluido: el artefacto necesita un fichero externo de 20,48 GB (tabla Qwen FP8) y está vinculado a él. Sin ese volumen, el modelo no funciona.
-- Hardware no verificado: solo se ha probado en RTX 5090 con `sm_120a`. Otras GPU, incluidas A100 y H100, no han sido testadas según el autor.
-- Trabajo de hobby con advertencia explícita de IA: el autor indica que el artefacto, la receta, el motor y buena parte de la card se hicieron con IA y que es probable que no estén completos ni sean exactos.
-- Cero adopción: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción.
-- Idiomas no documentados: no se especifican los idiomas soportados, lo que impide evaluar su comportamiento en castellano.
-- Sesgos y alucinaciones: no hay información específica sobre sesgos del fine-tune Swift ni sobre tasas de alucinación; el modelo base Qwen4-35B-A3B tampoco los documenta en la información disponible.
-- Dependencia de RAM y NVMe: el rendimiento real depende de la velocidad de la RAM y del SSD, ya que los expertos se leen fuera de VRAM; no se publican cifras de latencia ni throughput.
-- Licencia Apache 2.0: permite uso comercial, pero el motor Infernix y el volumen n-gram tienen sus propias condiciones, no detalladas en la información proporcionada.
-- Sidecar de corte de rechazo: su uso altera el comportamiento de seguridad del modelo y debe evaluarse antes de cualquier despliegue.
+- El propio autor advierte que el artefacto, la receta de conversión, el motor y buena parte de la model card se hicieron con IA (principalmente Claude Opus 5.5) y que es trabajo de aficionado, probablemente incompleto o no del todo preciso.
+- Solo se ha probado en una RTX 5090; el comportamiento en otras GPU es desconocido.
+- Requiere una versión concreta del motor Infernix (windows-2026.12.11 o posterior); no es utilizable con stacks estándar como vLLM, llama.cpp, Ollama o TGI.
+- La tabla de n-gramas PLE no está en el repositorio y debe descargarse por separado (20,48 GB en FP8); sin ella el modelo no funciona.
+- El artefacto está vinculado al volumen FP8 de Qwen; los otros volúmenes publicados se midieron solo sobre los artefactos del modelo base.
+- Riesgo de alucinación y sesgos: no disponibles en la información proporcionada; se heredan los del modelo base Qwen4-35B-A3B y del fine-tune Swift.
+- Idiomas soportados: no disponible, por lo que no se puede garantizar cobertura multilingüe.
+- Soporte de tool calling y agentes: no disponible; no debe asumirse en producción sin validación.
+- La licencia Apache 2.0 permite uso comercial, pero el sidecar de refusal-cut y el adaptador de bucle tienen procedencias y licencias propias (MIT para el adaptador de Jason Titus) que conviene revisar.
+- El tamaño del repositorio (40,2 GB) más el volumen n-gramas exige espacio en disco NVMe y planificación de almacenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wallawalla47/Swift-Qwen4-35B-A3B-FP8-Infernix
-- Modelo base del fine-tune: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Checkpoint FP8 de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-FP8
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor Infernix: https://github.com/Wallawalla47/Infernix
-- Artefacto equivalente sobre Qwen base: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-FP8-Infernix
-- Volumen n-gram Qwen FP8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-FP8-Infernix/blob/main/Qwen4-35B-A3B-FP8-Infernix.ngram
-- Volumen n-gram BF16 P12: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix/blob/main/Qwen4-35B-A3B-BF16-P12.ngram
-- Artefacto NVFP4 con volumen RadixArk: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix
+- Hugging Face: https://huggingface.co/wallawalla47/Swift-Qwen4-35B-A3B-FP8-Infernix
+- Modelo base (fine-tune): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Checkpoint FP8 de ukisai: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-FP8
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Artefacto hermano (modelo base empaquetado): https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-FP8-Infernix
+- Volumen n-gramas FP8 de Qwen: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-FP8-Infernix/blob/main/Qwen4-35B-A3B-FP8-Infernix.ngram
+- Volumen n-gramas BF16-P12: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix/blob/main/Qwen4-35B-A3B-BF16-P12.ngram
+- Volumen n-gramas NVFP4/RadixArk: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix
 - Drafter DFlash2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor Infernix (repositorio): https://github.com/Wallawalla47/Infernix
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

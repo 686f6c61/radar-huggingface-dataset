@@ -2,122 +2,131 @@
 
 ## Resumen
 
-Theta-200M es el checkpoint de 200 millones de parámetros de Theta, un modelo fundacional de redes neuronales desarrollado por Weight Space Labs. A diferencia de los modelos de lenguaje convencionales, Theta no procesa texto ni imágenes: aprende directamente de los pesos de otras redes neuronales, codificándolos en un espacio latente compacto y diferenciable desde el que pueden reconstruirse y optimizarse.
+Theta-200M es el checkpoint de 200 millones de parametros de Theta, un modelo fundacional de redes neuronales desarrollado por Weight Space Labs. A diferencia de los modelos de lenguaje convencionales, Theta no procesa texto ni imagenes: aprende de las propias redes neuronales, codificando y decodificando pesos de modelos directamente en un espacio latente compacto y diferenciable. El modelo esta disponible en Hugging Face bajo licencia MIT, con pesos en formato safetensors y soporte para PyTorch mediante la libreria `wsl-theta`.
 
-El modelo forma parte de una familia que incluye versiones de 1B y 3B parámetros. El checkpoint mayor (3B) se entrenó sobre 50.000 modelos de pesos abiertos, seleccionados de un conjunto de más de 3,2 millones de modelos alojados en Hugging Face. La propuesta es habilitar lo que el autor denomina "programación en espacio de pesos": comparar, reconstruir y optimizar redes completas tratándolas como objetos manipulables en un espacio latente.
+Theta se presenta como una herramienta para el campo del weight-space learning: permite comprimir modelos en un espacio latente donde pueden compararse, reconstruirse y optimizarse. El checkpoint mas grande de la familia (Theta-3B) se entreno sobre 50.000 modelos open-weight curados de mas de 3,2 millones disponibles en Hugging Face. La relevancia actual reside en que abre una via alternativa para tareas como la optimizacion de pesos en espacio latente, la reconstruccion de redes y la comparacion estructural de modelos sin necesidad de ejecutarlos.
 
-Theta-200M es relevante ahora porque demuestra que un transformer entrenado únicamente para reconstruir pesos ya exhibe capacidades útiles: agrupa modelos relacionados en el espacio latente, reconstruye redes funcionales con precisión parcial y acelera la optimización de pesos en algunos escenarios frente a Adam. Es la puerta de entrada más ligera a esta línea de investigación, con licencia MIT y un paquete Python (`wsl-theta`) para su uso directo.
+Theta-200M es el checkpoint mas pequeno de la familia y sirve como punto de entrada ligero para experimentar con las capacidades de codificacion y decodificacion de pesos, con un rendimiento inferior a Theta-1B y Theta-3B pero con menores requisitos de recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo fundacional de espacio de pesos, con encoder/decoder de pesos) |
+| Arquitectura | Transformer (modelo fundacional de redes neuronales, autoencoder de pesos) |
 | Parametros totales | 200M |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (opera sobre tensores de pesos, no sobre secuencias de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería pytorch) |
+| Formato de pesos | safetensors (libreria PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-Theta-200M es un transformer entrenado para codificar los pesos de una red neuronal en un vector latente compacto y diferenciable, y para decodificar ese vector de vuelta a un conjunto de pesos funcional. El objetivo de entrenamiento es la reconstrucción de pesos; no se documenta en la información disponible el número exacto de tokens ni la composición detallada del dataset para este checkpoint concreto, aunque la familia se entrenó sobre 50.000 modelos de pesos abiertos curados de Hugging Face.
+Theta-200M es un transformer de 200 millones de parametros disenado como autoencoder de pesos: un encoder comprime los pesos de una red neuronal en un latente compacto y un decoder los reconstruye en redes funcionales. El modelo pertenece a la familia Theta de Weight Space Labs, cuyo checkpoint mayor (3B) se entreno sobre 50.000 modelos open-weight curados a partir de mas de 3,2 millones de modelos en Hugging Face. El entrenamiento se basa exclusivamente en la reconstruccion de pesos, sin objetivos de generacion de texto ni de vision.
 
-La innovación técnica principal es el propio paradigma de espacio de pesos: el modelo aprende una representación latente donde redes relacionadas quedan próximas, lo que permite compararlas, reconstruirlas y optimizarlas mediante descenso de gradiente en el espacio latente en lugar de sobre los pesos individuales. La información disponible no detalla si se aplicaron etapas de RLHF o DPO (no aplicables en el sentido habitual, al no ser un modelo de lenguaje), ni innovaciones de decodificación especulativa o atención lineal.
+La innovacion tecnica principal es operar directamente en el espacio de pesos (weight space) en lugar del espacio de activaciones o de datos. Esto permite que redes relacionadas se agrupen en el espacio latente, que los latentes puedan refinarse iterativamente para mejorar la precision de la red reconstruida y que la optimizacion en espacio latente acelere el entrenamiento frente a Adam sobre los pesos. El modelo se distribuye mediante la libreria `wsl-theta` con la clase `WeightSpacePipeline`, que expone operaciones de encoding, decoding, conditioning y guardado de pipelines. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni el uso de RLHF o DPO, dado que el paradigma de entrenamiento no es el de un modelo de lenguaje.
 
 ## Capacidades
 
-- Codificación de pesos: transforma los pesos de una red neuronal en un vector latente compacto y diferenciable.
-- Decodificación de pesos: reconstruye pesos funcionales a partir de un vector latente.
-- Refinamiento latente: mejora la precisión de la red reconstruida aplicando pasos de optimización en el espacio latente (10 pasos en los resultados publicados).
-- Optimización en espacio latente: entrena redes optimizando su representación latente en lugar de sus pesos, con aceleración frente a Adam en algunas tareas.
-- Agrupamiento semántico: los modelos relacionados caen juntos en el espacio latente, lo que permite compararlos.
-- Condicionamiento y guardado de pipelines mediante la librería `wsl-theta`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
+- Codificacion de pesos de redes neuronales en un espacio latente compacto y diferenciable.
+- Decodificacion de latentes de vuelta a redes neuronales funcionales.
+- Reconstruccion de redes con precision variable segun el checkpoint: Theta-200M alcanza un 37,9% de top-1 medio en reconstruccion directa y un 44,6% tras 10 pasos de refinamiento en latente.
+- Refinamiento iterativo en espacio latente para mejorar la precision de la red reconstruida.
+- Optimizacion en espacio latente con aceleracion sobre Adam: 1,33x de media geometrica en las tareas evaluadas (CNN CIFAR-10, tiny ViT, MLP de Higgs).
+- Comparacion estructural de modelos: redes relacionadas se agrupan en el espacio latente.
+- No soporta generacion de texto, codigo, matematicas, vision ni tool calling: no es un modelo de lenguaje.
+- No dispone de modo thinking ni capacidades multimodales.
 
 ## Casos de uso
 
-- Reconstrucción y compresión de redes: codificar los pesos de un modelo entrenado en un latente compacto y decodificarlo después para recuperar una red funcional, útil para almacenar o transmitir modelos de forma más eficiente.
-- Inicialización de entrenamiento: partir de un latente decodificado en lugar de una inicialización aleatoria, reduciendo el número de pasos necesarios para alcanzar una precisión objetivo en tareas como un CNN de CIFAR-10 (2,8× menos pasos con la restricción de shell según los resultados publicados).
-- Optimización acelerada de pesos: usar el espacio latente como sustituto de Adam sobre los pesos en tareas donde la aceleración es favorable (CNN de CIFAR-10 con 2,25× de mejora con Theta-200M).
-- Búsqueda y comparación de modelos: aprovechar la proximidad en el espacio latente para agrupar y comparar checkpoints relacionados, por ejemplo para detectar duplicados o familias de modelos.
-- Investigación en aprendizaje de espacio de pesos: servir como baseline ligero para experimentos de codificación/decodificación de pesos y benchmarking, dado su tamaño reducido y licencia permisiva.
-- Refinamiento de modelos existentes: aplicar pasos de refinamiento latente a una red reconstruida para recuperar precisión (por ejemplo, ResNet-18 en CIFAR-10 pasa de 79,0% a 80,6% tras 10 pasos con Theta-200M).
+- Reconstruccion y compresion de checkpoints: codificar los pesos de una red entrenada en un latente compacto y decodificarlos para obtener una version funcional con menor huella de almacenamiento, util para archivar o distribuir modelos.
+- Optimizacion de pesos en espacio latente: usar los latentes de Theta-200M como representacion sobre la que aplicar descenso de gradiente en lugar de optimizar directamente los pesos, logrando hasta 2,25x menos pasos que Adam en una CNN de CIFAR-10 en las pruebas publicadas.
+- Comparacion y agrupamiento de modelos: proyectar los pesos de varios checkpoints en el espacio latente para medir similitud estructural y detectar familias de modelos relacionados, util en auditoria de modelos o en la organizacion de zoos de modelos.
+- Inicializacion y ajuste fino acelerado: partir de latentes reconstruidos por Theta-200M como punto de partida para reentrenar una red en una tarea concreta, reduciendo el numero de pasos necesarios frente a una inicializacion aleatoria o a Adam sobre los pesos.
+- Investigacion en weight-space learning: servir como baseline ligero para experimentos de codificacion de pesos, dado su menor coste computacional frente a Theta-1B y Theta-3B.
+- Prototipado de pipelines de manipulacion de pesos: integrar `WeightSpacePipeline` en flujos que necesiten codificar, condicionar y decodificar redes de forma programatica, por ejemplo para generar variantes de un modelo a partir de interpolaciones en el latente.
+- Educacion y demostraciones: ilustrar conceptos de espacios latentes de pesos y autoencoders de redes con un checkpoint de 200M que cabe en una GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para Theta-200M (y comparación con 1B y 3B):
+Resultados publicados en la model card para Theta-200M frente a Theta-1B y Theta-3B. La reconstruccion mide la precision top-1 media de 6 redes decodificadas desde los latentes de Theta (originales: 77,7% de media). La optimizacion en latente mide el numero de pasos para alcanzar la misma precision de test que Adam sobre los pesos (media geometrica sobre CNN CIFAR-10, tiny ViT y MLP de Higgs).
 
-| Modelo | Reconstrucción, top-1 | Tras 10 pasos de refinamiento, top-1 | Aceleración sobre Adam |
+| Modelo | Reconstruccion, top-1 | Tras 10 pasos de refinamiento, top-1 | Aceleracion en optimizacion latente sobre Adam |
 |---|---:|---:|---:|
-| Theta-200M | 37,9% | 44,6% | 1,33× |
-| Theta-1B | 47,7% | 55,1% | 1,23× |
-| Theta-3B | 55,0% | 65,3% | 1,46× |
+| Theta-200M | 37,9% | 44,6% | 1,33x |
+| Theta-1B | 47,7% | 55,1% | 1,23x |
+| Theta-3B | 55,0% | 65,3% | 1,46x |
 
-Detalle por red (top-1, original → Theta-200M → tras 10 pasos):
+Detalle por red para Theta-200M (precision top-1 tras reconstruccion y tras 10 pasos de refinamiento):
 
 | Red | Original | Theta-200M |
 |---|---:|---:|
-| ResNet-18, CIFAR-10 (no vista) | 86,3% | 79,0 → 80,6% |
-| ResNet-18, CIFAR-100 (no vista) | 69,6% | 59,1 → 63,2% |
-| ViT-S, CIFAR-10 (no vista) | 85,1% | 39,2 → 60,9% |
-| ResNet-18, ImageNet | 69,7% | 34,0 → 42,6% |
-| ResNet-50, ImageNet | 76,3% | 16,2 → 19,9% |
-| ViT-S, ImageNet | 79,4% | 0,1 → 0,1% |
-| GPT-2 (6 capas × 128), LM1B: pérdida ↓ | 4,75 | 7,69 → 6,28 |
+| ResNet-18, CIFAR-10 (no vista) | 86,3% | 79,0% -> 80,6% |
+| ResNet-18, CIFAR-100 (no vista) | 69,6% | 59,1% -> 63,2% |
+| ViT-S, CIFAR-10 (no vista) | 85,1% | 39,2% -> 60,9% |
+| ResNet-18, ImageNet | 69,7% | 34,0% -> 42,6% |
+| ResNet-50, ImageNet | 76,3% | 16,2% -> 19,9% |
+| ViT-S, ImageNet | 79,4% | 0,1% -> 0,1% |
+| GPT-2 (6 capas x 128), LM1B: perdida next-token | 4,75 | 7,69 -> 6,28 |
 
-Optimización latente por tarea (pasos hasta la misma precisión de test, mediana de 10 semillas):
+Detalle por tarea de optimizacion en latente para Theta-200M (pasos para alcanzar la misma precision de test que Adam, mediana de 10 semillas):
 
 | Tarea | Adam | Theta-200M |
 |---|---:|---:|
-| CNN de CIFAR-10 (66% test) | 7.934 | 3.534 (2,25×) |
-| Tiny ViT, CIFAR-10 | 3.060 | 2.860 (1,07×) |
-| MLP de Higgs | 1.730 | 1.780 (0,97×) |
+| CNN CIFAR-10 (66% test) | 7.934 | 3.534 (2,25x) |
+| Tiny ViT, CIFAR-10 | 3.060 | 2.860 (1,07x) |
+| MLP de Higgs | 1.730 | 1.780 (0,97x) |
+
+Con la restriccion de shell, Theta-200M entrena la CNN en 2.822 pasos (2,81x sobre Adam).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 200M parámetros en precisión completa (fp32) el checkpoint ronda los 0,8 GB, y el repositorio ocupa 2,6 GB (incluye pesos y artefactos asociados).
-- GPU recomendadas: cualquier GPU con suficiente memoria para el checkpoint y la red a codificar/decodificar; el quickstart usa `.to("cuda")` sin especificar modelo de GPU.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más, aunque el requisito real depende de la red cuyos pesos se procesen.
-- Opciones de despliegue: paquete Python `wsl-theta` con `WeightSpacePipeline.from_pretrained(...)`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint tiene 200M de parametros; en precision completa (fp32) ocupa aproximadamente 0,8 GB, y en fp16/bf16 alrededor de 0,4 GB, mas el overhead de activaciones y del pipeline de codificacion/decodificacion, que depende del tamano de la red objetivo.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para el modelo en si; para codificar redes grandes (por ejemplo ResNet-50 o ViT-S de ImageNet) se necesita VRAM adicional proporcional a los pesos de la red objetivo.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; el checkpoint en si es muy ligero.
+- Opciones de despliegue: la model card documenta el uso mediante la libreria `wsl-theta` con `WeightSpacePipeline.from_pretrained("weightspacelabs/theta-200M").to("cuda")`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | Reconstrucción top-1 | Aceleración sobre Adam | Licencia |
-|---|---:|---|---:|---:|---|
-| Theta-200M | 200M | Espacio de pesos | 37,9% | 1,33× | MIT |
-| Theta-1B | 1B | Espacio de pesos | 47,7% | 1,23× | MIT |
-| Theta-3B | 3B | Espacio de pesos | 55,0% | 1,46× | MIT |
+La comparativa natural es con los otros checkpoints de la misma familia Theta, ya que no se dispone de datos de modelos externos comparables en la informacion proporcionada.
 
-Como alternativas de la misma categoría (aprendizaje de espacio de pesos) la model card cita SANE, GeoSANE, HuggingSANE, WeightCLIP, NiNo y GHN-3, pero no se proporcionan sus parámetros, contexto ni resultados comparables en la información disponible.
+| Modelo | Parametros | Reconstruccion top-1 | Tras 10 pasos refinamiento | Aceleracion latente | Licencia |
+|---|---:|---:|---:|---:|---|
+| Theta-200M | 200M | 37,9% | 44,6% | 1,33x | MIT |
+| Theta-1B | 1B | 47,7% | 55,1% | 1,23x | MIT |
+| Theta-3B | 3B | 55,0% | 65,3% | 1,46x | MIT |
+
+Theta-200M es el checkpoint mas ligero de la familia, con menor calidad de reconstruccion que Theta-1B y Theta-3B pero con requisitos de hardware mucho menores. Para tareas donde la precision de reconstruccion sea critica, los checkpoints mayores son preferibles; para prototipado, experimentacion y despliegue en hardware limitado, Theta-200M es la opcion adecuada dentro de la familia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no soporta tool calling ni agentes.
-- Precisión de reconstrucción limitada: en Theta-200M la media de top-1 reconstruido es 37,9% frente al 77,7% de las redes originales.
-- Fallos severos en redes grandes o no vistas: ViT-S en ImageNet reconstruye solo 0,1% y ResNet-50 en ImageNet 16,2% antes de refinamiento.
-- La optimización latente no siempre acelera: en el MLP de Higgs es ligeramente más lenta que Adam (0,97×).
-- Sesgos conocidos: no documentados en la información disponible; al operar sobre pesos, los sesgos de las redes procesadas podrían propagarse.
-- Riesgo de alucinación: no aplica en el sentido de lenguaje, pero la decodificación puede producir pesos no funcionales o degradados.
-- Restricciones de licencia: MIT, permite uso comercial con atribución; conviene revisar la licencia del código (`wsl-theta`) por separado.
-- Caveat para producción: los resultados publicados son de reconstrucción y optimización en tareas de visión y un LM pequeño; la robustez en arquitecturas arbitrarias no está garantizada.
+- No es un modelo de lenguaje: no genera texto, codigo ni responde instrucciones; su pipeline es `other` y no debe evaluarse con benchmarks de LLM.
+- La precision de reconstruccion de Theta-200M es limitada (37,9% de top-1 medio, 44,6% tras refinamiento), muy por debajo de las redes originales (77,7% de media); en redes grandes como ViT-S de ImageNet la reconstruccion es practicamente nula (0,1%).
+- La optimizacion en espacio latente no siempre supera a Adam: en el MLP de Higgs el speedup es 0,97x y en el tiny ViT es 1,07x, por lo que la aceleracion depende fuertemente de la tarea.
+- El modelo se entreno sobre modelos open-weight de Hugging Face; su comportamiento en arquitecturas o dominios no representados en ese conjunto puede degradarse.
+- No se dispone de informacion sobre sesgos, ya que el modelo no procesa datos textuales ni multimodales en inferencia.
+- La licencia MIT permite uso comercial, pero al operar sobre pesos de terceros, el usuario debe verificar las licencias de los modelos cuyos pesos codifica o decodifica.
+- El pipeline de codificacion/decodificacion requiere cargar tanto Theta como la red objetivo, lo que incrementa los requisitos de memoria respecto al checkpoint en si.
+- No se documentan garantias de estabilidad numerica ni de fidelidad funcional de las redes reconstruidas en produccion; se recomienda validar la precision de la red decodificada antes de usarla.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/weightspacelabs/theta-200M
-- Blog: https://weightspacelabs.ai/theta/
-- Código: https://github.com/weightspacelabs/theta
-- Quickstart: https://github.com/weightspacelabs/theta/blob/main/notebooks/quickstart.ipynb
-- Licencia: https://github.com/weightspacelabs/theta/blob/main/LICENSE
-- SANE: https://arxiv.org/abs/2406.09997
-- GeoSANE: https://arxiv.org/abs/2603.23408
-- HuggingSANE: https://arxiv.org/abs/2510.02096
-- WeightCLIP: https://arxiv.org/abs/2607.03551
-- NiNo: https://arxiv.org/abs/2409.04434
-- GHN-3: https://arxiv.org/abs/2303.04143
-- Benchmarking en espacio de pesos: https://openreview.net/forum?id=r2QmG8OjJ9
-- Survey de aprendizaje de espacio de pesos: https://arxiv.org/abs/2603.10090
+- Blog de Theta: https://weightspacelabs.ai/theta/
+- Paper Theta (arXiv:2612.25075): https://arxiv.org/abs/2612.25075
+- Codigo en GitHub: https://github.com/weightspacelabs/theta
+- Quickstart notebook: https://github.com/weightspacelabs/theta/blob/main/notebooks/quickstart.ipynb
+- Licencia MIT: https://github.com/weightspacelabs/theta/blob/main/LICENSE
+- Theta-1B: https://huggingface.co/weightspacelabs/theta-1B
+- Theta-3B: https://huggingface.co/weightspacelabs/theta-3B
+- SANE (arXiv:2406.09997): https://arxiv.org/abs/2406.09997
+- GeoSANE (arXiv:2603.23408): https://arxiv.org/abs/2603.23408
+- HuggingSANE (arXiv:2510.02096): https://arxiv.org/abs/2510.02096
+- WeightCLIP (arXiv:2607.03551): https://arxiv.org/abs/2607.03551
+- NiNo (arXiv:2409.04434): https://arxiv.org/abs/2409.04434
+- GHN-3 (arXiv:2303.04143): https://arxiv.org/abs/2303.04143
+- Survey of Weight Space Learning (arXiv:2603.10090): https://arxiv.org/abs/2603.10090
 - Awesome Weight Space Learning: https://github.com/Zehong-Wang/Awesome-Weight-Space-Learning
+- Benchmarking en weight space learning (OpenReview): https://openreview.net/forum?id=r2QmG8OjJ9

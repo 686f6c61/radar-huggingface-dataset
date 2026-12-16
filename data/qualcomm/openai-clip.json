@@ -5,7 +5,7 @@
   "author": "qualcomm",
   "url": "https://huggingface.co/qualcomm/OpenAI-Clip",
   "created_at": "2024-02-25T22:53:55.000Z",
-  "updated_at": "2026-12-02T00:28:39.000Z",
+  "updated_at": "2026-12-16T00:43:15.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 10,
-  "downloads_30d": 709,
+  "downloads_30d": 741,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -56,9 +56,9 @@
       "snippet": "Qualcomm is a company of inventors with diverse skills and backgrounds, who are driven to improve communication around the …Read more"
     },
     {
-      "title": "Qualcomm — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Qualcomm",
-      "snippet": "Qualcomm est une entreprise américaine active dans le domaine de la technologie mobile. Elle est spécialisée dans la conception et …Read more"
+      "title": "Qualcomm - Wikipedia",
+      "url": "https://it.wikipedia.org/wiki/Qualcomm",
+      "snippet": "Qualcomm è una società statunitense di ricerca e sviluppo nel campo delle telecomunicazioni con sede a San Diego, in California …Read more"
     },
     {
       "title": "My Account - Qualcomm",

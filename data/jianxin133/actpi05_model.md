@@ -2,83 +2,83 @@
 
 ## Resumen
 
-`actpi05_model` es un modelo publicado en Hugging Face por el usuario `jianxin133` bajo licencia MIT. El repositorio tiene un tamano de 4,9 GB y fue creado el 27 de noviembre de 2026. La model card asociada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion, sin arquitectura, sin datos de entrenamiento ni indicaciones de uso. El nombre del repositorio sugiere una relacion con "ACT" (posiblemente Action Chunking Transformer, una arquitectura habitual en aprendizaje por imitacion para robotica) y "pi05" (posiblemente una variante de la familia pi0 de Physical Intelligence), pero esta interpretacion no esta confirmada por ninguna fuente del repositorio.
+`jianxin133/actpi05_model` es un modelo de vision-language-action (VLA) para robotica publicado en Hugging Face por el usuario jianxin133 bajo el identificador "LIBERO-X RGB pi05". Se construye sobre la arquitectura pi05 del proyecto openpi (una familia de modelos de politica robotica que combinan percepcion visual, comprension del lenguaje y generacion de acciones motrices) y esta orientado a tareas de manipulacion en entornos simulados del benchmark LIBERO-X. El pipeline declarado en Hugging Face es `robotics` y el modelo se distribuye acompanado de instrucciones de despliegue y validacion.
 
-No se dispone de informacion sobre la arquitectura, el numero de parametros, la longitud de contexto, los idiomas soportados ni los formatos de pesos. El tamano del repositorio (4,9 GB) es el unico dato cuantitativo objetivo disponible, y resulta compatible tanto con un modelo de vision-lenguaje-accion de escala media en precision completa como con un checkpoint de politica robotica con cabezas de accion. Cualquier afirmacion adicional seria especulativa.
+El modelo resuelve el problema de mapear observaciones visuales RGB y comandos en lenguaje natural a secuencias de acciones para un robot, lo que permite ejecutar tareas de manipulacion guiadas por instrucciones. Su relevancia radica en que pi05 es una de las lineas de investigacion activas en VLA de codigo abierto, y esta publicacion concreta ofrece pesos entrenados o ajustados sobre el dataset `meituan/LIBERO-X` con un tamano de repositorio de 24 GB.
 
-La relevancia de esta ficha es, por tanto, principalmente documental: registra la existencia del modelo, sus metadatos verificables y advierte de la ausencia total de documentacion tecnica, lo que impide evaluarlo o desplegarlo en produccion con garantias.
+La informacion publicada es muy escasa: la model card apenas contiene metadatos y referencias a ficheros auxiliares, sin detallar arquitectura, numero de parametros, contexto ni resultados de evaluacion. Esta ficha refleja unicamente lo disponible y marca explicitamente los datos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | vision-language-action (VLA) basada en pi05 / openpi; detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | 4,9 GB |
-| Pipeline declarado | no disponible |
-| Descargas | 0 |
-| Likes | 0 |
+| Licencia | other (gemma-terms-of-use, https://ai.google.dev/gemma/terms) |
+| Formato de pesos | no disponible (repo de 24,0 GB; formato concreto no especificado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o un modelo de politica para control (por ejemplo, basado en diffusion policy o en action chunking). Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO o cualquier innovacion tecnica asociada.
+El modelo pertenece a la familia pi05 del proyecto openpi, una arquitectura de vision-language-action que procesa observaciones visuales RGB junto con instrucciones en lenguaje natural y produce acciones para un robot. La model card no proporciona detalles sobre el backbone (si es un transformer multimodal, un modelo de flujo o una combinacion), el numero de parametros ni la configuracion de atencion o de cabeza de accion.
 
-El unico indicio disponible es el nombre del repositorio, `actpi05_model`, que podria sugerir un modelo de accion (ACT) combinado con una variante de la familia pi0, pero se trata de una hipotesis no verificada. No debe asumirse ningun detalle de arquitectura o entrenamiento a partir del nombre.
+En cuanto al entrenamiento, los metadatos indican el uso del dataset `meituan/LIBERO-X`, asociado al benchmark LIBERO-X de manipulacion robotica. No se especifican el numero de tokens o episodios de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste fino supervisado, RLHF o DPO. La model card remite a `pi05-DEPLOY.md`, `pi05-validation.json` y `pi05-NOTICE` para detalles de despliegue, validacion y licencia, pero su contenido no esta incluido en la informacion disponible.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No consta soporte de vision ni de entrada multimodal.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta modo de razonamiento explicito (thinking mode), audio u otras capacidades especiales.
+- Generacion de acciones robotica a partir de observaciones visuales RGB y comandos en lenguaje natural (vision-language-action).
+- Percepcion visual RGB para localizacion y seguimiento de objetos en escenas de manipulacion.
+- Comprension de instrucciones en lenguaje natural como condicionamiento de la politica motriz.
+- Ejecucion de tareas del benchmark LIBERO-X (manipulacion en simulacion).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, modo de razonamiento extendido, audio ni otras capacidades multimodales.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentacion tecnica que describa entradas, salidas y dominio de aplicacion. Los siguientes escenarios son unicamente orientativos y requeririan validacion previa:
-
-- Evaluacion experimental en investigacion: inspeccionar el checkpoint para determinar su arquitectura y tarea, dado que la model card no lo especifica.
-- Reproduccion de resultados: solo si el autor publica en el futuro la configuracion y los datos de entrenamiento necesarios.
-- Control robotico o aprendizaje por imitacion: plausible por el nombre del repositorio, pero sin confirmacion ni instrucciones de inferencia.
-- Prototipado interno: con la advertencia de que la ausencia de documentacion impide conocer el formato de entrada esperado.
-- Fine-tuning supervisado: tecnicamente posible por la licencia MIT, pero sin garantias de que el checkpoint sea utilizable sin la configuracion original.
-- Auditoria de modelos: analisis del contenido del repositorio para determinar pesos, tokenizador y posibles dependencias.
+- Manipulacion robotica guiada por lenguaje en simulacion: el modelo recibe una instruccion y una imagen RGB y genera la accion correspondiente, adecuado para evaluar politicas VLA en entornos LIBERO-X antes de transferir a hardware real.
+- Investigacion en vision-language-action: sirve como punto de partida reproducible para comparar variantes de pi05 sobre el dataset `meituan/LIBERO-X`.
+- Ajuste fino sobre tareas propias de manipulacion: los pesos pueden reentrenarse con datos especificos de un entorno o brazo robotico, siempre respetando los terminos de Gemma.
+- Generacion de datos sinteticos de politica: ejecutar el modelo en simulacion para recoger trayectorias y analizar el comportamiento de la politica.
+- Evaluacion comparativa de politicas roboticas: usar el modelo como baseline frente a otras arquitecturas VLA en tareas estandarizadas.
+- Prototipado de pipelines de control: integrar la salida de acciones en un bucle de control simulado para validar latencia y estabilidad antes de desplegar en robot fisico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un fichero `pi05-validation.json` que podria contener datos de validacion, pero su contenido no esta incluido en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (4,9 GB) sugiere que el checkpoint completo podria caber en GPUs consumer con 8-12 GB de VRAM en su formato actual, pero se desconoce si requiere precision completa, cuantizacion o componentes adicionales.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 24,0 GB, lo que sugiere pesos de gran tamano, pero no se especifica el regimen de cuantizacion ni el pico de memoria.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el modelo sea compatible con ninguno de estos frameworks.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la model card remite a `pi05-DEPLOY.md` del proyecto openpi; no se confirman integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre la categoria, el tamano o la tarea del modelo para identificar alternativas comparables de forma rigurosa.
+No se dispone de datos suficientes (parametros, contexto, benchmarks) para construir una comparativa fiable con otras politicas VLA como OpenVLA, Octo o pi0. La informacion disponible no permite comparar rendimiento ni licencias de forma rigurosa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jianxin133/actpi05_model | no disponible | no disponible | no disponible | gemma-terms-of-use | Hugging Face |
+| Alternativas VLA (OpenVLA, Octo, pi0) | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay descripcion, instrucciones de uso ni ejemplos de inferencia.
-- Cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Sin informacion sobre sesgos, riesgo de alucinacion o limitaciones de contexto e idioma.
-- Sin datos sobre el dataset de entrenamiento, lo que impide evaluar procedencia, licencias de datos y posibles problemas de contaminacion.
-- La licencia MIT permite uso comercial, pero la falta de documentacion hace arriesgado desplegar el modelo en produccion sin una auditoria previa del checkpoint.
-- El nombre del repositorio sugiere un posible uso en robotica o control, pero no hay confirmacion; asumirlo podria llevar a errores de integracion.
-- No se garantiza la reproducibilidad de ningun resultado al no publicarse configuracion ni semillas.
+- La model card es minima: faltan arquitectura, parametros, contexto, datos de entrenamiento y evaluacion, lo que dificulta evaluar el modelo con rigor.
+- Riesgo de alucinacion y de acciones incorrectas en entornos fuera de la distribucion de LIBERO-X; no hay validacion publicada en la informacion disponible.
+- Sesgos conocidos: no disponible.
+- Limitaciones de idioma y contexto: no disponible.
+- Restriccion de licencia: el modelo se distribuye bajo `gemma-terms-of-use`, que impone condiciones especificas para uso comercial y redistribucion; es obligatorio revisar los terminos antes de cualquier despliegue en produccion.
+- El autor es un usuario individual con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de mantenimiento ni soporte.
+- Uso en robotica real: no hay datos de transferencia sim-a-real ni de seguridad; cualquier despliegue fisico requiere validacion adicional.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jianxin133/actpi05_model
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/jianxin133/actpi05_model
+- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Dataset referenciado: https://huggingface.co/datasets/meituan/LIBERO-X
+- Ficheros auxiliares citados en la model card (no incluidos en la informacion disponible): `pi05-DEPLOY.md`, `pi05-validation.json`, `pi05-NOTICE`

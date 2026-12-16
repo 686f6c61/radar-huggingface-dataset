@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/sae-gemma-4-e2b-it-topk-l17 · Hugging Face",
-      "url": "https://huggingface.co/elrashid/sae-gemma-4-e2b-it-topk-l17",
-      "snippet": "sae-gemma-4-e2b-it-topk-l17 A TopK sparse autoencoder for google/gemma-4-E2B-it, residual-stream layer 17 (d_in=1536, d_sae=24576, k=64, FVU=0.3229). Trained with the v2 recipe (BOS-drop + per-dim standardization) for The Refusal Slope: A Mechanistic Taxonomy of Feature Fate in Quantized Edge Intelligence (M. Elrashid, BUiD)."
-    },
-    {
-      "title": "elrashid/sae-gemma-4-e2b-it-topk-l17 at main - Hugging Face",
-      "url": "https://huggingface.co/elrashid/sae-gemma-4-e2b-it-topk-l17/tree/main",
-      "snippet": "elrashid / sae-gemma-4-e2b-it-topk-l17 like 0 sparse-autoencoder interpretability mechanistic-interpretability quantization safety License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new"
-    }
-  ]
+  "sources": []
 }

@@ -2,79 +2,80 @@
 
 ## Resumen
 
-CSC2626_Project es un repositorio de investigación que contiene políticas de aprendizaje por refuerzo (PPO) entrenadas sobre manos Adroit simuladas en MuJoCo-Warp para tareas de manipulación diestra: `relocate` y `pen`. No se trata de un modelo de lenguaje, sino de un conjunto de checkpoints de políticas con espacio de acciones latente compacto, desarrollado por el usuario theOman en el contexto de un proyecto académico (CSC2626). El repositorio incluye tanto baselines de control articular completo ("full") como variantes que seleccionan un código latente `z` de baja dimensión, decodificado por un decoder congelado (PCA, DCT, VAE o autoencoder disperso) ajustado sobre 25 demostraciones humanas del dataset D4RL Adroit.
+`theOman/CSC2626_Project` no es un modelo de lenguaje, sino un repositorio de investigación de aprendizaje por refuerzo para manipulación diestra en robótica. Lo publica el usuario theOman como proyecto de la asignatura CSC2626 y contiene políticas PPO entrenadas sobre manos Adroit simuladas en MuJoCo-Warp (4096 entornos en GPU) para las tareas Relocate, Pen, Door y Hammer de D4RL Adroit.
 
-La relevancia técnica reside en la comparación sistemática entre espacios de acción directos y latentes para manipulación fina con manos de muchos grados de libertad, con barridos de ablación sobre tamaño del VAE, peso KL, ruido de exploración, chunking de acciones y arquitectura del decoder. El entrenamiento se realizó con 4096 entornos paralelos en GPU (MuJoCo-Warp), con evaluaciones cada 5M de pasos de entorno.
+El núcleo técnico es el estudio de espacios de acción latentes compactos: en lugar de comandar las 24-39 articulaciones directamente, la política elige un código latente de dimensión pequeña (8 o 16) que un decodificador congelado (PCA, DCT, VAE o autoencoder disperso, ajustado sobre 25 demostraciones humanas) traduce a comandos articulares. El repositorio incluye checkpoints de PPO, representaciones, curvas de entrenamiento, evaluaciones en CPU y demostraciones procesadas, con una extensión posterior para Door y Hammer que añade codificadores y decodificadores VAE condicionados y VAEs de "action chunking".
 
-El repositorio tiene 0,8 GB, no declara licencia ni idiomas, y no presenta resultados de benchmarks en formato estándar de LLM. Su uso está orientado a reproducir experimentos de RL robótico, no a inferencia de texto.
+Es relevante para investigadores en RL robótico porque documenta de forma reproducible ablaciones sistemáticas (tamaño de VAE, peso KL, ruido de exploración, inicialización por BC, arquitectura MLP, autoencoders dispersos) sobre un benchmark estándar, algo poco habitual en repositorios de proyectos académicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política PPO: MLP (512-256-128, SiLU) que mapea observaciones a la media gaussiana sobre `z`; decoder congelado (PCA/DCT/VAE/SAE) que mapea `z` (y condición opcional) a objetivos articulares en [-1, 1] |
-| Parametros totales | no disponible (depende del checkpoint; MLP de 512-256-128 más decoder) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; horizonte de episodio de 200 pasos) |
-| Tipos de cuantizacion | no disponible (checkpoints `.pkl` y `.pt` en precisión de entrenamiento) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | `.pkl` (checkpoints PPO con parámetros actor/critic, normalizador de observaciones y args de entrenamiento), `.pt` (bases de acción y decoders), `.npz` (demostraciones humanas procesadas de D4RL Adroit) |
+| Arquitectura | Políticas PPO con actor MLP (512-256-128, activación SiLU) que emite media gaussiana sobre el espacio latente; decodificador congelado (PCA, DCT, VAE o SAE) que mapea el latente a objetivos articulares en [-1, 1] |
+| Parametros totales | No disponible (los checkpoints son `.pkl` con parámetros de actor/crítico; no se publica el recuento) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje; horizonte de episodio de 200 pasos en Adroit) |
+| Tipos de cuantizacion | No disponible (checkpoints PyTorch `.pkl` y `.pt` en FP32) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | `.pkl` (checkpoints PPO con parámetros de actor/crítico, normalizador de observaciones y argumentos de entrenamiento) y `.pt` (representaciones PCA/DCT/VAE/SAE) |
 
 ## Arquitectura y entrenamiento
 
-La política es una MLP de tres capas ocultas (512-256-128) con activación SiLU que produce la media de una gaussiana sobre el código latente `z`; el decoder, congelado durante el entrenamiento de RL, transforma `z` (junto con una condición `cond` que varía según la variante) en comandos articulares acotados a [-1, 1]. Los decoders se ajustan previamente sobre 25 demostraciones humanas del dataset D4RL Adroit, y las variantes incluyen bases lineales PCA y DCT (`pca_k<K>.pt`, `dct_k<K>.pt`), VAEs condicionales (`vae_<cond>_z<Z>_b<beta>[_H<chunk>][_w<width>][_L<layers>].pt`) y autoencoders dispersos (`sae_<cond>_z<Z>_b<l1>.pt`). Se documentan métricas de reconstrucción sobre datos reservados en `metrics_*.json`.
+La política es un MLP de tres capas ocultas (512-256-128) con activación SiLU que recibe la observación y produce la media de una distribución gaussiana sobre el código latente `z`. El decodificador congelado, entrenado previamente sobre demostraciones humanas de D4RL Adroit, convierte `z` (junto con estado de condicionamiento opcional) en comandos articulares acotados a [-1, 1]. El entrenamiento de las políticas usa PPO sobre MuJoCo-Warp con 4096 entornos paralelos en GPU, y se evalúa cada 5 millones de pasos de entorno.
 
-El entrenamiento se realizó con PPO en MuJoCo-Warp sobre GPU con 4096 entornos paralelos, evaluando cada 5M de pasos de entorno. El repositorio organiza los experimentos por semanas: `week1` con baselines de control articular completo, `week2` con espacios de acción latentes, `week2_bc` y `week2_abl` con inicialización por comportamiento clonado y ablaciones de ruido, `week3_sigma` con barrido de ruido de exploración, `week3_vae` con tamaño del VAE, peso KL y entrada del decoder, `week3_chunk` con VAEs de chunking de acciones, `week3_arch` con tamaño de la MLP del VAE y `week3_sae` con autoencoder disperso. Cada run incluye `train.csv` con la curva de aprendizaje, `cpu_eval.json` con éxito sobre 50 episodios deterministas en el entorno MuJoCo de CPU, y `best.pkl` con el mejor checkpoint según evaluación en GPU.
+Los decodificadores se ajustan sobre 25 demostraciones humanas procesadas (`data/<task>_human.npz`) y cubren varias familias: bases lineales PCA y DCT, VAEs condicionales con distintas entradas de condicionamiento (`none`, `hand`, `std`, `priv`), VAEs de action chunking con longitudes H=4 y H=8, y autoencoders dispersos con penalización L1. Las carpetas de la semana 3 documentan barridos de ruido de exploración (sigma), tamaño de VAE, peso KL, tamaño del MLP y arquitectura SAE. La extensión Door/Hammer usa VAEs de 256 unidades y tres capas ocultas en codificador y decodificador, beta 0.001, 20.000 actualizaciones y semilla 0, con 20 episodios de entrenamiento y 5 reservados (IDs [0, 3, 12, 15, 21]).
 
 ## Capacidades
 
-- Control de manipulación diestra sobre manos Adroit simuladas en MuJoCo para las tareas `relocate` (reubicar un objeto) y `pen` (rotar un bolígrafo).
-- Políticas PPO con espacio de acción directo (control de todas las articulaciones) o latente (código `z` de baja dimensión decodificado).
-- Decoders de acción alternativos: PCA, DCT, VAE condicional y autoencoder disperso, con métricas de reconstrucción sobre datos reservados.
-- Soporte de chunking de acciones mediante VAEs con parámetro `_H<chunk>`.
-- Inicialización por comportamiento clonado (`week2_bc`) y ablaciones de ruido de exploración.
-- Evaluación reproducible en CPU (`latact.viz evalcpu`) y generación de vídeos de política (`latact.viz policy`).
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingües, visión ni audio.
+- Control continuo de manos diestras simuladas en cuatro tareas Adroit: Relocate, Pen, Door y Hammer.
+- Aprendizaje por refuerzo con PPO en simulación masivamente paralela (4096 entornos en GPU vía MuJoCo-Warp).
+- Representación de acciones en espacios latentes compactos de dimensión 8 o 16 mediante PCA, DCT, VAE condicional y autoencoder disperso.
+- Decodificación condicionada por estado: variantes `none`, `hand`, `std` y `priv` con dimensiones de condicionamiento de 0/28/39/120 en Door y 0/26/46/134 en Hammer.
+- Action chunking temporal: VAEs que emiten bloques de 4 u 8 pasos (112/224 dimensiones de salida en Door; 104/208 en Hammer).
+- Evaluación reproducible: éxito en entorno MuJoCo de CPU con 50 episodios deterministas (`cpu_eval.json`) y curvas de aprendizaje (`train.csv`).
+- No soporta generación de texto, visión, tool calling ni capacidades multilingües: es un artefacto de RL robótico.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL robótico: descargar los checkpoints con `hf download` y ejecutar `latact.viz evalcpu` sobre `best.pkl` para obtener el éxito en 50 episodios deterministas en CPU, verificando las curvas de `train.csv`.
-- Estudio de espacios de acción latentes: comparar las variantes PCA, DCT, VAE y SAE mediante `metrics_*.json` para analizar la fidelidad de reconstrucción frente al control articular completo.
-- Ablación de tamaño y regularización del VAE: usar los runs de `week3_vae` (parámetros `_z<Z>`, `_b<beta>`, `_w<width>`, `_L<layers>`) para estudiar el compromiso entre compacidad del código y éxito en `relocate` y `pen`.
-- Análisis de exploración: emplear el barrido de `week3_sigma` para medir el efecto del ruido de exploración sobre la convergencia de PPO en manipulación fina.
-- Inicialización por comportamiento clonado: usar `week2_bc` para evaluar si el preentrenamiento con demostraciones humanas acelera el aprendizaje de la política latente.
-- Docencia e investigación en RL: el repositorio sirve como material reproducible para un curso o proyecto (CSC2626) sobre PPO, VAEs y MuJoCo-Warp con 4096 entornos.
-- Generación de vídeos cualitativos: ejecutar `latact.viz policy` sobre un checkpoint para inspeccionar visualmente la política en `relocate` o `pen`.
+- Investigación en espacios de acción latentes: comparar PCA, DCT, VAE y SAE como decodificadores congelados sobre las mismas políticas PPO para medir el efecto de la dimensión latente en la tasa de éxito.
+- Reproducción de experimentos académicos: el repositorio incluye curvas de entrenamiento, evaluaciones en CPU y manifiesto con hashes SHA256, lo que permite verificar resultados de forma independiente.
+- Desarrollo de controladores para manos robóticas: las políticas entrenadas en Adroit sirven como punto de partida para transferir a hardware real mediante decodificadores que acotan las acciones a [-1, 1].
+- Estudio de action chunking en RL: los VAEs temporales de Door y Hammer permiten evaluar si predecir bloques de 4 u 8 pasos mejora la estabilidad frente a acciones por paso.
+- Análisis de condicionamiento del decodificador: las variantes `hand`, `std` y `priv` permiten estudiar cuánta información de estado necesita el decodificador para reconstruir acciones humanas.
+- Docencia y formación en RL: el proyecto CSC2626 está estructurado por semanas con ablaciones aisladas, lo que lo hace útil como material didáctico para enseñar PPO, VAEs y evaluación en MuJoCo.
+- Benchmarking de infraestructura de simulación: el uso de MuJoCo-Warp con 4096 entornos sirve para medir rendimiento de entrenamiento RL en GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye `cpu_eval.json` con la tasa de éxito sobre 50 episodios deterministas y `train.csv` con curvas de aprendizaje cada 5M de pasos, pero los valores numéricos no se detallan en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye métricas de reconstrucción de decodificadores (`metrics_*.json`), tasas de éxito en CPU (`cpu_eval.json`) y curvas de aprendizaje (`train.csv`), pero no se han proporcionado los valores numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,8 GB y los checkpoints son MLPs pequeñas, por lo que la inferencia de una sola política cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas para entrenamiento: se usó MuJoCo-Warp con 4096 entornos paralelos, lo que requiere una GPU con suficiente memoria y cómputo; no se especifica el modelo exacto en la información disponible.
-- GPU consumer: la inferencia de una política individual (MLP 512-256-128 más decoder) es viable en GPUs consumer e incluso en CPU mediante `latact.viz evalcpu`.
-- Opciones de despliegue: el código propio del proyecto (`latact/`) con MuJoCo y MuJoCo-Warp; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 3,3 GB, pero corresponde a checkpoints de entrenamiento, no a un modelo de inferencia único.
+- GPU recomendadas: no disponible. El entrenamiento usa MuJoCo-Warp con 4096 entornos en GPU, lo que requiere una GPU con soporte CUDA; no se especifica el modelo mínimo.
+- Cabe en GPU de consumo: no disponible. La evaluación en CPU (`latact.viz evalcpu`) está soportada explícitamente, lo que sugiere que la inferencia de políticas individuales es ligera, pero no se dan cifras.
+- Opciones de despliegue: scripts propios del repositorio (`python -m latact.viz evalcpu` y `python -m latact.viz policy`), carga de representaciones con `latact.action_reps.load_rep`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otras políticas de RL para Adroit ni con modelos de espacio de acción latente comparables.
+No disponible. No se han proporcionado modelos comparables en la información disponible. Como referencia de categoría, el repositorio se sitúa en la línea de trabajos de RL sobre D4RL Adroit con espacios de acción latentes, pero no se aportan datos de comparación.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, código ni responde a prompts; cualquier uso fuera de RL robótico en MuJoCo no está soportado.
-- La licencia no está declarada, por lo que el uso comercial y la redistribución quedan sin clarificar.
-- Los checkpoints están ligados a las tareas `relocate` y `pen` de Adroit y a las versiones concretas de MuJoCo y MuJoCo-Warp del proyecto; cambios de versión pueden romper la reproducibilidad.
-- El éxito se define con umbrales específicos de cada tarea durante 200 pasos; los resultados en `cpu_eval.json` corresponden a 50 episodios deterministas y no garantizan robustez fuera de esa distribución.
-- Los decoders se ajustaron sobre solo 25 demostraciones humanas, lo que puede limitar la cobertura del espacio de acciones latente.
-- No se declaran sesgos, pero al ser un proyecto académico sin revisión por pares documentada, conviene tratar los resultados como preliminares.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de validación por parte de la comunidad.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, visión, tool calling ni multilingüismo.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Los checkpoints de Door/Hammer son representaciones congeladas (codificadores y decodificadores VAE), no políticas PPO entrenadas; no deben usarse como controladores directamente.
+- El conjunto de entrenamiento de las representaciones Door/Hammer es pequeño (20 episodios, 5 reservados), lo que limita la generalización del decodificador.
+- Las políticas se entrenan y evalúan en simulación (MuJoCo Adroit); no hay evidencia de transferencia a hardware real.
+- El repositorio tiene 0 descargas y 0 likes, y no se ha publicado documentación de licencia ni de idiomas; es un proyecto académico sin validación externa conocida.
+- Los resultados de éxito solo se reportan como archivos JSON por checkpoint; sin los valores numéricos no se puede verificar el rendimiento real de las políticas.
+- El proyecto depende de código externo (repositorio GitHub, rama `Owen`, paquete `latact/`) y de MuJoCo-Warp; la reproducibilidad depende de versiones concretas no fijadas en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/theOman/CSC2626_Project
-- Repositorio de código: el proyecto referencia su GitHub con la rama `Owen` y el paquete `latact/`, pero la URL no se incluye en la información disponible.
-- Paper, blog o demo: no disponibles en la información proporcionada.
+- Repositorio de código: el proyecto referencia un repositorio GitHub en la rama `Owen` (paquete `latact/`), pero la URL no está disponible en la información proporcionada.
+- Paper, blog o demo: no disponible.

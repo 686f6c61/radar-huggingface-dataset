@@ -5,7 +5,7 @@
   "author": "mertkayacs",
   "url": "https://huggingface.co/mertkayacs/Deem-4B-web",
   "created_at": "2026-11-26T11:34:13.000Z",
-  "updated_at": "2026-11-26T11:53:56.000Z",
+  "updated_at": "2026-12-15T21:18:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 189,
+  "downloads_30d": 206,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",

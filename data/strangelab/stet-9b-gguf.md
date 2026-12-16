@@ -2,110 +2,100 @@
 
 ## Resumen
 
-Stet-9B GGUF es la versión cuantizada del modelo Stet-9B, desarrollado por Strange Lab, un modelo de 9.000 millones de parámetros especializado en edición de prosa en inglés: reescritura, corrección de estilo (copyediting) y verificación factual contra un texto fuente. No es un modelo de propósito general, sino una herramienta de escritura diseñada para preservar hechos, cifras y matices del original mientras mejora la redacción. Se distribuye en formato GGUF para su ejecución local mediante llama.cpp.
+Stet-9B GGUF es la version cuantizada en formato GGUF de Stet-9B, un modelo de lenguaje de 9.000 millones de parametros desarrollado por Strange Lab y especializado en edicion de prosa en ingles: reescritura, correccion de estilo, proofreading y edicion factual fiel a la fuente. El paquete incluye dos piezas: un editor cuantizado en Q4_K_M (5,63 GB) que redacta el borrador y un adaptador LoRA auditor en F16 (80 MB) que verifica el resultado contra el texto original y puede devolver una version corregida.
 
-El paquete incluye dos artefactos complementarios: un editor Q4_K_M (5,63 GB) que redacta el borrador, y un adaptador LoRA auditor en F16 (80 MB) que compara la reescritura con el texto fuente y puede devolver una versión corregida. Ambos se cargan en un único servidor llama.cpp mediante `--lora` y `--lora-init-without-apply`, de modo que el cliente activa el adaptador solo en las peticiones de auditoría.
+La propuesta diferencial es el flujo de dos pasadas con preservacion de hechos: el auditor compara la reescritura con el borrador de origen para detectar omisiones o invenciones, algo especialmente relevante en edicion tecnica donde perder una cifra o una calificacion cambia el significado. Frente a la publicacion original en BF16 (18,07 GB en cinco shards mas el auditor), esta version GGUF reduce la descarga un 68,4% hasta 5,71 GB y mantiene, segun el autor, los mismos resultados en sus pruebas locales.
 
-La relevancia del modelo reside en su enfoque de "edición fiel a la fuente": el autor reporta que, en sus pruebas internas, las ediciones conservaron todos los hechos materiales en cuatro de cinco casos y que tres de cinco borradores limpios pasaron sin reparaciones innecesarias. Es una alternativa local y de licencia Apache 2.0 frente a servicios de edición en la nube, con un peso combinado de 5,71 GB frente a los 18,07 GB de la versión BF16 original.
+El modelo esta pensado para ejecucion local en llama.cpp: ambos componentes corren en un unico `llama-server` con el adaptador LoRA cargado. La licencia Apache 2.0 permite uso comercial y modificacion. El soporte linguistico declarado es unicamente ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla variante en la información disponible) |
-| Parámetros totales | 40.108.032 (dato real de safetensors del modelo base; el nombre comercial "9B" no coincide con este recuento) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4096 tokens (valor usado en el comando de ejemplo de la model card) |
-| Tipos de cuantización | Q4_K_M (editor), F16 (adaptador LoRA auditor) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer (no se detalla variante en la informacion disponible) |
+| Parametros totales | 9B en el editor (el recuento de 40,1M del Hub corresponde al adaptador auditor, no al editor) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens en la configuracion de ejemplo del servidor |
+| Tipos de cuantizacion | Q4_K_M para el editor; F16 para el adaptador auditor LoRA |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamaño del editor | 5.629.108.800 bytes (Q4_K_M) |
-| Tamaño del auditor | 80.243.648 bytes (LoRA F16) |
-| Peso combinado | 5.709.352.448 bytes (5,71 GB) |
-| Modelo base | strangelab/stet-9b |
-| Librería | gguf / llama-cpp |
+| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en BF16 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base (tipo de atención, número de capas, cabezas o composición del dataset de entrenamiento). El paquete GGUF emplea una arquitectura de dos pasadas: un editor Q4_K_M que genera el borrador y un adaptador LoRA en F16 que actúa como auditor. El adaptador se carga con `--lora-init-without-apply`, lo que permite que el cliente lo active únicamente en las peticiones de auditoría y lo desactive (escala cero) en las de edición.
+La informacion disponible no detalla la arquitectura interna del transformer base ni el proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se documenta es el diseno funcional en dos componentes: un editor de 9B cuantizado a Q4_K_M y un adaptador LoRA en F16 denominado auditor, que se carga dinamicamente sobre el editor mediante `--lora` y `--lora-init-without-apply` en llama.cpp. El auditor actua como segunda pasada: recibe el borrador y la fuente, emite un veredicto (PASS, PASS por regla de restriccion de copyedit, o UNVERIFIED si la auditoria esta malformada o truncada) y puede devolver un pasaje corregido.
 
-El flujo de inferencia usa llama.cpp release b13088 con `--jinja`, `--reasoning off`, `--spec-type none`, `--ctx-size 4096` y `--parallel 1`. El cliente `stet_local.py` usa solo la biblioteca estándar de Python y separa la salida editada (stdout) del veredicto de auditoría (stderr). No se especifican en la información proporcionada detalles sobre RLHF, DPO ni número de tokens de entrenamiento.
+El cliente local `stet_local.py` orquesta el flujo: envia notas o borradores al servidor, aplica la auditoria y separa la salida editada (stdout) del veredicto (stderr). El autor indica que probo dos conversiones GGUF de terceros de 3,93 GB y ninguna pudo cargar el auditor sin cambios, por lo que recomienda usar los dos ficheros publicados conjuntamente. No se documentan innovaciones como decodificacion especulativa o atencion lineal; de hecho, la configuracion de ejemplo desactiva el razonamiento (`--reasoning off`) y el tipo especulativo (`--spec-type none`).
 
 ## Capacidades
 
-- Reescritura y copyediting de prosa en inglés con instrucciones específicas ("brief") sobre qué preservar.
-- Edición fiel a la fuente: conserva cifras, fechas, nombres, excepciones y matices del original.
-- Conversión de notas fuente en párrafos redactados (modo `--notes`).
-- Auditoría de la propia edición contra el texto fuente, con veredicto `PASS`, `PASS (restraint)`, `UNVERIFIED` o error.
-- Corrección de borradores defectuosos sin introducir errores nuevos (según pruebas del autor).
-- Detección de ediciones innecesarias en borradores ya limpios (regla de contención de copyedit).
-- Modo de una sola pasada (`--no-verify`) para edición sin auditoría.
-- Salida JSON opcional (`--json`) con primer borrador, auditoría en bruto, texto final, motivo de finalización, recuento de tokens y tiempo transcurrido.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Reescritura y edicion de prosa en ingles a partir de notas fuente o borradores existentes.
+- Copyediting y proofreading con instrucciones especificas ("brief") sobre que preservar: fechas, nombres, excepciones, cifras.
+- Edicion factual fiel a la fuente: el auditor verifica que la reescritura no omita hechos materiales ni calificaciones del original.
+- Deteccion de borradores defectuosos y reparacion completa sin introducir errores nuevos (2 de 4 en las pruebas del autor).
+- Regla de restriccion de copyedit: si el borrador ya es correcto, devuelve una copia exacta con veredicto PASS sin auditoria completa.
+- Ejecucion local en llama.cpp con soporte de LoRA y plantilla Jinja (`--jinja`).
+- Salida estructurada opcional mediante `--json` (primer borrador, auditoria cruda, texto final, motivo de fin, conteo de tokens y tiempo).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Corrección de documentación técnica: el modelo recibe un borrador y un brief que exige preservar versiones, tamaños y recomendaciones; el auditor verifica que no se hayan alterado datos técnicos antes de publicar.
-- Redacción de notas a párrafos para documentación de producto: el modo `--notes` convierte notas dispersas en prosa coherente, como en el ejemplo de la model card con tamaños de modelos y requisitos de GPU.
-- Revisión editorial de artículos y blogs en inglés: edición ligera con instrucciones del tipo "aclara la redacción manteniendo fechas, nombres y excepciones", con auditoría posterior contra el original.
-- Control de calidad en pipelines de contenido: integración del cliente en scripts que editan y auditan lotes de textos, revisando el veredicto en stderr y los metadatos en JSON.
-- Asistencia a escritores técnicos: edición local sin enviar borradores a servicios en la nube, útil para material confidencial o con requisitos de privacidad.
-- Verificación de fidelidad factual en textos derivados: el auditor compara la reescritura con la fuente y devuelve un pasaje corregido, reduciendo el riesgo de que la edición introduzca afirmaciones no respaldadas.
-- Edición en estaciones de trabajo modestas: con 5,71 GB de pesos combinados, puede ejecutarse en equipos con 24 GB de memoria unificada (el autor cita un Mac de 24 GB con 6,78 segundos de edición y auditoría tras la carga).
+- Edicion tecnica de documentacion: convertir notas de release o README en parrafos publicables preservando tamanos, requisitos y recomendaciones, como en el ejemplo del autor con NeuralNote (tres tamanos de modelo y recomendacion de GPU limitada a los dos mayores).
+- Redaccion asistida con verificacion factual: el flujo de dos pasadas permite generar un borrador y auditarlo contra la fuente antes de publicar, reduciendo el riesgo de cifras o calificaciones alteradas.
+- Copyedit de textos ya correctos: la regla de restriccion evita reescrituras innecesarias cuando el borrador no requiere cambios, util en pipelines de revision masiva.
+- Localizacion interna de contenido en ingles: equipos que trabajan con documentacion en ingles pueden mantener un asistente de estilo en su propia infraestructura sin enviar textos a la nube.
+- Revision de articulos y notas de prensa: el auditor senala omisiones de hechos materiales y devuelve una version corregida para revision humana.
+- Integracion en pipelines editoriales: el cliente devuelve texto por stdout y veredicto por stderr, lo que facilita encadenarlo con scripts de CI o sistemas de gestion de contenido.
+- Generacion de parrafos a partir de notas de investigacion: el modo `--notes` transforma apuntes en prosa coherente con instrucciones de preservacion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) en su test local "Strange Lab", con cinco ediciones y nueve borradores corregidos usando el cliente publicado:
+Resultados declarados por el autor en su prueba local (Strange Lab test, Q4 editor y F16 auditor, cinco ediciones y nueve borradores corregidos con el cliente publicado). Todos los valores estan marcados como no verificados.
 
-| Métrica | Original BF16 | GGUF local |
+| Metrica | Par BF16 original | Par GGUF local |
 |---|---|---|
 | Descarga combinada de pesos | 18,07 GB | 5,71 GB |
-| Borradores defectuosos corregidos por completo sin añadir errores | 2/4 | 2/4 |
-| Borradores limpios aprobados sin reparación innecesaria | 3/5 | 3/5 |
-| Ediciones que conservan todos los hechos y matices materiales | 4/5 | 4/5 |
+| Ediciones que conservan todos los hechos materiales y calificaciones | 4/5 | 4/5 |
+| Borradores defectuosos corregidos por completo sin errores nuevos | 2/4 | 2/4 |
+| Borradores limpios aprobados sin reparacion innecesaria | 3/5 | 3/5 |
 
-El ahorro de descarga es de 12,36 GB (68,4 %). El autor indica que probó dos conversiones de terceros de 3,93 GB y que ninguna pudo cargar el auditor sin modificaciones; el resultado se limita a esos dos archivos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En el ejemplo publicado, la edicion y auditoria tardaron 6,78 segundos tras la carga en un Mac de 24 GB. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: los pesos combinados ocupan 5,71 GB; la memoria en tiempo de ejecución depende de la configuración del servidor (contexto de 4096 tokens, `--parallel 1`).
-- GPU recomendadas: no se especifican en la información disponible; el autor cita un Mac de 24 GB de memoria unificada como entorno de prueba.
-- GPU de consumo: el tamaño de 5,71 GB permite en principio su ejecución en GPU con 8 GB o más de VRAM, aunque no se confirma en la model card.
-- Despliegue: llama.cpp release b13088 con `llama-server`; requiere `--jinja`, `--lora` y `--lora-init-without-apply` para el flujo de dos pasadas. No se documenta soporte para vLLM, TGI ni Ollama en esta ficha (el autor remite a otro modelo, Byline GGUF, para Ollama).
-- Latencia: 6,78 segundos para edición y auditoría tras la carga en el ejemplo del Mac de 24 GB. El límite por defecto es de 512 tokens generados por pasada.
-- Cliente: Python 3.9 o superior, biblioteca estándar, y Hugging Face CLI para la descarga.
+- VRAM estimada: el editor Q4_K_M pesa 5,63 GB y el auditor 80 MB; la memoria en tiempo de ejecucion depende de la configuracion del servidor (contexto de 4096 tokens y un solo slot en el ejemplo).
+- GPU recomendadas: no se especifican modelos concretos; el autor demuestra ejecucion en un Mac de 24 GB de memoria unificada.
+- Cabe en GPU de consumo: con 5,71 GB de pesos, es viable en tarjetas con 8 GB o mas de VRAM, aunque la informacion disponible no lo confirma con pruebas.
+- Despliegue: llama.cpp release b13088 con `llama-server`, cliente Python 3.9+ usando solo la biblioteca estandar, y CLI de Hugging Face para la descarga. No se mencionan vLLM, Ollama ni TGI para este modelo (Ollama se cita para el modelo hermano Byline GGUF).
+- Latencia y throughput: 6,78 segundos para edicion y auditoria tras la carga en un Mac de 24 GB; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estándar ni de comparaciones con modelos de edición de la misma categoría en la información proporcionada. La única comparación documentada es interna, entre la versión BF16 original y esta conversión GGUF:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Stet-9B GGUF | 9B (editor) + 40,1M (auditor) | 4096 | Edicion y auditoria factual en ingles | Apache 2.0 | GGUF en Hugging Face |
+| Stet-9B (BF16) | 9B (editor) + auditor | no disponible | Mismo modelo sin cuantizar | Apache 2.0 | Shards BF16, 18,07 GB |
+| Byline 9B humanizer GGUF | 9B | no disponible | Reescritura extensa de borradores de IA | no disponible | GGUF en Ollama |
 
-| Versión | Peso combinado | Correcciones completas | Borradores limpios aprobados | Hechos preservados |
-|---|---|---|---|---|
-| BF16 original | 18,07 GB | 2/4 | 3/5 | 4/5 |
-| GGUF Q4_K_M + auditor F16 | 5,71 GB | 2/4 | 3/5 | 4/5 |
-
-Como alternativas de la misma familia, el autor menciona Byline GGUF (strangelab/byline-9b-humanizer-GGUF) para reescrituras más amplias de borradores generados por IA, ejecutable en Ollama. No se aportan parámetros ni resultados comparables de ese modelo.
+La informacion disponible no incluye comparativas con modelos generalistas de tamano similar; la unica alternativa documentada por el autor es Byline GGUF, orientado a reescrituras mas agresivas de borradores generados por IA.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- Contexto limitado a 4096 tokens en la configuración de ejemplo, lo que restringe la edición de documentos largos en una sola pasada.
-- Límite por defecto de 512 tokens generados por pasada; una primera pasada truncada devuelve error.
-- Una auditoría malformada o truncada devuelve `UNVERIFIED` junto con el primer borrador, que debe revisarse antes de usarse.
-- Los benchmarks son internos, de muestra pequeña (cinco ediciones, nueve borradores) y no verificados de forma independiente; no deben extrapolarse a producción sin validación propia.
-- El adaptador auditor solo se ha validado con el editor Q4_K_M publicado; dos conversiones de terceros no pudieron cargarlo sin cambios.
-- Riesgo de alucinación no cuantificado en la información disponible; la auditoría contra la fuente mitiga pero no elimina el riesgo de introducir afirmaciones no respaldadas.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la fidelidad de las ediciones; se recomienda revisión humana antes de aceptar cambios.
-- El recuento real de parámetros en safetensors (40.108.032) no coincide con la denominación comercial "9B"; conviene verificar el modelo base antes de dimensionar el despliegue.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Los benchmarks son mediciones locales del autor, no verificadas y con muestras muy pequenas (5 ediciones y 9 borradores); no deben extrapolarse a produccion sin evaluacion propia.
+- El auditor no pudo cargarse sin cambios en dos conversiones GGUF de terceros de 3,93 GB; hay que usar los dos ficheros publicados.
+- El recuento de 40,1M parametros del Hub corresponde al adaptador auditor, no al editor; descargar solo ese fichero no produce un modelo funcional.
+- Si la auditoria esta malformada o truncada, el cliente devuelve UNVERIFIED con el primer borrador, que debe revisarse antes de usarse.
+- Riesgo de alucinacion y sesgos: no se documentan analisis especificos; al ser un modelo de reescritura con auditor, el riesgo principal es la perdida de hechos o calificaciones, mitigada pero no eliminada (4/5 en las pruebas).
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan clausulas adicionales del modelo base.
+- La configuracion de ejemplo limita el contexto a 4096 tokens y un unico slot paralelo; textos muy largos requeriran ajustar el servidor.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/strangelab/stet-9b-GGUF
+- Hugging Face (GGUF): https://huggingface.co/strangelab/stet-9b-GGUF
 - Modelo base Stet-9B: https://huggingface.co/strangelab/stet-9b/tree/58c454b36c1d8e046f6fc377a80477cf88f9abb2
-- Modelo Byline GGUF (humanizador, alternativa del mismo autor): https://huggingface.co/strangelab/byline-9b-humanizer-GGUF
-- Fuente de las mediciones y limitaciones: https://huggingface.co/strangelab/stet-9b-GGUF/blob/fb0ff1eddb12406f5cdf002261c7e1e62087d357/README.md
-- Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Model card con mediciones y limitaciones: https://huggingface.co/strangelab/stet-9b-GGUF/blob/fb0ff1eddb12406f5cdf002261c7e1e62087d357/README.md
+- Byline GGUF (modelo hermano): https://huggingface.co/strangelab/byline-9b-humanizer-GGUF
+- Guia de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
 - Binarios de llama.cpp (release b13088): https://github.com/ggml-org/llama.cpp/releases/tag/b13088
-- Fuente del ejemplo de notas (NeuralNote): https://github.com/DamRsn/NeuralNote/blob/c24e34beba602a9628951b9400b33f41577e462a/README.md
+- Fuente del ejemplo (NeuralNote): https://github.com/DamRsn/NeuralNote/blob/c24e34beba602a9628951b9400b33f41577e462a/README.md

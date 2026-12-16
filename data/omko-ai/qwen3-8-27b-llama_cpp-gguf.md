@@ -2,56 +2,52 @@
 
 ## Resumen
 
-Qwen3.8-27B-llama_cpp-GGUF es una distribucion de cuantizaciones GGUF del modelo Qwen3.8-27B, un modelo de razonamiento de 27.000 millones de parametros desarrollado por el equipo Qwen (Alibaba). El repositorio lo mantiene el usuario omko-ai, que publica dos builds principales: un IQ2_S de 8,4 GB orientado a GPUs de 12 GB y un Q4_K_M de 16,6 GB para GPUs de 16 GB o superiores. El modelo acepta entrada de texto e imagen, con un codificador visual separado de 0,9 GB en F16.
+Qwen3.8-27B-llama_cpp-GGUF es un conjunto de builds cuantizados en formato GGUF del modelo base Qwen/Qwen3.8-27B, un modelo de razonamiento de 27.000 millones de parametros (26.895.998.464 pesos completos segun los metadatos del Hub) desarrollado originalmente por el equipo Qwen. El repositorio, publicado por omko-ai, distribuye dos variantes de cuantizacion (IQ2_S de 8,4 GB y Q4_K_M de 16,6 GB) junto con un codificador de vision en F16 de 0,9 GB para entrada de imagen, todo optimizado para ejecutarse en llama.cpp a partir de la build b12969.
 
-La relevancia de esta ficha es practica: permite ejecutar un modelo multimodal de 27B en hardware de consumo con llama.cpp, manteniendo hasta 131.072 tokens de contexto en 12 GB de VRAM (solo texto) o en 16 GB con el codificador visual. El autor publica una comparativa de fidelidad (same top token y KLD) frente a otros ocho builds publicos, lo que aporta un criterio objetivo para elegir la cuantizacion.
-
-La arquitectura subyacente es la del Qwen3.8-27B original, que no se detalla en la informacion disponible. Los pesos se distribuyen en formato GGUF para llama.cpp, con licencia Omko Open Model License (OOML) v1.0 para los builds, mientras que el modelo base se publica bajo Apache 2.0.
+Su relevancia radica en que permite desplegar un modelo multimodal de 27B con ventana de hasta 262.144 tokens en hardware de consumo: la variante IQ2_S cabe en una GPU de 12 GB con 131.072 tokens de contexto en modo solo texto (pico de 10,3 GiB) y en una GPU de 16 GB con el codificador de vision activo (pico de 13,3 GiB). El autor publica ademas una comparativa de fidelidad frente al modelo original BF16 y frente a builds de terceros (Unsloth, ISTA, bartowski), con metricas de coincidencia de token siguiente y divergencia KL media.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen3.8-27B, transformer multimodal texto-imagen) |
+| Arquitectura | no disponible (modelo base Qwen3.8-27B; el repositorio solo documenta el formato GGUF) |
 | Parametros totales | 26.895.998.464 (26,9B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 262.144 tokens en el modelo; 131.072 tokens verificados en 12 GB (texto) y 16 GB (con vision) |
-| Tipos de cuantizacion | IQ2_S (8,4 GB), Q4_K_M (16,6 GB); codificador visual F16 (0,9 GB) |
-| Idiomas soportados | No disponible (los datasets de calibracion incluyen prompts multilingues) |
-| Licencia | OOML v1.0 (Omko Open Model License) para los builds; Apache 2.0 para el modelo base |
-| Formato de pesos | GGUF |
-| Runtime | llama.cpp build b12969 o superior |
-| Tamano del repo | 25,9 GB |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 262.144 tokens; 131.072 tokens verificados en GPU de 12 GB y 16 GB |
+| Tipos de cuantizacion | IQ2_S (2-bit, 8,4 GB), Q4_K_M (4-bit, 16,6 GB); codificador de vision en F16 (0,9 GB) |
+| Idiomas soportados | no disponible (los prompts de evaluacion incluyen datos multilingues) |
+| Licencia | Omko Open Model License (OOML) v1.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base Qwen3.8-27B; solo se indica que es un modelo de razonamiento de 27B con entrada de texto e imagen, y que el codificador visual se distribuye como un fichero mmproj separado en F16. No se dispone de informacion sobre composicion del dataset de entrenamiento, numero de tokens, ni si hubo RLHF o DPO.
+El repositorio no documenta la arquitectura interna del modelo base (tipo de transformer, atencion, datos de entrenamiento o si hubo RLHF/DPO); esa informacion corresponde a la model card de Qwen/Qwen3.8-27B y no esta incluida en la informacion proporcionada. Lo que si se detalla es el proceso de cuantizacion: los builds siguen la receta "Omko Fit v1", con un changelog publicado en el Space omko-ai/README.
 
-La innovacion tecnica documentada esta en el proceso de cuantizacion. El autor mide la fidelidad de cada build frente al modelo BF16 original sobre 894.605 tokens generados por el propio modelo a partir de 600 prompts de chat, codigo, uso de herramientas, matematicas y multilingue. Se reportan dos metricas: same top token (frecuencia con la que el build elige el mismo siguiente token que el original) y mean KLD (divergencia de las probabilidades del siguiente token sobre los 1.024 tokens mas probables del original). El build Omko IQ2_S alcanza 88,4% de same top token y 0,097 de KLD; el Q4_K_M alcanza 97,1% y 0,005, mejor que los builds comparables de Unsloth, ISTA y bartowski incluidos en la tabla.
+La evaluacion de fidelidad se realizo sobre 894.605 tokens generados por el modelo original BF16 a partir de 600 prompts de conjuntos publicos de chat, codigo, uso de herramientas, matematicas y multilingue, sin usar esos prompts para construir los builds. Se midieron dos metricas: coincidencia de token siguiente con el original (same top token) y divergencia KL media (mean KLD) sobre los 1.024 tokens mas probables del original. Omko IQ2_S obtiene 88,4% de coincidencia y KLD 0,097; Omko Q4_K_M alcanza 97,1% y KLD 0,005. Todas las builds de la comparativa se ejecutaron con la misma build de llama.cpp y los mismos ajustes.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo base se describe como "reasoning model".
-- Entrada multimodal: acepta imagenes junto a texto mediante el codificador visual mmproj (F16, 0,9 GB).
-- Codigo y matematicas: los prompts de calibracion cubren coding y math, lo que sugiere capacidad en ambos dominios, aunque no se publican benchmarks.
-- Uso de herramientas: los prompts de evaluacion incluyen tool-use, lo que indica soporte de tool calling en el modelo base.
-- Multilingue: los datasets de calibracion incluyen prompts multilingues; no se detalla la lista de idiomas.
-- Conversacion multi-turno: pipeline image-text-to-text con tag conversational.
-- Contexto largo: hasta 262.144 tokens en el modelo original, con 131.072 verificados en configuraciones de 12 y 16 GB.
+- Generacion de texto y razonamiento (el modelo base se describe como "reasoning model").
+- Entrada multimodal de texto e imagen mediante el codificador de vision mmproj en F16 (0,9 GB), con contenido `image_url` en la API compatible con OpenAI.
+- Contexto largo de hasta 262.144 tokens, con configuraciones verificadas de 131.072 tokens en 12 GB y 16 GB de VRAM.
+- Uso en modo conversacional (tag `conversational` en el Hub).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Los prompts de evaluacion cubren chat, codigo, tool-use, matematicas y multilingue, lo que sugiere soporte para esas tareas en el modelo base, aunque el repositorio no detalla capacidades de function calling ni de agentes.
+- No se documenta modo thinking ni otras capacidades especiales en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de 12 GB: con el build IQ2_S y los flags `-c 131072 -fa on -ctk q4_0 -ctv q4_0 --no-mmproj` se obtiene un pico de 10,3 GiB en una RTX 5080 Laptop, lo que permite desplegar un modelo de 27B en portatiles de gama alta.
-- Analisis de documentos e imagenes en 16 GB: con IQ2_S, `-c 131072 -fa on -ctk q8_0 -ctv q8_0` y el mmproj cargado se alcanza un pico de 13,3 GiB, adecuado para preguntas sobre capturas, diagramas o PDF renderizados.
-- Asistente de codigo en estaciones de trabajo: el build Q4_K_M (16,6 GB, 97,1% same top token) preserva casi por completo el comportamiento del BF16 y encaja en GPUs de 24 GB, util para autocompletado y refactorizacion en IDE.
-- Razonamiento de contexto largo: con 131.072 tokens verificados se pueden procesar repositorios completos o transcripciones extensas sin truncar, manteniendo coherencia multi-turno.
-- Pipelines de agentes con tool calling: el modelo base soporta uso de herramientas segun los prompts de evaluacion; integrado en llama.cpp permite orquestar llamadas a APIs desde un servicio local sin dependencia de la nube.
-- Evaluacion y benchmarking de cuantizaciones: el repositorio incluye la metodologia y los numeros de KLD, lo que sirve como referencia para comparar otras tecnicas de cuantizacion sobre el mismo modelo.
-- Despliegue en CPU o GPUs sin CUDA: al ser GGUF para llama.cpp, funciona en Vulkan (Linux y Windows), CPU y otras backends soportadas, lo que facilita entornos heterogeneos.
+- Asistente de codigo en local: con Q4_K_M (16,6 GB) se obtiene una fidelidad del 97,1% respecto al BF16, adecuada para autocompletado, revision y generacion de codigo en un equipo con GPU de 16-24 GB, sin depender de APIs externas.
+- Analisis de documentos e imagenes: el codificador de vision permite pasar capturas, diagramas o documentos escaneados como `image_url` a traves del servidor llama-server, con 131.072 tokens de contexto para documentos extensos.
+- Razonamiento matematico de varios pasos: el modelo base esta orientado a razonamiento y los prompts de evaluacion incluyen matematicas; con la variante Q4_K_M se preserva casi toda la distribucion del modelo original (KLD 0,005).
+- Despliegue en portatil con GPU de 12 GB: IQ2_S con `-c 131072 -fa on -ctk q4_0 -ctv q4_0 --no-mmproj` alcanza un pico de 10,3 GiB, medido en una RTX 5080 Laptop con Vulkan, lo que permite contexto largo en hardware movil.
+- Servidor compatible con OpenAI para agentes: llama-server expone `http://localhost:8080/v1`, de modo que frameworks de agentes y aplicaciones existentes pueden conectarse sin cambios de codigo.
+- Evaluacion comparativa de cuantizaciones: las metricas publicadas (same top token y mean KLD sobre 894.605 tokens) permiten a un equipo decidir entre IQ2_S y Q4_K_M segun su presupuesto de VRAM y su tolerancia a la deriva respecto al BF16.
+- Procesamiento multilingue: los conjuntos de evaluacion incluyen datos multilingues, aunque el repositorio no lista los idiomas soportados de forma explicita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica metricas de fidelidad de cuantizacion frente al BF16 original:
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K, etc.). La unica tabla de rendimiento disponible compara la fidelidad de las cuantizaciones frente al modelo original BF16:
 
 | Build | Tamano (GB) | Same top token | Mean KLD |
 |---|---|---|---|
@@ -66,40 +62,41 @@ No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, 
 | Unsloth UD-Q4_K_M | 16,56 | 97,0% | 0,006 |
 | bartowski Q4_K_M | 17,44 | 96,4% | 0,008 |
 
-Medido sobre 894.605 tokens (respuestas del modelo original a 600 prompts de chat, codigo, tool-use, matematicas y multilingue). KLD mas bajo es mejor. Las cifras solo son comparables dentro de esta tabla.
+Medicion sobre 894.605 tokens y 600 prompts; KLD menor es mejor. Las cifras solo son comparables dentro de la misma columna y texto de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM para IQ2_S en 12 GB: `-c 131072 -fa on -ctk q4_0 -ctv q4_0 --no-mmproj`, pico de 10,3 GiB (solo texto).
-- VRAM para IQ2_S en 16 GB: `-c 131072 -fa on -ctk q8_0 -ctv q8_0`, pico de 13,3 GiB (con vision).
-- VRAM para Q4_K_M: 16,6 GB de pesos; requiere al menos 20-24 GB para contexto amplio con cache KV.
-- GPUs verificadas: RTX 5080 Laptop (Vulkan). El autor indica que funciona en cualquier GPU o CPU soportada por llama.cpp (CUDA, Vulkan, etc.).
-- Cabe en GPU de consumo: si, en modelos con 12 GB o mas para IQ2_S y 24 GB para Q4_K_M.
-- Opciones de despliegue: llama.cpp build b12969 o superior (`llama-cli`, `llama-server`); no se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- VRAM para IQ2_S (8,4 GB): pico de 10,3 GiB en GPU de 12 GB con `-c 131072 -fa on -ctk q4_0 -ctv q4_0 --no-mmproj` (solo texto).
+- VRAM para IQ2_S con vision: pico de 13,3 GiB en GPU de 16 GB con `-c 131072 -fa on -ctk q8_0 -ctv q8_0` y el mmproj F16 de 0,9 GB.
+- VRAM para Q4_K_M (16,6 GB): no se publican cifras de pico; por el tamano del archivo requiere una GPU de al menos 20-24 GB para contexto largo.
+- GPU recomendadas: el autor verifico en una RTX 5080 Laptop con Vulkan; se mencionan builds de llama.cpp para CUDA (Linux) y Vulkan (Linux y Windows). No se publican requisitos especificos para A100, H100 u otras GPU de datacenter.
+- Cabe en GPU de consumo: si, IQ2_S en 12 GB y 16 GB; Q4_K_M previsiblemente en 24 GB.
+- Despliegue: llama.cpp build b12969 o superior; `llama-server` con API compatible con OpenAI en el puerto 8080; descarga con `-hf omko-ai/Qwen3.8-27B-llama_cpp-GGUF:IQ2_S-8.4GB` o `:Q4_K_M-16.6GB`. No se documentan opciones para vLLM, Ollama o TGI.
 - Latencia y throughput: no disponibles.
+- Ajustes de muestreo recomendados por el autor: `--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Omko Qwen3.8-27B IQ2_S (este repo) | 26,9B | 262.144 (131.072 verificado en 12 GB) | GGUF | OOML v1.0 | 88,4% same top token, KLD 0,097 |
-| Unsloth UD-IQ2_S (Qwen3.8-27B) | 26,9B | No disponible | GGUF | Segun build | 87,8% same top token, KLD 0,106 |
-| ISTA IQ2_S (Qwen3.8-27B) | 26,9B | No disponible | GGUF | Segun build | 88,0% same top token, KLD 0,104 |
-| bartowski Q4_K_M (Qwen3.8-27B) | 26,9B | No disponible | GGUF | Segun build | 96,4% same top token, KLD 0,008 |
+| Qwen3.8-27B GGUF (Omko IQ2_S) | 26,9B | hasta 262.144 | OOML v1.0 | GGUF | 88,4% same top token, KLD 0,097 |
+| Qwen3.8-27B GGUF (Omko Q4_K_M) | 26,9B | hasta 262.144 | OOML v1.0 | GGUF | 97,1% same top token, KLD 0,005 |
+| Unsloth UD-Q4_K_M (Qwen3.8-27B) | 26,9B | no disponible | no disponible | GGUF | 97,0% same top token, KLD 0,006, 16,56 GB |
+| bartowski Q4_K_M (Qwen3.8-27B) | 26,9B | no disponible | no disponible | GGUF | 96,4% same top token, KLD 0,008, 17,44 GB |
+| Qwen/Qwen3.8-27B (original) | 26,9B | 262.144 | no disponible | no disponible | Referencia BF16; texto e imagen |
 
-La comparativa se limita a builds del mismo modelo base, ya que la informacion disponible no incluye otros modelos de categoria similar. No se dispone de datos de rendimiento en tareas para comparar con alternativas de otros desarrolladores.
+No se dispone de datos de modelos comparables de otra familia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El build IQ2_S pierde aproximadamente un 11,6% de fidelidad en el siguiente token respecto al BF16 (88,4% same top token); puede degradar tareas sensibles a la precision como matematicas o codigo complejo.
-- El modo texto en 12 GB requiere `--no-mmproj`, por lo que se pierde la capacidad de vision en esa configuracion.
-- La licencia OOML v1.0 es distinta de la Apache 2.0 del modelo base; es necesario revisar el fichero LICENSE y NOTICE antes de uso comercial.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- La lista de idiomas soportados no esta publicada; solo se sabe que la calibracion incluyo prompts multilingues.
-- El contexto maximo de 262.144 tokens no esta verificado en las configuraciones de 12 y 16 GB; en esas GPUs el maximo comprobado es 131.072.
-- Requiere llama.cpp build b12969 o superior; versiones anteriores pueden no cargar los ficheros correctamente.
-- El repositorio tiene 0 likes y 840 descargas, lo que indica poca validacion comunitaria independiente.
-- El autor solo ha probado los pasos en Linux con CUDA; el soporte en Vulkan se menciona pero la validacion es limitada.
+- La cuantizacion IQ2_S introduce una deriva medible frente al BF16: 11,6% de tokens distintos y KLD 0,097, lo que puede degradar tareas sensibles al razonamiento fino.
+- El codificador de vision exige 0,9 GB adicionales y, en configuracion de 16 GB con KV en q8_0, el pico sube a 13,3 GiB; en 12 GB es obligatorio `--no-mmproj`.
+- La licencia OOML v1.0 es una licencia propia del autor ("other"), no una licencia estandar; deben revisarse sus terminos antes de uso comercial.
+- El repositorio no documenta sesgos conocidos, tasas de alucinacion, idiomas soportados ni restricciones de contexto especificas; esa informacion deberia consultarse en la model card del modelo base Qwen/Qwen3.8-27B.
+- Requiere llama.cpp build b12969 o superior; builds antiguas pueden no cargar los archivos.
+- Las metricas de fidelidad solo son comparables dentro del mismo texto de evaluacion; no deben mezclarse con cifras de otras evaluaciones.
+- En equipos con GPU integrada y dedicada es necesario seleccionar la dedicada con `--device` para evitar errores de asignacion.
+- No se documentan capacidades de function calling ni de agentes; conviene validarlas antes de usarlo en pipelines automatizados.
 
 ## Enlaces
 
@@ -108,4 +105,5 @@ La comparativa se limita a builds del mismo modelo base, ya que la informacion d
 - Equipo Qwen: https://huggingface.co/Qwen
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
-- Perfil del autor: https://huggingface.co/omko-ai
+- Receta Omko Fit v1 y changelog: https://huggingface.co/spaces/omko-ai/README/blob/main/README.md#changelog
+- Licencia (archivo LICENSE en el repositorio): https://huggingface.co/omko-ai/Qwen3.8-27B-llama_cpp-GGUF/blob/main/LICENSE

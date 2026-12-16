@@ -2,94 +2,89 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt es un empaquetado en formato `.basalt` de un fine-tune del modelo Qwen4-35B-A3B, una arquitectura Mixture-of-Experts (MoE) de 35 000 millones de parametros totales con 3000 millones activos por token. El autor, bleachht, parte del fine-tune de razonamiento eficiente Swift-Qwen4-35B-A3B de UkisAI, le aplica la abliteracion de huihui-ai (proyeccion fuera de los pesos de la direccion de rechazo) y anade un parche de cabeza de salida para tailandes (Wisp v3.5) de centillex. El resultado se empaqueta como un unico fichero de 28,56 GiB autocontenido, pensado para el fork Basalt-RTX40, que permite ejecutar el modelo en GPUs Ada Lovelace de consumo.
+Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt es un empaquetado en formato Basalt del modelo Swift-Qwen4-35B-A3B, un fine-tune de Qwen4-35B-A3B orientado a razonamiento eficiente (consume aproximadamente la mitad de tokens de pensamiento que el modelo original). Lo publica el usuario bleachht combinando pesos de ukisai (fine-tune Swift en cuantización GSQ-RCO), la ablación de huihui-ai, un parche de cabeza de salida para tailandés (Wisp v3.5 de centillex) y un empaquetado específico para GPUs Ada Lovelace (sm_89, RTX 40) mediante el fork Basalt-RTX40.
 
-La relevancia de este artefacto es fundamentalmente practica: reune en un solo fichero los pesos cuantizados IQ3_XXS, la torre de vision, los drafters MTP y DFlash 2, y la tabla n-gram IQ4_NL, de modo que no hace falta descargar componentes adicionales. Ademas, el autor verifica que los 1021 tensores no pertenecientes a la cabeza son byte a byte identicos a la publicacion oficial abliterada de huihui-ai, lo que aporta trazabilidad sobre el origen de los pesos. El modelo esta orientado a inferencia local en tarjetas de 12 GB con desbordamiento a RAM del sistema, y soporta contexto de hasta 262 144 tokens.
-
-Se trata de un artefacto de nicho, con cero descargas y cero likes en el momento de la consulta, cuya utilidad principal es servir como pack listo para usar en el ecosistema Basalt-RTX40, no como modelo de referencia para produccion. La licencia Apache 2.0 del modelo base se mantiene.
+El modelo es un MoE de 35B parámetros totales con 3B activos, con torre de visión, drafter MTP, drafter DFlash 2 y tabla n-gram incluidos en un único archivo autocontenido. Su relevancia radica en que permite ejecutar un MoE de 35B en GPUs consumer de 12 GB mediante cuantización IQ3_XXS (28,56 GiB en disco) con offload de expertos a RAM del sistema, manteniendo contexto de hasta 262.144 tokens y API compatible con OpenAI y Anthropic.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con torre de vision y drafters MTP y DFlash 2 |
-| Parametros totales | 35 000 millones (35B) |
-| Parametros activos | 3000 millones (3B) por token |
-| Longitud de contexto | 262 144 tokens (256K) |
-| Tipos de cuantizacion | IQ3_XXS (expertos, i-quants mixtos GSQ-RCO), Q8_0 (cabeza de salida), IQ4_NL (tabla n-gram) |
-| Idiomas soportados | Tailandes (th) e ingles (en) |
+| Arquitectura | MoE (transformer con mezcla de expertos), con torre de visión y drafters MTP/DFlash 2 |
+| Parametros totales | 35B (según nombre del modelo) |
+| Parametros activos | 3B (A3B, según nombre del modelo) |
+| Longitud de contexto | 262.144 tokens (configurado con `--max-context 262144`) |
+| Tipos de cuantizacion | IQ3_XXS (28,56 GiB), IQ2_S (26,62 GiB); expertos en i-quants GSQ-RCO mixtos; cabeza de salida Q8_0; tabla n-gram IQ4_NL |
+| Idiomas soportados | Tailandés (th), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt model file v2 (`.basalt`), 19 secciones, 30 670 658 880 bytes (28,56 GiB) |
+| Formato de pesos | Basalt model file v2 (`.basalt`); también disponible en GGUF en otro repositorio del mismo autor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35B parametros totales y 3B activos por token, lo que le permite un coste de computo por token comparable a un modelo denso de 3B pese a su capacidad total. Sobre esa base, UkisAI produce el fine-tune Swift, descrito como un ajuste de razonamiento eficiente que emplea aproximadamente la mitad de tokens de pensamiento que el modelo original. huihui-ai aplica despues la abliteracion: se proyecta fuera de los pesos la direccion de rechazo en 82 tensores de las capas 3 a 31, de modo que el modelo deja de negarse a muchas peticiones que el original rechaza. Finalmente, centillex aporta el parche Wisp v3.5, que sustituye la cabeza de salida (`output.weight`) por una version Q8_0 calculada a partir del `lm_head` en BF16 para mejorar la generacion en tailandes.
+El modelo base es Qwen4-35B-A3B, un transformer con arquitectura MoE de 35B parámetros totales y 3B activos. Sobre él, ukisai aplicó un fine-tune denominado Swift orientado a reducir el número de tokens de razonamiento a aproximadamente la mitad. Posteriormente, huihui-ai aplicó una ablación (proyección fuera de la dirección de rechazo en 82 tensores de las capas 3 a 31), y centillex sustituyó la cabeza de salida (`output.weight`) por un parche Wisp v3.5 para mejorar la generación en tailandés, calculado desde el `lm_head` en BF16 y almacenado en Q8_0.
 
-El empaquetado Basalt anade componentes de inferencia: un drafter MTP, un drafter DFlash 2 (decodificacion especulativa) y una torre de vision, copiados byte a byte de un pack hermano del mismo autor, y una tabla n-gram IQ4_NL de Unsloth para decodificacion asistida por n-gramas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en las etapas de fine-tune; la model card no los detalla.
+El empaquetado Basalt v2 incluye en un solo archivo el tokenizador, la parte densa, los expertos cuantizados (GSQ-RCO con i-quants mixtos), un bloque GGUF con la tabla n-gram IQ4_NL, los drafters MTP y DFlash 2 (copiados byte a byte de un empaquetado anterior), la torre de visión y metadatos. La verificación con `convert.py --verify` frente al GGUF oficial de huihui-ai confirma que los 1021 tensores no-cabeza son idénticos byte a byte, y solo difiere `output.weight` (Q6_K original frente a Q8_0 con parche tailandés). No se dispone de datos sobre el número de tokens de entrenamiento ni sobre la composición del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento eficiente (etiquetas think), usando aproximadamente la mitad de tokens de razonamiento que el modelo base.
-- Generacion de codigo y matematicas, heredadas del modelo base Qwen4-35B-A3B.
-- Vision: la torre de vision esta incluida en el fichero y se carga de forma dinamica solo cuando llega una imagen.
-- Capacidades multilingues limitadas a tailandes e ingles, con la cabeza de salida parcheada especificamente para mejorar el tailandes.
-- Decodificacion especulativa mediante drafters MTP y DFlash 2, y decodificacion asistida por tabla n-gram.
-- Servido mediante APIs compatibles con OpenAI y Anthropic a traves del servidor Basalt.
-- Comportamiento abliterado: responde a muchas peticiones que el modelo original rechaza.
+- Generación de texto y razonamiento con modo de pensamiento eficiente (aproximadamente la mitad de tokens de pensamiento que Qwen4-35B-A3B original).
+- Capacidades de visión: torre de visión incluida en el archivo, cargada dinámicamente con `--vision dynamic`.
+- Decodificación especulativa mediante drafter MTP y drafter DFlash 2 incluidos en el empaquetado.
+- Soporte de contexto largo: hasta 262.144 tokens con KV en int8 y 20.480 tokens de KV residentes en VRAM.
+- Capacidades multilingües limitadas a tailandés e inglés, con mejora específica en tailandés gracias al parche Wisp v3.5 en la cabeza de salida.
+- Servidor con API compatible con OpenAI y Anthropic (mediante Basalt-RTX40).
+- Modelo abliterado: responde a solicitudes que el original rechaza (ver limitaciones).
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: el pack esta disenado para ejecutarse en una RTX 4070 Ti de 12 GB con unos 30 GB de RAM del sistema, lo que permite tener un MoE de 35B en un equipo de escritorio.
-- Asistencia en tailandes: el parche Wisp v3.5 en la cabeza de salida mejora la generacion en tailandes, adecuado para tareas de redaccion o traduccion th-en en entornos locales.
-- Procesamiento de documentos largos: con 262 144 tokens de contexto y `--kv-resident 20480`, puede mantener conversaciones o analisis sobre corpus extensos sin truncar.
-- Analisis de imagenes: la torre de vision cargada dinamicamente permite describir o extraer informacion de imagenes bajo demanda sin ocupar VRAM de forma permanente.
-- Prototipado de agentes con APIs compatibles: el servidor expone endpoints compatibles con OpenAI y Anthropic, lo que facilita integrarlo en frameworks de agentes existentes sin adaptadores.
-- Experimentacion con modelos abliterados: util para investigadores que estudian el efecto de la proyeccion de la direccion de rechazo sobre el comportamiento del modelo, en un entorno controlado y local.
-- Despliegue con decodificacion especulativa: los drafters MTP y DFlash 2 incluidos permiten evaluar tecnicas de aceleracion de decodificacion en hardware Ada Lovelace.
+- Asistente en tailandés para atención al cliente: el parche Wisp v3.5 en la cabeza de salida mejora la calidad de generación en tailandés, y el contexto de 262.144 tokens permite gestionar conversaciones multi-turno con historial extenso.
+- Procesamiento de documentos largos con imagen: la torre de visión integrada y el contexto de 256K permiten analizar documentos escaneados o capturas con texto extenso en una sola pasada.
+- Despliegue en estación de trabajo con RTX 40 de 12 GB: el empaquetado IQ3_XXS (28,56 GiB) con offload de expertos a RAM (unos 30 GB de RAM libre) permite servir el modelo localmente en una GPU consumer.
+- Generación de código y razonamiento técnico en inglés: el fine-tune Swift reduce los tokens de pensamiento a la mitad, lo que abarata el coste por respuesta en tareas de razonamiento.
+- Investigación sobre modelos abliterados: útil para estudiar el efecto de la ablación en el comportamiento de rechazo y en la calidad de las respuestas.
+- Servidor local compatible con OpenAI/Anthropic: el servidor de Basalt-RTX40 expone APIs compatibles, lo que facilita integrar el modelo en pipelines existentes sin adaptadores adicionales.
+- Evaluación de decodificación especulativa: los drafters MTP y DFlash 2 incluidos permiten medir ganancias de velocidad en inferencia especulativa sobre GPUs Ada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta mediciones de velocidad propias del autor en una RTX 4070 Ti de 12 GB: con `--kv-resident 20480` se observo aproximadamente un +43 % de velocidad de decodificacion a 233K tokens de contexto, y `--kv int8` no aporto ganancia de decodificacion frente a `k8v4` (que ademas ralentizo el prefill a 233K en unos 8 segundos). No se proporcionan cifras absolutas de throughput ni latencia.
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta mediciones de rendimiento de inferencia: con `--kv-resident 20480` se obtiene aproximadamente un +43 % de velocidad de decodificación a 233K tokens en una GPU de 12 GB; `k8v4` no aportó ganancia de decodificación y ralentizó el prefill a 233K en unos 8 segundos; `--vram-reserve-mib 1536` no penalizó el rendimiento frente a 1024 en una prueba A/B intercalada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12 GB es suficiente para el modelo con desbordamiento de expertos a RAM; el fichero completo ocupa 28,56 GiB.
-- RAM del sistema: aproximadamente 30 GB junto a una tarjeta de 12 GB (expertos que no caben en VRAM mas la tabla n-gram de 10,7 GiB con `--ple-io ram`).
-- GPU probada: NVIDIA GeForce RTX 4070 Ti de 12 GB (sm_89, Ada Lovelace) con driver 621.47, compartiendo la tarjeta con el escritorio de Windows.
-- CPU de referencia: Intel Core i9-13900K con Hyper-Threading desactivado (8 P + 16 E cores, AVX2); RAM de 128 GB DDR5 a 3600 MT/s.
-- Software: Basalt-RTX40 v0.3.10 o posterior, CUDA Toolkit 13 (proporciona cuBLAS) y Python 3.12 o superior.
-- Opciones de despliegue: servidor `basalt serve` con APIs compatibles con OpenAI y Anthropic; Basalt-Ada tambien carga este formato, pero este fichero concreto no se probo en el.
-- Banderas recomendadas: `--kv int8 --max-context 262144 --ple-io ram --vision dynamic --vram-reserve-mib 1536 --kv-resident 20480`.
+- VRAM estimada: IQ3_XXS requiere una GPU de 12 GB o más junto con unos 30 GB de RAM del sistema libre (expertos fuera de VRAM más la tabla n-gram de 10,7 GiB con `--ple-io ram`). IQ2_S está pensado para GPUs de 8 GB, como una RTX 4070 de portátil con 32 GB de RAM.
+- GPU recomendadas: RTX 40 (Ada Lovelace, sm_89) por el fork Basalt-RTX40; el autor probó IQ3_XXS en una tarjeta de 12 GB que además controla el escritorio (Windows).
+- Cabe en GPU consumer: sí, en RTX 40 de 12 GB (IQ3_XXS) y de 8 GB (IQ2_S, no benchmarkeado).
+- Opciones de despliegue: servidor `bin/basalt serve` de Basalt-RTX40 v0.3.10 o superior (requiere CUDA Toolkit 13 y Python 3.12+); versión GGUF para llama.cpp y LM Studio en el repositorio hermano.
+- Latencia y throughput: no disponibles cifras absolutas; solo la ganancia relativa del +43 % de decodificación a 233K tokens con `--kv-resident 20480`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este pack (bleachht) | 35B totales / 3B activos | 256K | IQ3_XXS + Q8_0 + IQ4_NL | Apache 2.0 | Abliterado, cabeza tailandesa, formato Basalt |
-| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF | 35B totales / 3B activos | no disponible | GGUF (incluye IQ3_XXS) | Apache 2.0 | Abliterado sin parche tailandes; pesos identicos salvo la cabeza |
-| ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | IQ3_XXS GSQ-RCO | Apache 2.0 | Fine-tune de razonamiento eficiente sin abliterar |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Modelo base original |
+| Este empaquetado (Swift-Qwen4-35B-A3B abliterated IQ3_XXS TH-Wisp Basalt) | 35B totales / 3B activos | 262.144 | Apache 2.0 | Hugging Face, formato Basalt | Abliterado, parche tailandés, empaquetado para RTX 40 |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Hugging Face | Modelo base original, sin ablación ni parche tailandés |
+| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF | 35B totales / 3B activos | no disponible | no disponible | Hugging Face, GGUF | Abliteración oficial de huihui-ai; pesos idénticos salvo la cabeza de salida |
+| ukisai/Swift-Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Hugging Face | Fine-tune Swift de razonamiento eficiente, sin ablación |
 
 ## Limitaciones y advertencias
 
-- El modelo esta abliterado: se ha eliminado la direccion de rechazo, por lo que responde a peticiones que el original rechaza. Es responsabilidad del usuario anadir salvaguardas antes de exponerlo a terceros.
-- El autor advierte explicitamente sobre el riesgo de contenido y la necesidad de controles propios en produccion.
-- Idiomas limitados a tailandes e ingles; no se garantiza un rendimiento adecuado en castellano u otras lenguas.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan evaluar la fiabilidad.
-- Cuantizacion agresiva IQ3_XXS en los expertos, lo que puede degradar la calidad frente a los pesos BF16 originales.
-- Requiere un stack de software especifico (Basalt-RTX40 v0.3.10+, CUDA 13, Python 3.12+); no es un GGUF estandar compatible con llama.cpp u Ollama.
-- El fichero no se probo en Basalt-Ada, solo en Basalt-RTX40.
-- Con 0 descargas y 0 likes, no hay validacion de la comunidad sobre su comportamiento en produccion.
-- El uso comercial esta permitido por la licencia Apache 2.0, pero las implicaciones eticas y legales de un modelo abliterado recaen sobre el desplegador.
+- Modelo abliterado: se proyectó fuera la dirección de rechazo, por lo que responde a solicitudes que el original rechaza. El autor advierte explícitamente de la responsabilidad de uso y recomienda añadir salvaguardas antes de exponerlo a terceros.
+- Riesgo de alucinación: no hay datos de benchmarks que permitan cuantificarlo; la ablación y el fine-tune Swift pueden afectar a la fiabilidad.
+- Idiomas: solo tailandés e inglés; no se declara soporte de español.
+- Licencia Apache 2.0: permite uso comercial, pero la ablación puede implicar riesgos de contenido que conviene mitigar.
+- El empaquetado Basalt solo funciona con el fork Basalt-RTX40 (v0.3.10 o superior) y GPUs Ada (sm_89); para otras GPUs hay que usar la versión GGUF.
+- IQ2_S no está benchmarkeado; solo se verificó con `--verify`.
+- Requiere unos 30 GB de RAM del sistema además de la VRAM en el caso IQ3_XXS.
+- El servidor necesita CUDA Toolkit 13 y Python 3.12+.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bleachht/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fine-tune Swift de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Cuantizacion GSQ-RCO de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Abliteracion de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF
-- Parche tailandes Wisp v3.5 (centillex): https://huggingface.co/centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF
-- Pack hermano del mismo autor: https://huggingface.co/bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt
-- Motor Basalt-RTX40 (FahadAlAlawi): https://github.com/FahadAlAlawi/basalt-RTX40
-- Motor Basalt-Ada (KurrynDev13): https://github.com/KurrynDev13/Basalt-Ada
+- Versión GGUF del mismo autor: https://huggingface.co/bleachht/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF
+- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Swift GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Abliteración de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF
+- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Parche tailandés de centillex: https://huggingface.co/centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF
+- Empaquetado previo TH-Wisp: https://huggingface.co/bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt
+- Repositorio Basalt-RTX40: https://github.com/FahadAlAlawi/basalt-RTX40

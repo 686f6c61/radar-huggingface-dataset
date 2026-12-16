@@ -2,112 +2,110 @@
 
 ## Resumen
 
-First-Order-Motion-Model (FOMM) es un modelo de aprendizaje automatico desarrollado originalmente por Aliaksandr Siarohin y colaboradores que anima una imagen estatica para que reproduzca los movimientos de un video de referencia. Qualcomm distribuye en este repositorio una version del modelo reexportada y optimizada para ejecutarse en dispositivos con chipsets Snapdragon y Dragonwing, empaquetada como assets listos para desplegar en ONNX y TFLite. El modelo no es un modelo de lenguaje: es un sistema de image-to-video basado en un detector de keypoints y un generador de imagen, ambos ejecutados sobre la NPU del dispositivo.
+First-Order-Motion-Model (FOMM) es un modelo de generación de vídeo a partir de una imagen (image-to-video) desarrollado originalmente por Aliaksandr Siarohin y publicado en el paper arXiv:2003.00196. Esta ficha corresponde a la versión redistribuida por Qualcomm dentro de su catálogo Qualcomm AI Hub Models, con pesos preexportados y optimizados para ejecutarse en dispositivos con chipsets Snapdragon y Dragonwing mediante NPU.
 
-La relevancia actual del repositorio esta en su caracter de artefacto de despliegue: Qualcomm AI Hub Workbench compila, perfila y evalua el modelo para decenas de chipsets concretos, con tiempos de inferencia medidos en milisegundos. Esto lo convierte en una referencia practica para quien necesite animacion facial o de retratos en tiempo real en movil, wearables o plataformas embebidas, sin depender de infraestructura en la nube.
+El modelo anima una imagen estática replicando los movimientos extraídos de un vídeo de referencia. Para ello emplea un detector que estima campos de movimiento de primer orden (keypoints y transformaciones afines) y un generador que sintetiza el fotograma animado a partir de la imagen fuente y dichos campos. La resolución de trabajo es 256x256 y el checkpoint utilizado es `vox-256`.
 
-El checkpoint base es vox-256, con resolucion de entrada de 256x256. El modelo se compone de dos subredes: un detector de aproximadamente 54,2 MB en float y un generador de aproximadamente 174 MB en float. La licencia es MIT y el repositorio ocupa 2,7 GB.
+Su relevancia actual reside en que Qualcomm ofrece artefactos listos para producción (ONNX y TFLite en precisión float) con tiempos de inferencia medidos en NPU de milisegundos, lo que permite animación facial en tiempo real en dispositivos móviles y de borde sin depender de la nube. El repositorio ocupa 2,7 GB e incluye los binarios exportados, no solo los pesos en bruto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Detector de keypoints + generador de imagen (First-Order Motion Model) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | float (ONNX y TFLite); el repositorio no detalla otras precisiones |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Arquitectura | Detector de movimiento de primer orden + generador de imagen (implementación FOMM de Siarohin et al.) |
+| Parámetros totales | No disponible (tamaño en disco: detector 54,2 MB float; generador 174 MB float) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | float (ONNX y TFLite); no se listan variantes int8/int16 en la información disponible |
+| Idiomas soportados | No aplica (modelo de imagen/vídeo) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, TFLite; checkpoint original vox-256 en PyTorch |
-| Resolucion de entrada | 256x256 |
-| Tamano del detector (float) | 54,2 MB |
-| Tamano del generador (float) | 174 MB |
-| Tamano del repositorio | 2,7 GB |
-| Pipeline declarado | image-to-video |
-| Libreria | PyTorch |
+| Formato de pesos | PyTorch (repo), ONNX float, TFLite float |
+| Resolución de entrada | 256x256 |
+| Checkpoint | vox-256 |
+| Runtime objetivo | QAIRT 2.51, ONNX Runtime 1.30.0, TFLite |
 
 ## Arquitectura y entrenamiento
 
-FOMM sigue el planteamiento del paper *First Order Motion Model for Image Animation* (arXiv:2003.00196). La arquitectura se divide en dos etapas: un detector que extrae keypoints de movimiento de la imagen fuente y del video conductor, y un generador que, a partir de esos keypoints y de un campo de transformacion, sintetiza cada fotograma animado. El modelo aprende representaciones de movimiento no supervisadas, de modo que no requiere anotaciones de pose para entrenar.
+FOMM sigue un esquema de dos etapas. El detector recibe la imagen fuente y un fotograma del vídeo de conducción y estima un conjunto de keypoints junto con transformaciones afines locales (aproximación de primer orden del movimiento). El generador, basado en una red de densificación de movimiento y un módulo de renderizado, warpea la imagen fuente según esos campos y sintetiza el fotograma resultante. Esta separación permite transferir movimiento de un vídeo a una imagen sin necesidad de un modelo generativo de difusión.
 
-Qualcomm no publica en esta model card detalles sobre el dataset de entrenamiento, el numero de tokens o imagenes procesadas, ni sobre si hubo etapas de refinamiento posteriores. La informacion disponible se limita al checkpoint vox-256 y a la infraestructura de exportacion. La innovacion destacable en este repositorio no esta en el entrenamiento, sino en el proceso de optimizacion y compilacion para NPU mediante Qualcomm AI Hub Workbench, que genera binarios especificos por chipset y runtime (ONNX Runtime 1.30.0 con QAIRT 2.51, o TFLite).
+El checkpoint `vox-256` procede del entrenamiento original de FOMM sobre el dataset VoxCeleb (vídeos de caras parlantes) a resolución 256x256. No se dispone en la información proporcionada del número exacto de tokens, horas de vídeo, composición completa del dataset ni de si se aplicaron etapas de refinamiento adicionales. La innovación técnica principal del modelo original es el uso de transformaciones de primer orden para modelar movimiento, lo que reduce el coste computacional frente a enfoques basados en flujo óptico denso y facilita el despliegue en NPU.
 
 ## Capacidades
 
-- Animacion de imagenes estaticas a partir de un video conductor: transfiere el movimiento facial o corporal de un clip a un retrato o fotografia.
-- Transferencia de expresiones y gestos sin necesidad de malla facial ni datos de pose anotados.
-- Ejecucion en NPU de dispositivos moviles y embebidos con latencia de milisegundos por fotograma.
-- Exportacion a ONNX y TFLite con precision float para despliegue multiplataforma.
-- Personalizacion mediante la libreria Qualcomm AI Hub Models: pesos propios, formas de entrada personalizadas y configuraciones de dispositivo y runtime.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: es exclusivamente un modelo de vision generativa.
+- Generación de vídeo a partir de una imagen estática (image-to-video) replicando el movimiento de un vídeo de referencia.
+- Transferencia de movimiento facial: animación de retratos a partir de vídeos de conducción.
+- Estimación de keypoints y campos de movimiento de primer orden mediante el módulo detector.
+- Renderizado de fotogramas animados a 256x256 mediante el módulo generador.
+- Ejecución en NPU de chipsets Qualcomm (Snapdragon 8 Gen 1/3, 8 Elite, X Elite, Dragonwing IQ-8275, QCS8550, SA8775P, entre otros).
+- Exportación a ONNX y TFLite en precisión float.
+- No soporta tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modo thinking, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Animacion de avatares en aplicaciones de mensajeria: el modelo toma un retrato del usuario y lo anima con la expresion capturada por la camara frontal, con tiempos de generador de 10-13 ms en Snapdragon 8 Elite, adecuados para tiempo real.
-- Filtros y efectos en redes sociales: permite generar clips cortos animados a partir de una sola foto en el propio dispositivo, sin subir imagenes a un servidor y reduciendo coste de infraestructura y latencia.
-- Videollamadas con avatar: sustituir la camara por un avatar animado que replica los gestos del usuario, ejecutando el detector (2-3 ms) y el generador (10-13 ms) en la NPU del telefono.
-- Reanimacion de fotografias historicas o familiares: animar retratos antiguos con movimientos sutiles para aplicaciones de memoria digital, aprovechando que el modelo funciona con una unica imagen de entrada.
-- Contenido educativo y de animacion: generar clips de personajes a partir de ilustraciones, con el modelo corriendo en portatiles Snapdragon X Elite (generador en 22,3 ms) para edicion sin GPU dedicada.
-- Sistemas embebidos y automocion: el modelo se ha perfilado en plataformas SA8775P, SA8650P y SA8255P, lo que permite integrarlo en paneles de infoentretenimiento o señalizacion digital para animar avatares de asistencia.
-- Prototipado rapido de pipelines de video generativo: la exportacion con configuraciones personalizadas permite validar variantes del modelo antes de invertir en entrenamiento propio.
+- Animación de retratos en aplicaciones móviles: el generador tarda entre 10,8 ms y 36 ms por fotograma en NPU según el chipset, lo que permite animar una foto de perfil con la expresión de un vídeo de referencia en tiempo real en un teléfono Snapdragon 8 Gen 3 o superior.
+- Avatares para videollamadas y asistentes virtuales: el detector (2,4-7,4 ms en NPU) extrae el movimiento de la cara del usuario y el generador lo aplica a un avatar fijo, con un coste de memoria pico de 180-201 MB.
+- Creación de contenido para redes sociales: animar fotos estáticas con clips cortos de baile o gestos para generar vídeos de 256x256 que luego se reescalan en postproducción.
+- Pruebas de concepto de generación de vídeo en el borde: validar pipelines de image-to-video sin GPU ni conexión a la nube usando los artefactos ONNX/TFLite y Qualcomm AI Hub Workbench.
+- Integración en aplicaciones Android: el tag `android` y los binarios TFLite permiten incrustar el modelo en apps nativas mediante el SDK de Qualcomm para NPU.
+- Investigación en transferencia de movimiento: usar el checkpoint `vox-256` como línea base reproducible (licencia MIT) para comparar métodos de animación facial.
+- Personalización con pesos propios: la librería `ai-hub-models` permite reexportar con checkpoints ajustados y formas de entrada personalizadas para dominios distintos de caras.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son tiempos de inferencia y memoria pico por chipset, no metricas de calidad (FID, LPIPS, etc.). Se reproducen los valores mas representativos:
+No se han publicado resultados de benchmarks de calidad (FID, L1, etc.) en la información disponible. Sí se proporcionan métricas de latencia y memoria por dispositivo:
 
-| Modelo | Runtime | Chipset | Tiempo (ms) | Memoria pico (MB) | Unidad |
+| Modelo | Runtime | Chipset | Tiempo inferencia (ms) | Memoria pico (MB) | Unidad |
 |---|---|---|---|---|---|
-| detector | ONNX | Snapdragon 8 Elite Gen 5 For Galaxy | 2,782 | 0-27 | NPU |
-| detector | ONNX | Snapdragon 8 Elite | 2,932 | 0-30 | NPU |
-| detector | ONNX | Snapdragon X Elite | 4,621 | 27-27 | NPU |
-| detector | ONNX | Snapdragon 8 Gen 1 | 7,38 | 1-42 | NPU |
-| detector | TFLITE | Snapdragon 8 Elite Gen 5 For Galaxy | 2,728 | 0-26 | NPU |
-| detector | TFLITE | SA7255P | 20,053 | 1-15 | GPU |
-| generador | ONNX | Snapdragon 8 Elite Gen 5 For Galaxy | 10,782 | 16-184 | NPU |
-| generador | ONNX | Snapdragon 8 Elite | 13,349 | 16-180 | NPU |
-| generador | ONNX | Snapdragon X Elite | 22,303 | 90-90 | NPU |
-| generador | ONNX | Snapdragon 8 Gen 1 | 36,045 | 17-201 | NPU |
-| generador | ONNX | Dragonwing IQ-8275 | 38,677 | 16-21 | NPU |
-
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+| detector | ONNX float | Snapdragon 8 Elite Gen 5 For Galaxy | 2,782 | 0-27 | NPU |
+| detector | ONNX float | Snapdragon 8 Gen 3 | 3,345 | 0-36 | NPU |
+| detector | ONNX float | Snapdragon 8 Gen 1 | 7,38 | 1-42 | NPU |
+| detector | ONNX float | Snapdragon X Elite | 4,621 | 27-27 | NPU |
+| detector | TFLITE float | Snapdragon 8 Elite Gen 5 For Galaxy | 2,728 | 0-26 | NPU |
+| detector | TFLITE float | SA7255P | 20,053 | 1-15 | GPU |
+| generator | ONNX float | Snapdragon 8 Elite Gen 5 For Galaxy | 10,782 | 16-184 | NPU |
+| generator | ONNX float | Snapdragon 8 Gen 3 | 15,907 | 0-188 | NPU |
+| generator | ONNX float | Snapdragon 8 Gen 1 | 36,045 | 17-201 | NPU |
+| generator | ONNX float | Snapdragon X Elite | 22,303 | 90-90 | NPU |
+| generator | ONNX float | Dragonwing IQ-8275 | 38,677 | 16-21 | NPU |
+| generator | ONNX float | QCS8550 (proxy) | 21,526 | 18-20 | NPU |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido convencional; el modelo esta pensado para NPU. En float, el detector ocupa unos 54,2 MB y el generador unos 174 MB de pesos, con memoria pico medida de hasta 201 MB en el generador.
-- GPU recomendadas: no se documentan GPU de escritorio; el perfilado se ha hecho sobre NPU de Snapdragon y Dragonwing y, en un caso (SA7255P con TFLite), sobre GPU integrada.
-- Cabe en dispositivos moviles: si, es su objetivo principal. Chipsets validados incluyen Snapdragon 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, 8 Gen 3, 8 Gen 1, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8550, QCS8450, SA8775P, SA8650P, SA8255P y SA7255P.
-- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.51, TFLite, y exportacion mediante la libreria Qualcomm AI Hub Models en Python.
-- Latencia y throughput: el generador tarda entre 10,8 ms (8 Elite Gen 5) y 36 ms (8 Gen 1) por fotograma en NPU; el detector entre 2,4 y 7,4 ms. En SA7255P con GPU el detector sube a 20 ms.
+- VRAM/RAM estimada para inferencia: detector 54,2 MB y generador 174 MB en float; memoria pico medida en dispositivo entre 15 y 201 MB según chipset y runtime.
+- GPU recomendadas: no aplica para el objetivo principal (NPU de Qualcomm). En el listado aparece SA7255P ejecutando el detector en GPU con 20,053 ms, sustancialmente más lento que en NPU.
+- Cabe en hardware de consumo: sí, en móviles y portátiles con Snapdragon 8 Gen 1 o superior, Snapdragon X Elite/X2 Elite y plataformas Dragonwing; también en GPUs de consumo mediante exportación propia con la librería `ai-hub-models`.
+- Opciones de despliegue: ONNX Runtime 1.30.0, TFLite, QAIRT 2.51, Qualcomm AI Hub Workbench y la librería `ai-hub-models` (v0.69.0) para exportación personalizada.
+- Latencia y throughput: 2,4-7,4 ms por fotograma en el detector y 10,8-38,7 ms en el generador en NPU, lo que equivale a decenas de fotogramas por segundo en los chipsets más recientes (Snapdragon 8 Elite Gen 5 y X2 Elite).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolucion | Parametros | Licencia | Despliegue |
+| Modelo | Tipo | Resolución | Licencia | Despliegue en borde | Notas |
 |---|---|---|---|---|---|
-| First-Order-Motion-Model (Qualcomm) | Keypoints + generador | 256x256 | no disponible (54,2 MB + 174 MB en float) | MIT | ONNX, TFLite, NPU Snapdragon |
-| First-Order-Motion-Model (original, Siarohin et al.) | Keypoints + generador | 256x256 y otras | mismo checkpoint vox-256 | MIT | PyTorch, GPU de escritorio |
-| Otros modelos de animacion facial (p. ej. LivePortrait, SadTalker) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| FOMM (Qualcomm AI Hub) | Image-to-video por keypoints | 256x256 | MIT | Sí (ONNX/TFLite, NPU Qualcomm) | Esta ficha |
+| FOMM original (Siarohin) | Image-to-video por keypoints | 256x256 / 512x512 | MIT | Parcial (PyTorch) | Implementación de referencia en GitHub |
+| LivePortrait | Animación facial por keypoints implícitos | Hasta 512x512 | MIT (según repo) | Parcial | No disponible en la información proporcionada |
+| Thin-Plate Spline Motion Model | Image-to-video por TPS | 256x256 | MIT (según repo) | Parcial | No disponible en la información proporcionada |
 
-La comparativa con alternativas contemporaneas de animacion facial no puede completarse con los datos disponibles; el repositorio solo documenta la variante de Qualcomm y su origen en el repositorio de Siarohin.
+Los datos de los modelos alternativos no provienen de la información proporcionada en esta búsqueda; se listan como referencia de categoría y deben verificarse en sus respectivos repositorios.
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona con imagenes de 256x256; no se documentan variantes de mayor resolucion en este repositorio.
-- Es un modelo de vision: no procesa texto, no tiene contexto linguistico y no soporta razonamiento ni tool calling.
-- La calidad de la animacion depende de la similitud entre la imagen fuente y el video conductor; no se publican metricas de fidelidad en la model card.
-- Riesgo de artefactos en zonas ocluidas o en movimientos grandes, inherente a los modelos de flujo optico de primer orden.
-- No se documentan sesgos demograficos ni evaluaciones de equidad; al animar rostros, puede amplificar sesgos presentes en el checkpoint original.
-- Licencia MIT: permite uso comercial, pero conviene revisar la licencia del checkpoint original de Siarohin y las condiciones de uso de los assets de Qualcomm AI Hub.
-- Los assets preexportados son float; no se ofrecen variantes cuantizadas en el repositorio, lo que limita el ahorro de memoria en dispositivos de gama baja.
-- La model card esta truncada en la seccion de rendimiento del generador; pueden faltar filas de la tabla original.
+- El modelo está entrenado sobre caras (VoxCeleb); su rendimiento en otros dominios (cuerpo completo, objetos, escenas) no está garantizado.
+- Resolución fija de 256x256; para vídeo en alta definición se requiere reescalado posterior o reentrenamiento.
+- Riesgo de artefactos y alucinación visual en oclusiones, poses extremas o movimientos fuera de la distribución de entrenamiento.
+- No es un modelo de lenguaje: no procesa texto, no soporta instrucciones en lenguaje natural ni tool calling.
+- La licencia MIT permite uso comercial, pero el modelo original y los datasets de entrenamiento (VoxCeleb) pueden tener condiciones adicionales de uso; conviene revisar la licencia del dataset.
+- Los binarios preexportados están optimizados para chipsets Qualcomm; en otras plataformas el rendimiento puede degradarse notablemente (véase el caso SA7255P en GPU).
+- El repositorio incluye artefactos exportados (2,7 GB) y no necesariamente los pesos originales en formato PyTorch estándar.
+- No se dispone de información sobre cuantizaciones int8/int16 en esta ficha; el despliegue en NPU se ha medido en float.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/qualcomm/First-Order-Motion-Model
-- Modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/fomm
-- Libreria Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/fomm
+- Hugging Face: https://huggingface.co/qualcomm/First-Order-Motion-Model
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/fomm
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Implementacion original de First-Order-Motion-Model: https://github.com/AliaksandrSiarohin/first-order-model/tree/master
-- Paper: First Order Motion Model for Image Animation: https://arxiv.org/abs/2003.00196
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/fomm/releases/v0.68.0/fomm-onnx-float.zip
-- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/fomm/releases/v0.68.0/fomm-tflite-float.zip
+- Librería ai-hub-models (v0.69.0): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/fomm
+- Implementación original de FOMM: https://github.com/AliaksandrSiarohin/first-order-model/tree/master
+- Paper arXiv:2003.00196: https://arxiv.org/abs/2003.00196
+- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/fomm/releases/v0.69.0/fomm-onnx-float.zip
+- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/fomm/releases/v0.69.0/fomm-tflite-float.zip

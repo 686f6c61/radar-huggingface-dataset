@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 107,
+  "downloads_30d": 108,
   "trending_score": 0,
   "parameters": 18585600,
   "parameters_human": "18.6M",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "alphawolfdev/gemma-26b-Nifty-lora",
+  "renamed_at": "2026-12-16T15:26:18.900Z",
   "benchmarks": [],
   "sources": []
 }

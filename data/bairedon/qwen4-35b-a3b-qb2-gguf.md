@@ -2,119 +2,128 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-QB2-GGUF es una compilación cuantizada en formato GGUF del modelo multimodal Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen (Alibaba). La cuantización la firma BaireDon, que publica dos variantes (QB2-NVFP4 y QB2-Mixed) orientadas a ejecutar un modelo MoE de gran tamaño en una única GPU de consumo de 16 a 24 GB, apoyándose en la RAM del sistema para los expertos que no caben en VRAM.
+Qwen4-35B-A3B-QB2-GGUF es una cuantización de tercera parte del modelo Qwen4-35B-A3B, desarrollada por el usuario BaireDon y publicada en Hugging Face bajo licencia Apache 2.0. El modelo base, Qwen4-35B-A3B, es un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, según indica su nombre. La cuantización QB2 está diseñada específicamente para ejecutarse en una única GPU de 16-24 GB de VRAM complementada con memoria RAM del sistema, lo que permite desplegar un modelo de 35B en hardware de consumo.
 
-El modelo base emplea una arquitectura de mezcla de expertos (MoE) con 55.518.089.600 parámetros totales y una activación parcial por token; la ficha del repositorio no detalla el número exacto de parámetros activos ni la longitud de contexto. Incluye un bloque MTP (multi-token prediction) que actúa como modelo borrador para decodificación especulativa, tanto en el motor PolyStrata como en llama.cpp.
-
-La relevancia de esta publicación radica en la ingeniería de cuantización: los expertos se almacenan en NVFP4 (aproximadamente 4,5 bits por peso), lo que reduce los bytes leídos por token y permite velocidades de decodificación de 166 tokens/s de media en una RTX 5060 Ti de 16 GB, con una divergencia KL de 0,080 frente a los pesos BF16 oficiales. Es una opción práctica para desplegar un modelo multimodal de gran tamaño en hardware asequible.
+El paquete incluye dos builds GGUF (QB2-NVFP4 y QB2-Mixed) y un pack Basalt de archivo único, con soporte para decodificación especulativa mediante MTP (Multi-Token Prediction) y DFlash 2. El autor proporciona benchmarks detallados que muestran velocidades de decodificación de hasta 333 tokens por segundo en una RTX 3090 con MTP activado, y de 401,77 tokens por segundo con la optimización RiT-MTP. La relevancia de esta ficha radica en que documenta una alternativa práctica para ejecutar modelos MoE de gran tamaño en GPUs de consumo, con métricas de calidad (KLD, top-1) frente a otras cuantizaciones como GSQ IQ3_XXS y UD-Q4_K_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE); incluye bloque MTP para decodificacion especulativa y codificador de vision |
-| Parametros totales | 55.518.089.600 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QB2-NVFP4 (expertos en NVFP4, 4,5 bits por peso); QB2-Mixed (NVFP4 en 31 capas, Q5_K en las 9 capas mas sensibles); mmproj en Q8_0 |
-| Idiomas soportados | no disponible en la ficha del modelo; la model card documenta pruebas en coreano, ingles y ruso |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tambien empaquetado Basalt) |
+| Arquitectura | MoE (Mixture of Experts), transformer |
+| Parametros totales | 55.518.089.600 (según metadatos del Hub) |
+| Parametros activos | Aproximadamente 3.000 millones (según nomenclatura A3B) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | QB2-NVFP4, QB2-Mixed, Basalt-Ampere (QB2-R8), MTP, DFlash 2 |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF, Basalt (archivo único) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 55.518.089.600 parámetros totales, según los datos de safetensors del repositorio. La model card menciona 40 capas y 10.496 expertos enrutados, de los cuales una fracción se calcula en CPU cuando no caben en VRAM. La variante QB2-NVFP4 cuantiza los pesos de los expertos (gate, up y down) en NVFP4 en las 40 capas; QB2-Mixed mantiene NVFP4 en 31 capas y eleva a Q5_K las 9 capas más sensibles para reducir la pérdida de calidad. El codificador de visión y el proyector van en un fichero mmproj-Q8_0.gguf compartido por ambas variantes.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE (Mixture of Experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. La cuantización QB2 desarrollada por BaireDon introduce formatos específicos: NVFP4 (formato de punto flotante de 4 bits optimizado para GPUs Ampere y posteriores) y Mixed (mezcla de precisión). El paquete incluye soporte para MTP (Multi-Token Prediction), una técnica de decodificación especulativa que permite predecir varios tokens por paso de decodificación, y DFlash 2 como drafter alternativo.
 
-La innovación principal es el uso del bloque MTP (multi-token prediction) como modelo borrador para decodificación especulativa. El fichero MTP/mtp-Qwen4-35B-A3B-QB2-4Q.gguf (0,52 GB) se comparte entre las dos compilaciones y deriva de los pesos MTP oficiales de Qwen del 7 de diciembre de 2026. En llama.cpp se activa con los parámetros `--spec-type draft-mtp --spec-draft-model`. La model card no detalla la composición del dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO; esos datos corresponden al modelo base y no se reproducen aquí.
+Los datos de entrenamiento del modelo base no están disponibles en la información proporcionada. La cuantización se ha validado con benchmarks de calidad frente al modelo BF16 original, midiendo KLD (divergencia de Kullback-Leibler) y acuerdo top-1, top-5 y top-10. El autor también ha publicado una optimización denominada RiT-MTP que mejora el rendimiento de MTP en RTX 3090, alcanzando 401,77 tokens por segundo frente a 333,22 tokens por segundo con MTP estándar, un incremento del 20,6%.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento (thinking) activable; la model card documenta respuestas con cadenas de razonamiento de hasta 4.364 tokens.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias al codificador de visión incluido en mmproj-Q8_0.gguf.
-- Razonamiento matemático y resolución de problemas (las pruebas de benchmark usan problemas de matemáticas, programación y razonamiento en inglés).
-- Generación de código, según la composición de los problemas del benchmark interno.
-- Decodificación especulativa mediante MTP, que acelera la generación entre un 16 % y un 18 % según la variante y el motor.
-- Capacidad multilingüe: la model card incluye una pregunta en coreano y limita la salida a coreano, inglés y ruso mediante listas de vocabulario (vocab/ko-en-ru.ids.txt y vocab/ko-en-ru.guard.txt).
-- Compatibilidad con endpoints (tag endpoints_compatible) y uso conversacional.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (thinking) habilitado en los benchmarks.
+- Generación de código y matemáticas, evaluado en tareas de coding y math con respuestas greedy.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), según los metadatos del Hub.
 - Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo thinking sugiere capacidades de razonamiento extendido.
+- Capacidades multilingües: no disponibles; los benchmarks mencionan conversaciones coreano-ruso en el conjunto de calibración.
+- Decodificación especulativa mediante MTP y DFlash 2, que acelera la generación.
+- Salida estructurada (structured output), evaluada en los benchmarks con 7.230 tokens generados.
 
 ## Casos de uso
 
-- Despliegue de un modelo MoE de 55.500 millones de parámetros en una única GPU de consumo: con QB2-NVFP4 (34,80 GB) repartido entre una GPU de 16-24 GB y la RAM del sistema, se obtienen 166 tokens/s de media en una RTX 5060 Ti, lo que hace viable la inferencia local de un modelo de esta escala.
-- Asistentes conversacionales con razonamiento largo: el modo thinking y la ventana de generación de miles de tokens permiten respuestas elaboradas; la model card documenta respuestas de 3.017 a 4.364 tokens con su razonamiento incluido.
-- Procesamiento de documentos con imagen: al ser image-text-to-text, puede extraer y razonar sobre contenido de capturas, gráficos o páginas escaneadas usando el codificador de visión Q8_0.
-- Generación de código en pipelines locales: la cuantización mantiene una tasa de acierto top-1 del 87,0 % frente a BF16, suficiente para tareas de autocompletado y generación de código en entornos sin GPU de datacenter.
-- Atención al cliente multilingüe en coreano, inglés y ruso: las listas de vocabulario incluidas restringen la salida a esos tres idiomas, lo que reduce respuestas en idiomas no deseados en producción.
-- Investigación sobre cuantización: los datos de KLD, top-1 y velocidad publicados en bench/ permiten comparar estrategias de cuantización (NVFP4 frente a IQ3_XXS y Q4_K_M) con mediciones reproducibles.
-- Servicio de inferencia con decodificación especulativa: integrar el bloque MTP en llama-server o PolyStrata para reducir la latencia por token en despliegues con presupuesto de VRAM ajustado.
+- Despliegue local en GPU de consumo: el modelo está optimizado para ejecutarse en una única GPU de 16-24 GB (como RTX 3090, RTX 4090 o RTX 5060 Ti) con apoyo de RAM del sistema, lo que permite usar un modelo MoE de 35B en equipos de escritorio sin infraestructura de servidor.
+- Generación de código asistida en local: con modo thinking y decodificación especulativa MTP, el modelo puede generar código en entornos de desarrollo integrados (IDE) locales, manteniendo velocidades de 141-166 tokens por segundo en GPUs de gama media como la RTX 5060 Ti.
+- Razonamiento matemático y resolución de problemas: los benchmarks incluyen 90 respuestas greedy en matemáticas, coding y razonamiento con 512-2.048 tokens de salida, lo que demuestra su uso en tareas de razonamiento complejo con thinking habilitado.
+- Procesamiento de imagen y texto: el pipeline image-text-to-text permite tareas de visión por computador combinadas con lenguaje, como descripción de imágenes o respuesta a preguntas visuales, aunque no se detallan capacidades específicas.
+- Experimentación con cuantizaciones de bajo bit: investigadores pueden comparar el rendimiento de QB2-NVFP4 y QB2-Mixed frente a GSQ IQ3_XXS y UD-Q4_K_M usando las métricas de KLD y top-1 publicadas, lo que facilita la selección de cuantización según el equilibrio calidad/velocidad.
+- Servicio de chat conversacional con contexto largo: el modelo soporta prefill de 16K y 64K tokens (5.538 y 4.740 tokens por segundo respectivamente en RTX 3090 con QB2 y MTP), adecuado para conversaciones multi-turno con documentos extensos.
+- Evaluación de decodificación especulativa: el paquete incluye MTP y DFlash 2 como drafters, permitiendo a desarrolladores medir el impacto de técnicas de aceleración en sus propios entornos.
 
 ## Benchmarks y rendimiento
 
-Velocidad de decodificación en RTX 5060 Ti 16 GB, modo greedy, thinking activado, sobre 90 respuestas de 512 a 2.048 tokens:
+Rendimiento en RTX 3090 (24 GB, INT8 KV, un slot, seed 1512):
 
-| Modelo | Min (t/s) | Media (t/s) | Max (t/s) | Media sin MTP | KLD | Top-1 |
+| Pack | Drafter | Decode (tok/s) | 16K prefill (tok/s) | 64K prefill (tok/s) |
+|---|---|---:|---:|---:|
+| QB2 | MTP | 333,22 | 5.538 | 4.740 |
+| Official NVFP4 | MTP | 285,63 | 3.631 | 4.050 |
+| QB2 | DFlash 2 | 309,81 | 5.602 | 4.791 |
+| Official NVFP4 | DFlash 2 | 292,56 | 3.761 | 4.179 |
+
+Rendimiento en RTX 5060 Ti 16 GB (PolyStrata qwen4-up, 90 respuestas greedy, thinking habilitado, 512-2.048 tokens de salida):
+
+| Model | Min | Average | Max | MTP off (average) | KLD ↓ | Top-1 ↑ |
 |---|---|---|---|---|---|---|
-| QB2-NVFP4 | 151 | 166 | 187 | 97 | 0,080 | 87,0 % |
-| QB2-Mixed | 148 | 162 | 179 | 96 | 0,073 | 87,4 % |
-| GSQ IQ3_XXS (ISTA-DASLab) | 153 | 164 | 185 | 114 | 0,203 | 79,8 % |
-| UD-Q4_K_M (Unsloth) | 125 | 141 | 163 | 86 | 0,062 | 88,3 % |
+| QB2-NVFP4 | 151 | 166 | 187 | 97 | 0,080 | 87,0% |
+| QB2-Mixed | 148 | 162 | 179 | 96 | 0,073 | 87,4% |
+| GSQ IQ3_XXS (ISTA-DASLab) | 153 | 164 | 185 | 114 | 0,203 | 79,8% |
+| UD-Q4_K_M (Unsloth) | 125 | 141 | 163 | 86 | 0,062 | 88,3% |
 
-Prueba conversacional (pregunta en coreano sobre Navier-Stokes, tres repeticiones por modelo, RTX 5060 Ti 16 GB):
+Calidad frente a Qwen BF16 (texto de uso real, 32 × 1.024 tokens):
 
-| Modelo | Tokens/s | Respuestas (t/s) | Aceptacion MTP | Expertos en VRAM |
+| Model | KLD | top-1 | top-5 | top-10 |
 |---|---|---|---|---|
-| QB2-NVFP4 | 146,5 | 144,0 / 147,8 / 147,8 | 0,54 | 6.519 |
-| GSQ IQ3_XXS | 165,4 | 162,3 / 166,3 / 167,3 | 0,56 | 9.877 |
-| UD-Q4_K_M | 119,2 | 118,0 / 117,6 / 121,6 | 0,62 | 5.661 |
+| UD-Q4_K_M (Unsloth) | 0,062 | 88,3% | 87,5% | 87,9% |
+| QB2-Mixed | 0,073 | 87,4% | 86,0% | 86,5% |
+| QB2-NVFP4 | 0,080 | 87,0% | 85,3% | 85,8% |
+| Basalt NVFP4 | 0,082 | 86,7% | 85,4% | 85,8% |
+| GSQ IQ3_S (ISTA-DASLab) | 0,159 | 81,9% | 80,4% | 80,8% |
+| GSQ IQ3_XXS (ISTA-DASLab) | 0,203 | 79,8% | 78,0% | 78,6% |
 
-Rendimiento en llama.cpp sobre RTX 3090 (QB2-NVFP4, temperatura 0,7, top_p 0,8, top_k 20):
-
-| Configuracion | Tokens/s | Aceptacion MTP |
-|---|---|---|
-| MTP desactivado | 118,5 | — |
-| MTP activado | 139,8 | 0,43 |
-
-La model card indica que los cuatro modelos acertaron 10 de 10 veces tres problemas públicos cortos en todos los modos. No se publican resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los expertos que no caben en VRAM se calculan en CPU; en una GPU de 16 GB la variante QB2-NVFP4 mantiene 6.519 expertos en VRAM y el resto en RAM del sistema.
-- Tamaño en disco: QB2-NVFP4 ocupa 34,80 GB; QB2-Mixed, 35,74 GB; el bloque MTP, 0,52 GB; el codificador de visión, 0,61 GB; el paquete Basalt, 37,75 GB.
-- GPU probadas en la model card: RTX 3090 (24 GB) y RTX 5060 Ti (16 GB).
-- GPU recomendadas: cualquier GPU con 16-24 GB de VRAM (RTX 3090, RTX 4090, RTX 5060 Ti, A100 40 GB) acompañada de suficiente RAM del sistema para alojar los expertos no residentes.
-- Cabe en GPU de consumo: sí, en GPUs de 16 GB o más, con el resto de expertos en RAM.
-- Opciones de despliegue: PolyStrata (strata-poly), llama.cpp y llama-server; el formato Basalt empaqueta la variante NVFP4 en un único fichero.
-- Throughput medido: 166 tokens/s de media en RTX 5060 Ti con MTP y 97 tokens/s sin MTP; 139,8 tokens/s en RTX 3090 con MTP en llama.cpp.
-- Latencia: no disponible de forma desagregada; la model card aporta únicamente tokens por segundo.
+- VRAM estimada: el paquete está diseñado para una única GPU de 16-24 GB de VRAM más RAM del sistema. El tamaño del repositorio es de 290,4 GB, aunque los archivos individuales de cuantización son mucho menores (el pack Basalt-Ampere es de archivo único).
+- GPUs recomendadas: RTX 3090 (24 GB), RTX 4090 (24 GB), RTX 5060 Ti (16 GB). El autor menciona explícitamente el uso en RTX 3090 y RTX 5060 Ti.
+- Cabe en GPU de consumo: sí, en GPUs de 16-24 GB (RTX 3090, RTX 4090, RTX 5060 Ti). Requiere memoria RAM del sistema adicional.
+- Opciones de despliegue: Basalt-Ampere (con PR #3), Basalt (stock), y los formatos GGUF son compatibles con motores como llama.cpp, aunque no se detallan explícitamente en la información. El paquete incluye un archivo Basalt de archivo único para despliegue simplificado.
+- Latencia y throughput: en RTX 3090 con QB2 y MTP, 333,22 tokens/s en decodificación, 5.538 tokens/s en prefill de 16K y 4.740 tokens/s en prefill de 64K. Con RiT-MTP, 401,77 tokens/s. En RTX 5060 Ti, 166 tokens/s promedio con QB2-NVFP4 y MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Velocidad media (t/s, RTX 5060 Ti) | KLD | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (tok/s) | KLD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| QB2-NVFP4 (este) | 55,5 B totales (MoE) | no disponible | 166 | 0,080 | apache-2.0 | GGUF y Basalt en Hugging Face |
-| QB2-Mixed (este) | 55,5 B totales (MoE) | no disponible | 162 | 0,073 | apache-2.0 | GGUF en Hugging Face |
-| GSQ IQ3_XXS (ISTA-DASLab) | mismo modelo base | no disponible | 164 | 0,203 | apache-2.0 | GGUF en Hugging Face |
-| UD-Q4_K_M (Unsloth) | mismo modelo base | no disponible | 141 | 0,062 | apache-2.0 | GGUF en Hugging Face |
+| QB2-NVFP4 (este) | 55,5B totales / ~3B activos | No disponible | 166 (RTX 5060 Ti) | 0,080 | Apache 2.0 | Hugging Face |
+| QB2-Mixed (este) | 55,5B totales / ~3B activos | No disponible | 162 (RTX 5060 Ti) | 0,073 | Apache 2.0 | Hugging Face |
+| GSQ IQ3_XXS (ISTA-DASLab) | 35B totales / ~3B activos | No disponible | 164 (RTX 5060 Ti) | 0,203 | No disponible | Hugging Face |
+| UD-Q4_K_M (Unsloth) | 35B totales / ~3B activos | No disponible | 141 (RTX 5060 Ti) | 0,062 | No disponible | Hugging Face |
 
-Las tres alternativas son cuantizaciones del mismo Qwen4-35B-A3B, por lo que la comparación se centra en el equilibrio velocidad/calidad: QB2-NVFP4 es un 16 % más rápido que UD-Q4_K_M con MTP, mientras que UD-Q4_K_M conserva mayor fidelidad al original (KLD 0,062 frente a 0,080). GSQ IQ3_XXS iguala en velocidad a QB2-NVFP4 pero se aleja más del modelo original.
+La comparativa se basa en los benchmarks publicados por el autor en la model card. QB2-NVFP4 ofrece un equilibrio entre velocidad (166 tok/s) y calidad (KLD 0,080), superando a GSQ IQ3_XXS en calidad (KLD 61% menor) con velocidad similar. UD-Q4_K_M tiene la mejor calidad (KLD 0,062) pero menor velocidad (141 tok/s).
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base ni del proceso de cuantización.
-- Riesgo de alucinación inherente al modelo base; la cuantización NVFP4 introduce además una divergencia medible (KLD 0,080, top-1 87,0 %), por lo que la fidelidad no es total respecto a BF16.
-- Los idiomas soportados no están declarados en la ficha; las pruebas se limitan a coreano, inglés y ruso, y las listas de vocabulario incluidas restringen la salida a esos tres idiomas.
-- La longitud de contexto no se especifica en la información disponible; conviene consultar la model card del modelo base Qwen/Qwen4-35B-A3B antes de desplegarlo con contextos largos.
-- El rendimiento depende de la RAM del sistema: los expertos no residentes en VRAM se calculan en CPU, lo que puede degradar la latencia si la memoria del sistema es lenta o insuficiente.
-- El bloque MTP deriva de pesos publicados el 7 de diciembre de 2026; su disponibilidad y compatibilidad con versiones futuras de llama.cpp no está garantizada.
-- Licencia apache-2.0: permite uso comercial, pero debe verificarse que la licencia del modelo base Qwen4-35B-A3B sea compatible y se mantengan los avisos de atribución correspondientes.
-- El repositorio tiene 2 likes y 14.448 descargas en la fecha de consulta; es una publicación reciente (creada el 10 de diciembre de 2026) sin validación comunitaria extensa.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de alucinación; el modelo base Qwen4-35B-A3B no tiene datos de sesgo o alucinación en la información disponible.
+- Limitaciones de contexto o idioma: la longitud de contexto no está disponible; los idiomas soportados no están disponibles. Los benchmarks mencionan conversaciones coreano-ruso en calibración, pero no se confirma soporte multilingüe completo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y distribución, siempre que se incluya la licencia y el aviso de copyright. El modelo base Qwen4-35B-A3B también es Apache 2.0 según los metadatos.
+- Caveats para producción: el paquete requiere Basalt-Ampere con PR #3 para funcionar correctamente en RTX 3090; el autor recomienda esta configuración. El rendimiento de MTP en la versión pública "aprende mientras chateas y empieza desde cero", lo que puede afectar la consistencia en producción. Los benchmarks son de una sola ejecución por configuración (seed 1512), lo que limita la generalización estadística. El tamaño del repositorio (290,4 GB) implica una descarga considerable. La cuantización QB2 es de tercera parte y no está oficialmente soportada por Qwen.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF
+- Hugging Face: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor PolyStrata: https://github.com/VecSzn/PolyStrata
-- Benchmarks de velocidad en llama.cpp: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/tree/main/bench/llamacpp
-- Índice de benchmarks: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/tree/main/bench/README.md
-- Benchmarks de calidad (KLD, top-1): https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/tree/main/bench/quality
-- Prueba conversacional en coreano: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/tree/main/bench/polystrata/chat-ko-3models-limit-sampled.json
+- Pack Ampere: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/resolve/main/Basalt/Qwen4-35B-A3B-QB2-Ampere.basalt
+- QB2-NVFP4: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/tree/main/QB2-NVFP4
+- QB2-Mixed: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/tree/main/QB2-Mixed
+- MTP: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/tree/main/MTP
+- Unbound packs: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt
+- RiT-MTP: https://github.com/yunjingyu/RiT-MTP
+- Guía de compilación RiT-MTP: https://github.com/yunjingyu/RiT-MTP/blob/main/BUILD.md
+- Benchmark RiT-MTP: https://github.com/yunjingyu/RiT-MTP/blob/main/benchmarks/B.png
+- Basalt-Ampere: https://github.com/dunkman/Basalt-Ampere
+- PR #3 Basalt-Ampere: https://github.com/dunkman/Basalt-Ampere/pull/3
+- Post de benchmark en Reddit: https://www.reddit.com/r/LocalLLaMA/comments/1ylc9nr/my_quant_sucked_on_stock_basalt_with_half_the/
+- PolyStrata qwen4-up: https://github.com/yunjingyu/PolyStrata/tree/qwen4-up
+- GSQ IQ3_XXS (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- UD-Q4_K_M (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Dataset de calibración: https://huggingface.co/datasets/eaddario/imatrix-calibration
+- Bench de velocidad: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/blob/main/bench/polystrata/benchmark-greedy-5060-90answers.jsonl
+- Bench de calidad: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF/tree/main/bench/quality

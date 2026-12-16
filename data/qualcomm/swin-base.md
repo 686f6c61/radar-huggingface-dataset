@@ -2,115 +2,100 @@
 
 ## Resumen
 
-Swin-Base es un modelo de visión por computador para clasificación de imágenes, originalmente publicado por Microsoft Research y empaquetado por Qualcomm para su despliegue optimizado en dispositivos con hardware Snapdragon y Dragonwing. Implementa la arquitectura Swin Transformer, un transformer jerárquico con atención por ventanas desplazadas que sustituye la atención global densa por atención local con solapamiento entre ventanas, lo que reduce el coste computacional de forma cuadrática a lineal respecto a la resolución de la imagen.
+Swin-Base es un modelo de visión por computador tipo backbone basado en Swin Transformer, publicado por Qualcomm en su repositorio de Hugging Face (qualcomm/Swin-Base). Se trata de una exportación optimizada del Swin-Base original de torchvision, preparada específicamente para su despliegue en dispositivos con aceleración NPU de Qualcomm (Snapdragon, Dragonwing, QCS). El modelo clasifica imágenes del dataset ImageNet a resolución 224x224 y puede emplearse como backbone para tareas visuales más complejas.
 
-El repositorio de Qualcomm no contiene los pesos en formato PyTorch original, sino artefactos pre-exportados (ONNX, QNN_DLC y TFLite) compilados con Qualcomm AI Hub Workbench para ejecutarse en la NPU Hexagon de los chipsets de la compañía. El checkpoint corresponde a la variante base entrenada sobre ImageNet-1k, con 88,8 millones de parámetros y entrada fija de 224x224 píxeles.
+La relevancia de esta ficha radica en que no es un modelo entrenado desde cero por Qualcomm, sino un paquete de artefactos pre-exportados (ONNX, QNN_DLC, TFLITE) con cuantización float y w8a16, listos para ejecutarse en el stack QAIRT de Qualcomm. Con 88,8 millones de parámetros y un tamaño de 339 MB en float (90,2 MB en w8a16), está pensado para inferencia en el borde (edge), no para servidores.
 
-Su relevancia actual radica en que permite ejecutar un backbone de visión moderno en el dispositivo (edge), sin depender de la nube, con latencias inferiores a 10 ms en los SoC de gama alta más recientes y un tamaño de 90,2 MB en cuantización w8a16. Es un componente pensado para integración como extractor de características en pipelines de clasificación, detección o segmentación sobre Android y Windows on Snapdragon.
+El repositorio tiene un tamaño de 33 GB, lo que refleja la inclusión de múltiples artefactos compilados para distintos runtimes y chipsets, más que el peso del modelo en sí.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Swin Transformer (transformer jerárquico con atención por ventanas desplazadas) |
+| Arquitectura | Swin Transformer (backbone jerárquico con shifted windows) |
 | Parametros totales | 88,8 M |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija de 224x224 píxeles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 224x224) |
 | Tipos de cuantizacion | float y w8a16 (pesos 8 bits, activaciones 16 bits) |
-| Idiomas soportados | no disponible (modelo sin capacidades lingüísticas) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX, QNN_DLC, TFLite (pre-exportados); exportación personalizada vía Qualcomm AI Hub Models |
-| Resolucion de entrada | 224x224 |
-| Checkpoint | ImageNet-1k |
-| Tamano del modelo | 339 MB (float), 90,2 MB (w8a16) |
-| Unidad de cómputo principal | NPU (Hexagon) en todos los chipsets listados |
+| Formato de pesos | ONNX, QNN_DLC, TFLITE (y checkpoint PyTorch vía torchvision) |
 
 ## Arquitectura y entrenamiento
 
-Swin Transformer introduce una jerarquía de representaciones mediante parches de tamaño creciente y una ventana de atención local que se desplaza entre capas consecutivas, permitiendo interacción cruzada entre ventanas sin atención global. Esta construcción produce mapas de características multiescala, lo que explica su uso habitual como backbone en tareas densas (detección, segmentación) además de la clasificación pura. La variante base emplea 12 bloques repartidos en cuatro etapas con anchos crecientes y cabezas de atención múltiple por etapa.
+Swin-Base es un transformer jerárquico de visión que introduce el mecanismo de *shifted windows* para limitar la atención a ventanas locales y reducir el coste computacional frente a ViT. La implementación de referencia procede de `torchvision.models.swin_transformer` y el checkpoint corresponde a ImageNet. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si hubo etapas de ajuste fino adicionales por parte de Qualcomm.
 
-El entrenamiento original se realizó sobre ImageNet-1k con augmentación estándar y regularización específica para transformers de visión; el modelo card de Qualcomm no detalla el número de tokens, la composición del dataset ni si hubo fases de ajuste fino adicionales. Qualcomm no reentrena el modelo: parte de la implementación de `torchvision` (`swin_transformer.py`) y aplica un proceso de exportación y compilación para la NPU, con soporte para pesos personalizados y formas de entrada alternativas a través de la librería `ai-hub-models`.
+La aportación de Qualcomm no es arquitectónica sino de despliegue: compilación y perfilado mediante Qualcomm AI Hub Workbench para generar artefactos optimizados para NPU. Se ofrecen variantes en precisión float y w8a16, esta última con cuantización de pesos a 8 bits y activaciones a 16 bits, lo que reduce el tamaño del modelo de 339 MB a 90,2 MB.
 
 ## Capacidades
 
-- Clasificación de imágenes sobre las 1000 clases de ImageNet-1k.
-- Extracción de características multiescala como backbone para modelos de detección, segmentación o recuperación visual.
-- Ejecución en NPU de Qualcomm con cuantización w8a16 y float.
-- Exportación a ONNX, QNN_DLC y TFLite mediante Qualcomm AI Hub Workbench.
-- Soporte de pesos personalizados (checkpoints afinados) y formas de entrada configurables en el flujo de exportación.
+- Clasificación de imágenes de ImageNet a 224x224.
+- Uso como backbone extraíble de características para modelos visuales más complejos (detección, segmentación, clasificación personalizada).
+- Inferencia acelerada en NPU de Qualcomm mediante los runtimes ONNX, QNN_DLC y TFLITE.
+- Exportación con configuraciones personalizadas (pesos ajustados, formas de entrada propias, dispositivo y runtime objetivo) a través de la librería `ai-hub-models`.
 - No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Clasificación de imágenes en aplicaciones Android: el modelo se integra como módulo ONNX o QNN_DLC y se ejecuta en la NPU Hexagon, con latencias de 6-27 ms según el chipset, lo que permite clasificación en tiempo real dentro de la app sin llamadas a servidor.
-- Preprocesado en pipelines de cámara: usar Swin-Base como extractor de embeddings para búsqueda visual o agrupación de fotos en el dispositivo, aprovechando el tamaño de 90,2 MB en w8a16 para mantener el binario de la app reducido.
-- Backbone en modelos de detección u OCR: al ser un transformer jerárquico, sus mapas multiescala sirven de base para cabezas de detección ligeras desplegadas en el mismo SoC.
-- Control de calidad industrial en dispositivos Dragonwing (QCS8550, IQ-8275, IQ-9075): clasificación de defectos en línea de producción con latencias de 14-21 ms en w8a16 y consumo acotado al ejecutarse en NPU.
-- Moderación de contenido visual en el borde: filtrado previo de imágenes sensibles en el dispositivo antes de enviarlas a un servicio central, reduciendo ancho de banda y cumpliendo requisitos de privacidad.
-- Prototipado rápido con AI Hub Workbench: compilar y perfilar el modelo en dispositivos alojados para validar latencia y memoria antes de comprometerse con un SoC concreto.
-- Investigación en eficiencia de transformers de visión: servir de referencia para comparar variantes cuantizadas frente a float en hardware móvil real.
+- Clasificación de imágenes en dispositivos móviles: el modelo cabe en 90,2 MB en w8a16 y se ejecuta en NPU en torno a 6-20 ms según chipset, lo que permite clasificación en tiempo real en cámaras de smartphone sin salida a la nube.
+- Backbone para modelos de visión personalizados: al ser un Swin-Base estándar de torchvision, se puede ajustar con datos propios y reexportar con la librería de Qualcomm para el dispositivo objetivo.
+- Procesamiento en cámaras inteligentes y dispositivos IoT con Snapdragon o Dragonwing: la inferencia en NPU con 1-5 MB de memoria pico en algunos chipsets (p. ej., IQ-8275) lo hace apto para hardware con recursos muy limitados.
+- Automatización industrial en el borde: clasificación de piezas o defectos en líneas de producción usando QCS8550 o QCS8450, con latencias de 15-27 ms.
+- Aplicaciones de realidad aumentada en móvil: extracción de características visuales como etapa previa a tareas de seguimiento o reconocimiento, aprovechando la NPU del Snapdragon 8 Gen 3 o superior.
+- Prototipado y validación en Qualcomm AI Hub Workbench: perfilado de rendimiento y memoria por chipset antes de comprometerse con un despliegue en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (top-1/top-5 en ImageNet) en la información disponible. La model card solo aporta métricas de latencia y memoria en hardware Qualcomm.
+No se han publicado resultados de benchmarks de precisión (top-1/top-5 en ImageNet) en la información disponible. Sí se incluyen métricas de rendimiento de inferencia por chipset en la model card:
 
-| Chipset | Runtime | Precision | Latencia (ms) | Memoria pico (MB) |
-|---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 | ONNX | float | 6,731 | 1 - 380 |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 7,396 | 0 - 390 |
-| Snapdragon X2 Elite | ONNX | float | 7,611 | 2 - 2 |
-| Snapdragon 8 Elite Gen 6 | ONNX | float | 8,526 | 1 - 378 |
-| Snapdragon 8 Elite For Galaxy | ONNX | float | 9,126 | 1 - 374 |
-| Snapdragon 8 Gen 3 | ONNX | float | 12,56 | 0 - 528 |
-| Snapdragon X Elite | ONNX | float | 18,313 | 176 - 176 |
-| Snapdragon 8 Gen 1 | ONNX | float | 27,417 | 1 - 518 |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a16 | 5,963 | 0 - 414 |
-| Snapdragon 8 Elite For Galaxy | ONNX | w8a16 | 7,71 | 0 - 404 |
-| Snapdragon 8 Gen 3 | ONNX | w8a16 | 10,723 | 0 - 538 |
-| Snapdragon 8 Gen 1 | ONNX | w8a16 | 19,675 | 1 - 540 |
-| Dragonwing IQ-8275 | ONNX | w8a16 | 13,998 | 1 - 5 |
-| Dragonwing QCS8550 (Proxy) | ONNX | w8a16 | 15,202 | 0 - 194 |
-| Dragonwing IQ-9075 | ONNX | w8a16 | 15,844 | 1 - 5 |
+| Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad |
+|---|---|---|---|---|---|
+| ONNX | float | Snapdragon 8 Elite Extreme Gen 6 | 6,731 | 1-380 | NPU |
+| ONNX | float | Snapdragon 8 Elite Gen 5 | 7,396 | 0-390 | NPU |
+| ONNX | float | Snapdragon X2 Elite | 7,611 | 2-2 | NPU |
+| ONNX | float | Snapdragon 8 Gen 3 | 12,56 | 0-528 | NPU |
+| ONNX | float | Snapdragon 8 Gen 1 | 27,417 | 1-518 | NPU |
+| ONNX | w8a16 | Snapdragon 8 Elite Gen 5 | 5,963 | 0-414 | NPU |
+| ONNX | w8a16 | Snapdragon 8 Gen 3 | 10,723 | 0-538 | NPU |
+| ONNX | w8a16 | Snapdragon 8 Gen 1 | 19,675 | 1-540 | NPU |
+| ONNX | w8a16 | Dragonwing IQ-8275 | 13,998 | 1-5 | NPU |
 
-La cuantización w8a16 reduce la latencia entre un 17 % y un 28 % respecto a float en los chipsets comparables, con un incremento de memoria pico de en torno al 5-10 %.
+La cuantización w8a16 reduce la latencia entre un 15 y un 30 % en los chipsets listados, a costa de una precisión de clasificación no reportada en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en NPU Hexagon de Qualcomm; no se documenta ejecución en GPU de escritorio en la información disponible.
-- VRAM estimada: no aplica en el sentido tradicional; el modelo ocupa 339 MB en float y 90,2 MB en w8a16 en almacenamiento, con memoria pico de trabajo entre 1 y 540 MB según chipset y precisión.
-- Chipsets soportados: Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, X Elite, X2 Elite, Dragonwing QCS6490, QCS8550, QCS8450, IQ-8275, IQ-9075, IQ-X7181, Q-8750.
-- No cabe en GPU consumer convencional mediante este paquete: los artefactos están compilados para QAIRT 2.51 y ONNX Runtime 1.30.0 sobre hardware Qualcomm.
-- Despliegue: ONNX Runtime, Qualcomm AI Engine Direct (QNN), TFLite; exportación personalizada mediante la librería `ai-hub-models` y AI Hub Workbench.
-- Throughput estimado: a partir de las latencias medidas, entre 37 y 167 imágenes por segundo en los SoC de gama alta en float, y entre 50 y 168 imágenes por segundo en w8a16, dependiendo del chipset.
+- VRAM/RAM: 339 MB en float, 90,2 MB en w8a16 (tamaño de pesos); memoria pico de inferencia entre 1 y 540 MB según chipset y precisión.
+- GPU/SoC recomendados: NPU de Snapdragon 8 Gen 1 o superior, Snapdragon X Elite/X2 Elite, Dragonwing IQ-8275/IQ-9075/IQ-X7181, QCS8450/QCS8550, QCS6490.
+- No está pensado para GPU de consumo (RTX 4090, etc.); puede ejecutarse en CPU/GPU vía ONNX Runtime, pero el rendimiento optimizado es en NPU de Qualcomm.
+- Opciones de despliegue: ONNX Runtime (1.30.0), QAIRT 2.51 (QNN_DLC), TFLITE, y exportación personalizada con `ai-hub-models`.
+- Latencia: 6,7-27,4 ms en float y 5,96-37,56 ms en w8a16 según chipset (datos de la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swin-Base (Qualcomm) | 88,8 M | 224x224 | no aplica | BSD-3-Clause | ONNX, QNN_DLC, TFLite optimizados para NPU Qualcomm |
-| Swin-Base (torchvision) | 88,8 M | 224x224 | no aplica | BSD-3-Clause | Pesos PyTorch originales, sin optimización para edge |
-| ViT-Base | 86 M | 224x224 | no aplica | Apache-2.0 (según checkpoint) | Pesos PyTorch, ONNX; atención global densa |
-| ResNet-50 | 25,6 M | 224x224 | no aplica | BSD-3-Clause | Amplia disponibilidad, latencias muy bajas en edge |
+| Modelo | Parámetros | Entrada | Licencia | Enfoque |
+|---|---|---|---|---|
+| Swin-Base (Qualcomm) | 88,8 M | 224x224 | BSD-3-Clause | Backbone visual optimizado para NPU Qualcomm |
+| Swin-Base (torchvision) | 88,8 M | 224x224 | BSD-3-Clause | Implementación de referencia PyTorch |
+| ViT-Base | ~86 M | 224x224 | Apache-2.0 (según variante) | Transformer plano de visión |
+| ResNet-50 | ~25,6 M | 224x224 | BSD-3-Clause | CNN clásica |
 
-La comparación de precisión frente a ViT-Base o ResNet-50 no está disponible en la información proporcionada. La ventaja diferencial de esta ficha es la compilación para NPU Qualcomm, no una mejora de exactitud respecto al Swin-Base original.
+La diferencia clave de la versión de Qualcomm frente al Swin-Base de torchvision es la disponibilidad de artefactos precompilados y perfilados para NPU, no la arquitectura ni los pesos.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente visual: no procesa texto, audio ni secuencias; no admite tool calling ni razonamiento multi-paso.
-- Entrada fija de 224x224 en los artefactos pre-exportados; para otras resoluciones hay que reexportar con la librería de Qualcomm.
-- Solo clasifica las 1000 clases de ImageNet-1k; para dominios específicos requiere ajuste fino y reexportación.
-- Riesgo de sesgo heredado del dataset ImageNet y de la distribución de sus anotaciones; no se documentan evaluaciones de sesgo en la model card.
-- La cuantización w8a16 puede degradar la precisión respecto a float; no se publican métricas de dicha degradación.
-- Dependencia de hardware Qualcomm y de versiones concretas de QAIRT y ONNX Runtime; no es portable a GPU de escritorio sin reexportación.
-- Licencia BSD-3-Clause permite uso comercial con atribución; conviene revisar los términos del checkpoint original de torchvision y de las herramientas de Qualcomm AI Hub.
-- El repositorio ocupa 33 GB por incluir múltiples artefactos; descargar solo el runtime necesario.
+- No se reportan métricas de precisión (top-1/top-5) en la información disponible; no se puede verificar el impacto de la cuantización w8a16 en la exactitud.
+- Modelo exclusivamente visual: no procesa texto, audio ni lenguaje natural.
+- Entrada fija a 224x224 en la configuración por defecto; otras resoluciones requieren reexportación.
+- La licencia BSD-3-Clause permite uso comercial, pero conviene revisar los términos de los artefactos derivados de torchvision y del dataset ImageNet.
+- El rendimiento optimizado depende del stack QAIRT y de chipsets Qualcomm; en otros hardware el rendimiento no está garantizado.
+- El repositorio ocupa 33 GB por la acumulación de artefactos; no es adecuado para descarga ligera sin seleccionar el runtime concreto.
+- Riesgo de sesgo heredado del entrenamiento en ImageNet (clases limitadas, sesgos de representación del dataset).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qualcomm/Swin-Base
-- Página en Qualcomm AI Hub: https://aihub.qualcomm.com/models/swin_base
-- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/swin_base
+- Hugging Face: https://huggingface.co/qualcomm/Swin-Base
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/swin_base
+- Repositorio ai-hub-models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/swin_base
 - Implementación de referencia en torchvision: https://github.com/pytorch/vision/blob/main/torchvision/models/swin_transformer.py
-- Paper Swin Transformer (arXiv:2103.14030): https://arxiv.org/abs/2103.14030
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
+- Paper Swin Transformer (arXiv:2103.14030): https://arxiv.org/abs/2103.14030

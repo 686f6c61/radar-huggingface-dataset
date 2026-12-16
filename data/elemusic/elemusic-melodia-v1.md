@@ -2,104 +2,105 @@
 
 ## Resumen
 
-elemusic-melodia-v1 es una implementación en Python puro (NumPy y SciPy) del algoritmo de extracción de melodía predominante en cuatro etapas publicado por Justin Salamon y Emilia Gómez en IEEE TASLP (2012), combinado con el filtro de ecualización de sonoridad de la especificación ReplayGain 1.0 (David Robinson, 2001). No es un modelo neuronal: no contiene pesos aprendidos ni requiere GPU. Su función es estimar la frecuencia fundamental (f0) de la melodía predominante en mezclas musicales polifónicas (voz, saxofón, flauta, cuerdas, guitarra o sintetizadores sobre acordes y percusión).
+`elemusic-melodia-v1` es un módulo de procesamiento de señal de audio en Python puro (NumPy y SciPy) desarrollado por eleMusic Labs (eleMusic Inc.) que implementa la extracción de melodía predominante (contorno de `f0`) en música polifónica. No es un modelo neuronal: no contiene pesos entrenados ni aprendizaje automático, sino una implementación desde cero del algoritmo de cuatro etapas de Salamon y Gómez (IEEE TASLP, 2012) junto con el filtro de igual sonoridad de la especificación ReplayGain 1.0.
 
-El objetivo declarado por el autor es ofrecer una alternativa sin dependencias copyleft (AGPLv3/GPL) a las bibliotecas C++ habituales de MIR en producción. Todo el código es Python con solo NumPy y SciPy (BSD-3-Clause), lo que facilita su integración en servicios propietarios bajo licencia Apache-2.0. El paquete se distribuye como módulo único (`elemusic_melodia.py`) y como CLI que consume un array `.npy` mono a 44,1 kHz y produce un `.npz` con f0 y confianza.
+El problema que resuelve es la obtención de la trayectoria de tono fundamental de la voz o instrumento principal en mezclas polifónicas sin depender de bibliotecas C++ con licencias copyleft (AGPLv3 o GPL). Se distribuye como archivo único `elemusic_melodia.py` con licencia Apache 2.0, sin dependencias más allá de NumPy y SciPy (BSD-3-Clause).
 
-La relevancia actual está en pipelines de evaluación de generación musical, detección de versiones (cover-song detection) y extracción de características MIR donde no se puede asumir una licencia copyleft. El autor reporta una correlación de Pearson de 0,9767 frente a contornos de referencia en 80 pistas polifónicas estratificadas (207,24 minutos de audio), con una velocidad de 42,3x tiempo real en CPU Apple Silicon.
+Su relevancia radica en que cubre una necesidad habitual en pipelines de MIR, identificación de versiones (cover-song identification) y evaluación de audio, ofreciendo una alternativa permisiva y portable con un rendimiento en tiempo real de aproximadamente 42x sobre CPU Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Algoritmo DSP determinista en 4 etapas (pre-énfasis IIR, STFT con interpolación parabólica, suma armónica de saliencia, seguimiento iterativo de contornos); sin redes neuronales |
-| Parametros totales | 0 (no hay pesos aprendidos) |
+| Arquitectura | Algoritmo DSP determinista de 4 etapas (sin red neuronal, 0 pesos aprendidos) |
+| Parametros totales | 0 (sin parametros entrenados) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; procesa audio por ventanas de 2048 muestras con hop de 128 (2,9025 ms a 44,1 kHz) |
-| Tipos de cuantizacion | No aplica; cómputo en float64 (filtros IIR y saliencia) y salida en float32 |
-| Idiomas soportados | No aplica (procesamiento de audio); la model card declara `en` como idioma de documentación |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No aplica; se distribuye como módulo Python (`elemusic_melodia.py`) y paquete instalable desde GitHub |
+| Longitud de contexto | No aplica (procesamiento por tramas; ventana Hann de 2048 muestras, hop de 128 muestras a 44.1 kHz) |
+| Tipos de cuantizacion | No aplica; calculo en float64 (filtros IIR y saliencia) y salida float32 |
+| Idiomas soportados | No aplica (procesamiento de audio; la model card declara `en` como idioma de documentacion) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No aplica; modulo Python unico `elemusic_melodia.py` (SHA-256 `c2d6b84b014bdc32c95d82d6b0272375d02044a9182b152f69dcd918644eb2a0`) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El sistema implementa directamente las ecuaciones publicadas del algoritmo de Salamon y Gómez (2012). La etapa 1 aplica un pre-énfasis de sonoridad igualada mediante un IIR Yule-Walker de orden 10 a 44,1 kHz (polo máximo |z| = 0,8973) en cascada con un Butterworth paso alto de segundo orden (|z| = 0,9850), todo en float64 vía `scipy.signal.lfilter` para evitar deriva numérica de los polos recursivos. La etapa 2 calcula una STFT con ventana Hann centrada de 2048 muestras, hop de 128, `rfft` de 4096 puntos, interpolación parabólica de bin y amplitud en magnitud logarítmica y poda de picos por debajo de -40 dB.
+El modulo implementa el algoritmo publicado por Salamon y Gomez (2012) para extraccion de melodia predominante mediante caracteristicas de contorno de tono, en cuatro etapas: (1) preenfasis de igual sonoridad con un filtro IIR Yule-Walker de orden 10 a 44.1 kHz (`max |z| = 0.8973`) en cascada con un paso alto Butterworth de orden 2 (`max |z| = 0.9850`), todo en float64 para evitar deriva de polos en recursiones; (2) extraccion de picos de STFT con ventana Hann centrada de 2048 muestras, hop de 128 muestras (2.9025 ms a 44.1 kHz), `rfft` de 4096 puntos, interpolacion parabolica en magnitud logaritmica y poda de picos por debajo de -40 dB; (3) suma armonica de saliencia sobre 601 bins logaritmicos con resolucion de 5 cents y nucleo de 20 armonicos (`alpha = 0.8^(h-1)`, coseno al cuadrado) entre 55 Hz (A1) y 1760 Hz (A6); y (4) seguimiento iterativo de contornos con siembra y crecimiento (continuidad de 80 cents por hop, puenteo de huecos de 100 ms, duracion minima de 100 ms), decision de sonoridad bimodal con guarda unimodal para melodia solista, eliminacion de duplicados de octava en 3 pasadas (1200 +/- 50 cents) y relleno opcional de tramas no sonoras mediante contornos secundarios (`guessUnvoiced=True`).
 
-La etapa 3 construye una saliencia armónica de 601 bins (de 55 Hz, A1, a 1760 Hz, A6, con 10 cents/bin) mediante splatting log-frecuencial fino de 5 cents y multiplicación en float64 BLAS contra un kernel de 20 armónicos con decaimiento `alpha = 0.8^(h-1)` y ventana coseno al cuadrado. La etapa 4 realiza seguimiento de contornos semilla-y-crecimiento con continuidad de 80 cents por hop, puenteo de huecos de 100 ms, duración mínima de contorno de 100 ms, decisión de sonoridad bimodal con protección para melodía solista unimodal, eliminación de duplicados de octava en 3 pasadas (1200 ± 50 cents) y relleno opcional de tramas no sonoras (`guessUnvoiced=True`) a partir de contornos secundarios.
+No existe entrenamiento ni ajuste con datos: todos los coeficientes provienen de las ecuaciones publicadas y de la especificacion ReplayGain 1.0 de David Robinson (2001). La validacion se realizo sobre 80 pistas polifonicas estratificadas (207.24 minutos de audio a 44.1 kHz) comparando contra contornos de referencia y controles negativos con orden de compases aleatorizado 20 veces.
 
 ## Capacidades
 
-- Extracción de f0 de melodía predominante en mezclas polifónicas, con salida en Hz (0,0 en tramas no sonoras) y vector de confianza por trama.
-- Detección de sonoridad (voicing) por trama con umbral bimodal y guarda para pasajes solistas.
-- Eliminación de duplicados de octava mediante 3 pasadas de comparación a 1200 ± 50 cents.
-- Relleno opcional de tramas no sonoras a partir de contornos secundarios (`guessUnvoiced=True`).
-- Ejecución como módulo importable, como módulo de archivo único descargado del Hub o como CLI (`IN.npy -> OUT.npz` con parámetros JSON).
-- Procesamiento determinista y reproducible (hash SHA-256 del módulo publicado: `c2d6b84b...44eb2a0`).
+- Extraccion de `f0` predominante (melodia) en audio polifonico mono a 44.1 kHz, con salida de frecuencia en Hz por trama (0.0 en tramas no sonoras) y un valor de confianza.
+- Resolucion temporal de 2.9025 ms por trama (hop de 128 muestras).
+- Rango de tono cubierto de 55 Hz (A1) a 1760 Hz (A6) con bins de 10 cents en la saliencia.
+- Filtrado de igual sonoridad conforme a ReplayGain 1.0.
+- Relleno opcional de tramas no sonoras mediante contornos secundarios (`guessUnvoiced`).
+- Interfaz programatica (`extract_predominant_f0`) y CLI independiente (`IN.npy -> OUT.npz`).
+- Carga directa del modulo desde Hugging Face Hub mediante `hf_hub_download`.
 - Sin dependencias copyleft: solo NumPy y SciPy (BSD-3-Clause).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni capacidades multilingües en sentido lingüístico.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Detección de versiones (cover-song detection): comparar el contorno de f0 extraído de dos grabaciones para medir similitud melódica; el autor reporta Pearson r = 0,9767 frente a referencias, suficiente para umbrales de decisión en pipelines de catálogo musical.
-- Evaluación de modelos generativos de música: extraer la melodía de la salida del generador y de la referencia para calcular métricas objetivas de fidelidad melódica sin depender de bibliotecas AGPL.
-- Anotación automática de melodía para datasets MIR: preetiquetar f0 y confianza sobre corpus grandes antes de una revisión humana, aprovechando el rendimiento de 42,3x tiempo real en CPU.
-- Transcripción asistida a MIDI: usar la salida de f0 como entrada a un cuantizador o a un sintetizador MIDI en herramientas de estudio (el autor enlaza elemusic.studio como estudio MIDI en navegador).
-- Análisis de interpretación vocal o instrumental: estudiar vibrato, desviaciones de afinación y contorno de frases a partir de la serie temporal de f0 con resolución de 2,9 ms.
-- Servicios en producción con licencia permisiva: integrar la extracción en un backend propietario sin obligación de liberar el código, algo que las alternativas GPL/AGPL no permiten.
-- Investigación reproducible: replicar el algoritmo de Salamon y Gómez en Python sin compilar C++ y con un único hash de módulo verificable.
+- Identificacion de versiones (cover-song identification): extraer el contorno de `f0` de la melodia predominante de una mezcla y compararlo con el de la grabacion original; la tolerancia a acompanamiento polifonico y la resolucion de 2.9 ms permiten alinear contornos incluso con diferencias de tempo o instrumentacion.
+- Evaluacion de sistemas de separacion de fuentes: usar el contorno extraido como referencia objetiva para medir si la pista vocal separada conserva la trayectoria melodica de la mezcla original.
+- Transcripcion melodica asistida: alimentar el contorno de `f0` a un transcriptor simbolico posterior (cuantizacion a notas MIDI) en herramientas de notacion o analisis musical.
+- Indexacion y busqueda de catalogo musical: generar descriptores de melodia por pista para busqueda por similitud o deteccion de plagio en bibliotecas grandes, aprovechando el rendimiento de 42.3x en tiempo real (2.835 s medianos por pista de 2 minutos en CPU Apple Silicon).
+- Analisis de interpretacion vocal o instrumental: estudiar vibrato, desviaciones de afinacion y articulacion a partir de la serie temporal de `f0` con confianza por trama.
+- Pipeline de produccion sin riesgo de licencias: integrar la extraccion en servicios comerciales o distribuidos sin arrastrar dependencias AGPLv3/GPL, al ser Apache 2.0 y solo requerir NumPy y SciPy.
+- Procesamiento por lotes en servidor: el worker CLI (`python elemusic_melodia.py input_mono_44k.npy output_f0.npz '{"guessUnvoiced": true}'`) permite ejecutar la extraccion como paso aislado en colas de trabajos o contenedores sin entorno Python complejo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (80 pistas polifónicas estratificadas, 207,24 minutos a 44,1 kHz, frente a contornos de referencia y controles negativos con compases barajados 20x):
+Datos de validacion publicados en la model card sobre 80 pistas polifonicas estratificadas (207.24 minutos a 44.1 kHz):
 
 | Metrica | Valor |
 |---|---|
-| Pearson r (similitud melódica) | 0,9767 |
-| Spearman rho | 0,9727 |
-| Delta absoluto medio / mediano | 0,0276 / 0,0218 |
-| Margen de acuerdo con el suelo de control negativo | 98,75% (79/80) |
-| Tiempo mediano por pista de 2 minutos (CPU Apple Silicon, 1 proceso) | 2,835 s (42,3x tiempo real) |
-| SHA-256 del módulo | `c2d6b84b014bdc32c95d82d6b0272375d02044a9182b152f69dcd918644eb2a0` |
+| Pearson r (similitud de melodia) | 0.9767 |
+| Spearman rho | 0.9727 |
+| Delta absoluto medio / mediano | 0.0276 / 0.0218 |
+| Margen de acuerdo frente a control negativo | 98.75% (79 / 80) |
+| Tiempo mediano por pista de 2 minutos (CPU Apple Silicon, 1 proceso) | 2.835 s (42.3x tiempo real) |
 
-No se han publicado comparaciones directas con implementaciones alternativas (por ejemplo, la implementación de referencia en C++ de Melodia) en la información disponible.
+No se han publicado comparativas frente a otras implementaciones de extraccion de melodia (por ejemplo, la implementacion original en MATLAB o wrappers de Essentia/Vamp) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el procesamiento es en CPU.
-- GPU: no se requiere ni se menciona soporte GPU.
-- CPU: cualquier CPU x86-64 o ARM64 con NumPy y SciPy; el benchmark se realizó en Apple Silicon con un solo proceso.
-- Memoria RAM: no especificada; depende del tamaño del audio cargado como array float32/float64.
-- Despliegue: instalación vía `pip install git+https://github.com/eleMusicLabs/elemusic-melodia.git`, carga del módulo único desde Hugging Face Hub con `hf_hub_download`, o ejecución como CLI (`python elemusic_melodia.py input_mono_44k.npy output_f0.npz '{"guessUnvoiced": true}'`).
-- Latencia y throughput: mediana de 2,835 s por pista de 2 minutos (42,3x tiempo real) en CPU Apple Silicon con un proceso; no se publican cifras para otras plataformas.
+- VRAM: no aplica; el modulo se ejecuta en CPU y no usa GPU.
+- CPU: cualquier procesador con Python 3 y NumPy/SciPy; el benchmark de referencia se midio en Apple Silicon con un unico proceso.
+- Memoria: el procesamiento es por tramas sobre el array de audio completo en memoria; para pistas de varios minutos a 44.1 kHz en float32 el consumo es del orden de decenas de MB, sin requisitos especiales.
+- GPU recomendadas: no aplica.
+- Despliegue: instalacion via `pip install git+https://github.com/eleMusicLabs/elemusic-melodia.git`, carga del archivo unico desde Hugging Face Hub con `hf_hub_download`, o ejecucion como CLI independiente (`IN.npy -> OUT.npz`).
+- Latencia y throughput: 2.835 s medianos por pista de 2 minutos en CPU Apple Silicon (42.3x tiempo real); no se han publicado cifras para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pesos | Licencia | Contexto / ventana | Rendimiento publicado |
-|---|---|---|---|---|---|
-| elemusic-melodia-v1 | DSP determinista (Python/NumPy/SciPy) | 0 | Apache-2.0 | Ventana 2048, hop 128 a 44,1 kHz | Pearson 0,9767; 42,3x tiempo real (Apple Silicon) |
-| Melodia (Salamon y Gómez, referencia C++) | DSP determinista (C++) | 0 | GPL/AGPL según distribución | Configurable | No disponible en la información proporcionada |
-| Modelos neuronales de extracción de f0 (p. ej. CREPE, Basic Pitch) | Red neuronal | Millones (no especificado) | Variable según modelo | Ventanas de análisis variables | No disponible en la información proporcionada |
+| Herramienta | Tipo | Licencia | Dependencias | Notas |
+|---|---|---|---|---|
+| elemusic-melodia-v1 | DSP puro Python (NumPy/SciPy) | Apache 2.0 | NumPy, SciPy (BSD-3-Clause) | Implementacion desde cero de Salamon y Gomez (2012); 0 pesos; 42.3x tiempo real en CPU Apple Silicon |
+| Implementacion original de Salamon y Gomez (2012) | MATLAB | No disponible en la informacion proporcionada | MATLAB | Algoritmo de referencia del que deriva este modulo |
+| Especificacion ReplayGain 1.0 | Especificacion de filtro | No disponible en la informacion proporcionada | No aplica | Solo define los coeficientes del filtro de igual sonoridad, no la extraccion de melodia |
 
-La comparación cuantitativa con alternativas no está disponible en la documentación consultada; la diferencia principal documentada es la licencia permisiva y la ausencia de dependencias copyleft.
+No se dispone de datos comparativos de rendimiento frente a otras implementaciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo generativo; no admite prompts, tool calling ni razonamiento. Cualquier uso fuera de extracción de f0 no está soportado.
-- Rango de análisis limitado a 55 Hz (A1) a 1760 Hz (A6); melodías fuera de ese rango no se detectan.
-- Requiere entrada mono a 44,1 kHz; no se documenta remuestreo interno ni soporte de otras frecuencias de muestreo.
-- El rendimiento se ha validado en 80 pistas; no hay evidencia publicada sobre géneros muy densos, percusión dominante o polifonía extrema.
-- Riesgo de errores de octava pese a la eliminación en 3 pasadas; el autor no publica tasa de error de octava.
-- La salida en tramas no sonoras es 0,0 Hz; los consumidores deben usar el vector de confianza para filtrar.
-- La licencia Apache-2.0 permite uso comercial, pero la cita del paper original de Salamon y Gómez (2012) y de la especificación ReplayGain 1.0 es solicitada por el autor.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta; madurez y mantenimiento comunitario no verificables.
-- No se documentan sesgos en el sentido estadístico, pero el algoritmo puede favorecer melodías con mayor saliencia armónica y ciertos timbres (voz, instrumentos de viento) frente a otros.
+- Frecuencia de muestreo fija: los coeficientes del filtro IIR Yule-Walker de orden 10 estan especificados para 44.1 kHz; es obligatorio remuestrear la entrada a 44.1 kHz mono float32 antes de la extraccion.
+- Rango de tono limitado: la saliencia cubre de 55 Hz (A1) a 1760 Hz (A6); notas fuera de ese rango no se detectan.
+- Entrada mono: el modulo espera una forma de onda mono; las mezclas estereo deben convertirse previamente.
+- Sin aprendizaje: al ser un algoritmo DSP determinista, su precision depende de las suposiciones del metodo original (melodia predominante con contorno continuo); pasajes con multiples melodias simultaneas o texturas muy densas pueden degradar la deteccion.
+- El relleno de tramas no sonoras (`guessUnvoiced=True`) es opcional y puede introducir contornos secundarios que no correspondan a la melodia principal.
+- Licencia Apache 2.0: permisiva para uso comercial; se solicita citar el articulo original de Salamon y Gomez (2012) si se usa la implementacion.
+- El modulo no realiza ninguna funcion de generacion, clasificacion semantica ni comprension de audio; su alcance es exclusivamente la extraccion de `f0` predominante.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/elemusic/elemusic-melodia-v1
 - Repositorio GitHub: https://github.com/eleMusicLabs/elemusic-melodia
-- Estudio MIDI en navegador: https://elemusic.studio
-- Organización en GitHub: https://github.com/eleMusicLabs
-- Colección en Hugging Face: https://huggingface.co/collections/elemusic/elemusic-open-music-mir-and-yue2-tools-6b0a53fa62edc30a0fe65ec8
-- Paper del algoritmo: Salamon, J. y Gómez, E., "Melody Extraction From Polyphonic Music Signals Using Pitch Contour Characteristics", IEEE TASLP, 20(6), 1759-1770, 2012, doi: 10.1109/TASL.2012.2188515
-- Especificación ReplayGain 1.0: Robinson, D., 2001 (referenciada en la model card, sin URL directa)
+- Integracion continua (CI): https://github.com/eleMusicLabs/elemusic-melodia/actions/workflows/ci.yml
+- eleMusic Labs: https://elemusiclabs.com
+- eleMusic Create (servidor MCP remoto): https://create.elemusiclabs.com/mcp-setup
+- GitHub elemusic-studio-mcp: https://github.com/eleMusicLabs/elemusic-studio-mcp
+- eleMusic Free MIDI Studio: https://elemusic.studio
+- elemusic.fm: https://elemusic.fm
+- Perfil GitHub de eleMusicLabs: https://github.com/eleMusicLabs
+- Articulo de referencia: Salamon, J. y Gomez, E., "Melody Extraction From Polyphonic Music Signals Using Pitch Contour Characteristics", IEEE Transactions on Audio, Speech, and Language Processing, vol. 20, no. 6, pp. 1759-1770, 2012, DOI: 10.1109/TASL.2012.2188515

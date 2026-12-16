@@ -1,0 +1,310 @@
+{
+  "schema": 2,
+  "id": "strangelab/MiniCPM-OCR-1.0-mmproj-Q5_K_M-GGUF",
+  "slug": "strangelab-minicpm-ocr-1-0-mmproj-q5_k_m-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/MiniCPM-OCR-1.0-mmproj-Q5_K_M-GGUF",
+  "created_at": "2026-12-16T18:27:03.000Z",
+  "updated_at": "2026-12-16T19:15:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "minicpm-ocr",
+    "ocr",
+    "mmproj",
+    "document-parsing",
+    "table-recognition",
+    "vision-encoder",
+    "image-text-to-text",
+    "zh",
+    "en",
+    "base_model:openbmb/MiniCPM-OCR-1.0",
+    "base_model:quantized:openbmb/MiniCPM-OCR-1.0",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 443759344,
+  "parameters_human": "443.8M",
+  "storage_bytes": 525857280,
+  "storage_human": "526 MB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM-OCR-1.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Vision bytes",
+      "value": 525857280
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Combined bytes",
+      "value": 1054964096
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Exact normalized readings",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Mean normalized edit distance (%)",
+      "value": 1.1147
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Exact table layouts",
+      "value": 8
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Truncated outputs",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Single pass in seconds",
+      "value": 96.83
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Vision bytes",
+      "value": 616813984
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Combined bytes",
+      "value": 1145920800
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Exact normalized readings",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Mean normalized edit distance (%)",
+      "value": 1.1322
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Exact table layouts",
+      "value": 8
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Truncated outputs",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Single pass in seconds",
+      "value": 97.93
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Vision bytes",
+      "value": 901017536
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Combined bytes",
+      "value": 1430124352
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Exact normalized readings",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Mean normalized edit distance (%)",
+      "value": 1.0446
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Exact table layouts",
+      "value": 8
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Truncated outputs",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench screen on 24 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Single pass in seconds",
+      "value": 103.45
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Vision bytes",
+      "value": 525857280
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Combined bytes",
+      "value": 1054964096
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Exact normalized readings",
+      "value": 25
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Mean normalized edit distance (%)",
+      "value": 2.7011
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Exact table layouts",
+      "value": 15
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Truncated outputs",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "This Q5_K_M mix Single pass in seconds",
+      "value": 120.66
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Vision bytes",
+      "value": 616813984
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Combined bytes",
+      "value": 1145920800
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Exact normalized readings",
+      "value": 25
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Mean normalized edit distance (%)",
+      "value": 2.592
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Exact table layouts",
+      "value": 15
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Truncated outputs",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "mradermacher Q8_0 Single pass in seconds",
+      "value": 94.69
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Vision bytes",
+      "value": 901017536
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Combined bytes",
+      "value": 1430124352
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Exact normalized readings",
+      "value": 25
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Mean normalized edit distance (%)",
+      "value": 2.592
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Exact table layouts",
+      "value": 15
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Truncated outputs",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
+      "metric": "OpenBMB F16 file Single pass in seconds",
+      "value": 85.61
+    }
+  ],
+  "sources": []
+}

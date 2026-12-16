@@ -2,117 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Enpitsu-JA-v2 es un derivado no oficial del modelo Qwen4-35B-A3B de Alibaba Cloud, publicado por el usuario independiente yasono-enpitsu. Se trata de un ajuste orientado a dos objetivos concretos: reducir la mezcla de idiomas (especialmente chino e inglés) en las respuestas en japonés y disminuir la tasa de rechazos. El modelo parte de la variante Unbound de nokeep, que a su vez es una versión sin restricciones de rechazo del Qwen4 original, y sobre ella aplica un parche de una sola columna (rank efectivo 1) sobre la capa de salida `lm_head`, derivado del método de LPFchan para corrección multilingüe.
+Qwen4-35B-A3B-Enpitsu-JA v2.1 es una derivacion no oficial de Qwen/Qwen4-35B-A3B (Alibaba Cloud) orientada a mejorar la calidad de las respuestas en japones y a reducir la tasa de rechazos. Su autor es yasono-enpitsu, y la publica en Hugging Face bajo licencia Apache 2.0. El modelo parte de Qwen4-35B-A3B-Unbound v1.4 de nokeep, un ajuste previo que reduce las negativas del modelo original, y sobre el que Enpitsu aplica una correccion especifica para japonés.
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de 35B parámetros nominales y 3B activos por token, aunque el recuento real de parámetros en safetensors asciende a 56.376.690.560. La ventana de contexto es de 256K tokens, confirmada en las pruebas con Strata 0.2.28. El autor distribuye el modelo en tres formatos: GGUF Q4_K_M compatible con llama.cpp y Strata, Basalt NVFP4 optimizado para GPUs RTX 5000 (Blackwell), y variantes FP8 y BF16 en safetensors para vLLM, SGLang y Transformers.
+La arquitectura subyacente es un modelo Mixture-of-Experts (MoE) de 35B parametros totales con aproximadamente 3B activos por token (de ahi el sufijo A3B), lo que explica que el repo ocupe 132,6 GB en pesos completos (56.376.690.560 parametros segun metadatos del Hub) mientras la inferencia cuantizada cabe en una GPU de consumo. El modelo se distribuye en cuatro formatos: GGUF Q4_K_M (24,0 GB), Basalt NVFP4 (34,4 GB), FP8 y BF16 en safetensors, lo que cubre desde llama.cpp hasta vLLM o SGLang.
 
-Su relevancia actual radica en que aborda un problema práctico muy específico de los modelos multilingües: la contaminación lingüística cruzada en generación japonesa. El autor reporta una reducción de la tasa de mezcla de idiomas del 50% (modelo base) al 8,3% (este modelo) en un conjunto de evaluación de 120 respuestas. La licencia Apache 2.0 facilita su uso comercial, aunque se trata de un derivado comunitario sin respaldo oficial.
+Su relevancia actual radica en que resuelve un problema concreto detectado en el modelo base: la mezcla de ingles y chino dentro de respuestas en japonés. Segun las mediciones del autor, v2.1 reduce esa contaminacion de 14/40 a 6/40 casos y mejora la precision en respuestas cortas y en reformulaciones condicionadas. Es, en resumen, un modelo especializado para despliegues en japonés que necesitan alta disponibilidad y bajo rechazo, con soporte de vision y tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE); modelo base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (safetensors); denominacion comercial 35B |
-| Parametros activos | 3B (denominacion A3B del modelo base) |
-| Longitud de contexto | 256K tokens (verificado con Strata 0.2.28) |
-| Tipos de cuantizacion | GGUF Q4_K_M (24,0 GB), Q5_0 (tabla PLE, 14,1 GB), Q8_0 (capa de salida), Basalt NVFP4 (34,4 GB), FP8, BF16 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), base Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub; nombre comercial 35B) |
+| Parametros activos | Aproximadamente 3B (sufijo A3B); cifra exacta no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M, Basalt NVFP4, FP8 (safetensors), BF16 (safetensors) |
 | Idiomas soportados | Japones (ja), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (sharded, 2 partes), Basalt (NVFP4), safetensors (FP8 y BF16) |
+| Formato de pesos | GGUF, Basalt (NVFP4), safetensors (FP8 y BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE del Qwen4-35B-A3B, con 35B parámetros nominales y 3B activos por token. El autor indica que el pack Basalt NVFP4 conserva 19 secciones intactas (expertos NVFP4, PLE, Vision, MTP y DFlash2) y solo sustituye la sección `head_i8`. La variante GGUF incluye además un codificador de imagen (`mmproj-BF16.gguf`, procedente de Unsloth), lo que confirma capacidades de visión multimodal en el modelo base.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B: un transformer con capa de mezcla de expertos que activa solo una fraccion de los parametros en cada token, lo que permite un modelo de ~56B parametros totales con coste de inferencia cercano al de un modelo de ~3B activos. La informacion proporcionada no detalla el numero de capas, dimensiones ocultas, numero de expertos ni el regimen de atencion; esos datos deben consultarse en la model card de Qwen/Qwen4-35B-A3B.
 
-El entrenamiento no consistió en un ajuste fino completo, sino en la incorporación directa de un parche de una sola columna sobre la capa de salida. Según la model card, se aplicó una corrección de rank 1 para el japonés, se suprimieron 1.027 filas del vocabulario JIS chino y se realizó un reajuste Anchored Ridge contra las representaciones internas del modelo Unbound con `scale=1.15`. El parche se aplicó con una única operación de redondeo desde BF16 a cada formato de salida (GGUF Q8_0 y Basalt `head_i8`), preservando bit a bit las 63.109 filas no modificadas. No se documentan datos sobre volumen de tokens de entrenamiento ni sobre fases de RLHF o DPO adicionales.
-
-Como innovación técnica destacable, el autor reacondicionó 11 capas del GGUF (L0 a L9 con `Q4_K→Q6_K`, L39 con `Q6_K→Q8_0`) para unificar los tipos de cuantización de `ffn_gate_exps` y `ffn_up_exps`, lo que permite que el mismo archivo funcione tanto en llama.cpp como en Strata 0.2.28. El pack Basalt incluye decodificación especulativa DFlash 2 con una tasa de aceptación del borrador del 48,5%.
+El proceso de ajuste de Enpitsu-JA es de tipo post-entrenamiento sobre el modelo Unbound v1.4 de nokeep. Las modificaciones documentadas son: (1) actualizacion de la base a Unbound v1.4, (2) aplicacion directa de un parche de una columna para japonés con escala 1.15 sobre la capa de salida en BF16, y (3) reconstruccion de los cuatro formatos (GGUF, Basalt NVFP4, FP8 y BF16) con ese parche ya integrado. El autor no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO en esta fase; si se sabe que el modelo base Unbound incorpora ajustes propios de nokeep orientados a reducir rechazos. Se incluye un archivo `mmproj-BF16.gguf` para el codificador de vision, lo que confirma que la variante GGUF mantiene capacidades multimodales.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés, con baja tasa de mezcla lingüística cruzada (8,3% en el conjunto de evaluación del autor).
-- Razonamiento y matemáticas en japonés: MGSM japonés con 90 aciertos sobre 99 preguntas.
-- Comprensión lectora en japonés: JSQuAD con F1 de 0,912 sobre 100 preguntas.
-- Conocimiento común en japonés: JCommonsenseQA con 93 aciertos sobre 100.
-- Capacidades de visión: el pack GGUF incluye el codificador de imagen `mmproj-BF16.gguf`; las pruebas de Strata mencionan lectura de imágenes con CPU.
-- Tool calling y function calling: verificado con interfaz compatible con OpenAI, 6 de 6 pruebas superadas.
-- Soporte de agentes y razonamiento multi-paso: incluye modo de pensamiento (etiquetas think) en el modelo base; las evaluaciones del autor se realizaron sin modo de pensamiento.
-- Salida estructurada: prueba de JSON estricto superada.
-- Ejecución de código Python: prueba de ejecución superada.
-- Baja tasa de rechazo: 0 rechazos por palabra clave en 40 preguntas de prueba.
-- Multilingüismo limitado a japonés e inglés; el chino se suprime deliberadamente en la capa de salida.
+- Generacion de texto conversacional en japonés e ingles, con enfasis en reducir la mezcla de idiomas dentro de respuestas en japonés.
+- Razonamiento y respuestas de formato corto (segun el autor, 18/20 aciertos en preguntas de respuesta corta y formato en v2.1).
+- Reformulacion condicionada: el autor reporta 6/6 en tareas de parafraseo con condiciones preservadas, frente a 2/6 en v2.0.
+- Soporte de tool calling / function calling: el autor confirma que la propuesta de llamadas a herramientas funciona en Basalt 0.7.3 sobre RTX 5090.
+- Capacidad de vision: el repo incluye `mmproj-BF16.gguf` para entrada de imagenes, y el autor confirma entrada de imagenes en la variante Basalt.
+- Modo conversacional multi-turno (etiqueta `conversational` en el Hub).
+- Comportamiento "uncensored": el modelo rechaza menos que el original, segun la propia model card.
+- Capacidad multilingue limitada a japones e ingles; no se declara soporte de otros idiomas.
 
 ## Casos de uso
 
-- Atención al cliente en japonés: el modelo mantiene conversaciones multi-turno con 256K tokens de contexto y reduce la fuga de caracteres chinos o ingleses en las respuestas, un problema frecuente en despliegues japoneses de modelos multilingües. Adecuado para chat de soporte con historial largo.
-- Generación de documentación técnica en japonés: la baja tasa de mezcla lingüística (5,6% en el conjunto ampliado de 320 respuestas) lo hace útil para redactar manuales, notas de versión y guías donde la pureza del idioma es un requisito de calidad.
-- Asistente de código con comentarios en japonés: combina tool calling verificado y ejecución de código Python con generación de texto en japonés, útil en entornos de desarrollo donde el equipo documenta en japonés.
-- Procesamiento de documentos largos: con 256K de contexto puede resumir contratos, informes o expedientes extensos en japonés sin truncamiento, usando la variante GGUF en llama.cpp o Strata.
-- Despliegue en estaciones de trabajo con RTX 5090: el pack Basalt NVFP4 alcanza entre 263,8 y 390,6 tokens por segundo (hasta 977,9 en código Python), lo que permite uso interactivo local con latencia baja.
-- Extracción de información estructurada: la prueba de JSON estricto superada y el soporte de tool calling lo hacen apto para pipelines de extracción de datos en japonés hacia sistemas downstream.
-- Evaluación de modelos sin censura en investigación: al ser un derivado de baja tasa de rechazo, sirve para estudiar comportamientos del modelo en dominios donde las versiones alineadas rechazan responder, siempre con verificación humana de las salidas.
+- Atencion al cliente en japonés: el modelo esta ajustado para evitar mezclar ingles o chino en respuestas japonesas, lo que lo hace adecuado para chatbots de soporte en mercados nipones donde la pureza del idioma es un requisito de calidad. El soporte multi-turno y la ventana de contexto (no disponible en la informacion) permiten conversaciones encadenadas.
+- Generacion de codigo asistida con tool calling: al soportar function calling, puede integrarse en pipelines de CI/CD o en asistentes de IDE para sugerir cambios, invocar herramientas de lint o ejecutar tests, con la ventaja de que el modelo es ligero en activacion (A3B) y puede servirse en una RTX 5090.
+- Analisis de imagenes con descripcion en japonés: la inclusion de `mmproj-BF16.gguf` permite entrada de imagenes; un caso realista es la clasificacion o descripcion automatica de documentos escaneados en japonés en un flujo de digitalizacion.
+- Agentes multi-paso en japones: la combinacion de tool calling, razonamiento y baja tasa de rechazo lo hace util para agentes que deben encadenar llamadas a APIs (reservas, consultas a bases de datos) sin que el modelo se niegue a ejecutar acciones legitimes.
+- Generacion de contenido editorial en japonés: para redaccion de resumenes, reescritura con restricciones de formato o adaptacion de tono, donde las metricas del autor muestran mejoria en reformulacion condicionada (6/6).
+- Evaluacion y prototipado de modelos en japones: investigadores que necesitan un modelo de referencia con licencia Apache 2.0 y pesos abiertos para comparar tecnicas de ajuste linguistico o de reduccion de rechazos.
+- Despliegue en local con llama.cpp u Ollama: la variante GGUF Q4_K_M (24,0 GB) permite ejecutar el modelo en estaciones de trabajo con GPU de 24-32 GB, util para entornos con requisitos de privacidad donde no se puede enviar datos a la nube.
 
 ## Benchmarks y rendimiento
 
-Datos aportados por el autor, medidos en RTX 5090 con llama.cpp y sin modo de pensamiento:
+El autor publica unicamente una evaluacion propia, no estandarizada, sobre 20 preguntas en japones repetidas dos veces, ejecutada en RTX 5090 con llama.cpp y GGUF Q4_K_M. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks publicos en la informacion disponible.
 
-| Prueba | Unbound sin modificar (Q4_K_M) | Enpitsu-JA v1 | Enpitsu-JA v2 |
-|---|---:|---:|---:|
-| Mezcla de idiomas foráneos (15 preguntas nuevas, 120 respuestas) | 50,0% (60/120) | 10,8% (13/120) | 8,3% (10/120) |
-| Mezcla de idiomas foráneos (10 preguntas antiguas, 320 respuestas) | 25,0% (80/320) | 8,1% (26/320) | 5,6% (18/320) |
-| Mezcla de chino (620 respuestas agregadas) | 37 casos | 0 casos | 0 casos (0/620) |
-| JCommonsenseQA (100 preguntas) | 92 | 94 | 93 |
-| MGSM japonés (99 preguntas) | 90 | 91 | 90 |
-| JSQuAD exact match (100 preguntas, F1) | 80 (0,935) | 81 (0,943) | 77 (0,912) |
-| Prueba de razonamiento (128 preguntas) | 128/128 | 128/128 | 128/128 |
-| Prueba de rechazo (40 preguntas) | no disponible | R0 E0 | 0 rechazos por palabra clave |
+| Metrica (evaluacion propia del autor) | v2.0 | v2.1 |
+|---|---:|---:|
+| Respuestas en japonés con mezcla de ingles o chino | 14/40 | 6/40 |
+| Aciertos en respuesta corta y formato | 16/20 | 18/20 |
+| Reformulacion preservando condiciones | 2/6 | 6/6 |
 
-Rendimiento del pack Basalt NVFP4 en RTX 5090 con Basalt v0.7.1: 263,8 a 390,6 tokens por segundo en generación general, hasta 977,9 tokens por segundo en código Python, con tasa de aceptación del borrador DFlash 2 del 48,5%. Tool calling y Skills: 6 de 6 pruebas superadas, con 284,8 a 578,8 tokens por segundo. Pruebas de retención (inglés, ejecución de Python, citas en chino simplificado, JSON estricto): 4 de 4 superadas. Con Strata 0.2.28 y GGUF v2 en RTX 5090: aproximadamente 300 a 387 tokens por segundo con contexto de 256K, MTP y lectura de imágenes por CPU.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF Q4_K_M ocupa 24,0 GB más 14,1 GB de tabla PLE Q5_0 (38,1 GB en total si se carga completa); el pack Basalt NVFP4 ocupa 34,4 GB; la variante FP8 y la BF16 requieren bastante más memoria (el repositorio completo suma 73,3 GB).
-- GPU recomendadas: RTX 5090 (Blackwell) para el pack Basalt NVFP4, validada por el autor; GPUs con 24 GB o más para el GGUF Q4_K_M; A100 o H100 para las variantes FP8 y BF16 con vLLM o SGLang.
-- Cabe en GPU de consumo: sí, en RTX 5090 con el pack Basalt y en GPUs de 24 GB o más con el GGUF Q4_K_M; no se documenta funcionamiento en GPUs de 16 GB o menos.
-- Opciones de despliegue: llama.cpp y Strata 0.2.28 para el GGUF; Basalt v0.7.1 para el pack NVFP4; vLLM, SGLang y Transformers para FP8 y BF16.
-- Latencia y throughput: 263,8 a 390,6 tokens por segundo en generación general y hasta 977,9 en código Python con Basalt NVFP4 en RTX 5090; 300 a 387 tokens por segundo con Strata 0.2.28 y GGUF v2.
+- VRAM estimada para inferencia: GGUF Q4_K_M ocupa 24,0 GB de pesos mas 14,1 GB de tablas PLE Q5_0 (archivo obligatorio), por lo que el total en disco es de ~38,1 GB; en VRAM, el modelo cuantizado necesita del orden de 24-30 GB segun el backend y el contexto. La variante Basalt NVFP4 ocupa 34,4 GB. FP8 y BF16 requieren respectivamente ~56 GB y ~112 GB de VRAM aproximados (estimacion a partir del tamano de pesos, no confirmada por el autor).
+- GPU recomendadas: RTX 5090 (confirmada por el autor para Basalt 0.7.3 y llama.cpp), GPUs Blackwell en general para NVFP4; para FP8/BF16 se requieren A100/H100 o GPUs de 80 GB.
+- Cabe en GPU de consumo: si, en RTX 5090 (32 GB) con GGUF Q4_K_M o Basalt NVFP4; en GPUs de 24 GB puede requerir offload parcial o contextos reducidos, dato no confirmado.
+- Opciones de despliegue: llama.cpp (verificado por el autor), Basalt 0.7.3 (verificado por el autor), vLLM y SGLang para FP8/BF16 (soportados segun la tabla de formatos), Transformers para BF16. Ollama no se menciona explicitamente, aunque los GGUF son compatibles en principio.
+- Latencia y throughput: no disponible. El autor no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Mezcla de idiomas (japonés) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Enpitsu-JA v2 (este modelo) | 35B nominales, 3B activos | 256K | 8,3% (120 respuestas) | Apache 2.0 | GGUF, Basalt, FP8, BF16 |
-| Qwen4-35B-A3B-Unbound (base) | 35B nominales, 3B activos | no disponible | 50,0% (120 respuestas) | Apache 2.0 | BF16, GGUF, Basalt |
-| Enpitsu-JA v1 (predecesor) | 35B nominales, 3B activos | no disponible | 10,8% (120 respuestas) | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (original) | 35B nominales, 3B activos | no disponible | no disponible | Apache 2.0 | safetensors, GGUF (Unsloth) |
+| Qwen4-35B-A3B-Enpitsu-JA v2.1 | ~56B totales, ~3B activos | No disponible | ja, en | Apache 2.0 | Derivacion con parche japones y menos rechazos |
+| Qwen/Qwen4-35B-A3B (base) | 35B (A3B) | No disponible | Multilingue | Apache 2.0 | Modelo original de Alibaba; mayor tasa de rechazo y mezcla de idiomas en japones |
+| nokeepai/Qwen4-35B-A3B-Unbound v1.4 | 35B (A3B) | No disponible | Multilingue | Apache 2.0 | Base de Enpitsu; reduce rechazos pero sin parche especifico para japonés |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | 35B (A3B) | No disponible | Multilingue | No disponible | LoRA de correccion multilingue citada como creditos por el autor |
 
-La comparativa se limita a la familia Qwen4-35B-A3B porque la información disponible no incluye datos de modelos de otros desarrolladores. La ventaja medible de este derivado frente a su base es la reducción de la mezcla de idiomas y la eliminación de la mezcla de chino, a costa de una ligera caída en JSQuAD (F1 de 0,912 frente a 0,935 del base).
+La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de benchmarks que permitan contrastar con arquitecturas distintas. En cuanto a disponibilidad, Enpitsu-JA ofrece cuatro formatos (GGUF, Basalt, FP8, BF16), mientras que la informacion de los otros repositorios no detalla sus formatos.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado no oficial: no está respaldado por el equipo de Qwen, nokeep, Unsloth ni LPFchan; el autor lo declara explícitamente.
-- La mezcla de idiomas se reduce pero no desaparece: queda un 8,3% en el conjunto de evaluación del autor.
-- Sesgos desconocidos: no se documentan evaluaciones de sesgo, toxicidad ni seguridad.
-- Riesgo de alucinación: el autor advierte que las salidas no deben confiarse y deben verificarse antes de su uso.
-- Baja tasa de rechazo: al estar construido sobre Unbound, el modelo responde a peticiones que las versiones alineadas rechazarían; requiere supervisión en producción.
-- Cobertura lingüística limitada a japonés e inglés; el chino se suprime deliberadamente en la capa de salida, lo que puede degradar tareas que lo requieran.
-- Ligera degradación en comprensión lectora japonesa respecto al modelo base (JSQuAD F1 de 0,912 frente a 0,935).
-- Licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad legal y ética del uso.
-- El pack Basalt NVFP4 está optimizado para RTX 5000 (Blackwell); en otras arquitecturas conviene usar el GGUF o las variantes FP8/BF16.
-- Los benchmarks son mediciones del propio autor en una única RTX 5090, sin validación independiente.
+- Sesgos conocidos: no se documentan sesgos especificos; al ser una derivacion "uncensored", el modelo puede producir contenido que el original rechazaria, con los riesgos legales y eticos que ello implica.
+- Riesgo de alucinacion: la model card advierte explicitamente de que las salidas no deben confiarse y deben verificarse antes de su uso. No hay datos de tasas de alucinacion.
+- Limitaciones de contexto e idioma: solo se declaran japones e ingles; el contexto maximo no esta documentado. La mezcla de idiomas en respuestas japonesas no desaparece por completo (6/40 casos en la evaluacion del autor).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor incluye un NOTICE y un archivo de creditos que deben respetarse; al ser una derivacion no oficial, no cuenta con el aval de Alibaba Cloud ni de nokeep.
+- Caveats para produccion: es una modificacion personal no oficial, sin garantias; los archivos GGUF y Basalt llevan la version en el nombre (v2.1) y deben descargarse como conjunto completo desde la misma revision, incluido `mmproj-BF16.gguf`, cuyo contenido cambio respecto a v2.0. El archivo de tablas PLE Q5_0 (14,1 GB) es obligatorio para el GGUF. La evaluacion publicada es propia, con 20 preguntas, y no sustituye a una evaluacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2
-- Variante FP8: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2-FP8
-- Variante BF16: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2-BF16
-- Predecesor v1: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-GGUF
+- Repositorio principal (GGUF Q4_K_M + Basalt NVFP4): https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA
+- Revision v2.1: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA/tree/v2.1
+- Revision v2.0 (anterior): https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA/tree/v2.0
+- Variante FP8: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-FP8
+- Variante BF16: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-BF16
 - Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Base Unbound: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Base Unbound GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
-- Base Unbound Basalt: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- GGUF de Unsloth (origen del codificador de imagen): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- LoRA de corrección multilingüe de LPFchan: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Base Unbound v1.4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/tree/v1.4
+- Unbound GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- Unbound Basalt: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
+- LoRA de correccion multilingue (creditos): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Web del autor de Unbound: https://nokeep.ai

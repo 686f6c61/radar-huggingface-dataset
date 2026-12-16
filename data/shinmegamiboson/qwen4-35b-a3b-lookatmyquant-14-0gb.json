@@ -5,7 +5,7 @@
   "author": "shinmegamiboson",
   "url": "https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-14.0GB",
   "created_at": "2026-12-09T02:28:01.000Z",
-  "updated_at": "2026-12-10T17:42:09.000Z",
+  "updated_at": "2026-12-15T22:49:50.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 18,
-  "downloads_30d": 21795,
+  "downloads_30d": 25036,
   "trending_score": 13,
   "parameters": null,
   "parameters_human": null,

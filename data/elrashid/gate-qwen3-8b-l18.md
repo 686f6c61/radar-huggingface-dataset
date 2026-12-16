@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Gate-Qwen3-8B-L18 es un modelo derivado de Qwen/Qwen3-8B, publicado por el autor elrashid (M. Elrashid, BUiD) y orientado a tareas de seguridad en IA (guardrails) y clasificación de prompts. El modelo se presenta como un mecanismo de compuerta ("gate") construido sobre las representaciones internas del modelo base, apoyándose en un autoencoder disperso (SAE) entrenado sobre la corriente residual de la capa 18 de Qwen3-8B. Su propósito es servir como filtro ligero para detectar o clasificar entradas potencialmente problemáticas antes de que lleguen a un modelo generativo.
+`elrashid/gate-qwen3-8b-l18` es un modelo derivado de `Qwen/Qwen3-8B` desarrollado por el usuario elrashid, orientado a tareas de seguridad en IA (ai-safety), guardrails, clasificación de prompts e interpretabilidad mediante autoencoders dispersos (sparse autoencoders, SAE). El sufijo "l18" sugiere que el gate opera sobre la capa 18 del transformer base, actuando como un mecanismo de compuerta o filtro entrenado sobre representaciones internas del modelo.
 
-El modelo se enmarca en el trabajo "The Refusal Slope: A Mechanistic Taxonomy of Feature Fate in Quantized Edge Intelligence", que estudia cómo se transforman las características internas de un modelo al cuantizarlo. La ficha del repositorio está restringida (gated) y el tamaño del repositorio aparece como 0.0 GB, por lo que no hay información pública sobre los pesos concretos, el formato de distribución ni el pipeline de inferencia.
+El modelo no es un LLM generativo independiente en el sentido habitual: se presenta como un artefacto de investigación que combina el backbone Qwen3-8B con un componente tipo SAE y/o gate para clasificar prompts y aplicar guardrails. Su relevancia radica en que propone un enfoque de seguridad basado en interpretabilidad mecanicista (intervención sobre activaciones) en lugar de filtros externos o fine-tuning de rechazo, lo cual es un área activa de investigación en 2025-2026.
 
-Por su naturaleza, no es un modelo de propósito general sino un componente de seguridad e interpretabilidad. Su relevancia actual radica en el creciente interés por guardrails basados en representaciones internas en lugar de clasificadores superficiales, y en el estudio de la fidelidad de estas señales bajo cuantización para despliegue en entornos de borde.
+El repositorio está restringido (gated) bajo un acuerdo de acceso para uso en investigación, tiene 0 descargas y 0 likes en el momento de la consulta, y su tamaño de repo reportado es 0.0 GB, lo que sugiere que los pesos pueden no estar publicados en el repositorio o que el artefacto es principalmente configuración/código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de Qwen3-8B (transformer denso); el componente gate se apoya en un SAE TopK sobre la corriente residual de la capa 18 |
-| Parametros totales | no disponible (el modelo base Qwen3-8B tiene 8.000 millones) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el trabajo asociado aborda cuantizacion para edge, sin detalle publicado en la ficha) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer derivado de Qwen3-8B con componente SAE/gate (capa 18 inferida por el nombre); detalles exactos no disponibles |
+| Parametros totales | 8B (heredados del base Qwen3-8B); parametros del gate/SAE no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (Qwen3-8B base soporta hasta 32K nativo, extensible; no confirmado para este derivado) |
+| Tipos de cuantizacion | Cuantizacion mencionada en tags; tipos concretos no disponibles |
+| Idiomas soportados | No disponibles |
+| Licencia | research-use-access-agreement (acceso restringido, gated) |
+| Formato de pesos | No disponible (tamano de repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3-8B, un transformer denso de 8.000 millones de parámetros. El componente de compuerta se basa en un autoencoder disperso TopK entrenado sobre la corriente residual de la capa 18 del modelo base, con dimensiones d_in=4096, d_sae=65536, k=64 y un FVU (fracción de varianza no explicada) de 0,4224. El SAE asociado (elrashid/sae-qwen3-8b-topk-l18) se entrenó con la receta "v2", que incorpora BOS-drop y estandarización por dimensión.
+El modelo parte de `Qwen/Qwen3-8B`, un transformer denso de 8.000 millones de parametros desarrollado por Alibaba Qwen. Sobre ese backbone, el autor incorpora un mecanismo de "gate" asociado a la capa 18 (segun la nomenclatura `l18`) y tecnicas de sparse autoencoder para interpretabilidad. Los SAE se entrenan tipicamente para descomponer activaciones internas en caracteristicas interpretables y dispersas, lo que permite construir clasificadores de prompts o detectores de contenido malicioso a partir de representaciones latentes.
 
-No se dispone de información pública sobre el número de tokens de entrenamiento del gate, la composición del dataset de clasificación de prompts, ni si se emplearon técnicas de RLHF o DPO. El trabajo de referencia aborda la taxonomía mecánica de la "pendiente de rechazo" (refusal slope) y el destino de las características bajo cuantización, lo que sugiere que el entrenamiento del gate está vinculado al análisis de features del SAE y a su robustez frente a la cuantización.
+Los tags indican fines de prompt-classification y guardrail, lo que sugiere que el componente entrenado se usa para decidir si un prompt debe permitirse o bloquearse. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o supervision especifica para el gate. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal en la informacion proporcionada.
 
 ## Capacidades
 
-- Clasificación de prompts orientada a guardrails de seguridad.
-- Detección de entradas potencialmente problemáticas mediante señales internas del modelo base.
-- Análisis de interpretabilidad mecanicista a través de features del SAE de la capa 18.
-- Estudio de la fidelidad de las señales bajo cuantización (edge intelligence).
-- No se documentan capacidades de generación de texto, código, matemáticas, visión ni audio en la información disponible.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
+- Clasificacion de prompts con fines de seguridad (guardrail): el modelo puede etiquetar entradas como seguras o no seguras segun el gate entrenado.
+- Interpretabilidad de activaciones mediante sparse autoencoders sobre la capa 18 del backbone Qwen3-8B.
+- Generacion de texto y razonamiento heredados del base Qwen3-8B (sujeto a que los pesos completos esten disponibles en el repo, lo cual no se confirma).
+- Soporte de tool calling y function calling: heredado de Qwen3-8B, no verificado para este derivado.
+- Capacidades de agente y razonamiento multi-paso: heredadas del base, no verificadas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo "thinking": Qwen3-8B lo soporta de serie; para este derivado no se confirma.
 
 ## Casos de uso
 
-- Filtrado previo de prompts en producción: el gate puede clasificar la entrada antes de enviarla a un LLM generativo, actuando como primera línea de defensa en un pipeline de moderación.
-- Auditoría de seguridad de despliegues de Qwen3-8B: permite inspeccionar qué features internas se activan ante distintos tipos de prompt y correlacionarlas con comportamientos de rechazo.
-- Investigación en interpretabilidad mecanicista: el SAE de la capa 18 sirve para estudiar la representación de conceptos y su evolución a lo largo del modelo.
-- Evaluación de robustez frente a cuantización: útil para medir si las señales de seguridad se degradan al desplegar el modelo en hardware de borde con pesos cuantizados.
-- Construcción de guardrails híbridos: combinación de clasificadores superficiales con señales internas para reducir falsos positivos y negativos.
-- Docencia y reproducción de experimentos: el enfoque SAE + gate es un ejemplo didáctico de aplicación de interpretabilidad a seguridad.
+- Filtrado de prompts en produccion: el gate puede integrarse como primera capa de un pipeline de atencion a un LLM, clasificando entradas antes de que lleguen al modelo generativo y bloqueando intentos de jailbreak o contenido prohibido.
+- Investigacion en interpretabilidad mecanicista: usar el SAE de la capa 18 para analizar que caracteristicas latentes se activan ante distintos tipos de prompt y correlacionarlas con decisiones del gate.
+- Auditoria de sistemas de IA: emplear el modelo como herramienta de analisis para estudiar sesgos y comportamientos del backbone Qwen3-8B a nivel de activaciones.
+- Desarrollo de guardrails personalizados: servir como base para entrenar gates adicionales sobre otras capas o con nuevos criterios de politica, reutilizando el pipeline SAE.
+- Red teaming asistido: clasificar automaticamente intentos de manipulacion de prompt en campanas de red teaming para priorizar casos de estudio.
+- Evaluacion comparativa de metodos de seguridad: contrastar el enfoque basado en SAE con filtros clasicos (clasificadores externos, moderacion via API) en benchmarks de seguridad.
+- Educacion y docencia: material didactico para explicar como funcionan los sparse autoencoders aplicados a LLMs de 8B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible; por el tamaño del modelo base (8.000 millones de parámetros) se requeriría al menos una GPU con 16-24 GB en FP16, pero no se confirma en la ficha.
-- Compatibilidad con GPU de consumo: no confirmada; el modelo base Qwen3-8B es desplegable en GPUs de consumo con cuantización, pero el gate no documenta requisitos.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles.
+- VRAM estimada para inferencia del backbone Qwen3-8B: aproximadamente 16 GB en FP16/BF16, 8-10 GB en cuantizacion 8 bits y 5-6 GB en cuantizacion 4 bits (estimaciones estandar para un modelo denso de 8B; no confirmadas para este derivado).
+- El componente SAE/gate anade una sobrecarga de memoria no cuantificada en la informacion disponible.
+- GPU recomendadas para el backbone: A100 40GB, H100 80GB, L40S, RTX 4090 (24 GB) para cuantizaciones 8/4 bits.
+- Cabe en GPU de consumo (RTX 3090, RTX 4090, RTX 4080) si se cuantiza a 4 u 8 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama son compatibles con el backbone Qwen3-8B; la integracion del gate/SAE requerira codigo adicional del autor, no disponible en la informacion proporcionada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque de seguridad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gate-Qwen3-8B-L18 | no disponible (base 8B) | no disponible | Guardrail + SAE sobre capa 18 | MIT | Gated |
-| Qwen/Qwen3-8B | 8B | no disponible | LLM generativo denso | no disponible | Público |
-| elrashid/sae-qwen3-8b-topk-l18 | no aplica (SAE) | no aplica | Autoencoder disperso TopK | Apache-2.0 | Público |
+| elrashid/gate-qwen3-8b-l18 | 8B + SAE/gate | No disponible | Guardrail via SAE en capa 18 | research-use-access-agreement | Gated |
+| Qwen/Qwen3-8B | 8B | 32K nativo (extensible) | Sin guardrail especifico | Apache 2.0 (segun Qwen3) | Publico |
+| Llama Guard 3 8B | 8B | 128K | Clasificador de seguridad fine-tuned | Llama 3 Community License | Publico (gated) |
+| ShieldGemma 9B | 9B | 8K | Clasificador de contenido | Gemma Terms | Publico (gated) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa con Llama Guard 3 y ShieldGemma es aproximada: ambos son clasificadores de seguridad fine-tuned sobre backbones generativos, mientras que gate-qwen3-8b-l18 propone un enfoque basado en interpretabilidad (SAE) en lugar de fine-tuning de rechazo. No se dispone de benchmarks que permitan comparar rendimiento cuantitativo.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso inmediato y su reproducibilidad.
-- Tamaño del repositorio reportado como 0.0 GB: no hay evidencia pública de que los pesos estén efectivamente alojados.
-- No se documentan idiomas soportados, lo que impide garantizar cobertura multilingüe.
-- No hay benchmarks publicados que permitan evaluar su precisión como guardrail ni su tasa de falsos positivos/negativos.
-- El FVU del SAE (0,4224) indica que una fracción relevante de la varianza no queda explicada, lo que puede afectar a la fiabilidad de las features como señal de seguridad.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
-- Licencia MIT permite uso comercial, pero el acceso gated y la ausencia de documentación técnica dificultan su integración en producción.
-- El modelo está diseñado para clasificación/guardrails, no para generación; usarlo fuera de ese ámbito no está respaldado por la documentación.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar el backbone Qwen3-8B, arrastra los sesgos del modelo base.
+- Riesgo de alucinacion: no evaluado; el uso como clasificador puede producir falsos positivos y falsos negativos no cuantificados.
+- Limitaciones de contexto o idioma: no disponibles; el acuerdo de acceso restringe el uso a investigacion.
+- Restricciones de licencia: licencia `research-use-access-agreement` con acceso gated; el uso comercial no esta permitido sin autorizacion expresa del autor.
+- El repositorio reporta 0.0 GB de tamano, lo que sugiere que los pesos pueden no estar publicados o que el artefacto es parcial (configuracion/codigo); verificar antes de asumir disponibilidad completa.
+- No hay informacion sobre el dataset de entrenamiento del gate/SAE, lo que impide evaluar su cobertura frente a ataques adversariales.
+- El modelo tiene 0 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion por la comunidad.
+- La nomenclatura "l18" no esta documentada oficialmente en la informacion disponible; la interpretacion como capa 18 es inferida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/elrashid/gate-qwen3-8b-l18
-- SAE asociado: https://huggingface.co/elrashid/sae-qwen3-8b-topk-l18
-- Árbol de ficheros del SAE: https://huggingface.co/elrashid/sae-qwen3-8b-topk-l18/tree/main
+- Hugging Face: https://huggingface.co/elrashid/gate-qwen3-8b-l18
+- DOI asociado: 10.57967/hf/9432
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- DOI: https://doi.org/10.57967/hf/9432

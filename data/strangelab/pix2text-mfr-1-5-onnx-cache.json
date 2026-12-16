@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 407,
+  "downloads_30d": 417,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -155,6 +155,24 @@
       "dataset": "MathClip 0.2.1 engines on Apple M4 CPU, 144 UniMER formulas. Timings exclude failed cases.",
       "metric": "Reference matches ignoring whitespace per reader",
       "value": 60
+    },
+    {
+      "task": null,
+      "dataset": "Cached Pix2Text in MathClip 0.2.1 on Mac CPU, 48 complex printed UniMER formulas. No retry. Missing output scores zero.",
+      "metric": "LaTeX outputs out of 48",
+      "value": 27
+    },
+    {
+      "task": null,
+      "dataset": "Cached Pix2Text in MathClip 0.2.1 on Mac CPU, 48 complex printed UniMER formulas. No retry. Missing output scores zero.",
+      "metric": "Formatted outputs compiled by pdfLaTeX out of 48",
+      "value": 27
+    },
+    {
+      "task": null,
+      "dataset": "Cached Pix2Text in MathClip 0.2.1 on Mac CPU, 48 complex printed UniMER formulas. No retry. Missing output scores zero.",
+      "metric": "Full CDM matches out of 48",
+      "value": 20
     }
   ],
   "sources": []

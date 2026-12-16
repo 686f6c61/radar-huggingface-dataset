@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ISO | Zoom",
-      "url": "https://iso.zoom.us/",
-      "snippet": "Host a Meeting Get started Download Zoom Help Center Service Status"
-    }
-  ]
+  "sources": []
 }

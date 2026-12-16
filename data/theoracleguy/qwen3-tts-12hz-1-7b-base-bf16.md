@@ -2,78 +2,102 @@
 
 ## Resumen
 
-Qwen3-TTS-12Hz-1.7B-Base es un modelo de síntesis de voz (text-to-speech) desarrollado por el equipo Qwen de Alibaba, publicado originalmente en PyTorch y convertido posteriormente al formato MLX por el usuario theoracleguy para su ejecución en hardware Apple Silicon. El modelo emplea una arquitectura de modelo de lenguaje autorregresivo con codebooks discretos múltiples, lo que permite una generación de voz de alta fidelidad con control fino sobre la prosodia, el tono, la velocidad y la emoción.
+Qwen3-TTS-12Hz-1.7B-Base-bf16 es una conversión a formato MLX en precisión BFloat16 (sin cuantizar) del modelo de síntesis de voz Qwen3-TTS-12Hz-1.7B-Base, desarrollado originalmente por el equipo Qwen de Alibaba y publicado en este repositorio por el usuario theoracleguy. Se trata de un modelo de text-to-speech (TTS) orientado a la clonación de voz zero-shot a partir de referencias de audio de tan solo unos tres segundos, con soporte para diez idiomas y clonación de voz entre idiomas.
 
-Esta versión MLX, identificada como `theoracleguy/Qwen3-TTS-12Hz-1.7B-Base-bf16`, contiene 1.928.677.440 parámetros (aproximadamente 1,9 mil millones) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en proyectos propietarios. Su relevancia radica en que ofrece voice cloning y voice design mediante instrucciones en lenguaje natural, además de soporte multilingüe para diez idiomas principales, todo ello en un paquete relativamente ligero que puede ejecutarse en un Mac con memoria unificada moderada.
+El checkpoint tiene 1.928.677.440 parámetros (aproximadamente 1,7B) y un tamaño de repositorio de 4,5 GB en safetensors. La conversión se realizó con mlx-audio 0.3.0 y está optimizada para Apple Silicon (macOS), lo que permite inferencia local y offline sin depender de servicios en la nube. Su relevancia actual radica en que ofrece una alternativa abierta (licencia Apache 2.0) a plataformas comerciales de generación de voz, con privacidad de los datos y control sobre el flujo de audio.
 
-Al estar optimizado para MLX, este modelo es especialmente atractivo para desarrolladores que trabajan en el ecosistema Apple, ya que aprovecha la aceleración por hardware de los chips M1/M2/M3/M4 sin necesidad de GPUs dedicadas. La conversión mantiene la funcionalidad completa del modelo original, permitiendo tanto la generación de voz desde cero como la clonación de voces de referencia a partir de un audio de muestra.
+La nomenclatura "12Hz" hace referencia a la tasa de tokens de audio del modelo (12 tokens por segundo), un detalle técnico relevante para estimar latencia y longitud de secuencia en la generación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje discreto multi-codebook (autoregresivo) |
-| Parametros totales | 1.928.677.440 (1,93 B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | no disponible (modelo de síntesis de voz basado en tokens de audio a 12 Hz; detalles internos no especificados en la información disponible) |
+| Parámetros totales | 1.928.677.440 (aproximadamente 1,7B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (unico formato publicado en esta conversion) |
-| Idiomas soportados | 10 idiomas principales (no detallados en la informacion disponible) |
+| Tipos de cuantización | BF16 (bfloat16) sin cuantizar; el repositorio solo publica la versión BF16 |
+| Idiomas soportados | 10: chino (zh), inglés (en), japonés (ja), coreano (ko), alemán (de), francés (fr), ruso (ru), portugués (pt), español (es), italiano (it) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX, bf16) |
+| Librería | mlx-audio |
+| Pipeline | text-to-speech |
+| Modelo base | Qwen/Qwen3-TTS-12Hz-1.7B-Base |
+| Tamaño del repositorio | 4,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo Qwen3-TTS-12Hz-1.7B-Base utiliza una arquitectura de modelo de lenguaje autorregresivo con multiples codebooks discretos, un enfoque que permite representar la senal de audio como una secuencia de tokens discretos de alta resolucion. A diferencia de los sistemas TTS clasicos basados en vocoders o en modelos de atencion, esta arquitectura unifica el modelado del texto y del audio en un unico marco, facilitando la generacion de voz con control explicito sobre caracteristicas prosodicas como el tono, la velocidad y la expresion emocional.
+La información disponible no detalla la arquitectura interna del modelo (tipo de transformer, mecanismo de atención, componentes de códec de audio, etc.). Se sabe que el modelo opera con una tasa de tokens de audio de 12 Hz, lo que implica que cada segundo de audio se representa con 12 tokens, un diseño orientado a reducir la longitud de secuencia y facilitar la generación de audio de forma eficiente.
 
-El entrenamiento se ha realizado con datos de voz de alta calidad, aunque no se han publicado detalles especificos sobre el volumen de tokens, la composicion del dataset o el uso de tecnicas como RLHF o DPO en la informacion disponible. La conversion a MLX se realizo con la libreria mlx-audio version 0.3.0, que preserva los pesos originales en formato bf16 y adapta la ejecucion al framework de Apple. El modelo original de Qwen tambien incluye una variante llamada VoiceDesign que permite disenar voces sinteticas mediante descripciones en lenguaje natural, pero esta version Base se centra en la generacion directa a partir de texto y audio de referencia.
+El checkpoint es la variante "Base" del modelo Qwen3-TTS de 1,7B, especializada en clonación de voz basada en referencia. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de las capacidades funcionales descritas (clonación zero-shot, clonación entre idiomas, generación expresiva y streaming). El repositorio es una conversión de formato (de los pesos originales de Qwen a MLX bf16) realizada con mlx-audio 0.3.0, no un entrenamiento nuevo.
 
 ## Capacidades
 
-- Generacion de voz natural de alta fidelidad a partir de texto, con control de tono, velocidad y expresion emocional.
-- Voice cloning: es capaz de replicar la voz de un hablante a partir de un audio de referencia (zero-shot).
-- Voice design: mediante la variante VoiceDesign (no incluida en esta conversion) se pueden crear voces sinteticas personalizadas usando instrucciones en lenguaje natural.
-- Soporte multilingue para 10 idiomas principales, aunque la lista concreta no se especifica en la informacion disponible.
-- Control adaptativo de la prosodia, lo que permite ajustar la entonacion y el ritmo de la voz generada.
-- Integracion con la libreria mlx-audio, que ofrece una API sencilla para generar audio desde Python o linea de comandos.
+- Generación de voz (text-to-speech) de alta fidelidad a partir de texto.
+- Clonación de voz zero-shot a partir de muestras de referencia de aproximadamente tres segundos.
+- Clonación de voz entre idiomas: generar voz en un idioma distinto al de la referencia preservando las características del hablante.
+- Soporte multilingüe en 10 idiomas: chino, inglés, japonés, coreano, alemán, francés, ruso, portugués, español e italiano.
+- Síntesis expresiva con ritmo, entonación y entrega conversacional naturales.
+- Generación de audio en streaming (etiqueta "streaming-tts").
+- Capacidad de narración para voz en off, audiolibros y diálogos multihablante.
+- Inferencia local y offline (sin envío de datos a la nube en el núcleo de la inferencia).
+- Integración con mlx-audio y con la aplicación de escritorio OpenVox AI (Mac y Windows).
+- No se menciona soporte de tool calling, function calling ni razonamiento multi-paso (no aplica a un modelo TTS).
 
 ## Casos de uso
 
-- **Atencion al cliente automatizada**: el modelo puede generar respuestas de voz naturales para sistemas IVR o chatbots con voz, manteniendo una entonacion adecuada en conversaciones multi-turno. Su capacidad de voice cloning permite personalizar la voz del asistente segun la marca.
-- **Produccion de audiobooks**: con la clonacion de voz, un narrador profesional puede generar la narracion completa de un libro manteniendo su voz y estilo, reduciendo significativamente el tiempo de grabacion en estudio.
-- **Doblaje de video y localizacion**: el soporte multilingue y el control de prosodia permiten doblar contenido audiovisual a varios idiomas con una calidad aceptable, ajustando la velocidad y la emocion para sincronizar con la escena.
-- **Asistentes virtuales y dispositivos IoT**: al ser un modelo ligero (1,9 B parametros) y ejecutable en Apple Silicon, puede integrarse en aplicaciones de escritorio o en dispositivos como HomePod para proporcionar respuestas de voz personalizadas.
-- **Generacion de contenido para podcasts y redes sociales**: los creadores pueden generar locuciones para videos, anuncios o podcasts sin necesidad de un estudio de grabacion, utilizando la clonacion de voz para mantener una identidad sonora consistente.
-- **Herramientas de accesibilidad**: personas con discapacidad visual o dificultades de lectura pueden beneficiarse de sistemas de lectura de pantalla que generan voz natural y expresiva, mejorando la experiencia de uso frente a voces roboticas tradicionales.
+- Audiolibros y narración de documentos largos: el modelo convierte libros, documentos y guiones extensos en audio narrado con voz consistente, usando una referencia de voz clonada de pocos segundos para mantener la identidad del narrador a lo largo del texto.
+- Doblaje multilingüe: gracias a la clonación de voz entre idiomas, se puede generar una pista de voz en español, francés o alemán preservando las características del hablante original, lo que resulta útil en flujos de localización basados en subtítulos.
+- Voz en off para vídeo y presentaciones: generación de narración profesional para vídeos de YouTube, documentales, contenido educativo y presentaciones, con control de la voz mediante referencias autorizadas.
+- Producción de pódcasts y diálogos multihablante: creación de conversaciones entre varios personajes o entrevistas sintéticas combinando distintas voces clonadas, con entrega conversacional natural.
+- Asistentes de voz locales y privados: integración en aplicaciones de escritorio en Apple Silicon que requieren síntesis de voz sin conexión, manteniendo los guiones y las grabaciones de referencia en el dispositivo.
+- Accesibilidad y lectura de contenido: conversión de texto a voz para personas con discapacidad visual o para lectura de artículos y correos, con voces personalizadas y soporte en diez idiomas.
+- Generación de voces sintéticas reutilizables: creación de una biblioteca de voces propias a partir de grabaciones cortas autorizadas para reutilizarlas en distintos proyectos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La pagina del modelo original en Hugging Face no incluye tablas comparativas con otros sistemas TTS, ni metricas objetivas como MOS (Mean Opinion Score) o WER en tareas de sintesis. Se recomienda consultar el repositorio oficial de Qwen3-TTS para futuras actualizaciones.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **Plataforma**: este modelo esta optimizado para Apple Silicon (chips M1, M2, M3 o M4) mediante el framework MLX. No tiene soporte oficial para GPUs NVIDIA o AMD.
-- **Memoria RAM unificada**: la version bf16 ocupa aproximadamente 3,9 GB en memoria (1,93 B parametros x 2 bytes). Se recomienda un minimo de 8 GB de RAM unificada para ejecutar el modelo sin problemas, aunque 16 GB ofrecen mayor margen para cargar el modelo completo y procesar audios de referencia.
-- **Almacenamiento**: el repositorio pesa 4,5 GB, por lo que se necesita espacio libre adicional para descargar y cargar los pesos.
-- **Despliegue**: se utiliza la libreria `mlx-audio`, que proporciona una interfaz de linea de comandos y una API Python. No se mencionan opciones de despliegue en servidores con GPUs convencionales, ya que MLX es exclusivo de Apple.
-- **Latencia**: no se han publicado mediciones de latencia o throughput. Al ser un modelo autoregresivo, la velocidad de generacion depende de la longitud del texto y de la potencia del chip, pero se espera un rendimiento aceptable en chips M2 o superiores para aplicaciones interactivas.
+- VRAM/memoria estimada para inferencia: el repositorio ocupa 4,5 GB en bf16 sin cuantizar; se requiere memoria unificada o VRAM suficiente para cargar los pesos en bf16 (del orden de 4-5 GB) más el overhead de inferencia y el códec de audio.
+- GPU recomendadas: no se especifican GPU concretas en la información disponible; el modelo está optimizado para Apple Silicon (MLX) en macOS.
+- ¿Cabe en GPU de consumo? No se indica explícitamente; por tamaño (1,7B en bf16) es plausible en GPUs de consumo con suficiente memoria, pero no hay confirmación en la información proporcionada.
+- Opciones de despliegue: mlx-audio (librería principal), aplicación OpenVox AI (Mac y Windows). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente en la documentacion proporcionada para realizar una comparativa objetiva con otros modelos TTS de tamano similar (por ejemplo, XTTS, Bark o VITS). La informacion disponible no incluye benchmarks estandarizados ni especificaciones detalladas de estos modelos alternativos. Se recomienda consultar el repositorio oficial de Qwen3-TTS para comparaciones cualitativas y metricas cuando esten disponibles.
+No se proporcionan datos de benchmarks ni comparativas directas con otros modelos TTS en la información disponible. Como referencia estructural, el modelo compite en la categoría de TTS open source con clonación de voz zero-shot y soporte multilingüe, pero no se dispone de cifras comparativas verificables.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3-TTS-12Hz-1.7B-Base-bf16 (este) | ~1,7B (1.928.677.440) | no disponible | Apache 2.0 | Hugging Face (MLX bf16) |
+| Qwen/Qwen3-TTS-12Hz-1.7B-Base (original) | ~1,7B | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Idiomas limitados**: aunque se mencionan 10 idiomas principales, no se detalla cuales son ni la calidad relativa en cada uno. Es posible que el rendimiento sea inferior en idiomas menos representados en el entrenamiento.
-- **Riesgo de alucinaciones**: como modelo de lenguaje aplicado a audio, puede generar palabras o sonidos incorrectos, especialmente con entradas ruidosas o fuera de distribucion.
-- **Sesgos en la voz**: la clonacion de voz puede perpetuar sesgos presentes en los datos de entrenamiento, como acentos regionales o caracteristicas de genero, lo que debe tenerse en cuenta en aplicaciones comerciales.
-- **Control limitado en la version Base**: la version Base no incluye la funcionalidad de voice design mediante instrucciones en lenguaje natural; para ello se requiere la variante VoiceDesign, no incluida en esta conversion.
-- **Dependencia de Apple Silicon**: al ser un modelo MLX, no se puede ejecutar en infraestructura de servidores con GPUs NVIDIA estandar sin una conversion adicional a otro formato (por ejemplo, PyTorch o ONNX), lo que limita su portabilidad.
-- **Licencia Apache 2.0**: aunque permite uso comercial, es recomendable revisar los terminos de la licencia del modelo original de Qwen, ya que podrian existir restricciones adicionales sobre el uso de los datos de entrenamiento o la redistribucion.
+- No se documentan sesgos conocidos en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la síntesis de voz puede producir artefactos, prosodia incorrecta o pronunciación errónea en textos fuera de dominio; no hay datos de evaluación al respecto.
+- Limitaciones de contexto e idioma: se soportan 10 idiomas, pero no se especifican límites de longitud de texto de entrada ni calidad por idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la clonación de voz plantea requisitos éticos y legales sobre el consentimiento de la persona cuya voz se clona; la model card insiste en el uso de grabaciones de referencia "autorizadas".
+- El repositorio es una conversión de terceros (theoracleguy) del modelo original de Qwen; conviene verificar la fidelidad de la conversión frente al checkpoint oficial.
+- La model card incluye contenido promocional de OpenVox AI; parte de las capacidades descritas (interfaz gráfica, biblioteca de voces, diseño de voz) pertenecen a esa aplicación y no al modelo en sí.
+- Optimizado para Apple Silicon/MLX; en otras plataformas puede requerir conversión adicional.
+- No se dispone de información sobre latencia, throughput ni requisitos de hardware verificados.
 
 ## Enlaces
 
-- [Modelo convertido a MLX en Hugging Face](https://huggingface.co/theoracleguy/Qwen3-TTS-12Hz-1.7B-Base-bf16)
-- [Modelo original Qwen3-TTS-12Hz-1.7B-Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base)
-- [Repositorio oficial de Qwen3-TTS en GitHub](https://github.com/QwenLM/Qwen3-TTS)
-- [Variante VoiceDesign en ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign)
-- [Documentacion de mlx-audio](https://github.com/Blaizzy/mlx-audio) (no incluida en la informacion, pero relevante para el uso del modelo)
+- Repositorio en Hugging Face: https://huggingface.co/theoracleguy/Qwen3-TTS-12Hz-1.7B-Base-bf16
+- Modelo base original: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+- OpenVox AI (sitio oficial): https://openvoxai.com/
+- OpenVox AI para Mac: https://openvoxai.com/text-to-speech-for-mac
+- OpenVox AI para Windows: https://openvoxai.com/offline-tts-for-windows
+- Guía de Qwen3-TTS en OpenVox: https://openvoxai.com/models/qwen3-tts
+- Modelos locales de voz: https://openvoxai.com/models
+- Precios de OpenVox: https://openvoxai.com/pricing
+- Documentación de OpenVox: https://openvoxai.com/support
+- MLX (repositorio): https://github.com/ml-explore/mlx
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Referencia arXiv citada en los tags: arxiv:2601.15621

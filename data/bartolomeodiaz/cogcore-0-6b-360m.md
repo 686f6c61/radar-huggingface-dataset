@@ -2,100 +2,97 @@
 
 ## Resumen
 
-CogCore 0.6B es un modelo de lenguaje de tipo decoder-only derivado de Qwen/Qwen3-0.6B-Base, afinado por el autor independiente BartolomeoDiaz para una tarea muy concreta: la prediccion de la ejecucion de funciones Python. El modelo recibe el codigo fuente de una funcion y una llamada, y produce una traza paso a paso seguida del valor de retorno (direccion *forward*); o bien, dado un programa y un valor de salida, propone una llamada de entrada que lo produce (direccion *backward*). Esta especializacion lo emparenta con la familia de benchmarks CRUXEval.
+CogCore 0.6B (360M tokens) es un modelo de lenguaje de 596 millones de parametros desarrollado por BartolomeoDiaz, obtenido mediante fine-tuning de Qwen/Qwen3-0.6B-Base sobre 360 millones de tokens. Su proposito es especializado y poco comun: trazar la ejecucion de funciones Python paso a paso para predecir el valor de retorno de una llamada (**forward**) o, a la inversa, encontrar una llamada que devuelva un valor dado (**backward**).
 
-El entrenamiento consistio en 360 millones de tokens, mitad trazas de ejecucion de CPython y mitad texto web educativo (FineWeb-Edu), partiendo de los pesos base de Qwen3-0.6B. El resultado es un modelo de aproximadamente 596 millones de parametros totales (los 360M del nombre se refieren a tokens de entrenamiento, no a parametros) con licencia Apache 2.0 y pesos publicados tanto en safetensors como en GGUF.
+El modelo resuelve el problema de razonamiento sobre ejecucion de programas, una tarea evaluada por benchmarks como CRUXEval, donde obtiene un 66,14 % en prediccion de salida (CRUXEval-O) y un 48,94 % en prediccion de entrada (CRUXEval-I). Es relevante porque demuestra que un modelo de 0,6B de parametros, entrenado con una mezcla del 50 % de trazas de ejecucion de CPython y un 50 % de texto de FineWeb-Edu, puede abordar tareas de ejecucion simbolica con una reproducibilidad muy alta (acuerdo por item del 99,2–100 % entre semillas).
 
-Su relevancia es la de un modelo pequeno y desplegable en hardware modesto que aborda una capacidad poco habitual: razonamiento sobre semantica operacional de codigo, util para investigacion en interpretacion de programas, generacion de tests o verificacion ligera. No es un modelo conversacional ni un asistente general; es una herramienta de proposito especifico que se invoca con plantillas de prompt fijas y decodificacion greedy.
+Se distribuye en safetensors (F16, reconstruido exactamente desde el GGUF) y en GGUF para llama.cpp, con licencia Apache 2.0. No es un modelo de chat: requiere prompts en formato crudo con secciones `### Program`, `### Input`, `### Trace`, `### Output` y `### Find`, y decodificacion greedy.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3-0.6B-Base) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3-0.6B-Base) |
 | Parametros totales | 596.049.920 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (GGUF); safetensors en F16 y uso en float32 segun la model card |
-| Idiomas soportados | no disponible (entrenado con texto en ingles y codigo Python) |
+| Tipos de cuantizacion | F16 (safetensors y GGUF); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF (llama.cpp) |
+| Formato de pesos | safetensors (F16) y GGUF (F16, para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen3-0.6B-Base, sin modificaciones estructurales documentadas. El ajuste fino se realizo con AdamW y una tasa de aprendizaje maxima de 2e-5 sobre 360 millones de tokens, con una composicion del 50% de trazas de ejecucion de funciones Python y 50% de texto de FineWeb-Edu. Dentro del bloque de trazas, el 70% corresponde a ejemplos en direccion forward y el 30% a direccion backward.
+El modelo parte de Qwen/Qwen3-0.6B-Base, un transformer decoder-only de 596 millones de parametros, y se somete a un fine-tuning sobre 360 millones de tokens. La mezcla de entrenamiento es un 50 % de trazas de ejecucion de funciones Python (70 % en direccion forward y 30 % en direccion backward) y un 50 % de texto de FineWeb-Edu. Las funciones de las trazas provienen de KodCode-V1, kernels de algoritmos escritos a mano y programas generados.
 
-Las funciones de entrenamiento provienen de tres fuentes: el dataset KodCode-V1, kernels de algoritmos escritos a mano y programas generados. El modelo no emplea formato de chat: se invoca con plantillas de texto plano basadas en encabezados (`### Program`, `### Input`, `### Trace`, `### Output`, `### Find`) y decodificacion greedy. El autor publica siete ejemplos en el formato exacto de entrenamiento en `examples/training_examples.jsonl`. No se documenta uso de RLHF ni DPO, ni innovaciones de decodificacion especulativa o atencion lineal.
+El entrenamiento emplea AdamW con un learning rate pico de 2e-5. No se menciona RLHF, DPO ni tecnicas de alineacion. La innovacion principal no esta en la arquitectura sino en la formulacion de la tarea: el modelo aprende a emitir una traza intermedia (`### Trace`) antes de la respuesta final, lo que actua como razonamiento en cadena sobre la ejecucion del programa. El autor proporciona siete ejemplos en el formato exacto de entrenamiento en `examples/training_examples.jsonl`.
 
 ## Capacidades
 
-- Prediccion de salida (*forward*): dada una funcion Python y una llamada concreta, genera una traza de ejecucion paso a paso y el valor de retorno final.
-- Prediccion de entrada (*backward*): dado el codigo de una funcion y un valor de salida, propone una llamada de entrada que produce ese valor.
-- Razonamiento sobre semantica operacional: simulacion de bucles, recursion, mutacion de variables y expresiones aritmeticas basicas a traves de la traza.
-- Generacion de texto general: conserva parte de la capacidad del modelo base gracias al 50% de FineWeb-Edu en el entrenamiento.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso mas alla de la traza interna de la funcion.
-- Sin capacidades de vision ni audio.
-- Sin modo de razonamiento explicito con etiquetas think.
-- Multilingue: no documentado; el entrenamiento se centra en codigo Python y texto en ingles.
+- Prediccion de salida de funciones Python (forward): dado el codigo y una llamada, genera la traza de ejecucion y el valor de retorno.
+- Prediccion de entrada (backward): dado el codigo y un valor de salida, encuentra una llamada que lo produzca.
+- Trazado paso a paso de la ejecucion de funciones Python, incluyendo bucles y recursion (el ejemplo de la model card usa el algoritmo de Euclides para el MCD).
+- Generacion de codigo y texto general, heredada del modelo base y del 50 % de FineWeb-Edu.
+- No es un modelo de chat: no soporta formato conversacional ni etiquetas think.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado como tal; el razonamiento multi-paso se limita al trazado interno de la ejecucion.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: modo de trazado explicito (`### Trace`) y decodificacion greedy determinista.
 
 ## Casos de uso
 
-- Investigacion en interpretacion de programas: usar la direccion forward para obtener trazas ejecutables de funciones y compararlas con la ejecucion real de CPython, midiendo donde diverge el modelo.
-- Generacion de casos de prueba: la direccion backward permite proponer entradas que alcanzan un valor de salida objetivo, util para construir tests de cobertura sobre funciones con ramas dificiles de activar.
-- Ensenanza de programacion: la traza paso a paso sirve como material didactico para explicar como evoluciona el estado de un algoritmo (por ejemplo, el algoritmo de Euclides del ejemplo de la model card).
-- Pre-filtrado en pipelines de evaluacion de codigo: ejecutar el modelo sobre funciones candidatas para detectar comportamientos inesperados antes de lanzar la ejecucion real, ahorrando coste computacional.
-- Analisis estatico asistido: complementar herramientas como mypy o pylint con una prediccion del valor de retorno, util en revision de codigo automatizada sobre funciones pequenas.
-- Extraccion de invariantes: ejecutar repetidamente la direccion backward con distintos valores de salida para inferir el rango de entradas que produce cada salida, apoyando la documentacion automatica de funciones.
-- Prototipado en hardware de consumo: al ser un modelo de 0.6B en F16, cabe en GPUs de gama media y permite iterar rapidamente en experimentos de ejecucion simbolica.
+- Verificacion de funciones en pipelines de CI/CD: dado un fragmento de codigo y una llamada concreta, el modelo predice el retorno y permite contrastarlo con la ejecucion real para detectar regresiones sin ejecutar codigo en entornos no confiables.
+- Generacion de tests unitarios: en modo backward, dado un valor de salida esperado, el modelo propone una llamada de entrada que lo produce, util para construir casos de prueba.
+- Tutoria de programacion: el modelo emite la traza paso a paso de una funcion, lo que sirve para explicar a estudiantes como evoluciona el estado de las variables en bucles y recursion.
+- Analisis estatico asistido: integrado en un linter o revisor de codigo, puede señalar llamadas cuyo retorno previsto no coincide con el esperado por el desarrollador.
+- Educacion en algoritmos: con funciones como el MCD, ordenacion o busqueda, el modelo genera trazas legibles que documentan el comportamiento del algoritmo.
+- Evaluacion de modelos de razonamiento sobre codigo: sirve como modelo de referencia pequeno y reproducible para comparar tecnicas de prompting o fine-tuning en tareas CRUXEval.
+- Prototipado de asistentes de depuracion: el formato de salida estructurado (`### Trace`, `### Output`) facilita el parseo en herramientas de depuracion automatizada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| CRUXEval-O (prediccion de salida, 784 items) | pass@1 | 65.8% |
-| CRUXEval-I (prediccion de entrada) | pass@1 | 49.0% |
+Evaluacion en CRUXEval (784 items por suite), juzgada ejecutando la respuesta, con decodificacion greedy, dos ejemplos resueltos por pregunta y diez repeticiones con semillas 1–10:
 
-Las cifras corresponden a decodificacion greedy, con dos ejemplos resueltos por pregunta y respuestas validadas mediante ejecucion real. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
+| Suite | Media | Rango | Acuerdo por item con semilla 1 |
+|---|---|---|---|
+| CRUXEval-O (prediccion de salida) | 66,14 | 65,94–66,33 | 99,6–100,0 % |
+| CRUXEval-I (prediccion de entrada) | 48,94 | 48,72–49,23 | 99,2–99,7 % |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en F16: aproximadamente 1,2 GB para los pesos (596M parametros a 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 2 y 3 GB.
-- En float32 (como en el ejemplo de la model card): alrededor de 2,4 GB solo para pesos, con picos de 4 a 5 GB.
-- En cuantizacion GGUF Q8: aproximadamente 0,6 GB; en Q4: alrededor de 0,4 GB.
-- Cabe holgadamente en GPUs de consumo: RTX 3060 12 GB, RTX 4060, RTX 4090, e incluso en GPUs con 4 GB de VRAM en cuantizacion.
-- Tambien es viable en CPU mediante llama.cpp con el GGUF publicado.
-- Opciones de despliegue: transformers (referencia de la model card), llama.cpp con el GGUF, y potencialmente vLLM o TGI por los tags del repositorio, aunque no se documenta configuracion especifica.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en F16 (596M parametros), mas overhead de activaciones y cache KV; en cuantizaciones de 8 o 4 bits (no documentadas por el autor) bajaría a unos 0,6–0,3 GB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente; tambien cabe en CPU.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en equipos sin GPU mediante llama.cpp.
+- Opciones de despliegue: transformers (safetensors), llama.cpp (GGUF), text-generation-inference (el tag `text-generation-inference` y `endpoints_compatible` estan presentes), y cualquier runtime compatible con GGUF como Ollama o LM Studio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CRUXEval-O | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CRUXEval-O / I | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CogCore 0.6B | 596M | no disponible | 65.8% | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| CogCore 0.6B (360M tokens) | 596M | no disponible | 66,14 / 48,94 | Apache 2.0 | Hugging Face (safetensors y GGUF) |
 | Qwen3-0.6B-Base (modelo base) | 596M | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-0.5B | ~494M | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Modelos especializados en CRUXEval de mayor tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas especializadas en ejecucion de codigo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion cuantitativa con alternativas especializadas no es posible con la informacion disponible: no se han publicado cifras de CRUXEval para el modelo base ni para otros modelos en la documentacion proporcionada.
+No se dispone de datos de benchmarks del modelo base Qwen3-0.6B-Base en CRUXEval en la informacion proporcionada, por lo que no es posible cuantificar la mejora del fine-tuning frente al base.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base afinado, no un modelo conversacional: no responde a instrucciones en lenguaje natural ni mantiene dialogos; requiere las plantillas exactas de entrenamiento.
-- Alto riesgo de alucinacion en la traza: el modelo predice la ejecucion sin ejecutarla, por lo que puede producir pasos plausibles pero incorrectos, especialmente en funciones con efectos secundarios, excepciones, estructuras de datos complejas o recursion profunda.
-- Rendimiento limitado en la direccion backward (49.0% en CRUXEval-I), lo que restringe su uso como generador de entradas fiable sin validacion por ejecucion.
-- Entrenado principalmente sobre funciones Python de cierta complejidad; el comportamiento en otros lenguajes o en codigo con dependencias externas no esta documentado.
-- Ventana de contexto no documentada; las funciones largas o las trazas extensas pueden exceder la capacidad efectiva.
-- Idiomas soportados no documentados; el texto de entrenamiento parece centrado en ingles.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la correccion de las predicciones; cualquier integracion en produccion debe validar las salidas mediante ejecucion real.
-- El script `example.py` ejecuta codigo Python proporcionado por el usuario: solo debe usarse con codigo de confianza, como advierte la propia model card.
-- Modelo con cero descargas y un solo like en el momento de la consulta: no hay evidencia de uso en produccion ni validacion independiente.
+- Sesgos conocidos: no documentados por el autor; al entrenarse con un 50 % de FineWeb-Edu, puede heredar sesgos del texto web.
+- Riesgo de alucinacion: el modelo puede generar trazas plausibles pero incorrectas; el autor recomienda verificar ejecutando la funcion.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada y los idiomas soportados no estan disponibles; el entrenamiento se centra en Python y texto en ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; el modelo base Qwen3-0.6B-Base tambien es Apache 2.0.
+- No es un modelo de chat: usar prompts conversacionales produce resultados degradados; hay que respetar el formato crudo con secciones `###`.
+- Decodificacion greedy recomendada: el muestreo puede degradar la reproducibilidad.
+- El script `example.py` ejecuta codigo Python arbitrario para verificar respuestas; solo debe usarse con codigo de confianza.
+- El modelo tiene un unico like y 728 descargas, lo que indica una validacion comunitaria muy limitada; no hay evaluaciones independientes.
+- El repositorio ocupa 2,4 GB, desproporcionado para un modelo de 596M parametros, probablemente por incluir varias copias de pesos (safetensors y GGUF).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BartolomeoDiaz/cogcore-0.6b-360m
-- Modelo base Qwen3-0.6B-Base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Dataset KodCode-V1 (mencionado en el entrenamiento): https://huggingface.co/datasets/KodCode/KodCode-V1
-- Dataset FineWeb-Edu (mencionado en el entrenamiento): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Benchmark CRUXEval (referencia de evaluacion): https://github.com/facebookresearch/cruxeval
-- Repositorio llama.cpp (para el GGUF): https://github.com/ggml-org/llama.cpp
+- Hugging Face: https://huggingface.co/BartolomeoDiaz/cogcore-0.6b-360m
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- CRUXEval (benchmark referenciado): no disponible en la informacion proporcionada
+- Repositorio de codigo o paper: no disponible en la informacion proporcionada

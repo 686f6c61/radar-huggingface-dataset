@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "nortan2027/ekigou-gemma3-1b-8bit",
+  "slug": "nortan2027-ekigou-gemma3-1b-8bit",
+  "author": "nortan2027",
+  "url": "https://huggingface.co/nortan2027/ekigou-gemma3-1b-8bit",
+  "created_at": "2026-12-16T14:35:19.000Z",
+  "updated_at": "2026-12-16T14:44:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "gemma3_text",
+    "text-generation",
+    "conversational",
+    "en",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1301875840,
+  "parameters_human": "1.30B",
+  "storage_bytes": 1416833253,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

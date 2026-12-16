@@ -2,100 +2,94 @@
 
 ## Resumen
 
-ESC Assistant E2B es un adaptador LoRA (fusionado y cuantizado) sobre `google/gemma-4-E2B-it`, orientado a la conversion de instrucciones en lenguaje natural a un formulario JSON estructurado. Lo desarrolla el usuario `leemonta9482` y su proposito es actuar como capa de interpretacion en el sistema de gestion de aulas universitarias ESC (관리자 AI 비서, asistente de administracion): el modelo traduce una frase del administrador a una unica linea JSON con los campos normalizados, mientras que el calculo de fechas, la validacion y la aplicacion de cambios quedan en el servidor.
+ESC-assistant-e2b es un adaptador LoRA de tipo structured-output, desarrollado por el usuario leemonta9482, que convierte frases en lenguaje natural de un administrador en una única línea de JSON con un esquema fijo. Se construye sobre el modelo base google/gemma-4-E2B-it y está diseñado para el sistema de cartelería de aulas universitarias ESC (관리자 AI 비서, asistente de administración de aulas). El modelo no calcula fechas, no valida ni aplica cambios: esas tareas las realiza el servidor, y el modelo solo mapea expresiones del texto a los campos del formulario.
 
-El modelo es deliberadamente acotado: cubre un conjunto cerrado de 18 tareas administrativas y devuelve `unknown` para cualquier peticion fuera de ese dominio. No pretende razonar ni ejecutar acciones, solo extraer y mapear expresiones a campos. Esta especializacion reduce la superficie de error, pero tambien limita su reutilizacion fuera del contexto ESC.
-
-Se publica como version 0.1.0, con licencia Apache-2.0 heredada del modelo base, y con un rendimiento por debajo de los objetivos de calidad declarados por el propio autor. Su interes actual es como ejemplo de pipeline completo (fine-tuning LoRA, fusion, cuantizacion y despliegue en navegador via WebLLM/WebGPU) y como caso de estudio de extraccion estructurada con modelos pequenos.
+El modelo está afinado con LoRA sobre el modelo base y posteriormente cuantizado, con webllm como herramienta de ejecución. El repositorio ocupa 3,9 GB, declara licencia Apache-2.0 y está orientado exclusivamente al idioma coreano (ko). Su relevancia radica en que demuestra un patrón de despliegue en el que un modelo pequeño y cuantizado, ejecutado en el navegador mediante WebGPU, resuelve una tarea de extracción estructurada con alta precisión y errores de formato nulos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Gemma 4 E2B); adaptador LoRA fusionado y cuantizado |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizacion aplicada tras la fusion del adaptador (formato exacto no disponible); ejecucion via WebLLM |
+| Arquitectura | Transformer (modelo base google/gemma-4-E2B-it) con adaptador LoRA fusionado y cuantizado |
+| Parametros totales | No disponible (el modelo base es de 2B, segun el sufijo E2B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantizado tras la fusion del LoRA; el tipo concreto no está disponible (ejecución con webllm) |
 | Idiomas soportados | Coreano (ko) |
-| Licencia | Apache-2.0 (segun la licencia del modelo base) |
-| Formato de pesos | no disponible (repositorio de 2.8 GB; compatible con WebLLM) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No disponible (repositorio de 3,9 GB; no se detalla si safetensors, GGUF u otro) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it`, un transformer decoder-only instruction-tuned, sobre el que se aplica un fine-tuning con LoRA. Tras el entrenamiento, el adaptador se fusiona en los pesos base y el resultado se cuantiza para su ejecucion en el navegador mediante WebLLM sobre WebGPU. La tarea se plantea como generacion condicionada: la entrada es una instruccion de sistema mas una linea `관리자: <frase>` (con posible prefijo de estado proporcionado por el servidor) y la salida es una unica linea JSON que respeta un esquema fijo.
+El modelo parte de google/gemma-4-E2B-it, un transformer de la familia Gemma 4 de aproximadamente 2B de parámetros, y se le aplica un ajuste fino con LoRA que después se fusiona con los pesos base y se cuantiza. La tarea es de extracción estructurada: la entrada es una instrucción de sistema más una línea con el prefijo `관리자:` (administrador) y, si existe, un prefijo de estado proporcionado por el servidor; la salida es una única línea de JSON conforme a un esquema de 18 operaciones. Las peticiones fuera de esas 18 operaciones deben devolverse como `unknown`.
 
-El conjunto de entrenamiento consta de 10.517 frases generadas a partir de plantillas con valores ficticios (edificios, aulas, asignaturas, profesores y estudiantes inventados) y variantes de reformulacion producidas con Claude. No se incluyen nombres reales de personas ni instituciones ni registros operativos reales. La evaluacion se realizo sobre 305 frases de prueba no vistas (300 redactadas por una IA imitando el estilo del administrador y 5 de un administrador real) junto con 381 frases contractuales. No se documenta el uso de RLHF o DPO, ni el volumen de tokens de entrenamiento.
+El conjunto de entrenamiento consta de 10.462 frases: 5.262 escritas directamente en estilo de administrador (generadas por un subagente de Claude, con comprobación automática y revisión humana por muestreo) más 5.200 ejemplos y variantes construidos a partir de plantillas de frase con valores ficticios. No se incluyen nombres reales de personas ni de escuelas, ni registros operativos reales. El conjunto de prueba tiene 305 frases (300 escritas por IA en estilo de administrador y 5 de administradores reales), excluidas del entrenamiento junto con frases similares.
 
 ## Capacidades
 
-- Conversion de frases administrativas en coreano a un JSON de una sola linea con esquema fijo.
-- Clasificacion de intencion dentro de un conjunto cerrado de 18 tareas administrativas.
-- Extraccion de campos (fecha, aula, asignatura, profesor, etc.) a partir del texto de la instruccion.
-- Rechazo explicito de peticiones fuera de dominio mediante la etiqueta `unknown`.
-- Manejo de prefijos de estado inyectados por el servidor en conversaciones multi-turno.
-- Generacion con formato estricto: 0,0 % de errores de formato en la evaluacion reportada.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (no documentado).
-- Multilingue: no; entrenado y evaluado unicamente en coreano.
+- Conversión de frases en lenguaje natural a JSON de una sola línea según un esquema fijo.
+- Clasificación de intención entre 18 operaciones predefinidas y devolución de `unknown` fuera de ese conjunto.
+- Extracción de campos (fechas, periodos, valores) a partir de expresiones del administrador.
+- Salida estrictamente estructurada, con formato JSON validable por el servidor.
+- Soporte de estado conversacional mediante un prefijo de estado que aporta el servidor.
+- Ejecución en cliente mediante WebGPU (webllm), sin necesidad de servidor de inferencia dedicado.
+- No se documentan capacidades de razonamiento general, código, matemáticas, visión, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Asistente de administracion de aulas: el modelo recibe la frase del administrador y devuelve el JSON de accion, que el servidor valida y aplica tras confirmacion humana. Adecuado por su salida estricta y su latencia contenida.
-- Creacion de reservas de espacios: a partir de "reserva el aula X el martes a las 10", extrae los campos de aula y fecha para que el servidor resuelva la fecha concreta y compruebe disponibilidad.
-- Modificacion de horarios de asignaturas: mapea la peticion a los campos de asignatura, profesor y franja horaria, dejando la validacion de solapamientos al backend.
-- Cancelacion de eventos programados: identifica la intencion de borrado y los campos identificadores; el servidor aplica la operacion solo tras la pantalla de confirmacion.
-- Despliegue en navegador sin backend de inferencia: al ejecutarse con WebLLM sobre WebGPU, permite integrar el asistente en la propia interfaz web del administrador sin enviar texto a un servicio externo.
-- Filtrado de peticiones no soportadas: al devolver `unknown` fuera de las 18 tareas, sirve como primera capa de validacion que redirige al usuario a la funcionalidad adecuada.
-- Prototipado de pipelines de extraccion estructurada: util como referencia para equipos que quieran replicar el flujo LoRA + fusion + cuantizacion + WebLLM con un modelo pequeno.
+- Asistente de administración de cartelería de aulas: el modelo traduce la frase del administrador a una operación JSON que el servidor valida y aplica tras la pantalla de confirmación, lo que permite gestionar altas, modificaciones y consultas sin formularios manuales.
+- Despliegue en navegador con WebGPU: al ejecutarse con webllm sobre el modelo cuantizado, permite ofrecer el asistente en el propio cliente del administrador, con una latencia media documentada de 2172 ms en un PC de desarrollo con RTX 5070 Ti.
+- Clasificación de intención en un flujo de chat administrativo: la precisión del 96,3% en intención permite enrutar la solicitud a la operación correcta y rechazar peticiones no soportadas mediante `unknown`.
+- Extracción de campos en peticiones de una sola frase: la precisión del 90,3% por campo y el 86,1% de coincidencia completa del formulario lo hacen adecuado para prellenar formularios que el administrador revisa antes de confirmar.
+- Integración en un pipeline de validación en servidor: con un 0,0% de errores de formato y un 0,0% de errores peligrosos (añadir o modificar convertido en borrado), la salida puede parsearse de forma fiable y someterse a comprobaciones adicionales.
+- Prototipado de asistentes estructurados multilingües: sirve como referencia de un flujo completo (modelo base pequeño, LoRA, fusión, cuantización y ejecución en cliente) replicable para otros dominios administrativos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 305 frases de prueba humanas mas 381 frases contractuales, con este modelo cuantizado:
+Evaluación sobre 381 frases de prueba humanas y de contrato, realizada con esta versión cuantizada:
 
 | Metrica | Valor |
 |---|---|
-| Exactitud de intencion | 86,4 % |
-| Exactitud de campos | 80,3 % |
-| Coincidencia completa del formulario | 69,8 % |
-| Errores de formato | 0,0 % |
-| Errores de riesgo (adicion/modificacion interpretada como borrado) | 0,7 % |
-| Latencia media (Chrome WebGPU, RTX 5070 Ti) | 2498 ms |
+| Precision de intencion (intent) | 96,3% |
+| Precision de campo (칸) | 90,3% |
+| Coincidencia completa del formulario | 86,1% |
+| Errores de formato | 0,0% |
+| Errores peligrosos (añadir/modificar convertido en borrar) | 0,0% |
+| Respuesta media (Chrome WebGPU, RTX 5070 Ti) | 2172 ms |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; el repositorio ocupa 2,8 GB, lo que sugiere un peso cuantizado manejable en GPUs de consumo.
-- GPU recomendadas: el autor reporta ejecucion en una RTX 5070 Ti mediante Chrome con WebGPU; no se documentan pruebas en A100, H100 ni otras GPU de datacenter.
-- Cabe en GPU de consumo: si, segun la prueba del autor en RTX 5070 Ti; no se especifican modelos inferiores probados.
-- Opciones de despliegue: WebLLM sobre WebGPU en navegador (herramienta declarada por el autor). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 2498 ms de media por respuesta en el entorno de prueba indicado. Throughput no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de aproximadamente 2B de parámetros y el repositorio ocupa 3,9 GB, por lo que la inferencia cuantizada cabe en GPUs de consumo.
+- GPU recomendadas: no se especifican; la medición de latencia se realizó en una RTX 5070 Ti con Chrome WebGPU.
+- Compatibilidad con GPU de consumo: el despliegue documentado es en navegador con WebGPU, lo que implica ejecución en GPU de consumo compatibles con WebGPU.
+- Opciones de despliegue: webllm (documentada por el autor); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2172 ms de respuesta media en el entorno de prueba indicado; el throughput no está disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ESC Assistant E2B | no disponible | no disponible | Extraccion estructurada en coreano (18 tareas) | Apache-2.0 | Hugging Face |
-| google/gemma-4-E2B-it (base) | no disponible | no disponible | Modelo general instruction-tuned | Licencia Gemma | Hugging Face |
-| Alternativas de extraccion estructurada de proposito general | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ESC-assistant-e2b | ~2B (base Gemma 4 E2B) | No disponible | Extraccion estructurada coreano, LoRA cuantizado | Apache-2.0 | Hugging Face |
+| google/gemma-4-E2B-it | ~2B | No disponible | Modelo base instructivo generalista | No disponible en la informacion | Hugging Face |
+| Alternativas de extraccion estructurada | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada.
+No se dispone de datos de modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Version 0.1.0 de prueba: no alcanza los objetivos declarados por el autor (intencion 97 %, campos 95 %, coincidencia completa 90 %, errores de riesgo por debajo del 0,5 %).
-- El fallo mas frecuente es confundir clases o examenes regulares con eventos del dia, lo que puede producir selecciones de fecha incorrectas.
-- Solo cubre 18 tareas predefinidas; cualquier otra peticion se etiqueta como `unknown`.
-- Entrenado exclusivamente en coreano; no se ha evaluado su comportamiento en castellano ni en otros idiomas.
-- Datos de entrenamiento sinteticos con valores ficticios: posible brecha de dominio frente a frases reales de administradores, evidenciada por la diferencia entre el conjunto de prueba y el uso real.
-- Riesgo de alucinacion de campos: aunque el formato es estricto, los valores extraidos pueden no corresponder a la intencion real (20 % de inexactitud en campos).
-- La salida es solo una propuesta; requiere validacion en servidor y confirmacion del administrador antes de aplicarse. No debe usarse para ejecutar acciones de forma autonoma.
-- Sin datos publicados sobre sesgos especificos, comportamiento multi-turno prolongado ni robustez ante entradas adversarias.
-- Uso comercial permitido por Apache-2.0, sujeto en la practica a los terminos del modelo base Gemma.
+- Versión de prueba (v0.2.0): no alcanza los objetivos de aceptación declarados (intención 97%, campo 95%, coincidencia completa 90%); respecto a v0.1.0 mejora intención en 9,7 puntos, campo en 10,9 puntos y reduce los errores peligrosos del 0,7% al 0%.
+- Falla ocasionalmente en correcciones expresadas después de la pantalla de confirmación y en expresiones de periodo como "esta semana" u "por la tarde".
+- Solo cubre 18 operaciones definidas; cualquier otra petición se devuelve como `unknown`.
+- La salida es una propuesta: requiere validación en servidor y confirmación del administrador antes de aplicarse.
+- Idioma limitado al coreano; no se documenta soporte multilingüe.
+- Los datos de entrenamiento son sintéticos en su mayoría (frases generadas por IA y valores ficticios), con solo 5 frases de administradores reales en el conjunto de prueba, lo que puede limitar la generalización a estilos reales.
+- Licencia Apache-2.0 declarada, sujeta a la licencia del modelo base google/gemma-4-E2B-it, cuyos términos no se detallan en la información disponible.
+- No se documentan sesgos conocidos ni tasas de alucinación fuera de las métricas de evaluación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/leemonta9482/esc-assistant-e2b
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- WebLLM (herramienta de ejecucion declarada): no disponible en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Herramienta de ejecución mencionada: webllm (sin enlace en la información disponible)

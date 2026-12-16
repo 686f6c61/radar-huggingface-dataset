@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Qwen4-Small-MLF-Q5T es una cuantizacion derivada del modelo multimodal Qwen4-35B-A3B del equipo Qwen (Alibaba Group), publicada por mavis-ai. Se construye fusionando en la cabeza de salida el adaptador Multilingual Fix LoRA de LPFchan (Global v3.2, rango 37 sobre la capa de salida) a fuerza 0.6, y aplicando despues una cuantizacion Q5T sobre los pesos. No hay entrenamiento adicional de ningun tipo: es una derivada sin datos del checkpoint original.
+mavis-ai/Qwen4-Small-MLF-Q5T es una compilación cuantizada en formato Q5T del modelo multimodal Qwen4-35B-A3B (Qwen Team, Alibaba), a la que se ha fusionado en la cabeza de salida el adaptador LoRA "Multilingual Fix" de LPFchan (Global v3.2, rango 37) con una intensidad de 0,6. El paquete está pensado para R.E.V.I.S., un sistema operativo cognitivo local para Mac, y se distribuye junto a su borrador MTP (multi-token prediction) para decodificación especulativa.
 
-El modelo base es un MoE multimodal de 35B parametros totales con 3B activos por token, 40 capas (30 Gated DeltaNet y 10 Qwen Sparse Attention, cada una seguida de un bloque de expertos), 256 expertos enrutados con 8 activos mas 1 compartido, tamano oculto 2048 y vocabulario de 248320 entradas. A esto se suma una tabla de embeddings n-gram de 20B parametros (bigramas y trigramas leidos en la capa 2) y un modulo MTP de 2B para decodificacion especulativa. El contexto nativo declarado es de 1.048.576 tokens.
+El modelo base es un transformer híbrido de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos, más una tabla de embeddings de n-gramas de 20.000 millones de parámetros y un módulo MTP de 2.000 millones. La longitud de contexto nativa es de 1.048.576 tokens. La cuantización Q5T almacena los expertos enrutados como tensores con codificación trellis, lo que exige los kernels de decodificación de Q.E.L.V.A.R.I. (el motor de inferencia integrado en R.E.V.I.S.).
 
-La relevancia de esta ficha es acotada: el pack esta disenado exclusivamente para R.E.V.I.S., un "Cognitive OS" local de mavis-ai para macOS 27 o posterior en Apple silicon. Los expertos enrutados se almacenan como tensores con codificacion trellis que requieren kernels especificos, y la tabla n-gram vive en un repositorio aparte que debe descargarse por separado. No funciona en mlx-lm, mlx-vlm, transformers ni vLLM.
+La relevancia de esta ficha radica en que no es un modelo autónomo: requiere un repositorio NGram externo colocado junto al directorio del paquete y no funciona en `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM. Está licenciado bajo Apache 2.0 y no implica entrenamiento alguno por parte de mavis-ai.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido: 30 capas Gated DeltaNet + 10 capas Qwen Sparse Attention, cada una seguida de mezcla de expertos; incluye modulo MTP y tabla de embeddings n-gram |
-| Parametros totales | 16.199.817.107 en safetensors del repo (el modelo base declara 35B totales con 3B activos, mas 20B de n-gram y 2B de MTP) |
-| Parametros activos | 3B (modelo base) |
-| Longitud de contexto | 1.048.576 tokens (nativo, modelo base) |
-| Tipos de cuantizacion | Q5T (trellis-coded) en este pack; tabla n-gram en 8-bit affine (grupo 32) o BF16 segun repositorio |
-| Idiomas soportados | No disponible (la model card no enumera idiomas; el LoRA fusionado apunta a mas de 60 idiomas) |
+| Arquitectura | Transformer híbrido MoE: 40 capas (30 Gated DeltaNet + 10 Qwen Sparse Attention), cada una seguida de mezcla de expertos; hidden size 2048 |
+| Parametros totales | 35B en el modelo base (más 20B de tabla de embeddings de n-gramas y 2B del módulo MTP); el recuento del paquete cuantizado no está verificado |
+| Parametros activos | 3B (256 expertos enrutados, 8 activos por token, más 1 experto compartido; tamaño intermedio de experto 512) |
+| Longitud de contexto | 1.048.576 tokens (nativa) |
+| Tipos de cuantizacion | Q5T con codificación trellis para los expertos enrutados; tabla NGram disponible en 8 bits afín (grupo 32) o BF16 completa |
+| Idiomas soportados | No disponibles (el LoRA fusionado declara mejoras en más de 60 idiomas según su autor) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tensores trellis); tabla n-gram en repositorio separado |
+| Formato de pesos | safetensors (librería `trellis`); requiere tabla NGram externa en formato propio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina atencion lineal con estado recurrente (Gated DeltaNet) en 30 de sus 40 capas y atencion dispersa (Qwen Sparse Attention) en las 10 restantes, con un bloque MoE despues de cada capa. Cada token activa 8 de los 256 expertos enrutados mas 1 compartido, con tamano intermedio de experto 512 y tamano oculto 2048. La tabla de embeddings n-gram contiene 160.003.584 filas de 128 valores y se lee en la capa 2; el modulo MTP de 2B actua como drafter para decodificacion especulativa.
+El modelo base Qwen4-35B-A3B combina 30 capas de Gated DeltaNet con 10 capas de Qwen Sparse Attention, cada una seguida de un bloque de mezcla de expertos con 256 expertos enrutados (8 activos por token) más un experto compartido, con tamaño intermedio de 512 y vocabulario de 248.320 tokens. Adicionalmente lee una tabla de embeddings de n-gramas de 20.000 millones de parámetros (bigramas y trigramas, 160.003.584 filas de 128 valores) en la capa 2, y cuenta con un módulo MTP de 2.000 millones para decodificación especulativa.
 
-No hay entrenamiento en esta publicacion: mavis-ai aplico una cuantizacion sin datos sobre los pesos BF16 de la revision `c06f0c19d9411aba77f8d5948f69ae825c7161cb` de Qwen/Qwen4-35B-A3B. El unico ajuste es la fusion del adaptador de LPFchan (revision `b34eb577a3a488f593a992c8f7a2f82cbf940a67`, Global v3.2) en la cabeza de salida a fuerza 0.6. Segun LPFchan, ese adaptador se obtuvo por regresion ridge en un solo paso sobre las activaciones del propio modelo (sin entrenamiento por gradiente) y reduce chino simplificado espurio, empalmes entre sistemas de escritura y palabras en ingles sueltas en mas de 60 idiomas; esas cifras corresponden al adaptador a escala 1.0 y mavis-ai no las ha reproducido a 0.6.
+El adaptador fusionado es un LoRA de rango 37 aplicado únicamente sobre la capa de salida, resuelto en un solo paso mediante regresión ridge sobre las activaciones del propio modelo, sin entrenamiento por gradiente. Según su autor, reduce caracteres chinos simplificados espurios, empalmes entre sistemas de escritura y palabras en inglés sueltas en más de 60 idiomas. En este paquete se aplica a intensidad 0,6, y mavis-ai no ha reproducido las cifras del autor del adaptador. No se ha realizado ningún entrenamiento adicional por parte de mavis-ai; se trata de una derivada cuantizada sin datos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: el pipeline declarado es image-text-to-text, por lo que acepta imagenes y texto como entrada.
-- Procesamiento de contexto largo: hasta 1.048.576 tokens nativos en el modelo base.
-- Decodificacion especulativa mediante el modulo MTP incluido en el pack.
-- Recuperacion n-gram: la tabla de bigramas y trigramas leida en la capa 2 actua como memoria lexica y de secuencias, dependiente de un repositorio externo.
-- Capacidades multilingues mejoradas por la fusion del LoRA Multilingual Fix (mas de 60 idiomas segun el autor del adaptador).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada; el modelo esta pensado para un entorno multi-agente (R.E.V.I.S.), pero la model card no detalla las capacidades concretas.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto multimodal (pipeline `image-text-to-text`): acepta imagen y texto como entrada.
+- Razonamiento y generación de código y matemáticas, heredados del modelo base.
+- Decodificación especulativa mediante el módulo MTP incluido en el paquete.
+- Mejora multilingüe en la cabeza de salida gracias al LoRA fusionado (más de 60 idiomas según el autor del adaptador).
+- Contexto largo de hasta 1.048.576 tokens.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión: el pipeline declarado es image-text-to-text, pero no se detallan tareas concretas.
 
 ## Casos de uso
 
-- Asistente local en Apple silicon: el pack esta disenado para ejecutarse integramente en un Mac con macOS 27 o posterior mediante el motor de inferencia de R.E.V.I.S., sin enviar datos a la nube; adecuado para flujos de trabajo con requisitos de privacidad.
-- Analisis de documentos e imagenes en local: al ser image-text-to-text, permite extraer y razonar sobre contenido de capturas, PDFs renderizados o fotografias dentro de un pipeline local.
-- Conversaciones de contexto muy largo: con 1.048.576 tokens nativos, permite mantener historiales extensos o procesar corpus completos en una sola ventana, util para revision de codigo o analisis de expedientes.
-- Correccion de calidad multilingue: el LoRA fusionado reduce mezclas de escritura y palabras intrusas en mas de 60 idiomas, lo que lo hace util como generador de contenido en castellano y otras lenguas con menos riesgo de deriva a chino simplificado.
-- Generacion asistida con decodificacion especulativa: el drafter MTP incluido acelera la generacion en el motor R.E.V.I.S., util para tareas interactivas de escritura o resumen donde la latencia importa.
-- Prototipado de agentes locales: al integrarse en un "Cognitive OS" multi-agente, sirve como modelo de razonamiento en flujos de automatizacion de escritorio en Mac, siempre que se valide el soporte real de tool calling en el motor.
+- Asistente local en Mac con R.E.V.I.S.: el paquete está diseñado específicamente para ejecutarse en Q.E.L.V.A.R.I. sobre macOS 27 o posterior, con decodificación especulativa mediante el módulo MTP, lo que permite mantener conversaciones multi-turno con contexto de hasta 1.048.576 tokens sin salir del equipo.
+- Atención al cliente multilingüe: el LoRA fusionado reduce empalmes entre sistemas de escritura y palabras en inglés sueltas en más de 60 idiomas, lo que resulta adecuado para conversaciones con usuarios de idiomas diversos donde el modelo base tiende a mezclar chino simplificado.
+- Procesamiento de documentos largos con imagen y texto: el pipeline image-text-to-text y el contexto de un millón de tokens permiten analizar informes extensos con figuras en una sola pasada.
+- Generación de código en flujos locales de desarrollo: el modelo base está orientado a código y razonamiento; en un entorno R.E.V.I.S. se puede integrar como asistente de programación sin conexión a servicios externos.
+- Investigación sobre cuantización trellis: el paquete sirve como referencia para estudiar la codificación trellis de expertos MoE y su decodificación con kernels específicos en Apple Silicon.
+- Evaluación de adaptadores de corrección multilingüe: al fusionar el LoRA a intensidad 0,6, permite comparar el comportamiento frente al adaptador a escala 1,0 y frente al modelo base sin adaptador.
+- Despliegue en entornos con requisitos de privacidad: al ser 100 % local y no requerir servicios en la nube, encaja en escenarios donde los datos no pueden salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona figuras de KLD y velocidad medidas con la tabla n-gram de 8 bits, pero no incluye los valores numericos.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona figuras de KLD y velocidad medidas con la tabla NGram de 8 bits, pero no incluye los valores numéricos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/espacio unificado estimado: el repo de pesos ocupa 25,4 GB; la tabla n-gram Q8 ocupa 23,04 GB (21,5 GiB) y la version BF16 40,96 GB (38,1 GiB). En total, el conjunto supera los 48 GB en la configuracion estandar y los 66 GB con la tabla completa.
-- GPU recomendadas: exclusivamente Apple silicon con macOS 27 o posterior mediante R.E.V.I.S.; no se documenta soporte para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no en el sentido habitual; requiere un Mac con memoria unificada suficiente para alojar pesos y tabla n-gram simultaneamente.
-- Opciones de despliegue: solo el motor de inferencia integrado en R.E.V.I.S. No es compatible con vLLM, llama.cpp, Ollama, TGI, transformers, mlx-lm ni mlx-vlm.
-- Latencia y throughput: no disponible; la model card referencia cifras de velocidad sin publicarlas.
+- VRAM/unified memory estimada: el repositorio ocupa 25,4 GB; la tabla NGram de 8 bits ocupa 23,04 GB (21,5 GiB) y la de BF16 completa 40,96 GB (38,1 GiB). El total en memoria debe sumar el paquete más la tabla NGram elegida; no se dispone de una cifra oficial de memoria en ejecución.
+- GPU recomendadas: no disponible; el paquete está orientado a Apple Silicon (etiqueta `apple-silicon`) y a macOS 27 o posterior.
+- Compatibilidad con GPU de consumo: no disponible; no se indica compatibilidad con RTX 4090 ni similares.
+- Opciones de despliegue: exclusivamente Q.E.L.V.A.R.I., el motor integrado en R.E.V.I.S. No funciona en `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM.
+- Latencia y throughput: no disponibles en la información proporcionada; la model card indica que las cifras de velocidad se midieron con la tabla NGram de 8 bits, pero no las incluye.
+- Requisito adicional: es obligatorio colocar un repositorio NGram (`mavis-ai/Qwen4-Small-NGram-Q8` o `mavis-ai/Qwen4-Small-NGram`) en una carpeta hermana del paquete; sin él, la carga se rechaza con el código `unsupportedProfile`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| Qwen4-Small-MLF-Q5T | 35B totales / 3B activos (base) | 1.048.576 | Apache 2.0 | Solo R.E.V.I.S. en Apple silicon | Cuantizado Q5T, requiere tabla n-gram aparte |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | 1.048.576 | Apache 2.0 | Ecosistema estandar (transformers, vLLM, etc.) | Modelo base sin cuantizar ni LoRA fusionado |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | Adaptador (rango 37) | No aplica | Apache 2.0 | Se aplica sobre el modelo base | Corrige deriva multilingue; cifras a escala 1.0 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mavis-ai/Qwen4-Small-MLF-Q5T | 35B totales / 3B activos (base) + 20B NGram + 2B MTP | 1.048.576 | Apache 2.0 | Solo Q.E.L.V.A.R.I. en macOS 27+ |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos + 20B NGram + 2B MTP | 1.048.576 | Apache 2.0 | Pesos BF16 oficiales; ecosistema estándar |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | Adaptador LoRA rango 37 sobre capa de salida | No aplica | Apache 2.0 | Adaptador para el modelo base |
+
+El paquete de mavis-ai se diferencia del modelo oficial por la cuantización Q5T con codificación trellis, la fusión del LoRA a intensidad 0,6 y la dependencia de Q.E.L.V.A.R.I.; el modelo oficial y el adaptador por separado ofrecen mayor portabilidad pero mayor huella de memoria.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: no funciona en mlx-lm, mlx-vlm, transformers ni vLLM; solo en el motor de R.E.V.I.S., y la version concreta que soporta este pack no se indica en la model card.
-- Dependencia externa obligatoria: sin la tabla n-gram en un directorio hermano, la carga se rechaza con el codigo `unsupportedProfile`; una tabla colocada dentro del directorio del pack tampoco se lee.
-- Requisito de sistema: macOS 27 o posterior en Apple silicon, lo que excluye servidores Linux y GPUs NVIDIA.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como derivado sin entrenamiento del modelo base, hereda sus sesgos y tasas de error.
-- Sesgos: no documentados en la model card; el LoRA mitiga un sesgo linguistico concreto (deriva a chino simplificado), pero no se han evaluado otros.
-- Idiomas: la lista oficial no esta disponible; las mejoras del LoRA se declaran para mas de 60 idiomas, sin cifras reproducidas a fuerza 0.6.
-- Licencia: Apache 2.0 permite uso comercial, pero los derechos del modelo base y del adaptador permanecen con sus autores; conviene conservar los avisos de atribucion.
-- Madurez: 25 descargas y 0 likes en el momento de la consulta, creado el 2026-12-09; no hay evidencia de validacion independiente.
+- Dependencia estricta de Q.E.L.V.A.R.I. y macOS 27 o posterior: no es ejecutable en `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM.
+- Requiere un repositorio NGram externo colocado junto al paquete; si falta o está dentro del directorio, la carga se rechaza.
+- La cuantización Q5T introduce pérdida de precisión frente a los pesos BF16 originales; no se han publicado métricas de degradación (KLD) en la información disponible.
+- El LoRA se aplica a intensidad 0,6 en lugar de la escala 1,0 con la que su autor publicó las cifras; mavis-ai no ha reproducido esos resultados.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponibles de forma oficial; las mejoras multilingües provienen de la descripción del autor del adaptador.
+- Licencia Apache 2.0: permite uso comercial, pero los derechos del modelo base y del adaptador permanecen con sus autores originales.
+- El recuento de parámetros del paquete no está verificado; no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- [Hugging Face: mavis-ai/Qwen4-Small-MLF-Q5T](https://huggingface.co/mavis-ai/Qwen4-Small-MLF-Q5T)
-- [Modelo base: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [Adaptador: LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA](https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA)
-- [Tabla n-gram 8-bit: mavis-ai/Qwen4-Small-NGram-Q8](https://huggingface.co/mavis-ai/Qwen4-Small-NGram-Q8)
-- [Tabla n-gram BF16: mavis-ai/Qwen4-Small-NGram](https://huggingface.co/mavis-ai/Qwen4-Small-NGram)
-- [Sitio oficial de R.E.V.I.S.](https://mavis-ai.co.jp/revis/)
-- [Cuenta de X de mavis-ai](https://x.com/mavis_ai_jp)
+- Hugging Face: https://huggingface.co/mavis-ai/Qwen4-Small-MLF-Q5T
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Adaptador LoRA: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Tabla NGram 8 bits: `mavis-ai/Qwen4-Small-NGram-Q8`
+- Tabla NGram completa: `mavis-ai/Qwen4-Small-NGram`
+- Web oficial de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
+- X (Twitter): https://x.com/mavis_ai_jp

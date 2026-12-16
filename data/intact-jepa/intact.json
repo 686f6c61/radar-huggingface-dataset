@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "INTACT-JEPA/INTACT",
+  "slug": "intact-jepa-intact",
+  "author": "INTACT-JEPA",
+  "url": "https://huggingface.co/INTACT-JEPA/INTACT",
+  "created_at": "2026-08-03T07:25:35.000Z",
+  "updated_at": "2026-10-22T16:01:37.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "robotics",
+    "world-model",
+    "jepa",
+    "imitation-learning",
+    "goal-conditioned-control",
+    "arxiv:2607.26056",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 18,
+  "downloads_30d": 0,
+  "trending_score": 13,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 179080757962,
+  "storage_human": "179.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Intact Assurance | Espace client | Accédez à votre assurance 24/7",
+      "url": "https://www.intact.ca/fr/assurance-particuliers/services-en-ligne/espace-client",
+      "snippet": "Ouvrez une session dans l'Espace client d’Intact Assurance pour accéder à votre assurance en toute sécurité, 24/7. Consultez vos …Read more"
+    },
+    {
+      "title": "Intact Assurance | Accédez à L'Espace client",
+      "url": "https://www.intact.ca/fr/assurance-particuliers/services-en-ligne/guide-utilisation/espace-client",
+      "snippet": "Découvrez l'assurance à portée de main avec les Services en ligne d'Intact Assurance. Accédez à vos documents d'assurance, …Read more"
+    },
+    {
+      "title": "Définitions : intact - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/intact/43516",
+      "snippet": "intact - Définitions Français : Retrouvez la définition de intact, ainsi que les synonymes... - synonymes, homonymes, difficultés, …Read more"
+    },
+    {
+      "title": "intact - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/intact",
+      "snippet": "intact : définition, synonymes, orthographe et exemples. Qui n'a pas subi de dommage…Read more"
+    },
+    {
+      "title": "IntAct - EMBL-EBI",
+      "url": "https://www.ebi.ac.uk/intact/",
+      "snippet": "IntAct provides a free, open source database system and analysis tools for molecular interaction data. All interactions are derived …Read more"
+    }
+  ]
+}

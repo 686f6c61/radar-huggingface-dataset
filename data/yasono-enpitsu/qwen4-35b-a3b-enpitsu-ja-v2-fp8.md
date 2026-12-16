@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Enpitsu-JA-v2-FP8 es una versión cuantizada en FP8 de un ajuste fino no oficial del modelo Qwen4-35B-A3B, publicado por el usuario independiente yasono-enpitsu. El objetivo declarado del autor es reducir la contaminación de inglés y chino en las respuestas en japonés mediante un parche de una columna aplicado directamente sobre la capa de salida (`lm_head.weight`), usando el fichero `unbound_ja1col_patch.npz` con escala 1.15. El resto de capas permanece sin modificar.
+Qwen4-35B-A3B-Enpitsu-JA-v2-FP8 es una variante en punto flotante de 8 bits (FP8) de un ajuste fino en japones realizado sobre el modelo MoE Qwen4-35B-A3B de Qwen, publicado por el usuario yasono-enpitsu. El modelo parte de la version sin censura `nokeepai/Qwen4-35B-A3B-Unbound-FP8` (Unbound v1.4) y aplica un parche de una columna sobre la capa de salida (`lm_head.weight`, con escala 1,15) para reducir la mezcla de ingles y chino en las respuestas en japones.
 
-El modelo parte de `nokeepai/Qwen4-35B-A3B-Unbound-FP8`, que a su vez deriva del base `Qwen/Qwen4-35B-A3B`. Se distribuye en formato safetensors con pesos en FP8, pensado para servir con vLLM, SGLang o Transformers. El repositorio ocupa 60,2 GB y declara 56.823.261.843 parámetros totales en los tensores, un dato que no coincide con la nomenclatura "35B-A3B" del nombre (que sugiere 35 mil millones totales y 3 mil millones activos en un esquema MoE).
-
-Se trata de una modificación personal, sin garantías, orientada a hablantes de japonés que necesitan respuestas limpias en ese idioma. No cuenta con descargas ni valoraciones en el momento de la consulta, y su relevancia es acotada: es un experimento de ajuste lingüístico sobre un modelo base de gran tamaño, no un modelo nuevo entrenado desde cero.
+Se trata de una modificacion personal no oficial, distribuida bajo licencia Apache 2.0, con pesos en formato safetensors y cuantizacion FP8. El repositorio ocupa 101,1 GB y los metadatos del Hub reportan 56.823.261.843 parametros totales, coherentes con un modelo MoE de aproximadamente 35.000 millones de parametros activos. La ficha se orienta a desarrolladores e investigadores que quieran evaluar rapidamente su idoneidad para despliegues en japones e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4_moe (MoE, según tag del repositorio) |
-| Parametros totales | 56.823.261.843 (según safetensors); el nombre indica 35B-A3B |
-| Parametros activos | no disponible (el nombre sugiere 3B activos, sin confirmar) |
+| Arquitectura | Transformer Mixture of Experts (qwen4_moe) |
+| Parametros totales | 56.823.261.843 (segun metadatos del Hub) |
+| Parametros activos | aproximadamente 35.000 millones (por el sufijo A3B del nombre base; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (este repo); GGUF Q4_K_M y NVFP4/Basalt en el repo principal; BF16 en repo aparte |
-| Idiomas soportados | japonés (ja), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP8) |
+| Tipos de cuantizacion | FP8 (este repositorio); tambien existen versiones GGUF Q4_K_M con Basalt NVFP4 y BF16 en repositorios hermanos |
+| Idiomas soportados | japones (ja), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (33 particiones, segun la model card) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen4-35B-A3B, etiquetada como `qwen4_moe`, es decir, un transformer con mezcla de expertos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original; la model card de este repositorio no los detalla.
+El modelo hereda la arquitectura `qwen4_moe` del Qwen4-35B-A3B, un transformer con capas de mezcla de expertos. Sobre esa base se aplico primero el ajuste sin censura Unbound v1.4 de nokeep.ai y despues un parche japones de una columna en la matriz de proyeccion final `lm_head.weight` (archivo `unbound_ja1col_patch.npz`, escala 1,15), disenado para reducir la contaminacion con ingles y chino en las respuestas en japones.
 
-La innovación concreta de esta variante es un parche de una sola columna sobre `lm_head.weight`, aplicado con escala 1.15, que según el autor reduce la mezcla de inglés y chino en las respuestas en japonés. No hay reentrenamiento ni modificación de las capas internas: es un ajuste de la proyección final de vocabulario. El resto de pesos proviene del modelo Unbound-FP8, ya cuantizado en FP8, por lo que este repositorio es una republicación con el parche incorporado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla del parche de salida. La model card indica que la generacion de texto se verifico expandiendo los pesos FP8 a BF16 en CPU, y que la ejecucion nativa en FP8 sobre GPU no ha sido validada por el autor.
 
 ## Capacidades
 
-- Generación de texto en japonés e inglés, con especial énfasis en reducir la contaminación lingüística cruzada en respuestas japonesas.
-- Razonamiento y generación de código heredados del base Qwen4, sin datos específicos publicados sobre su rendimiento.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Multilingüismo limitado a ja y en según los metadatos; no se declaran otros idiomas.
-- Modo "uncensored" (sin censura) según los tags del repositorio, lo que implica menor rechazo a peticiones sensibles.
-- No se declaran capacidades de visión ni audio.
+- Generacion de texto en japones e ingles, con un ajuste especifico para reducir la mezcla de idiomas en respuestas en japones.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B, aunque no se documentan capacidades concretas en esta ficha.
+- Comportamiento sin censura (uncensored) heredado de la base Unbound v1.4.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (se espera herencia del modelo base, pero no esta confirmado).
+- Capacidades multilingues limitadas a japones e ingles segun las etiquetas del repositorio.
+- Modo de pensamiento (thinking), vision o audio: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en japonés: el parche sobre `lm_head` está diseñado para que las respuestas en japonés no mezclen términos en inglés o chino, lo que mejora la naturalidad en atención al usuario nipón.
-- Generación de contenido editorial en japonés: redacción de borradores, resúmenes y reescritura de textos donde la pureza lingüística es prioritaria.
-- Traducción inglés-japonés: el modelo declara ambos idiomas y puede usarse en pipelines de traducción, aunque sin benchmarks publicados que respalden la calidad.
-- Prototipado de aplicaciones con vLLM o SGLang: al estar en FP8 y safetensors, se integra directamente en servidores de inferencia de alto rendimiento.
-- Investigación sobre ajuste de la capa de salida: sirve como caso de estudio de cómo un parche de una columna en `lm_head` afecta al sesgo lingüístico de un MoE.
-- Experimentación con modelos sin censura: para entornos de investigación que necesitan estudiar el comportamiento de modelos con menos rechazos, siempre con las salvaguardas adecuadas.
-- Despliegue en GPUs con soporte FP8 (por ejemplo, serie H100 o RTX 5000) para inferencia de un MoE de gran tamaño con menor huella de memoria que BF16.
+- Asistentes conversacionales en japones: el parche sobre `lm_head` reduce la mezcla de ingles y chino, lo que lo hace adecuado para atencion al cliente o chatbots en japones donde la pureza idiomatica es critica.
+- Generacion de contenido creativo sin restricciones editoriales: la base Unbound permite escenarios de escritura donde se requiere menor filtrado, siempre que se cumplan las politicas de uso del despliegue.
+- Traduccion y reescritura japones-ingles: el soporte bilingue permite tareas de traduccion y adaptacion de estilo entre ambos idiomas.
+- Investigacion sobre ajustes de salida en modelos MoE: el parche de una columna en `lm_head` es un caso de estudio reproducible (el repositorio incluye `REPRODUCE.md` y sumas SHA-256) para estudiar como modificar el sesgo idiomatico sin reentrenar.
+- Evaluacion comparativa de cuantizaciones: al existir versiones FP8, BF16 y GGUF Q4_K_M del mismo modelo, sirve para medir el impacto de la cuantizacion en calidad y latencia.
+- Despliegue en servidores con vLLM o SGLang: el formato safetensors FP8 es compatible con estos motores, aunque el autor advierte que la ejecucion nativa en FP8 no esta verificada.
+- Prototipado en entornos de investigacion: la licencia Apache 2.0 facilita su uso en proyectos academicos y comerciales sin restricciones adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de evaluaciones en japones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos FP8 y 56,8 mil millones de parámetros, el peso del modelo ronda los 57 GB, a los que hay que sumar caché KV y overhead; se necesitan al menos 64-80 GB de VRAM para inferencia cómoda.
-- GPU recomendadas: H100 (80 GB), A100 80 GB, o configuraciones multi-GPU con varias RTX 4090/5090.
-- No cabe en una GPU de consumo individual de 24 GB en FP8; requeriría varias GPUs o recurrir a la versión GGUF Q4_K_M del repositorio principal.
-- Opciones de despliegue: vLLM, SGLang y Transformers para FP8; llama.cpp para la variante GGUF; el autor menciona Basalt/NVFP4 para GPUs RTX 5000.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos FP8 ocupan aproximadamente 56,8 GB (101,1 GB de repositorio con 33 particiones), por lo que se necesita al menos una GPU con 80 GB de VRAM (A100 80 GB, H100 80 GB) para cargar el modelo completo en FP8.
+- La version GGUF Q4_K_M del repositorio hermano reduce el peso a un rango estimado de 20-25 GB, lo que permitiria ejecucion en GPUs consumer de 24 GB (RTX 4090) o en configuraciones con memoria unificada.
+- La version BF16 requiere aproximadamente 113 GB de VRAM, fuera del alcance de una sola GPU consumer.
+- Opciones de despliegue: vLLM, SGLang y Transformers para FP8/BF16; llama.cpp, Ollama y Strata para la version GGUF; el autor menciona Basalt NVFP4 para GPUs RTX serie 5000.
+- Latencia y throughput estimados: no disponible. El autor solo confirma generacion de texto expandiendo FP8 a BF16 en CPU, sin mediciones de rendimiento en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Enpitsu-JA-v2-FP8 | 56,8B (safetensors) | no disponible | Apache-2.0 | safetensors FP8 | Parche JA en lm_head |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B según nombre | no disponible | no disponible | no disponible | Modelo original sin parche |
-| nokeepai/Qwen4-35B-A3B-Unbound-FP8 | mismo base | no disponible | no disponible | safetensors FP8 | Base directo de esta variante, sin parche JA |
+| Qwen4-35B-A3B-Enpitsu-JA-v2-FP8 (este) | 56,8 B totales, ~35 B activos | no disponible | Apache 2.0 | safetensors FP8 | Ajuste japones sin censura sobre Unbound v1.4 |
+| Qwen/Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Modelo base original de Qwen |
+| nokeepai/Qwen4-35B-A3B-Unbound-FP8 | no disponible | no disponible | no disponible | safetensors FP8 | Base sin censura sobre la que se aplica el parche japones |
+| Qwen4-35B-A3B-Enpitsu-JA (GGUF Q4_K_M) | mismo modelo base | no disponible | Apache 2.0 | GGUF Q4_K_M + Basalt NVFP4 | Version cuantizada para llama.cpp y GPUs consumer |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+Los datos de los modelos comparables no estan disponibles en la informacion proporcionada mas alla de lo indicado; no se dispone de resultados de benchmarks para establecer comparaciones de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo no oficial y modificación personal: el autor declara explícitamente que no ofrece garantías.
-- El parche de una columna sobre `lm_head` es una intervención mínima; su eficacia para eliminar la mezcla de idiomas no está respaldada por benchmarks publicados.
-- Discrepancia entre el nombre "35B-A3B" y los 56,8 mil millones de parámetros declarados en safetensors: conviene verificar la arquitectura real antes de dimensionar el hardware.
-- Etiqueta "uncensored": puede producir contenido que otros modelos rechazarían; requiere filtros y salvaguardas en producción.
-- Idiomas limitados a japonés e inglés; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, sin evaluaciones publicadas que lo cuantifiquen.
-- Licencia Apache-2.0 permite uso comercial, pero al derivar de varios modelos conviene revisar los ficheros LICENSE y NOTICE del repositorio para el cumplimiento de atribuciones.
-- Sin descargas ni validación comunitaria: no hay evidencia de uso en producción.
+- Es una modificacion personal no oficial y sin garantia; el autor lo indica explicitamente en la model card.
+- La ejecucion nativa en FP8 sobre GPU no ha sido verificada por el autor; solo se confirmo la generacion expandiendo a BF16 en CPU.
+- El parche japones es un ajuste heuristico de una columna en `lm_head` con escala 1,15; puede introducir sesgos o degradar el rendimiento en ingles u otras tareas respecto al modelo base.
+- El modelo es uncensored, por lo que puede generar contenido inapropiado o no alineado con politicas de seguridad; requiere filtros adicionales en produccion.
+- Soporte idiomatico limitado a japones e ingles; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion no evaluado; no hay benchmarks publicados.
+- La licencia Apache 2.0 permite uso comercial, pero el repositorio incluye avisos de atribucion adicionales (`NOTICE`, `NOTICE-Unbound-JA-LPFja1c.txt`) que deben revisarse antes de redistribuir.
+- El repositorio ocupa 101,1 GB en 33 particiones; hay que descargar y mantener coherentes todas las particiones de una misma revision al actualizar.
 
 ## Enlaces
 
-- Repositorio FP8: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2-FP8
-- Repositorio principal (GGUF Q4_K_M y NVFP4): https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2
-- Repositorio BF16: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2-BF16
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo intermedio: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
+- Repositorio Hugging Face: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2-FP8
+- Version GGUF Q4_K_M: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA
+- Version BF16: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-BF16
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Base Unbound FP8: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
+- Revision v2.1: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-FP8/tree/v2.1
+- Revision v2.0: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-FP8/tree/v2.0
+- Sitio de nokeep: https://nokeep.ai

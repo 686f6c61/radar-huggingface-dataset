@@ -2,112 +2,98 @@
 
 ## Resumen
 
-Canto-0.6B es un modelo compacto de embeddings y reranking especializado en recuperación de código a nivel de repositorio, desarrollado por el usuario ImLinze. Se presenta como un checkpoint unificado que sirve tanto para PyTorch (CUDA, MPS, CPU) como para Apple Silicon mediante MLX en cuantización de 8 bits, lo que lo hace especialmente atractivo para despliegues locales en portátiles Mac. El modelo deriva de Qwen3-Embedding-0.6B, sobre el que se ha hecho un ajuste fino orientado a Code RAG, búsqueda semántica de fragmentos de código y reranking de candidatos.
+Canto-0.6B es un modelo compacto de recuperación de código y reranking listwise, desarrollado por ImLinze (publicado también bajo la organización ModaLeap) y afinado a partir de Qwen/Qwen3-Embedding-0.6B. Su propósito es cubrir búsqueda semántica de código a escala de repositorio, generación aumentada por recuperación (Code RAG) y despliegue local en dispositivos, con soporte bilingüe inglés-chino y representaciones alineadas entre ambos idiomas.
 
-Con una dimensión de embedding de 1.024 (normalizada L2) y una ventana de contexto de 8.192 tokens, Canto-0.6B está pensado para indexar fragmentos de repositorios (funciones, ficheros, tests, documentación) y resolver consultas en lenguaje natural sobre ellos. Su principal reclamo es la combinación de un tamaño reducido (633 millones de parámetros reales según safetensors) con una latencia de embedding de aproximadamente 18,8 ms (p50) por consulta en un Apple M4 con MLX 8-bit, manteniendo una paridad de precisión de al menos 0,9994 de similitud coseno frente a la referencia en fp32.
+Se distribuye como un único checkpoint con pesos completos para PyTorch (BF16, ~1,33 GB) y para Apple Silicon en MLX 8 bits (~810 MB), junto con un servidor HTTP compatible con las APIs de OpenAI y Voyage/Cohere. Sobre una arquitectura Transformer bidireccional de 0,6B parámetros con pooling por media y contexto de 8.192 tokens, incorpora técnicas como Late Chunking a nivel de fichero completo, expansión de consultas mediante difusión enmascarada paralela en dos pasos, refinamiento geodésico condicionado por el corpus y un reranker axial 2D con conciencia de grafo.
 
-El modelo es relevante ahora porque cubre un hueco concreto: pipelines de búsqueda de código y asistentes de programación que necesitan ejecutarse sin GPU dedicada, con licencia Apache-2.0 y un único artefacto que vale para dos stacks de inferencia. La ficha se basa únicamente en la información publicada en Hugging Face y en la model card del autor.
+Su relevancia actual radica en que aborda dos problemas prácticos del Code RAG: la brecha entre consultas en lenguaje natural (especialmente en chino) y los identificadores reales del código fuente, y la desambiguación entre implementación ejecutable, documentación y tests, todo ello con una huella de memoria apta para portátiles Apple Silicon y GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3 (modelo de embeddings, ajuste fino para recuperación de código) |
-| Parametros totales | 633.159.169 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder bidireccional (base Qwen3-Embedding-0.6B) con mean pooling y Late Chunking |
+| Parametros totales | 640.800.087 (~0,6B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | MLX 8-bit incluido en el repo; PyTorch en safetensors fp (tamaño ~1,30 GB); otras cuantizaciones no disponibles |
-| Idiomas soportados | en, zh, code |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch) y safetensors MLX 8-bit en `mlx-8bit/` |
-| Dimension de embedding | 1.024 (normalizada L2) |
-| Tamano del repo | 2,1 GB |
-| Modelo base | Qwen/Qwen3-Embedding-0.6B |
-| Derivado intermedio declarado | papr-ai/papr-embed-code-1-0.6b |
+| Tipos de cuantizacion | BF16 (PyTorch), 8-bit MLX (Apple Silicon) |
+| Idiomas soportados | Inglés (en), chino (zh), código |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PyTorch BF16 ~1,33 GB; MLX 8-bit ~810 MB); repositorio total 6,3 GB |
+| Dimension de embedding | 1.024 (normalizado L2) |
+| Pipeline | feature-extraction (embeddings y reranking) |
+| Libreria | mlx (runtime Apple Silicon); compatible con transformers y SentenceTransformer |
 
 ## Arquitectura y entrenamiento
 
-Canto-0.6B se construye sobre la arquitectura Qwen3 en su variante de embeddings (Qwen3-Embedding-0.6B), un transformer encoder que produce representaciones densas de 1.024 dimensiones. Según la model card, el modelo es un derivado modificado de `papr-ai/papr-embed-code-1-0.6b`, a su vez basado en Qwen3-Embedding-0.6B; el ajuste fino está orientado a recuperación de código y reranking. El autor no detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; esos datos figuran como no disponibles.
+El backbone es un encoder Transformer bidireccional completo de 0,6B parámetros derivado de Qwen/Qwen3-Embedding-0.6B, con pooling por media y Late Chunking a nivel de fichero entero, lo que permite representar documentos largos sin fragmentarlos prematuramente. Para consultas técnicas no inglesas, un pase de difusión enmascarada paralela en dos pasos sintetiza anclas de identificadores en inglés deduplicadas directamente desde la cabeza de vocabulario compartida, sin parámetros adicionales; según la model card, esto aporta +13 puntos de Top-1 y +10,6 puntos de MRR en búsqueda de código en chino sobre datos reservados.
 
-La innovación práctica más destacable es el empaquetado dual: un mismo checkpoint publica pesos PyTorch y pesos MLX 8-bit, de modo que el mismo modelo se puede ejecutar en CUDA, MPS o CPU vía PyTorch y en Apple Silicon vía MLX sin reentrenar ni reconvertir. La API expone métodos separados `encode_documents` y `encode_queries` (codificación asimétrica típica de recuperación) y un método `rerank` que reutiliza el mismo modelo cargado, aceptando puntuaciones bi-encoder previas (`bi_scores`). La model card reporta una paridad de precisión de 0,9994+ de similitud coseno mínima frente a la referencia fp32 en MLX 8-bit.
+Sobre esa base se añaden dos componentes: un refinador ligero de flujo de coincidencia esférico (2,8 ms en Apple M4, menos de 2,5 ms en GPU) integrado mediante un solver ODE de Heun en dos pasos sobre la esfera unitaria, condicionado por la geometría de los candidatos recuperados y las relaciones del grafo del repositorio, que no requiere pases adicionales del backbone ni reindexado; y un reranker listwise axial 2D con conciencia de grafo que organiza los candidatos como una rejilla [K, L] en lugar de una secuencia concatenada, combinando atención bidireccional intra-candidato (hasta 768 tokens de consulta y 512-1.024 tokens por candidato) con atención axial cruzada sesgada por relaciones de fichero, directorio y grafo de llamadas. El reranker separa cabezas de ranking y de calibración de confianza, con AUROC de 0,9952 para detección de consultas sin respuesta y salida temprana adaptativa en dos etapas (74 % de salida en etapa 1 para consultas no respondibles).
+
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de embeddings densos de 1.024 dimensiones para fragmentos de código, documentación y tests, con normalización L2.
-- Codificación asimétrica de consultas y documentos (`encode_queries` / `encode_documents`), adecuada para recuperación bi-encoder.
-- Reranking de candidatos con el mismo checkpoint mediante `rerank`, aceptando puntuaciones previas del bi-encoder.
-- Recuperación de código a nivel de repositorio: la model card menciona búsqueda sobre repositorios completos, con ejemplos de ficheros Go y documentación Markdown.
-- Soporte multilingüe en inglés, chino y código (identificadores, literales y sintaxis de lenguajes de programación).
-- Despliegue en Apple Silicon con MLX 8-bit y en PyTorch sobre CUDA, MPS y CPU.
-- Integración con el ecosistema Hugging Face (`huggingface_hub`, `transformers`), con carga mediante código propio del repo (`modeling_canto`, `canto_mlx`).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking; el modelo es exclusivamente de representación (feature-extraction).
+- Generación de embeddings densos de código y texto con dimensión 1.024 normalizada L2.
+- Recuperación semántica de código a escala de repositorio con contexto de 8.192 tokens y Late Chunking por fichero completo.
+- Reranking listwise con conciencia de grafo (relaciones de fichero, directorio y grafo de llamadas).
+- Expansión automática de consultas en chino mediante difusión enmascarada paralela para alinear con identificadores en inglés.
+- Refinamiento de embeddings de consulta condicionado por el corpus recuperado (geodesic query refinement).
+- Calibración de confianza [0, 1] con detección de consultas sin respuesta (answerability estimation).
+- Reranking adaptativo en dos etapas con salida temprana.
+- Desambiguación implementación frente a documentación y tests: prioriza código fuente ejecutable salvo que se pida documentación explícitamente.
+- Bilingüe inglés-chino con alineación cross-lingual.
+- Servidor HTTP integrado compatible con las APIs de OpenAI y Voyage/Cohere (endpoints /v1/embeddings, /v1/rerank, /v1/late-chunks).
+- Compatibilidad con AutoModel, SentenceTransformer y runtime MLX 8 bits para Apple Silicon.
+- No es un modelo generativo: no soporta tool calling, agentes ni generación de texto libre.
 
 ## Casos de uso
 
-- Búsqueda semántica de código en repositorios internos: indexar funciones, ficheros y tests con `encode_documents` y resolver consultas en lenguaje natural con `encode_queries`; los 8.192 tokens de contexto permiten indexar fragmentos de tamaño considerable sin truncar en exceso.
-- Code RAG para asistentes de programación: recuperar los fragmentos relevantes de un repositorio y pasarlos como contexto a un LLM generador; el modelo actúa como recuperador barato y local, reduciendo la dependencia de APIs externas.
-- Reranking en pipelines de búsqueda híbrida: usar `rerank` con las puntuaciones del bi-encoder para reordenar los candidatos top-k antes de pasarlos al generador, mejorando la precisión sin un segundo modelo.
-- Despliegue local en portátiles Apple Silicon: con MLX 8-bit y ~708 MB de pesos, se puede ejecutar en un Mac con latencia de ~18,8 ms p50 por consulta en M4, adecuado para herramientas de desarrollo en local sin GPU dedicada.
-- Documentación técnica navegable: indexar guías de instalación, manuales y comentarios de código junto con el código fuente para responder preguntas del tipo "cómo se revocan los leases caducados en segundo plano", como ilustra la propia model card.
-- Detección de duplicados y similitud de código: comparar embeddings de fragmentos para identificar funciones equivalentes, código copiado o tests redundantes en un monorepo.
-- Búsqueda multilingüe de código: consultas en inglés o chino sobre bases de código con identificadores y comentarios en distintos idiomas, gracias al soporte declarado de en, zh y code.
-- Filtrado previo en pipelines de CI/CD: recuperar tests o ficheros afectados por un cambio para priorizar la ejecución de pruebas relevantes.
+- Búsqueda semántica de código en repositorios grandes: indexar ficheros completos con Late Chunking y recuperar fragmentos relevantes para consultas en inglés o chino, usando el contexto de 8.192 tokens para capturar ficheros largos sin perder coherencia.
+- Code RAG para asistentes de programación: servir embeddings y reranking a través del endpoint /v1/embeddings y /v1/rerank para alimentar pipelines de generación aumentada con contexto de código real del repositorio.
+- Despliegue local en portátiles Apple Silicon: el runtime MLX 8 bits (~810 MB) permite ejecutar búsqueda y reranking en un Mac sin GPU dedicada, con paridad coseno superior a 0,9997 frente a fp32.
+- Detección de consultas sin respuesta: la cabeza de calibración (AUROC 0,9952) permite filtrar preguntas que no tienen cobertura en el corpus antes de invocar un modelo generativo, reduciendo alucinaciones aguas abajo.
+- Desambiguación en pipelines de documentación técnica: priorizar implementaciones sobre README y tests cuando la consulta pide código, y recuperar documentación cuando se solicita explícitamente.
+- Refinamiento de consultas en chino para búsqueda cross-lingual: expandir consultas técnicas en chino con anclas de identificadores en inglés antes de la recuperación, sin coste de parámetros adicionales.
+- Reranking con grafo de repositorio en herramientas de análisis estático: usar las relaciones de fichero, directorio y grafo de llamadas para ordenar candidatos en función de su contexto estructural.
+- Servidor local compatible con APIs de terceros: sustituir servicios de embeddings o reranking en desarrollo mediante el servidor HTTP integrado con endpoints compatibles con OpenAI y Voyage/Cohere.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre Semble 0.9.0 (63 repositorios, 19 lenguajes, 1.251 consultas):
-
-| Modo | lang_macro nDCG@10 | query_weighted nDCG@10 | Architecture | Semantic | Symbol |
-|---|---:|---:|---:|---:|---:|
-| Dense Retrieval | 0,7786 | 0,7791 | 0,7045 | 0,7927 | 0,8424 |
-| `semble-semantic` | 0,8536 | 0,8574 | 0,7783 | 0,8625 | 0,9567 |
-| `semble-auto` | 0,8770 | 0,8800 | 0,8155 | 0,8835 | 0,9659 |
-
-Rendimiento en dispositivo (Apple M4, MLX 8-bit):
-
-| Metrica | Valor |
-|---|---|
-| Latencia de embedding (p50 por consulta) | ~18,8 ms |
-| Paridad de precision vs. referencia fp32 | ≥ 0,9994 similitud coseno minima |
-
-No se han publicado en la información disponible resultados de benchmarks estándar de código (HumanEval, MBPP, etc.) ni comparaciones directas con otros modelos de embeddings de código.
+No se han publicado resultados de benchmarks completos en la información disponible. La model card menciona métricas internas sobre datos reservados: +13 puntos de Top-1 y +10,6 puntos de MRR en búsqueda de código en chino con expansión de anclas; AUROC de 0,9952 en detección de consultas sin respuesta; 100 % de precisión Top-1 en fuente ejecutable con 0 % de errores de ranking hacia tests o documentación en consultas EN/ZH reservadas; 2/2 Top-1 en recuperación de documentación cuando se solicita; 74 % de salida temprana en etapa 1 para consultas no respondibles; y paridad coseno superior a 0,9997 entre MLX 8 bits y fp32. No se proporcionan comparaciones numéricas frente a modelos de referencia en dichos benchmarks.
 
 ## Requisitos de hardware
 
-- Pesos PyTorch: `model.safetensors` de ~1,30 GB; en fp se necesita aproximadamente esa cifra de memoria más overhead de activaciones, holgadamente por debajo de 4 GB de VRAM para inferencia por lotes moderados.
-- Pesos MLX 8-bit: ~708 MB, aptos para Apple Silicon con memoria unificada de 8 GB o superior.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para PyTorch (RTX 3060, RTX 4060, RTX 4090, A100, H100); el modelo es lo bastante pequeño para no requerir GPUs de gama alta.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores, y en Mac con chip M1 o posterior vía MLX.
-- Opciones de despliegue: PyTorch con `transformers` y el código propio del repo (`modeling_canto`), MLX con `mlx-lm` y `canto_mlx`. No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama en la información disponible.
-- Latencia y throughput: ~18,8 ms p50 por consulta de embedding en Apple M4 con MLX 8-bit; no se publican cifras de throughput por lotes ni de latencia en GPU.
+- VRAM estimada para inferencia: ~1,33 GB en BF16 (PyTorch); ~810 MB en MLX 8 bits.
+- GPUs recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre para BF16; funciona en CUDA, MPS y CPU.
+- Cabe en GPUs de consumo: sí, en cualquier GPU consumer moderna (por ejemplo RTX 3060 o superior) e incluso en CPU.
+- Despliegue en Apple Silicon: runtime MLX 8 bits nativo, sin dependencia de PyTorch.
+- Opciones de despliegue: AutoModel de transformers con trust_remote_code, SentenceTransformer, servidor HTTP integrado (serve_canto.py) compatible con OpenAI y Voyage/Cohere, y runtime MLX.
+- Latencia: el refinador de consulta tarda 2,8 ms en Apple M4 y menos de 2,5 ms en GPU según la model card. No se proporcionan cifras de throughput de indexación o reranking.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Dimension embedding | Licencia | Notas |
 |---|---|---|---|---|---|
-| Canto-0.6B | 633 M | 8.192 | 1.024 | Apache-2.0 | Embeddings y reranking de código, MLX + PyTorch |
-| Qwen/Qwen3-Embedding-0.6B | ~0,6 B | no disponible | no disponible | Apache-2.0 | Embeddings generales multilingües |
-| papr-ai/papr-embed-code-1-0.6b | ~0,6 B | no disponible | no disponible | Apache-2.0 | Embeddings de código (base declarada de Canto) |
-
-La información disponible no incluye comparaciones de rendimiento con alternativas como CodeSage, jina-embeddings-v3 o Voyage Code, por lo que la comparativa numérica con esos modelos figura como no disponible.
+| Canto-0.6B | ~0,6B | 8.192 | 1.024 | Apache 2.0 | Recuperación y reranking de código bilingüe EN/ZH, MLX 8 bits, refinamiento geodésico y reranker con grafo |
+| Qwen3-Embedding-0.6B | ~0,6B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Modelo base del que deriva Canto; embeddings generales, sin componentes específicos de código ni reranker listwise |
+| Alternativas de embeddings de código de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo de representación, no generativo: no produce texto, por lo que no puede usarse como LLM ni para tool calling.
-- Sesgos: no se documentan análisis de sesgo; al derivar de Qwen3-Embedding y de un ajuste fino sobre código, puede heredar sesgos de esos corpus.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la recuperación puede devolver fragmentos semánticamente próximos pero incorrectos; el reranking mitiga parcialmente este riesgo.
-- Cobertura idiomática limitada a inglés, chino y código; consultas en otros idiomas pueden degradar la calidad de recuperación.
-- Ventana de 8.192 tokens: fragmentos de código o ficheros más largos deben trocearse, lo que puede perder contexto entre fragmentos.
-- El repo incluye código de carga propio (`modeling_canto`, `canto_mlx`) que debe importarse desde el directorio descargado; no es un `AutoModel` estándar de `transformers`, lo que añade fricción de integración.
-- Licencia Apache-2.0 permite uso comercial, pero conviene conservar la atribución a Qwen3-Embedding-0.6B y a papr-ai/papr-embed-code-1-0.6b según lo indicado por el autor.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026; la validación comunitaria es inexistente.
-- El identificador del repo en la model card aparece como `YamabukiAlice/Canto-0.6B`, mientras que el ID de Hugging Face es `ImLinze/Canto-0.6B`; conviene verificar cuál es el repositorio canónico antes de integrarlo en producción.
-- No se documentan resultados en benchmarks estándar de código ni comparaciones con alternativas, lo que limita la evaluación objetiva frente a otros embedders.
+- Es un modelo de embeddings y reranking, no un generador: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Cobertura lingüística limitada a inglés, chino y código; el rendimiento en otros idiomas no está documentado.
+- Las métricas declaradas en la model card se refieren a conjuntos reservados internos y no están respaldadas por benchmarks públicos comparables.
+- La expansión de anclas y el refinamiento geodésico introducen pasos adicionales en el pipeline que deben integrarse correctamente en producción.
+- El reranker asume disponibilidad de relaciones de grafo (fichero, directorio, grafo de llamadas); sin esa información, su ventaja frente a un reranker plano puede reducirse.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-Embedding-0.6B debe verificarse por separado si se redistribuye.
+- El runtime MLX 8 bits está orientado a Apple Silicon; en otras plataformas debe usarse la ruta PyTorch.
+- El repositorio ocupa 6,3 GB en total, aunque los pesos individuales son mucho menores; conviene descargar solo los ficheros necesarios.
+- No se documentan sesgos conocidos ni tasas de alucinación (no aplica al no ser generativo), pero la calidad de la recuperación depende de la indexación y del corpus.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ImLinze/Canto-0.6B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Derivado intermedio declarado: https://huggingface.co/papr-ai/papr-embed-code-1-0.6b
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Repositorio MLX-LM: https://github.com/ml-explore/mlx-lm
+- Paper referenciado en tags (arXiv:2506.05176): https://arxiv.org/abs/2506.05176
+- Repositorio alternativo mencionado en la model card (ModaLeap/Canto-0.6B): https://huggingface.co/ModaLeap/Canto-0.6B

@@ -2,108 +2,101 @@
 
 ## Resumen
 
-Inkling-2-Mini-AppleSilicon-MLX es una cuantizacion de 2 bits del modelo de razonamiento Inkling-2-Mini (26.388.641.280 parametros) desarrollado por Thinking Machines Lab, empaquetada por Omko para su ejecucion en Macs con Apple silicon mediante el runtime oMLX. El repositorio ofrece dos builds: una de 11,5 GB pensada para equipos con 24 GB o mas de memoria unificada y otra de 9,5 GB para Macs de 16 GB con contexto limitado a 24k tokens. El modelo base es un transformer de razonamiento con decodificacion especulativa mediante un modulo MTP (multi-token prediction) que acelera la generacion.
+Inkling-2-Mini-AppleSilicon-MLX es una cuantizacion en formato MLX del modelo Inkling-2-Mini (26B parametros, razonamiento multimodal texto-imagen) desarrollado por Thinking Machines Lab, preparada por omko-ai para ejecutarse en Macs con Apple silicon mediante el runtime oMLX. El paquete ofrece dos builds: Omko MLX (11,53 GB, 64 tok/s) para equipos con 24 GB de memoria unificada o mas, y Omko MLX 16GB (9,46 GB, 67 tok/s) para Macs de 16 GB con hasta 24.000 tokens de contexto.
 
-La relevancia de esta ficha radica en que demuestra que un modelo de 26B parametros puede ejecutarse en hardware de consumo Apple con un rendimiento util (unos 64 tokens por segundo en un M5 Pro de 48 GB) y una precision agregada del 82,1% en seis benchmarks de razonamiento y codigo, frente al 86,9% del modelo original en BF16. La compilacion de 9,5 GB baja al 77,1%, lo que la hace viable en portatiles de 16 GB.
-
-El modelo se distribuye bajo la Omko Open Model License (OOML) v1.0, mientras que el modelo base original esta bajo Apache 2.0. La cuantizacion esta optimizada exclusivamente para el runtime oMLX y no es compatible con llama.cpp ni con otros motores de inferencia sin conversion previa.
+La relevancia de esta publicacion radica en que permite ejecutar localmente un modelo de razonamiento de 26B parametros en hardware de consumo Apple, con una perdida de precision controlada: 82,1% de exactitud media en seis benchmarks para el build de 11,5 GB y 77,1% para el de 9,5 GB, frente al 86,9% del modelo original en BF16 y el 65,7% de un build publico comparable de mlx-community (oQ2.5e, 11,54 GB). El repo incluye decodificacion especulativa mediante MTP (multi-token prediction) y expone una API compatible con OpenAI a traves de oMLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con modulo MTP (multi-token prediction) para decodificacion especulativa |
-| Parametros totales | 26.388.641.280 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 24k tokens en el build de 16 GB; no disponible para el build de 11,5 GB |
-| Tipos de cuantizacion | 2 bits (builds Omko MLX de 11,5 GB y 9,5 GB) |
+| Arquitectura | no disponible (modelo base de razonamiento multimodal texto-imagen; el repo emplea formato MLX con MTP) |
+| Parametros totales | 26B (segun descripcion del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible para el build de 11,5 GB; hasta 24.000 tokens en el build de 16 GB |
+| Tipos de cuantizacion | 2-bit (tag del repo); builds Omko MLX y Omko MLX 16GB; receta Omko Fit v1 |
 | Idiomas soportados | no disponible |
-| Licencia | OOML v1.0 (modelo base bajo Apache 2.0) |
-| Formato de pesos | safetensors (libreria mlx) |
+| Licencia | OOML (license_name: ooml) |
+| Formato de pesos | MLX safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer de 26B parametros orientado a razonamiento, con un modo de pensamiento (thinking) que genera cadenas de razonamiento antes de la respuesta final. La cuantizacion de Omko incorpora un draft MTP que actua como modelo especulativo para acelerar la decodificacion: el build de 11,5 GB activa "Lightning MTP" de forma automatica en oMLX. Los tensores no expertos y el draft MTP del build de 11,5 GB provienen de mlx-community/Inkling-2-Mini-oQ2.5e-mtp.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Inkling-2-Mini en la documentacion proporcionada: se describe como un modelo de razonamiento de 26B parametros con entrada de texto e imagen, pero no se especifica si emplea transformer denso, MoE u otra variante, ni los datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La cuantizacion se evaluo con thinking activado, temperatura 1.0, top-p 1.0, sin top-k ni min-p, y un maximo de 61.440 tokens de salida; las puntuaciones MLX se calcularon en GPU a partir de copias exactas en BF16 de los pesos cuantizados.
+La innovacion tecnica destacable de este paquete es la cuantizacion de 2 bits mediante la receta Omko Fit v1, que reduce el modelo original de 20,16 GB a 11,53 GB (o 9,46 GB en la variante de 16 GB) manteniendo el 82,1% (o 77,1%) de la exactitud del original en una bateria de seis benchmarks. El build de 11,5 GB incluye un borrador MTP para decodificacion especulativa, que se activa automaticamente en oMLX, y reutiliza tensores del build mlx-community/Inkling-2-Mini-oQ2.5e-mtp (Apache-2.0).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think).
-- Razonamiento matematico de competicion (AIME 2025, HMMT febrero 2025 y febrero 2026).
-- Razonamiento cientifico de nivel graduado (GPQA Diamond) y conocimiento general avanzado (MMLU-Pro).
-- Generacion de codigo evaluada en LiveCodeBench v6.
-- Conversacion multi-turno (pipeline text-generation, tag conversational).
-- Decodificacion especulativa mediante MTP en el build de 11,5 GB para mayor throughput.
-- API compatible con OpenAI servida por oMLX en el puerto 8000.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multi-paso con modo thinking activado por defecto en las evaluaciones.
+- Entrada multimodal texto-imagen: el pipeline es image-text-to-text y la API acepta contenido `image_url`.
+- Razonamiento matematico y cientifico de nivel avanzado (evaluado en GPQA Diamond, MMLU-Pro, AIME 2025 y HMMT).
+- Generacion de codigo (evaluado en LiveCodeBench v6).
+- Decodificacion especulativa mediante MTP en el build de 11,5 GB para acelerar la inferencia.
+- Servidor con API compatible con OpenAI (`/v1/chat/completions`) para integrar agentes y aplicaciones.
+- Capacidades multilingues: no disponible.
+- Soporte de tool calling / function calling: no disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido en un Mac de 16 GB: el build de 9,5 GB permite resolver problemas de competicion (AIME, HMMT) con un 77,1% de precision agregada, adecuado para prototipado local sin GPU dedicada.
-- Generacion y revision de codigo en local: el modelo obtiene puntuaciones en LiveCodeBench v6 y puede integrarse en el flujo de trabajo de un desarrollador en macOS mediante la API OpenAI-compatible de oMLX en el puerto 8000.
-- Analisis cientifico y tecnico: con GPQA Diamond y MMLU-Pro en su evaluacion, sirve para responder consultas de nivel graduado en fisica, quimica y biologia desde un portatil Apple.
-- Asistente conversacional multi-turno: el pipeline conversational y el contexto de hasta 24k tokens en el build de 16 GB permiten mantener dialogos largos con historial extenso.
-- Servicio local de inferencia para herramientas internas: omlx-cli serve expone un endpoint compatible con OpenAI que puede consumir cualquier cliente o framework sin depender de la nube.
-- Evaluacion y experimentacion con cuantizacion de 2 bits: util para investigadores que comparan la degradacion de precision entre el modelo original (86,9%) y los builds cuantizados (82,1% y 77,1%) en el mismo conjunto de 358 preguntas.
-- Prototipado de agentes de razonamiento en Apple silicon: el modo thinking y la decodificacion especulativa MTP permiten iterar rapidamente sobre cadenas de razonamiento sin infraestructura GPU.
+- Asistente de razonamiento local en Mac: ejecutar un modelo de 26B con modo thinking en un Mac mini con M5 Pro (48 GB) a 64 tok/s, sin enviar datos a la nube, para analisis de problemas tecnicos y cientificos.
+- Analisis de documentos e imagenes en local: el pipeline image-text-to-text permite pasar capturas, diagramas o fotos via `image_url` y obtener explicaciones razonadas, util en entornos con requisitos de privacidad.
+- Resolucion de problemas matematicos y cientificos: los benchmarks GPQA Diamond, AIME 2025 y HMMT indican buen rendimiento en problemas de competicion, adecuado para tutoria o generacion de ejercicios verificados.
+- Generacion y revision de codigo asistida: evaluado en LiveCodeBench v6; puede integrarse en un flujo local de desarrollo via la API OpenAI-compatible de oMLX en `http://localhost:8000/v1`.
+- Prototipado de agentes en Apple silicon: la API compatible con OpenAI permite conectar frameworks de agentes existentes sin adaptadores, con MTP activado para reducir latencia en respuestas largas.
+- Despliegue en Macs de 16 GB: el build de 9,46 GB con hasta 24.000 tokens de contexto permite razonamiento multimodal en equipos de gama base, a 67 tok/s en M5 Pro.
+- Evaluacion comparativa de cuantizaciones: el repo publica exactitud y velocidad de cada build frente al original y frente a oQ2.5e, util para decidir el compromiso memoria/precision en produccion.
 
 ## Benchmarks y rendimiento
 
-Precision agregada sobre seis benchmarks (GPQA Diamond, MMLU-Pro, AIME 2025, HMMT febrero 2025, HMMT febrero 2026 y LiveCodeBench v6), con 358 preguntas, thinking activado, temperatura 1.0, top-p 1.0 y hasta 61.440 tokens de salida:
+La exactitud se calcula como media de seis benchmarks: GPQA Diamond, MMLU-Pro, AIME 2025, HMMT February 2025, HMMT February 2026 y LiveCodeBench v6, sobre 358 preguntas con thinking activado, temperature 1.0, top-p 1.0, una semilla y hasta 61.440 tokens de salida. Las respuestas truncadas cuentan como incorrectas. Los builds MLX se puntuaron en GPU a partir de copias exactas en BF16 de sus pesos.
 
-| Build | Tamano (GB) | Precision |
-|---|---:|---:|
-| Omko MLX | 11,5 | 82,1% |
-| Omko MLX 16GB | 9,5 | 77,1% |
-| mlx-community oQ2.5e | 11,5 | 65,7% |
-| Modelo original (BF16) | 20,2 | 86,9% |
+| Build | Tamano (GB) | Exactitud media | Velocidad |
+|---|---|---|---|
+| Omko MLX 16GB | 9,46 | 77,1% | 67 tok/s |
+| Omko MLX | 11,53 | 82,1% | 64 tok/s |
+| mlx-community oQ2.5e | 11,54 | 65,7% | no disponible |
+| Modelo original (BF16) | 20,16 | 86,9% | no disponible |
 
-Throughput medido en un Mac mini con Apple M5 Pro (48 GB): aproximadamente 64 tokens por segundo en oMLX para ambos builds, 1,6 veces el rendimiento del GGUF Omko IQ2_XXS en llama.cpp (39,6 tokens por segundo).
-
-No se han publicado resultados desglosados por benchmark individual en la informacion disponible.
+Velocidades medidas en un Mac mini con Apple M5 Pro (48 GB) en oMLX. El build Omko IQ2_XXS GGUF genera 39,6 tokens por segundo en llama.cpp. No se publican resultados por benchmark individual.
 
 ## Requisitos de hardware
 
-- VRAM (memoria unificada) estimada: 11,5 GB para el build Omko MLX y 9,5 GB para el build de 16 GB; se recomienda al menos 24 GB y 16 GB de memoria unificada respectivamente.
-- GPU recomendadas: Apple silicon con al menos 16 GB de memoria unificada; medido en Apple M5 Pro de 48 GB.
-- Cabe en GPU de consumo: si, en Macs con Apple silicon de 16 GB o mas; no esta pensado para GPU NVIDIA o AMD.
-- Opciones de despliegue: runtime oMLX 0.8.4 o superior sobre macOS 15 o superior; API OpenAI-compatible en el puerto 8000; omlx-cli serve para servir sin la app abierta. No compatible con llama.cpp, vLLM, TGI ni Ollama sin conversion.
-- Latencia y throughput: unos 64 tokens por segundo en M5 Pro (48 GB) con ambos builds; 39,6 tokens por segundo para el GGUF IQ2_XXS en llama.cpp como referencia comparativa.
-- Requisitos de software: macOS 15 o superior, oMLX 0.8.4 o superior, uv para la descarga via Hugging Face CLI.
+- Memoria: 11,53 GB de pesos para Omko MLX (recomendado en Macs con 24 GB o mas); 9,46 GB para Omko MLX 16GB (Macs de 16 GB, contexto maximo de 24.000 tokens).
+- Hardware: exclusivamente Macs con Apple silicon y macOS 15 o posterior para el formato MLX; el build de 16 GB se verifico en un Mac de 48 GB con la memoria de oMLX limitada a 16 GB.
+- Velocidad medida: 64 tok/s (Omko MLX) y 67 tok/s (Omko MLX 16GB) en Mac mini con M5 Pro (48 GB) y macOS 27.0.
+- Runtime: oMLX 0.8.4 o superior; servidor via app o `omlx-cli serve --port 8000` con API compatible con OpenAI.
+- Alternativas fuera de Apple silicon: builds GGUF del mismo autor (IQ2_XXS 10,1 GB, Q2_K 9,1 GB, Q3_K_M 14,5 GB) para llama.cpp en otras GPU, CPU y Macs; build para GPU Arc B390 de Intel Panther Lake (Linux) y build QNN para NPU Hexagon de Snapdragon 8 Elite Gen 5.
+- No cabe en GPU consumer NVIDIA mediante este formato: requiere MLX/Apple silicon; para esas plataformas debe usarse el build GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision agregada | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Inkling-2-Mini-AppleSilicon-MLX (Omko MLX) | 26,4B | no disponible | 82,1% | OOML v1.0 | Hugging Face, oMLX |
-| Inkling-2-Mini-AppleSilicon-MLX 16GB | 26,4B | 24k | 77,1% | OOML v1.0 | Hugging Face, oMLX |
-| mlx-community oQ2.5e | 26,4B | no disponible | 65,7% | no disponible | Hugging Face, MLX |
-| thinkingmachines/Inkling-2-Mini (original) | 26,4B | no disponible | 86,9% | Apache 2.0 | Hugging Face |
-| Omko IQ2_XXS GGUF (llama.cpp) | 26,4B | no disponible | no disponible | OOML v1.0 | Hugging Face, llama.cpp |
+| Build | Tamano (GB) | Exactitud media | Runtime | Notas |
+|---|---|---|---|---|
+| Omko MLX (este repo) | 11,53 | 82,1% | oMLX (Apple silicon) | Incluye borrador MTP, 64 tok/s |
+| Omko MLX 16GB (este repo) | 9,46 | 77,1% | oMLX (Apple silicon) | Contexto hasta 24k, 67 tok/s |
+| mlx-community oQ2.5e | 11,54 | 65,7% | MLX | Apache-2.0, sin datos de velocidad |
+| Inkling-2-Mini original | 20,16 | 86,9% | BF16 | Referencia de maxima precision |
+
+No se dispone de comparativas con modelos de otros fabricantes de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 2 bits degrada la precision: 82,1% frente al 86,9% del modelo original en BF16 (una perdida de 4,8 puntos) y 77,1% en el build de 16 GB (9,8 puntos).
-- El build de 16 GB limita el contexto a 24k tokens, lo que restringe casos de uso con documentos largos o conversaciones extensas.
-- Las puntuaciones MLX se calcularon en GPU a partir de copias exactas en BF16 de los pesos cuantizados, no en un Mac real, por limitaciones de velocidad del hardware Apple.
-- Una respuesta truncada al limite de 61.440 tokens se contabiliza como incorrecta, lo que puede infravalorar la precision en problemas de razonamiento muy largos.
-- El modelo esta empaquetado exclusivamente para el runtime oMLX; no funciona en llama.cpp, vLLM, TGI u Ollama sin conversion.
-- Requiere macOS 15 o superior y oMLX 0.8.4 o superior; no es portable a Linux ni Windows en este formato.
-- La licencia OOML v1.0 es distinta de la Apache 2.0 del modelo base; es necesario revisar LICENSE y NOTICE antes de un uso comercial.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni capacidades de tool calling del modelo base.
-- El uso de thinking con hasta 61.440 tokens de salida puede incrementar notablemente el consumo de memoria y la latencia en tareas complejas.
+- La cuantizacion a 2 bits degrada la precision: 82,1% frente al 86,9% del original (4,8 puntos) y 77,1% en el build de 16 GB (9,8 puntos).
+- El build de 16 GB limita el contexto a 24.000 tokens; el contexto maximo del build de 11,5 GB no se especifica.
+- Licencia OOML (license_name: ooml): deben revisarse las condiciones del archivo LICENSE antes de cualquier uso comercial; no es una licencia permisiva estandar.
+- Exclusivo de Apple silicon con macOS 15 o posterior y oMLX 0.8.4 o superior; no funciona en Linux, Windows ni GPU NVIDIA en este formato.
+- El build Omko MLX reutiliza tensores de mlx-community/Inkling-2-Mini-oQ2.5e-mtp bajo Apache-2.0, por lo que pueden aplicarse condiciones combinadas.
+- Las puntuaciones de exactitud se obtuvieron en GPU desde copias BF16 de los pesos, no ejecutando el modelo cuantizado en un Mac, por lo que la calidad real en dispositivo puede diferir.
+- No hay informacion sobre sesgos, idiomas soportados, riesgo de alucinacion ni tool calling; deben validarse en el caso de uso concreto antes de produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/omko-ai/Inkling-2-Mini-AppleSilicon-MLX
+- Repo Hugging Face: https://huggingface.co/omko-ai/Inkling-2-Mini-AppleSilicon-MLX
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Build GGUF para llama.cpp: https://huggingface.co/omko-ai/Inkling-2-Mini-llama_cpp-GGUF
 - Build para Intel Panther Lake: https://huggingface.co/omko-ai/Inkling-2-Mini-PTL-OV
-- Build para Snapdragon NPU: https://huggingface.co/omko-ai/Inkling-2-Mini-QNN
-- Draft MTP de origen: https://huggingface.co/mlx-community/Inkling-2-Mini-oQ2.5e-mtp
+- Build para Snapdragon QNN: https://huggingface.co/omko-ai/Inkling-2-Mini-QNN
 - Runtime oMLX: https://github.com/jundot/omlx
 - Releases de oMLX: https://github.com/jundot/omlx/releases
-- Instalador de uv: https://astral.sh/uv/install.sh
-- Perfil del autor: https://huggingface.co/omko-ai
+- Build mlx-community oQ2.5e: https://huggingface.co/mlx-community/Inkling-2-Mini-oQ2.5e-mtp
+- Receta Omko Fit v1: https://huggingface.co/spaces/omko-ai/README/blob/main/README.md#changelog

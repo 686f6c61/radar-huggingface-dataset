@@ -1,103 +1,83 @@
 # Supernovallc/Supernova-tinyArc
 
 ## Resumen
+Supernova-tinyArc Base v1 es un modelo de lenguaje autoregresivo de 9,5 millones de parametros desarrollado desde cero por Supernova AI and Software Foundations. Se trata de un transformer decoder-only de estilo LLaMA, entrenado con una implementacion propia en PyTorch y un tokenizador BPE tambien propio, orientado principalmente a la generacion de historias cortas en ingles. Con 6 capas, dimension oculta de 256 y una ventana de contexto de 512 tokens, es un modelo deliberadamente pequeno y experimental.
 
-Supernova-tinyArc Base v1 es un modelo de lenguaje autorregresivo de 9,5 millones de parametros desarrollado desde cero por Supernova AI and Software Foundations. Se trata de un transformer decoder-only de estilo LLaMA, implementado en PyTorch con tokenizador propio, entrenado especificamente para la generacion de historias cortas en ingles. No es un modelo de proposito general ni un asistente instruido: es un modelo base experimental concebido para experimentacion con arquitecturas decoder-only y para fines educativos.
+El modelo se entrena sobre el dataset TinyStories (generado sinteticamente con GPT-3.5 y GPT-4), con aproximadamente 463,1 millones de tokens de entrenamiento y 4,66 millones de validacion. La perdida de validacion final registrada es 1,6054, con una perplejidad aproximada de 4,98, tras 15.000 pasos de optimizador en una unica NVIDIA Tesla T4 durante unos 69 minutos.
 
-El modelo se entreno desde pesos inicializados aleatoriamente sobre el dataset TinyStories, un corpus de relatos cortos sinteticos generados con GPT-3.5 y GPT-4. Con 463,1 millones de tokens de entrenamiento y 15.000 pasos de optimizador en una unica NVIDIA Tesla T4 durante aproximadamente 69 minutos, alcanzo una perdida de validacion de 1,6054 (perplejidad aproximada de 4,98). Su ventana de contexto es de solo 512 tokens y su vocabulario de 16.000 tokens.
-
-Su relevancia es fundamentalmente didactica y de investigacion: demuestra que un modelo muy pequeno, entrenado con recursos minimos, puede generar texto coherente a nivel de historia corta cuando el dominio de entrenamiento esta acotado. No compite con modelos de produccion y no debe evaluarse con ese criterio.
+Su relevancia es fundamentalmente educativa y de investigacion: sirve como caso de estudio reproducible de como entrenar un transformer decoder-only completo (RoPE, RMSNorm, SwiGLU, embeddings atados) desde pesos aleatorios con recursos muy modestos. No es un asistente instruido ni un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo LLaMA (RoPE, RMSNorm, SwiGLU, embeddings atados) |
+| Arquitectura | Transformer decoder-only estilo LLaMA |
 | Parametros totales | 9.506.048 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (solo se distribuyen checkpoints PyTorch en punto flotante) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch .pt; compatibles con cuantizacion posterior, no documentada) |
 | Idiomas soportados | ingles (en) |
-| Licencia | no disponible (el repositorio separa licencia de codigo y licencia de pesos en LICENSE y MODEL_LICENSE.md, pero sus terminos no se detallan en la informacion proporcionada) |
-| Formato de pesos | checkpoints PyTorch `.pt` (best.pt y latest.pt, con estado de entrenamiento incluido) |
-
-Otros datos tecnicos: hidden size 256, 6 capas transformer, 8 cabezas de atencion, intermediate size 832, vocabulario de 16.000 tokens con tokenizador ByteLevel BPE propio y tokens especiales `[PAD]`, `[UNK]`, `[BOS]`, `[EOS]`. Tamano del repositorio: 0,2 GB.
+| Licencia | supernova-horizon (licencia propia del modelo; codigo con licencia separada) |
+| Formato de pesos | checkpoints PyTorch (.pt); repo con safetensors como tag, pero los checkpoints documentados son .pt |
 
 ## Arquitectura y entrenamiento
+El modelo sigue una arquitectura transformer decoder-only de estilo LLaMA con 6 capas, dimension oculta de 256, 8 cabezas de atencion, tamano intermedio de 832 en la red feed-forward, codificacion posicional rotatoria (RoPE), normalizacion RMSNorm, activacion SwiGLU y embeddings atados (tied). El vocabulario es de 16.000 tokens mediante un tokenizador ByteLevel BPE propio con tokens especiales `[PAD]`, `[UNK]`, `[BOS]` y `[EOS]`.
 
-La arquitectura es un transformer decoder-only de estilo LLaMA con codificacion posicional rotatoria (RoPE), normalizacion RMSNorm, capa feed-forward SwiGLU y embeddings atados entre entrada y salida. La implementacion es propia en PyTorch, acompanada de un tokenizador ByteLevel BPE entrenado especificamente para este modelo. El modelo se entreno desde cero (pesos inicializados aleatoriamente) sobre el dataset TinyStories.
-
-El entrenamiento consistio en 15.000 pasos de optimizador con un tamano de lote efectivo de 32.768 tokens por paso, lo que arroja aproximadamente 463,1 millones de tokens de entrenamiento y 4,66 millones de tokens de validacion. Se ejecuto en una NVIDIA Tesla T4 en unos 69 minutos. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion; se trata de un modelo puramente preentrenado. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento parte de pesos inicializados aleatoriamente sobre el dataset TinyStories, con unos 463,1 millones de tokens de entrenamiento y 4,66 millones de validacion. Se realizaron 15.000 pasos de optimizador con un tamano de lote efectivo de 32.768 tokens por paso, en una NVIDIA Tesla T4 durante aproximadamente 69 minutos. La perdida de validacion final registrada es 1,6054 (perplejidad aproximada de 4,98). No se documenta uso de RLHF, DPO ni ajuste por instrucciones; es un modelo base. Se proporcionan dos checkpoints (`best.pt` y `latest.pt`) que corresponden al paso 15.000 y contienen pesos y estado de entrenamiento completo.
 
 ## Capacidades
-
-- Generacion de texto narrativo corto en ingles, orientada a historias simples con vocabulario y estructura propios del dataset TinyStories.
-- Continuacion de prompts: dado un inicio de historia, el modelo genera continuaciones coherentes dentro de su dominio.
-- Generacion con parametros de muestreo configurables (temperatura, top-k, top-p) mediante el script `src/generate.py`.
-- Ejecucion en CPU o GPU (selecciona CUDA automaticamente cuando esta disponible).
-- No soporta tool calling ni function calling.
-- No soporta uso como agente ni razonamiento multi-paso.
-- No dispone de modo de razonamiento (thinking mode), vision ni audio.
-- Capacidad multilingue practicamente nula: solo ingles.
-- No es un modelo instruido; no sigue instrucciones de forma fiable.
+- Generacion de texto autoregresiva en ingles, orientada a historias cortas y narrativa simple.
+- Generacion condicionada por prompt con parametros de muestreo (temperatura, top-k, top-p).
+- Capacidad limitada de continuacion coherente de historias dentro de la ventana de 512 tokens.
+- No es un modelo instruido: no sigue instrucciones ni mantiene formato de asistente.
+- Sin soporte documentado de tool calling, function calling ni agentes.
+- Sin modo de razonamiento (thinking) ni etiquetas think.
+- Sin capacidades de vision, audio ni multimodalidad.
+- Multilingue: no; solo ingles.
 
 ## Casos de uso
-
-- Generacion de microrelatos para prototipos: el modelo puede producir historias cortas de forma autonoma a partir de un prompt inicial, util para rellenar contenido de demostracion en aplicaciones de prueba sin coste de inferencia significativo.
-- Educacion en arquitecturas transformer: sirve como caso de estudio completo y reproducible (codigo, tokenizador, checkpoints y script de generacion) para que estudiantes comprendan el ciclo completo de entrenamiento de un decoder-only.
-- Experimentacion con tokenizadores: al incluir un tokenizador ByteLevel BPE propio de 16.000 tokens, permite comparar decisiones de vocabulario y su impacto en la generacion con corpus pequenos.
-- Pruebas de pipelines de inferencia: su tamano minimo (9,5 M de parametros, repositorio de 0,2 GB) lo hace idoneo para validar integraciones de carga de checkpoints PyTorch y scripts de generacion en entornos con recursos limitados, incluidos portatiles sin GPU.
-- Investigacion sobre datasets sinteticos: permite reproducir y analizar el efecto del dataset TinyStories en el aprendizaje de estructuras narrativas con un presupuesto de computo minimo (una T4, ~69 minutos).
-- Baseline para comparativas de modelos pequenos: puede emplearse como referencia inferior en estudios que midan la calidad de generacion de modelos mas grandes sobre el mismo dominio narrativo.
-- Generacion de texto en entornos embebidos o sin conectividad: dado su reducido peso, es viable ejecutarlo en CPU para tareas de relleno de texto no criticas.
+- Generacion de microrelatos en ingles: el modelo puede producir historias cortas a partir de un prompt inicial, aprovechando su entrenamiento especifico en TinyStories y su contexto de 512 tokens.
+- Educacion en arquitecturas transformer: sirve para estudiar de forma reproducible la implementacion completa de un decoder-only (RoPE, RMSNorm, SwiGLU) con codigo fuente incluido en el repositorio.
+- Experimentacion con tokenizadores propios: al incluir un tokenizador ByteLevel BPE de 16.000 tokens, permite analizar el impacto del vocabulario en modelos pequenos.
+- Pruebas de pipelines de inferencia ligeros: su tamano (repo de 0,2 GB) permite ejecutar inferencia en CPU o en GPU consumer para validar scripts de generacion.
+- Investigacion sobre scaling laws en regimen minimo: con 9,5 M de parametros y ~463 M de tokens, es util para estudiar relaciones parametros-datos en modelos muy pequenos.
+- Prototipado de generacion de datos sinteticos de narrativa simple: puede usarse como generador de historias cortas para experimentos de aumento de datos, con supervision humana por sus limitaciones.
+- Docencia sobre limites de los modelos base: ilustra de forma practica por que un modelo base sin ajuste por instrucciones no es adecuado como asistente.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado por el autor es la perdida de validacion final de 1,6054, equivalente a una perplejidad aproximada de 4,98 sobre el conjunto de validacion de TinyStories.
-
-| Metrica | Valor |
-|---|---|
-| Perdida de validacion final | 1,6054 |
-| Perplejidad de validacion aproximada | 4,98 |
-| Tokens de entrenamiento | ~463,1 millones |
-| Tokens de validacion | ~4,66 millones |
-| Pasos de optimizador | 15.000 |
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento reportados son la perdida de validacion final (1,6054) y la perplejidad aproximada (4,98) sobre el conjunto de validacion de TinyStories.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (9,5 M de parametros); los checkpoints incluyen estado de entrenamiento, por lo que el archivo pesa mas que los pesos puros, pero la inferencia solo requiere los pesos del modelo.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria es suficiente; el autor entreno en una NVIDIA Tesla T4. Tambien funciona en RTX 4090, A100 o H100, aunque estan sobredimensionadas para este modelo.
-- Cabe holgadamente en cualquier GPU de consumo, incluida una GTX 1050 o integradas con suficiente memoria compartida; tambien se ejecuta en CPU.
-- Opciones de despliegue: el repositorio proporciona scripts propios en PyTorch (`src/generate.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al distribuirse en formato `.pt` en lugar de safetensors o GGUF, la integracion con esos motores requeriria conversion previa.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera una latencia muy baja en cualquier hardware moderno, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (9,5 M de parametros, ~38 MB en fp32); el repo completo ocupa 0,2 GB por incluir checkpoints con estado de entrenamiento.
+- GPU recomendadas: cualquier GPU consumer moderna es sobrada; el propio entrenamiento se realizo en una NVIDIA Tesla T4.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU (incluso integradas) y tambien en CPU.
+- Opciones de despliegue: scripts propios (`src/generate.py`) con PyTorch y seleccion automatica de CUDA o CPU; el repo incluye tags de transformers y text-generation-inference, aunque el flujo documentado es la generacion con el script propio.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera una generacion muy rapida en CPU y GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables (por ejemplo, otros modelos entrenados sobre TinyStories) que permitan una comparacion cuantitativa rigurosa. A continuacion se ofrece una comparacion estructural basica con alternativas conocidas de la misma categoria (modelos muy pequenos para generacion de texto), marcando como no disponible cualquier dato que no se haya verificado.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Supernova-tinyArc Base v1 | 9,5 M | 512 | no disponible | `.pt` (PyTorch) | Entrenado en TinyStories; solo ingles; modelo base |
-| Modelos TinyStories de referencia (Eldan y Li) | del orden de 1 M a 33 M | no disponible | no disponible | no disponible | Familia descrita en el paper arXiv:2305.07759; referencia del dataset |
-| GPT-2 small | 124 M | 1.024 | MIT (segun publicacion original) | safetensors, GGUF | Modelo de proposito general, mucho mayor |
-| SmolLM-135M | 135 M | 2.048 | Apache 2.0 | safetensors, GGUF | Modelo moderno de proposito general, muy superior en capacidad |
+| Supernova-tinyArc Base v1 | 9,5 M | 512 | TinyStories (~463 M tokens) | supernova-horizon | Hugging Face |
+| Modelos TinyStories de referencia | orden de 1-33 M | no disponible | TinyStories | variable segun autoria | Hugging Face / papers |
+| GPT-2 small | 124 M | 1.024 | WebText | MIT (codigo) / uso abierto | Hugging Face |
+| SmolLM-135M | 135 M | 2.048 | datasets web y codigo | Apache 2.0 | Hugging Face |
 
-La comparacion directa con GPT-2 small o SmolLM no es equitativa en capacidad, pero ilustra la diferencia de escala: Supernova-tinyArc es entre uno y dos ordenes de magnitud menor y esta especializado en un unico dominio.
+La comparativa se limita a modelos de la misma categoria (modelos muy pequenos de generacion de texto). Frente a GPT-2 small o SmolLM-135M, Supernova-tinyArc es un orden de magnitud menor en parametros y con un dominio de entrenamiento mucho mas estrecho (solo TinyStories), por lo que no es directamente comparable en capacidad general. No hay datos de benchmarks para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre historias sinteticas generadas por GPT-3.5 y GPT-4, puede heredar sesgos presentes en esos datos.
-- Riesgo de alucinacion: alto en cualquier tarea factual; el autor advierte explicitamente que no debe tratarse como fuente fiable de informacion.
-- Repeticiones e incoherencias: el modelo puede repetir frases o ideas, perder el hilo narrativo y producir detalles inconsistentes.
-- Dominio muy acotado: rendimiento pobre en preguntas factuales, razonamiento general, programacion y matematicas.
-- Limitacion de contexto: solo 512 tokens, insuficiente para conversaciones largas o documentos extensos.
-- Limitacion de idioma: unicamente ingles; no se garantiza un comportamiento aceptable en castellano u otros idiomas.
-- Restricciones de licencia: la licencia de los pesos no esta detallada en la informacion disponible; el repositorio remite a `MODEL_LICENSE.md`, que debe consultarse antes de cualquier uso comercial. El dataset TinyStories declara licencia CDLA-Sharing-1.0, cuyos terminos pueden afectar a usos derivados.
-- No es un asistente: al ser un modelo base sin instruccion, no debe desplegarse en produccion como chatbot ni como sistema de atencion al cliente.
-- Checkpoints con estado de entrenamiento: los archivos `.pt` incluyen estado del optimizador, lo que complica su carga en frameworks estandar y exige usar el codigo del repositorio o extraer los pesos manualmente.
+- Dominio de entrenamiento muy estrecho (TinyStories): el modelo puede repetir frases o ideas, perder el hilo de la historia y producir detalles incoherentes.
+- Riesgo de alucinacion alto en preguntas factuales y razonamiento general; no debe usarse como fuente fiable de informacion.
+- Rendimiento pobre documentado en programacion, matematicas y tareas fuera de su foco de entrenamiento.
+- Ventana de contexto limitada a 512 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Solo ingles; no soporta otros idiomas.
+- Es un modelo base sin ajuste por instrucciones: no sigue ordenes ni formatos de asistente.
+- Licencia propia "supernova-horizon" con terminos separados para codigo y pesos; es necesario revisar `LICENSE` y `MODEL_LICENSE.md` antes de cualquier uso comercial, cuyas condiciones no estan detalladas en la informacion disponible.
+- El dataset TinyStories se declara bajo CDLA-Sharing-1.0; el repositorio no redistribuye el dataset original, pero conviene consultar sus terminos.
+- Los checkpoints incluyen estado de entrenamiento completo, no solo pesos, lo que aumenta el tamano del repo.
+- Modelo experimental sin descargas ni likes en el momento de la consulta; no hay evidencia de uso en produccion.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Supernovallc/Supernova-tinyArc
+- Hugging Face: https://huggingface.co/Supernovallc/Supernova-tinyArc
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Paper de TinyStories: https://arxiv.org/abs/2305.07759
+- Paper TinyStories: https://arxiv.org/abs/2305.07759

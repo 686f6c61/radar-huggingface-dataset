@@ -2,99 +2,123 @@
 
 ## Resumen
 
-`anpr-sea-yolo26n-pose-corners` es un modelo de deteccion de matricula con estimacion de puntos clave (keypoints) desarrollado por el usuario songhieng. Se basa en la arquitectura YOLO26n-pose de Ultralytics y su tarea concreta es localizar la placa y predecir las cuatro esquinas (top-left, top-right, bottom-right, bottom-left) de cada matricula, lo que permite obtener una homografia para rectificar la placa antes de pasarla a un OCR en un pipeline ANPR (Automatic Number Plate Recognition).
+`anpr-sea-yolo26n-pose-corners` es un modelo de deteccion de matrículas (ANPR) con estimacion de los cuatro vertices de la placa, desarrollado por el usuario `songhieng` sobre la arquitectura YOLO26n-pose de Ultralytics. Resuelve una tarea concreta: localizar la matrícula y devolver sus esquinas (TL, TR, BR, BL) con `kpt_shape [4,3]`, lo que permite rectificacion de perspectiva previa a la lectura OCR. Esta entrenado sobre un subconjunto de 10.432 imagenes del dataset `songhieng/anpr-sea-license-plates` (Camboya, Tailandia, Vietnam, mas CCPD, Open Images y negativos) partiendo de pesos preentrenados en COCO.
 
-El modelo se entrena sobre un subconjunto de 10.432 imagenes del dataset `songhieng/anpr-sea-license-plates`, que combina imagenes de Camboya, Tailandia y Vietnam junto con CCPD, Open Images y ejemplos negativos. Partiendo de pesos preentrenados en COCO, el autor lo presenta explicitamente como una prueba de concepto y banco de pruebas de investigacion, no como un modelo listo para produccion.
-
-Su relevancia es acotada: cubre un nicho especifico (deteccion de esquinas de matricula en el sudeste asiatico) y publica metricas de error de esquina medido contra anotaciones humanas o poligonos del dataset. El repositorio tiene 0 descargas y 0 likes, y no incluye pesos en el momento del analisis (tamano del repo 0,0 GB), por lo que su disponibilidad practica es limitada.
+El modelo es un proof of concept de investigacion, no un sistema listo para produccion. Entrenado en 11 epocas con un presupuesto de tiempo de 1,5-2 horas, alcanza un AP de 0,646 y un AP50 de 0,920 en test, con un error mediano de esquina del 2,3 % del tamano de la placa. Su interes ahora es como referencia reproducible de un benchmark abierto: incluye una evaluacion de estres con degradaciones simuladas y una comparativa frente a D-FINE-S y D-FINE-N que muestra que, en placas camboyanas, su rendimiento cae por debajo de los detectores D-FINE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26n-pose (Ultralytics), deteccion de objetos con cabeza de keypoints |
+| Arquitectura | YOLO26n-pose (Ultralytics), deteccion de objetos con cabeza de keypoints (4 puntos de esquina) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (formato de pesos `best.pt` de PyTorch; no se documentan variantes) |
-| Idiomas soportados | no disponible (no es un modelo linguistico; el dominio es visual) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo visual; no procesa texto) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`best.pt`), con `kpt_shape [4,3]` |
+| Formato de pesos | `best.pt` (PyTorch, formato Ultralytics) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia YOLO de Ultralytics en su variante `n` (nano) con cabeza de pose, configurada para 4 keypoints con 3 valores cada uno (`kpt_shape [4,3]`, es decir, coordenadas x, y y visibilidad por esquina). La salida combina la deteccion del bounding box de la matricula con la regresion de las cuatro esquinas en el orden TL, TR, BR, BL. El autor advierte que la metrica mAP de pose integrada en Ultralytics usa las sigmas OKS de persona de COCO y no es significativa para matriculas, por lo que la evaluacion relevante es el error de esquina relativo al tamano de la placa.
+YOLO26n-pose es una variante de la familia YOLO26 de Ultralytics que anade a la deteccion de cajas una cabeza de regresion de keypoints. En este caso la salida son cuatro esquinas por placa en orden TL, TR, BR, BL, con `kpt_shape [4,3]` (x, y, visibilidad). El entrenamiento parte de pesos preentrenados en COCO y se ejecuta durante 11 epocas con un presupuesto de tiempo de aproximadamente 1,5-2 horas.
 
-El entrenamiento se realizo durante aproximadamente 1,5-2 horas sobre 10.432 imagenes, con 11 epocas (presupuesto de tiempo limitado), partiendo de pesos preentrenados en COCO. La supervision de esquinas procede de 2.224 placas con anotaciones humanas o poligonos del propio dataset, sin etiquetas generadas con SAM. El dataset mezcla fuentes con licencias propias, incluida CCPD, que es solo para investigacion. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un modelo de vision.
+Los datos proceden de un subconjunto de 10.432 imagenes de `songhieng/anpr-sea-license-plates`, que agrega imagenes de Camboya, Tailandia y Vietnam junto con CCPD, Open Images y negativos sin placa. La supervision de esquinas cubre 2.224 placas con esquinas anotadas por humanos o derivadas de poligonos del dataset; no se emplearon etiquetas generadas con SAM. Las metricas de esquina se calculan solo contra verdad de referencia humana o poligonal, con el error definido como el peor de los cuatro vertices relativo al tamano de la placa. La latencia se omite porque se midio en un host cargado y no se considera fiable.
 
 ## Capacidades
 
-- Deteccion de matriculas (bounding box) en imagenes.
-- Estimacion de las cuatro esquinas de la placa (TL, TR, BR, BL) con visibilidad por punto.
-- Base para rectificacion por homografia previa al OCR en pipelines ANPR.
-- Entrenado especificamente con imagenes de Camboya, Tailandia y Vietnam, ademas de CCPD, Open Images y negativos.
-- Manejo de imagenes negativas (sin matricula): el modelo reporta una tasa de falsos positivos de 0,092 sobre ellas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual de deteccion.
+- Deteccion de matrículas en imagenes con salida de caja delimitadora y cuatro keypoints de esquina.
+- Estimacion de geometria de la placa (esquinas TL, TR, BR, BL) para rectificacion de perspectiva.
+- Deteccion multilingue/multirregion: el dataset cubre Camboya, Tailandia, Vietnam e imagenes internacionales (CCPD, Open Images).
+- Manejo de imagenes sin placa: el modelo esta entrenado con negativos y reporta una tasa de falsos positivos del 9,2 % (umbral 0,5) y del 6,1 % (umbral 0,7).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de texto o audio.
+- No dispone de modo de pensamiento ni de vision general mas alla de la deteccion de placas.
 
 ## Casos de uso
 
-- Control de acceso en parkings: el modelo localiza la placa y sus esquinas para rectificarla y alimentar un OCR que valide la matricula contra una lista blanca en la entrada.
-- Peajes y vias de pago en el sudeste asiatico: deteccion en tiempo real de matriculas de Camboya, Tailandia y Vietnam con rectificacion previa al reconocimiento de caracteres.
-- Auditoria de calidad de datasets ANPR: usar las esquinas predichas para detectar anotaciones mal alineadas o placas deformadas en conjuntos de entrenamiento.
-- Prototipos de investigacion en vision por computador: banco de pruebas para comparar estrategias de supervision de esquinas (humanas frente a poligonos del dataset).
-- Preprocesado en pipelines de OCR de terceros: como etapa de deteccion y rectificacion antes de un modelo de reconocimiento de caracteres ya entrenado.
-- Analisis de imagenes de trafico con condiciones de perspectiva variable: la prediccion de las cuatro esquinas permite corregir la inclinacion de placas captadas en angulo.
-- Filtrado de imagenes negativas en recopilacion de datos: la tasa de falsos positivos documentada permite descartar imagenes sin matricula en procesos de curado.
+- Control de acceso en parkings: el modelo localiza la placa y devuelve sus esquinas, lo que permite rectificar la perspectiva antes de pasar la imagen a un OCR y comparar la matrícula con una lista blanca. Es adecuado por su salida de keypoints, aunque su recall en condiciones dificiles limita el uso a entornos controlados.
+- Analisis de trafico en carretera: deteccion de placas en imagenes de camaras fijas con vehiculos a distancia moderada; el modelo mantiene un recall de 0,858 con placas al 35 % de tamano y 0,901 con baja resolucion.
+- Prototipado de pipelines ANPR en el sudeste asiatico: sirve como linea base rapida para equipos que quieran validar un flujo deteccion + rectificacion + OCR sobre placas de Camboya, Tailandia y Vietnam antes de invertir en un modelo de produccion.
+- Filtrado de imagenes sin placa: con umbral 0,7 la tasa de falsos positivos es del 6,1 %, por lo que puede usarse como pre-filtro para descartar imagenes sin matrícula en grandes volumenes.
+- Investigacion y benchmarking: el modelo incluye un informe de estres con degradaciones simuladas (noche, lluvia, desenfoque, JPEG, rotacion) y una comparativa con D-FINE-S y D-FINE-N, lo que lo convierte en una referencia reproducible para comparar detectores de placas.
+- Evaluacion de robustez ante condiciones adversas: util para medir la caida de recall bajo motion blur (0,329), defocus (0,114) o lluvia (0,539) y decidir si conviene un detector alternativo en escenarios de camara CCTV nocturna.
 
 ## Benchmarks y rendimiento
 
+Metricas de test reportadas por el autor:
+
 | Metrica | Valor |
 |---|---|
-| AP / AP50 en test | 0,646 / 0,920 |
+| AP / AP50 | 0,646 / 0,920 |
 | AR@100 | 0,718 |
 | AP50 Camboya / Tailandia / Vietnam | 0,952 / 0,974 / 0,980 |
 | AP50 internacional | 0,722 |
-| Tasa de falsos positivos en imagenes negativas | 0,092 |
-| Error de esquina mediano / p95 | 2,3 % / 6,6 % |
-| Placas dentro del 5 % de error | 89,8 % |
+| Tasa de FP en imagenes negativas | 0,092 |
+| Error mediano / p95 de esquina | 2,3 % / 6,6 % |
+| Placas con error <= 5 % | 89,8 % |
 | Epocas | 11 (con presupuesto de tiempo) |
 
-El autor indica que la latencia se omite porque se midio en un host cargado y no es fiable. Las tablas completas estan en `reports/eval_yolo26n_pose.md` del repositorio. No se aportan comparaciones con otros modelos en la informacion disponible.
+Comparativa en imagenes camboyanas retenidas (620 imagenes, 647 placas) bajo degradaciones simuladas, recall con confianza >= 0,5:
+
+| Condicion | D-FINE-S | D-FINE-N | YOLO26n-pose |
+|---|---|---|---|
+| Limpia | 0,994 | 0,988 | 0,960 |
+| Noche | 0,985 | 0,972 | 0,929 |
+| Noche CCTV | 0,895 | 0,875 | 0,643 |
+| Motion blur | 0,872 | 0,773 | 0,329 |
+| Defocus blur | 0,539 | 0,580 | 0,114 |
+| Lluvia | 0,957 | 0,927 | 0,539 |
+| Niebla | 0,995 | 0,988 | 0,940 |
+| Glare | 0,910 | 0,889 | 0,700 |
+| Baja resolucion | 0,963 | 0,951 | 0,901 |
+| JPEG fuerte | 0,955 | 0,947 | 0,906 |
+| Lejania (35 % tamano) | 0,951 | 0,929 | 0,858 |
+| Inclinacion de camara | 0,986 | 0,978 | 0,954 |
+| Rotacion 10-20 grados | 0,952 | 0,963 | 0,917 |
+| Placa parcialmente bloqueada (35 %) | 0,839 | 0,853 | 0,844 |
+| Placas de moto (limpias) | 0,956 | 0,911 | 0,778 |
+| Placas de coche (limpias) | 0,972 | 0,944 | 0,833 |
+| Placas pequenas < 40 px (limpias) | 0,880 | 0,760 | 0,600 |
+| Imagenes con varias placas (limpias) | 0,927 | 0,854 | 0,634 |
+| Imagenes sin placa con falsa alarma | 15,6 % | 24,1 % | 9,5 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada; al tratarse de una variante nano de YOLO, el consumo deberia ser bajo, pero no se documenta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; no se confirma en la model card.
-- Opciones de despliegue: el autor documenta el uso mediante la libreria Ultralytics (`from ultralytics import YOLO`), lo que permite exportar a formatos soportados por Ultralytics (ONNX, TensorRT, etc.), aunque no se detallan en la model card.
-- Latencia y throughput: no disponibles; el autor descarta explicitamente las mediciones de latencia por no ser fiables.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de un modelo de la familia YOLO26n (variante nano), el consumo esperado es bajo, pero no hay cifras publicadas.
+- GPU recomendadas: no disponible. El autor no publica requisitos ni GPU empleadas.
+- Encaje en GPU de consumo: no disponible de forma explicita; el modelo nano es de tamano reducido, pero no se confirma.
+- Opciones de despliegue: inferencia mediante la libreria `ultralytics` cargando `best.pt` con `YOLO("best.pt")`. No se mencionan exportaciones a ONNX, TensorRT, vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles; el autor indica explicitamente que la latencia se omitio porque se midio en un host cargado y no es fiable.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparacion con otros modelos ANPR en la informacion proporcionada. Como referencia de categoria, el modelo se situa en la familia YOLO de Ultralytics (variante nano con cabeza de pose), pero no se aportan cifras de alternativas comparables.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento (Camboya, limpia) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| YOLO26n-pose (este) | Detector + 4 keypoints | no disponible | no aplica | recall 0,960; AP50 0,920 | AGPL-3.0 | Hugging Face |
+| D-FINE-S | Detector de objetos | no disponible | no aplica | recall 0,994; FP 15,6 % | no disponible | citado en el informe del autor |
+| D-FINE-N | Detector de objetos | no disponible | no aplica | recall 0,988; FP 24,1 % | no disponible | citado en el informe del autor |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| anpr-sea-yolo26n-pose-corners | no disponible | no aplica | AP50 0,920; error mediano 2,3 % | AGPL-3.0 | repo de 0,0 GB, 0 descargas |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+D-FINE-S es el mas robusto en el conjunto de pruebas camboyano y el recomendado por el propio autor para Camboya. YOLO26n-pose solo supera a D-FINE-S y D-FINE-N en la tasa de falsos positivos sobre imagenes sin placa (9,5 % frente a 15,6 % y 24,1 %) y en rotacion no es el mejor. No se dispone de datos de parametros ni de licencia de los modelos D-FINE en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Prueba de concepto: el autor la califica explicitamente como no lista para produccion.
-- Entrenamiento corto: 11 epocas y 1,5-2 horas, con presupuesto de tiempo limitado.
-- Supervision de esquinas escasa: solo 2.224 placas con esquinas anotadas frente a 10.432 imagenes de entrenamiento.
-- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red y puede condicionar el uso comercial.
-- Datos de entrenamiento con licencias propias: CCPD es solo para investigacion; hay que revisar la ficha del dataset antes de cualquier uso comercial.
-- Cobertura geografica limitada: orientado a Camboya, Tailandia y Vietnam; el rendimiento en otras regiones (AP50 internacional 0,722) es notablemente inferior al regional (0,95-0,98).
-- Tasa de falsos positivos del 9,2 % sobre imagenes negativas, relevante en produccion.
-- Error de esquina p95 del 6,6 %: un 10,2 % de placas supera el umbral del 5 % de error, lo que puede degradar la rectificacion previa al OCR.
-- La mAP de pose estandar de Ultralytics no es valida para este dominio; hay que usar las metricas de error de esquina.
-- Repositorio sin descargas ni likes y sin pesos visibles en el momento del analisis (0,0 GB), lo que limita su reproducibilidad inmediata.
-- Riesgo de sesgo por la composicion del dataset (fuentes heterogeneas y mezcla de paises).
+- Proof of concept, no listo para produccion: el propio autor lo declara explicitamente.
+- Las esquinas no transfieren bien a placas camboyanas: incluso en imagenes limpias aparecen a menudo sesgadas o recortan parte de la placa; la ventaja observada en placas chinas (CCPD) no se mantiene en Camboya.
+- Degradacion severa bajo motion blur (recall 0,329), defocus (0,114) y lluvia (0,539).
+- No hay verdad de referencia manual de esquinas para placas camboyanas; la precision de esquina en ese pais solo se ha comprobado visualmente.
+- Las condiciones del test de estres son degradaciones simuladas, no grabaciones reales de noche o lluvia.
+- Bajo recall en imagenes con varias placas (0,634), placas pequenas < 40 px (0,600) y placas de moto (0,778).
+- Sesgos conocidos: no disponibles; el dataset combina paises y fuentes con distribuciones distintas, lo que puede introducir sesgo por region.
+- Riesgo de alucinacion: no aplica a un detector, pero si hay riesgo de falsos positivos (9,2 % en imagenes sin placa a umbral 0,5).
+- Restricciones de licencia: AGPL-3.0 para el modelo; ademas, los datos de entrenamiento incluyen fuentes con licencias propias (CCPD es solo para investigacion), por lo que debe revisarse la ficha del dataset antes de cualquier uso comercial.
+- La metrica de pose integrada de Ultralytics usa sigmas OKS de persona COCO y no es significativa para placas; hay que usar las metricas de esquina del informe.
+- No hay datos de latencia fiables ni de requisitos de hardware.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/songhieng/anpr-sea-yolo26n-pose-corners
-- Dataset: https://huggingface.co/datasets/songhieng/anpr-sea-license-plates
-- Ultralytics (framework y licencia AGPL-3.0): https://github.com/ultralytics/ultralytics
-- Informe de evaluacion: `reports/eval_yolo26n_pose.md` (dentro del repositorio del modelo)
+- Dataset de entrenamiento: https://huggingface.co/datasets/songhieng/anpr-sea-license-plates
+- Informe de evaluacion: `reports/eval_yolo26n_pose.md` (referenciado en la model card, sin URL directa)
+- Test de estres Camboya: `reports/stress_test_cambodia.json` (referenciado en la model card, sin URL directa)
+- Comparativa completa: `reports/stress_test_cambodia.md` (referenciado en la model card, sin URL directa)
+- Ultralytics (framework): no se proporciona URL en la informacion disponible

@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Xylolabs/granite-embedding-30m-english-QC",
+  "slug": "xylolabs-granite-embedding-30m-english-qc",
+  "author": "Xylolabs",
+  "url": "https://huggingface.co/Xylolabs/granite-embedding-30m-english-QC",
+  "created_at": "2026-12-16T18:31:20.000Z",
+  "updated_at": "2026-12-16T18:31:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "qualcomm",
+    "hexagon",
+    "qnn",
+    "onnxruntime-qnn",
+    "feature-extraction",
+    "en",
+    "base_model:ibm-granite/granite-embedding-30m-english",
+    "base_model:quantized:ibm-granite/granite-embedding-30m-english",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 59531534,
+  "storage_human": "60 MB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-embedding-30m-english",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Translate",
+      "url": "https://translate.google.com/",
+      "snippet": "Google's free service instantly translates words, phrases, and web pages between English and over 100 other languages."
+    }
+  ]
+}

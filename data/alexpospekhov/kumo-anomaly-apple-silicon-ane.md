@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Kumo-Anomaly-Apple-Silicon-ANE es una conversión nativa para Apple Core AI de nvidia/Kumo-Anomaly, un modelo de difusión para detección de anomalías en series temporales multivariantes. El modelo original, desarrollado por NVIDIA Research, tiene 2,44 millones de parámetros y procesa ventanas de forma 1x40x100 (un canal, 40 pasos temporales, 100 variables). Esta versión, publicada por alexpospekhov, recompila el modelo para ejecutarse íntegramente en el Neural Engine (ANE) de 16 núcleos de los chips Apple Silicon, con un 0 % de uso de GPU.
+Kumo-Anomaly-Apple-Silicon-ANE es una conversion nativa para Apple Core AI de nvidia/Kumo-Anomaly, un modelo de difusion para deteccion de anomalias en series temporales multivariantes desarrollado originalmente por NVIDIA Research. El modelo original tiene 2,44 millones de parametros y opera sobre ventanas de forma 1x40x100 (1 canal, 40 pasos temporales, 100 variables). Esta version, publicada por alexpospekhov, ejecuta el modelo al 100 % en el Apple Neural Engine (ANE) de 16 nucleos, sin uso de GPU.
 
-La relevancia de esta conversión radica en su rendimiento medido: 50,13 ms de mediana por paso del denoisificador en el ANE, lo que supone 2,26 veces más rápido que la GPU de 40 núcleos del M3 Max en FP16 y 2,07 veces más rápido que la misma GPU en FP32. Además, mantiene una fidelidad numérica alta respecto a una referencia FP64 (coseno de 0,999906 y SNR de 37,16 dB en FP16 sobre el ANE), lo que la hace viable para inferencia en dispositivo sin depender de la GPU.
-
-El modelo está pensado para detección de anomalías zero-shot en telemetría de sensores, con un caso validado sobre datos reales de la boya NOAA 42036 durante el huracán Milton, donde la señal de anomalía pasó de una línea base de 0,42 a un pico de 0,8105 en el momento de mínima presión (998,8 hPa). La licencia Apache 2.0 se mantiene respecto al modelo base.
+La relevancia de esta conversion radica en que demuestra la viabilidad de ejecutar modelos de difusion para deteccion de anomalias completamente en el ANE de Apple Silicon, con un rendimiento medido de 50,13 ms por paso de denoiser en un M3 Max, lo que supone 2,26 veces mas rapido que la GPU de 40 nucleos del mismo chip en FP16. El modelo se distribuye como paquetes compilados `.h15c.aimodelc` verificables con SHA256, pensados para inferencia en dispositivo (on-device) en macOS 27.3 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión para series temporales (diff_TSDiffuser), transformer de difusión con proyecciones y normalización; ventana estática 1x40x100 |
+| Arquitectura | Modelo de difusion para series temporales (diff_TSDiffuser, segun la model card) |
 | Parametros totales | 2,44 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana fija de 40 pasos temporales x 100 variables (1x40x100); series más largas requieren ventaneo en el host |
-| Tipos de cuantizacion | FP16 (ANE y GPU) y FP32 (GPU); no se documentan otras cuantizaciones |
-| Idiomas soportados | en (la model card declara inglés; el modelo opera sobre datos numéricos de series temporales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana fija de 1x40x100 (40 pasos temporales, 100 variables); series mas largas requieren ventaneo en el host |
+| Tipos de cuantizacion | FP16 (ANE y GPU) y FP32 (GPU); no se documentan cuantizaciones de menor precision |
+| Idiomas soportados | Ingles (segun metadatos); la tarea es numerica, no linguistica |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquetes compilados Core AI `.h15c.aimodelc`; sin ficheros pickle; variantes FP16 ANE, FP16 GPU y FP32 GPU |
+| Formato de pesos | Paquetes compilados Core AI `.h15c.aimodelc` (ANE FP16, GPU FP16, GPU FP32) con SHA256SUMS |
+| Libreria | coreai |
+| Modelo base | nvidia/Kumo-Anomaly (relacion: quantized) |
+| Tamano del repo | 0,0 GB (segun metadatos de Hugging Face) |
+| Tamano de variantes | ANE FP16: 6,02 MB; GPU FP16: 4,83 MB; GPU FP32: 9,44 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un diff_TSDiffuser: un modelo de difusión que aprende a reconstruir ventanas de series temporales multivariantes y detecta anomalías por el error de reconstrucción o por la divergencia respecto al patrón aprendido. La ventana de entrada es estática, 1x40x100, con un canal y 100 variables a lo largo de 40 pasos temporales. La inferencia utiliza un sampler DPM-Solver++ con 192 pasos secuenciales en el caso de validación documentado.
+El modelo es un difusor de series temporales (`diff_TSDiffuser`) de 2,44 M de parametros que procesa ventanas de forma 1x40x100. La inferencia se realiza mediante denoising iterativo con el solver DPM-Solver++ (192 pasos secuenciales en la prueba documentada). La conversion a Core AI introduce tres cambios tecnicos respecto al modelo original: pre-recoleccion en el host de los embeddings flotantes de paso de difusion y de estrategia de enmascarado para eliminar operaciones de lookup de enteros dentro del grafo ANE (que causaban el error de carga `AIModelError 1`); preservacion del orden exacto de activaciones colocando ReLU despues de `norm_after_proj1`, lo que reproduce PyTorch con 115,19 dB de SNR (MAE de 1,60e-6) en el bundle FP32 de GPU; y compilacion ahead-of-time con `coreai-build 3610.5.4` para los objetivos ANE FP16, GPU FP16 y GPU FP32.
 
-La conversión a Core AI introduce tres cambios técnicos relevantes. Primero, se precalculan en el host los embeddings de paso de difusión y de estrategia de enmascaramiento (operaciones de tipo float), de modo que el grafo del ANE no contiene operaciones de búsqueda entera (`nn.Embedding`), lo que evitaba el error de carga `AIModelError 1`. Segundo, se preserva el orden exacto de activaciones colocando ReLU después de `norm_after_proj1`, lo que iguala a PyTorch original con 115,19 dB de SNR (1,60e-6 de MAE) en el bundle FP32 de GPU. Tercero, se compila ahead-of-time con coreai-build 3610.5.4 para los objetivos ANE FP16 y Metal GPU FP16/FP32. No se documentan en la información disponible detalles sobre el dataset de entrenamiento original (número de tokens, composición, RLHF/DPO).
+No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento, el numero de tokens o si se emplearon tecnicas de RLHF o DPO. La model card indica que los pesos originales y el modelo base son de NVIDIA Corporation, bajo licencia Apache 2.0.
 
 ## Capacidades
 
-- Detección de anomalías zero-shot en series temporales multivariantes mediante difusión.
-- Procesamiento de ventanas de 40 pasos temporales y 100 variables por inferencia.
-- Ejecución 100 % en el Neural Engine de Apple Silicon, sin uso de GPU.
-- Inferencia en dispositivo (on-device), sin dependencia de servicios en la nube.
-- Salida de puntuaciones de anomalía por ventana, comparables contra una línea base.
-- Compatibilidad con el runtime Core AI (`coreai.runtime`, `AIModel`, `SpecializationOptions`, `ComputeUnitKind.neural_engine()`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje generativo.
-- Capacidades multilingües: no aplica; opera sobre datos numéricos.
+- Deteccion de anomalias en series temporales multivariantes mediante difusion (zero-shot, segun la model card).
+- Procesamiento de ventanas de 1x40x100 (40 pasos temporales, 100 variables).
+- Ejecucion 100 % en Apple Neural Engine de 16 nucleos con 0 % de uso de GPU.
+- Inferencia en dispositivo (on-device) en Apple Silicon (M3 Max, identificador `h15c`).
+- Validada sobre telemetria real de la boya NOAA Buoy 42036 (7 canales) durante el huracan Milton.
+- No se documentan capacidades de generacion de texto, codigo, vision, tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Monitorización de telemetría de boyas y sensores oceanográficos: el modelo procesa ventanas de 40 pasos x 100 variables y detecta eventos extremos; el caso documentado sobre la boya NOAA 42036 durante el huracán Milton alcanzó un pico de anomalía de 0,8105 con presión mínima de 998,8 hPa.
-- Detección de fallos en sensores industriales: al ejecutarse en el ANE de un Mac, permite inferencia local continua sobre flujos de 100 variables sin enviar datos a la nube, reduciendo latencia y exposición de datos.
-- Análisis de series financieras multivariantes: la ventana de 100 variables admite carteras o indicadores múltiples; la detección zero-shot evita entrenar un modelo específico por activo.
-- Monitorización de infraestructura IT: métricas de servidores (CPU, memoria, red, latencia) en ventanas de 40 pasos para detectar picos anómalos en el propio portátil del operador.
-- Procesamiento en campo con portátiles Apple Silicon: al usar solo el ANE (64 KB de IOAccelerator, 16 KB de swap gráfico), deja la GPU libre para otras tareas y funciona sin conexión.
-- Investigación y prototipado de detección de anomalías: los runners y benchmarks del repositorio kumo-apple-silicon permiten comparar variantes ANE/GPU FP16/FP32 contra una referencia FP64 antes de desplegar.
-- Validación de calidad de datos en pipelines ETL: ventaneo en el host y paso por el modelo para marcar segmentos anómalos antes de la ingesta.
+- Monitorizacion de telemetria oceanografica y meteorologica: el modelo se ha validado sobre 7 canales de la boya NOAA Buoy 42036 durante el huracan Milton, detectando el minimo de presion (998,8 hPa) con un pico de score de 0,8105 el 2024-10-09 a las 22:00 UTC. Es adecuado por su ejecucion en dispositivo y su ventana de 40 pasos x 100 variables.
+- Deteccion de anomalias en sensores industriales (IoT): con ventanas de 100 variables y 40 pasos, puede desplegarse en un Mac o dispositivo Apple Silicon para monitorizar lineas de produccion sin enviar datos a la nube.
+- Monitorizacion de infraestructura en el borde: al ejecutarse en el ANE con 6,02 MB de peso y 64 KB de IOAccelerator, cabe en dispositivos con memoria unificada limitada y permite inferencia local continua.
+- Analisis de redes electricas o sistemas SCADA: la forma 1x40x100 se adapta a series multivariantes de hasta 100 sensores con 40 puntos de historia por ventana.
+- Investigacion en deteccion de anomalias con difusion: el modelo sirve como referencia reproducible (coseno 0,999999 y SNR de 56,21 dB frente a PyTorch FP32 en la serie continua) para comparar metodos de difusion en series temporales.
+- Prototipado de pipelines on-device en macOS: los paquetes `.aimodelc` con SHA256SUMS permiten integrar la inferencia en aplicaciones Core AI con verificacion de integridad.
 
 ## Benchmarks y rendimiento
 
-Mediciones en Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC), 4.000 elementos de salida, verificadas contra un oráculo FP64 IEEE-754 independiente:
+Resultados medidos en Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC) sobre 4.000 elementos de salida, verificados frente a un oraculo IEEE-754 FP64:
 
-| Variante | Tamano (MB) | Mediana por paso (ms) | Coseno FP64 | SNR (dB) |
+| Variante | Tamano (MB) | Mediana por paso (ms) | Coseno frente a FP64 | SNR (dB) |
 |---|---:|---:|---:|---:|
 | Core AI ANE FP16 | 6,02 | 50,13 | 0,999906 | 37,16 |
 | Core AI GPU FP16 | 4,83 | 113,27 | 0,999992 | 48,03 |
 | Core AI GPU FP32 | 9,44 | 103,98 | 1,000000 | 115,19 |
 
-La variante ANE compila en una única región fusionada con latencia p10 de 49,86 ms por paso del denoisificador. En telemetría continua de 7 canales de la boya NOAA 42036 durante el huracán Milton, a lo largo de 192 pasos secuenciales de DPM-Solver++, el ANE iguala a PyTorch FP32 con coseno de 0,999999 y SNR de 56,21 dB. La puntuación de anomalía pasó de 0,42 de línea base a 0,8105 el 2024-10-09 a las 22:00 UTC (998,8 hPa, rachas de 25,7 m/s, olas de 4,90 m; pico de olas de 5,48 m una hora después) y volvió a 0,38.
-
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de series temporales, no de lenguaje.
+Datos adicionales de la model card: la variante ANE se compila en 1 region ANE fusionada con latencia p10 de 49,86 ms por paso de denoiser (mediana 50,13 ms), 64 KB de IOAccelerator y 16 KB de swap grafico. Sobre 192 pasos secuenciales de DPM-Solver++ en la serie continua de la boya NOAA Buoy 42036, la variante ANE iguala a PyTorch FP32 con coseno 0,999999 y SNR de 56,21 dB, con score que pasa de una linea base de 0,42 a un pico de 0,8105 y vuelve a 0,38.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon con Neural Engine de 16 núcleos; validado en M3 Max (chip h15c) con macOS 27.3 o superior.
-- Memoria: el paquete ANE FP16 ocupa 6,02 MB; el consumo de memoria unificada es mínimo (64 KB de IOAccelerator, 16 KB de swap gráfico).
-- GPU: no se requiere; el modelo usa el 0 % de la GPU. Las variantes GPU FP16 (4,83 MB) y FP32 (9,44 MB) son alternativas.
-- ¿Cabe en GPU de consumo? Sí, por tamaño; pero el objetivo principal es el ANE, no una GPU dedicada.
-- Despliegue: runtime Core AI (`coreai.runtime`), con `USE_OS_COREAI=1` y coreai-core 1.0.0; descarga vía `hf download` y verificación con `shasum -a 256 -c SHA256SUMS`.
-- Latencia: 50,13 ms de mediana por paso del denoisificador en ANE; 113,27 ms en GPU FP16; 103,98 ms en GPU FP32. Con 192 pasos DPM-Solver++ el tiempo total por ventana es del orden de decenas de segundos.
-- Throughput: no disponible de forma explícita más allá de la latencia por paso.
+- Ejecucion principal en Apple Neural Engine de 16 nucleos (M3 Max, `h15c`, macOS 27.3 o superior).
+- Tamano de pesos: 6,02 MB (ANE FP16), 4,83 MB (GPU FP16) y 9,44 MB (GPU FP32), por lo que cabe holgadamente en cualquier Apple Silicon moderno.
+- Uso de GPU: 0 % en la variante ANE; las variantes GPU requieren Metal.
+- No se documentan requisitos para GPU NVIDIA ni para consumer GPU de otras plataformas.
+- Despliegue mediante la libreria `coreai` (coreai-core 1.0.0) con la variable de entorno `USE_OS_COREAI=1`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 50,13 ms de mediana por paso de denoiser en ANE (49,86 ms p10); 113,27 ms en GPU FP16 y 103,98 ms en GPU FP32.
+- Rendimiento relativo: 2,26 veces mas rapido que la GPU de 40 nucleos del M3 Max en FP16 y 2,07 veces mas rapido que GPU FP32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Ventana/contexto | Ejecucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kumo-Anomaly-Apple-Silicon-ANE | 2,44 M | 1x40x100 fija | ANE Apple Silicon (FP16) | Apache 2.0 | Hugging Face |
-| nvidia/Kumo-Anomaly (base) | 2,44 M | 1x40x100 fija | PyTorch (GPU/CPU) | Apache 2.0 | Hugging Face |
-| Otros detectores de anomalías en series temporales | no disponible | no disponible | no disponible | no disponible | no disponible |
+La informacion proporcionada solo permite comparar las tres variantes de esta misma conversion:
 
-La comparación principal es contra el modelo base de NVIDIA: misma arquitectura y pesos, pero la conversión Core AI ofrece ejecución en ANE con 2,26x de aceleración frente a GPU FP16 del M3 Max y una fidelidad FP32 de 115,19 dB de SNR en GPU. No se dispone de datos de benchmarks frente a otros detectores de anomalías en la información proporcionada.
+| Variante | Precision | Tamano (MB) | Mediana/paso (ms) | Coseno FP64 | SNR (dB) |
+|---|---|---:|---:|---:|---:|
+| Core AI ANE FP16 | FP16 | 6,02 | 50,13 | 0,999906 | 37,16 |
+| Core AI GPU FP16 | FP16 | 4,83 | 113,27 | 0,999992 | 48,03 |
+| Core AI GPU FP32 | FP32 | 9,44 | 103,98 | 1,000000 | 115,19 |
+
+Frente a otros modelos de deteccion de anomalias en series temporales (por ejemplo, el modelo base nvidia/Kumo-Anomaly en PyTorch): el modelo base no dispone de datos de rendimiento en la informacion proporcionada, salvo la comparacion indirecta de que la variante ANE iguala a PyTorch FP32 con coseno 0,999999 y SNR de 56,21 dB en la serie continua. No se dispone de datos de modelos comparables de terceros.
 
 ## Limitaciones y advertencias
 
-- La forma de entrada es estática (1x40x100); series más largas deben ventanearse en el host, lo que puede perder dependencias de largo plazo.
-- Solo se distribuyen paquetes compilados Core AI `.h15c.aimodelc`; no hay pesos en safetensors ni GGUF, lo que limita la portabilidad fuera de Apple Silicon y Core AI.
-- Requiere macOS 27.3 o superior, coreai-core 1.0.0 y chip h15c (M3 Max validado); no se documenta compatibilidad con otros chips Apple.
-- Las operaciones enteras de embedding en el grafo del ANE provocan `AIModelError 1`; la solución aplicada (precalcular en el host) está integrada en el paquete, pero condiciona futuras modificaciones.
-- La variante ANE FP16 tiene menor fidelidad numérica que FP32 (37,16 dB frente a 115,19 dB de SNR); para casos sensibles a precisión conviene usar la variante GPU FP32.
-- Riesgo de falsos positivos o negativos en regímenes no vistos: el modelo es zero-shot y su validación documentada se limita a un evento (huracán Milton) sobre una boya concreta.
-- Sesgos conocidos: no documentados en la información disponible; al operar sobre datos numéricos, el sesgo relevante sería el de la distribución de entrenamiento original, no detallada.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribución a NVIDIA Corporation y a la conversión.
-- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni razonamiento; su uso está acotado a series temporales numéricas.
+- Forma de entrada estatica 1x40x100: las series mas largas deben ventanearse en el host.
+- Las operaciones de lookup de enteros (`nn.Embedding`) dentro del grafo ANE provocan el error de carga `AIModelError 1`; la conversion resuelve esto pre-recolectando embeddings en el host, pero limita la flexibilidad del grafo.
+- La variante ANE FP16 tiene menor fidelidad numerica que FP32 (SNR de 37,16 dB frente a 115,19 dB en la prueba sintetica de un paso), aunque en la serie continua alcanza 56,21 dB.
+- Requiere macOS 27.3 o superior, `coreai-core 1.0.0` y la variable `USE_OS_COREAI=1`; no es portable a otras plataformas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los terminos del modelo base nvidia/Kumo-Anomaly.
+- No se documentan sesgos, tasas de alucinacion ni evaluaciones en idiomas distintos del ingles; el modelo es numerico y no genera texto.
+- El repositorio tiene 28 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/alexpospekhov/Kumo-Anomaly-Apple-Silicon-ANE
+- Modelo en Hugging Face: https://huggingface.co/alexpospekhov/Kumo-Anomaly-Apple-Silicon-ANE
 - Modelo base: https://huggingface.co/nvidia/Kumo-Anomaly
-- Paper (arXiv:2610.12754): https://huggingface.co/papers/2610.12754
-- Repositorio de código y scripts: https://github.com/alexpospekhov/kumo-apple-silicon
-- Colección HF de ports para Apple Neural Engine: https://huggingface.co/collections/alexpospekhov/nvidia-kumo-on-apple-neural-engine-6b1e41427e2c851c14d978ee
+- Repositorio GitHub: https://github.com/alexpospekhov/kumo-apple-silicon
+- Coleccion: https://huggingface.co/collections/alexpospekhov/nvidia-kumo-on-apple-neural-engine-6b1e41427e2c851c14d978ee
+- Paper: https://huggingface.co/papers/2610.12754
+- DOI: 10.57967/hf/12400

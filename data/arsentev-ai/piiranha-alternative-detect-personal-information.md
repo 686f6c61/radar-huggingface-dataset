@@ -2,99 +2,105 @@
 
 ## Resumen
 
-PII Detector es un modelo de clasificación de tokens (token classification) especializado en la detección y redacción de información personal identificable (PII) en textos en inglés. Lo desarrolla arsentev-ai y se presenta explícitamente como una alternativa abierta bajo licencia MIT a Piiranha-v1, cuyo uso comercial está restringido por una licencia CC BY-NC-ND 4.0. El modelo resuelve un problema muy concreto de cumplimiento y privacidad: localizar datos personales en el texto antes de que este se envíe a registros, herramientas de analítica, APIs de terceros o a un modelo de lenguaje.
+PII Detector es un modelo de clasificación de tokens basado en DeBERTa-v3-xsmall (71M de parámetros) desarrollado por arsentev-ai, disenado para detectar y redactar 17 tipos de datos personales (PII) en texto en ingles. Su proposito es servir como alternativa con licencia MIT a Piiranha-v1, que usa CC BY-NC-ND 4.0 y por tanto no permite uso comercial ni obras derivadas.
 
-Técnicamente se trata de un fine-tuning de microsoft/deberta-v3-xsmall, un transformer encoder de 70.689.042 parámetros (aproximadamente 71M). Detecta 17 tipos de datos personales: nombre, correo electrónico, teléfono, dirección postal, ciudad, código postal, fecha de nacimiento, SSN, identificador fiscal, número de identificación, permiso de conducir, tarjeta de crédito, número de cuenta, nombre de usuario, contraseña, dirección IP y secretos como claves de API.
+El modelo resuelve el problema de filtrar informacion sensible antes de que el texto llegue a logs, sistemas de analitica, APIs de terceros o modelos de lenguaje. Con 71M de parametros es 4 veces mas pequeno y 3,9 veces mas rapido en CPU que Piiranha-v1 (278M), lo que permite ejecutarlo sin GPU en pipelines de produccion.
 
-Su relevancia actual radica en la combinación de tamaño reducido, velocidad en CPU y licencia permisiva: según el autor, es 4 veces más pequeño y 3,9 veces más rápido en CPU que Piiranha-v1, y oculta más datos personales en cuatro de los cinco conjuntos de prueba declarados. Está pensado para ejecutarse como paso previo de saneamiento en pipelines de datos, no como modelo generativo.
+Es relevante ahora porque las restricciones de licencia de Piiranha-v1 bloquean su adopcion comercial, y este modelo ofrece una alternativa permisiva con rendimiento competitivo en deteccion de PII, incluyendo mejor F1 en el conjunto de test externo ai4privacy (0,723 frente a 0,675 de OpenMed PII Small).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-xsmall), token classification |
-| Parámetros totales | 70.689.042 (aproximadamente 71M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana; soporta textos largos con `stride=128` |
-| Tipos de cuantización | no disponible (pesos safetensors en fp32/fp16 según el repo) |
-| Idiomas soportados | inglés (en) |
-| Licencia | MIT (uso comercial permitido) |
+| Arquitectura | DeBERTa-v3 (transformer encoder, token classification) |
+| Parametros totales | 70.689.042 (aproximadamente 71M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, probablemente FP32/FP16) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT (codigo y pesos) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 0,3 GB |
+| Modelo base | microsoft/deberta-v3-xsmall |
+| Pipeline | token-classification |
+| Tarea | Deteccion de PII (17 tipos de datos personales) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de microsoft/deberta-v3-xsmall, un encoder basado en DeBERTa-v3 con atención desacoplada y embeddings de posición relativos, adaptado aquí a una cabeza de clasificación de tokens para etiquetado BIO de entidades PII. El resultado es un modelo discriminativo de 71M de parámetros que asigna una etiqueta a cada token y agrupa las predicciones en spans mediante `aggregation_strategy="simple"`.
+El modelo se construye sobre microsoft/deberta-v3-xsmall, un transformer encoder de la familia DeBERTa-v3 con atencion desenredada y embeddings mejorados. Se afina para clasificacion de tokens (etiquetado BIO de entidades) con el objetivo de identificar 17 tipos de informacion personal en texto en ingles.
 
-La información disponible no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no procede en un modelo discriminativo). El autor declara evaluación sobre NVIDIA Nemotron-PII, Gretel PII masking EN v1, Gretel synthetic PII finance y ai4privacy pii-masking-400k, lo que sugiere que el entrenamiento se apoyó en corpus sintéticos y públicos de PII en inglés. Para textos de más de 512 tokens, la model card recomienda usar ventanas solapadas con `stride=128` para cubrir el documento completo.
+El entrenamiento utiliza tres conjuntos de datos: nvidia/Nemotron-PII, gretelai/gretel-pii-masking-en-v1 y gretelai/synthetic_pii_finance_multilingual. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (en un modelo de clasificacion de tokens no son habituales). La innovacion principal es la eficiencia: 71M de parametros frente a los 278M de Piiranha-v1, con 49,3 textos por segundo en CPU frente a 12,7 de Piiranha-v1.
 
 ## Capacidades
 
-- Detección de 17 tipos de PII: NAME, EMAIL, PHONE, STREET_ADDRESS, CITY, ZIPCODE, DATE_OF_BIRTH, SSN, TAX_ID, ID_NUMBER, DRIVER_LICENSE, CREDIT_CARD, ACCOUNT_NUMBER, USERNAME, PASSWORD, IP_ADDRESS y SECRET.
-- Clasificación de tokens con salida de spans, offsets de carácter y puntuación de confianza por entidad.
-- Redacción mediante sustitución de cada span por su tipo (por ejemplo, `[EMAIL]`), con utilidad de ejemplo incluida en la model card.
-- Procesamiento de textos largos mediante ventanas solapadas (`stride=128`).
-- Integración directa con el pipeline `token-classification` de transformers y compatible con endpoints.
-- Capacidad monolingüe: solo inglés.
-- No es un modelo generativo: no hace razonamiento, código, matemáticas ni tool calling.
+- Deteccion de 17 tipos de datos personales (PII) en texto en ingles: nombres, direcciones, correos electronicos, telefonos, numeros de tarjeta, SSN, fechas de nacimiento, nombres de usuario, contrasenas, entre otros.
+- Clasificacion de tokens a nivel de caracter para localizar y delimitar exactamente los fragmentos de PII.
+- Redaccion de datos personales: el modelo identifica los spans para que un pipeline posterior los enmascare o elimine.
+- Ejecucion en CPU sin necesidad de GPU, con throughput de 49,3 textos por segundo.
+- Compatible con la libreria transformers y con endpoints de Hugging Face.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multimodales (es un modelo exclusivamente de clasificacion de tokens).
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
 
 ## Casos de uso
 
-- Saneamiento de registros previo a logging: el modelo se ejecuta sobre cada línea de log antes de persistirla y sustituye correos, teléfonos y direcciones IP por etiquetas de tipo, evitando filtrar datos personales a sistemas de observabilidad.
-- Preprocesado antes de enviar texto a un LLM: se detectan y redactan nombres, correos y números de tarjeta en el prompt del usuario antes de llamar a una API externa, reduciendo la exposición de datos a terceros.
-- Cumplimiento de RGPD en pipelines de analítica: se aplica como paso de anonimización sobre eventos de producto y tickets de soporte, con la ventaja de una licencia MIT que permite uso comercial sin restricciones.
-- Enmascarado de datasets para entrenamiento: se procesan corpus de texto para eliminar PII antes de publicarlos o reutilizarlos en el entrenamiento de otros modelos, usando ventanas solapadas para documentos largos.
-- Atención al cliente automatizada: se redactan los datos personales de las conversaciones multi-turno antes de almacenarlas o analizarlas, manteniendo el contexto útil para el análisis de calidad.
-- Detección de secretos en repositorios y documentación: la etiqueta SECRET permite localizar claves de API y contraseñas en texto libre, integrándose en revisiones previas a la publicación.
-- Despliegue en entornos con CPU: con 49,3 textos/s en CPU (8 hilos) y 331 textos/s en GPU, es viable como servicio de saneamiento en tiempo casi real sin GPU dedicada.
+- Redaccion previa a logs: el modelo detecta PII en mensajes de aplicacion antes de escribirlos en sistemas de logging, evitando fugas de datos personales en entornos de produccion. Su ejecucion en CPU permite integrarlo como paso intermedio sin GPU.
+- Anonimizacion de datasets para analitica: antes de cargar datos en un data warehouse o herramienta de BI, el modelo identifica y permite enmascarar nombres, correos y telefonos, cumpliendo requisitos de privacidad.
+- Filtrado de prompts antes de enviar a LLMs: en pipelines que envian texto de usuarios a APIs de terceros, el modelo detecta PII y permite redactarla para cumplir con politicas de proteccion de datos.
+- Cumplimiento GDPR/CCPA en procesamiento de documentos: el modelo localiza datos personales en correos, tickets de soporte o formularios para su posterior anonimizacion o auditoria.
+- Preprocesamiento en pipelines de atencion al cliente: antes de almacenar transcripciones de chats, el modelo marca los spans con PII para que el sistema los sustituya por marcadores genericos.
+- Deteccion de datos financieros sensibles: gracias al entrenamiento con gretelai/synthetic_pii_finance_multilingual, el modelo identifica numeros de tarjeta y datos bancarios en comunicaciones, util para equipos de fraude y compliance.
+- Integracion en CI/CD para validacion de datos: como paso de calidad en pipelines de datos, el modelo puede escanear muestras de texto y alertar si aparecen datos personales no anonimizados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en el model-index de la model card:
+Resultados declarados por el autor (no verificados) en el model-index:
 
-| Conjunto de prueba | Recall (spans ocultos) | F1 PII (carácter) | Macro-F1 por tipo |
-|---|---|---|---|
-| NVIDIA Nemotron-PII (test) | 0,992 | 0,994 | 0,983 |
-| Gretel PII masking EN v1 (test) | 0,994 | 0,995 | 0,971 |
-| Gretel synthetic PII finance EN (test) | 0,919 | 0,941 | 0,907 |
-| ai4privacy pii-masking-400k (validation) | 0,827 | 0,723 | 0,623 |
+| Dataset | Precision (caracter) | Recall (caracter) | Spans ocultos | F1 (caracter) | Type macro-F1 |
+|---|---|---|---|---|---|
+| NVIDIA Nemotron-PII (test) | 0,993 | 0,995 | 0,992 | 0,994 | 0,983 |
+| Gretel PII masking EN v1 (test) | 0,994 | 0,996 | 0,994 | 0,995 | 0,971 |
+| Gretel synthetic PII finance EN (test) | 0,941 | 0,940 | 0,919 | 0,941 | 0,907 |
+| ai4privacy pii-masking-400k EN (validation) | 0,626 | 0,855 | 0,827 | 0,723 | 0,623 |
 
-El autor compara además el recall de spans ocultos con OpenMed PII Small (0,984 / 0,888 / 0,715 / 0,825 / 0,962) y con Piiranha-v1 (0,662 / 0,531 / 0,385 / 0,947 / 0,537) en cinco conjuntos de prueba. No se han publicado en la información disponible resultados de benchmarks de propósito general como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
+Comparativas declaradas por el autor:
+- Frente a Piiranha-v1 (278M): 4 veces mas pequeno y 3,9 veces mas rapido en CPU (49,3 vs 12,7 textos/s). Oculta mas datos personales en 4 de 5 conjuntos de test.
+- Frente a OpenMed PII Small (141M): 2 veces mas pequeno y 1,5 veces mas rapido (49,3 vs 32,1 textos/s). En ai4privacy, F1 de 0,723 frente a 0,675 (precision 0,626 vs 0,547; recall 0,855 vs 0,883).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 para 71M de parámetros; en la práctica cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está optimizado para CPU.
-- Cabe en GPU consumer: sí, en todas las GPU consumer modernas e incluso en iGPU.
-- Opciones de despliegue: pipeline de transformers, endpoints compatibles, exportación a ONNX para inferencia en CPU; no se menciona soporte específico de vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a modelos generativos).
-- Latencia y throughput declarados: 49,3 textos/s en CPU con 8 hilos y 331 textos/s en GPU.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (71M de parametros, aproximadamente 280 MB de pesos); en FP16 aproximadamente 140 MB.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (RTX 3060, RTX 4090) es mas que suficiente.
+- Cabe en cualquier GPU consumer y en CPU sin problemas.
+- Opciones de despliegue: transformers (pipeline de token-classification), endpoints de Hugging Face. No se mencionan integraciones con vLLM, llama.cpp u Ollama (no aplican a un modelo encoder de clasificacion).
+- Latencia y throughput estimados: 49,3 textos por segundo en CPU segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Uso comercial | Recall declarado (5 conjuntos) |
+| Modelo | Parametros | Contexto | F1 ai4privacy | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (arsentev-ai) | 71M | 512 tokens por ventana | MIT | Sí | 0,992 / 0,994 / 0,919 / 0,827 / 0,995 |
-| Piiranha-v1 (iiiorg) | no disponible | no disponible | CC BY-NC-ND 4.0 | No | 0,662 / 0,531 / 0,385 / 0,947 / 0,537 |
-| OpenMed PII Small | no disponible | no disponible | no disponible | no disponible | 0,984 / 0,888 / 0,715 / 0,825 / 0,962 |
+| PII Detector (este) | 71M | No disponible | 0,723 | MIT | Hugging Face |
+| Piiranha-v1 | 278M | No disponible | No disponible en la informacion | CC BY-NC-ND 4.0 | Hugging Face |
+| OpenMed PII Small | 141M | No disponible | 0,675 | No disponible en la informacion | No disponible en la informacion |
 
-Los datos de Piiranha-v1 y OpenMed PII Small proceden de la comparativa publicada por el autor de este modelo, por lo que conviene tratarlos con cautela y verificarlos de forma independiente.
+El modelo destaca por su licencia MIT (frente a la no comercial de Piiranha-v1) y por su eficiencia (4 veces menor y 3,9 veces mas rapido que Piiranha-v1 en CPU). Frente a OpenMed PII Small, es 2 veces menor y 1,5 veces mas rapido, con mejor F1 en el conjunto externo ai4privacy.
 
 ## Limitaciones y advertencias
 
-- Solo procesa inglés; no hay soporte multilingüe declarado.
-- Ventana de 512 tokens por defecto: los documentos largos requieren ventanas solapadas con `stride=128`, lo que aumenta el coste de cómputo y puede duplicar detecciones en los solapes.
-- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false`); el rendimiento en ai4privacy pii-masking-400k cae notablemente (F1 de carácter 0,723, macro-F1 0,623), lo que indica menor robustez en dominios distintos al de entrenamiento.
-- Riesgo de falsos positivos y negativos: al ser un modelo discriminativo puede etiquetar como PII texto que no lo es (por ejemplo, números que parecen tarjetas) o pasar por alto formatos poco habituales.
-- No detecta PII en imágenes, audio ni en idiomas distintos del inglés.
-- El modelo no genera explicaciones ni razonamiento; la decisión de redacción debe acompañarse de validación humana en flujos sensibles.
-- Aunque la licencia MIT permite uso comercial, el modelo base DeBERTa-v3-xsmall tiene su propia licencia que conviene revisar antes de redistribuir pesos derivados.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (verified: false en el model-index).
+- El rendimiento cae significativamente en el conjunto externo ai4privacy (F1 0,723, precision 0,626), lo que indica menor precision en dominios no vistos durante el entrenamiento.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion (no aplica a un modelo de clasificacion) ni limitaciones de contexto.
+- La licencia MIT permite uso comercial, pero el modelo base microsoft/deberta-v3-xsmall tiene su propia licencia que debe verificarse antes de uso comercial.
+- No es un modelo generativo: no puede redactar texto por si mismo, solo identificar spans de PII para que un pipeline posterior los enmascare.
+- No se especifican los 17 tipos exactos de PII detectados en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/arsentev-ai/piiranha-alternative-detect-personal-information
-- Repositorio con código y evaluación: https://github.com/arsentev-ai/piiranha-alternative-detect-personal-information
+- Hugging Face: https://huggingface.co/arsentev-ai/piiranha-alternative-detect-personal-information
+- Repositorio GitHub (CHANGELOG): https://github.com/arsentev-ai/piiranha-alternative-detect-personal-information/blob/main/CHANGELOG.md
+- DOI: https://doi.org/10.5281/zenodo.25155040
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-xsmall
-- Modelo al que sustituye (Piiranha-v1): https://huggingface.co/iiiorg/piiranha-v1-detect-personal-information
+- Piiranha-v1 (modelo al que reemplaza): https://huggingface.co/iiiorg/piiranha-v1-detect-personal-information
 - Dataset NVIDIA Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
 - Dataset Gretel PII masking EN v1: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
 - Dataset Gretel synthetic PII finance multilingual: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
-- Dataset ai4privacy pii-masking-400k: https://huggingface.co/datasets/ai4privacy/pii-masking-400k

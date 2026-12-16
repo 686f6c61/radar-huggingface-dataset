@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 166,
+  "downloads_30d": 170,
   "trending_score": 0,
   "parameters": 18585600,
   "parameters_human": "18.6M",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "alphawolfdev/gemma4-26b-Penny-lora",
+  "renamed_at": "2026-12-16T15:26:19.639Z",
   "benchmarks": [],
   "sources": []
 }

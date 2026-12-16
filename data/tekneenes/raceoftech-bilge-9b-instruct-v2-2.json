@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2",
+  "slug": "tekneenes-raceoftech-bilge-9b-instruct-v2-2",
+  "author": "tekneenes",
+  "url": "https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2",
+  "created_at": "2026-12-16T19:43:52.000Z",
+  "updated_at": "2026-12-16T19:49:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "turkish",
+    "instruct",
+    "bilge-9b",
+    "dpo",
+    "grpo",
+    "dapo",
+    "raceoftech",
+    "conversational",
+    "tr",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9031693312,
+  "parameters_human": "9.03B",
+  "storage_bytes": 18074290020,
+  "storage_human": "18.1 GB",
+  "context_length": null,
+  "base_model": "t3ai-org/Bilge-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Global-MMLU-TR (0-shot, limit=20/subtask, n=1140)",
+      "metric": "Accuracy",
+      "value": 53.2
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (0-shot, FULL n=1172)",
+      "metric": "Normalized Accuracy",
+      "value": 50.26
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag (0-shot, n=200)",
+      "metric": "Normalized Accuracy",
+      "value": 62
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (5-shot, n=200)",
+      "metric": "Exact Match (strict & flexible)",
+      "value": 59
+    }
+  ],
+  "sources": []
+}

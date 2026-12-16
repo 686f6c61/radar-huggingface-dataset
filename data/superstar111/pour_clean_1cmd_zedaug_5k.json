@@ -37,5 +37,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Mail Orange: découvrez la messagerie et accédez à vos mails",
+      "url": "https://messagerie.orange.fr/",
+      "snippet": "Jusqu’à 10 boîtes mails pour vous et vos proches, d’une capacité de 10 Go chacune. Gérez simplement vos contacts depuis le …Read more"
+    },
+    {
+      "title": "Accéder à votre Espace client",
+      "url": "https://espace-client.orange.fr/page-accueil",
+      "snippet": "Pour gérer vos abonnements, dépanner votre Livebox, nous contacter et bien plus encore. Où trouver vos identifiants ?"
+    },
+    {
+      "title": "Mail services",
+      "url": "https://mon-espace.mail.orange.fr/",
+      "snippet": "Accédez à votre messagerie Orange en toute sécurité pour envoyer, recevoir et gérer vos emails facilement."
+    }
+  ]
 }

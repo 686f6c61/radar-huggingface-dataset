@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "kramp/unitree-g1-29dof-headbanging",
+  "slug": "kramp-unitree-g1-29dof-headbanging",
+  "author": "kramp",
+  "url": "https://huggingface.co/kramp/unitree-g1-29dof-headbanging",
+  "created_at": "2026-12-16T11:59:42.000Z",
+  "updated_at": "2026-12-16T11:59:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "unitree-rl",
+  "languages": [],
+  "tags": [
+    "unitree-rl",
+    "onnx",
+    "unitree",
+    "unitree-g1-29dof",
+    "mjlab",
+    "reinforcement-learning",
+    "mimic",
+    "robotics",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2392011,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Pièces détachées Agriculture Motoculture Travaux Publics - Kramp",
+      "url": "https://www.kramp.com/shop-fr/fr",
+      "snippet": "Le concept powered by Kramp a tout de suite fait la différence pour pouvoir répondre aux attentes de nos clients. Grâce au réassort …"
+    },
+    {
+      "title": "Pièces détachées pour l'Agriculture et la Motoculture - Kramp",
+      "url": "https://www.kramp.com/shop-ch/fr",
+      "snippet": "Boostez votre business ! Avec les Business Solutions | powered by Kramp, accélérez vos ventes, réduisez vos coûts et augmentez …"
+    },
+    {
+      "title": "It's that easy - KRAMP",
+      "url": "https://login.kramp.com/",
+      "snippet": "Login Enter your username and password to access the webshop."
+    },
+    {
+      "title": "Carrières, partenariats et réussite des clients - KRAMP",
+      "url": "https://group.kramp.com/fr/",
+      "snippet": "Avec 11 centres de distribution et 24 bureaux de vente à travers toute l’Europe, KRAMP est le partenaire incontournable de ses …"
+    },
+    {
+      "title": "Pièces agricole Kramp : pièces pour votre machine ou ... - Agrizone",
+      "url": "https://www.agrizone.net/fr/marques/kramp/",
+      "snippet": "Retrouvez toutes les pièces Kramp pour vos machines agricole. Livraison en 48h - Livraison gratuite dès 100€ d'achat - Satisfait ou …"
+    }
+  ]
+}

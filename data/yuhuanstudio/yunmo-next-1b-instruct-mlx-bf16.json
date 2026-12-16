@@ -5,7 +5,7 @@
   "author": "yuhuanstudio",
   "url": "https://huggingface.co/yuhuanstudio/Yunmo-Next-1B-Instruct-MLX-bf16",
   "created_at": "2026-11-25T01:02:58.000Z",
-  "updated_at": "2026-11-25T01:03:25.000Z",
+  "updated_at": "2026-12-15T10:47:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 37,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 1008058216,
   "parameters_human": "1.01B",

@@ -2,90 +2,97 @@
 
 ## Resumen
 
-LFM3-1.7B-Q4_K_M-OMK es un paquete de despliegue (kit) publicado por openmodelkit que empaqueta los pesos cuantizados Q4_K_M del modelo LFM3-1.7B de Liquid AI junto con una version concreta y sin modificar del motor llama.cpp (build `b12977`), una receta de inferencia y mediciones de rendimiento reproducibles. No es un modelo nuevo: es una distribucion reproducible orientada a ejecutar el modelo base en hardware de consumo, en este caso validada sobre un Apple M2 Pro con 32 GB de memoria unificada.
+LFM3-1.7B-Q4_K_M-OMK es un paquete de distribucion ("kit") publicado por openmodelkit que empaqueta el modelo LFM3-1.7B de Liquid AI en cuantizacion Q4_K_M (formato GGUF) junto con el motor de inferencia exacto con el que fue probado: llama.cpp build `b12977`, release oficial sin modificar. No es un modelo nuevo ni un reentrenamiento: es una receta reproducible de ejecucion con pesos, binario, configuracion y mediciones verificadas.
 
-El modelo subyacente, LFM3-1.7B, pertenece a la familia LFM3 de Liquid AI y cuenta con 1.728.801.600 parametros totales segun los pesos en safetensors del repositorio base. El kit incluye unicamente la cuantizacion Q4_K_M realizada por Liquid AI (1,1 GB), la receta de ejecucion (contexto de 16384 tokens, repeat_penalty 1.1, temperatura 0.1, top_k 50) y la declaracion de capacidades soportadas (herramientas).
+El modelo subyacente, LFM3-1.7B, es un modelo conversacional de 1.728.801.600 parametros (aproximadamente 1,73 mil millones) desarrollado por Liquid AI, orientado a ejecucion local en equipos de consumo. El kit ocupa 1,1 GB en el repositorio y esta pensado para Apple Silicon con 8 GB o mas de memoria y macOS 14 o superior.
 
-Su relevancia practica reside en la reproducibilidad: al fijar la revision exacta de los pesos (`cd0c74c575b5`), la build del motor y un procedimiento de test estandarizado (`omk test`), permite comparar rendimiento entre maquinas con una base comun. La licencia del modelo es lfm1.0, que conviene revisar antes de cualquier uso comercial.
+Su relevancia practica es la reproducibilidad: fija la revision exacta de los pesos (`cd0c74c575b5`), la version del motor y los hiperparametros de muestreo (contexto 16384, repeat_penalty 1.1, temperature 0.1, top_k 50), de modo que cualquiera puede obtener las mismas cifras de rendimiento publicadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.728.801.600 |
-| Parametros activos | no aplica (no se ha indicado que sea MoE) |
-| Longitud de contexto | 16384 tokens (receta del kit) |
-| Tipos de cuantizacion | Q4_K_M (unica incluida en el kit) |
+| Arquitectura | no disponible (modelo base LiquidAI/LFM3-1.7B) |
+| Parametros totales | 1.728.801.600 (1,73 B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | 16384 tokens (configuracion de la receta del kit) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); el kit distribuye unicamente esta cuantizacion |
 | Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | GGUF |
+| Licencia | lfm1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Datos adicionales del paquete: motor llama.cpp `b12977` (release oficial de ggml-org), tamano del repositorio 1,1 GB, capacidades declaradas "tools" (tool calling), pipeline no disponible, 332 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base LFM3-1.7B en la documentacion proporcionada: no se especifica si es un transformer denso, un modelo de espacio de estados o una arquitectura hibrida, ni se detallan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO. El repositorio del kit tampoco aporta estos datos, ya que su alcance es el empaquetado y la validacion de inferencia, no la descripcion del modelo.
+No se dispone de informacion sobre la arquitectura interna del modelo base LFM3-1.7B en la documentacion proporcionada: no se indica si es un transformer denso, un modelo hibrido con capas recurrentes o de otro tipo, ni se detallan datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF o DPO).
 
-La innovacion tecnica del kit no esta en el modelo sino en el metodo: fija la revision exacta de los pesos cuantizados por Liquid AI, una build oficial de llama.cpp (`b12977`) sin modificaciones y una receta de sampling concreta, de modo que las mediciones publicadas son reproducibles. Las capacidades declaradas por el kit se limitan a `tools` (uso de herramientas).
+Lo que si documenta el kit es la configuracion de inferencia con la que fue validado: ventana de contexto de 16384 tokens, `repeat_penalty` de 1.1, `temperature` de 0.1 y `top_k` de 50, ejecutado sobre llama.cpp `b12977`. Los pesos cuantizados en Q4_K_M proceden directamente de Liquid AI (repositorio LiquidAI/LFM3-1.7B-GGUF, revision `cd0c74c575b5`), por lo que la cuantizacion no ha sido realizada por openmodelkit.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
-- Soporte de herramientas (tool calling / function calling), declarado explicitamente como capacidad `tools` en el kit.
-- Ejecucion local en hardware de consumo mediante llama.cpp.
-- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas del repositorio).
-- Razonamiento multi-paso y agentes: no disponible como capacidad verificada en la informacion proporcionada.
-- Vision, audio o modo de razonamiento explicito: no disponible.
-- Cobertura multilingue: no disponible.
+- Generacion de texto conversacional multi-turno en terminal, segun la descripcion del kit ("opens a chat in the terminal").
+- Tool calling / function calling: la ficha declara explicitamente la capacidad "tools".
+- Ejecucion local en Apple Silicon con 8 GB o mas de memoria (macOS 14+).
+- Ventana de contexto de 16384 tokens configurada en la receta, adecuada para conversaciones y documentos de longitud media.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Razonamiento avanzado, codigo, matematicas, vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con 1,1 GB de pesos y un consumo pico medido de 1,4 GB, el kit permite levantar un chat en terminal en un portatil Apple Silicon de 8 GB o mas, sin dependencias de red tras la primera descarga.
-- Validacion de pipelines con tool calling: la capacidad `tools` declarada permite probar flujos de llamada a funciones en local antes de migrarlos a un modelo mayor, usando la receta fijada (temperatura 0.1, top_k 50) para obtener salidas deterministas.
-- Benchmarking reproducible entre maquinas: al fijar la build del motor y el procedimiento `omk test`, sirve para comparar throughput y memoria pico entre distintos equipos con una base comun; el propio kit publica 98,1 tok/s de generacion en un M2 Pro.
-- Evaluacion de cuantizaciones Q4_K_M: util para medir la perdida de calidad frente a pesos sin cuantizar en tareas concretas antes de adoptar la cuantizacion en produccion.
-- Educacion y experimentacion: el formato de kit (pesos, motor, receta y mediciones en un solo paquete) facilita reproducir resultados en cursos o talleres sin montar manualmente el entorno de llama.cpp.
-- Procesamiento por lotes de textos de hasta 16K tokens en equipos modestos: la ventana de contexto de la receta permite tareas de resumen o extraccion sobre documentos medianos con latencia local predecible.
+- Asistente conversacional local en macOS: el kit arranca un chat en el terminal con un solo comando (`omk run`), sin dependencias de nube, lo que lo hace adecuado para entornos con requisitos de privacidad o sin conectividad.
+- Prototipado de agentes con tool calling: al declarar soporte de "tools" y fijar una receta reproducible (temperature 0.1, top_k 50), sirve como base estable para probar integraciones de function calling antes de escalar a modelos mayores.
+- Evaluacion reproducible de cuantizaciones: al incluir pesos, motor y mediciones en un mismo paquete, permite comparar el rendimiento de Q4_K_M frente a otras cuantizaciones del mismo modelo sin variar el resto de variables.
+- Desarrollo de aplicaciones de escritorio en Apple Silicon: con 1,4 GB de memoria pico medida en un M2 Pro de 32 GB, el modelo cabe holgadamente en equipos de 8 GB y deja margen para el resto de la aplicacion.
+- Resumen y procesamiento de documentos de hasta ~16K tokens: la ventana de contexto configurada permite tareas de extraccion, resumen o clasificacion sobre textos de longitud media en local.
+- Docencia y formacion en inferencia local: el kit documenta el procedimiento estandar (`omk test`, tres prompts, reinicio del motor entre cada uno, 512 tokens de salida), lo que lo convierte en un material util para ensenar medicion de throughput y latencia.
 
 ## Benchmarks y rendimiento
 
-El kit publica mediciones de inferencia, no resultados de calidad en benchmarks academicos:
+El autor publica mediciones de rendimiento de inferencia (no de calidad de modelo) realizadas con `omk test`:
 
-| Metrica | Prompt 130 tok | Prompt 4K tok | Prompt 14K tok |
-|---|---|---|---|
-| Prefill (tok/s) | 843,8 | 1222,9 | 1100,5 |
-| Generacion (tok/s) | 98,1 | 104,4 | 84,0 |
-
-Medido en un Apple M2 Pro de 32 GB con llama.cpp `b12977`, tres prompts con reinicio del motor entre cada uno y 512 tokens de salida. Memoria pico: 1,4 GB. Fecha: 2026-12-13.
+| Maquina | Motor | Prompt 130 / 4K / 14K tokens (tok/s) | Generacion (tok/s) | Memoria pico | Fecha |
+|---|---|---|---|---|---|
+| Apple M2 Pro, 32 GB | llama.cpp `b12977` | 843,8 / 1222,9 / 1100,5 | 98,1 / 104,4 / 84 | 1,4 GB | 2026-12-13 |
 
 No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: el kit declara un minimo de 8 GB y una memoria pico medida de 1,4 GB con contexto de 16384 tokens.
-- Hardware validado: Apple M2 Pro con 32 GB de memoria unificada, macOS 14 o superior.
-- GPU dedicadas: no se han publicado mediciones para A100, H100, RTX 4090 ni otras GPU en la informacion disponible.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 1,1 GB de pesos, aunque no hay cifras verificadas en la documentacion.
-- Despliegue: llama.cpp `b12977` (build oficial) o el instalador de Open Model Kit (`omk run`); vLLM, TGI y Ollama no se mencionan en la informacion disponible.
-- Throughput: 98,1 tok/s de generacion y hasta 1222,9 tok/s de prefill en el equipo validado.
+- Memoria pico medida: 1,4 GB con la cuantizacion Q4_K_M y contexto de hasta 14K tokens en un Apple M2 Pro.
+- Requisito declarado por el autor: Apple Silicon, 8 GB o mas de RAM, macOS 14 o superior.
+- GPU recomendadas: no se documentan GPU NVIDIA o AMD; la unica plataforma validada en la ficha es Apple Silicon (M2 Pro).
+- Cabe en GPU de consumo: si, en equipos Apple Silicon desde 8 GB; no hay datos para GPU dedicadas.
+- Opciones de despliegue: llama.cpp `b12977` (incluido en el kit) mediante la herramienta `omk`; al ser GGUF, es compatible en principio con el resto del ecosistema llama.cpp (Ollama, llama-cpp-python, etc.), aunque el autor solo valida la configuracion del kit.
+- Throughput medido: 98,1 tok/s de generacion con prompt de 130 tokens, 104,4 tok/s con 4K y 84 tok/s con 14K; prefill de 843,8 a 1222,9 tok/s segun longitud del prompt.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otros modelos comparables en parametros, contexto, rendimiento o licencia.
+No se dispone de datos de benchmarks de calidad del modelo en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales verificables.
+
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-1.7B-Q4_K_M-OMK (este kit) | 1,73 B | 16384 (receta) | GGUF Q4_K_M + llama.cpp b12977 | lfm1.0 | Hugging Face, 1,1 GB |
+| LiquidAI/LFM3-1.7B-GGUF (modelo base del kit) | 1,73 B | no disponible | GGUF (varias cuantizaciones) | lfm1.0 | Hugging Face |
+| Otras alternativas de ~1-2 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparacion directa posible con la informacion disponible es frente al repositorio GGUF original de Liquid AI: el kit anade el motor fijado, la receta de ejecucion y las mediciones, pero no modifica los pesos ni amplia las cuantizaciones disponibles.
 
 ## Limitaciones y advertencias
 
-- Solo se distribuye una cuantizacion (Q4_K_M); no hay variantes en otros niveles de precision dentro del kit.
-- La licencia lfm1.0 esta etiquetada como `other` en Hugging Face y debe revisarse en el fichero LICENSE antes de cualquier uso comercial; el kit no aclara los terminos.
-- Las mediciones de rendimiento provienen de un unico equipo (Apple M2 Pro); no deben extrapolarse sin validacion a otras plataformas.
-- La receta fijada (temperatura 0.1, top_k 50, repeat_penalty 1.1) esta orientada a salidas poco creativas; usos que requieran mayor diversidad necesitaran ajustar el sampling.
-- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni calidad en tareas especificas del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad sobre el kit.
-- El instalador se distribuye mediante un script remoto (`curl | sh`); conviene auditar su contenido antes de ejecutarlo en entornos de produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo de 1,73 B, la ficha no aporta evaluaciones de fiabilidad factual.
+- Idiomas soportados: no declarados; no hay garantia documentada de calidad multilingue.
+- Licencia lfm1.0 (etiquetada como "other" en el Hub): no se detallan en la informacion disponible las restricciones concretas para uso comercial; es necesario revisar el fichero LICENSE del modelo antes de desplegarlo en produccion.
+- El kit solo valida Apple Silicon con macOS 14+ y llama.cpp `b12977`; el rendimiento en otras plataformas (Linux, Windows, GPU NVIDIA) no esta medido por el autor.
+- La receta fija temperature 0.1 y top_k 50, valores conservadores orientados a respuestas deterministas; usos creativos requeriran ajustar estos parametros y, por tanto, se saldran de la configuracion validada.
+- El contexto maximo documentado es 16384 tokens en la receta del kit; no se especifica si el modelo base soporta ventanas mayores.
+- El repositorio tiene 332 descargas y 0 likes: la adopcion y el soporte de la comunidad son muy limitados en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio del kit: https://huggingface.co/openmodelkit/LFM3-1.7B-Q4_K_M-OMK
-- Modelo base cuantizado: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
-- Revision fijada de los pesos: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/tree/cd0c74c575b5c416f3011b5b4c298077f26ca8c2
-- Proyecto Open Model Kit: https://github.com/openmodelkit/openmodelkit
-- Build de llama.cpp: https://github.com/ggml-org/llama.cpp/releases/tag/b12977
+- Hugging Face (kit): https://huggingface.co/openmodelkit/LFM3-1.7B-Q4_K_M-OMK
+- Modelo base GGUF: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
+- Revision concreta de los pesos: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/tree/cd0c74c575b5c416f3011b5b4c298077f26ca8c2
+- Repositorio Open Model Kit: https://github.com/openmodelkit/openmodelkit
+- Release de llama.cpp b12977: https://github.com/ggml-org/llama.cpp/releases/tag/b12977

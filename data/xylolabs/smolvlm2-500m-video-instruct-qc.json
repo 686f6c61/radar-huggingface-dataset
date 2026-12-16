@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Xylolabs/SmolVLM2-500M-Video-Instruct-QC",
+  "slug": "xylolabs-smolvlm2-500m-video-instruct-qc",
+  "author": "Xylolabs",
+  "url": "https://huggingface.co/Xylolabs/SmolVLM2-500M-Video-Instruct-QC",
+  "created_at": "2026-12-16T16:38:08.000Z",
+  "updated_at": "2026-12-16T16:39:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "qualcomm",
+    "hexagon",
+    "qnn",
+    "onnxruntime-qnn",
+    "image-text-to-text",
+    "en",
+    "base_model:HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+    "base_model:quantized:HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 939304877,
+  "storage_human": "939 MB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "YouTube",
+      "url": "https://www.youtube.com/",
+      "snippet": "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
+    },
+    {
+      "title": "YouTube Music",
+      "url": "https://music.youtube.com/%EF%BB%BF",
+      "snippet": "With the YouTube Music app, enjoy over 100 million songs at your fingertips, plus albums, playlists, remixes, music videos, live …Read more"
+    },
+    {
+      "title": "YouTube - Google Accounts",
+      "url": "https://accounts.google.com/InteractiveLogin?service=youtube",
+      "snippet": "Share your videos with friends, family, and the world."
+    }
+  ]
+}

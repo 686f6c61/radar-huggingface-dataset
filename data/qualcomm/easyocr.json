@@ -5,7 +5,7 @@
   "author": "qualcomm",
   "url": "https://huggingface.co/qualcomm/EasyOCR",
   "created_at": "2025-02-15T00:44:51.000Z",
-  "updated_at": "2026-12-02T00:30:37.000Z",
+  "updated_at": "2026-12-16T00:45:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -19,7 +19,7 @@
     "region:us"
   ],
   "likes": 42,
-  "downloads_30d": 368,
+  "downloads_30d": 380,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,9 +54,9 @@
       "snippet": "Qualcomm is a company of inventors with diverse skills and backgrounds, who are driven to improve communication around the …"
     },
     {
-      "title": "Qualcomm — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Qualcomm",
-      "snippet": "Qualcomm est une entreprise américaine active dans le domaine de la technologie mobile. Elle est spécialisée dans la conception et …"
+      "title": "Qualcomm - Wikipedia",
+      "url": "https://it.wikipedia.org/wiki/Qualcomm",
+      "snippet": "Qualcomm è una società statunitense di ricerca e sviluppo nel campo delle telecomunicazioni con sede a San Diego, in California …"
     },
     {
       "title": "My Account - Qualcomm",

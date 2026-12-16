@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/ROSVOT-vocal-to-MIDI-audio.cpp-GGUF-F16",
   "created_at": "2026-12-16T00:15:38.000Z",
-  "updated_at": "2026-12-16T00:17:31.000Z",
+  "updated_at": "2026-12-16T01:30:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 304,
   "trending_score": 0,
   "parameters": 114073663,
   "parameters_human": "114.1M",

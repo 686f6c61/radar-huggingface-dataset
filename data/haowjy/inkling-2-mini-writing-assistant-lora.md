@@ -2,113 +2,98 @@
 
 ## Resumen
 
-Inkling-2-Mini Writing Assistant LoRA es un adaptador LoRA de rango 32 entrenado sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Lo desarrolla el usuario haowjy en el contexto de la competición White Circle Halo (pista `ft-inkling`), y su objetivo es mejorar las capacidades de escritura creativa de ficción larga y de razonamiento agéntico multi-turno del modelo base mediante aprendizaje por refuerzo (GRPO) en dos etapas.
+Inkling-2-Mini writing-assistant LoRA (tambien conocido como Halo `ft-inkling`) es un adaptador LoRA de rango 32 publicado por el usuario haowjy sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Se trata del checkpoint (`checkpoint-5`) que se cargo en la evaluacion de la competicion White Circle Halo, en la pista `ft-inkling`, y fue entrenado mediante GRPO multi-turno en un entorno de co-escritura orientado a ficcion de larga duracion.
 
-El adaptador se entrena con un pipeline de GRPO ambiental multi-turno que combina recompensas deterministas (comprobaciones de canon y espacio de trabajo), jueces de pesos abiertos servidos por Nebius (`DeepSeek-V4.1-Flash` y `GLM-5.2`), una política de conducta de marco ficcional de White Circle y el scorer MELD en CPU. No se emplean modelos cerrados ni en los datos de entrenamiento ni en las recompensas.
+El aspecto mas relevante de esta publicacion es que el propio autor documenta que el adaptador se comporta de forma practicamente identica al modelo base: el entrenamiento se realizo con tasas de aprendizaje propias de un fine-tuning completo (5e-6 en la etapa 1 y 8e-6 en la etapa 2), mientras que LoRA requiere aproximadamente 10 veces mas. Tras 20 pasos de GRPO, la actualizacion resultante equivale a alrededor del 0,008 % de cada matriz de atencion, por debajo del redondeo en bf16.
 
-Es relevante porque documenta de forma transparente una comparación pareada contra el modelo base y contra un modelo de referencia (`zai-org/GLM-5.2`), incluyendo análisis honesto de fallos (truncamientos, bucles de repetición) y una mejora medible en naturalidad de prosa según MELD. El adaptador ocupa unos 0,1 GB y se distribuye como safetensors PEFT.
+Por tanto, esta ficha debe interpretarse como la documentacion de un adaptador de referencia para reproducir la evaluacion de la competicion, no como un modelo afinado con mejoras medibles de rendimiento. El repositorio ocupa 0,1 GB y contiene pesos en formato safetensors gestionados con la libreria PEFT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer del modelo base `thinkingmachines/Inkling-2-Mini` |
-| Parámetros totales | no disponible (adaptador LoRA; el modelo base no reporta cifra en la información) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | hasta 65.536 tokens KV en evaluación no limitada; 49.152 tokens KV en régimen limitado |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT LoRA) |
-
-Detalles del adaptador: rango `r=32`, `lora_alpha=32`, aplicado sobre 96 proyecciones de atención `q/k/v/o` del modelo de lenguaje.
+| Arquitectura | LoRA (PEFT) sobre transformer; rango 32, `lora_alpha=32`, aplicado a las proyecciones `q/k/v/o` de las 96 capas del modelo de lenguaje del base |
+| Parametros totales | No disponible (adaptador de 0,1 GB; el base no se detalla en la informacion proporcionada) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en el adaptador; la evaluacion se ejecuto con 65k tokens de contexto en el presupuesto de 32k turno / 250k episodio |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 que modifica las proyecciones de atención `q/k/v/o` (96 en total) del modelo base. El entrenamiento se realizó en dos etapas con GRPO ambiental multi-turno en el framework Halo. La etapa 1 se ejecutó en 1 GPU H200 durante 15 pasos completos de GRPO (360 episodios, sin OOM) sobre 197 tareas en 47 mundos de ficción sintéticos, con tareas de tipo `build_world`, `advance_scene`, `repair_story` y `roleplay`, recolectando 79 instantáneas de mundo a mitad de historia. La etapa 2 se reanudó desde `checkpoint-15` en 2 GPU H200 (`EP=2, CP=2`, backward DAPO secuencial de 1 fila, sin OOM) sobre 256 tareas de contexto largo en 73 mundos, con caché KV de 49.152 y límite de fila de entrenamiento de 24.576.
+El adaptador es un LoRA de rango 32 con `lora_alpha=32` insertado en las proyecciones de atencion `q`, `k`, `v` y `o` de las 96 capas del modelo de lenguaje de `thinkingmachines/Inkling-2-Mini`. El entrenamiento consta de dos etapas: la etapa 1 aplica 15 pasos de GRPO multi-turno con retroalimentacion de entorno, y la etapa 2 aplica 5 pasos adicionales, todo dentro de un entorno de co-escritura para ficcion de larga duracion. El checkpoint publicado es el `checkpoint-5` de la etapa 2.
 
-Las recompensas combinan comprobaciones deterministas de espacio de trabajo y canon, jueces de pesos abiertos (`DeepSeek-V4.1-Flash`, `GLM-5.2`), la política de conducta de marco ficcional de White Circle y el scorer MELD en CPU (`odeveloper/meld`, MIT). El pipeline no usa modelos cerrados. Se mencionan kernels Triton fusionados para Hopper (residual y message-gate) y un backward de SwiGLU con softcap numéricamente fiel, aportados por colaboradores externos.
+La evidencia que aporta el autor sobre la ausencia de efecto del entrenamiento es cuantitativa. Tres respuestas generadas por `checkpoint-5` durante la evaluacion no resultan mas probables bajo el adaptador que bajo el modelo base: los desplazamientos de log-probabilidad medidos en Thinking Machines Tinker son de +0,001, +0,001 y -0,003 nats por token. Anular la matriz B reproduce exactamente las puntuaciones del base, y escalarla por 1.000 cambia la puntuacion de todas las respuestas, lo que confirma que el adaptador se carga correctamente; sin embargo, escalarla por 50 sigue sin mostrar preferencia por sus propias respuestas. La mayor entrada de B (8,2e-5) esta cerca de la suma de las tasas de aprendizaje programadas (9,0e-5), que es el maximo que Adam puede mover un peso en 20 pasos.
 
 ## Capacidades
 
-- Generación de texto creativo y ficción larga multi-turno, con coherencia de canon y mundo.
-- Razonamiento agéntico multi-paso con herramientas de espacio de trabajo (`build_world`, `advance_scene`, `repair_story`, `roleplay`).
-- Reparación de historias y mantenimiento de consistencia narrativa a lo largo de escenas.
-- Roleplay de personajes dentro de un marco ficcional con política de conducta.
-- Escritura de prosa con naturalidad mejorada según el scorer MELD (logit `+0.8590` en spot-check EQ-Bench CW v3 frente a `0.9837` del base; menor es más natural).
-- Capacidad de operar con contexto largo (hasta 65.536 tokens KV en régimen no limitado).
-- Soporte de etiquetas think con `reasoning_effort=medium` durante la evaluación.
-- Capacidades multilingües: no disponibles en la información.
+- Generacion de texto creativo y narrativa de larga duracion, en el contexto de un entorno de co-escritura para ficcion.
+- Participacion en episodios multi-turno con presupuestos de hasta 32k tokens por turno y 250k por episodio.
+- Razonamiento agentico con refuerzo por entorno (GRPO con retroalimentacion de entorno multi-turno).
+- Capacidades heredadas del modelo base `thinkingmachines/Inkling-2-Mini`: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de pensamiento (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Asistente de escritura de ficción larga: el adaptador mantiene coherencia de canon y mundo a lo largo de múltiples escenas, adecuado para novelas por entregas o series con continuidad estricta.
-- Generación de mundos narrativos: la tarea `build_world` muestra una mejora de 5,3x en recompensa frente al base (`62,5%` / `0,486` vs `12,5%` / `0,091`), útil para preproducción de universos de ficción.
-- Reparación y reescritura de relatos: la tarea `repair_story` permite detectar y corregir incoherencias narrativas manteniendo el tono y el canon.
-- Roleplay de personajes en videojuegos o narrativa interactiva: el adaptador respeta una política de conducta de marco ficcional, lo que reduce salidas fuera de personaje.
-- Asistencia editorial con contexto largo: con hasta 65.536 tokens KV puede procesar manuscritos extensos y mantener el hilo argumental en revisiones completas.
-- Generación de prosa natural para publicación: la reducción del logit MELD (más negativo = más humano) en `advance_scene` (`-0,579` vs `+1,570` del base) lo hace adecuado para borradores con menor huella de IA.
-- Evaluación y benchmarking de escritura creativa: sirve como referencia de adaptador LoRA entrenado con GRPO ambiental para comparar pipelines de RL.
+- Reproduccion de la evaluacion de la competicion White Circle Halo: cargar este adaptador sobre `thinkingmachines/Inkling-2-Mini` y ejecutar `scripts/writing_assistant/reproduce_eval.sh` para replicar las condiciones exactas de la pista `ft-inkling`, ya que el autor indica que el script ejecuta base y adaptador con la misma configuracion.
+- Linea base de control en experimentos de RL para escritura: al comportarse como el modelo base, sirve como referencia neutra para medir si otros adaptadores o tecnicas de entrenamiento introducen mejoras reales frente al base.
+- Estudio de escalado de LoRA frente a fine-tuning completo: el caso ilustra de forma cuantificada por que un LoRA entrenado con tasas de aprendizaje de full fine-tuning produce actualizaciones por debajo del redondeo bf16; util como ejemplo docente o como punto de partida para calibrar tasas de aprendizaje de LoRA (el autor sugiere que LoRA necesita aproximadamente 10 veces mas).
+- Verificacion de carga y diagnostico de adaptadores PEFT: las pruebas descritas (anular B y escalar B por 1.000) constituyen un procedimiento concreto para comprobar que un adaptador se carga y se aplica correctamente en un pipeline de evaluacion.
+- Co-escritura asistida de ficcion larga en entornos de investigacion: el adaptador se entreno en un entorno de co-escritura multi-turno con presupuestos de contexto de 65k tokens, por lo que es adecuado para experimentar con tareas de escritura de largo alcance, aunque sin mejora medible sobre el base.
+- Integracion en pipelines PEFT estandar: al ser un adaptador safetensors de 0,1 GB con licencia Apache 2.0, se puede cargar con la libreria `peft` sobre el base y servir con las herramientas habituales compatibles con PEFT.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre `eval_dev41.jsonl` (41 tareas retenidas, 8 mundos disjuntos), con servidor de rollout Halo Transformers (`--compile-decode`, `reasoning_effort=medium`, `seed=42`).
+Resultados en el conjunto reservado `dev41` (41 tareas, 8 mundos no vistos, una ejecucion cada una):
 
-Todas las 41 tareas (truncamientos cuentan como fallo):
+| Ejecucion | Presupuesto (turno / episodio) | Resueltas | Truncadas | Recompensa |
+|---|---|---:|---:|---:|
+| `checkpoint-5` | 32k / 250k (contexto 65k) | 61,0 % (25) | 26,8 % (11) | 0,481 |
+| `checkpoint-5` | 16k / 49k | 36,6 % (15) | 58,5 % (24) | 0,263 |
+| `zai-org/GLM-5.2` (referencia) | 32k / 250k | 95,1 % (39) | 2,4 % (1) | 0,774 |
 
-| Modelo | Resueltas (41) | Truncadas | Recompensa media | MELD logit (↓ humano) | Bucles de repetición |
-|---|---:|---:|---:|---:|---:|
-| Stage 2 `checkpoint-5` (sin límite 65k/32k) | 61,0% (25/41) | 26,8% (11/41) | 0,481 | +1,473 (n=24) | 2 |
-| Stage 2 `checkpoint-5` (limitado 49k/16k) | 36,6% (15/41) | 58,5% (24/41) | 0,263 | +1,075 (n=18) | 0 |
-| Base `Inkling-2-Mini` (re-evaluado) | 65,9% (27/41) | 14,6% (6/41) | 0,548 | +2,330 (n=26) | 5 |
-| Ref. `zai-org/GLM-5.2` (sin límite 32k/250k) | 95,1% (39/41) | 2,4% (1/41) | 0,774 | +0,193 (n=26) | 1 |
-
-Pareado sin truncamientos (n=28):
-
-| Modelo | Resueltas (28) | Recompensa media | MELD logit (↓ humano) |
-|---|---:|---:|---:|
-| Stage 2 `checkpoint-5` (sin límite 65k/32k) | 82,1% (23/28) | 0,649 | +1,772 (n=21) |
-| Base `Inkling-2-Mini` (re-evaluado) | 71,4% (20/28) | 0,596 | +2,357 (n=21) |
-| Ref. `zai-org/GLM-5.2` (sin límite 32k/250k) | 100,0% (28/28) | 0,805 | +0,161 (n=21) |
-
-Ganancias clave: sin límite en `ckpt-5` sube `+24,4 pp` en resueltas (`36,6% -> 61,0%`), reduce truncamiento `-31,7 pp` y mejora recompensa media `+83%`. Frente al base en pareado no truncado: `+10,7 pp` en resueltas y `+0,053` de recompensa. En `build_world` la mejora es de 5,3x en recompensa. En `devtavern22` sube `+9,1 pp` (`72,7%` vs `63,6%`). MELD logit global `-0,86` más limpio; en prosa de `advance_scene` `-2,15` más limpio (`-0,579` vs `+1,570`). Bucles de repetición reducidos de 5 a 2.
-
-Spot-check fuera de distribución EQ-Bench CW v3 (6 prompts, MELD `p_ai`, menor = más natural): Base `0,9837` → Stage 1 `ckpt-15` `0,9829` → Stage 2 `ckpt-4` `0,9788` → Stage 2 `ckpt-5` `0,8590` (6/6 prosa, `id=8` sin marcar `0,220`) → Stage 2 `ckpt-6` `0,9414`.
+El autor advierte de que la ejecucion del modelo base del 10 de diciembre (65,9 % resueltas) uso ajustes de evaluacion anteriores y no constituye una comparacion controlada. Dado que el adaptador se comporta como el base, ninguna de las diferencias observadas es un efecto del entrenamiento.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa unos 0,1 GB; el modelo base requiere su propio espacio según su tamaño (no disponible en la información).
-- Entrenamiento: etapa 1 en 1 GPU H200; etapa 2 en 2 GPU H200 (`EP=2, CP=2`), sin OOM en ninguno de los dos casos.
-- Inferencia: no se especifican requisitos de VRAM para el adaptador en producción; el modelo base no reporta cifras.
-- Cabe en GPU de consumo: no disponible (depende del modelo base).
-- Despliegue: se ha evaluado con el servidor de rollout Halo Transformers (`--compile-decode`); otros backends (vLLM, llama.cpp, Ollama, TGI) no se mencionan en la información.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador en si ocupa 0,1 GB; el requisito dominante es el del modelo base `thinkingmachines/Inkling-2-Mini`, cuyos parametros no se detallan.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante la libreria PEFT sobre el modelo base; la evaluacion se ejecuto en Thinking Machines Tinker. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Como referencia de coste computacional, la evaluacion uso presupuestos de hasta 250k tokens por episodio con 65k de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Resueltas pareado (n=28) | Recompensa media | MELD logit | Licencia |
-|---|---|---:|---:|---:|---:|---|
-| Stage 2 `checkpoint-5` | LoRA sobre Inkling-2-Mini | 65.536 KV | 82,1% | 0,649 | +1,772 | apache-2.0 |
-| Base `Inkling-2-Mini` | Modelo completo | 65.536 KV (evaluado) | 71,4% | 0,596 | +2,357 | no disponible |
-| `zai-org/GLM-5.2` | Modelo completo | 32k/250k | 100,0% | 0,805 | +0,161 | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento en `dev41` | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini writing-assistant LoRA (`checkpoint-5`) | Adaptador LoRA rango 32 sobre base no detallado | 65k en evaluacion | 61,0 % resueltas, recompensa 0,481 | Apache 2.0 | Hugging Face (PEFT) |
+| `thinkingmachines/Inkling-2-Mini` (base) | No disponible | No disponible | 65,9 % resueltas (ajustes de evaluacion anteriores, no comparable) | No disponible | Hugging Face |
+| `zai-org/GLM-5.2` (referencia) | No disponible | No disponible | 95,1 % resueltas, recompensa 0,774 | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La comparación en las 41 tareas completas muestra un gap negativo de `-0,067` en recompensa media frente al base (`0,481` vs `0,548`), atribuido a 11/41 truncamientos (5 por sobre-razonamiento semántico de 32k por turno en `advance_scene`, 6 por tope de 48 llamadas y atractores de `grep` en `repair_story`).
-- El adaptador es sensible al régimen de contexto: con límites de 49k/16k el rendimiento cae a `36,6%` resueltas y `58,5%` de truncamiento, frente a `61,0%` y `26,8%` sin límite.
-- Bucles de repetición: aunque se reducen de 5 a 2, siguen presentes en algunos episodios.
-- Sesgos conocidos: no disponibles en la información.
-- Riesgo de alucinación: no cuantificado; el modelo opera en entornos de ficción donde la veracidad factual no es el objetivo.
+- El adaptador se comporta como el modelo base: las actualizaciones tras 20 pasos de GRPO equivalen a cerca del 0,008 % de cada matriz de atencion, por debajo del redondeo en bf16, y los desplazamientos de log-probabilidad son de +0,001, +0,001 y -0,003 nats por token. No debe esperarse ninguna mejora de rendimiento atribuible al entrenamiento.
+- El entrenamiento uso tasas de aprendizaje de fine-tuning completo (5e-6 y 8e-6) en lugar de las aproximadamente 10 veces mayores que requiere LoRA; es la causa documentada de la ausencia de efecto.
+- Las comparaciones con la ejecucion del base del 10 de diciembre no son controladas, porque emplearon ajustes de evaluacion distintos.
+- El rendimiento en `dev41` cae de 61,0 % a 36,6 % resueltas al reducir el presupuesto de 32k/250k a 16k/49k, con un 58,5 % de tareas truncadas; el modelo es sensible al presupuesto de turno y episodio.
+- Distancia amplia frente a la referencia `zai-org/GLM-5.2` (61,0 % frente a 95,1 % resueltas; recompensa 0,481 frente a 0,774).
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada.
 - Idiomas soportados: no disponibles.
-- La licencia apache-2.0 cubre el adaptador; el uso comercial depende también de la licencia del modelo base, que no se detalla en la información.
-- Los resultados son de un conjunto de evaluación pequeño (41 tareas, 28 pareadas) y de mundos sintéticos; la generalización a otros dominios no está demostrada.
-- El adaptador está diseñado específicamente para escritura de ficción y tareas agénticas de mundo narrativo; su rendimiento en tareas generales no se ha evaluado.
+- Licencia Apache 2.0 en el adaptador; las condiciones del modelo base no se detallan en la informacion proporcionada y deben verificarse antes de uso comercial.
+- El checkpoint se publica unicamente porque es el que cargo la evaluacion de la competicion; no esta pensado como adaptador de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/haowjy/inkling-2-mini-writing-assistant-lora
-- Writeup: https://huggingface.co/spaces/haowjy/writing-assistant-halo-writeup
-- Dataset: https://huggingface.co/datasets/haowjy/writing-assistant-halo-dataset
-- Código: https://github.com/haowjy/halo/tree/writing-assistant/stage2-cp
+- Modelo en Hugging Face: https://huggingface.co/haowjy/inkling-2-mini-writing-assistant-lora
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Scorer MELD: https://huggingface.co/odeveloper/meld
+- Writeup: https://huggingface.co/spaces/haowjy/writing-assistant-halo-writeup
+- Dataset (mundos, tareas, `dev41` reservado): https://huggingface.co/datasets/haowjy/writing-assistant-halo-dataset
+- Codigo: https://github.com/haowjy/halo/tree/writing-assistant/stage2-cp
+- Scorer de naturalidad de prosa: `odeveloper/meld` (MIT)
+- Kernels Triton (residual y message-gate): `Rooster-Cogburn77/halo@opt-inkling` (`fec27f0e`)
+- Softcapped SwiGLU backward: `LoopOpt` (`Cganzorig/halo@opt-inkling-release`)

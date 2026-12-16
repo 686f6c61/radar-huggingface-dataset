@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Hy-Embodied-Apexio-1.0-m-hy05-RoboTwin es un checkpoint de robótica encarnada (embodied AI) desarrollado por Tencent Robotics X, Futian Laboratory y Tencent Hy Team. Se trata del núcleo PerAction del modelo Hy-Embodied-Apexio-1.0 en su variante de tamaño `m`, sometido a post-entrenamiento específico sobre el benchmark RoboTwin 2.0 (configuración aloha-agilex, 50 tareas) en espacio articular bimanual. El modelo está publicado como "listo para servir" mediante el paquete `apexio-peraction`.
+Hy-Embodied-Apexio-1.0-m-hy05-RoboTwin es el núcleo PerAction del modelo Hy-Embodied-Apexio-1.0, desarrollado por Tencent Robotics X, Futian Laboratory y Tencent Hy Team, y post-entrenado sobre el conjunto de datos RoboTwin 2.0 (50 tareas con el robot bimanual aloha-agilex). Pertenece a la familia de modelos de mundo y agentes encarnados ("embodied X-agent") orientados a operaciones interactivas continuas, con arquitectura de flow matching para la generación de acciones.
 
-La arquitectura combina un núcleo PerAction basado en Mixture-of-Transformers (anchura 1664, profundidad 28, 26 cabezas de atención) con expertos separados de Percepción, Acción y Predicción, sumando 3,26B parámetros en el núcleo PerAction. Este núcleo se apoya en Cognition-Sys1, un VLM MoT de la familia HY-Embodied-0.5 con 4B parámetros totales y 2,2B activos, que actúa como sistema cognitivo de nivel 1 y cuyos goal tokens se cachean por subobjetivo.
+El modelo combina un núcleo PerAction de tipo Mixture-of-Transformers (ancho 1664, profundidad 28, 26 cabezas de atención) con expertos separados de percepción, acción y predicción, que suma 3,26 mil millones de parámetros, y un módulo Cognition-Sys1 basado en el VLM HY-Embodied-0.5 (4B totales, 2,2B activos) que procesa las instrucciones en lenguaje natural y las imágenes de cámara. El resultado es un sistema listo para servir que recibe observaciones multimodales (tres cámaras RGB y estado articular de 14 dimensiones) y devuelve trayectorias de acciones en el espacio articular bimanual.
 
-Su relevancia radica en que ofrece un pipeline completo de política visomotora bimanual con latencia de acción declarada de 28,1 ms, pesos en safetensors, estadísticas de normalización incluidas y un servidor de inferencia con protocolo de cliente definido, lo que facilita la reproducción de la evaluación sobre RoboTwin 2.0 y el post-entrenamiento sobre datos propios.
+Su relevancia radica en que es un checkpoint específicamente ajustado para el benchmark RoboTwin 2.0 y liberado con todo lo necesario para su reproducción: pesos en bf16, configuración de ejecución, estadísticas de normalización z-score y procesador de Cognition-Sys1. La latencia de acción declarada es de 28,1 ms por paso, lo que lo sitúa en el rango de control en tiempo real para brazos robóticos bimanuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT) con expertos de Perception / Action / Prediction; núcleo PerAction + Cognition-Sys1 (VLM MoT) |
-| Parametros totales | 3,26B en el núcleo PerAction; Cognition-Sys1 con 4B totales |
-| Parametros activos | 2,2B activos en Cognition-Sys1 (el núcleo PerAction no se declara como MoE disperso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bf16; el servicio admite fp32 bajo autocast bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (con LICENSE_Tencent_HY adicional, derivada de HY-Embodied-0.5) |
-| Formato de pesos | safetensors (bf16, format_version 4) + config.yaml + normalization_stats.safetensors |
+| Arquitectura | Mixture-of-Transformers (PerAction core) + VLM HY-Embodied-0.5 como Cognition-Sys1; flow matching para generación de acciones |
+| Parametros totales | 3,26B en el núcleo PerAction; Cognition-Sys1 (HY-Embodied-0.5) con 4B totales y 2,2B activos |
+| Parametros activos | 2,2B en Cognition-Sys1 (MoE); el núcleo PerAction no se describe como MoE |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 (pesos en fp32 bajo autocast bf16 en la configuración de evaluación RoboTwin 2.0); no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible (las instrucciones se dan en inglés en los ejemplos de la model card) |
+| Licencia | Apache-2.0, con LICENSE_Tencent_HY adicional (Tencent HY Community License derivada de HY-Embodied-0.5) y NOTICE |
+| Formato de pesos | safetensors (checkpoint_step_20000.safetensors, bf16, format_version 4) + normalization_stats.safetensors + config.yaml |
 
 ## Arquitectura y entrenamiento
 
-El modelo se estructura en dos componentes acoplados. El primero es el núcleo PerAction, un Mixture-of-Transformers de anchura 1664 y profundidad 28 con 26 cabezas de atención, que separa explícitamente expertos de percepción, acción y predicción; genera acciones mediante flow matching con 10 pasos de denoising y produce secuencias de 15 acciones de 14 dimensiones (6 articulaciones por brazo más pinza, en espacio articular conjunto bimanual). El segundo es Cognition-Sys1, un VLM MoT de 4B parámetros totales y 2,2B activos, con 32 register tokens, que codifica la instrucción y el primer fotograma de cada episodio y cachea goal tokens por subobjetivo.
+El modelo sigue una arquitectura de dos niveles. El núcleo PerAction es un Mixture-of-Transformers con ancho 1664 y profundidad 28 (26 cabezas de atención) que contiene tres tipos de expertos: Perception, Action y Prediction. La generación de acciones emplea flow matching con 10 pasos de denoising en la configuración de evaluación (parámetro `num-denoise-steps`). El módulo Cognition-Sys1 es el VLM HY-Embodied-0.5, un Mixture-of-Transformers con 4B parámetros totales y 2,2B activos, que incorpora 32 tokens de registro (register tokens) y se entrena junto al núcleo; los tokens de objetivo (goal tokens) se cachean por subobjetivo para evitar recodificarlos en cada paso.
 
-El post-entrenamiento se realizó sobre RoboTwin 2.0, con el embodiment `robotwin_joint14` y 50 tareas en configuración aloha-agilex. El repositorio incluye las estadísticas z-score (mean, std, min, max, q01, q99, count) del conjunto de entrenamiento, de modo que el servidor normaliza el estado y desnormaliza las acciones, y el cliente opera siempre con valores articulares crudos. No se detalla en la información disponible el volumen de tokens, la composición del dataset ni si hubo RLHF o DPO.
+El post-entrenamiento se realizó sobre RoboTwin 2.0, con el embodiment `robotwin_joint14` (brazo izquierdo 6 articulaciones + pinza izquierda + brazo derecho 6 articulaciones + pinza derecha, en unidades crudas) y 50 tareas. El repositorio incluye las estadísticas z-score de los datos de entrenamiento (media, desviación estándar, mínimo, máximo, cuantiles q01 y q99, y recuento) bajo el grupo `robotwin_joint14`, de modo que el servidor normaliza el estado y desnormaliza las acciones automáticamente. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. La decodificación se realiza con 10 pasos de denoising y un horizonte de replanificación de 15 pasos (`replan_steps` 15).
 
 ## Capacidades
 
-- Generación de acciones motoras bimanuales en espacio articular (14 dimensiones) a partir de instrucciones en lenguaje natural.
-- Control visomotor cerrado con tres cámaras RGB: cabeza, muñeca izquierda y muñeca derecha.
-- Razonamiento de subobjetivos mediante Cognition-Sys1, con caché de goal tokens por subobjetivo.
-- Ejecución de 50 tareas del benchmark RoboTwin 2.0 en configuración aloha-agilex.
-- Predicción de trayectorias de acción mediante flow matching con 10 pasos de denoising.
-- Replanificación periódica cada 15 pasos (`replan_steps` 15).
-- Servicio cliente-servidor con handshake que expone layout, cámaras y tamaño de imagen del checkpoint.
-- Post-entrenamiento sobre datos propios mediante la herramienta `apexio-peraction data stats`.
-- Soporte de tool calling, agentes multi-step genéricos, visión general, audio o modo thinking: no disponible (el modelo es una política robótica, no un LLM conversacional).
+- Generación de trayectorias de acción bimanual en espacio articular de 14 dimensiones a partir de instrucciones en lenguaje natural.
+- Percepción multimodal con tres cámaras RGB (cabeza, muñeca izquierda y muñeca derecha) procesadas por Cognition-Sys1.
+- Comprensión de instrucciones de manipulación de objetos, incluyendo referencias a atributos (por ejemplo, "botella con estrías cerca de la base, boca arriba, con el brazo derecho").
+- Control en bucle cerrado con planificación por subobjetivos y caché de tokens de objetivo.
+- Ejecución de tareas de manipulación bimanual sobre el benchmark RoboTwin 2.0 (50 tareas).
+- Servicio mediante protocolo cliente-servidor (`PolicyClient` sobre el puerto 8848) con mensajes de handshake, reset y observación.
+- No se documentan capacidades de tool calling, agentes multi-paso en sentido genérico, visión general fuera del dominio robótico, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Manipulación bimanual en laboratorio: el modelo ejecuta tareas como "Pick the bottle with ridges near base head-up using the right arm" recibiendo estado articular crudo y tres imágenes RGB, lo que permite montar un banco de pruebas con un robot aloha-agilex real o simulado.
-- Reproducción de benchmarks de robótica: integrado en XPolicyLab mediante el adaptador de `examples/benchmarks/robotwin`, permite replicar la evaluación de RoboTwin 2.0 con los parámetros declarados (10 pasos de denoising, replanificación cada 15 pasos, sin CUDA graphs).
-- Investigación en políticas visomotoras: al incluir estadísticas de normalización y configuración del run, sirve como línea base reproducible para comparar variantes nano, s y m, o sustituciones del sistema cognitivo (HY-Embodied-0.5, RynnBrain1.1, UMT5).
-- Post-entrenamiento sobre dominios propios: el pipeline `apexio-peraction data stats` permite recalcular estadísticas z-score para un embodiment distinto y afinar el núcleo PerAction sobre nuevos datos de manipulación.
-- Prototipado de servicios de política robótica: el servidor `apexio-peraction serve core` expone un protocolo JSON con handshake, reset y observaciones, adecuado para conectar un cliente propio en Python y medir latencia de extremo a extremo.
-- Evaluación de latencia en tiempo real: con 28,1 ms de latencia de acción declarada para el tier `m`, el modelo es apto para bucles de control que requieran frecuencias del orden de decenas de hercios, siempre que el hardware de inferencia acompañe.
-- Estudio de arquitecturas MoT en robótica: la separación en expertos de percepción, acción y predicción, junto con el acoplamiento a un VLM cognitivo, permite analizar el reparto de cómputo entre cognición y control.
+- Evaluación reproducible en RoboTwin 2.0: el checkpoint está post-entrenado y configurado para el benchmark, con el adaptador en `examples/benchmarks/robotwin` y los parámetros exactos de evaluación (10 pasos de denoising, 15 pasos de replanificación, sin compilación, pesos en fp32 con autocast bf16). Sirve como referencia para comparar métodos de manipulación bimanual.
+- Control de robots bimanuales aloha-agilex en laboratorio: el modelo recibe el estado articular de 14 dimensiones y tres cámaras, y devuelve objetivos articulares crudos; su latencia de 28,1 ms por paso permite bucles de control a decenas de hercios.
+- Investigación en modelos de mundo y flow matching aplicado a robótica: el núcleo separa expertos de percepción, acción y predicción, lo que facilita estudiar el efecto de cada componente y del número de pasos de denoising.
+- Post-entrenamiento sobre datos propios: el repositorio incluye `normalization_stats.safetensors` y `config.yaml`, de modo que un equipo puede recalcular estadísticas z-score para un nuevo embodiment y ajustar el modelo con su propio dataset.
+- Integración en pipelines de simulación y evaluación: el servidor `apexio-peraction serve core` expone un protocolo de mensajes JSON que se puede conectar a XPolicyLab o a un simulador propio para pruebas de bucle cerrado.
+- Desarrollo de asistentes de manipulación con instrucciones en lenguaje natural: Cognition-Sys1 traduce instrucciones verbales en tokens de objetivo que guían al núcleo PerAction, útil para interfaces de programación por demostración o por lenguaje en células de trabajo.
+- Selección de variante según presupuesto de latencia: la familia incluye tiers nano (0,47B, 7,8 ms), s (1,46B, 17,5 ms) y m (3,26B, 28,1 ms), lo que permite desplegar la variante que cumpla el límite de latencia del robot.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente declara la latencia de acción del tier `m` (28,1 ms), sin métricas de tasa de éxito por tarea sobre RoboTwin 2.0.
+La información disponible solo incluye un dato agregado del modelo insignia con Cognition-Sys2 generativo (que edita la vista inicial de cámara): 87,4 % Clean-to-Clean y 71,3 % Clean-to-Random en RoboTwin 2.0, con una media del 79,4 %. No se han publicado en la información disponible resultados de benchmarks específicos para este checkpoint `m-hy05-RoboTwin` ni comparativas numéricas con otros modelos.
+
+| Modelo | Clean-to-Clean | Clean-to-Random | Media |
+|---|---|---|---|
+| Hy-Embodied-Apexio-1.0 insignia (con Cognition-Sys2 generativo) | 87,4 % | 71,3 % | 79,4 % |
+| Hy-Embodied-Apexio-1.0-m-hy05-RoboTwin (este checkpoint) | No disponible | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repo ocupa 13,6 GB en safetensors bf16, por lo que se requiere al menos esa cantidad de memoria más overhead de activaciones y del codificador DINOv3.
-- El servicio se ejecuta con pesos fp32 bajo autocast bf16 y sin CUDA graphs en la configuración de evaluación de RoboTwin 2.0, lo que incrementa el consumo respecto a una carga bf16 pura.
-- GPU recomendadas: no disponibles en la información proporcionada. Por volumen de pesos, se necesita una GPU con al menos 16-24 GB de VRAM; una RTX 4090 (24 GB) es el mínimo razonable para bf16, y A100/H100 para fp32 o para servir con holgura.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 y modelos con 24 GB o más; no confirmado para GPUs de 16 GB.
-- Opciones de despliegue: servidor propio `apexio-peraction serve core` (puerto configurable, por defecto 8848) con cliente `apexio.wire.policy.PolicyClient`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia declarada: 28,1 ms por acción en el tier `m`. Throughput no disponible.
-- Dependencia adicional: el codificador DINOv3 es un repositorio con acceso restringido (gated) y requiere autenticación con una cuenta autorizada por Meta.
+- VRAM estimada para inferencia: el repositorio ocupa 13,6 GB, lo que incluye pesos PerAction y Cognition-Sys1 en bf16, estadísticas de normalización y procesador. Con pesos en fp32 bajo autocast bf16 (configuración de evaluación RoboTwin 2.0) el consumo es mayor; no se proporciona una cifra exacta de VRAM.
+- GPU recomendadas: no se especifican en la información disponible. Por el tamaño de pesos y la necesidad de ejecutar un VLM de 4B junto al núcleo de 3,26B, son razonables GPUs de centro de datos (A100, H100) o GPUs de consumo de gama alta con suficiente memoria; no hay confirmación del autor.
+- Cabe en GPU de consumo: no disponible; no se documenta.
+- Opciones de despliegue: servidor propio `apexio-peraction serve core` del repositorio Hy-Embodied-Apexio-1.0 (instalación con `bash scripts/setup_env.sh`), con cliente `PolicyClient` en Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 28,1 ms por paso de acción para el tier `m` (frente a 7,8 ms del `nano` y 17,5 ms del `s`). Throughput no disponible.
+- Requisito adicional: el codificador DINOv3 es un repositorio con acceso restringido; es necesario `hf auth login` con una cuenta autorizada por Meta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tier | Cognition-Sys1 | Parametros PerAction | Latencia de accion | Licencia |
+| Modelo | Tier | Parámetros PerAction | Latencia de acción | Cognition-Sys1 | Licencia |
 |---|---|---|---|---|---|
-| Hy-Embodied-Apexio-1.0-nano-hy05 | nano | HY-Embodied-0.5 (entrenado) | 0,47B | 7,8 ms | Apache-2.0 |
-| Hy-Embodied-Apexio-1.0-s-hy05 | s | HY-Embodied-0.5 (entrenado) | 1,46B | 17,5 ms | Apache-2.0 |
-| Hy-Embodied-Apexio-1.0-m-hy05 | m | HY-Embodied-0.5 (entrenado) | 3,26B | 28,1 ms | Apache-2.0 |
-| Hy-Embodied-Apexio-1.0-s-rynn1.1 | s | RynnBrain1.1-2B (entrenado) | 1,46B | 17,5 ms | Apache-2.0 |
-| Hy-Embodied-Apexio-1.0-nano-umt5 | nano | UMT5-small-trim32k (congelado) | 0,47B | 7,8 ms | Apache-2.0 |
-| Hy-Embodied-Apexio-1.0-s-umt5 | s | UMT5-small-trim32k (entrenado) | 1,46B | 17,5 ms | Apache-2.0 |
-| Hy-Embodied-Apexio-1.0-m-umt5 | m | UMT5-small-trim32k (congelado) | 3,26B | 28,1 ms | Apache-2.0 |
-| Hy-Embodied-Apexio-1.0-m-hy05-RoboTwin (este) | m | HY-Embodied-0.5 (entrenado) | 3,26B | 28,1 ms | Apache-2.0 + Tencent HY |
+| Hy-Embodied-Apexio-1.0-nano-hy05 | nano | 0,47B | 7,8 ms | HY-Embodied-0.5 (entrenado) | Apache-2.0 + Tencent HY |
+| Hy-Embodied-Apexio-1.0-s-hy05 | s | 1,46B | 17,5 ms | HY-Embodied-0.5 (entrenado) | Apache-2.0 + Tencent HY |
+| Hy-Embodied-Apexio-1.0-m-hy05 | m | 3,26B | 28,1 ms | HY-Embodied-0.5 (entrenado) | Apache-2.0 + Tencent HY |
+| Hy-Embodied-Apexio-1.0-s-rynn1.1 | s | 1,46B | 17,5 ms | RynnBrain1.1-2B (entrenado) | Apache-2.0 + Tencent HY |
+| Hy-Embodied-Apexio-1.0-nano-umt5 | nano | 0,47B | 7,8 ms | UMT5-small-trim32k (congelado) | Apache-2.0 + Tencent HY |
+| Hy-Embodied-Apexio-1.0-s-umt5 | s | 1,46B | 17,5 ms | UMT5-small-trim32k (entrenado) | Apache-2.0 + Tencent HY |
+| Hy-Embodied-Apexio-1.0-m-umt5 | m | 3,26B | 28,1 ms | UMT5-small-trim32k (congelado) | Apache-2.0 + Tencent HY |
+| Hy-Embodied-Apexio-1.0-m-hy05-RoboTwin (este) | m | 3,26B | 28,1 ms | HY-Embodied-0.5 (entrenado) | Apache-2.0 + Tencent HY |
 
-No se dispone de comparación con políticas robóticas de otros desarrolladores (por ejemplo, RT-2, OpenVLA o π0) en la información proporcionada.
+No se dispone de comparativas con modelos de terceros de la misma categoría (políticas robóticas bimanuales) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint está post-entrenado específicamente sobre RoboTwin 2.0 (50 tareas, aloha-agilex, espacio articular bimanual); su generalización a otros robots, morfologías o tareas no está documentada.
-- La licencia Apache-2.0 convive con LICENSE_Tencent_HY, derivada de HY-Embodied-0.5, y con un NOTICE obligatorio; es necesario revisar ambas antes de un uso comercial.
-- El codificador DINOv3 es un repositorio gated: sin acceso autorizado por Meta, el modelo no puede servirse.
-- El servicio de referencia usa pesos fp32 bajo autocast bf16 y sin CUDA graphs, lo que puede limitar el throughput en producción.
-- No se publican métricas de tasa de éxito por tarea ni evaluaciones de robustez ante cambios de iluminación, oclusión o variaciones de los objetos.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al tratarse de una política visomotora, el fallo se manifiesta como acciones incorrectas o trayectorias inviables más que como texto erróneo.
-- Idiomas soportados no disponibles; las instrucciones del ejemplo están en inglés y no se documenta cobertura multilingüe.
-- Longitud de contexto no disponible; el modelo opera por episodios con caché de goal tokens por subobjetivo, no como un LLM de contexto largo.
-- El estado se intercambia en unidades crudas y el servidor aplica las estadísticas z-score del conjunto RoboTwin; usar el modelo con otro embodiment sin recalcular estadísticas producirá acciones mal escaladas.
+- El modelo está especializado en el embodiment `robotwin_joint14` y en las 50 tareas de RoboTwin 2.0; su uso fuera de ese dominio requiere post-entrenamiento y nuevas estadísticas de normalización.
+- La licencia incluye, además de Apache-2.0, la Tencent HY Community License y un NOTICE obligatorio; conviene revisar sus restricciones antes de uso comercial.
+- El codificador DINOv3 es un repositorio con acceso restringido que exige autorización de Meta; sin acceso, el despliegue no es posible.
+- La configuración de evaluación RoboTwin 2.0 usa pesos fp32 con autocast bf16 y sin CUDA graphs, lo que implica mayor consumo de memoria que una ejecución en bf16 puro.
+- No se documentan sesgos, tasas de alucinación, idiomas soportados ni límites de contexto; al ser un modelo de acción y no de texto libre, el riesgo de alucinación se traduce en trayectorias inválidas o inseguras para el robot.
+- El checkpoint tiene 76 descargas y 0 likes en el momento de la consulta, y no se han publicado resultados de benchmark específicos para él; la validación en producción debe hacerse por cuenta propia.
+- La información sobre el modelo insignia con Cognition-Sys2 (87,4 % / 71,3 %) no es directamente atribuible a este checkpoint, que usa HY-Embodied-0.5 como Cognition-Sys1.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-m-hy05-RoboTwin
-- Colección Hy-Embodied-Apexio-1.0: https://huggingface.co/collections/tencent/hy-embodied-apexio-10
+- Hugging Face: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-m-hy05-RoboTwin
+- Colección de modelos: https://huggingface.co/collections/tencent/hy-embodied-apexio-10
+- Artículo arXiv: https://arxiv.org/abs/2612.13810
 - Repositorio de código: https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0
-- Informe técnico (PDF): https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0/blob/main/docs/Hy-Embodied-Apexio-1.0.pdf
 - Adaptador de evaluación RoboTwin: https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0/tree/main/examples/benchmarks/robotwin
-- Checkpoint nano-hy05: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-nano-hy05
-- Checkpoint s-hy05: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-s-hy05
-- Checkpoint m-hy05: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-m-hy05
-- Checkpoint s-rynn1.1: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-s-rynn1.1
-- Checkpoint nano-umt5: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-nano-umt5
-- Checkpoint s-umt5: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-s-umt5
-- Checkpoint m-umt5: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-m-umt5
+- Página del proyecto: https://tairos.tencent.com/openSourceModels/hy-embodied-apexio-1.0
+- Checkpoint base m-hy05: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-m-hy05

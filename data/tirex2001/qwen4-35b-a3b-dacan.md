@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DACAN es una cuantización del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario tirex2001 bajo el nombre comercial "Higgins Face 35B". Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 55.518.096.512 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (top-8 sobre 256 expertos enrutables por capa), pensado para generación de texto conversacional y razonamiento. El paquete no es un GGUF convencional: combina expertos en formato NVFP4 con proyecciones densas, embeddings y la tabla PLE en Q8_0, y requiere un motor con soporte explícito de la arquitectura `qwen4exp`.
+Qwen4-35B-A3B-DACAN es una cuantizacion GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario tirex2001 para ejecutarse en el motor de inferencia DACAN. Se trata de un transformer MoE (mixture of experts) con 40 capas, 256 expertos enrutados por capa y top-8 activos, cuyos pesos se almacenan en una mezcla de NVFP4 (expertos gate/up/down con escalas FP32 por matriz) y Q8_0 (proyecciones densas, embeddings, salida y la tabla PLE). El repositorio ocupa 45,9 GB y los metadatos del Hub declaran 55.518.096.512 parametros totales.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un formato de cuantización poco habitual (NVFP4 para expertos, con escala FP32 por matriz, más Q8_0 para el resto) que busca reducir el peso a 44,4 GB manteniendo el contexto nativo declarado de 1.048.576 tokens. Por otro, expone de forma transparente los problemas conocidos del cuantizado: bucles de repetición con decodificación fusionada, colapso en modo thinking cuando se adjuntan herramientas, formato de tool calling roto y filtraciones de caracteres CJK en texto ruso.
+El modelo esta pensado para despliegue local en GPUs de consumo con memoria limitada: el autor reporta mediciones en dos RTX 2080 Ti de 22 GB (sm75), alcanzando 127,6-128,8 tok/s en decodificacion y 3.610-3.871 tok/s en prefill con un usuario. La ventana de contexto nativa registrada en metadatos es de 1.048.576 tokens, aunque el propio autor advierte que se trata de un dato de metadatos y no de una longitud medida ni de un volumen que quepa por si solo en VRAM.
 
-El modelo está etiquetado para ruso e inglés, se distribuye en dos shards GGUF que deben cargarse conjuntamente y se publica bajo licencia Apache 2.0, con la salvedad de que los expertos NVFP4 quedan sujetos a la NVIDIA Open Model License. No incluye visión ni MTP en este paquete.
+Su relevancia radica en que demuestra una via de cuantizacion mixta NVFP4/Q8_0 para modelos MoE grandes en hardware sin soporte nativo de FP4 (sm75), ademas de incluir un cabezal MTP (multi-token prediction) para decodificacion especulativa y un proyector de vision separado. La licencia del cuantizado es Apache 2.0, si bien los expertos NVFP4 quedan bajo NVIDIA Open Model License.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (variante `qwen4exp`), 40 capas, 256 expertos enrutables por capa, top-8 |
-| Parámetros totales | 55.518.096.512 |
-| Parámetros activos | Aproximadamente 3.000 millones (top-8 sobre 256 expertos) |
-| Longitud de contexto | 1.048.576 tokens (metadatos; no medido ni garantizado en VRAM) |
-| Tipos de cuantización | NVFP4 (expertos gate/up/down, escala FP32 por matriz), Q8_0 (PLE, proyecciones densas, embeddings, salida), BF16/F16/F32 en tensores sensibles |
-| Idiomas soportados | Ruso, inglés (etiquetados); se documentan filtraciones de CJK en ruso |
-| Licencia | Apache 2.0 (base y cuantizado); expertos NVFP4 bajo NVIDIA Open Model License |
-| Formato de pesos | GGUF en dos shards, más `pack/`, `tokenizer-compat/` y `SHA256SUMS` |
-| Tamaño del repositorio | 44,4 GB |
-| Tokenizador | `qwen4` (BPE con `ignore_merges`) |
-| Modelo base | Qwen/Qwen4-35B-A3B (revisión `849378c8db0d4537b7c6731738147378729d8920`) |
+| Arquitectura | Transformer MoE (40 capas, 256 expertos enrutados, top-8) |
+| Parametros totales | 55.518.096.512 (metadatos Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens (metadatos; no medido) |
+| Tipos de cuantizacion | NVFP4 (expertos), Q8_0 (densas, embeddings, salida, PLE), BF16/F16/F32 (tensores sensibles) |
+| Idiomas soportados | en, ru |
+| Licencia | Apache 2.0 (base y cuantizado); NVIDIA Open Model License (expertos NVFP4) |
+| Formato de pesos | GGUF (dos shards) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE con 40 capas y 256 expertos enrutables por capa, de los cuales se activan 8 por token (top-8). El cuantizado conserva esa topología y aplica NVFP4 a las matrices gate/up/down de los expertos, con una escala FP32 independiente para cada una de las 30.720 matrices resultantes (40 capas × 256 expertos × 3 proyecciones). El resto de componentes se guarda en Q8_0: la tabla PLE (160.003.584 filas × 128 valores, 21.760.487.424 bytes), las proyecciones densas, los embeddings y la cabeza de salida. Los tensores sensibles se mantienen en BF16/F16/F32 según un mapa de tipos publicado en `quant-types.json`.
+El modelo base es un transformer de tipo mixture-of-experts con 40 capas y 256 expertos enrutados por capa, de los cuales se activan los 8 principales (top-8). La cuantizacion de tirex2001 parte de los pesos BF16 originales, no de un GGUF ya existente, y aplica NVFP4 a las proyecciones gate/up/down de los expertos con una escala FP32 por cada una de las 30.720 matrices. La tabla PLE (160.003.584 filas x 128 valores) se almacena en Q8_0 con 21.760.487.424 bytes y puede residir en RAM del sistema. Las proyecciones densas, embeddings y salida usan Q8_0, con tensores sensibles en BF16/F16/F32 segun el mapa de tipos incluido en el repositorio.
 
-El cuantizado se generó a partir de los pesos BF16 originales, no de un GGUF previo, y según el autor no intervino GPU en el proceso. No se documentan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) ni innovaciones de decodificación propias más allá del motor DACAN. Este motor incluye una ruta de decodificación fusionada (`DACAN_QFUSE`) que el autor desaconseja explícitamente para este cuantizado: con ella, las respuestas degeneran en repeticiones tras unas 500 palabras, mientras que sin ella el rendimiento es igual o superior (115-119 frente a 97-115 tokens/s en su banco de pruebas).
+El autor no documenta en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo base Qwen/Qwen4-35B-A3B y no estan disponibles en la informacion proporcionada. Como innovaciones tecnicas destacables, el repositorio incluye un cabezal MTP (multi-token prediction) para decodificacion especulativa que propone hasta dos tokens adelante y el modelo principal los verifica en una pasada, con tasas de aceptacion del 71-100 % segun la version del cabezal. Tambien se distribuye un proyector de vision (`mmproj/mmproj-Qwen4-35B-A3B-Q8_0.gguf`, 614.194.208 bytes) que, junto al encoder `dacan-vision` del motor, habilita entrada de imagenes.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en ruso e inglés.
-- Razonamiento explícito en modo thinking, con la salvedad de que se degrada cuando se adjuntan herramientas.
-- Soporte de tool calling / function calling, aunque con un formato propio defectuoso que requiere recuperación por parser.
-- Razonamiento multi-paso y uso de agentes, condicionado a la recuperación de llamadas a herramientas.
-- Contexto largo declarado de hasta 1.048.576 tokens, con soporte del motor para residentización parcial en RAM.
-- Capacidad multilingüe limitada a ruso e inglés según etiquetado, con problemas documentados de inserción de caracteres CJK en ruso.
-- No incluye visión ni MTP en este paquete, pese a que el modelo base pudiera disponer de ellos.
+- Generacion de texto conversacional en ingles y ruso.
+- Razonamiento y modo de pensamiento (thinking) con presupuesto configurable (`reasoning_budget_tokens`).
+- Soporte de tool calling / function calling, aunque el formato nativo del modelo esta roto y requiere el parser de DACAN con `tool_call_recovery` para recuperar cinco formas de llamada.
+- Razonamiento multi-paso y uso de agentes, con la advertencia de que con herramientas adjuntas y thinking activado se observaron 32/32 fallos por bucles a lo largo de un dia.
+- Capacidad de vision condicionada: requiere el encoder `dacan-vision` y el proyector `mmproj` del repositorio; el modelo no ve imagenes por si solo.
+- Decodificacion especulativa mediante cabezal MTP (hasta 2 tokens de borrador, verificados por el modelo principal).
+- Contexto largo de hasta 1.048.576 tokens segun metadatos, con opcion de KV residente en RAM (`--kv-resident`).
+- No se documentan capacidades de audio ni de generacion de codigo especificas mas alla de las propias de un LLM general.
 
 ## Casos de uso
 
-- Asistencia conversacional en ruso e inglés: el modelo mantiene diálogos multi-turno con contexto amplio, adecuado para atención al cliente o asistentes internos donde el contexto de la conversación crece y se necesita la ventana de 1M tokens declarada.
-- Procesamiento de documentos largos en ruso: resumen y extracción sobre corpus extensos, aprovechando la ventana nativa y la posibilidad de mantener la tabla PLE en memoria del sistema en lugar de VRAM.
-- Generación de código con integración de herramientas: siempre que se implemente la recuperación de `tool_calls` en el orquestador, puede emplearse en pipelines que requieran invocar funciones externas, con la advertencia de que el modo thinking más tools colapsa en el 100% de los casos observados por el autor.
-- Despliegue en hardware de gama alta de consumo: con dos RTX 2080 Ti de 22 GB se alcanzan 127,6-128,8 tokens/s en decodificación y 3.610-3.871 tokens/s en prefiltrado, lo que permite servir un asistente local para uno o dos usuarios.
-- Investigación sobre cuantización NVFP4: el paquete sirve como referencia reproducible de un pipeline de cuantización mixta NVFP4/Q8_0 con escalas por matriz, útil para estudiar el impacto de formatos de baja precisión en modelos MoE.
-- Evaluación de robustez lingüística: los fallos documentados (bucles, CJK en ruso, tool calling roto) lo convierten en un banco de pruebas para técnicas de mitigación como el logit-ban de tokens CJK o los adaptadores correctivos publicados por la comunidad.
-- Servicio con contexto extremo en una sola GPU: con una tarjeta de 22 GB y `--kv-resident 131072`, el motor arranca y responde a contextos de hasta 1M tokens a costa de 34 GB de RAM fijada y unos 289 segundos de arranque, útil para escenarios por lotes donde la latencia de arranque no es crítica.
+- Asistente conversacional local en ruso e ingles: el modelo gestiona dialogos multi-turno con contexto largo (hasta 1M tokens en metadatos) y puede ejecutarse en dos RTX 2080 Ti de 22 GB a ~128 tok/s, adecuado para estaciones de trabajo sin GPUs de datacenter.
+- Procesamiento de documentos extensos: con 131.072 tokens de contexto por slot y KV residente en RAM, permite analizar contratos, informes o libros completos en una sola pasada, a costa de 34 GB de RAM fijada y ~289 s de arranque.
+- Agentes con tool calling en entornos controlados: integrado en el motor DACAN con `tool_call_recovery`, puede invocar funciones y recuperar llamadas mal formadas, siempre que se fije `reasoning_budget_tokens: 4096` y `repeat_stop_tokens: 64` para mitigar bucles.
+- Generacion de texto en produccion con requisitos de memoria ajustados: la cuantizacion NVFP4/Q8_0 permite servir un MoE de ~55B parametros en 22 GB de VRAM por tarjeta, con opcion de un solo slot o `--batch 2`.
+- Analisis de imagenes con el proyector `mmproj`: en escenarios que requieran descripcion o extraccion de informacion de imagenes, el modelo puede combinarse con el encoder `dacan-vision` del motor, aunque no se han publicado mediciones de velocidad de vision.
+- Aceleracion de inferencia mediante decodificacion especulativa: el cabezal MTP (`mtp-q8-small/` o `mtp-q2/`) permite reducir latencia en decodificacion con tasas de aceptacion del 71-100 %, util en servicios interactivos con prompts de 4K y respuestas de 128 tokens.
+- Correccion de fugas de escritura en ruso: con una prohibicion de logits sobre tokens CJK (-100 al id) se eliminan los caracteres hieroglificos que el modelo base inserta ocasionalmente en texto ruso, a cambio de ~24 % de velocidad en respuestas cortas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos numéricos corresponden a mediciones de rendimiento del motor DACAN sobre este cuantizado:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares). El autor solo reporta mediciones de rendimiento de inferencia en su hardware:
 
-| Escenario | Hardware | Decodificación | Prefiltrado | Notas |
-|---|---|---|---|---|
-| Un usuario | 2× RTX 2080 Ti 22 GB (sm75) | 127,6-128,8 tok/s | 3.610-3.871 tok/s | CUDA 13, driver 620.70.10 |
-| Dos usuarios (`--batch 2`) | 2× RTX 2080 Ti 22 GB | 13-105 tok/s agregados | no disponible | Punto de trabajo: contexto 131.072 |
-| 1M × 2 slots vía RAM | 2× RTX 2080 Ti 22 GB | ~100 tok/s por slot | no disponible | 34 GB de RAM fijada, ~289 s de arranque |
-| Contexto 128k | 1× GPU 22 GB, `--threads 32` | 82,6 tok/s | no disponible | RSS 38,7 GB |
-| Contexto 256k | 1× GPU 22 GB | 77,9 tok/s | no disponible | RSS 42,3 GB |
-| Contexto 512k | 1× GPU 22 GB | 83,3 tok/s | no disponible | RSS 45,2 GB |
-| Contexto 1M | 1× GPU 22 GB | 78,8 tok/s | no disponible | RSS 50,9 GB |
-| Con logit-ban CJK | no especificado | ~24% de penalización en respuestas cortas | no disponible | 30/30 respuestas sin CJK en 30×120 tokens |
+| Medicion | Valor |
+|---|---|
+| Decode, 2x RTX 2080 Ti 22 GB, 1 usuario | 127,6-128,8 tok/s |
+| Prefill, 2x RTX 2080 Ti 22 GB | 3.610-3.871 tok/s |
+| Decode con `--batch 2` (2 usuarios) | 13-105 tok/s en total |
+| 1 tarjeta 22 GB, 128k contexto | 82,6 tok/s (RSS 38,7 GB) |
+| 1 tarjeta 22 GB, 256k contexto | 77,9 tok/s (RSS 42,3 GB) |
+| 1 tarjeta 22 GB, 512k contexto | 83,3 tok/s (RSS 45,2 GB) |
+| 1 tarjeta 22 GB, 1M contexto | 78,8 tok/s (RSS 50,9 GB) |
+| MTP q2, aceptacion de borrador | 81-100 % (111,5-123,6 tok/s) |
+| MTP q8, aceptacion de borrador | 71-77 % (117,7-124,3 tok/s) |
 
 ## Requisitos de hardware
 
-- VRAM: el paquete pesa 44,4 GB; con dos GPU de 22 GB (44 GB) el autor reporta funcionamiento estable. Con una sola GPU de 22 GB es posible servir contextos de hasta 1M tokens, pero con un RSS de 38,7 a 50,9 GB de memoria del sistema, es decir, descargando parte del modelo a RAM.
-- GPU recomendadas: el autor valida 2× RTX 2080 Ti de 22 GB (sm75). Por tamaño, cabría esperar buen comportamiento en A100 80 GB, H100 80 GB o configuraciones multi-GPU de 24 GB o más, aunque no se documentan mediciones en esas tarjetas.
-- GPU de consumo: sí, en configuraciones de dos tarjetas de 22 GB o más. Una sola tarjeta de 24 GB no cubre los 44,4 GB del paquete sin descarga a RAM.
-- Despliegue: requiere un motor con arquitectura `qwen4exp`, tokenizador `qwen4` (BPE con `ignore_merges`), soporte NVFP4 y escalas de expertos. El autor cita DACAN (`dacan --native <shard 1> ... --serve`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Memoria del sistema: la tabla PLE (21,76 GB en Q8_0) puede residir en RAM del sistema, lo que alivia la presión sobre VRAM.
-- Latencia y throughput: ver tabla de benchmarks. El arranque con contexto extremo residente en RAM ronda los 289 segundos.
-- Parámetros de motor recomendados por el autor: `reasoning_budget_tokens: 4096` y `repeat_stop_tokens: 64` para mitigar bucles en modo thinking con herramientas; `tool_call_recovery` para reconstruir llamadas a herramientas.
+- VRAM estimada: el repositorio ocupa 45,9 GB; en configuracion de dos tarjetas de 22 GB (44 GB totales) el modelo cabe con la tabla PLE en RAM del sistema. En una sola tarjeta de 22 GB, el RSS reportado va de 38,7 GB (128k) a 50,9 GB (1M), lo que implica volcado a RAM.
+- GPUs recomendadas: el autor valida dos RTX 2080 Ti de 22 GB (sm75). No hay datos para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en dos RTX 2080 Ti de 22 GB; en una sola tarjeta de 22 GB funciona con contexto reducido y apoyo en RAM.
+- Opciones de despliegue: motor DACAN (`dacan --native <shard 1> ... --serve`), con soporte para arquitectura `qwen4exp`, tokenizer `qwen4` (BPE con ignore_merges), expertos NVFP4 y escalas de experto. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 127,6-128,8 tok/s en decode y 3.610-3.871 tok/s en prefill con dos RTX 2080 Ti; 13-105 tok/s con dos usuarios concurrentes; ~100 tok/s por slot con KV residente en RAM.
+- Arranque: ~289 s con 1M x 2 slots a traves de RAM (`--kv-resident 131072`), con 34 GB de RAM fijada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-DACAN (este) | 55,5 B | ~3 B | 1.048.576 (metadatos) | Apache 2.0 + NVIDIA Open Model License (expertos) | GGUF NVFP4/Q8_0, 2 shards | Hugging Face, 134 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 55,5 B | ~3 B | no disponible en la información | Apache 2.0 | BF16 safetensors | Hugging Face |
-| Russian-Fix-LoRA (adaptador) | no disponible | no disponible | no disponible | no disponible | LoRA | Hugging Face |
-| Multilingual-Fix-LoRA (adaptador) | no disponible | no disponible | no disponible | no disponible | LoRA | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-DACAN | 55.518.096.512 (metadatos) | 1.048.576 (metadatos) | Apache 2.0 + NVIDIA Open Model License | GGUF en Hugging Face, motor DACAN |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | Apache 2.0 | Hugging Face (pesos BF16) |
+| Qwen4-35B-A3B-Russian-Fix-LoRA | no disponible | no disponible | no disponible | Adaptador LoRA en Hugging Face |
+| Qwen4-35B-A3B-Multilingual-Fix-LoRA | no disponible | no disponible | no disponible | Adaptador LoRA en Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar calidad frente a alternativas de la misma categoría. Los adaptadores listados no son modelos independientes, sino correctivos de la base para los problemas de CJK documentados.
+No se dispone de datos de parametros activos, contexto ni rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Bucles de repetición con decodificación fusionada: con `DACAN_QFUSE` activo, las respuestas degeneran en repeticiones tras unas 500 palabras. El autor recomienda desactivarlo.
-- Colapso en modo thinking con herramientas: 32 de 32 fallos en 24 horas con thinking más tools, independientemente de la longitud del prompt. Mitigable con presupuesto de razonamiento y tokens de parada por repetición.
-- Formato de tool calling roto: el modelo emite construcciones inválidas como `<tool_call>read_file>`, `17=browser_vision({"…"})` o `terminal<command>…`; requiere un parser de recuperación que el autor limita a cinco formas.
-- Filtración de caracteres CJK en ruso: la base inserta ideogramas en texto ruso por causa de los pesos. El logit-ban de tokens CJK lo corrige (30/30 respuestas limpias) con una penalización de aproximadamente el 24% de velocidad en respuestas cortas, y solo funciona con un único slot.
-- Contexto declarado no verificado: los 1.048.576 tokens son metadatos, no una longitud medida ni garantizada en VRAM.
-- Idiomas limitados: solo ruso e inglés etiquetados; el rendimiento en castellano no está documentado.
-- Licencia mixta: aunque la base y el cuantizado son Apache 2.0, los expertos NVFP4 están sujetos a la NVIDIA Open Model License, lo que puede condicionar el uso comercial.
-- Sin visión ni MTP en este paquete, a diferencia de lo que el modelo base pudiera ofrecer.
-- Dependencia de un motor específico: sin soporte de `qwen4exp`, NVFP4 y escalas de expertos, el modelo no es cargable en los runners habituales.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; los fallos de repetición y de formato agravan el riesgo en producción.
-- Integridad: es necesario verificar `SHA256SUMS`; la línea de `README.md` corresponde al readme técnico del cuantizador, no a esta tarjeta.
+- El modelo base inserta ocasionalmente caracteres hieroglificos (CJK) en texto ruso; el autor atribuye la causa a los pesos y propone una prohibicion de logits sobre tokens CJK (-100 al id), con un coste de ~24 % de velocidad en respuestas cortas y solo con un slot.
+- Con herramientas adjuntas y modo thinking activado se observaron 32/32 fallos por bucles a lo largo de un dia, independientemente de la longitud del prompt; se recomienda `reasoning_budget_tokens: 4096` y `repeat_stop_tokens: 64`.
+- El formato nativo de tool calling esta roto (`<tool_call>read_file>`, `17=browser_vision({"…"})`, `terminal<command>…`); solo el parser de DACAN con `tool_call_recovery` recupera cinco formas.
+- La decodificacion fusionada `DACAN_QFUSE` esta desactivada en este cuantizado: activada, la respuesta colapsa en repeticiones tras ~500 palabras.
+- El contexto de 1.048.576 tokens es un dato de metadatos, no una longitud medida ni un volumen que quepa en VRAM por si solo.
+- El modelo no ve imagenes por si mismo; requiere el encoder `dacan-vision` y el proyector `mmproj`, y no se han publicado mediciones de velocidad de vision.
+- El cabezal MTP no forma parte del conjunto principal y `SHA256SUMS` del directorio principal no lo cubre; `mtp-q2/` tiene su propio `SHA256SUMS`.
+- Restricciones de licencia: la base y el cuantizado son Apache 2.0, pero los expertos NVFP4 estan bajo NVIDIA Open Model License, lo que puede afectar al uso comercial.
+- El motor DACAN es necesario para ejecutar el modelo (arquitectura `qwen4exp`, tokenizer `qwen4`, expertos NVFP4 y escalas); no se documenta compatibilidad con otros motores.
+- Solo se soportan ingles y ruso; no hay datos sobre otros idiomas.
+- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K), por lo que el rendimiento en tareas concretas no esta verificado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tirex2001/Qwen4-35B-A3B-DACAN
+- Hugging Face: https://huggingface.co/tirex2001/Qwen4-35B-A3B-DACAN
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor DACAN: https://github.com/tirex999/DACAN
-- Adaptador Russian-Fix-LoRA: https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA
-- Adaptador Multilingual-Fix-LoRA: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Mapa de tipos de cuantización: `./quant-types.json` (incluido en el repositorio)
-- Sumas de verificación: `./SHA256SUMS` (incluido en el repositorio)
+- Motor DACAN (GitHub): https://github.com/tirex999/DACAN
+- Releases de DACAN: https://github.com/tirex999/DACAN/releases
+- README del motor (seccion de vision): https://github.com/tirex999/DACAN#images-vision
+- LoRA Russian-Fix: https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA
+- LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA

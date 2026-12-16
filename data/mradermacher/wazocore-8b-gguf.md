@@ -2,83 +2,90 @@
 
 ## Resumen
 
-WazoCore-8B-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo WazoCore-8B, generadas por el usuario mradermacher mediante su pipeline habitual de conversión desde pesos Hugging Face (`convert_type: hf`). El modelo base, publicado por quantile-labs, cuenta con 8.153.141.312 parámetros (aproximadamente 8,15 mil millones), lo que lo sitúa en la categoría de modelos de tamaño medio aptos para despliegue en hardware consumer con las cuantizaciones adecuadas. El repositorio no incluye información sobre arquitectura, contexto o datos de entrenamiento.
+WazoCore-8B-GGUF es la version cuantizada en formato GGUF de WazoCore-8B, un modelo de lenguaje de 8.153.141.312 parametros (~8,15B) desarrollado originalmente por Quantile Labs y convertido a GGUF por mradermacher. El modelo esta orientado a la traduccion y el procesamiento de lenguas africanas de bajos recursos, concretamente yoruba (yo), hausa (ha) e igbo (ig), con ingles (en) como idioma puente. Su rasgo diferencial es la expansion del vocabulario y del tokenizer para cubrir mejor estas lenguas, historicamente infrarrepresentadas en los tokenizers de los modelos base.
 
-La relevancia de este repositorio es fundamentalmente práctica: ofrece el modelo en múltiples niveles de cuantización (desde Q2_K hasta F16, incluyendo IQ4_XS), lo que permite ajustar el equilibrio entre calidad y consumo de memoria según el hardware disponible. Al estar etiquetado como `endpoints_compatible` y `conversational`, está pensado para su uso en tareas de diálogo a través de infraestructuras de inferencia compatibles con la API de Hugging Face.
+La arquitectura subyacente es de tipo Llama 3 (segun las etiquetas del repositorio), lo que facilita su integracion en el ecosistema llama.cpp y en herramientas compatibles con GGUF. El pipeline declarado en el Hub es "translation", y el modelo se publica con la licencia n-atlas-open-source-research-and-innovation-license.
 
-No obstante, la información pública es muy limitada: no se especifican licencia, idiomas soportados, longitud de contexto ni detalles de entrenamiento. El repositorio ocupa 52,0 GB, coherente con la suma de todas las variantes de cuantización incluidas, y no registra descargas ni likes en el momento de la consulta.
+Este repositorio resulta relevante porque ofrece 12 cuantizaciones estaticas (desde Q2_K de 3,4 GB hasta f16 de 16,4 GB) que permiten ejecutar un modelo de 8B en hardware de consumo, algo especialmente util para desarrolladores que trabajan con lenguas africanas y no disponen de GPUs de datacenter. El repositorio acumula 2.773 descargas y fue creado en noviembre de 2026.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 8.153.141.312 (≈8,15 B) |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer tipo Llama 3 (segun etiquetas del repositorio) |
+| Parametros totales | 8.153.141.312 (~8,15B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); pesos originales en safetensors según el dato de parámetros |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | yoruba (yo), hausa (ha), igbo (ig), ingles (en) |
+| Licencia | n-atlas-open-source-research-and-innovation-license |
+| Formato de pesos | GGUF (derivado de safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base WazoCore-8B en la documentación disponible. El recuento de parámetros (8,15 mil millones) y la nomenclatura "8B" sugieren un transformer denso de escala similar a otros modelos de 8B, pero no se confirma ni el tipo de atención, ni la presencia de componentes MoE, SSM o híbridos.
+El modelo base quantile-labs/WazoCore-8B sigue una arquitectura transformer de tipo Llama 3, con 8,15B de parametros. Las etiquetas del repositorio indican explicitamente "llama-3" y "vocabulary-expansion", lo que sugiere que el trabajo principal sobre el modelo consistio en ampliar el vocabulario del tokenizer original para representar de forma mas eficiente yoruba, hausa e igbo, reduciendo la fragmentacion de tokens en estas lenguas.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de código o multilingüe), ni sobre si se aplicaron fases de alineación como RLHF, DPO o similares. La model card del repositorio GGUF se limita a los metadatos del proceso de conversión (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), sin aportar detalles técnicos del modelo subyacente.
+Los datasets declarados en la model card son google/smol y openai/gsm8k. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF, DPO o instruccion supervisada. El pipeline del Hub es "translation", lo que apunta a un ajuste orientado a tareas de traduccion. No se han documentado innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` indica que el modelo está orientado a diálogo multi-turno, aunque no se detallan sus capacidades específicas.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede desplegarse en infraestructuras de inferencia compatibles con la API estándar de Hugging Face.
-- Razonamiento, código, matemáticas, visión, audio, tool calling, agentes y modo thinking: no disponible (no se documenta ninguna de estas capacidades).
-- Capacidades multilingües: no disponible.
+- Traduccion entre yoruba, hausa, igbo e ingles, tarea principal declarada en el pipeline del Hub.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Procesamiento de lenguas africanas de bajos recursos gracias a la expansion del vocabulario y del tokenizer.
+- Razonamiento matematico basico, inferido del uso del dataset openai/gsm8k en el entrenamiento (no se detalla el alcance).
+- Compatibilidad con el ecosistema llama.cpp y endpoints compatibles (etiqueta "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Despliegue de chat local en hardware consumer: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de 8B en GPUs con 6-8 GB de VRAM efectiva, adecuado para prototipos de asistentes conversacionales en estaciones de trabajo personales.
-- Prototipado rápido con Ollama o llama.cpp: al estar en GGUF, el modelo puede cargarse directamente en estas herramientas sin conversión adicional, lo que acelera la validación de ideas antes de comprometerse con infraestructura mayor.
-- Evaluación comparativa de cuantizaciones: la disponibilidad de 12 variantes (desde Q2_K hasta F16) permite medir empíricamente la degradación de calidad frente al ahorro de memoria en un caso de uso concreto.
-- Servicio de inferencia en CPU: las variantes Q4_K_S y Q3_K_M son viables en servidores sin GPU para cargas de baja concurrencia, útil en entornos de desarrollo o demos internas.
-- Integración en pipelines compatibles con endpoints de Hugging Face: la etiqueta `endpoints_compatible` facilita el despliegue gestionado sin necesidad de operar la infraestructura subyacente.
-- Fines educativos y de investigación: el modelo sirve para estudiar el impacto de la cuantización en modelos de 8B, aunque la falta de documentación sobre entrenamiento limita su valor como objeto de análisis arquitectónico.
+- Traduccion automatica yoruba-ingles, hausa-ingles e igbo-ingles en aplicaciones de mensajeria o webs de servicios publicos: el modelo esta ajustado especificamente para estas direcciones y su tokenizer ampliado reduce la fragmentacion, lo que mejora la fidelidad en lenguas de bajos recursos.
+- Localizacion de contenido para ONG y organismos publicos en Nigeria: permite traducir materiales de salud, educacion o administracion a yoruba, hausa e igbo ejecutando el modelo en local con cuantizaciones Q4_K_M de 5,1 GB.
+- Asistentes conversacionales en lenguas africanas desplegados en entornos con hardware limitado: la version Q4_K_S (4,9 GB) cabe en GPUs de consumo de 8 GB de VRAM, lo que facilita prototipos y despliegues edge.
+- Investigacion en PLN para lenguas de bajos recursos: el repositorio sirve como punto de partida reproducible para evaluar tecnicas de expansion de vocabulario y comparar cuantizaciones sobre el mismo modelo base.
+- Generacion de datos sinteticos y aumento de corpus en yoruba, hausa e igbo: el modelo puede producir texto en estas lenguas para alimentar pipelines de entrenamiento de modelos mas pequenos o clasificadores.
+- Integracion en pipelines de traduccion por lotes mediante llama.cpp: las cuantizaciones Q6_K (6,8 GB) y Q8_0 (8,8 GB) ofrecen un equilibrio entre calidad y velocidad adecuado para procesar documentos completos en servidores sin GPU dedicada.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 variantes que permiten medir el impacto de la cuantizacion en tareas de traduccion sobre el mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de pesos):
-  - F16: ~16,3 GB (pesos) + overhead de contexto.
-  - Q8_0: ~8,7 GB.
-  - Q6_K: ~6,7 GB.
-  - Q5_K_M: ~5,8 GB.
-  - Q4_K_M: ~4,9 GB.
-  - Q3_K_M: ~4,0 GB.
-  - Q2_K: ~3,0 GB.
-  - IQ4_XS: ~4,4 GB.
-- GPUs recomendadas: H100 o A100 para F16 con contexto largo; RTX 4090 (24 GB) para Q8_0 o F16 con contexto moderado; RTX 4080/4070 Ti (12-16 GB) para Q6_K o Q5_K_M; RTX 4060 Ti (8-16 GB) o RTX 3060 (12 GB) para Q4_K_M e IQ4_XS.
-- Compatibilidad con GPU consumer: sí, en todas las cuantizaciones desde Q2_K hasta Q6_K; F16 requiere GPUs de gama alta o múltiples GPUs.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de Hugging Face (por la etiqueta `endpoints_compatible`); vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requerirían los pesos originales en safetensors.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (segun cuantizacion y overhead de contexto): Q2_K ~3,4 GB de pesos, Q4_K_M ~5,1 GB, Q8_0 ~8,8 GB, f16 ~16,4 GB; anadir entre 1 y 2 GB adicionales para la cache KV segun longitud de contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070 12 GB o RTX 4090 24 GB para cuantizaciones Q4_K_M a Q8_0; A100 o H100 si se necesita f16 y alto throughput.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB con Q4_K_S o Q4_K_M, y en tarjetas de 12 GB con Q6_K o Q8_0.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, y servidores compatibles con endpoints GGUF; el modelo base en safetensors puede servirse con transformers y, potencialmente, vLLM o TGI si la arquitectura Llama 3 es compatible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni características del modelo base que permitan una comparación rigurosa con alternativas de la misma categoría (por ejemplo, otros modelos densos de ~8B en GGUF). Cualquier comparación sería especulativa.
+| Modelo | Parametros | Contexto | Idiomas foco | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WazoCore-8B-GGUF | ~8,15B | no disponible | yo, ha, ig, en | n-atlas-open-source-research-and-innovation-license | GGUF y safetensors en HF |
+| Llama 3 8B | 8B | 8K (segun version) | multilingue general | Llama 3 Community License | amplia, multiples cuantizaciones |
+| Qwen2.5 7B | 7,6B | 32K | multilingue general | Apache 2.0 (segun variante) | amplia, multiples cuantizaciones |
+| Mistral 7B | 7,3B | 8K | multilingue general | Apache 2.0 | amplia, multiples cuantizaciones |
+
+La comparativa con modelos generalistas es orientativa: WazoCore-8B se diferencia por su especializacion en yoruba, hausa e igbo mediante expansion de vocabulario, mientras que los modelos citados cubren mas idiomas pero con tokenizers menos eficientes para estas lenguas. No se dispone de datos de rendimiento comparativo en benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no puede confirmarse si el uso comercial está permitido; es imprescindible contactar con quantile-labs o consultar el repositorio del modelo base antes de un despliegue en producción.
-- Idiomas no documentados: se desconoce si el modelo está entrenado principalmente en inglés, si soporta castellano con calidad suficiente o si cubre otros idiomas.
-- Longitud de contexto desconocida: no puede planificarse su uso en tareas que requieran ventanas largas (documentos extensos, conversaciones prolongadas) sin verificación empírica.
-- Arquitectura y entrenamiento no documentados: dificulta evaluar riesgos de sesgo, alucinación o limitaciones específicas del dominio.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas, lo que aumenta el riesgo de adoptarlo sin una evaluación propia previa.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta; no hay señales de validación por parte de la comunidad.
-- Cuantizaciones de baja precisión (Q2_K, Q3_K_S): pueden degradar notablemente la coherencia y la calidad del diálogo; se recomienda Q4_K_M o superior para uso conversacional.
-- Fecha de creación futura en los metadatos (2026-11-11): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse con datasets como google/smol y openai/gsm8k, puede heredar sesgos de estas fuentes.
+- Riesgo de alucinacion: presente como en cualquier modelo de 8B; especialmente relevante en traduccion de terminologia tecnica o cultural especifica.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte se limita a yo, ha, ig y en, sin garantias para otras lenguas africanas.
+- Restricciones de licencia: la licencia n-atlas-open-source-research-and-innovation-license es de tipo "other"; es imprescindible revisar sus terminos antes de uso comercial, ya que no es una licencia permisiva estandar como Apache 2.0 o MIT.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad en tareas de traduccion; se recomienda Q4_K_M o superior. Las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion segun el autor de la cuantizacion.
+- El repositorio tiene 0 likes y 2.773 descargas, lo que indica una validacion comunitaria limitada; conviene evaluar el modelo en el caso de uso concreto antes de adoptarlo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/WazoCore-8B-GGUF
 - Modelo base: https://huggingface.co/quantile-labs/WazoCore-8B
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#WazoCore-8B-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

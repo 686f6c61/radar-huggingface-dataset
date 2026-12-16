@@ -2,119 +2,112 @@
 
 ## Resumen
 
-Inkling 2 Mini Vortiax Flow GGUF es un empaquetado optimizado del modelo Inkling 2 Mini de Thinking Machines, un transformer de mezcla de expertos (MoE) de 26.369.574.096 parámetros totales y 3.400 millones activos por token (5.400 millones efectivos debido a un bucle de capas). Lo publica FJ-Martinez como una variante preparada para Vortiax Flow, un fork de llama.cpp que permite transmitir los expertos MoE desde el SSD del dispositivo, lo que posibilita ejecutar el modelo en un iPhone con 12 GB de RAM a velocidades de 17-20 tokens por segundo completamente offline.
+Inkling 2 Mini Vortiax Flow GGUF es un empaquetado del modelo base Inkling 2 Mini de Thinking Machines, cuantizado por Unsloth en formato UD-Q2_K_XL y adaptado por FJ-Martinez para funcionar con Vortiax Flow, un fork de llama.cpp que permite la ejecución de modelos MoE mediante streaming de expertos desde el SSD. El modelo tiene 26.200 millones de parámetros totales con 3.400 millones activos por token (5.400 millones efectivos con el bucle de capas), lo que lo sitúa en la categoría de modelos MoE de tamaño medio.
 
-La relevancia de esta ficha radica en que demuestra una técnica de despliegue en el borde (edge) poco habitual: en lugar de comprimir agresivamente el modelo para que quepa en memoria, mantiene la cuantización UD-Q2_K_XL de Unsloth sin recuantizar y resuelve el problema del tamaño mediante streaming de expertos desde almacenamiento, apoyado en un predictor aprendido que anticipa qué expertos se necesitarán en la siguiente capa. El resultado es un MoE de 26B ejecutándose en hardware móvil de consumo.
+La innovación principal es que, pese a sus 26B parámetros, el modelo puede ejecutarse completamente offline en un iPhone 18 Pro Max con 12 GB de memoria, manteniendo solo ~1 GB de pesos residentes y una caché de ~4 GB de expertos, mientras el resto de los ~7,9 GB de expertos se lee bajo demanda desde el SSD. El rendimiento medido alcanza 19,1 tokens por segundo en generación con prompts cortos y 291 tokens por segundo en prefill con prompts largos (2.763 tokens).
 
-El modelo base está orientado a generación de texto conversacional en inglés y español, con licencia Apache 2.0, y este empaquetado añade una cabeza de salida podada a 123.462 tokens de escritura latina, un predictor de expertos de 14 MB embebido en el GGUF y un reordenamiento de tensores que separa los pesos residentes de los expertos enrutados.
+Es relevante porque demuestra la viabilidad de ejecutar modelos MoE de gran tamaño en dispositivos móviles mediante streaming de expertos, abriendo la puerta a aplicaciones de IA de alta calidad sin conexión y con privacidad total. El archivo GGUF incluye optimizaciones específicas: reorganización de tensores, cabeza de salida podada y un predictor aprendido de expertos que anticipa qué expertos se usarán en la siguiente capa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle de capas centrales (capas 6-17 aplicadas tres veces por token) |
-| Parametros totales | 26.369.574.096 |
-| Parametros activos | 3.4B por token (5.4B efectivos con el bucle de capas) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-Q2_K_XL (Unsloth Dynamic, sin recuantizar); referencia Q8_K_XL para evaluacion |
-| Idiomas soportados | en, es (la cabeza podada cubre escritura latina: ingles, espanol, frances, aleman, portugues, italiano) |
+| Arquitectura | MoE (Mixture of Experts) con bucle de capas (capas 6-17 aplicadas 3 veces por token) |
+| Parametros totales | 26.200 millones (26.369.574.096 según metadatos del Hub) |
+| Parametros activos | 3.400 millones por token (5.400 millones efectivos con el bucle de capas) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Unsloth Dynamic UD-Q2_K_XL (sin recuantizar respecto al original de Unsloth) |
+| Idiomas soportados | Inglés (en), español (es) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero `Inkling-2-Mini-UD-Q2_K_XL-VortiaxFlow.gguf`, 9.25 GB, SHA-256 `24fa60aeae0c4df3f339c031f7364d5b9e192cd93a6fd44131e116cada551378`) |
-| Tamano del repositorio | 9.3 GB |
-| Motor de inferencia | Vortiax Flow (fork de llama.cpp con streaming de expertos desde SSD) |
-| Predictor de expertos | `vx.pred.n1`, 14 MB, ridge por transicion de capa, q8_0, 48 slots, D=2304, E=128 |
-| Cabeza de salida | Podada a 123.462 tokens de 200.058 (variable `LLAMA_VOCAB_FULL_HEAD=1` para la completa) |
+| Formato de pesos | GGUF (con predictor integrado en tensor I8 `vx.pred.n1`; predictor también en safetensors BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 24 capas fisicas, de las cuales las capas centrales 6-17 se aplican tres veces por token, resultando en 48 aplicaciones de capa por token. Esta estructura de bucle de capas es la que eleva los parametros activos efectivos de 3.4B a 5.4B. El checkpoint original almacena los pesos del router y del control del bucle en bf16; el repacker de esta variante los conserva en bf16 con valores identicos y verifica que ningun peso cambia respecto al fichero de Unsloth.
+El modelo base Inkling 2 Mini de Thinking Machines emplea una arquitectura MoE (Mixture of Experts) con 26,2B parámetros totales y 3,4B activos por token. Una característica distintiva es el bucle de capas: las capas centrales (6-17) se aplican tres veces por token, resultando en 48 aplicaciones de capa sobre 24 capas físicas, lo que eleva los parámetros efectivos a 5,4B. Esta arquitectura recurrente permite aumentar la profundidad efectiva sin incrementar el número de capas físicas.
 
-El empaquetado introduce tres modificaciones sobre el GGUF original de Unsloth. Primero, reordena los tensores para colocar los residentes primero y los expertos enrutados (`*_exps`) al final, de modo que el dispositivo mapea aproximadamente 1 GB de pesos residentes y lee bajo demanda los expertos que cada token necesita hacia una cache por capa en memoria compartida con la GPU. Segundo, poda la cabeza de salida a los 123.462 tokens de escritura latina, ahorrando unos 100 MB de memoria. Tercero, embebe un predictor aprendido de expertos (`vx.pred.n1`), un modelo ridge por transicion de capa entrenado sobre 164 conversaciones (100 de texto, 64 de codigo; ingles y espanol) trazadas sobre este mismo modelo, con una tasa de acierto top-8 del 72,6 % en conversaciones reservadas frente al 58,6 % de reutilizar el router. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
+La cuantización UD-Q2_K_XL de Unsloth mantiene los valores de pesos originales sin recuantizar; el repackaging para Vortiax Flow solo reorganiza los tensores (tensores residentes primero, expertos enrutados al final), añade una copia podada de la cabeza de salida y un predictor aprendido de expertos. El predictor (`vx.pred.n1`, 14 MB) es un modelo ridge por transición de capa entrenado sobre 164 conversaciones (100 de texto, 64 de código; inglés y español) trazadas en este modelo, con una tasa de acierto top-8 del 72,6% en conversaciones reservadas frente al 58,6% de reutilizar el router. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y espanol, con soporte de conversaciones multi-turno.
-- Razonamiento y generacion de codigo, evidenciado por el entrenamiento del predictor sobre conversaciones de codigo.
-- Ejecucion completamente offline en dispositivo movil, sin dependencia de red.
-- Inferencia con streaming de expertos desde SSD, permitiendo ejecutar un modelo de 26B en hardware con memoria insuficiente.
-- Prediccion anticipada de expertos para precarga desde almacenamiento, con acierto top-8 del 72,6 %.
-- Salida determinista verificada: las optimizaciones del motor producen el mismo texto, token por token, que la ruta de streaming simple.
-- Capacidad multilingue limitada a escritura latina por la cabeza podada (la cabeza completa permite otras escrituras si se activa `LLAMA_VOCAB_FULL_HEAD=1`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés y español.
+- Razonamiento y respuesta a prompts multi-turno (etiquetas think mencionadas en la model card del modelo base, aunque no se detallan en la información disponible).
+- Ejecución offline completa en dispositivos móviles (iOS/iPhone) mediante streaming de expertos desde SSD.
+- Inferencia con cuantización agresiva (Q2_K_XL) manteniendo calidad cercana a Q8 (86,4% de coincidencia en top token, KLD medio de 0,093).
+- Capacidad de escribir únicamente en alfabeto latino con la cabeza podada por defecto (inglés, español, francés, alemán, portugués, italiano); para otros scripts (chino, japonés, cirílico) es necesario activar la cabeza completa con `LLAMA_VOCAB_FULL_HEAD=1`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional offline en iPhone: el modelo se ejecuta integramente en el dispositivo con 1 GB de pesos residentes y una cache de 4 GB de expertos, gestionando conversaciones multi-turno sin conexion y sin enviar datos a la nube. Es adecuado por su velocidad de 17-20 tok/s y su naturaleza conversacional.
-- Generacion de codigo en movil para desarrolladores: con prompts de hasta 2.318 tokens procesados a 124 tok/s de prefill, permite consultar y generar fragmentos de codigo desde el telefono en entornos sin conectividad, como despliegues en campo o auditorias.
-- Procesamiento de documentacion tecnica en espanol: la evaluacion de calidad se realizo sobre unos 15.000 tokens de texto tecnico en espanol con KLD medio de 0,093 frente a Q8, lo que lo hace util para resumir y responder preguntas sobre manuales y especificaciones en castellano.
-- Prototipado de agentes en el borde: al ejecutarse con Vortiax Flow sobre llama.cpp, puede integrarse en pipelines de experimentacion con modelos MoE en dispositivos sin GPU dedicada, sirviendo como banco de pruebas para tecnicas de streaming de expertos.
-- Escenarios de privacidad estricta: al no requerir red ni servidores, es apto para aplicaciones que procesan datos sensibles en el propio dispositivo, como notas medicas o correspondencia personal, manteniendo los pesos y las conversaciones localmente.
-- Demostracion e investigacion de inferencia MoE en hardware movil: el predictor publicado por separado en `predictors/` permite estudiar, reutilizar o reentrenar el mecanismo de anticipacion de expertos sin parsear el GGUF, lo que lo convierte en material didactico para investigacion sobre despliegue en el borde.
-- Traduccion y redaccion multilingue dentro del alfabeto latino: la cabeza podada conserva tokens de ingles, espanol, frances, aleman, portugues e italiano, habilitando tareas de traduccion y redaccion entre estos idiomas en el dispositivo.
+- Asistente conversacional offline en iPhone: el modelo puede gestionar conversaciones multi-turno completamente sin conexión a internet, manteniendo ~1 GB de pesos residentes y leyendo expertos desde el SSD bajo demanda. Es adecuado para aplicaciones de privacidad donde los datos no deben salir del dispositivo.
+- Generación de texto en español técnico: el modelo ha sido evaluado con ~15.000 tokens de texto técnico en español, mostrando una perplejidad solo un 6,9% superior a la cuantización Q8, lo que lo hace viable para documentación técnica y asistencia en español.
+- Prototipado de aplicaciones de IA en dispositivos con recursos limitados: gracias al streaming de expertos, desarrolladores pueden probar modelos de 26B parámetros en hardware con 12 GB de RAM, algo inviable con carga completa en memoria.
+- Investigación sobre predicción de expertos en MoE: el predictor aprendido (`vx.pred.n1`) se publica por separado en `predictors/` (formatos VPR2 y safetensors BF16), permitiendo estudiar, reutilizar o reentrenar el predictor sin parsear el GGUF.
+- Evaluación de cuantizaciones agresivas: el archivo permite comparar el rendimiento de UD-Q2_K_XL frente a Q8_K_XL mediante `llama-perplexity --kl-divergence`, con métricas publicadas (KLD medio 0,093, mediana 0,054, p99 0,655).
+- Despliegue en entornos con memoria muy restringida: el formato GGUF es compatible con llama.cpp y sus derivados, y el modelo puede ejecutarse en GPUs consumer o en CPU con las limitaciones de velocidad correspondientes.
+- Generación de código en conversaciones: el predictor fue entrenado con 64 conversaciones de código, lo que sugiere capacidad para asistencia de programación, aunque no se publican benchmarks específicos de código.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en iPhone 18 Pro Max (12 GB, A20 Pro) el 2026-12-10 con decodificacion greedy, generacion medida sobre los tokens 10-149 de la respuesta:
+| Metrica | Valor |
+|---|---|
+| Generacion (prompt 82 tokens, iPhone 18 Pro Max) | 19,1 tok/s |
+| Generacion (prompt 762 tokens) | 17,8 tok/s |
+| Generacion (prompt 2.763 tokens, v0.2) | 18,8 tok/s |
+| Prefill (prompt 82 tokens) | 47 tok/s |
+| Prefill (prompt 762 tokens) | 107 tok/s |
+| Prefill (prompt 2.763 tokens, v0.2) | 291 tok/s |
+| Time to first token (prompt 82 tokens) | 1,8 s |
+| Time to first token (prompt 762 tokens) | 7,1 s |
+| Time to first token (prompt 2.763 tokens, v0.2) | ~9,5 s |
+| Mejor generacion con prompt corto (telefono frio) | 19,9 tok/s |
 
-| Prompt | Prefill | Time to first token | Generacion posterior |
-|---|---|---|---|
-| 82 tokens | 47 tok/s | 1.8 s | 19.1 tok/s |
-| 762 tokens | 107 tok/s | 7.1 s | 17.8 tok/s |
-| 2.318 tokens | 124 tok/s | 18.8 s | 17.7 tok/s |
+Calidad de cuantizacion (referencia: Unsloth UD-Q8_K_XL, ~15.000 tokens de texto tecnico en espanol):
 
-Mejor generacion con prompt corto y telefono frio: 19,9 tok/s.
+| Metrica | UD-Q2_K_XL (este archivo) | Ora 2.6 bpw (comparacion) |
+|---|---|---|
+| Tamano | 9,14 GB | 8,45 GB |
+| KLD medio | 0,093 | 0,139 |
+| KLD mediana | 0,054 | 0,084 |
+| KLD p99 | 0,655 | 0,939 |
+| Mismo top token que Q8 | 86,4% | 82,9% |
+| PPL / PPL(Q8) | 1,069 | 1,086 |
 
-Calidad medida con `llama-perplexity --kl-divergence` frente a UD-Q8_K_XL (2026-12-02, ~15.000 tokens de texto tecnico en espanol):
-
-| Modelo | Tamano | KLD medio | KLD mediana | KLD p99 | Mismo top token que Q8 | PPL / PPL(Q8) |
-|---|---|---|---|---|---|---|
-| UD-Q2_K_XL (este fichero) | 9.14 GB | 0.093 | 0.054 | 0.655 | 86.4 % | 1.069 |
-| Ora 2.6 bpw (comparacion) | 8.45 GB | 0.139 | 0.084 | 0.939 | 82.9 % | 1.086 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: en iPhone 18 Pro Max (12 GB) el motor mantiene ~1 GB de pesos residentes y una cache de ~4 GB de expertos; los ~7,9 GB restantes de expertos permanecen en el SSD y se leen bajo demanda.
-- GPU recomendadas: A20 Pro (iPhone 18 Pro Max) es el hardware medido; no se dispone de datos para A100, H100 o RTX 4090 en la informacion proporcionada.
-- Cabe en GPU de consumo: el modelo completo de 26B en Q2_K_XL ocupa 9,25 GB, por lo que en una RTX 4090 (24 GB) cabria sin streaming; no se han publicado mediciones para ese escenario.
-- Opciones de despliegue: Vortiax Flow (fork de llama.cpp con streaming de expertos desde SSD). El GGUF tambien es compatible con llama.cpp estandar, aunque sin la optimizacion de streaming ni el predictor.
-- Latencia y throughput: prefill de 47 a 124 tok/s segun longitud del prompt; time to first token de 1,8 a 18,8 s; generacion de 17,7 a 19,9 tok/s en el hardware medido.
-- Almacenamiento: requiere el fichero GGUF de 9,25 GB accesible en el SSD del dispositivo para el streaming de expertos.
+- VRAM/RAM estimada para inferencia: el archivo GGUF ocupa 9,25 GB (9.246.769.152 bytes). En iPhone 18 Pro Max (12 GB), el motor mantiene ~1 GB de pesos residentes y una caché de ~4 GB de expertos en memoria GPU compartida; el resto (~7,9 GB de expertos) se lee desde el SSD bajo demanda.
+- GPU recomendadas: no se especifican GPU de escritorio en la informacion proporcionada. El caso de uso principal documentado es iPhone 18 Pro Max (A20 Pro, 12 GB).
+- Cabe en GPU consumer: no disponible en la informacion proporcionada (el modelo esta disenado para streaming de expertos, no para carga completa en VRAM).
+- Opciones de despliegue: Vortiax Flow (fork de llama.cpp con streaming de expertos desde SSD, repositorio en GitHub). Compatible con llama.cpp en general para el formato GGUF, aunque las optimizaciones de streaming y el predictor solo las lee Vortiax Flow.
+- Latencia y throughput estimados: en iPhone 18 Pro Max, 19,1 tok/s de generacion con prompt de 82 tokens y 291 tok/s de prefill con prompt de 2.763 tokens (v0.2). El prefill se procesa en lotes; prompts de 1.024 tokens o mas usan prefill de capa completa (lotes de 2.048 tokens) desde la version v0.2 del motor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling 2 Mini Vortiax Flow GGUF | 26.2B totales / 3.4B activos | no disponible | UD-Q2_K_XL | Apache 2.0 | Vortiax Flow, llama.cpp |
-| Unsloth Inkling 2 Mini GGUF (base) | 26.2B totales / 3.4B activos | no disponible | UD-Q2_K_XL y otras | Apache 2.0 | llama.cpp |
-| Ora 2.6 bpw (referencia de calidad) | no disponible | no disponible | 2.6 bpw | no disponible | no disponible |
-
-La comparacion principal es con el GGUF de Unsloth del que deriva: comparten valores de pesos identicos, pero esta variante anade el reordenamiento de tensores, la cabeza podada y el predictor, y esta disenada para streaming en movil. Frente a la cuantizacion Ora 2.6 bpw, este fichero obtiene mejor KLD medio (0,093 frente a 0,139) y mayor coincidencia de top token (86,4 % frente a 82,9 %) con un tamano ligeramente superior (9,14 GB frente a 8,45 GB). No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+| Inkling 2 Mini Vortiax Flow GGUF (este) | 26,2B totales / 3,4B activos (5,4B efectivos) | No disponible | Apache 2.0 | Hugging Face (GGUF) | Optimizado para streaming de expertos en iPhone |
+| Inkling 2 Mini (base, Thinking Machines) | 26,2B totales / 3,4B activos | No disponible | Apache 2.0 | Hugging Face | Modelo base sin cuantizar ni optimizar para movil |
+| Inkling 2 Mini GGUF (Unsloth) | 26,2B totales / 3,4B activos | No disponible | Apache 2.0 | Hugging Face | Cuantizaciones UD-Q2_K_XL, UD-Q8_K_XL, etc. sin predictor ni reorganizacion |
+| Ora 2.6 bpw (comparacion en model card) | No disponible | No disponible | No disponible | No disponible | Cuantizacion alternativa de 8,45 GB con peor KLD (0,139 vs 0,093) |
 
 ## Limitaciones y advertencias
 
-- La cabeza de salida podada impide escribir sistemas de escritura no latinos, como chino, japones o cirilico, salvo que se active `LLAMA_VOCAB_FULL_HEAD=1`, lo que incrementa el uso de memoria en unos 100 MB.
-- La evaluacion de calidad se realizo unicamente sobre texto tecnico en espanol y contra Q8_K_XL, no contra el BF16 original, por lo que las cifras de KLD pueden no extrapolarse a otros dominios o idiomas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje: no se han publicado evaluaciones de factualidad en la informacion disponible.
-- Sesgos conocidos: no se han documentado en la informacion proporcionada.
-- Limitaciones de contexto: la longitud de contexto no esta disponible; el prefill se degrada con prompts largos (18,8 s de time to first token con 2.318 tokens).
-- El rendimiento depende del SSD del dispositivo: cada lote de prefill debe leer los expertos que toca desde almacenamiento, por lo que almacenamiento lento reducira el throughput.
-- El predictor de expertos fue entrenado sobre 164 conversaciones en ingles y espanol; su tasa de acierto (72,6 %) puede degradarse en dominios o idiomas no representados.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base (thinkingmachines/Inkling-2-Mini) y de la cuantizacion de Unsloth antes de produccion.
-- El modelo esta disenado para Vortiax Flow; otras rutas de inferencia no aprovecharan el predictor ni el streaming y pueden no caber en memoria movil.
-- No se dispone de informacion sobre soporte de tool calling, agentes o modo thinking, lo que limita su uso en pipelines agenticos complejos sin validacion previa.
+- La cabeza de salida podada por defecto limita la escritura a alfabeto latino (ingles, espanol, frances, aleman, portugues, italiano); no puede escribir chino, japones ni cirilico salvo que se active `LLAMA_VOCAB_FULL_HEAD=1`, lo que aumenta el uso de memoria en ~100 MB.
+- La cuantizacion Q2_K_XL introduce perdida de calidad medible: KLD medio de 0,093 frente a Q8, con un 13,6% de tokens donde el top token difiere de Q8. La evaluacion se realizo solo con texto tecnico en espanol (~15.000 tokens), por lo que el comportamiento en otros dominios o idiomas no esta caracterizado.
+- El predictor de expertos tiene una tasa de acierto top-8 del 72,6% en conversaciones reservadas; el 27,4% restante implica lecturas de SSD no anticipadas que pueden aumentar la latencia.
+- El modelo esta disenado para Vortiax Flow; otras implementaciones de llama.cpp no aprovecharan el predictor ni la reorganizacion de tensores, y podrian requerir cargar el archivo completo en memoria.
+- El rendimiento medido (19-20 tok/s) corresponde a un iPhone 18 Pro Max con 12 GB y A20 Pro; en dispositivos con menos memoria o SSD mas lento el rendimiento puede degradarse significativamente.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion proporcionada, pero son inherentes a modelos de lenguaje de este tipo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la cuantizacion de Unsloth deben cumplir sus propias condiciones (ambos Apache 2.0 segun la informacion disponible).
+- No se dispone de datos sobre longitud de contexto maxima, soporte de tool calling, capacidades de agentes ni benchmarks estandar, lo que limita la evaluacion para casos de uso avanzados.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/FJ-Martinez/Inkling-2-Mini-VortiaxFlow-GGUF
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Hugging Face (este modelo): https://huggingface.co/FJ-Martinez/Inkling-2-Mini-VortiaxFlow-GGUF
+- Modelo base (Thinking Machines): https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Cuantizacion de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- README en espanol: https://huggingface.co/FJ-Martinez/Inkling-2-Mini-VortiaxFlow-GGUF/blob/main/README.es.md
-- README en chino: https://huggingface.co/FJ-Martinez/Inkling-2-Mini-VortiaxFlow-GGUF/blob/main/README.zh.md
-- README en frances: https://huggingface.co/FJ-Martinez/Inkling-2-Mini-VortiaxFlow-GGUF/blob/main/README.fr.md
-- README en aleman: https://huggingface.co/FJ-Martinez/Inkling-2-Mini-VortiaxFlow-GGUF/blob/main/README.de.md
-- README en portugues: https://huggingface.co/FJ-Martinez/Inkling-2-Mini-VortiaxFlow-GGUF/blob/main/README.pt.md
-- README en italiano: https://huggingface.co/FJ-Martinez/Inkling-2-Mini-VortiaxFlow-GGUF/blob/main/README.it.md
+- Motor Vortiax Flow (GitHub): https://github.com/FJ-Martinez/vortiax-flow
+- Predictores publicados: carpeta `predictors/` dentro del repositorio de Hugging Face (archivos `inkling2-mini_n1.vpr` y `inkling2-mini_n1.bf16.safetensors`)

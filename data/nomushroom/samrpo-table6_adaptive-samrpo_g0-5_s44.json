@@ -5,7 +5,7 @@
   "author": "noMushroom",
   "url": "https://huggingface.co/noMushroom/samrpo-table6_adaptive-samrpo_g0.5_s44",
   "created_at": "2026-12-13T07:40:50.000Z",
-  "updated_at": "2026-12-13T08:13:30.000Z",
+  "updated_at": "2026-12-16T05:23:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 82,
+  "downloads_30d": 86,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

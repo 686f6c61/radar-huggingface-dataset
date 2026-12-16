@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Abhay2310/vektor-82m",
+  "slug": "abhay2310-vektor-82m",
+  "author": "Abhay2310",
+  "url": "https://huggingface.co/Abhay2310/vektor-82m",
+  "created_at": "2026-12-16T18:15:45.000Z",
+  "updated_at": "2026-12-16T18:17:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "modernbert",
+    "sentence-similarity",
+    "feature-extraction",
+    "en",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 82188864,
+  "parameters_human": "82.2M",
+  "storage_bytes": 328764968,
+  "storage_human": "329 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

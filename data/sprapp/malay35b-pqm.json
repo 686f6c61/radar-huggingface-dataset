@@ -5,8 +5,8 @@
   "author": "sprapp",
   "url": "https://huggingface.co/sprapp/malay35b-pqm",
   "created_at": "2026-09-16T17:50:52.000Z",
-  "updated_at": "2026-10-07T09:10:44.000Z",
-  "license": "bcz-proprietary",
+  "updated_at": "2026-12-16T09:22:22.000Z",
+  "license": "biztransit-proprietary",
   "license_family": "non-commercial",
   "pipeline_tag": null,
   "library": null,
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "sprapp/malay35b-oqm",
-  "renamed_at": "2026-11-11T07:35:47.675Z",
+  "renamed_to": "oaica/oaica-35b-malay-260827",
+  "renamed_at": "2026-12-16T16:40:00.179Z",
   "benchmarks": [],
   "sources": []
 }

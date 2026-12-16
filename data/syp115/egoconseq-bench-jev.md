@@ -2,87 +2,85 @@
 
 ## Resumen
 
-EgoConseq-Bench-Jev es un adaptador LoRA publicado por el usuario syp115 sobre el modelo base Qwen/Qwen3-VL-4B-Instruct. Se distribuye a traves de la libreria PEFT y esta orientado, segun sus etiquetas, a tareas de IA encarnada (embodied AI) y navegacion. El repositorio tiene un tamano de 0,5 GB y el acceso esta restringido: es necesario aceptar condiciones en Hugging Face antes de poder descargarlo.
+EgoConseq-Bench-Jev es un adaptador LoRA (PEFT) publicado por el usuario syp115 sobre el modelo base Qwen/Qwen3-VL-4B-Instruct. Por sus etiquetas (embodied-ai, navigation) y su nombre, está orientado a evaluación y razonamiento en entornos encarnados, concretamente a tareas de navegación con consecuencias egocéntricas. El repositorio ocupa 0,6 GB y contiene pesos en formato safetensors compatibles con la librería peft.
 
-El modelo hereda la arquitectura y el conocimiento del Qwen3-VL-4B-Instruct, un modelo vision-lenguaje de 4.000 millones de parametros con capacidad de procesar imagenes y texto. El adaptador anade un ajuste fino especifico para el benchmark EgoConseq, presumiblemente centrado en el razonamiento sobre consecuencias de acciones en entornos egocentricos. No se dispone de informacion publica sobre el dataset de entrenamiento, hiperparametros ni resultados.
+Se trata de un artefacto de investigación con muy baja tracción (1 descarga, 0 likes en el momento de la consulta) y acceso restringido: requiere aceptar condiciones en Hugging Face antes de poder descargarlo. La licencia declarada es research-only, lo que limita su uso a fines de investigación y excluye explícitamente aplicaciones comerciales sin autorización adicional del autor.
 
-La relevancia de esta ficha es limitada: se trata de un adaptador de investigacion con una unica descarga, sin documentacion tecnica publica ni benchmarks. Se documenta aqui como referencia para quien necesite evaluar su idoneidad, pero conviene advertir que la informacion disponible es minima y que el uso comercial esta restringido por licencia.
+Su relevancia es acotada: no es un modelo fundacional nuevo, sino un ajuste fino ligero sobre un VLM de 4B parámetros de la familia Qwen3-VL, pensado para un benchmark concreto. Resulta útil para investigadores que quieran reproducir o extender evaluaciones de navegación encarnada con modelos visión-lenguaje pequeños.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer vision-lenguaje (Qwen3-VL-4B-Instruct) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 4.000 millones) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Qwen3-VL-4B-Instruct |
+| Parametros totales | No disponible (el adaptador LoRA es una fracción del modelo base de 4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no confirmada) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Research-only (research-only, etiqueta license:other) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-VL-4B-Instruct) |
+| Tipos de cuantizacion | No disponible (pesos safetensors del adaptador; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponibles |
+| Licencia | research-only (acceso restringido, gated) |
+| Formato de pesos | safetensors (adaptador LoRA, librería peft) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) empaquetado con PEFT, no un modelo completo. La arquitectura subyacente es la del Qwen3-VL-4B-Instruct, un transformer multimodal que combina un codificador visual con un decodificador de lenguaje de 4.000 millones de parametros. El adaptador modifica un subconjunto de pesos del modelo base para especializarlo en la tarea del benchmark EgoConseq.
+El repositorio no contiene un modelo completo, sino un adaptador LoRA entrenado con la librería PEFT y almacenado en safetensors. El modelo base es Qwen/Qwen3-VL-4B-Instruct, un modelo visión-lenguaje de 4.000 millones de parámetros de la familia Qwen3-VL, que combina un codificador visual con un decoder de lenguaje tipo transformer. El adaptador modifica un subconjunto de matrices del modelo base para especializarlo en la tarea del benchmark EgoConseq-Bench.
 
-No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el rango del adaptador, la tasa de aprendizaje ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas. Las etiquetas del repositorio sugieren un enfoque en navegacion y razonamiento encarnado, pero no hay model card que lo detalle.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni sobre innovaciones técnicas específicas del adaptador. Tampoco se documenta el rango del LoRA, los módulos objetivo ni los hiperparámetros de entrenamiento. Toda la información técnica adicional debe consultarse en el modelo base Qwen3-VL-4B-Instruct y en la documentación del benchmark EgoConseq-Bench, si estuviera publicada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal heredados del modelo base Qwen3-VL-4B-Instruct.
-- Procesamiento de imagenes y texto de forma conjunta (vision-lenguaje).
-- Especializacion declarada en tareas de embodied AI y navegacion, segun las etiquetas del repositorio.
-- Soporte de tool calling y function calling: no confirmado para el adaptador (el modelo base lo soporta, pero el ajuste fino puede alterarlo).
-- Capacidades de agente y razonamiento multi-paso: no confirmadas.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio adicionales: no documentados.
+- Razonamiento multimodal visión-lenguaje heredado del modelo base Qwen3-VL-4B-Instruct (comprensión de imágenes y texto).
+- Evaluación de tareas de navegación encarnada y razonamiento sobre consecuencias egocéntricas, según las etiquetas embodied-ai y navigation.
+- Generación de texto y respuestas a instrucciones en formato conversacional, heredadas del modelo base Instruct.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada (depende del modelo base).
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el enfoque del adaptador apunta a evaluación más que a despliegue agéntico.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
 
 ## Casos de uso
 
-- Investigacion en navegacion encarnada: el adaptador puede emplearse para reproducir o extender experimentos del benchmark EgoConseq en entornos simulados, siempre que se acepte la licencia research-only.
-- Evaluacion comparativa de adaptadores LoRA: sirve como referencia para medir como un ajuste fino sobre Qwen3-VL-4B-Instruct afecta al razonamiento sobre consecuencias de acciones.
-- Prototipado academico de agentes visuales: util para probar pipelines de percepcion y decision en robots simulados dentro de un laboratorio.
-- Analisis de sesgos en modelos especializados: permite estudiar como un ajuste fino reduce o amplifica sesgos del modelo base en tareas de navegacion.
-- Docencia e investigacion: material para cursos sobre PEFT y adaptadores de bajo rango aplicados a modelos multimodales.
-- Reproducibilidad de experimentos: dado que el acceso es restringido, puede usarse para verificar resultados publicados por el autor si existe un paper asociado.
-
-No se recomienda su uso en produccion ni en aplicaciones comerciales dada la licencia research-only y la ausencia de documentacion.
+- Evaluación de investigación en navegación encarnada: el adaptador permite reproducir o comparar resultados en el benchmark EgoConseq-Bench usando Qwen3-VL-4B-Instruct como base, útil para investigadores que estudian razonamiento espacial y consecuencias de acciones.
+- Análisis de trayectorias egocéntricas: con imágenes de primera persona, el modelo puede evaluar decisiones de navegación y sus consecuencias, aprovechando la naturaleza multimodal del modelo base.
+- Estudio comparativo de adaptadores LoRA: al ser un adaptador ligero (0,6 GB), sirve como caso de estudio para analizar el efecto de ajustes finos pequeños sobre un VLM de 4B en tareas específicas.
+- Prototipado académico de asistentes de navegación: investigadores pueden integrar el adaptador en pipelines de evaluación offline con datos propios de entornos simulados.
+- Benchmarking de modelos visión-lenguaje: el adaptador permite medir la contribución de un ajuste LoRA frente al modelo base sin ajuste en la misma tarea.
+- Reproducibilidad de resultados: el acceso restringido y la licencia research-only lo hacen adecuado para publicaciones académicas que requieran condiciones controladas de uso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen3-VL-4B-Instruct requiere aproximadamente 8-10 GB en FP16, o 4-6 GB en cuantizacion de 4 bits. El adaptador LoRA anade una sobrecarga minima (inferior a 1 GB).
-- GPU recomendadas: NVIDIA A100, H100 o RTX 4090 para FP16; RTX 3090, 4080 o 4070 Ti para cuantizacion.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM (RTX 3060 Ti, 4060 Ti, 3070 en adelante) usando cuantizacion.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (requiere fusionar el adaptador con el modelo base y convertir a GGUF), Ollama (mismo proceso), transformers con PEFT.
+- VRAM estimada para inferencia: el adaptador LoRA añade una sobrecarga mínima (0,6 GB en disco); el modelo base Qwen3-VL-4B-Instruct requiere aproximadamente 8-10 GB en precisión bf16/fp16, y alrededor de 4-6 GB con cuantización de 4-8 bits (estimación basada en el tamaño del modelo base, no en datos publicados del adaptador).
+- GPU recomendadas: no disponibles específicamente para este adaptador; para el modelo base de 4B son adecuadas GPUs consumer de gama alta como RTX 4090, RTX 3090 o RTX 4080, así como GPUs de datacenter (A100, H100) para batches mayores.
+- Compatibilidad con GPU consumer: sí, previsiblemente en GPUs con 8 GB o más de VRAM, dependiendo de la cuantización del modelo base.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga junto al modelo base mediante la librería peft/transformers; el despliegue con vLLM, TGI u Ollama requeriría fusionar el adaptador con el modelo base o usar soporte de LoRA de dichos servidores (no documentado en la información disponible).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| EgoConseq-Bench-Jev | Adaptador sobre 4B | No disponible | Research-only | Gated |
-| Qwen3-VL-4B-Instruct (base) | 4B | No disponible | No disponible | Publico |
-| Adaptadores LoRA genericos sobre Qwen3-VL | Variable | Heredado del base | Variable | Publico |
-
-No se dispone de datos de rendimiento para comparar directamente con alternativas. La comparativa se limita a parametros y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| EgoConseq-Bench-Jev | Adaptador LoRA sobre base de 4B | No disponible | research-only | Acceso restringido (gated) | Especializado en navegación encarnada |
+| Qwen/Qwen3-VL-4B-Instruct | 4B | No disponible en esta ficha | No disponible en esta ficha | Público en Hugging Face | Modelo base sin ajuste; capacidades generales VLM |
+| Otros adaptadores LoRA sobre Qwen3-VL | Variable | Variable | Variable | Variable | No disponible información concreta para comparar |
 
 ## Limitaciones y advertencias
 
-- Licencia research-only: prohibido el uso comercial sin autorizacion expresa del autor.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad automatica.
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, hiperparametros ni evaluacion.
-- Riesgo de alucinacion: heredado del modelo base, agravado por la falta de validacion del adaptador.
-- Sesgos conocidos: no documentados; se desconocen los sesgos introducidos por el ajuste fino.
-- Limitaciones de contexto e idioma: no disponibles; dependen del modelo base.
-- Un unico descarga y cero likes: senal de escasa validacion por parte de la comunidad.
-- No apto para produccion sin una evaluacion independiente exhaustiva.
+- Licencia research-only: no se permite uso comercial sin autorización expresa del autor; cualquier despliegue en producción requeriría negociar una licencia distinta.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que limita la reproducibilidad abierta.
+- Es un adaptador LoRA, no un modelo autónomo: requiere cargar Qwen/Qwen3-VL-4B-Instruct y la librería peft; no funciona de forma aislada.
+- Documentación muy escasa: no hay información sobre dataset de entrenamiento, hiperparámetros, evaluación ni sesgos, lo que dificulta valorar su fiabilidad.
+- Riesgo de alucinación: heredado del modelo base Qwen3-VL-4B-Instruct; no se han publicado análisis específicos para este adaptador.
+- Sesgos conocidos: no disponibles; al estar entrenado presumiblemente con datos de un benchmark concreto, puede presentar sesgos de dominio hacia ese tipo de escenarios.
+- Idiomas soportados no declarados: no se puede garantizar el rendimiento multilingüe del adaptador.
+- Popularidad mínima (1 descarga, 0 likes): no hay evidencia comunitaria de validación independiente.
+- Fecha de creación futura en los metadatos (2026-12-04): conviene verificar la autenticidad y vigencia del repositorio antes de usarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/syp115/EgoConseq-Bench-Jev
+- Repositorio Hugging Face: https://huggingface.co/syp115/EgoConseq-Bench-Jev
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Libreria PEFT: https://github.com/huggingface/peft
+- Librería PEFT: https://github.com/huggingface/peft
+- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.

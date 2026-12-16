@@ -55,13 +55,13 @@
       "task": "Legal chess move prediction",
       "dataset": "Chessnet Lichess 2000+ (first 50,000 test positions)",
       "metric": "Top-1 accuracy",
-      "value": 0.5289
+      "value": 0.54908
     },
     {
       "task": "Legal chess move prediction",
       "dataset": "Chessnet Lichess 2000+ (first 50,000 test positions)",
       "metric": "Top-3 accuracy",
-      "value": 0.8124
+      "value": 0.82982
     }
   ],
   "sources": []

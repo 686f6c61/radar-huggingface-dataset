@@ -2,108 +2,102 @@
 
 ## Resumen
 
-GLM-5.3-Flash-REAP50-NVFP4-v2 es una versión podada y cuantizada del modelo multimodal `zai-org/GLM-5.3-Flash`, publicada por el usuario patrickbdevaney. Se trata de un derivado de la familia GLM-5.3 orientado a inferencia en dispositivos con 128 GB de memoria unificada, construido específicamente para una NVIDIA Jetson AGX Thor. El autor aplica una poda de expertos del 50 % (REAP, *Router-weighted Expert Activation Pruning*) sobre las capas MoE del modelo base y almacena los expertos en NVFP4 con cuantización solo de pesos.
+GLM-5.3-Flash-REAP50-NVFP4-v2 es una versión podada y cuantizada del modelo multimodal `zai-org/GLM-5.3-Flash`, publicada por el usuario patrickbdevaney. El trabajo consiste en una reducción del 50 % de los expertos enrutados (de 288 a 144 por capa MoE) mediante la técnica REAP, combinada con cuantización NVFP4 de solo pesos para los expertos enrutados y compartidos. El resultado ocupa 98,2 GiB en disco, un tamaño pensado para caber en un único dispositivo de 128 GB, y fue construido y probado sobre una NVIDIA Jetson AGX Thor.
 
-El modelo conserva 144 de los 288 expertos enrutados de cada capa MoE, mantiene el enrutamiento top-8 y el experto compartido original, y añade el bloque MTP (multi-token prediction) también podado. El resultado ocupa 98,2 GiB en disco y conserva una longitud de contexto de 1.048.576 tokens, aunque la calibración se hizo con secuencias de 2.048 tokens. La arquitectura subyacente es híbrida: 45 capas de decodificador, de las cuales 34 son de atención lineal KDA y 11 son MLA con atención dispersa DSA, más una torre de visión de 24 bloques.
+El modelo base es un transformer híbrido de 45 capas con mezcla de atención lineal KDA (34 capas) y atención MLA con DSA sparse attention (11 capas), más una torre de visión de 24 bloques y una ventana de contexto de 1.048.576 tokens. Tras la poda conserva 165.500 millones de parámetros y mantiene una arquitectura MoE con enrutamiento top-8 y un experto compartido. La licencia es MIT, heredada del modelo base.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una técnica de compresión agresiva (poda de expertos más cuantización FP4) aplicada a un modelo de 321.300 millones de parámetros. Por otro, la propia model card incluye una actualización de evaluación de noviembre de 2026 que degrada seriamente las expectativas: el modelo conserva el 94,8 % de la puntuación en HumanEval+, pero agota el límite de tokens en el 44-72 % de las peticiones de conocimiento general, con MMLU-Pro de 44 frente a 84 sobre 100 del modelo sin podar. El autor recomienda, para uso general en 128 GB, el GGUF `UD-Q2_K_XL` sin podar.
+Su relevancia es doble: por un lado, demuestra una receta reproducible para llevar un modelo MoE de más de 300.000 millones de parámetros a un dispositivo de borde de 128 GB; por otro, la evaluación publicada por el propio autor es honesta sobre sus límites: mantiene el 94,8 % de la puntuación en HumanEval+, pero falla en tareas de conocimiento general por agotamiento del límite de tokens, con un MMLU-Pro de 44 frente a 84 del modelo sin podar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Glm5NextForConditionalGeneration` (`glm5_next`): 45 capas de decodificador, 34 capas de atención lineal KDA y 11 capas MLA con atención dispersa DSA; capas 0-2 con MLP denso, capas 3-44 MoE; torre de visión de 24 bloques; tamaño oculto 4096 |
-| Parametros totales | 165.470.880.558 (165,5 B) según safetensors; el recuento del Hub cuenta bytes empaquetados, no pesos |
-| Parametros activos | no disponible (el autor no los calculó); enrutamiento top-8 con 1 experto compartido |
-| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings`, sin cambios respecto al base); calibración con secuencias de 2.048 tokens |
-| Tipos de cuantizacion | NVFP4 solo de pesos (grupo de 16, escalas de grupo FP8 E4M3, escala global F32) en expertos enrutados y compartidos, incluido el bloque MTP; BF16 en atención KDA y MLA, indexador DSA, capas densas 0-2, routers, embeddings, `lm_head`, torre de visión e hiperconexiones; F32 en tensores de estado pequeños; sin escalas de activación ni `input_scale` |
+| Arquitectura | `Glm5NextForConditionalGeneration` (`glm5_next`), híbrida: 34 capas de atención lineal KDA y 11 capas MLA con DSA sparse attention; capas 0-2 MLP densas, capas 3-44 MoE; torre de visión de 24 bloques; hidden size 4096 |
+| Parametros totales | 165.500 millones tras la poda (recuento de elementos del hermano FP8); el recuento del Hub cuenta bytes empaquetados, no pesos |
+| Parametros activos | no disponible (no calculados por el autor) |
+| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings`, sin cambios); la calibración usó secuencias de 2.048 tokens |
+| Tipos de cuantizacion | NVFP4 de solo pesos (grupo de 16, escalas de grupo FP8 E4M3 y escala global F32) en expertos enrutados y compartidos, incluido el bloque MTP; BF16 en atención KDA y MLA, indexador DSA, capas densas 0-2, routers, embeddings, `lm_head`, torre de visión y pesos de hyper-connection; tensores de estado pequeños en F32; sin escalas de activación ni tensores `input_scale` |
 | Idiomas soportados | no disponible |
 | Licencia | MIT (heredada del modelo base) |
-| Formato de pesos | safetensors con `compressed-tensors`, esquema `nvfp4-pack-quantized`; 62 shards; 98,2 GiB (105.393.931.276 bytes) |
+| Formato de pesos | `compressed-tensors`, `nvfp4-pack-quantized`; 62 shards safetensors; 98,2 GiB (105.393.931.276 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash emplea una arquitectura híbrida de atención: 34 de sus 45 capas usan KDA (atención lineal), mientras que 11 capas usan MLA con atención dispersa DSA, lo que reduce el coste computacional del contexto largo. Las capas 0-2 mantienen un MLP denso y las capas 3-44 son MoE con 288 expertos enrutados, enrutamiento top-8 y un experto compartido. Se incluye un bloque MTP como capa 45 para decodificación especulativa. El modelo es multimodal, con una torre de visión de 24 bloques que habilita la tarea `image-text-to-text`.
+La arquitectura del modelo base combina dos mecanismos de atención: 34 capas de KDA (atención lineal) y 11 capas de MLA con DSA sparse attention, distribuidas en 45 capas de decodificador. Las tres primeras capas usan MLP denso y las 42 restantes son MoE. Cada capa MoE conserva 144 de los 288 expertos enrutados originales, con enrutamiento top-8 y un experto compartido sin modificar. El bloque MTP (multi-token prediction) está presente como capa 45 y también fue podado a 144 expertos (`num_nextn_predict_layers: 1`). El modelo incorpora además una torre de visión de 24 bloques, coherente con su pipeline `image-text-to-text`.
 
-Sobre el proceso de compresión: el autor aplica REAP (*Router-weighted Expert Activation Pruning*) en una segunda pasada (pass-2), conservando 144 de 288 expertos por capa. La selección se complementa con un *healing* mediante un escalar por capa medido empíricamente, que corrige la deriva introducida por la poda. El bloque MTP también se poda a 144 expertos (`num_nextn_predict_layers: 1`). La cuantización NVFP4 es solo de pesos y no incluye escalas de activación, lo que simplifica el despliegue pero limita el ajuste fino de calibración. No se documentan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO).
-
-Existe una tercera pasada experimental (v3, en la subcarpeta `pass3-hope/`) que usa selección HOPE con un suelo de dominio (`protect_frac` 0,04), pero el autor advierte de dos defectos de construcción: el *healing* usó el estimador de reserva (primer momento) en lugar del medido, y la build NVFP4 de v3 cuantiza además las proyecciones q/k/v de KDA (102 tensores), lo que reduce el tamaño a 93,6 GiB. No ha sido evaluada y no debe tratarse como una mejora.
+La poda se realizó con REAP en una segunda pasada (pass-2), con curación posterior mediante escalares por capa medidos. El autor documenta tres pasadas de selección de expertos (v1, v2 y v3); la v2, que es la del directorio raíz de este repositorio, es la única evaluada y corregida tras la evaluación. La v3, en la subcarpeta `pass3-hope/`, usa selección HOPE con `protect_frac` 0.04 y un estimador de respaldo para la curación, y el propio autor advierte de dos defectos de construcción que impiden considerarla una mejora. No se dispone de datos sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de contexto de hasta 1.048.576 tokens.
-- Procesamiento de imagen y texto (`image-text-to-text`): la torre de visión de 24 bloques se mantiene en BF16, sin cuantizar.
-- Generación de código: conserva el 94,8 % de la puntuación de HumanEval+ del modelo sin podar en generación emparejada.
-- Razonamiento y conocimiento general: capacidad severamente degradada tras la poda; el modelo agota el límite de tokens en el 44-72 % de las peticiones de conocimiento general e instrucciones.
-- Decodificación especulativa mediante el bloque MTP (multi-token prediction), presente y podado a 144 expertos.
-- Atención lineal KDA y atención dispersa DSA para eficiencia en contextos largos.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo *thinking* explícito: no disponible en la información proporcionada.
+- Generación de texto y razonamiento conversacional multi-turno, con etiquetas think según la nomenclatura del modelo base.
+- Generación de código: mantiene el 94,8 % de la puntuación de HumanEval+ del modelo sin podar en generación emparejada.
+- Procesamiento de imagen y texto (`image-text-to-text`) mediante la torre de visión de 24 bloques.
+- Contexto largo de hasta 1.048.576 tokens, útil para documentos extensos y conversaciones con historial amplio.
+- Soporte de decodificación con predicción multi-token (bloque MTP presente como capa 45).
+- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags del repositorio).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistencia de código en dispositivos edge: el modelo conserva el 94,8 % del rendimiento en HumanEval+ del modelo sin podar, por lo que puede emplearse para autocompletado, generación de funciones y revisión de código en una Jetson AGX Thor o en cualquier dispositivo con 128 GB de memoria unificada, sin depender de la nube.
-- Despliegue en estaciones de trabajo con una sola GPU de 128 GB: al ocupar 98,2 GiB, cabe en una GPU profesional de gran memoria o en un sistema de memoria unificada, lo que permite servir un modelo de 165,5 B de parámetros en una sola máquina.
-- Procesamiento de documentos con imagen y texto: la torre de visión en BF16 permite extraer información de capturas, formularios o diagramas y combinarla con texto en la misma ventana de contexto de 1 M de tokens.
-- Análisis de repositorios completos: la ventana de 1.048.576 tokens permite cargar árboles de código extensos y hacer preguntas sobre ellos en una sola pasada, aprovechando las capas de atención lineal KDA para reducir el coste del contexto largo.
-- Prototipado e investigación sobre poda de expertos: el repositorio documenta con detalle las tres pasadas de selección (v1, v2, v3), las métricas de acuerdo top-1 y los artefactos de *healing*, lo que lo convierte en material de referencia para estudiar el impacto de REAP y HOPE en modelos MoE multimodales.
-- Evaluación comparativa de cuantización FP4: al existir una versión hermana en FP8 (160,6 GiB) con el mismo conjunto de expertos, permite medir en condiciones controladas la pérdida de calidad atribuible a NVFP4 frente a FP8.
-- Inferencia en entornos con restricciones de memoria y sin conectividad: el formato `compressed-tensors` y la licencia MIT facilitan el despliegue en hardware propio para casos de privacidad de datos.
-
-No se recomienda su uso para atención al cliente automatizada, asistentes de conocimiento general ni tareas de instrucción abierta, dado que el propio autor documenta que agota el límite de tokens en la mayoría de esas peticiones.
+- Asistente de código en dispositivo local: el checkpoint conserva el 94,8 % de HumanEval+ respecto al modelo sin podar, por lo que es adecuado para autocompletado y generación de funciones en un equipo de 128 GB sin depender de la nube.
+- Despliegue en borde con Jetson AGX Thor: fue construido y probado específicamente en esa plataforma, lo que lo convierte en una opción para inferencia local en robótica o estaciones de trabajo embebidas.
+- Análisis de documentos largos: la ventana de 1.048.576 tokens permite procesar contratos, informes o bases de código completas en una sola pasada, aunque la calibración se hizo con secuencias de 2.048 tokens.
+- Procesamiento de imagen y texto: la torre de visión de 24 bloques habilita tareas de descripción de imágenes, extracción de información de capturas y preguntas sobre documentos escaneados.
+- Prototipado de investigación sobre poda de MoE: el repositorio documenta tres pasadas de selección de expertos con métricas de acuerdo top-1, lo que lo hace útil como referencia reproducible para estudiar REAP y HOPE.
+- Evaluación comparativa de cuantización: al existir variantes FP8, NVFP4 y GGUF del mismo modelo podado, sirve para medir el impacto de NVFP4 frente a FP8 en un mismo conjunto de pesos.
+- No se recomienda para atención al cliente generalista ni para tareas de conocimiento amplio: el autor reporta que el modelo agota el límite de tokens en el 44-72 % de las peticiones de conocimiento general e instrucciones.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado | Referencia |
 |---|---|---|
-| Acuerdo top-1 con el modelo sin podar (241.516 tokens reservados, *teacher-forced*) | 0,8386 | Modelo sin podar = 1,0 |
-| HumanEval+ (generación emparejada) | 94,8 % de la puntuación del modelo sin podar | Modelo sin podar |
-| MMLU-Pro | 44 / 100 | 84 / 100 del modelo sin podar |
-| Peticiones que agotan el límite de tokens (conocimiento general e instrucciones) | 44-72 % | Modelo sin podar |
-| Acuerdo top-1 de la versión FP8 hermana (v2) | 0,8425 | Modelo sin podar = 1,0 |
+| Acuerdo top-1 con el modelo sin podar | 0,8386 (241.516 tokens retenidos, teacher-forced) | 1,0 en el modelo sin podar |
+| HumanEval+ (generación emparejada) | 94,8 % de la puntuación del modelo sin podar | 100 % |
+| MMLU-Pro | 44 sobre 100 | 84 sobre 100 en el modelo sin podar |
+| Agotamiento del límite de tokens | 44-72 % de las peticiones de conocimiento general e instrucciones | no aplica |
 
-No se han publicado resultados de MMLU, GSM8K ni otros benchmarks estándar en la información disponible. La comparación con el GGUF `UD-Q2_K_XL` sin podar (101 GiB) es cualitativa: el autor indica que midió mejor para uso general en 128 GB, pero no aporta cifras.
+El autor indica que, para uso general en una máquina de 128 GB, el GGUF `UD-Q2_K_XL` sin podar (101 GiB) obtuvo mejores resultados medidos que este checkpoint. La variante v3 (`pass3-hope/`) no ha sido evaluada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 98,2 GiB de pesos en disco; se requiere un dispositivo con al menos 128 GB de memoria unificada o VRAM para acomodar pesos y estados de inferencia con holgura.
-- GPU recomendadas: NVIDIA Jetson AGX Thor (plataforma de construcción y prueba del autor); cualquier GPU o sistema con 128 GB de memoria, como GPUs profesionales de gran capacidad.
-- Cabe en GPU de consumo: no. Ninguna GPU de consumo actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB) dispone de memoria suficiente para los 98,2 GiB de pesos.
-- Opciones de despliegue: `transformers` con soporte de `compressed-tensors` (librería declarada); el autor publica builds GGUF para llama.cpp en el repositorio `GLM-5.3-Flash-REAP50-GGUF`. Soporte de vLLM, TGI u Ollama: no disponible en la información proporcionada.
-- Latencia y throughput: no disponibles. El bloque MTP habilita decodificación especulativa, pero no se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia: 98,2 GiB de pesos en disco; el autor lo describe como construido para caber en un único dispositivo de 128 GB. No se proporcionan cifras de VRAM pico con caché KV para el contexto completo de 1.048.576 tokens.
+- GPU recomendadas: NVIDIA Jetson AGX Thor (plataforma de construcción y prueba). El repositorio enlaza recetas investigadas pero no probadas para DGX Spark, RTX 50/40/30-series, configuraciones multi-GPU, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct, Intel Arc y CPU.
+- Cabe en GPU de consumo: no en tarjetas de 24 GB; requiere un dispositivo de 128 GB o reparto entre varias GPU.
+- Opciones de despliegue: `transformers` con `compressed-tensors` y formato `nvfp4-pack-quantized`; builds GGUF para llama.cpp en el repositorio `GLM-5.3-Flash-REAP50-GGUF`. No se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / tamano | Rendimiento relativo | Licencia |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-REAP50-NVFP4-v2 (este) | 165,5 B (podado al 50 % de expertos) | 1.048.576 | NVFP4, 98,2 GiB | MIT | Top-1 0,8386; MMLU-Pro 44; HumanEval+ al 94,8 % |
-| GLM-5.3-Flash-REAP50-FP8-v2 | 165,5 B (mismo conjunto de expertos) | 1.048.576 | FP8, 160,6 GiB | MIT | Top-1 0,8425; recomendado como maestro cuando la memoria lo permite |
-| zai-org/GLM-5.3-Flash (base) | 321,3 B | 1.048.576 | FP8, 305,8 GiB | MIT | Sin podar; referencia de calidad (MMLU-Pro 84) |
-| unsloth/GLM-5.3-Flash-GGUF (`UD-Q2_K_XL`) | 321,3 B (cuantizado, sin podar) | 1.048.576 | GGUF, 101 GiB | MIT | Medido mejor que este modelo para uso general en 128 GB según el autor |
+| GLM-5.3-Flash-REAP50-NVFP4-v2 (este) | 165,5B tras poda | 1.048.576 | NVFP4, 98,2 GiB | Top-1 0,8386; HumanEval+ 94,8 %; MMLU-Pro 44 | MIT |
+| GLM-5.3-Flash-REAP50-FP8-v2 | 165,5B tras poda | 1.048.576 | FP8, 160,6 GiB | Top-1 0,8425 | MIT |
+| GLM-5.3-Flash-REAP50-GGUF (llama.cpp) | 165,5B tras poda | 1.048.576 | GGUF, derivado de FP8 v2 | no disponible | MIT |
+| unsloth/GLM-5.3-Flash-GGUF `UD-Q2_K_XL` | 321,3B sin podar | 1.048.576 | GGUF, 101 GiB | Mejor que este checkpoint en uso general según el autor | MIT |
+| zai-org/GLM-5.3-Flash (base) | 321,3B | 1.048.576 | FP8, 305,8 GiB | Referencia (MMLU-Pro 84) | MIT |
 
 ## Limitaciones y advertencias
 
-- Degradación severa en conocimiento general e instrucciones: MMLU-Pro cae de 84 a 44 sobre 100 y el modelo agota el límite de tokens en el 44-72 % de esas peticiones. No es apto para uso general conversacional.
-- El propio autor recomienda, para uso general en 128 GB, el GGUF `UD-Q2_K_XL` sin podar (101 GiB) antes que este checkpoint.
-- La poda elimina el 50 % de los expertos enrutados; el acuerdo top-1 de 0,8386 implica que aproximadamente 1 de cada 6 predicciones difiere del modelo sin podar en evaluación *teacher-forced*.
-- La cuantización NVFP4 es solo de pesos, sin escalas de activación ni tensores `input_scale`, lo que puede introducir errores adicionales en regímenes de activación no calibrados.
-- La calibración se realizó con secuencias de 2.048 tokens, muy por debajo de la ventana declarada de 1.048.576; el comportamiento en contextos largos no está validado.
-- La subcarpeta `pass3-hope/` (v3) es experimental, no evaluada y con dos defectos de construcción documentados: *healing* con estimador de reserva (sobrecorrección de ~30 % frente al medido) y cuantización NVFP4 de las proyecciones q/k/v de KDA. No debe usarse en producción.
-- Idiomas soportados no documentados; no hay garantías de calidad multilingüe.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero previsiblemente elevado en tareas de conocimiento general dado el fallo de instrucciones documentado.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia MIT heredada del modelo base, lo que permite uso comercial; sin embargo, la calidad degradada en conocimiento general limita su idoneidad para productos de cara al público.
-- El recuento de parámetros del Hub cuenta bytes empaquetados, no pesos; el dato fiable es el recuento de safetensors (165,5 B). Los parámetros activos no fueron calculados.
+- Degradación severa en conocimiento general: MMLU-Pro cae de 84 a 44 y el modelo agota el límite de tokens en el 44-72 % de las peticiones de conocimiento general e instrucciones. El uso previsto es principalmente código.
+- La poda elimina el 50 % de los expertos enrutados; el acuerdo top-1 con el modelo sin podar es de 0,8386, lo que implica divergencias frecuentes en la distribución de salida.
+- El recuento de parámetros del Hub no es fiable para este repositorio: cuenta bytes empaquetados, no pesos. Los parámetros activos no fueron calculados.
+- La variante v3 en `pass3-hope/` no está evaluada y presenta dos defectos de construcción documentados por el autor; no debe tratarse como una actualización.
+- La calibración de la cuantización se realizó con secuencias de 2.048 tokens, muy por debajo del contexto máximo declarado de 1.048.576 tokens; el comportamiento en contextos largos no está validado.
+- No hay escalas de activación ni tensores `input_scale`, al ser una cuantización de solo pesos; el soporte depende de que el runtime interprete correctamente `compressed-tensors` con `nvfp4-pack-quantized`.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no cuantificado en la información disponible, aunque el fallo por agotamiento de tokens sugiere respuestas incompletas o degeneradas en dominios fuera de código.
+- Licencia MIT heredada del modelo base: permite uso comercial, pero conviene verificar las condiciones del modelo base `zai-org/GLM-5.3-Flash`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-NVFP4-v2
+- Repositorio Hugging Face: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-NVFP4-v2
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Versión FP8 hermana (v2): https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-FP8-v2
-- Versión v1 FP8 (obsoleta): https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-FP8
-- Versión v1 NVFP4 (obsoleta): https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-NVFP4
-- Builds GGUF para llama.cpp: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-GGUF
-- GGUF sin podar `UD-Q2_K_XL`: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
-- Paper de referencia citado en los tags: arXiv:2510.13999 (https://arxiv.org/abs/2510.13999)
+- Variante FP8 v2: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-FP8-v2
+- Variante FP8 v1: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-FP8
+- Variante NVFP4 v1: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-NVFP4
+- Builds GGUF: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-GGUF
+- GGUF sin podar de referencia: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- Recetas de portabilidad: https://github.com/patrickbdevaney/glm-5.3-reap/tree/main/PORTING
+- Paper referenciado en los tags: arxiv:2510.13999

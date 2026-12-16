@@ -2,108 +2,114 @@
 
 ## Resumen
 
-Trace Critic 26B es un adaptador LoRA de tipo PEFT (284 MB en BF16, r=64, alpha=128) construido sobre el modelo base `google/gemma-4-26B-A4B-it`, un transformer MoE con 26.000 millones de parametros totales y 4.000 millones activos. Lo desarrolla el equipo liderado por `gangadhar-payyavula` para la competicion White Circle Halo (pista `ft-gemma`) y lo entrena con el framework Halo v1.3.0. Su proposito no es generar texto libre, sino actuar como critico de trayectorias de agentes: lee una traza de agente y responde hasta 20 preguntas independientes de un solo token (Si/No o A..P) en una unica pasada forward.
+Trace Critic 26B es un adaptador LoRA PEFT de 284 MiB (297,4 MB) en BF16 desarrollado por gangadhar-payyavula sobre el modelo base `google/gemma-4-26B-A4B-it`. Su propósito es evaluar trayectorias de agentes: lee una traza de agente y responde hasta 20 preguntas independientes de un solo token (tipo `Yes`/`No` o `A..P`) en un único forward pass, puntuando cada una de ellas.
 
-El modelo resuelve un problema concreto de los pipelines de agentes: evaluar automaticamente si una trayectoria ha alcanzado su objetivo, si ha usado bien las herramientas o si ha cometido errores, sin necesidad de un LLM generativo lento y caro. Para ello emplea un prefijo de evidencia de 6.144 tokens dentro de un presupuesto de 8.192, colocando las salidas de verificacion en los ultimos 1.024 tokens para que las capas de atencion local con ventana deslizante las atiendan directamente. Se sirve en vLLM 0.32.0 sin capas de inferencia personalizadas.
+El adaptador se entrenó con el framework Halo (v1.3.0) para la competición White Circle Halo, en la categoría `ft-gemma`. Utiliza un prefijo de evidencia de 6.144 tokens dentro de un presupuesto de 8.192 tokens y una taxonomía congelada de 249 tareas (1 de resultado, 9 cabezas de hook principales, 32 grupos padre, 32 cabezas de elección y 175 hojas). El modelo está pensado para ejecutarse en vLLM 0.32.0 sin capas de inferencia personalizadas.
 
-Es relevante ahora porque demuestra que un adaptador pequeno sobre un MoE grande puede superar ampliamente al modelo base en una tarea de decision estructurada: mejora el AUROC de resultado entre 14 y 18 puntos porcentuales en conjuntos held-out, con latencias y throughput compatibles con produccion (35.300 tok/s en vLLM estandar). La licencia Apache 2.0 facilita su adopcion comercial.
+Su relevancia actual radica en que aborda un problema específico y creciente: la evaluación automática y fiable de trazas de agentes en entornos de producción. En lugar de depender de APIs externas de modelos frontera, ofrece un evaluador local, ligero (adaptador de 284 MiB sobre un MoE de 4B parámetros activos) y con métricas de calibración documentadas (AUROC, Brier, márgenes únicos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE Gemma 4; 25 capas locales con sliding window W=1024 y 5 capas globales de atencion completa |
-| Parametros totales | 26.000 millones (modelo base); adaptador LoRA de 284 MB en BF16 |
-| Parametros activos | 4.000 millones (MoE del modelo base) |
-| Longitud de contexto | 8.192 tokens (6.144 de prefijo de evidencia + 1.024 finales de verificacion + margen) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en BF16; el modelo base admite las cuantizaciones habituales de Gemma 4, no detalladas en la informacion) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT LoRA, `adapter_model.safetensors`) |
+| Arquitectura | LoRA PEFT sobre transformer MoE (Gemma 4 26B-A4B); 25 capas locales de ventana deslizante W=1024 y 5 capas globales de atención completa |
+| Parametros totales | 26B en el modelo base; adaptador LoRA de 284 MiB (r=64, alpha=128) |
+| Parametros activos | 4B (modelo base MoE) |
+| Longitud de contexto | 8.192 tokens de presupuesto; prefijo de evidencia de 6.144 tokens |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en BF16) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT LoRA, `adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `google/gemma-4-26B-A4B-it`, un transformer con mezcla de expertos de 26.000 millones de parametros totales y 4.000 millones activos. La arquitectura del base combina 25 capas con atencion local de ventana deslizante (W=1024) y 5 capas globales de atencion completa. El diseno del adaptador explota esta estructura mediante un prefijo de evidencia de 6.144 tokens y la colocacion de las salidas de verificacion en los ultimos 1.024 tokens, de modo que las capas locales atienden directamente a la evidencia final. El adaptador tiene rango 64 y alpha 128, y se sirve en vLLM 0.32.0 sin capas personalizadas.
+El adaptador se monta sobre `google/gemma-4-26B-A4B-it`, un modelo MoE con 4B parámetros activos que combina 25 capas locales de atención con ventana deslizante de 1.024 posiciones lógicas y 5 capas globales de atención completa. El diseño de prefijo "evidence-last" coloca la evidencia en los primeros 6.144 tokens y las preguntas de verificación al final, de modo que las capas locales atienden a las 1.024 posiciones finales (incluidas las preguntas) mientras las globales mantienen acceso a todo el prefijo. En un solo forward pass se añaden hasta M ≤ 20 preguntas independientes de un token sobre la taxonomía congelada v1.4.3.
 
-El entrenamiento se realizo con el framework Halo v1.3.0 sobre el dataset `trace-critic-data` (410.931 filas, 12 splits, 8,47 GiB, 24 fuentes publicas) y trazas de agente redactadas (12.628 turnos). Se aplicaron varias innovaciones tecnicas: FlexAttention compilado de 2 intervalos, matmul global recortado, empaquetado multi-traza (`pack_max_tokens=16384`) y `lm_head` fp32 de copia cero, alcanzando 16.400-17.000 tok/s de entrenamiento en una B200. Para corregir la deriva de logits en vLLM (que colapsaba los margenes en 21 bins por el softcap `30·tanh(x/30)` y el redondeo bf16) se anadieron `option_z_loss_weight=0.0008-0.001`, una perdida de ranking por pares y perdida de Brier, pasando de 21 a 446 margenes unicos. La etapa final consistio en una continuacion con `ref_kl=0.05`, lr 8e-6, decaimiento WSD y semilla 3107 sobre 32.000 filas balanceadas, seguida de una fusion QR-SVD r=64 de los pasos 300/400/500 con pesos 0,25/0,35/0,40.
+El entrenamiento por etapas incluyó: Stage-1 con fusión QR-SVD r=64 (checkpoints 600/750/900); Stage-2 con merges de múltiples semillas (2 y 3 semillas, 14k pasos); y Stage-3 con continuación KL-anclada (`ref_kl=0.05`, `lr=8e-6`, decaimiento WSD, `seed=3107`) sobre 32.000 filas balanceadas, fusionando los pasos 300/400/500 con pesos 0,25/0,35/0,40 mediante QR-SVD r=64. Se aplicaron mejoras de entrenamiento como FlexAttention de 2 intervalos compilado, matmul global recortado, empaquetado multi-traza (`pack_max_tokens=16384`) y `lm_head` en fp32 sin copia. Para corregir la deriva de logits en vLLM stock (el softcap `30·tanh(x/30)` de Gemma 4 colapsaba los márgenes en 21 bins), se añadieron una penalización de centrado de logits de opción (`option_z_loss_weight=0.0008–0.001`), una pérdida de ranking por pares y una pérdida Brier, lo que llevó de 21 a 446 márgenes únicos.
 
 ## Capacidades
 
-- Evaluacion de trayectorias de agentes: puntua hasta 20 preguntas independientes de un solo token por pasada forward.
-- Clasificacion estructurada: respuestas Si/No o seleccion multiple A..P sobre una taxonomia congelada de 249 tareas (1 de resultado, 9 cabezas hook principales, 32 grupos padre, 32 cabezas de eleccion, 175 hojas).
-- Verificacion de resultado: determina si una traza ha alcanzado el objetivo (AUROC de resultado).
-- Deteccion de errores y senales de parada en trayectorias (evaluado en `test_stop1024`).
-- Evaluacion en dominios SWE (ingenieria de software) tanto en trazas estaticas como en vivo.
-- Inferencia eficiente en una sola pasada con multiples preguntas, sin generacion autoregresiva.
-- No soporta tool calling ni function calling como modelo de agente; su rol es el de critico, no el de ejecutor.
-- Capacidades multilingues: no disponibles en la informacion.
-- No dispone de modo thinking, vision ni audio.
+- Evaluación de trayectorias de agentes: puntúa hasta 20 preguntas de un solo token (`Yes`/`No` o `A..P`) en un único forward pass.
+- Clasificación de resultados y verificación de decisiones sobre una taxonomía de 249 tareas (1 outcome, 9 cabezas de hook, 32 grupos padre, 32 cabezas de elección, 175 hojas).
+- Generación de texto conversacional (pipeline `text-generation`).
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes multi-paso: el modelo está diseñado para *evaluar* trazas de agentes, no para actuar como agente.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento (etiquetas think): no disponible en la información proporcionada.
+- Visión y audio: no disponible.
 
 ## Casos de uso
 
-- Evaluacion automatica de agentes en produccion: el modelo actua como juez de trayectorias, puntuando en una sola pasada si el agente alcanzo su objetivo y si uso correctamente las herramientas, lo que permite filtrar respuestas antes de mostrarlas al usuario.
-- Monitorizacion de pipelines de agentes SWE: integrado en el ciclo de vida de un agente de codigo, evalua trazas estaticas y en vivo (`fresh.py`, `fresh_s3`) para detectar trayectorias fallidas con AUROC cercano a 0,70-0,77 frente al 0,52-0,60 del modelo base.
-- Deteccion temprana de parada: con la cabeza de parada (`test_stop1024`) el modelo decide si el agente debe detenerse, evitando bucles innecesarios y ahorrando coste de inferencia.
-- Generacion de datos de preferencia y RLHF: las puntuaciones por pregunta de la taxonomia de 249 tareas sirven como recompensa densa para entrenar o afinar agentes.
-- Control de calidad en pipelines de CI/CD de agentes: al ser un adaptador ligero servible en vLLM estandar, puede desplegarse como paso de validacion que bloquea trayectorias con baja puntuacion antes de fusionar cambios.
-- Investigacion en evaluacion de agentes: la taxonomia congelada y el dataset publico de 410.931 filas permiten reproducir y comparar metodos de critica de trayectorias.
-- Enrutamiento y seleccion de respuestas: dado que responde hasta 20 preguntas binarias o de eleccion en un forward, puede clasificar multiples dimensiones de calidad de una traza simultaneamente y alimentar un sistema de ranking.
+- Evaluación automática de trazas de agentes en producción: el modelo lee una traza completa (hasta 6.144 tokens de prefijo) y responde en una sola pasada hasta 20 preguntas de verificación, lo que permite puntuar decisiones intermedias y resultados finales sin llamadas a APIs externas.
+- Filtrado de datos de entrenamiento para agentes: dado un conjunto de trayectorias, el evaluador clasifica cada una según la taxonomía de 249 tareas y descarta las de baja calidad antes de reutilizarlas en fine-tuning.
+- Monitorización de calidad en pipelines de CI/CD: integrado en vLLM 0.32.0 sin capas personalizadas, puede ejecutarse como servicio local que puntúa trazas generadas por agentes de código y dispara alertas cuando el AUROC o las puntuaciones caen por debajo de umbrales.
+- Comparación de políticas de agentes: al evaluar trazas de dos políticas distintas con las mismas preguntas de la taxonomía, se obtiene una señal cuantitativa (márgenes, Brier) para seleccionar la mejor política.
+- Detección de fallos en cadenas de razonamiento multi-paso: las preguntas de elección (`A..P`) sobre cabezas de hook permiten localizar en qué paso concreto la trayectoria se desvía del comportamiento esperado.
+- Investigación en evaluación de agentes: el adaptador y su taxonomía congelada sirven como línea base reproducible para comparar nuevos métodos de evaluación de trayectorias, con splits de validación y test documentados (`val_union1269`, `test512_v3`, `test512_v6`, `fresh_s3`, `test_stop1024`).
+- Despliegue en hardware limitado: al ser un adaptador de 284 MiB sobre un MoE de 4B activos, puede servirse en GPUs de gama profesional (el autor reporta 6.426 tok/s en 2× A6000 con vLLM stock), lo que lo hace viable en entornos con presupuesto de cómputo restringido.
 
 ## Benchmarks y rendimiento
 
-Resultados de AUROC de resultado en conjuntos held-out (el modelo base es `google/gemma-4-26B-A4B-it`):
+Resultados de AUROC de outcome en splits held-out (datos parciales de la model card):
 
-| Split | Runner | n | Base 26B | Stage-1 | Trace Critic 26B | vs base |
-|---|---|---:|---:|---:|---:|---:|
-| `test512_v3` | `eval.sh` (RTX 6000 PRO, 3 reps) | 512 | 0,6953 ± 0,0164 | 0,8619 | 0,8617 ± 0,0061 | +16,64 pp |
-| `test512_v3` | vLLM 0.32.0 estandar | 512 | 0,7130 | 0,8618 | 0,8610 | +14,80 pp |
-| `test512_v6` | HF pareado (A100) | 512 | 0,6975 | 0,8587 | 0,8688 | +17,13 pp |
-| `test_stop1024` | HF pareado (A100) | 1.024 | 0,6963 | 0,8365 | 0,8389 | +14,26 pp |
-| `fresh.py` (SWE en vivo) | `eval.sh` (RTX 6000 PRO, 3 reps) | 256 | 0,5154 | 0,6857 | 0,6978 ± 0,0003 | +18,25 pp |
-| `fresh_s3` (SWE estatico) | vLLM 0.32.0 estandar | 157 | 0,5956 | 0,7724 | 0,7720 | +17,64 pp |
-| `general_check.py` | RTX 6000 PRO (44,4 s) | 60 | 57/60 (95,0 %) | 54/60 (90,0 %) | 54/60 (90,0 %) | -3/60 |
+| Split | Runner | n | Base 26B | Stage-1 `w2a_svd_679` | Trace Critic 26B | vs Stage-1 |
+|---|---|---:|---:|---:|---:|---|
+| `test512_v3` | `eval.sh` (1× RTX 6000 PRO, 3 reps, 12,8 min) | 512 | 0,6953 ± 0,0164 | no disponible (dato truncado) | no disponible (dato truncado) | no disponible |
 
-En validacion `val_union1269` la fusion final paso de 0,8124 a 0,8311 (+1,87 pp, P=100 %, macro de 7 dominios 0,8021). La paridad entre HF y vLLM estandar es de 0,8598 frente a 0,8610 (0 imputados), y la verificacion clean-room `hf://` completo en 820 s con `max_rel_err=2,5e-6`.
+Datos adicionales reportados en la model card:
+
+| Métrica | Valor |
+|---|---|
+| `val_union1269` (Stage-2 → Stage-3) | 0,8124 → 0,8311 (+1,87 pp) |
+| `val_union1269` 7-domain macro | 0,8021 |
+| Brier de `v3-soup345` | 0,1568 (vs 0,1593 del candidato alternativo) |
+| Paridad HF vs vLLM stock | 0,8598 vs 0,8610 (0 imputados) |
+| Márgenes únicos | 21 → 446 (0,06% empates) |
+| `test512_v6` vs Stage-1 | +1,01 pp |
+| `fresh.py` vs Stage-1 | +1,21 pp |
+| `test_stop1024` vs Stage-1 | +0,24 pp |
+| `general_check.py` vs base | −3/60 |
+| Throughput de entrenamiento | 11,0k → 16,3–17,0k tok/s (1× B200) |
+| Throughput Stage-1 | 35,3k tok/s (B200) |
+| Throughput de serving | 6.426 tok/s (2× A6000, vLLM stock) |
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 284 MB en BF16, pero requiere cargar el modelo base Gemma 4 26B-A4B (26.000 millones de parametros totales, 4.000 millones activos).
-- VRAM estimada: no disponible de forma explicita; con 4.000 millones de parametros activos y cuantizacion es viable en GPUs de 24-48 GB, aunque la informacion no detalla cifras por cuantizacion.
-- GPU utilizadas en la evaluacion: 1x B200 (entrenamiento), 1x A100 (evaluacion HF pareada), 1x RTX 6000 PRO (evaluacion `eval.sh`).
-- Despliegue: vLLM 0.32.0 estandar sin capas personalizadas; tambien compatible con Hugging Face Transformers (`hf://`) para verificacion.
-- Throughput: 35.300 tok/s en servicio con vLLM estandar; 16.400-17.000 tok/s en entrenamiento con 1x B200.
-- Latencia: la evaluacion de `general_check.py` sobre 60 casos tarda 44,4 s en una RTX 6000 PRO; `test512_v3` con 3 repeticiones tarda 12,8 min.
-- Cabe en GPU consumer: no confirmado en la informacion; el modelo base de 26B totales probablemente requiere cuantizacion para GPUs de 24 GB.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador ocupa 284 MiB en BF16 y debe sumarse al modelo base `gemma-4-26B-A4B-it` (26B totales, 4B activos).
+- GPU recomendadas: el autor reporta entrenamiento en 1× B200 y serving en 2× A6000; evaluación en 1× RTX 6000 PRO.
+- ¿Cabe en GPU de consumo? No disponible en la información proporcionada; con cuantización del modelo base podría ser viable en GPUs de gama alta, pero no hay datos confirmados.
+- Opciones de despliegue: vLLM 0.32.0 (stock, sin capas personalizadas); el autor menciona paridad verificada entre Hugging Face y vLLM stock. Otras opciones (llama.cpp, Ollama, TGI) no están documentadas.
+- Latencia y throughput: 6.426 tok/s en 2× A6000 con vLLM stock; 35,3k tok/s en Stage-1 con B200 (entrenamiento).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AUROC resultado (`test512_v3`) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Trace Critic 26B | 26B totales / 4B activos (LoRA) | 8.192 | 0,8617 | Apache 2.0 | Hugging Face |
-| Gemma 4 26B-A4B-it (base) | 26B totales / 4B activos | No disponible | 0,6953 | No disponible | Hugging Face |
-| Stage-1 `w2a_svd_679` (mismo equipo) | 26B totales / 4B activos (LoRA) | 8.192 | 0,8619 | Apache 2.0 | Hugging Face |
+| Trace Critic 26B (adaptador LoRA) | 26B totales / 4B activos (base) | 8.192 tokens | AUROC 0,8311 en `val_union1269` | apache-2.0 | Hugging Face (PEFT) |
+| Base `google/gemma-4-26B-A4B-it` | 26B totales / 4B activos | no disponible | AUROC 0,6953 en `test512_v3` | no disponible | Hugging Face |
+| Stage-1 `w2a_svd_679` (mismo autor) | 26B totales / 4B activos (base) | 8.192 tokens | Estadísticamente empatado con Trace Critic 26B en `test512_v3` y `fresh_s3` | apache-2.0 | Hugging Face |
+| APIs frontera zero-shot (baselines) | no disponible | no disponible | Publicados en `trace-critic-eval-baselines` (16 JSONLs) | no disponible | Hugging Face Datasets |
 
-No se dispone de informacion sobre otros modelos criticos de trayectorias comparables en la documentacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría (evaluadores de trazas de agentes) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un critico de trayectorias, no un generador de texto libre ni un agente: no soporta tool calling ni ejecucion de acciones.
-- Solo responde preguntas de un token (Si/No o A..P) sobre una taxonomia congelada de 249 tareas; no admite preguntas abiertas.
-- El contexto maximo es de 8.192 tokens, con 6.144 reservados al prefijo de evidencia; trazas mas largas deben truncarse o resumirse.
-- En `general_check.py` rinde peor que el modelo base (54/60 frente a 57/60), lo que sugiere degradacion en tareas generales fuera de su dominio de especializacion.
-- Riesgo de alucinacion: no evaluado en la informacion; al ser un clasificador de un token, el riesgo se limita a clasificaciones erroneas mas que a texto inventado.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; el entrenamiento se realizo sobre un dataset concreto sin detallar composicion linguistica.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede tener sus propias restricciones que deben verificarse por separado.
-- El adaptador depende de una revision concreta del modelo base y de vLLM 0.32.0; cambios de version pueden afectar la paridad de logits.
-- El checkpoint se selecciono sobre `val_union1269` antes de los tests held-out, lo que introduce un riesgo moderado de sobreajuste a la validacion.
+- El adaptador depende completamente del modelo base `google/gemma-4-26B-A4B-it`; no es un modelo autónomo y requiere cargar el base junto con el LoRA.
+- El contexto está limitado a un presupuesto de 8.192 tokens, con 6.144 tokens reservados para el prefijo de evidencia; trazas más largas deben truncarse o resumirse.
+- Las respuestas están restringidas a preguntas de un solo token (`Yes`/`No` o `A..P`) sobre una taxonomía congelada de 249 tareas; no es un modelo generativo generalista.
+- El rendimiento en `general_check.py` es ligeramente inferior al base (−3/60), lo que sugiere una posible regresión en capacidades generales tras el ajuste.
+- Los datos de benchmarks en `test512_v3` están truncados en la información disponible; no se pueden verificar los valores finales de ese split.
+- No hay información sobre sesgos, riesgos de alucinación en idiomas distintos del inglés ni comportamiento multilingüe.
+- La licencia apache-2.0 aplica al adaptador; las condiciones de uso del modelo base `gemma-4-26B-A4B-it` deben verificarse por separado.
+- El modelo está orientado a evaluación de trazas; usarlo como generador conversacional general no está validado.
+- La verificación de paridad se realizó con vLLM 0.32.0 stock; versiones distintas pueden alterar los márgenes de logits.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gangadhar-payyavula/trace-critic-26b
-- Dataset de entrenamiento: https://huggingface.co/datasets/gangadhar-payyavula/trace-critic-data
-- Trazas de agente redactadas: https://huggingface.co/datasets/gangadhar-payyavula/trace-critic-trajectories
-- Informe interactivo: https://decision-critic.lovable.app
+- Dataset principal: https://huggingface.co/datasets/gangadhar-payyavula/trace-critic-data
+- Trayectorias de agentes redactadas: https://huggingface.co/datasets/gangadhar-payyavula/trace-critic-trajectories
+- Baselines zero-shot de APIs frontera: https://huggingface.co/datasets/gangadhar-payyavula/trace-critic-eval-baselines
+- Informe interactivo: https://agent-trace-critic.lovable.app
 - Framework Halo: https://github.com/whitecircle/halo
-- Fork del codigo: https://github.com/gangadhar-p/halo
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Fork de código (rama `submit`): https://github.com/gangadhar-p/halo/tree/submit

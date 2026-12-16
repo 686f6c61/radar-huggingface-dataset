@@ -2,71 +2,68 @@
 
 ## Resumen
 
-Nemotron-3-Embed-1B-Apple-Silicon-ANE es una conversión nativa para el Apple Neural Engine (ANE) del modelo de embeddings nvidia/Nemotron-3-Embed-1B-BF16, un retriever denso de 1.140 millones de parámetros y 16 capas basado en la arquitectura Ministral3. Lo publica el desarrollador independiente alexpospekhov en formato Core ML, con el objetivo de ejecutar generación de embeddings de texto íntegramente en el motor neuronal de los chips Apple Silicon, sin utilizar la GPU Metal.
+`alexpospekhov/Nemotron-3-Embed-1B-Apple-Silicon-ANE` es una conversión nativa para el Apple Neural Engine (ANE) del modelo de embeddings `nvidia/Nemotron-3-Embed-1B-BF16`, un retriever denso de 1.140 millones de parámetros y 16 capas basado en la arquitectura Ministral3. El trabajo lo publica el usuario alexpospekhov y su objetivo es ejecutar el modelo íntegramente en el motor neuronal de los chips Apple Silicon, sin uso alguno de la GPU Metal, de modo que esta quede libre para la decodificación de modelos de lenguaje locales.
 
-El problema que resuelve es concreto: en un flujo RAG local sobre un Mac, la decodificación del LLM generativo y el cálculo de embeddings compiten por los mismos recursos. Esta conversión mueve el cálculo de embeddings al ANE (16 núcleos) y deja la GPU libre para el modelo generativo, de modo que ambos pueden ejecutarse en paralelo. El autor reporta 0 % de uso de GPU y 0 % de operaciones en CPU en el grafo del transformer.
+El repositorio incluye dos variantes: una build Core ML 9 con paletización agrupada de 8 bits por canal (LUT8, grupo 32), que reduce el cuerpo del transformer de 1.748,3 MB a 878,6 MB y alcanza una latencia mediana de 47,23 ms, y una build Core AI en FP16 de 1.748,3 MB con 83,13 ms de mediana. Ambas mantienen un 100,0 % de Recall@1 en una suite de 24 consultas técnicas en ruso, inglés y español. Es relevante ahora porque demuestra que un retriever multilingüe de más de mil millones de parámetros puede correr en dispositivo con calidad prácticamente idéntica a la referencia FP32 y con un consumo de memoria compatible con portátiles Apple.
 
-La relevancia actual reside en la combinación de cuantización agresiva (palettización de 8 bits por canal agrupado) con preservación de calidad de recuperación: el cuerpo del modelo pasa de 1.748,3 MB a 878,6 MB manteniendo un Recall@1 del 100 % en consultas en ruso, inglés y español. El repositorio incluye dos variantes (Core ML 9 LUT8 y Core AI FP16) y ocupa 3,2 GB en total.
+La tabla de embeddings de tokens (131.072 x 2.048) se externaliza a un sidecar binario FP16 de 536,9 MB mapeado en memoria con copia cero, de forma que el grafo ANE evita operaciones gather de gran tamaño. El modelo soporta truncado Matryoshka de la dimensión de salida (2.048 dimensiones completas, hasta 128 dimensiones con 16x de ahorro en el índice).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso Ministral3 bidireccional, 16 capas, adaptado a ANE en layout BC1S 1x1 conv |
-| Parámetros totales | 1.140 millones (1,14B) |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 256 tokens (bucket de secuencia estático usado en la conversión) |
-| Tipos de cuantización | Palettización k-means de 8 bits por canal agrupado (group size 32) en Core ML 9 LUT8; FP16 en la variante Core AI |
+| Arquitectura | Transformer denso Ministral3 bidireccional, 16 capas, dispuesto en layout BC1S 1x1 convolution nativo de ANE |
+| Parametros totales | 1.140 millones (1,14B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Secuencia estática de 256 tokens (bucket estático); longitud máxima de entrenamiento no disponible |
+| Tipos de cuantizacion | Core ML 9 paletización agrupada de 8 bits por canal (LUT8, grupo 32); Core AI FP16 |
 | Idiomas soportados | Multilingüe (evaluado en ruso, inglés y español) |
-| Licencia | OpenMDW-1.1 (openmdw.ai/license/1-1/) |
-| Formato de pesos | Core ML `.mlpackage` (LUT8), bundle Core AI `.h15c.aimodelc` (FP16), sidecar binario FP16 para la tabla de embeddings |
-| Dimensión de salida | 2048 dimensiones, con truncamiento Matryoshka (1024, 512, 256, 128) |
-| Tamaño del cuerpo | 878,6 MB (LUT8) / 1.748,3 MB (FP16) |
-| Sidecar de embeddings | 536,9 MB (512 MiB), tabla de 131.072 x 2.048 en FP16 con mmap zero-copy |
-| Tamaño total en disco | 1,42 GB (LUT8 + sidecar) / 2,29 GB (FP16 + sidecar) |
+| Licencia | OpenMDW-1.1 (etiqueta `license: other`) |
+| Formato de pesos | Core ML `.mlpackage` y bundle Core AI `.h15c.aimodelc`, más sidecar binario FP16 `nemotron3_embed_tokens_f16.bin` |
+| Dimensión de embedding | 2.048 (con truncado Matryoshka a 1.024, 512, 256 y 128) |
+| Tamaño del repositorio | 3,2 GB |
 | Librería | coreml |
-| Pipeline | feature-extraction |
+| Modelo base | nvidia/Nemotron-3-Embed-1B-BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un retriever denso construido sobre Ministral3 con 16 bloques transformer bidireccionales. La conversión reescribe cada bloque en un layout nativo del ANE basado en convoluciones BC1S 1x1, con un bucket de secuencia estático de 256 tokens y tablas RoPE precalculadas. La tabla de embeddings de tokens (131.072 x 2.048) se externaliza a un fichero binario FP16 mapeado en memoria, de forma que el grafo del ANE evita operaciones de gather de gran tamaño. El resultado se verifica con MLComputePlan: 913 operaciones en ANE, 0 en GPU y 0 en CPU.
+El modelo subyacente es un retriever denso Ministral3 de 16 bloques y 1.140 millones de parámetros. La conversión reescribe los 16 bloques en layout BC1S 1x1 convolution nativo de ANE, con bucket de secuencia estático de 256 y tablas RoPE precalculadas. La tabla de embeddings de tokens (131.072 x 2.048) se externaliza a un sidecar FP16 mapeado en memoria (536,9 MB / 512 MiB) para evitar operaciones gather grandes en el grafo ANE. Sobre el cuerpo del transformer se aplica paletización k-means agrupada de 8 bits con tamaño de grupo 32 mediante Core ML 9, lo que reduce el tráfico de DRAM del ANE. El plan de cómputo verificado por MLComputePlan reporta 913 operaciones ANE, 0 operaciones GPU y 0 operaciones CPU.
 
-La innovación técnica principal es la palettización k-means de 8 bits por canal agrupado (group size 32) aplicada con Core ML 9, que reduce a la mitad el tráfico de DRAM del cuerpo del transformer. Sobre el entrenamiento del modelo original (composición del dataset, uso de RLHF/DPO, número de tokens) no se proporciona información en la documentación disponible; solo se referencia el paper arXiv:2612.02850 del modelo base. El autor incluye scripts y código en el repositorio de GitHub para reproducir la conversión.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada. La model card indica que el modelo base es `nvidia/Nemotron-3-Embed-1B-BF16` y enlaza un paper (arXiv:2612.02850), pero no detalla el proceso de entrenamiento. Como innovación técnica destacable, la conversión mantiene la calidad de recuperación con cuantización de 8 bits (coseno FP64 de 0,999083 frente a 0,999972 en FP16) y permite truncado Matryoshka con renormalización L2 posterior.
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación semántica (feature-extraction), con salida de 2.048 dimensiones.
-- Recuperación cross-lingual: evaluado en pares RU→EN, EN→RU, EN→EN y ES→EN.
-- Truncamiento Matryoshka: permite reducir el vector a 1.024, 512, 256 o 128 dimensiones y renormalizar en L2, con distinto impacto en Recall@1.
-- Ejecución íntegra en el Apple Neural Engine con 0 % de uso de GPU Metal, lo que permite coexistencia con un LLM local en decodificación.
-- Dos backends: Core ML 9 (LUT8, macOS 15+) y Core AI (FP16, macOS 27.3+ en M3 Max h15c con `USE_OS_COREAI=1`).
-- No soporta tool calling, function calling, agentes ni generación de texto: es exclusivamente un modelo de embeddings.
-- No dispone de modo de razonamiento ni de etiquetas think; no procesa visión ni audio.
+- Generación de embeddings de texto para recuperación (feature-extraction) con salida de 2.048 dimensiones.
+- Recuperación multilingüe y cross-lingual: evaluado en pares RU->EN, EN->RU, EN->EN y ES->EN.
+- Truncado Matryoshka de la dimensión de salida con renormalización L2 (2.048, 1.024, 512, 256 y 128 dimensiones).
+- Ejecución 100 % en Apple Neural Engine con 0 % de uso de GPU Metal.
+- Soporte de máscara de atención y pesos de pooling (entradas `mask` y `pool_w` en la API de Core ML).
+- No se mencionan capacidades de generación de texto, tool calling, agentes, visión ni audio; el pipeline es exclusivamente `feature-extraction`.
 
 ## Casos de uso
 
-- RAG local en Mac con LLM en paralelo: el cálculo de embeddings se ejecuta en el ANE mientras el LLM generativo ocupa la GPU Metal, evitando contención de recursos en un asistente documental de escritorio.
-- Búsqueda semántica multilingüe en aplicaciones nativas macOS: indexación de documentación técnica en ruso, inglés y español con Recall@1 del 100 % en la suite de evaluación del autor.
-- Indexación con almacenamiento reducido: el truncamiento Matryoshka a 256 dimensiones reduce el índice vectorial 8 veces con Recall@1 del 95,8 % (LUT8) o 100 % (FP16), adecuado para bases vectoriales en dispositivos con poco espacio.
-- Clasificación y deduplicación de documentos: uso de similitud coseno sobre embeddings de 2.048 dimensiones para agrupar textos técnicos sin salir del dispositivo.
-- Procesamiento de datos sensibles offline: al ejecutarse 100 % en local sin llamadas a servicios externos, es apto para corpus que no pueden salir del equipo (legal, médico, interno).
-- Prototipado rápido de pipelines de recuperación en Apple Silicon: el paquete Core ML se integra con `coremltools` y permite validar calidad de recuperación antes de desplegar en servidor.
-- Filtrado previo en sistemas de recomendación de contenido: generación de embeddings de artículos o consultas con latencia mediana de ~47 ms por pasada.
+- Búsqueda semántica local en aplicaciones macOS: el modelo genera embeddings en el ANE en unos 47 ms por consulta, permitiendo indexar y recuperar documentos sin conexión y sin ocupar la GPU, que queda libre para un LLM local.
+- RAG en dispositivo para asistentes personales: con vectores de 256 dimensiones (8x menos almacenamiento que 2.048) y Recall@1 del 95,8 % en la build LUT8, se puede mantener un índice vectorial compacto en un portátil Apple Silicon.
+- Recuperación cross-lingual en ruso, inglés y español: útil para bases de conocimiento técnicas con documentación en varios idiomas, donde una consulta en español debe recuperar pasajes en inglés o ruso.
+- Búsqueda de código y documentación técnica: la suite de evaluación emplea consultas técnicas; el modelo puede indexar repositorios o manuales y recuperar fragmentos relevantes por similitud semántica.
+- Clasificación y deduplicación de documentos: los embeddings de 2.048 dimensiones permiten agrupar o detectar duplicados en corpus multilingües mediante similitud coseno.
+- Filtrado previo en pipelines de LLM: usar el retriever para seleccionar los k fragmentos más relevantes antes de pasarlos a un modelo generativo, reduciendo el contexto enviado y el coste de inferencia.
+- Aplicaciones de privacidad estricta: al ejecutarse íntegramente en el ANE sin GPU ni servicios externos, es adecuado para procesar documentos sensibles que no deben salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en un Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC) sobre una suite propia de 24 consultas de recuperación técnica en ruso, inglés y español, comparadas contra referencias PyTorch FP32 con precisión FP64:
+Resultados medidos en un Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC) sobre una suite propia de 24 consultas técnicas en ruso, inglés y español, comparados con referencias PyTorch FP32 con coseno y SNR calculados en FP64:
 
 | Variante | Tamaño del cuerpo (MB) | Mediana (ms) | Coseno FP64 | Recall@1 |
 |---|---:|---:|---:|---:|
 | Core ML 9 ANE LUT8 | 878,6 | 47,23 | 0,999083 | 100,0 % |
 | Core AI ANE FP16 | 1.748,3 | 83,13 | 0,999972 | 100,0 % |
 
-En 48 llamadas sobre corpus, la variante LUT8 alcanza 48,85 ms de mediana (47,12 ms p10 en modo standalone) con SNR de 27,37 dB, frente a 99,07 ms de mediana y 42,50 dB de la variante FP16: 1,76x más rápida en standalone y 2,03x en corpus. NDCG@10 de 1,0000 en los cuatro pares de idiomas.
+En 48 llamadas de corpus en vivo, la build Core ML 9 LUT8 alcanza 48,85 ms de mediana (p10 de 47,12 ms) y 27,37 dB de SNR, con NDCG@10 de 1,0000 en los cuatro pares de idiomas; es 1,76x más rápida en modo aislado y 2,03x más rápida en las 48 llamadas de corpus que la build Core AI FP16 (mediana de corpus de 99,07 ms y 42,50 dB de SNR). Los tamaños de cuerpo excluyen el sidecar FP16 de 536,9 MB: 1,42 GB para LUT8 más sidecar y 2,29 GB para FP16 más sidecar.
 
-Barrido Matryoshka en Core AI FP16 ANE sobre el mismo corpus:
+Barrido de truncado Matryoshka en la build Core AI FP16 ANE sobre la misma suite de 24 consultas:
 
-| Dimensiones de salida | Ahorro de índice | Recall@1 | NDCG@10 |
+| Dimensiones de salida | Ahorro en índice | Recall@1 | NDCG@10 |
 |---:|---:|---:|---:|
 | 2048 | 1,0x | 100,0 % | 1,0000 |
 | 1024 | 2,0x | 100,0 % | 1,0000 |
@@ -74,42 +71,42 @@ Barrido Matryoshka en Core AI FP16 ANE sobre el mismo corpus:
 | 256 | 8,0x | 100,0 % | 1,0000 |
 | 128 | 16,0x | 91,7 % | 0,9692 |
 
-En LUT8, el truncamiento a 256 dimensiones da 23/24 (95,8 %) frente a 24/24 (100 %) a 2.048 dimensiones. No se han publicado resultados de benchmarks estándar (MMLU, MTEB, etc.) en la información disponible.
-
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon con Neural Engine de 16 núcleos (medido en M3 Max con 48 GB de memoria unificada). No se documentan pruebas en M1, M2, M4 ni en variantes Pro/Max/Ultra.
-- Memoria: 1,42 GB en disco para LUT8 + sidecar; 2,29 GB para FP16 + sidecar. El sidecar de 536,9 MB se mapea en memoria (mmap zero-copy).
-- No requiere GPU dedicada: el grafo usa 0 % de Metal y 0 % de CPU en el cuerpo del transformer.
-- Sistema operativo: macOS 15+ para Core ML 9 LUT8; macOS 27.3+ para el bundle Core AI `.h15c.aimodelc`.
-- Despliegue: `coremltools` (`ct.models.MLModel` con `compute_units=ct.ComputeUnit.CPU_AND_NE`) o el runtime Core AI con `USE_OS_COREAI=1`. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia medida: 47,23 ms de mediana standalone (LUT8), 83,13 ms (FP16). No se reporta throughput en embeddings por segundo.
+- Memoria: el cuerpo LUT8 ocupa 878,6 MB más el sidecar FP16 de 536,9 MB (aproximadamente 1,42 GB en total); la variante FP16 requiere 1.748,3 MB más el sidecar (aproximadamente 2,29 GB). El repositorio completo pesa 3,2 GB.
+- Hardware objetivo: Apple Silicon con Neural Engine de 16 núcleos; las mediciones se realizaron en un M3 Max con 48 GB de memoria unificada.
+- GPU: no se usa GPU Metal (0 % de uso); el cómputo se reparte en 913 operaciones ANE, 0 de GPU y 0 de CPU.
+- Sistemas operativos: Core ML 9 LUT8 requiere macOS 15 o superior; el bundle opcional Core AI `.h15c.aimodelc` está dirigido a M3 Max h15c con macOS 27.3 o superior y la variable `USE_OS_COREAI=1`.
+- Despliegue: Core ML mediante `coremltools` con `compute_units=ct.ComputeUnit.CPU_AND_NE`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato es Core ML/Core AI y no GGUF o safetensors.
+- Latencia: mediana de 47,23 ms por consulta en LUT8 y 83,13 ms en FP16; en llamadas de corpus en vivo, 48,85 ms de mediana en LUT8. El throughput no se reporta explícitamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---:|---|---|---|
-| Nemotron-3-Embed-1B-Apple-Silicon-ANE (este) | 1,14B | 256 tokens (bucket) | Core ML / Core AI | OpenMDW-1.1 | Optimizado para ANE, 0 % GPU, Recall@1 100 % en suite RU/EN/ES |
-| nvidia/Nemotron-3-Embed-1B-BF16 | 1,14B | no disponible | safetensors BF16 | OpenMDW-1.1 | Modelo base original; requiere PyTorch y GPU/CPU, sin optimización ANE |
-| Alternativas de embeddings en Apple Silicon | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparación en la información proporcionada |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Nemotron-3-Embed-1B-Apple-Silicon-ANE (LUT8) | 1,14B | 256 tokens (bucket estático) | 47,23 ms mediana; Recall@1 100 % en la suite RU/EN/ES | OpenMDW-1.1 | Hugging Face, formato Core ML |
+| Nemotron-3-Embed-1B-Apple-Silicon-ANE (FP16) | 1,14B | 256 tokens (bucket estático) | 83,13 ms mediana; Recall@1 100 % | OpenMDW-1.1 | Hugging Face, formato Core AI |
+| nvidia/Nemotron-3-Embed-1B-BF16 (base) | 1,14B | No disponible | No disponible en la información proporcionada | No disponible | Hugging Face, BF16 |
+
+No se han publicado en la información disponible comparativas con otros modelos de embeddings de tamaño similar (por ejemplo, alternativas de la familia BGE o E5), por lo que no se incluyen cifras de esas alternativas.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 256 tokens por el bucket estático de la conversión; no sirve para documentos largos sin troceado previo.
-- Es exclusivamente un modelo de embeddings: no genera texto, no razona y no soporta tool calling ni agentes.
-- Solo funciona en Apple Silicon con macOS 15+ (o 27.3+ para Core AI); no hay soporte para Linux, Windows, CUDA ni GPUs NVIDIA/AMD.
-- La evaluación se basa en una suite propia de 24 consultas y tres idiomas; no hay validación independiente con MTEB ni con corpus a gran escala, por lo que los resultados de Recall@1 deben tomarse con cautela.
-- La palettización LUT8 introduce pérdida de precisión (coseno 0,999083 frente a 0,999972 en FP16); el SNR baja de 42,50 dB a 27,37 dB.
-- Riesgo de sesgo y alucinación heredado del modelo base; no se documentan análisis de sesgo en la información disponible.
-- Licencia OpenMDW-1.1: conviene revisar sus términos antes de uso comercial; el autor la etiqueta como `license: other`.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni mantenimiento garantizado.
-- El bundle Core AI depende de una versión de macOS muy reciente (27.3+) y de hardware concreto (h15c en M3 Max), lo que restringe su portabilidad.
+- La evaluación se limita a una suite propia de 24 consultas en ruso, inglés y español; no hay resultados en benchmarks públicos estándar como MMLU, MTEB o BEIR, por lo que la generalización fuera de ese dominio no está verificada.
+- La secuencia estática de 256 tokens limita la longitud de los textos indexados; documentos más largos deben trocearse antes de generar embeddings.
+- La cuantización LUT8 reduce el coseno FP64 a 0,999083 y el SNR a 27,37 dB frente a 0,999972 y 42,50 dB en FP16; para aplicaciones sensibles a la precisión puede preferirse la variante FP16 a costa de mayor tamaño y latencia.
+- El truncado Matryoshka a 128 dimensiones baja el Recall@1 al 91,7 %, y el truncado a 512 en la build FP16 lo baja al 95,8 %; no conviene truncar sin revalidar sobre el corpus propio.
+- La licencia OpenMDW-1.1 (etiqueta `license: other`) debe revisarse antes de uso comercial; no se detallan en la información disponible las restricciones concretas.
+- El modelo está atado al ecosistema Apple: requiere Apple Silicon con Neural Engine y versiones específicas de macOS (15+ para Core ML 9, 27.3+ para Core AI), y no ofrece formatos alternativos para GPU NVIDIA o AMD.
+- No se dispone de información sobre sesgos del modelo base ni sobre tasas de alucinación, ya que la tarea es de recuperación y no de generación.
+- El repositorio tiene 33 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexpospekhov/Nemotron-3-Embed-1B-Apple-Silicon-ANE
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3-Embed-1B-BF16
-- Paper (arXiv:2612.02850): https://huggingface.co/papers/2612.02850
-- Código y scripts (GitHub): https://github.com/alexpospekhov/nemo-retriever-apple-silicon
-- Colección HF del autor: https://huggingface.co/collections/alexpospekhov/nvidia-nemotron-retriever-on-apple-neural-engine-6b1e413f1c25be2686605b4d
+- Repositorio GitHub: https://github.com/alexpospekhov/nemo-retriever-apple-silicon
+- Colección en Hugging Face: https://huggingface.co/collections/alexpospekhov/nvidia-nemotron-retriever-on-apple-neural-engine-6b1e413f1c25be2686605b4d
+- Paper: https://huggingface.co/papers/2612.02850
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- DOI: 10.57967/hf/12396

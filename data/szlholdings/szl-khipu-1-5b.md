@@ -2,99 +2,107 @@
 
 ## Resumen
 
-SZL-Khipu-1.5B es un ajuste fino (fine-tune) del modelo Qwen2.5-1.5B-Instruct, desarrollado por SZLHOLDINGS, orientado a la generacion de planes de recuperacion (retrieval plans) en modo "proposal-only" sobre identificadores (handles) suministrados externamente. El modelo se presenta como parte de un "estate artifact" con un sistema de trazabilidad documental basado en recibos firmados (training receipt, eval receipt, publication.json), y su model card lo etiqueta explicitamente como etapa de investigacion con la publicacion bloqueada (`publication_eligible: false`).
+SZL-Khipu-1.5B es un ajuste fino (fine-tune) del modelo Qwen2.5-1.5B-Instruct desarrollado por SZL Holdings, orientado a la generacion de planes de recuperacion (retrieval plans) en modo propuesta sobre identificadores (handles) suministrados por el usuario. El modelo se presenta como un artefacto de investigacion dentro de un ecosistema denominado "governed agent", con enfasis en respuestas ancladas a evidencia ("grounded-only") y en la trazabilidad mediante recibos firmados (training_receipt, eval_receipt).
 
-Arquitectonicamente hereda la estructura transformer decoder-only de Qwen2.5-1.5B-Instruct, con 1.543.714.304 parametros totales segun los pesos en safetensors. El entrenamiento se realizo mediante QLoRA sobre el modelo base, segun los tags del repositorio, y el autor declara un unico idioma soportado: ingles.
+La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parametros con una ventana de contexto de 32.768 tokens (heredada del modelo base). El ajuste se realizo mediante QLoRA, segun las etiquetas del repositorio. El modelo esta publicado con licencia Apache 2.0 y solo declara soporte para ingles.
 
-Su relevancia es limitada y fundamentalmente experimental: el propio autor documenta un resultado negativo de abstencion (2/6) que actua como bloqueante de release, advierte que los planes generados requieren validacion y autorizacion externas, y senala que no existe un endpoint desplegado ni ejecucion autonoma establecida por la model card. Es, por tanto, un artefacto de investigacion con trazabilidad documental, no un modelo listo para produccion.
+Su relevancia actual es limitada y de caracter experimental: la propia model card indica explicitamente que la publicacion esta bloqueada (`publication_eligible: false`) debido a un resultado de abstencion de 2/6 que actua como release blocker, y advierte de que los planes generados requieren validacion y autorizacion externas. No obstante, resulta interesante como ejemplo de fine-tune pequeno especializado en tareas de planificacion de recuperacion con controles de gobernanza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenamiento con QLoRA; no se detallan cuantizaciones de inferencia publicadas) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 1.500 millones (heredados de Qwen2.5-1.5B-Instruct; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | No disponible (el repositorio contiene safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 3,3 GB |
+| Metodo de ajuste | QLoRA |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parametros aproximadamente, y se ajusta mediante QLoRA segun los tags del repositorio. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO adicionales sobre el ajuste. El autor describe el ajuste como orientado a "proposal-only retrieval plans over supplied handles", es decir, la generacion de planes de recuperacion que el sistema externo debe validar y autorizar antes de cualquier ejecucion.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion causal estandar, normalizacion RMSNorm, activacion SwiGLU y atencion con query/key/value projections agrupadas (GQA). El ajuste se realizo mediante QLoRA, lo que implica que los pesos base se mantuvieron congelados en precision reducida y se entrenaron adaptadores de bajo rango que posteriormente se fusionaron o se distribuyen junto al checkpoint.
 
-La innovacion declarada no es arquitectonica sino de gobernanza y trazabilidad: el repositorio incluye recibos firmados (`training_receipt.signed.json`, `eval_receipt.signed.json`), un `publication.json`, un manifiesto de reproduccion (`repro/MANIFEST.json`) y un "evidence passport" con hashes SHA-256 de los bytes recuperados. La model card aclara explicitamente que esta documentacion acredita integridad documental, no verificacion de pesos, evaluacion independiente del modelo ni cualificacion en runtime. El autor tambien menciona un resultado de abstencion de 2/6 que permanece como bloqueante de release.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el ajuste. La model card menciona "small owner-run synthetic contract counts" como base de entrenamiento, lo que sugiere un dataset sintetico y de tamano reducido generado por el propio autor. El modelo esta disenado para producir planes de recuperacion en modo propuesta sobre handles suministrados, con un enfoque "grounded-only" que restringe las respuestas a la evidencia proporcionada. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Generacion de planes de recuperacion (retrieval plans) en modo proposal-only sobre handles suministrados por el sistema anfitrion.
-- Comportamiento orientado a "grounded-only": el modelo esta disenado para operar sobre informacion proporcionada, no para generar conocimiento abierto.
-- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
-- Soporte de agentes multi-paso: el tag `governed-agent` sugiere un uso dentro de pipelines de agente gobernados, pero no se detallan capacidades autonomas; la model card niega ejecucion autonoma.
-- Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Capacidad especial: modo de abstencion declarado, con un resultado documentado de 2/6 que el autor califica como insuficiente y bloqueante.
+- Generacion de texto en ingles con estilo conversacional (heredado del modelo base).
+- Generacion de planes de recuperacion (retrieval plans) en modo propuesta sobre identificadores (handles) proporcionados por el usuario.
+- Comportamiento "grounded-only": el modelo esta orientado a anclarse a la evidencia suministrada en lugar de generar contenido libre.
+- Capacidad de abstencion: el modelo puede declinar responder cuando la evidencia es insuficiente (aunque el resultado documentado de 2/6 abstenciones se senala como insuficiente).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el modelo se enmarca en un ecosistema de "governed agent", pero no se documentan capacidades concretas de multi-step reasoning.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales: no se documentan modos de pensamiento (thinking), vision ni audio.
 
 ## Casos de uso
 
-- Generacion de planes de recuperacion en sistemas RAG gobernados: el modelo propone que handles consultar y en que orden, y un componente externo valida y autoriza el plan antes de ejecutar la recuperacion. Es adecuado porque su ajuste esta especificamente orientado a este formato proposal-only.
-- Prototipado de agentes con validacion humana en el bucle: util en entornos de investigacion donde cada plan generado se revisa antes de ejecutarse, dado que la model card exige validacion y autorizacion externas.
-- Investigacion sobre abstenccion y calibracion: el resultado documentado de 2/6 abstenciones lo convierte en un caso de estudio util para analizar cuando un modelo pequeno decide no responder.
-- Auditoria de trazabilidad de artefactos ML: el repositorio incluye recibos firmados, hashes y manifiestos de reproduccion, lo que permite estudiar practicas de documentacion verificable en el ciclo de vida de un modelo.
-- Evaluacion comparativa de fine-tunes QLoRA sobre Qwen2.5-1.5B: sirve como punto de referencia para medir el efecto de un ajuste de bajo rango en tareas de planificacion estructurada.
-- Experimentacion docente o de laboratorio: su tamano (1.5B) permite ejecutarlo en hardware modesto para estudiar pipelines de agente gobernado sin coste elevado.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni despliegues autonomos, dado el bloqueo de release declarado por el autor.
+- Planificacion de recuperacion documental: el modelo genera planes de recuperacion en modo propuesta sobre handles suministrados, util en pipelines de RAG donde se requiere que el modelo proponga que fuentes consultar antes de ejecutar la recuperacion, dejando la validacion y autorizacion a un sistema externo.
+- Prototipado de agentes gobernados: sirve como componente de investigacion en arquitecturas de agentes que requieren que cada propuesta quede registrada y validada externamente, gracias a su enfoque "proposal-only" y a los recibos de entrenamiento y evaluacion incluidos en el repositorio.
+- Evaluacion de mecanismos de abstencion: el modelo puede usarse como caso de estudio para investigar cuando un modelo pequeno debe abstenerse ante evidencia insuficiente, dado que el autor documenta explicitamente un resultado de 2/6 abstenciones como limitacion conocida.
+- Experimentacion academica con QLoRA: al ser un fine-tune de 1.5B con QLoRA sobre Qwen2.5, es un candidato practico para reproducir experimentos de ajuste eficiente en GPU de consumo.
+- Sistemas de recuperacion con restriccion de evidencia: en escenarios donde no se permite que el modelo invente contenido fuera de las fuentes proporcionadas, el enfoque "grounded-only" puede integrarse como capa de propuesta previa a un validador humano o automatico.
+- Demostraciones de trazabilidad y auditoria de modelos: los recibos firmados (training_receipt.signed.json, eval_receipt.signed.json) y el manifiesto de reproduccion permiten usar el modelo como ejemplo de publicacion con evidencia verificable, aunque el propio autor advierte que la integridad de los recibos no certifica precision ni rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente documenta un resultado de abstencion de 2/6 que el propio autor califica como bloqueante de release; no se proporcionan cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba estandar.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card menciona un resultado interno de abstencion de 2/6, que el autor senala como release blocker, pero no se proporcionan metricas comparables con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,1 GB en FP16 (1.543.714.304 parametros x 2 bytes), mas overhead de activaciones y cache KV; el repositorio ocupa 3,3 GB.
-- En cuantizacion de 8 bits, la VRAM de pesos se reduce a unos 1,5 GB; en 4 bits, a unos 0,8 GB, aunque el autor no publica cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM puede ejecutar el modelo en FP16; una RTX 3060, RTX 4060 o superior es suficiente. Para lotes grandes o contexto largo, se recomienda RTX 4090, A100 o H100.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 8 GB o mas en FP16, y en GPUs de 4-6 GB con cuantizacion.
-- Opciones de despliegue: transformers (soporte nativo declarado), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`). No se documenta soporte explicito de llama.cpp, Ollama o vLLM.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB en FP16/BF16 para los 1.5B parametros mas overhead de activaciones y cache KV; alrededor de 1-1,5 GB en cuantizacion de 4 bits (estimacion basada en el tamano del modelo, no en datos del autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (RTX 3050, RTX 4060, T4); para cuantizacion 4-bit cabe en GPUs integradas o de gama baja con 2 GB o mas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) y en muchas integradas con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y potencialmente llama.cpp/Ollama si se convierte a GGUF (no documentado por el autor).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SZL-Khipu-1.5B | 1.543.714.304 | no disponible | apache-2.0 | Hugging Face, release bloqueado por el autor | Fine-tune QLoRA orientado a retrieval plans proposal-only |
-| Qwen2.5-1.5B-Instruct | ~1.500 millones | 32.768 tokens (segun documentacion publica de Qwen) | apache-2.0 | Hugging Face, ampliamente adoptado | Modelo base; capacidades generales de instruccion, codigo y matematicas |
-| Qwen2.5-0.5B-Instruct | ~500 millones | 32.768 tokens (segun documentacion publica de Qwen) | apache-2.0 | Hugging Face | Alternativa mas ligera de la misma familia para tareas simples |
+| SZL-Khipu-1.5B | 1.5B | 32.768 | Apache 2.0 | Hugging Face (1634 descargas, 1 like) | Fine-tune QLoRA de Qwen2.5-1.5B-Instruct; publicacion bloqueada; solo ingles |
+| Qwen2.5-1.5B-Instruct | 1.5B | 32.768 | Apache 2.0 | Hugging Face | Modelo base; multilingue (29+ idiomas); capacidades generales |
+| Llama-3.2-1B-Instruct | 1.2B | 128K | Llama 3.2 Community License | Hugging Face | Multilingue; requiere aceptar licencia; no Apache 2.0 |
+| SmolLM2-1.7B-Instruct | 1.7B | 8K | Apache 2.0 | Hugging Face | Enfoque en eficiencia; contexto menor |
 
-La comparativa se limita a la familia Qwen2.5 porque la informacion proporcionada no incluye datos de rendimiento del modelo ajustado que permitan comparaciones cuantitativas con otras alternativas. No se dispone de cifras de benchmarks para SZL-Khipu-1.5B.
+El modelo se diferencia de sus alternativas principalmente por su especializacion en planes de recuperacion con enfoque "grounded-only" y su ecosistema de trazabilidad, a costa de un rendimiento general previsiblemente inferior al del modelo base y de una disponibilidad mas limitada (publicacion bloqueada, solo ingles).
 
 ## Limitaciones y advertencias
 
-- Release bloqueado: el autor declara `publication_eligible: false` y un resultado de abstencion de 2/6 como bloqueante; el modelo es un artefacto de investigacion, no un producto listo para produccion.
-- Sin garantia de refusal: la model card advierte que los recuentos sinteticos de contratos, generados por el propio autor, no establecen capacidad amplia ni una garantia de rechazo.
-- Planes requieren validacion externa: cualquier plan de recuperacion generado debe ser validado y autorizado por un sistema externo antes de su ejecucion; no se establece ejecucion autonoma.
-- Riesgo de alucinacion: al ser un modelo de 1.5B ajustado con QLoRA sobre datos sinteticos limitados, la probabilidad de generar handles o pasos inexistentes no puede descartarse y no se documenta ninguna evaluacion al respecto.
-- Limitacion idiomatica: solo se declara soporte de ingles.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Licencia: apache-2.0 permite uso comercial, pero el estado de release bloqueado y las advertencias del autor desaconsejan su despliegue en produccion.
-- Trazabilidad parcial: los recibos y hashes acreditan integridad documental, no verificacion de pesos ni evaluacion independiente; la model card lo indica explicitamente.
-- Sin endpoint desplegado: el autor senala que no existe un endpoint en produccion ni cualificacion en runtime.
+- La model card indica explicitamente que la publicacion esta bloqueada (`publication_eligible: false`) por un resultado de abstencion de 2/6, que actua como release blocker.
+- Los datos de entrenamiento son sinteticos y de tamano reducido ("small owner-run synthetic contract counts"), lo que no permite establecer capacidades generales ni garantizar comportamiento de rechazo.
+- Los planes generados requieren validacion y autorizacion externas; no se establece ningun endpoint desplegado ni ejecucion autonoma.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Riesgo de alucinacion: aunque el modelo se presenta como "grounded-only", no se aportan garantias formales de anclaje a evidencia.
+- La integridad de los recibos firmados (training_receipt, eval_receipt) certifica origen e integridad, no precision ni rendimiento, segun advierte el propio autor.
+- La perdida de entrenamiento no equivale a rendimiento en datos no vistos; un recibo copiado no cualifica una cuantizacion o un checkpoint fusionado.
+- Licencia Apache 2.0: permite uso comercial, pero el estado de investigacion y la publicacion bloqueada desaconsejan su uso en produccion sin validacion adicional.
+- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Command Lab (Space): https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
-- Codigo fuente canonico (szl-forge, khipu): https://github.com/szl-holdings/szl-forge/tree/main/khipu
-- README revisado del autor: https://github.com/szl-holdings/szl-forge/blob/2b4d7a0f69e68d60cb0f35f09c9bac837d66acdc/khipu/card/README.md
 - Snapshot inmutable del repositorio: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B/tree/7328262402e05b10bffa16cf6446da504b05f666
+- Fuente canonica (szl-forge/khipu): https://github.com/szl-holdings/szl-forge/tree/main/khipu
+- README revisado: https://github.com/szl-holdings/szl-forge/blob/2b4d7a0f69e68d60cb0f35f09c9bac837d66acdc/khipu/card/README.md
+- Baseline de autoria revisado: https://github.com/szl-holdings/szl-forge/blob/2f1f7636acf4e77d87de34319c34507f9441dc71/khipu/card/README.md
+- Command Lab (Space): https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Solicitud de soporte de proveedores: https://huggingface.co/spaces/huggingface/InferenceSupport/discussions/12781
+- Perfil del autor: https://huggingface.co/SZLHOLDINGS
+- Dataset szl-lake: https://huggingface.co/datasets/SZLHOLDINGS/szl-lake
+- Estate map (Space): https://huggingface.co/spaces/SZLHOLDINGS/estate-holo
+- Evidencia wall: https://a-11-oy.com/
+- Doctrina v11: https://github.com/szl-holdings/.github/tree/main/doctrine
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B/raw/7328262402e05b10bffa16cf6446da504b05f666/training_receipt.signed.json
 - Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B/raw/7328262402e05b10bffa16cf6446da504b05f666/eval_receipt.signed.json
-- Manifiesto de reproduccion: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B/raw/7328262402e05b10bffa16cf6446da504b05f666/repro/MANIFEST.json
+- Evaluacion de navegacion: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B/raw/7328262402e05b10bffa16cf6446da504b05f666/repro/agent-run-2026-07-16/eval-navigate-0.json
 - Publication.json: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B/raw/7328262402e05b10bffa16cf6446da504b05f666/publication.json
-- Solicitud de soporte de proveedor: https://huggingface.co/spaces/huggingface/InferenceSupport/discussions/12781
-- Sitio del proyecto: https://a-11-oy.com/
-- Dataset szl-lake: https://huggingface.co/datasets/SZLHOLDINGS/szl-lake
-- Space holographic: https://huggingface.co/spaces/SZLHOLDINGS/holographic
+- Manifiesto de reproduccion: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B/raw/7328262402e05b10bffa16cf6446da504b05f666/repro/MANIFEST.json

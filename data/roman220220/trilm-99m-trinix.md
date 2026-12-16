@@ -2,87 +2,83 @@
 
 ## Resumen
 
-TriLM 99M para trinix es una conversión del modelo de lenguaje TriLM 99M del proyecto Spectra Suite, empaquetado en el formato de "trytes" ternarios balanceados (9 trits por tryte, 27 trits por palabra de máquina) que utiliza trinix, un sistema operativo tipo Unix para un ordenador ternario balanceado emulado. El modelo no está pensado para ejecutarse con PyTorch, MLX ni llama.cpp: es un artefacto específico para el ecosistema trinix, donde se ejecuta con aritmética entera exclusivamente y sin operaciones en coma flotante.
+TriLM 99M for trinix es una conversión del modelo TriLM 99M de Spectra Suite a un formato ternario balanceado (trytes de 9 trits) pensado para ejecutarse en trinix, un sistema operativo tipo Unix para un ordenador ternario balanceado emulado. El autor del repositorio es roman220220 y la conversión se distribuye bajo licencia Apache 2.0, la misma que el modelo base.
 
-La conversión, publicada por el usuario roman220220 (con avisos legales de IPSupport LLC en la model card), mantiene los pesos ternarios de las capas lineales tal cual y redondea a enteros ternarios pequeños los embeddings, la capa de salida y las normas, además de añadir tablas de exponencial y rotatorias. El resultado es un fichero único de 145.682.889 bytes (44.288.517 trytes) que incluye el tokenizador en formato TLM1.
+El modelo mantiene los pesos ternarios de las capas lineales empaquetados a 27 trits por palabra de máquina, mientras que los embeddings, la capa de salida y las normas se redondean a enteros ternarios pequeños, de modo que toda la inferencia se realiza con aritmética entera. El artefacto publicado es un único fichero de 138.753.298 bytes (44.288.517 trytes) que contiene el modelo TLM1 junto con su tokenizador.
 
-Su relevancia es fundamentalmente experimental y de investigación: ilustra cómo un transformer de 99M de parámetros puede reducirse a un formato puramente entero y ternario para hardware no convencional. No es un modelo para producción convencional, y su utilidad práctica fuera del entorno trinix es nula.
+Su relevancia es experimental: no es un modelo utilizable con PyTorch, MLX ni llama.cpp, sino una prueba de concepto de inferencia ternaria balanceada sobre hardware emulado. Con 99 millones de parámetros y sin datos publicados de idiomas ni de benchmarks, su interés es fundamentalmente didáctico y de investigación en cuantización extrema.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (TriLM, pesos ternarios en capas lineales); formato de empaquetado balanced-ternary tryte |
-| Parámetros totales | 99M (según el nombre del modelo base; no se detalla el desglose) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Ternaria balanceada (trits: -1, 0, +1); empaquetado de 27 trits por palabra; embeddings, LM head y normas redondeados a enteros ternarios pequeños |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (TriLM), con pesos ternarios balanceados en capas lineales; detalles de capas y cabezas no disponibles |
+| Parametros totales | 99M (según el nombre del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternario balanceado (trits -1, 0, +1); pesos lineales empaquetados a 27 trits por palabra; embeddings, LM head y normas redondeados a enteros ternarios pequeños |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.tlm.tb` (vista de bytes del fichero TLM1 con tokenizador); no compatible con safetensors, GGUF ni PyTorch |
+| Formato de pesos | Formato propietario TLM1 (fichero `trilm99m.tlm.tb`, vista en bytes de trytes); no compatible con safetensors, GGUF ni PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es SpectraSuite/TriLM_99M_Unpacked, un transformer de aproximadamente 99M de parámetros con pesos ternarios en las capas lineales. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo base es TriLM 99M de Spectra Suite, un transformer de 99 millones de parámetros con pesos ternarios balanceados. Esta conversión no reentrena el modelo: repaqueta los pesos ternarios de las capas lineales a 27 trits por palabra de máquina, redondea embeddings, capa de salida y normas a enteros ternarios pequeños, y añade tablas de exponencial y de rotación (rotary) para poder ejecutar la inferencia con aritmética entera exclusivamente.
 
-La conversión a trinix no reentrena el modelo: repaqueta los pesos ternarios de las capas lineales en palabras de 27 trits, redondea embeddings, capa de salida y normas a enteros ternarios pequeños, y añade tablas de exponencial y rotatorias para permitir la inferencia con aritmética entera pura. Según la model card, esto provoca que las salidas difieran ligeramente de las del checkpoint original. El fichero se almacena como una secuencia de trytes codificados en UTF-8 (cada tryte de 9 trits como su punto de código, y un tryte negativo −v como la codificación de 4 bytes de U+10000+v), y la herramienta `wget --tbytes` de trinix lo decodifica de vuelta a trytes.
+El fichero `trilm99m.tlm.tb` es la vista en bytes del modelo tal como lo almacena trinix: tres trytes por palabra de 27 trits, con el trit de menor peso primero. Cada tryte (9 trits) se escribe como su punto de código UTF-8, o, para un tryte negativo −v, como la codificación de 4 bytes de U+10000+v. Dentro de trinix, `wget --tbytes` decodifica la descarga de vuelta a trytes. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada del modelo base TriLM 99M.
-- Inferencia con aritmética entera exclusiva en el entorno trinix (sin coma flotante).
+- Generación de texto autoregresiva (pipeline `text-generation`).
+- Inferencia con aritmética entera pura sobre pesos ternarios balanceados.
 - Tokenizador incluido en el propio fichero TLM1.
-- Descarga automática del modelo desde el propio programa TriLM si el fichero no está presente.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking".
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Investigación en computación ternaria: ejecutar un transformer real sobre un ordenador ternario balanceado emulado para estudiar el comportamiento de la aritmética entera en inferencia.
-- Docencia y divulgación: demostrar de forma tangible cómo se empaquetan pesos ternarios (27 trits por palabra) y cómo se codifican trytes en UTF-8 para su transporte.
-- Desarrollo de herramientas del ecosistema trinix: servir como modelo de referencia para probar `wget --tbytes`, el programa TriLM y el formato TLM1.
-- Experimentos de cuantización extrema: comparar las salidas del modelo convertido con las del checkpoint original para medir el impacto del redondeo de embeddings, LM head y normas a enteros ternarios.
-- Pruebas de reproducibilidad: verificar la integridad del fichero mediante el SHA-256 publicado (`fab0ab61...cf7a38`) en pipelines de descarga y validación.
-- Investigación sobre formatos de serialización: estudiar la viabilidad del empaquetado de 9 trits por tryte y su codificación UTF-8 como alternativa a formatos binarios convencionales.
-- No es adecuado para atención al cliente, generación de código en producción, RAG ni ningún despliegue estándar con vLLM, TGI, Ollama o llama.cpp.
+- Investigación en cuantización ternaria: el modelo sirve para estudiar cómo se comporta un transformer de 99M con pesos exclusivamente ternarios balanceados y aritmética entera, sin dependencias de frameworks de punto flotante.
+- Desarrollo y depuración de trinix: permite probar de extremo a extremo el sistema operativo ternario emulado, incluyendo la descarga con `wget --tbytes` y la ejecución del programa TriLM.
+- Docencia sobre representación numérica: el formato de trytes (9 trits por tryte, 27 trits por palabra) y la codificación UTF-8 de trytes negativos son un caso práctico para explicar sistemas numéricos no binarios.
+- Emulación de hardware ternario: útil para validar emuladores de ordenadores ternarios balanceados con una carga de trabajo real de inferencia.
+- Experimentos de compresión extrema: con 138,7 MB para 99M de parámetros, sirve como referencia para comparar el coste de almacenamiento de formatos ternarios frente a cuantizaciones de 4 y 8 bits.
+- Pruebas de reproducibilidad: el SHA-256 publicado del fichero permite verificar la integridad de la descarga en pipelines de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido convencional; el modelo se ejecuta en un ordenador ternario balanceado emulado dentro de trinix, no en GPU con CUDA.
-- GPU recomendadas: no disponible; el formato no es compatible con PyTorch, MLX ni llama.cpp, por lo que no se ejecuta en A100, H100 ni RTX 4090 mediante stacks estándar.
-- GPU de consumo: no aplica.
-- Opciones de despliegue: exclusivamente el programa TriLM dentro del sistema operativo trinix; descarga mediante `wget --tbytes`.
-- Latencia y throughput: no disponibles; dependen por completo del emulador ternario subyacente.
-- Tamaño en disco: 145.682.889 bytes (aproximadamente 139 MiB) para el fichero `trilm99m.tlm.tb`.
+- VRAM estimada: no aplica en el sentido habitual, ya que el modelo no se ejecuta con PyTorch, MLX ni llama.cpp; el fichero ocupa 138.753.298 bytes (unos 0,3 GB en disco).
+- GPU recomendadas: no disponible; el modelo está pensado para ejecutarse en el emulador ternario de trinix, no en GPU convencionales.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: exclusivamente trinix (programa TriLM con descarga integrada del modelo); no compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Ejecutable en stacks estándar |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| roman220220/trilm-99m-trinix | 99M | no disponible | `.tlm.tb` (ternario balanceado) | Apache 2.0 | No |
-| SpectraSuite/TriLM_99M_Unpacked (base) | 99M | no disponible | no disponible | Apache 2.0 (según la conversión) | No disponible en la información |
-| Modelos transformer densos de ~100M en FP16/INT8 | ~100M | variable | safetensors, GGUF | variable | Sí |
+| roman220220/trilm-99m-trinix | 99M | No disponible | TLM1 (trytes ternarios) | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| SpectraSuite/TriLM_99M_Unpacked | 99M | No disponible | Checkpoint original (no especificado) | Apache 2.0 | Hugging Face |
+| Modelos transformer de ~100M en punto flotante (p. ej. GPT-2 small, 124M) | ~100M | 1024 tokens (GPT-2) | safetensors, GGUF | MIT (GPT-2) | Amplia, con soporte en llama.cpp y PyTorch |
 
-La comparación con alternativas convencionales de tamaño similar no puede completarse con datos de rendimiento porque no se han publicado benchmarks de este modelo ni del base en la información disponible.
+La comparativa con modelos de punto flotante de tamaño similar es solo orientativa: este modelo no puede ejecutarse en los mismos runtimes y no hay datos de rendimiento publicados para comparar calidad.
 
 ## Limitaciones y advertencias
 
-- El fichero no es utilizable con PyTorch, MLX ni llama.cpp; requiere el ecosistema trinix y su emulador ternario.
-- Las salidas difieren ligeramente de las del checkpoint original debido al redondeo de embeddings, LM head y normas a enteros ternarios.
-- Un modelo de 99M de parámetros tiene una capacidad limitada de razonamiento, conocimiento factual y coherencia en contextos largos; se espera una tasa elevada de alucinación en tareas abiertas.
-- No se documentan idiomas soportados ni sesgos conocidos; se desconoce la composición del dataset de entrenamiento del modelo base.
-- La model card incluye un descargo de responsabilidad de IPSupport LLC que declara el modelo "as is", sin garantías, y exime de responsabilidad por daños derivados de su uso.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe cumplir también los términos del modelo base y evaluar por su cuenta el modelo y sus salidas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del artefacto.
-- No hay información sobre latencia, throughput ni requisitos de memoria del emulador, lo que impide estimar su viabilidad en producción.
+- El fichero no es utilizable con PyTorch, MLX ni llama.cpp; para esos entornos debe usarse el checkpoint original.
+- Los pesos son una versión modificada del modelo base (repaquetado ternario, redondeo de embeddings, LM head y normas, tablas de exp y rotary añadidas), por lo que las salidas difieren ligeramente del original.
+- No hay información sobre idiomas soportados, longitud de contexto ni datos de entrenamiento.
+- No hay benchmarks publicados; se desconoce la calidad de generación.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al tratarse de un modelo de 99M con cuantización extrema, la calidad esperable es limitada.
+- La licencia Apache 2.0 permite uso comercial, pero el autor declara el repositorio "as is", sin garantía, y no se responsabiliza de los resultados ni de daños derivados del uso.
+- El repositorio tiene 0 descargas y 0 likes, sin señales de mantenimiento ni comunidad.
+- El modelo está orientado a un sistema operativo emulado; su uso en producción convencional no está soportado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/roman220220/trilm-99m-trinix
+- Hugging Face: https://huggingface.co/roman220220/trilm-99m-trinix
 - Modelo base: https://huggingface.co/SpectraSuite/TriLM_99M_Unpacked
 - Organización Spectra Suite: https://huggingface.co/SpectraSuite
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

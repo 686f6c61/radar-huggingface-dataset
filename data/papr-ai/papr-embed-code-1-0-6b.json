@@ -5,7 +5,7 @@
   "author": "papr-ai",
   "url": "https://huggingface.co/papr-ai/papr-embed-code-1-0.6b",
   "created_at": "2026-10-19T19:22:42.000Z",
-  "updated_at": "2026-11-12T18:29:43.000Z",
+  "updated_at": "2026-12-15T22:56:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 531,
+  "downloads_30d": 575,
   "trending_score": 0,
   "parameters": 595776512,
   "parameters_human": "595.8M",

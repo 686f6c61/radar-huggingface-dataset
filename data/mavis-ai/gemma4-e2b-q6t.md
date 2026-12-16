@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Gemma4-E2B-Q6T es una cuantizacion data-free del checkpoint oficial google/gemma-4-E2B-it, publicada por mavis-ai para su motor de inferencia propietario R.E.V.I.S. (un "Cognitive OS" local para IA multiagente en Mac). No es un fine-tune: se convierte desde una copia MLX del BF16 original y aplica una receta fija denominada Q6T, que combina MLP codificada en trellis de 6 bits (estilo EXL3, codebook MCG, receta v3-gss100) con proyecciones de atencion y embeddings en affine de 8 bits con grupo 64.
+mavis-ai/Gemma4-E2B-Q6T es una cuantización sin datos de calibración del modelo multimodal google/gemma-4-E2B-it, publicada por mavis-ai para su sistema R.E.V.I.S. (un entorno cognitivo local para Mac con Apple Silicon). El modelo conserva la arquitectura original de Gemma 4 E2B: 35 capas (28 de atención de ventana deslizante de 512 tokens y 7 de atención completa, con las últimas 20 reutilizando K/V de capas anteriores), dimensión oculta 1536, MLP de 6144 en las capas 0-14 y 12288 en las capas 15-34, vocabulario de 262144 tokens y contexto de 131072 tokens.
 
-El modelo base es un transformer denso multimodal (texto, imagen, video y audio) de 35 capas con atencion de ventana deslizante de 512 tokens en 28 capas y atencion completa en 7, con reutilizacion de K/V en las ultimas 20 capas, hidden size 1536, vocabulario de 262.144 tokens y contexto de 131.072 tokens. El pack incluye ademas un drafter MTP Q8 (0,09 GB) para decodificacion especulativa.
+La particularidad de esta ficha es su formato Q6T: las proyecciones MLP (gate, up y down de las 35 capas) se almacenan como tensores codificados con trellis de 6 bits (K6, estilo EXL3, con rotación Hadamard de 128 puntos y vectores de signo por canal), mientras que las proyecciones de atención, las proyecciones de entrada por capa y los embeddings se guardan en 8 bits afín con grupo de 64. El resultado son 5.39 GB (5.0 GiB) de pesos, acompañados de un drafter MTP Q8 de 0.09 GB para decodificación especulativa.
 
-La relevancia practica es limitada y muy especifica: los tensores trellis requieren kernels propios y el modelo no se ejecuta en mlx-lm, mlx-vlm, transformers ni vLLM. Solo funciona en R.E.V.I.S. v1.3.4 o superior, lo que lo convierte en un artefacto cerrado a un ecosistema concreto pese a su licencia Apache 2.0.
+Es relevante ahora porque demuestra un enfoque de cuantización extremo (6 bits en los tensores más grandes) sin conjunto de calibración, pero con una contrapartida importante: no funciona en mlx-lm, mlx-vlm, transformers ni vLLM, sino solo en R.E.V.I.S. v1.3.4 o superior, cuyo motor Q.E.L.V.A.R.I. incluye los kernels de decodificación trellis.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (28 capas de atencion sliding-window de 512 tokens + 7 de atencion completa, reutilizacion de K/V en las ultimas 20); hidden size 1536; MLP intermedio 6144 en capas 0-14 y 12288 en capas 15-34 |
-| Parametros totales | 4.132.262.979 (segun safetensors) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q6T: MLP en trellis K6 (6 bits, codebook MCG estilo EXL3, receta v3-gss100, rotacion Hadamard de 128 puntos, vectores de signo por canal); atencion, embeddings por capa, tabla de embeddings de tokens y LM head en affine 8 bits grupo 64; normas y escalares en BF16; torres de vision y audio en BF16; KV cache en 8 bits en runtime |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (con license_link a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors (model-core y 5 shards trellis), mas drafter MTP Q8 en drafts/ |
+| Arquitectura | Transformer multimodal denso con embeddings de entrada por capa; 35 capas (28 sliding-window de 512 tokens + 7 full attention; las últimas 20 reutilizan K/V) |
+| Parámetros totales | no disponible (el recuento del repo es sin verificar y el autor advierte de no inferir tamaño de pesos ni VRAM a partir de él) |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | 131072 tokens |
+| Tipos de cuantización | Q6T: MLP en trellis K6 (6 bits, codebook MCG estilo EXL3, receta v3-gss100, rotación Hadamard 128 puntos), atención y embeddings en 8 bits afín (grupo 64), normas y layer_scalar en BF16, torres de visión y audio en BF16, KV cache en 8 bits en tiempo de ejecución |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors (core + 5 shards trellis) + drafter MTP Q8 en drafts/ |
+| Tamaño de pesos | 5.39 GB decimales / 5.0 GiB (+ 0.09 GB del drafter) |
+| Librería | trellis |
+| Pipeline | image-text-to-text |
+| Modelo base | google/gemma-4-E2B-it |
+| Entradas | texto, imágenes, vídeo (el modelo base acepta audio, pero Q.E.L.V.A.R.I. no) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso con atencion hibrida: 28 de las 35 capas usan ventana deslizante de 512 tokens y 7 usan atencion completa, con las ultimas 20 capas reutilizando las K/V de capas anteriores para reducir coste de cache. Incorpora embeddings de entrada por capa (tabla propia y proyecciones/gates asociados), vocabulario de 262.144 tokens y cabecera LM atada a los embeddings de tokens. El checkpoint base es instruction-tuned (sufijo -it); no se dispone en la informacion proporcionada de detalles sobre volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La arquitectura subyacente es la de Gemma 4 E2B: un modelo multimodal denso con embeddings de entrada por capa, 35 capas con atención híbrida (28 capas de ventana deslizante de 512 tokens y 7 de atención completa), reutilización de K/V en las últimas 20 capas, dimensión oculta 1536, MLP de tamaño intermedio 6144 en las capas 0-14 y 12288 en las capas 15-34, y vocabulario de 262144 tokens. Incluye torres de visión y audio, aunque el motor de inferencia Q.E.L.V.A.R.I. solo acepta texto, imagen y vídeo.
 
-Esta publicacion concreta no entrena nada: es una conversion data-free desde una copia MLX del BF16 oficial. La cuantizacion aplica una regla fija por clase de modulo (una anchura por clase, sin set de calibracion, sin Hessian rounding, sin importance matrix y sin QAT). Los 105 tensores MLP (gate, up y down de las 35 capas) se codifican en trellis de 6 bits minimizando el MSE sobre pesos rotados; la regla R1 permite degradar a 8 bits affine cualquier tensor MLP cuyo error relativo MSE supere 1,5 veces la mediana de su clase, aunque ningun tensor de este pack la activa. El pack incluye un drafter MTP de 8 bits (0,09 GB) para decodificacion especulativa, integrado en el motor R.E.V.I.S.
+Este repositorio no es un fine-tune: no se aplicó ningún tipo de entrenamiento. Es una derivada cuantizada sin datos a partir de una copia MLX del checkpoint BF16 oficial (la revisión upstream de esa copia no está registrada). La receta Q6T es fija por clase de módulo: los 105 tensores MLP (gate, up, down de las 35 capas) se codifican con trellis de 6 bits minimizando el MSE sobre los pesos rotados, sin conjunto de calibración, sin redondeo Hessian, sin importance matrix y sin QAT. La regla R1 (pasar a 8 bits afín cualquier tensor MLP cuyo error relativo de MSE supere 1.5x la mediana de su clase) se evalúa pero ningún tensor de este pack la activa. El paquete incluye un drafter MTP Q8 (8 bits afín, grupo 64) para decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de hasta 131.072 tokens.
-- Entrada multimodal de imagen y video (pipeline image-text-to-text); el modelo base tambien acepta audio, pero el motor R.E.V.I.S. aun no lo admite.
-- Razonamiento y respuesta instruccional heredados del checkpoint -it de Gemma 4 E2B.
-- Decodificacion especulativa mediante drafter MTP incluido, orientada a reducir latencia en Apple silicon.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling, function calling y flujos agenticos multi-paso: no documentado en la informacion disponible (el ecosistema R.E.V.I.S. se presenta como multiagente, pero la model card no detalla estas capacidades a nivel de modelo).
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en modalidad image-text-to-text.
+- Comprensión de imágenes y vídeo como entrada (la torre de audio existe en el modelo base, pero Q.E.L.V.A.R.I. no la acepta).
+- Contexto largo de 131072 tokens, útil para documentos extensos o conversaciones multi-turno.
+- Decodificación especulativa mediante el drafter MTP Q8 incluido en el paquete.
+- KV cache en 8 bits en tiempo de ejecución para reducir memoria durante la inferencia.
+- Pensamiento multi-paso y agentes: el modelo está diseñado para R.E.V.I.S., un sistema multiagente local.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes locales en Mac con IA multiagente: el pack esta disenado para R.E.V.I.S. v1.3.4+, un "Cognitive OS" 100% local; se usaria como modelo de razonamiento y vision dentro de flujos multiagente que no pueden enviar datos a la nube.
-- Procesamiento de documentos con imagenes en local: gracias a la torre de vision en BF16 y al contexto de 131.072 tokens, puede ingerir capturas, escaneos o paginas renderizadas junto a texto largo en una sola ventana.
-- Analisis de video corto o frames: el pipeline image-text-to-text acepta video, util para resumir o describir secuencias en entornos sin conectividad.
-- Prototipado de agentes con decodificacion especulativa: el drafter MTP Q8 incluido permite medir el impacto de la decodificacion especulativa en latencia sobre Apple silicon dentro del motor R.E.V.I.S.
-- Despliegue en equipos de sobremesa Apple: con 5,39 GB de pesos en decimal (5,0 GiB) y KV cache en 8 bits, cabe en Mac con memoria unificada moderada, adecuado para estaciones de trabajo sin GPU dedicada.
-- Evaluacion de tecnicas de cuantizacion trellis: util como referencia practica de la receta K6 + affine 8 bits (EXL3-style) para investigadores que estudien cuantizacion data-free en modelos multimodales.
+- Asistente local en Mac con Apple Silicon: el modelo está empaquetado específicamente para R.E.V.I.S. en macOS, con pesos de 5.0 GiB y KV cache de 8 bits, lo que permite ejecutar un modelo multimodal de 131072 tokens de contexto en equipos de escritorio con memoria unificada.
+- Análisis de documentos e imágenes en local: al aceptar texto e imagen con contexto de 131072 tokens, puede procesar capturas, diagramas o páginas escaneadas junto con texto largo sin salir del equipo.
+- Sistemas multiagente locales: R.E.V.I.S. está orientado a IA multiagente; este modelo puede actuar como agente con decodificación especulativa para reducir latencia en cadenas de razonamiento.
+- Procesamiento de vídeo de corta duración: la entrada de vídeo permite resumir o etiquetar clips en flujos locales de análisis de medios.
+- Prototipado de investigación en cuantización extrema: el paquete incluye manifiestos (quantization_policy.json, q4t_manifest.json, q4t_sources.json, dense_affine_manifest.json) y sumas SHA-256 que permiten reproducir y auditar la receta Q6T.
+- Evaluación de decodificación especulativa con MTP: el drafter Q8 incluido permite medir ganancias de throughput frente a decodificación autoregresiva estándar en el motor Q.E.L.V.A.R.I.
+- Despliegue en entornos con restricciones de memoria: 5.0 GiB de pesos más 0.09 GB de drafter encajan en equipos con 16 GB de memoria unificada, aunque la ventana de 131072 tokens exige gestionar el KV cache con cuidado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 5,39 GB (decimal) / 5,0 GiB de pesos, mas 0,09 GB del drafter MTP y la KV cache en 8 bits en runtime; el total depende de la longitud de contexto utilizada.
-- Plataforma objetivo: Apple silicon (tag apple-silicon); el modelo esta pensado para memoria unificada de Mac, no para GPU discretas.
-- GPU recomendadas: no aplica en el estado actual; no hay soporte en CUDA ni en motores estandar (mlx-lm, mlx-vlm, transformers, vLLM).
-- Cabe en consumer GPU: no ejecutable en GPU de consumo con los motores habituales; en Apple silicon requiere R.E.V.I.S. v1.3.4 o superior.
-- Opciones de despliegue: exclusivamente el motor de inferencia integrado en R.E.V.I.S. v1.3.4+ (los kernels trellis forman parte del motor). Ollama, llama.cpp, TGI y vLLM no son compatibles.
-- Latencia y throughput: no disponibles; la model card solo indica que el drafter MTP habilita decodificacion especulativa, sin cifras.
+- VRAM/memoria estimada: 5.39 GB (5.0 GiB) de pesos más 0.09 GB del drafter MTP; el KV cache en 8 bits añade memoria proporcional a la longitud de contexto utilizada (no se proporciona cifra concreta).
+- GPU recomendadas: Apple Silicon exclusivamente, ya que el modelo requiere los kernels trellis de Q.E.L.V.A.R.I. dentro de R.E.V.I.S. v1.3.4 o superior; no se especifican modelos de chip concretos.
+- GPU consumer: no funciona en GPUs NVIDIA ni en mlx-lm, mlx-vlm, transformers o vLLM; solo en Mac con Apple Silicon mediante R.E.V.I.S.
+- Opciones de despliegue: R.E.V.I.S. v1.3.4+ (motor Q.E.L.V.A.R.I.). No compatible con llama.cpp, Ollama, TGI, vLLM, mlx-lm ni mlx-vlm.
+- Latencia y throughput: no disponibles; el paquete incluye decodificación especulativa con drafter MTP Q8, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mavis-ai/Gemma4-E2B-Q6T | 4.132 M | 131.072 | texto, imagen, video (audio en base) | Apache 2.0 | solo R.E.V.I.S. v1.3.4+ |
-| google/gemma-4-E2B-it (base) | no disponible en la informacion | 131.072 | texto, imagen, video, audio | licencia Gemma 4 | ecosistema estandar (transformers, MLX, etc.) |
-| Otras cuantizaciones del mismo base (p. ej. MLX o GGUF) | 4.132 M | 131.072 | segun base | segun distribuidor | mlx-lm, llama.cpp, Ollama, etc. |
+| mavis-ai/Gemma4-E2B-Q6T | no disponible (base E2B) | 131072 | safetensors trellis (Q6T) | apache-2.0 | Solo R.E.V.I.S. v1.3.4+ |
+| google/gemma-4-E2B-it | no disponible | 131072 | safetensors BF16 | Gemma 4 (enlace en la ficha) | Hugging Face, ecosistema estándar |
+| Otras cuantizaciones de Gemma 4 E2B | no disponible | 131072 | GGUF, MLX, etc. | según autor | mlx-lm, llama.cpp, Ollama |
 
-La comparativa con alternativas de otros fabricantes del mismo tamano no esta disponible en la informacion proporcionada.
+La comparativa se limita al modelo base y a cuantizaciones genéricas porque no se dispone de datos de benchmarks ni de especificaciones de terceros en la información proporcionada. La diferencia clave frente al base es el tamaño (5.0 GiB frente al BF16) y la incompatibilidad con el ecosistema estándar de inferencia.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los tensores MLP trellis (.trellis, .suh, .svh) exigen kernels propios; el modelo no funciona en mlx-lm, mlx-vlm, transformers ni vLLM, solo en R.E.V.I.S. v1.3.4 o superior.
-- Procedencia incompleta: la revision upstream de la copia MLX desde la que se convirtio no esta registrada en el repositorio.
-- Verificacion de conversion: los flags del conversor (runtime_forward_verified, inference_test_run) describen la comprobacion de bytes frente a la especificacion, no un forward pass del motor; el soporte del motor llego despues, con R.E.V.I.S. v1.3.4.
-- Cuantizacion data-free sin calibracion: no hay garantia de preservacion de calidad mas alla del criterio MSE sobre pesos rotados; no se han publicado evaluaciones.
-- Idiomas soportados no documentados; el comportamiento multilingue depende del modelo base y no esta verificado en este pack.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones especificas de esta cuantizacion.
-- Sesgos conocidos: no documentados en la informacion disponible; se heredan los del checkpoint Gemma 4 E2B original.
-- Licencia: Apache 2.0 en el repositorio, pero enlaza a la licencia de Gemma 4 de Google; conviene revisar los terminos de uso comercial del modelo base antes de produccion.
-- Audio no soportado por el motor R.E.V.I.S. pese a que el modelo base lo acepta.
-- El autor declina cualquier titularidad sobre el modelo; es un derivado redistribuido, no un fine-tune.
+- Compatibilidad restringida: los tensores MLP usan codificación trellis (.trellis, .suh, .svh) que exige los kernels de Q.E.L.V.A.R.I.; el modelo no funciona en mlx-lm, mlx-vlm, transformers ni vLLM, solo en R.E.V.I.S. v1.3.4 o superior.
+- La verificación del conversor comprobó los bytes almacenados frente a la especificación, no una pasada forward completa de Q.E.L.V.A.R.I.; el autor indica que Q.E.L.V.A.R.I. lo carga desde R.E.V.I.S. v1.3.4.
+- El audio no está soportado por Q.E.L.V.A.R.I. aunque el modelo base lo acepte.
+- No hay datos de benchmarks ni de idiomas soportados; el riesgo de alucinación y los sesgos no están documentados en la información disponible.
+- La revisión upstream de la copia MLX desde la que se convirtió el checkpoint BF16 no está registrada, lo que dificulta la trazabilidad exacta del origen.
+- La licencia apache-2.0 se acompaña de un enlace a la licencia de Gemma 4 de Google; conviene revisar las condiciones de uso comercial del modelo base antes de desplegarlo en producción.
+- El recuento de parámetros del repositorio está sin verificar y el autor advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir de él.
+- El modelo no ha recibido entrenamiento alguno; es una derivada cuantizada sin calibración, por lo que la degradación de calidad frente al BF16 no está cuantificada en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mavis-ai/Gemma4-E2B-Q6T
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Web oficial de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
+- Web de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
 - X de mavis-ai: https://x.com/mavis_ai_jp
-- Paper referenciado en tags: arxiv:2607.02770 (no verificado en la informacion disponible)
+- Paper referenciado en tags (arxiv:2607.02770): https://arxiv.org/abs/2607.02770

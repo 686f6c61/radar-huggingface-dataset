@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "locraftapp/loxi-edit-fp8",
+  "slug": "locraftapp-loxi-edit-fp8",
+  "author": "locraftapp",
+  "url": "https://huggingface.co/locraftapp/loxi-edit-fp8",
+  "created_at": "2026-12-16T14:57:30.000Z",
+  "updated_at": "2026-12-16T15:09:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "video-to-video",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "video-to-video",
+    "character-replacement",
+    "video-editing",
+    "safetensors",
+    "quantized",
+    "fp8",
+    "real-time",
+    "cuda",
+    "wan2.1",
+    "loxi-edit",
+    "locavatar",
+    "base_model:Soul-AILab/Loxi-Edit",
+    "base_model:quantized:Soul-AILab/Loxi-Edit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3073095552,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "Soul-AILab/Loxi-Edit, Wan-AI/Wan2.1-T2V-1.3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accès libre - Editions Hatier",
+      "url": "https://www.editions-hatier.fr/acces-libre",
+      "snippet": "Votre manuel en accès libre est à l'identique de votre manuel papier avec quelques enrichissements supplémentaires, mais il ne …Read more"
+    }
+  ]
+}

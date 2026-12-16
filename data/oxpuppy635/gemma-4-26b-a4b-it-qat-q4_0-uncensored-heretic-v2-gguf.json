@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 876,
+  "downloads_30d": 883,
   "trending_score": 0,
   "parameters": 25233142046,
   "parameters_human": "25.23B",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "alphawolfdev/gemma-4-26B-A4B-it-qat-q4_0-uncensored-heretic-v2-GGUF",
+  "renamed_at": "2026-12-16T15:26:19.510Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,52 +2,48 @@
 
 ## Resumen
 
-El modelo `ronke21/rlcl-Qwen2.5-7B-Instruct-msvamp-s123` es un ajuste fino (fine-tuning) del modelo Qwen2.5-7B-Instruct desarrollado por el usuario ronke21. Se trata de un experimento de investigacion centrado en el fenomeno del "olvido catastrofico" (catastrophic forgetting) en el contexto de tecnicas RLCL (Reinforcement Learning with Contrastive Learning, segun la nomenclatura del autor), aplicado sobre el conjunto de datos msvamp. El modelo se distribuye como un merge de adaptadores LoRA sobre el modelo base, en formato safetensors y con la libreria transformers.
+`ronke21/rlcl-Qwen2.5-7B-Instruct-msvamp-s123` es un ajuste fino (fine-tune) del modelo Qwen2.5-7B-Instruct publicado por el usuario ronke21 en Hugging Face. Por las etiquetas del repositorio (`rlcl`, `forgetting`, `lora-merged`) y el sufijo `msvamp-s123`, se trata de un experimento de investigación sobre aprendizaje continuo o mitigación de olvido catastrófico (catastrophic forgetting) mediante adaptadores LoRA fusionados en los pesos base, probablemente dentro de un protocolo de tipo RLCL (reinforcement learning / continual learning) con una semilla concreta (s123).
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-7B-Instruct, con aproximadamente 7.615 millones de parametros. Dado que el modelo base Qwen2.5-7B-Instruct soporta una ventana de contexto de 32.768 tokens (extensible a 131.072 mediante YaRN), es razonable asumir que este fine-tuning conserva dicha configuracion, aunque la ficha del autor no documenta explicitamente los detalles de contexto, idiomas ni licencia.
+El modelo conserva la arquitectura y el tamaño del Qwen2.5-7B-Instruct original: un transformer denso de 7.615.616.512 parámetros en formato safetensors, con capacidad de generación de texto conversacional. Su relevancia es limitada fuera del contexto de investigación: no hay model card descriptiva, no se declaran idiomas ni licencia, el repositorio está restringido (gated) y no tiene descargas ni likes en el momento de la consulta.
 
-La relevancia de este modelo es fundamentalmente experimental: se publica como artefacto de investigacion sobre olvido catastrofico, con cero descargas y cero likes en el momento de la consulta, y con acceso restringido (gated). No esta pensado como modelo de produccion, sino como evidencia empirica de un estudio sobre la preservacion de capacidades tras el ajuste fino.
+Al estar construido sobre Qwen2.5-7B-Instruct, hereda las capacidades base de ese modelo (razonamiento, código, matemáticas, multilingüismo, tool calling), pero no hay evidencia publicada de que el ajuste fino las preserve o las mejore.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
+| Arquitectura | Transformer denso (familia Qwen2, derivado de Qwen2.5-7B-Instruct) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha del autor (el modelo base Qwen2.5-7B-Instruct soporta 32.768 tokens nativos) |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors en precision completa) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 15.2 GB |
-| Modelo base | Qwen/Qwen2.5-7B-Instruct |
-| Acceso | Restringido (gated) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 131.072 tokens, pero no se confirma para este fine-tune) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ/GPTQ no publicadas en el repo) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un merge de LoRA sobre Qwen2.5-7B-Instruct, segun indica la etiqueta `lora-merged`. La arquitectura subyacente es la de Qwen2.5: un transformer decoder-only con atencion por query/key/value agrupadas (GQA), normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El modelo base emplea un tokenizador BPE con un vocabulario de aproximadamente 151.000 tokens y soporta contextos largos mediante YaRN.
+La arquitectura subyacente es la de Qwen2.5-7B-Instruct: un transformer decoder-only denso con atención completa, normalización RMSNorm, activación SwiGLU y embeddings ligados, entrenado originalmente por Alibaba Qwen con datos multilingües y posteriores fases de instrucción y alineación (SFT y RLHF/DPO según la documentación pública de Qwen2.5).
 
-El ajuste fino se ha realizado sobre el dataset msvamp (segun la nomenclatura del identificador), en el marco de un estudio sobre olvido catastrofico etiquetado como `rlcl` y `forgetting`. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO adicionales. El sufijo `s123` sugiere una semilla o configuracion experimental concreta. La innovacion tecnica declarada es el uso de RLCL (presumiblemente una variante de aprendizaje por refuerzo con aprendizaje contrastivo) orientada a mitigar el olvido de capacidades previas durante el ajuste.
+Sobre ese modelo base, este repositorio aplica un ajuste fino con LoRA que posteriormente se fusiona en los pesos (`lora-merged`), lo que explica que el repositorio contenga pesos completos en safetensors (15,2 GB) en lugar de solo adaptadores. Las etiquetas `rlcl` y `forgetting` sugieren que el entrenamiento se orienta a evaluar o mitigar el olvido catastrófico en un esquema de aprendizaje continuo o por refuerzo, con una semilla identificada como `s123`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, hiperparámetros, ni si hubo fases adicionales de RLHF o DPO en este fine-tune concreto.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen2.5-7B-Instruct.
-- Razonamiento y matematicas: el modelo base destaca en tareas de razonamiento aritmetico y resolucion de problemas; se espera que el fine-tuning preserve parcialmente estas capacidades, aunque el objetivo del estudio es precisamente medir su degradacion.
-- Generacion de codigo: capacidad heredada del modelo base, no verificada en este fine-tuning.
-- Soporte de tool calling / function calling: heredado del modelo base, no documentado en la ficha del autor.
-- Capacidades multilingues: heredadas del modelo base (Qwen2.5 soporta multiples idiomas), aunque no se documentan en esta ficha.
-- Modo thinking: no disponible en este fine-tuning (Qwen2.5-Instruct no incorpora modo de razonamiento explicito).
-- Vision y audio: no soportados (modelo exclusivamente de texto).
+- Generación de texto conversacional en formato chat, heredada del modelo base Qwen2.5-7B-Instruct.
+- Razonamiento, matemáticas y generación de código según las capacidades del modelo base (no verificadas específicamente tras el fine-tune).
+- Soporte de tool calling / function calling heredado del formato de chat de Qwen2.5 (no confirmado en este checkpoint).
+- Capacidades multilingües del modelo base (no declaradas en este repositorio).
+- Posible modo de razonamiento extendido mediante etiquetas think, si el ajuste fino preserva el comportamiento del base (no confirmado).
+- No se declaran capacidades de visión, audio ni agentes específicas para este checkpoint.
 
 ## Casos de uso
 
-- Investigacion sobre olvido catastrofico: el modelo sirve como artefacto experimental para comparar la retencion de capacidades del modelo base frente al ajustado, midiendo la degradacion en benchmarks como MMLU o GSM8K antes y despues del fine-tuning.
-- Reproducibilidad de experimentos RLCL: permite a otros investigadores replicar las condiciones del estudio (semilla s123, dataset msvamp) y contrastar resultados con variantes del mismo autor.
-- Analisis de merges LoRA: util para estudiar como afecta el merge de adaptadores a los pesos finales y a la estabilidad numerica del modelo en inferencia.
-- Evaluacion de robustez conversacional: permite comparar la calidad de respuestas multi-turno frente al Qwen2.5-7B-Instruct original en tareas de dialogo.
-- Estudio de sesgos inducidos por fine-tuning: al ser un ajuste sobre un dataset especifico, permite analizar si el proceso introduce sesgos o deriva distribucional respecto al base.
-- Pruebas de pipelines de evaluacion: sirve como caso de prueba para herramientas de evaluacion de modelos (lm-evaluation-harness, etc.) que necesiten un checkpoint fine-tuneado de 7B con pesos safetensors.
+- Investigación sobre olvido catastrófico: el modelo sirve como checkpoint experimental para comparar cómo un ajuste LoRA fusionado afecta al rendimiento en tareas previas frente al Qwen2.5-7B-Instruct original.
+- Reproducción de experimentos de aprendizaje continuo: el sufijo `s123` permite replicar una semilla concreta en estudios de RLCL o fine-tuning secuencial.
+- Evaluación comparativa de checkpoints: útil como punto de referencia en pipelines de evaluación automatizada (MMLU, GSM8K, HumanEval) frente al modelo base.
+- Generación de texto conversacional en entornos de laboratorio: puede desplegarse con transformers o TGI para pruebas internas de diálogo multirronda, siempre que se acepte la restricción de acceso.
+- Estudio de degradación de capacidades: permite medir si el ajuste fino introduce regresiones en código, matemáticas o multilingüismo respecto al base.
+- Base para nuevos fine-tunes: al estar fusionado en safetensors, puede usarse como punto de partida para experimentos posteriores de LoRA o DPO en investigación.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15-16 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 20-24 GB.
-- VRAM estimada en cuantizacion 8 bits: en torno a 8-9 GB de pesos, con overhead total de 12-14 GB.
-- VRAM estimada en cuantizacion 4 bits (si se generan pesos GGUF/AWQ a partir del checkpoint): en torno a 4-5 GB de pesos, con overhead total de 8-10 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para FP16; RTX 3090/4090 o RTX 4080 para cuantizaciones de 8 y 4 bits.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en FP16 con contexto moderado, y en RTX 3090, 4080 o inferiores con cuantizacion.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (etiqueta `text-generation-inference` presente), vLLM, llama.cpp u Ollama si se generan pesos GGUF a partir del checkpoint safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15-16 GB para pesos más overhead de activaciones y KV cache.
+- VRAM estimada en cuantización 8 bits: alrededor de 8-9 GB; en 4 bits (GPTQ/AWQ/GGUF Q4): aproximadamente 4-5 GB.
+- GPU recomendadas para FP16: A100 40GB, H100, L40S o RTX 4090 (24 GB) con margen para contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 con contexto limitado, y en GPUs de 8-12 GB si se cuantiza a 4-8 bits.
+- Opciones de despliegue: transformers, text-generation-inference (TGI, etiqueta `text-generation-inference` presente), endpoints compatibles; vLLM y llama.cpp/Ollama serían viables si se generan cuantizaciones GGUF, no publicadas en el repo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| ronke21/rlcl-Qwen2.5-7B-Instruct-msvamp-s123 | 7.615 M | no disponible (base: 32.768) | no disponible | Gated, 0 descargas | Fine-tuning experimental sobre olvido catastrofico |
-| Qwen/Qwen2.5-7B-Instruct | 7.615 M | 32.768 (extensible a 131.072 con YaRN) | Apache 2.0 (segun el modelo base) | Publico | Modelo base original, ampliamente evaluado |
-| Mistral-7B-Instruct-v0.3 | 7.248 M | 32.768 | Apache 2.0 | Publico | Alternativa 7B con contexto similar |
-| Llama-3.1-8B-Instruct | 8.030 M | 131.072 | Llama 3.1 Community License | Publico (gated) | Alternativa 8B con contexto nativo mayor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ronke21/rlcl-Qwen2.5-7B-Instruct-msvamp-s123 | 7,6B | No disponible | No disponible | Gated en Hugging Face |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | 131.072 tokens | Apache 2.0 (según model card pública de Qwen) | Público en Hugging Face |
+| Mistral-7B-Instruct-v0.3 | 7,2B | 32.768 tokens | Apache 2.0 | Público en Hugging Face |
+| Llama-3.1-8B-Instruct | 8,0B | 131.072 tokens | Llama 3.1 Community License | Gated en Hugging Face |
+
+El checkpoint de ronke21 no aporta mejoras documentadas frente al Qwen2.5-7B-Instruct original; su interés es exclusivamente experimental.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que limita su uso inmediato.
-- Licencia no disponible: no se especifica licencia, por lo que no se puede garantizar el uso comercial; se debe contactar con el autor o asumir las restricciones del modelo base (Apache 2.0 en Qwen2.5).
-- Cero adopcion: sin descargas ni likes, no hay evidencia de validacion por parte de la comunidad.
-- Riesgo de olvido catastrofico: el propio proposito del modelo es estudiar el olvido; es esperable que haya degradado capacidades del modelo base en tareas no representadas en msvamp.
-- Riesgo de alucinacion: heredado del modelo base y potencialmente agravado por el fine-tuning sobre un dataset especifico.
-- Idiomas no documentados: no se especifica que idiomas conserva el fine-tuning; el modelo base es multilingue, pero el ajuste puede haber sesgado la distribucion.
-- Contexto no documentado: no se confirma que el fine-tuning preserve la ventana de 32.768 tokens del base.
-- Sin benchmarks: no hay evidencia cuantitativa de rendimiento, por lo que no se recomienda su uso en produccion sin evaluacion previa.
-- Modelo de investigacion: no esta pensado para despliegue en produccion ni para tareas criticas.
+- Ausencia total de model card: no hay descripción del entrenamiento, dataset, hiperparámetros ni evaluación.
+- Licencia no declarada: no se puede asumir uso comercial permitido; el acceso restringido (gated) añade una barrera adicional.
+- Idiomas no declarados: no se garantiza el soporte multilingüe del modelo base tras el fine-tune.
+- Riesgo de olvido catastrófico: las etiquetas `forgetting` y `rlcl` sugieren que el ajuste puede degradar capacidades del modelo base, algo que debe verificarse empíricamente.
+- Riesgo de alucinación: inherente a los modelos de 7B, sin evaluación publicada que lo cuantifique.
+- Sin benchmarks ni métricas: imposible comparar objetivamente su rendimiento con alternativas.
+- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni validación externa.
+- No se publican cuantizaciones: el despliegue en hardware limitado requiere generarlas manualmente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-7B-Instruct-msvamp-s123
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

@@ -2,49 +2,53 @@
 
 ## Resumen
 
-El modelo `ronke21/rlcl-Qwen2.5-7B-Instruct-asdiv-s123` es un ajuste fino (fine-tune) del modelo Qwen2.5-7B-Instruct desarrollado por el usuario ronke21 en Hugging Face. Se enmarca en la línea de investigación de "rlcl" (probablemente *Reinforcement Learning with Continual Learning* o similar) y está etiquetado explícitamente con el término "forgetting", lo que sugiere que su propósito es estudiar o mitigar el olvido catastrófico durante el ajuste fino. El sufijo "asdiv-s123" apunta a un entrenamiento orientado a tareas de razonamiento matemático, concretamente el dataset ASDiv (Arithmetic Story Dataset for Dynamic reasoning).
+`rlcl-Qwen2.5-7B-Instruct-asdiv-s123` es un modelo de lenguaje de 7.615 millones de parámetros derivado de Qwen2.5-7B-Instruct, publicado por el usuario ronke21 en Hugging Face. Se trata de un ajuste fino mediante LoRA ya fusionado en los pesos (`lora-merged`), orientado a experimentos de *reinforcement learning* con olvido controlado (*continual learning* / *forgetting*), según indican las etiquetas del repositorio (`rlcl`, `forgetting`).
 
-Técnicamente es un transformer decoder-only de 7.615.616.512 parámetros (aproximadamente 7.6B), con los pesos fusionados a partir de un adaptador LoRA (tag `lora-merged`), lo que significa que el repositorio contiene los pesos completos del modelo resultante y no el adaptador por separado. El repositorio ocupa 15,2 GB en formato safetensors, coherente con un modelo de 7.6B parámetros en precisión FP16/BF16.
+El modelo mantiene la arquitectura Qwen2 de su base y se distribuye en formato `safetensors` bajo la librería `transformers`, con soporte para `text-generation-inference` y endpoints compatibles. El repositorio ocupa 15,2 GB y el acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-Su relevancia es limitada y muy específica: se trata de un artefacto de investigación con 0 descargas y 0 likes en el momento de redactar esta ficha, acceso restringido (gated) y sin licencia declarada. No es un modelo pensado para producción general, sino para experimentación académica sobre olvido catastrófico y ajuste fino selectivo en dominios matemáticos.
+Su relevancia es limitada y de carácter experimental: no cuenta con descargas ni *likes*, no publica licencia ni idiomas declarados, y no hay información sobre datos de entrenamiento, benchmarks o configuración de cuantización. Debe tratarse como un artefacto de investigación reproducible más que como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 7.615.616.512 (≈7,6B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta 32.768 tokens nativos, ampliables, pero no se confirma para este fine-tune) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | no disponible (heredados del modelo base Qwen2.5, que soporta multiples idiomas, pero no se declaran en esta ficha) |
-| Licencia | no disponible |
+| Arquitectura | Transformer (familia Qwen2, decoder-only) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la base Qwen2.5-7B-Instruct soporta hasta 131.072 tokens, pero este fine-tune no lo declara) |
+| Tipos de cuantizacion | No disponible (solo pesos safetensors en el repositorio) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen2.5-7B-Instruct |
+| Tamano del repositorio | 15,2 GB |
+| Libreria / runtime | transformers, text-generation-inference, endpoints compatibles |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-7B-Instruct: un transformer decoder-only con atención por componentes (RoPE, GQA —*grouped query attention*—, SwiGLU en el FFN y normalización RMSNorm). Sobre esta base se ha aplicado un ajuste fino supervisado (SFT) mediante LoRA, cuyos pesos se han fusionado posteriormente con los del modelo base (`lora-merged`), de modo que el repositorio contiene un checkpoint completo listo para cargar con `transformers`.
+El modelo parte de Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7.615 millones de parámetros con atención completa y RoPE. Sobre esa base se ha aplicado un ajuste fino con LoRA que posteriormente se ha fusionado en los pesos (`lora-merged`), de modo que la inferencia no requiere adaptadores adicionales.
 
-El nombre del modelo indica que el entrenamiento se ha realizado sobre el dataset ASDiv (Arithmetic Story Dataset for Dynamic reasoning), un conjunto de problemas matemáticos de enunciado en lenguaje natural, con una semilla o configuración identificada como "s123". La etiqueta "rlcl" y el tag "forgetting" sugieren que el objetivo experimental era medir o mitigar la degradación de capacidades generales al especializar el modelo en matemáticas. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO adicionales.
+Las etiquetas `rlcl` y `forgetting` sugieren un entrenamiento de tipo *reinforcement learning* orientado a estudiar el olvido catastrófico o la retención de capacidades durante el ajuste continuo. El sufijo `asdiv-s123` apunta a un experimento sobre el conjunto ASDiv (aritmética de problemas verbales) con una semilla concreta (123). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni hiperparámetros del LoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Qwen2.5-7B-Instruct.
-- Razonamiento matemático sobre problemas de enunciado (ASDiv), presumiblemente reforzado por el ajuste fino.
-- Soporte de conversación multi-turno (tag `conversational`).
-- Compatibilidad con Text Generation Inference (tag `text-generation-inference`) y endpoints compatibles.
-- No se confirma soporte de tool calling, function calling ni capacidades de agente en la información disponible.
-- No se confirma soporte multilingüe explícito en esta ficha, aunque el modelo base Qwen2.5 es multilingüe.
-- No se declaran capacidades de visión, audio ni modo "thinking".
+- Generación de texto conversacional en formato instruct, heredada de Qwen2.5-7B-Instruct.
+- Razonamiento y resolución de problemas matemáticos verbales, presumiblemente reforzados por el ajuste sobre ASDiv.
+- Soporte de tool calling y function calling: no confirmado en este fine-tune; la base Qwen2.5-7B-Instruct lo soporta, pero el ajuste podría degradarlo.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas tras el ajuste.
+- Multilingüismo: no disponible; la base soporta más de 29 idiomas, pero este modelo no declara idiomas.
+- Modo *thinking*: no disponible.
+- Visión y audio: no soportados (modelo exclusivamente de texto).
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: el modelo sirve como artefacto experimental para comparar la retención de capacidades generales antes y después del ajuste fino en ASDiv, gracias a su etiqueta explícita "forgetting".
-- Evaluación de técnicas de fusión LoRA: al estar los pesos fusionados, permite analizar el impacto de la fusión en la calidad final frente a mantener el adaptador separado.
-- Reproducción de experimentos académicos: útil para replicar resultados de ajuste fino selectivo en dominios matemáticos con una semilla concreta (s123).
-- Benchmarking de razonamiento aritmético: puede emplearse como línea base especializada en problemas de enunciado tipo ASDiv dentro de pipelines de evaluación comparativa.
-- Estudio de degradación de instrucciones: permite medir si el ajuste en matemáticas afecta a la adherencia a instrucciones generales del modelo base.
-- Docencia y formación: útil en cursos de ajuste fino y evaluación de modelos como ejemplo de fine-tune con LoRA fusionado y acceso restringido.
+- Investigación sobre olvido catastrófico: el modelo sirve como punto de comparación frente a Qwen2.5-7B-Instruct para medir cuánto se degradan capacidades generales tras un ajuste LoRA específico en tareas aritméticas.
+- Reproducción de experimentos de RL continual: con la semilla `s123` y el dataset ASDiv identificables, permite replicar resultados de retención y transferencia.
+- Evaluación de técnicas de fusión de adaptadores: al estar el LoRA fusionado, se puede comparar el efecto de la fusión frente al adaptador sin fusionar en la misma tarea.
+- Banco de pruebas de robustez matemática: útil para analizar si el ajuste mejora el rendimiento en problemas verbales aritméticos a costa de otras habilidades.
+- Estudio de degradación de tool calling: permite cuantificar si el ajuste rompe el soporte de llamadas a funciones de la base.
+- Docencia y formación en ajuste fino: ejemplo práctico y pequeño (15,2 GB) para ilustrar pipelines LoRA + merge + evaluación en modelos de 7B.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 20-24 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB (no se publican cuantizaciones oficiales, requeriría conversión manual).
-- VRAM estimada en cuantización de 4 bits: en torno a 4-5 GB (conversión manual a GGUF/AWQ/GPTQ).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en producción; RTX 4090 (24 GB) para FP16 en single-GPU.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 y en GPUs con 8-12 GB si se cuantiza a 8 o 4 bits.
-- Opciones de despliegue: `transformers` (nativo), Text Generation Inference (tag oficial), vLLM (compatible con arquitectura Qwen2), llama.cpp/Ollama tras conversión a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en fp16/bf16: aproximadamente 15,2 GB solo para pesos, más memoria para KV cache y activaciones; en la práctica se recomienda entre 18 y 24 GB.
+- En cuantización de 8 bits: alrededor de 8 GB de pesos, con picos de 10-12 GB.
+- En cuantización de 4 bits (si se genera con herramientas externas como llama.cpp o bitsandbytes): alrededor de 4-5 GB de pesos, con picos de 6-8 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o A6000 para inferencia en fp16 con contexto largo; RTX 4090 (24 GB) suficiente para fp16 con contexto moderado.
+- GPU de consumo: cabe en RTX 4090, RTX 3090 y, en cuantización de 4 bits, en GPUs de 8-12 GB como RTX 4070 o RTX 3060 12 GB.
+- Opciones de despliegue: `transformers`, `text-generation-inference` (TGI), endpoints compatibles de Hugging Face; vLLM, llama.cpp u Ollama requerirían conversión previa a sus formatos, no incluida en el repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ronke21/rlcl-Qwen2.5-7B-Instruct-asdiv-s123 | 7,6B | no disponible | no disponible | Gated, 0 descargas |
-| Qwen/Qwen2.5-7B-Instruct | 7,6B | 32.768 tokens (nativo) | Apache 2.0 (modelo base) | Publico, ampliamente usado |
-| Qwen/Qwen2.5-Math-7B-Instruct | 7,6B | 4.096 tokens | Apache 2.0 | Publico |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128.000 tokens | Llama 3.1 Community License | Gated |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rlcl-Qwen2.5-7B-Instruct-asdiv-s123 | 7,6 B | No disponible (base: 131.072) | No publicado | No disponible | Gated, 0 descargas |
+| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 131.072 tokens | Publicado por Qwen (MMLU, HumanEval, GSM8K, etc.) | Apache 2.0 (según ficha de Qwen) | Abierto, muy usado |
+| Meta-Llama-3.1-8B-Instruct | 8,0 B | 131.072 tokens | Publicado por Meta | Llama 3.1 Community License | Abierto con registro |
+| Mistral-7B-Instruct-v0.3 | 7,2 B | 32.768 tokens | Publicado por Mistral | Apache 2.0 | Abierto |
 
-El modelo aquí descrito se diferencia de sus alternativas por ser un artefacto de investigación con acceso restringido y sin licencia declarada, frente a los modelos base y matemáticos de Qwen, que son públicos y con licencia Apache 2.0. Para uso en producción, Qwen2.5-7B-Instruct o Qwen2.5-Math-7B-Instruct son opciones preferibles por trazabilidad legal y disponibilidad.
+La comparativa directa con alternativas de la misma categoría no está disponible en la información proporcionada; los datos de los modelos de referencia proceden de sus fichas públicas y se incluyen solo como orientación.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o consultar el modelo base (Apache 2.0) y las condiciones del repositorio gated.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para reproducibilidad y despliegue automatizado.
-- Riesgo de olvido catastrófico: el propio tag "forgetting" indica que el ajuste puede haber degradado capacidades generales del modelo base; no se recomienda como sustituto generalista de Qwen2.5-7B-Instruct.
-- Sesgos: no documentados; hereda los sesgos del modelo base y del dataset ASDiv, sin que se hayan publicado evaluaciones al respecto.
-- Riesgo de alucinación: no evaluado en la información disponible; los fine-tunes especializados en matemáticas pueden producir razonamientos plausibles pero incorrectos fuera de distribución.
-- Idiomas: no declarados; el ajuste en ASDiv (mayoritariamente inglés) puede degradar el rendimiento en otros idiomas respecto al modelo base.
-- Sin cuantizaciones oficiales: para desplegar en hardware limitado hay que generar GGUF/AWQ/GPTQ manualmente, con riesgo de degradación no medida.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora en ASDiv ni de retención en tareas generales.
-- Madurez: 0 descargas y 0 likes; sin validación comunitaria.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que dificulta la reproducibilidad y la integración en pipelines automáticos.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de que el ajuste mejore ASDiv ni de cuánto degrada otras capacidades.
+- Riesgo de olvido catastrófico: el propio etiquetado (`forgetting`) indica que el ajuste puede haber erosionado habilidades generales de la base.
+- Idiomas no declarados: no se garantiza el multilingüismo de Qwen2.5-7B-Instruct tras el ajuste.
+- Tool calling y modo agente no verificados: pueden haberse degradado con el LoRA.
+- Sesgos: no hay información sobre evaluación de sesgos; hereda los de Qwen2.5-7B-Instruct y los del dataset ASDiv.
+- Riesgo de alucinación: no evaluado; los modelos de 7B ajustados en tareas estrechas suelen generalizar peor fuera de dominio.
+- Sin cuantizaciones oficiales: usar el modelo en 4 u 8 bits requiere generarlas externamente y validar su calidad.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-7B-Instruct-asdiv-s123
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Dataset ASDiv (referencia): https://huggingface.co/datasets/MU-NLPC/Calc-asdiv_a
-- Documentación de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- Text Generation Inference: https://github.com/huggingface/text-generation-inference

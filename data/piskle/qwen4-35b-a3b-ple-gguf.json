@@ -5,7 +5,7 @@
   "author": "piskle",
   "url": "https://huggingface.co/piskle/Qwen4-35B-A3B-PLE-GGUF",
   "created_at": "2026-12-12T16:42:57.000Z",
-  "updated_at": "2026-12-14T06:46:25.000Z",
+  "updated_at": "2026-12-16T11:57:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 886,
+  "downloads_30d": 1155,
   "trending_score": 0,
   "parameters": 20480458752,
   "parameters_human": "20.48B",

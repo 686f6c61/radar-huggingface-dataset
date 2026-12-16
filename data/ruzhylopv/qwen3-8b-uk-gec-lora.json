@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "ruzhylopv/qwen3-8b-uk-gec-lora",
+  "slug": "ruzhylopv-qwen3-8b-uk-gec-lora",
+  "author": "ruzhylopv",
+  "url": "https://huggingface.co/ruzhylopv/qwen3-8b-uk-gec-lora",
+  "created_at": "2026-12-16T18:27:27.000Z",
+  "updated_at": "2026-12-16T18:28:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "grammatical-error-correction",
+    "text-generation",
+    "uk",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:adapter:Qwen/Qwen3-8B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 698419728,
+  "storage_human": "698 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

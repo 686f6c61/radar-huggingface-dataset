@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "FixIA/NodeSnap-Qwen2.5-VL-3B",
+  "slug": "fixia-nodesnap-qwen2-5-vl-3b",
+  "author": "FixIA",
+  "url": "https://huggingface.co/FixIA/NodeSnap-Qwen2.5-VL-3B",
+  "created_at": "2026-12-16T17:11:34.000Z",
+  "updated_at": "2026-12-16T17:20:03.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "nodesnap",
+    "web-agent",
+    "gui-grounding",
+    "vision-language-model",
+    "element-tokens",
+    "dom",
+    "image-text-to-text",
+    "en",
+    "dataset:osunlp/Multimodal-Mind2Web",
+    "base_model:Qwen/Qwen2.5-VL-3B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-VL-3B-Instruct",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6519425,
+  "parameters_human": "6.5M",
+  "storage_bytes": 104415258,
+  "storage_human": "104 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Web Element Grounding",
+      "dataset": "Multimodal-Mind2Web (Cross-Task)",
+      "metric": "Element Accuracy (%)",
+      "value": 39.1
+    },
+    {
+      "task": "Web Element Grounding",
+      "dataset": "Multimodal-Mind2Web (Cross-Website)",
+      "metric": "Element Accuracy (%)",
+      "value": 32.4
+    },
+    {
+      "task": "Web Element Grounding",
+      "dataset": "Multimodal-Mind2Web (Cross-Domain)",
+      "metric": "Element Accuracy (%)",
+      "value": 37.7
+    }
+  ],
+  "sources": []
+}

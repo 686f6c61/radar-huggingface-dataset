@@ -2,50 +2,50 @@
 
 ## Resumen
 
-SingQ models es un repositorio de modelos Core ML publicado por el desarrollador SingQ, cuyo objetivo es servir de backend local a SingQ, una aplicación de macOS para practicar canto. No se trata de un modelo de lenguaje generativo, sino de un paquete de tres modelos especializados en tareas de audio musical: alineamiento de letras (lyrics alignment) sobre audio cantado en coreano e inglés mediante CTC, y separación de fuente (voz y acompañamiento) mediante Hybrid Transformer Demucs.
+SingQ models es un repositorio de modelos empaquetados para la aplicacion SingQ, una app de macOS (y su version SingQ X para Windows) orientada a la practica de canto. No se trata de un modelo de lenguaje generativo, sino de un conjunto de modelos de audio que cubren dos tareas concretas: alineacion de letras con la voz cantada (lyric alignment) y separacion de voz y acompanamiento (source separation).
 
-El repositorio agrupa conversiones a Core ML de modelos preexistentes de terceros: `kresnik/wav2vec2-large-xlsr-korean` para el alineamiento en coreano, `facebook/wav2vec2-large-960h-lv60-self` para el alineamiento en inglés y una conversión Core ML de htdemucs procedente de `slaughters85j/htdemucs-coreml`. Las conversiones se realizaron sin reentrenamiento, con precisión FP16 para el modelo inglés y FP32 para el coreano, porque el modelo XLS-R desborda en FP16.
+El repositorio agrupa conversiones a Core ML (macOS) y a ONNX (Windows) de tres modelos de terceros: dos wav2vec2 para alineacion CTC de letras en coreano e ingles, y Hybrid Transformer Demucs (HTDemucs) de Meta AI para separar la pista vocal del acompanamiento instrumental. Las conversiones se realizaron sin reentrenamiento, con cuantizacion a FP16/FP32 en Core ML e INT8 dinamica en ONNX.
 
-Su relevancia es acotada pero concreta: permite ejecutar en local, sobre hardware Apple Silicon, un pipeline completo de práctica de canto (separar la voz de la música y alinear la letra con la interpretación) sin depender de servicios en la nube. El repositorio tiene 2,0 GB, cero descargas y cero likes en el momento de la consulta, y la licencia agregada se declara como "other" al combinar componentes con licencias Apache-2.0 y MIT.
+Su relevancia es practica: permite a desarrolladores de aplicaciones de musica y canto integrar alineacion de letras y separacion de pistas en local, sin depender de servicios en la nube, con tamanos de repositorio de 2,8 GB y formatos listos para inferencia en escritorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (CTC) para alineamiento de letras; Hybrid Transformer Demucs para separacion de fuentes |
-| Parametros totales | no disponible (no se detalla el numero de parametros por archivo) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; entrada fija de 34 segundos a 16 kHz en los modelos wav2vec2 |
-| Tipos de cuantizacion | FP16 (wav2vec2 ingles), FP32 (wav2vec2 coreano); no se especifica para htdemucs |
-| Idiomas soportados | coreano e ingles (alineamiento de letras); separacion de fuentes independiente del idioma |
-| Licencia | other (agregada); componentes Apache-2.0 (wav2vec2) y MIT (htdemucs) |
-| Formato de pesos | Core ML (.mlpackage comprimido en .zip); incluye models.json con tamanos y SHA-256 |
+| Arquitectura | wav2vec2 (transformer convolucional + self-attention, salida CTC) y Hybrid Transformer Demucs (HTDemucs) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada de audio fija de 34 s a 16 kHz en Core ML, variable en ONNX |
+| Tipos de cuantizacion | Core ML: FP16 (ingles) y FP32 (coreano); ONNX: INT8 dinamica (solo pesos MatMul) |
+| Idiomas soportados | Coreano e ingles (alineacion de letras); separacion de voz independiente del idioma |
+| Licencia | other (repositorio); modelos subyacentes Apache-2.0 (wav2vec2) y MIT (HTDemucs) |
+| Formato de pesos | Core ML (.mlpackage.zip) y ONNX (.int8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-Los dos modelos de alineamiento son wav2vec2 de tipo CTC. El modelo coreano deriva de `kresnik/wav2vec2-large-xlsr-korean`, entrenado sobre el corpus Zeroth-Korean (CC BY 4.0) disponible en OpenSLR; el modelo inglés deriva de `facebook/wav2vec2-large-960h-lv60-self`. Ambos se convirtieron a Core ML sin reentrenamiento, con una entrada fija de 34 segundos a 16 kHz y una salida log-softmax cada 20 ms, lo que permite obtener marcas temporales de fonemas o caracteres para sincronizar la letra con el audio cantado.
+Los modelos de alineacion de letras son wav2vec2 de tipo large: `wav2vec2-large-xlsr-korean` (kresnik), entrenado sobre Zeroth-Korean (CC BY 4.0), para coreano, y `wav2vec2-large-960h-lv60-self` (Facebook), para ingles. Ambos producen salidas log-softmax cada 20 ms y se usan con decodificacion CTC para alinear la transcripcion de la letra con el audio. La conversion a Core ML fija la entrada en 34 segundos a 16 kHz; la version ONNX (opset 17) admite entrada de longitud variable. El modelo coreano se mantiene en FP32 porque el XLS-R desborda en FP16.
 
-El tercer componente es Hybrid Transformer Demucs de Meta AI, un modelo de separación de fuentes que combina un backbone convolucional con un transformer para separar la pista vocal del acompañamiento instrumental. La conversión a Core ML procede del repositorio `slaughters85j/htdemucs-coreml`. No se documentan en la información disponible detalles sobre el volumen de datos de entrenamiento, el proceso de conversión ni posibles ajustes finos posteriores.
+El modelo de separacion es Hybrid Transformer Demucs (HTDemucs) de Meta AI, convertido a Core ML a partir de `slaughters85j/htdemucs-coreml`, con licencia MIT. No se realizo reentrenamiento en ninguna de las conversiones; el trabajo del repositorio es de exportacion y cuantizacion. Los ficheros `models.json` y `models-onnx.json` incluyen tamano y SHA-256 de cada artefacto para verificacion de integridad.
 
 ## Capacidades
 
-- Alineamiento de letras en coreano sobre audio cantado mediante decodificación CTC.
-- Alineamiento de letras en inglés sobre audio cantado mediante decodificación CTC.
-- Salida temporal con resolución de 20 ms (log-softmax por fotograma), adecuada para sincronización de letras tipo karaoke.
-- Separación de voz y acompañamiento instrumental (source separation) con htdemucs.
-- Ejecución local en macOS sobre Core ML, sin llamadas a servicios externos.
-- Procesamiento por ventanas de 34 segundos de audio a 16 kHz en los modelos de alineamiento.
-- No soporta generación de texto, tool calling, agentes, visión ni audio generativo.
+- Alineacion de letras cantadas en coreano mediante CTC con wav2vec2-large-xlsr-korean.
+- Alineacion de letras cantadas en ingles mediante CTC con wav2vec2-large-960h-lv60-self.
+- Separacion de voz y acompanamiento instrumental con HTDemucs.
+- Salida temporal densa: log-softmax cada 20 ms en los modelos de alineacion.
+- Ejecucion local en macOS (Core ML) y Windows (ONNX Runtime), sin conexion a servicios externos.
+- Verificacion de integridad de los ficheros mediante SHA-256 incluido en los manifiestos JSON.
+- No dispone de generacion de texto, tool calling, agentes ni capacidades multimodales fuera del audio.
 
 ## Casos de uso
 
-- Práctica de canto con seguimiento de letra en tiempo casi real: la app puede usar la salida CTC cada 20 ms para resaltar la sílaba o carácter que el usuario debería estar cantando, comparando la posición esperada con la detectada.
-- Karaoke educativo en coreano: el modelo `wav2vec2-ko` permite alinear la letra de una canción K-pop con la interpretación del usuario y detectar desviaciones de tempo o de pronunciación a nivel de fonema.
-- Karaoke educativo en inglés: el modelo `wav2vec2-en` cubre el mismo flujo para canciones en inglés, con FP16 para reducir el coste de inferencia en Apple Silicon.
-- Separación de pistas para estudio casero: htdemucs permite extraer la voz y el acompañamiento de una mezcla para practicar sobre la base instrumental o analizar la interpretación vocal por separado.
-- Evaluación de afinación y ritmo: combinando la separación vocal con el alineamiento forzado, la app puede segmentar la interpretación del usuario en unidades de letra y calcular métricas de sincronía.
-- Pipeline offline de anotación musical: un investigador puede usar los tres modelos para generar etiquetas temporales de letras y pistas separadas sobre un corpus de canciones sin enviar audio a terceros.
-- Distribución como app de escritorio: al ser Core ML, los modelos se descargan en el primer uso y se ejecutan en el dispositivo, lo que simplifica el cumplimiento de privacidad al no transmitir grabaciones del usuario.
+- Practica de canto con seguimiento en tiempo real: la app alinea la letra con la voz del usuario usando los modelos wav2vec2 y muestra el progreso verso a verso; la ventana fija de 34 s en Core ML encaja con fragmentos de cancion.
+- Karaoke local en escritorio: la alineacion CTC con resolucion de 20 ms permite resaltar la silaba o palabra activa sin depender de servicios en la nube.
+- Extraccion de pista vocal para analisis: HTDemucs separa voz y acompanamiento para evaluar afinacion, ritmo o timbre del cantante sobre la pista aislada.
+- Aplicaciones de aprendizaje de idiomas con canciones: los modelos de coreano e ingles permiten sincronizar letras bilingues con el audio para practicar pronunciacion.
+- Produccion musical amateur: la separacion vocal/instrumental sirve para crear versiones instrumentales o a capela de grabaciones propias en local.
+- Pipeline de evaluacion de calidad vocal: combinar la alineacion de letras con la pista vocal separada permite medir desviaciones de tempo y sincronia en grabaciones de practica.
+- Integracion en apps de escritorio multiplataforma: el mismo repositorio ofrece artefactos Core ML para macOS y ONNX INT8 para Windows, reduciendo el trabajo de portabilidad.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Diseñado para ejecución en macOS sobre Core ML, con aceleración por Neural Engine y GPU de Apple Silicon; no se documentan requisitos oficiales de memoria.
-- VRAM/RAM estimada: el repositorio completo ocupa 2,0 GB; la carga simultánea de los tres modelos requiere previsiblemente varios GB de memoria unificada, aunque no se especifica una cifra oficial.
-- GPU recomendadas: hardware Apple Silicon (serie M); no se menciona soporte para CUDA, ROCm ni GPU de escritorio convencionales.
-- No cabe en GPUs consumer de NVIDIA/AMD en su formato actual, ya que los pesos están en formato Core ML y no en GGUF ni safetensors.
-- Opciones de despliegue: Core ML en apps macOS; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 2,8 GB en total y los modelos wav2vec2 large en FP32 rondan varios cientos de MB cada uno, mientras que las versiones ONNX INT8 reducen el peso de los pesos MatMul.
+- GPU recomendadas: no se especifican; en macOS la inferencia usa Core ML (CPU, GPU o Neural Engine segun el dispositivo); en Windows se ejecuta con ONNX Runtime, con CPU o GPU segun el proveedor configurado.
+- Compatibilidad con GPU de consumo: no hay datos publicados; por tamano, los modelos caben en equipos de escritorio convencionales, pero no se confirma un requisito minimo.
+- Opciones de despliegue: Core ML en macOS (formato .mlpackage) y ONNX Runtime en Windows (opset 17, INT8 dinamica).
+- Latencia y throughput: no disponibles. La salida de los modelos de alineacion es log-softmax cada 20 ms, lo que fija la resolucion temporal, pero no se publican tiempos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Tarea | Parametros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SingQ models | Alineamiento de letras (ko/en) y separacion de fuentes | no disponible | 34 s a 16 kHz (alineamiento) | other (Apache-2.0 + MIT) | Core ML, repo de 2,0 GB |
-| kresnik/wav2vec2-large-xlsr-korean | Alineamiento/ASR en coreano | no disponible en la informacion | no disponible | Apache-2.0 | Hugging Face |
-| facebook/wav2vec2-large-960h-lv60-self | ASR en ingles | no disponible en la informacion | no disponible | Apache-2.0 | Hugging Face |
-| Hybrid Transformer Demucs (Meta AI) | Separacion de fuentes | no disponible en la informacion | no disponible | MIT | Repo oficial y conversion Core ML |
+| SingQ models (este repo) | Alineacion de letras (ko/en) y separacion vocal | no disponible | Audio 16 kHz; 34 s fijos en Core ML, variable en ONNX | other (repo); Apache-2.0 y MIT en modelos base | Hugging Face, Core ML y ONNX |
+| facebook/wav2vec2-large-960h-lv60-self | Reconocimiento de voz / alineacion CTC en ingles | ~317 M (large) | Audio 16 kHz, variable | Apache-2.0 | Hugging Face, PyTorch |
+| kresnik/wav2vec2-large-xlsr-korean | Reconocimiento de voz / alineacion CTC en coreano | ~317 M (large) | Audio 16 kHz, variable | Apache-2.0 | Hugging Face, PyTorch |
+| Hybrid Transformer Demucs (Meta AI) | Separacion de fuentes musicales | no disponible | Audio musical, estereo/mono | MIT | GitHub, PyTorch; conversion Core ML en slaughters85j/htdemucs-coreml |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes; cualquier ficha que lo trate como LLM seria incorrecta.
-- Solo cubre alineamiento de letras en coreano e inglés; no hay soporte documentado para castellano ni otros idiomas.
-- La entrada de los modelos wav2vec2 está fijada a 34 segundos a 16 kHz, lo que obliga a trocear el audio y puede introducir errores en las fronteras entre ventanas.
-- El modelo coreano se distribuye en FP32 porque el XLS-R original desborda en FP16; esto implica mayor uso de memoria y menor velocidad que la variante inglesa.
-- El alineamiento CTC sobre audio cantado puede degradarse con vibrato, melismas, coros superpuestos o mezclas con mucha instrumentación; no se documentan métricas de error.
-- La separación de fuentes con htdemucs puede dejar artefactos o sangrado entre pistas en grabaciones muy comprimidas o con reverberación intensa.
-- La licencia agregada es "other": aunque los componentes individuales son Apache-2.0 y MIT, es responsabilidad del integrador verificar las condiciones de cada modelo de origen antes de un uso comercial.
-- El repositorio no incluye información sobre sesgos, evaluación de calidad ni proceso de validación; con cero descargas y cero likes, no hay evidencia comunitaria de uso en producción.
-- Riesgo de alucinación en sentido estricto no aplica, pero sí de alineamientos incorrectos (falsos positivos de correspondencia fonética) que la app debe gestionar.
+- La licencia del repositorio es "other": es necesario revisar los terminos del autor antes de redistribuir o usar comercialmente el paquete, aunque los modelos subyacentes sean Apache-2.0 y MIT.
+- Los modelos de alineacion solo cubren coreano e ingles; no hay soporte para castellano ni otros idiomas.
+- La version Core ML impone una entrada fija de 34 segundos a 16 kHz, lo que obliga a trocear audios mas largos.
+- El modelo coreano debe ejecutarse en FP32 en Core ML porque el XLS-R desborda en FP16; usar FP16 produce resultados invalidos.
+- La cuantizacion INT8 en ONNX solo afecta a pesos MatMul, por lo que la precision puede degradarse respecto a FP32; no se publican metricas de esa degradacion.
+- No se han publicado benchmarks de precision de alineacion ni de calidad de separacion en este repositorio.
+- Al ser conversiones sin reentrenamiento, heredan los sesgos y limitaciones de los modelos originales (dominio de voz cantada frente a hablada, calidad de grabacion, acentos).
+- No hay informacion sobre latencia, throughput ni requisitos minimos de hardware, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SingQ/singq-models
+- Repositorio en Hugging Face: https://huggingface.co/SingQ/singq-models
 - Modelo base coreano: https://huggingface.co/kresnik/wav2vec2-large-xlsr-korean
-- Corpus Zeroth-Korean: https://openslr.org/40/
-- Modelo base inglés: https://huggingface.co/facebook/wav2vec2-large-960h-lv60-self
+- Dataset Zeroth-Korean: https://openslr.org/40/
+- Modelo base ingles: https://huggingface.co/facebook/wav2vec2-large-960h-lv60-self
 - Hybrid Transformer Demucs (Meta AI): https://github.com/facebookresearch/demucs
-- Conversión Core ML de htdemucs: https://huggingface.co/slaughters85j/htdemucs-coreml
+- Conversion Core ML de HTDemucs: https://huggingface.co/slaughters85j/htdemucs-coreml

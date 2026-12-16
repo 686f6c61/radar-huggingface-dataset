@@ -1,80 +1,72 @@
 # iamonyx/onyx-agent
 
 ## Resumen
+`iamonyx/onyx-agent` es un repositorio publicado en Hugging Face por el autor `iamonyx` que contiene el codigo de un agente conversacional (una "burbuja" de chat) para el sitio web del atelier Onyx. No se trata de un modelo de lenguaje entrenado ni de pesos descargables: la model card describe un Worker de Cloudflare que recibe la pregunta del visitante, aplica una capa de guardarrailes definida en un fichero de persona y delega la generacion en un modelo de Workers AI de Cloudflare.
 
-`iamonyx/onyx-agent` no es un modelo de lenguaje con pesos publicados, sino un repositorio de codigo (un "model card" de aplicacion) que implementa la burbuja de chat del sitio web del atelier Onyx, un proyecto de peluche virtual animado con sede en Montreal. El repositorio contiene el Worker de Cloudflare que recibe las preguntas de los visitantes, aplica una capa de guardarraíles definida en `persona.js` y delega la generacion de texto en un modelo servido por Cloudflare Workers AI. No se distribuyen pesos, tokenizador ni artefactos de inferencia.
+El objetivo declarado es mantener al asistente estrictamente dentro de la persona publica de Onyx, una peluche virtual fabricada por capas en Montreal. El codigo impone un contrato de confidencialidad ejecutable: transparencia sobre que es un personaje virtual animado por IA, prohibicion de nombrar personas del equipo, no repetir datos personales escritos por el visitante y no ejecutar acciones. Solo responde en frances.
 
-La relevancia tecnica del repositorio es la de un patron de despliegue: muestra como encapsular un personaje publico (la persona de Onyx) como un contrato ejecutable de confidencialidad y alcance, con reglas explicitas sobre transparencia, no repeticion de datos personales, ausencia de acciones y limitacion al frances quebecois. El modelo subyacente que responde no se identifica en la informacion disponible, por lo que todas las especificaciones de arquitectura, parametros y contexto del LLM quedan como no disponibles.
-
-La licencia del codigo es MIT, pero la propia model card aclara que el personaje Onyx, su apariencia y los textos de persona siguen siendo propiedad del atelier: la licencia del codigo no concede derechos sobre el personaje. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el 23 de noviembre de 2026.
+Su relevancia es como ejemplo de patron de despliegue de agentes conversacionales con restricciones fuertes de persona y privacidad sobre infraestructura serverless (Cloudflare Workers + Workers AI), con limite de tasa de 20 peticiones por 60 segundos por IP. La ficha se redacta con la informacion disponible en la model card, que no incluye especificaciones de un modelo subyacente concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el LLM subyacente se invoca via Cloudflare Workers AI; no se especifica) |
+| Arquitectura | no disponible (repositorio de aplicacion; el modelo subyacente es un servicio de Cloudflare Workers AI no identificado) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | frances (quebecois ligero) |
-| Licencia | MIT para el codigo; personaje y textos de persona reservados al atelier |
-| Formato de pesos | no disponible (no se publican pesos) |
+| Idiomas soportados | frances (frances de Quebec ligero) |
+| Licencia | MIT para el codigo; el personaje Onyx, su apariencia y los textos de persona son propiedad del atelier |
+| Formato de pesos | no disponible (no se distribuyen pesos; el repositorio contiene codigo JavaScript) |
 
 ## Arquitectura y entrenamiento
+El repositorio no contiene un modelo entrenado. La arquitectura del sistema es una aplicacion cliente-servidor: un widget JavaScript embebido en una pagina estatica (`widget/widget.js`, `widget.css`, `widget.html`) que envia las preguntas a un Worker de Cloudflare (`worker/src/index.js`). El Worker aplica los guardarrailes, invoca el modelo de Workers AI y devuelve la respuesta. La configuracion del Worker (`worker/wrangler.toml`) define las origenes autorizadas y un limite de tasa de 20 peticiones cada 60 segundos por IP.
 
-El repositorio describe una arquitectura de aplicacion, no de modelo. El componente `worker/src/index.js` actua como orquestador: recibe la peticion del visitante, aplica los guardarraíles definidos en `worker/src/persona.js`, invoca el modelo a traves de Cloudflare Workers AI y devuelve la respuesta. `worker/wrangler.toml` configura las origenes autorizadas y un limite de tasa de 20 peticiones por 60 segundos por IP. El widget del lado cliente (`widget/widget.js`, `widget.css`, `widget.html`) gestiona la apertura, el envio y la visualizacion, y segun la model card no recoge ni conserva informacion personal.
-
-No hay informacion sobre el modelo de lenguaje empleado: ni numero de parametros, ni volumen o composicion de datos de entrenamiento, ni si hubo RLHF o DPO, ni innovaciones de atencion o decodificacion. La unica innovacion documentada es de tipo ingenieria de producto: la persona se implementa como un contrato ejecutable con reglas de transparencia, no repeticion de datos personales, ausencia de acciones y registro linguistico restringido, y se valida con una bateria de preguntas trampa que debe superar 6/6 antes de cada despliegue en produccion.
+El nucleo del dispositivo es `worker/src/persona.js`, que define lo que Onyx sabe, lo que nunca dira, su tono y sus respuestas de respaldo. La model card no aporta informacion sobre datos de entrenamiento, numero de tokens, proceso de ajuste (RLHF, DPO) ni innovaciones tecnicas del modelo subyacente. Si se menciona un protocolo de verificacion que rejuega periodicamente una bateria de preguntas trampa (privacidad, fuera de tema, peticiones de accion) y exige superar 6/6 antes de cada puesta en produccion.
 
 ## Capacidades
-
-- Generacion de texto conversacional en frances, con registro quebecois ligero y frases cortas.
-- Presentacion explicita como personaje virtual animado por IA cada vez que la pregunta lo requiere.
-- Rechazo de revelacion de informacion sobre personas: nombres, direcciones, relaciones y horarios no se confirman ni se desmienten.
-- No repeticion de datos personales aportados por el visitante, incluido un simple nombre de pila.
-- Ausencia de acciones: no envia, no publica y no compra nada.
-- Tres expresiones firma con uso parco: "Coucou, c'est Onyx!", "Une couche a la fois.", "Toujours moi.".
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en frances para atender visitantes en una burbuja de chat embebida en una pagina web.
+- Aplicacion de guardarrailes de persona: transparencia sobre la naturaleza de IA del personaje, prohibicion de nombrar personas del equipo, prohibicion de confirmar o desmentir direcciones, relaciones u horarios.
+- No reutilizacion de datos personales: si el visitante escribe un dato personal, la respuesta no lo repite, ni siquiera un nombre de pila.
+- Restriccion de acciones: la burbuja solo responde; no envia, publica ni compra nada.
+- Tono y estilo controlados: frases cortas, concordancia en femenino y tres expresiones caracteristicas usadas con moderacion ("Coucou, c'est Onyx!", "Une couche a la fois.", "Toujours moi.").
+- Sin recogida ni almacenamiento de informacion personal por parte del widget.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
-
-- Recepcion de visitantes en el sitio del atelier: el widget embebido en la pagina estatica responde dudas sobre el proyecto dentro del personaje publico, con el Worker aplicando los guardarraíles antes de llamar al modelo.
-- Divulgacion de marca controlada: la persona en `persona.js` define exactamente que se puede decir y que no, de modo que el tono y los limites son auditables en codigo y no dependen de la variabilidad del prompt.
-- Cumplimiento de privacidad en interacciones publicas: la regla de no repetir datos personales permite atender conversaciones sin reexponer informacion que el visitante haya escrito por error.
-- Prototipo de despliegue serverless de bajo coste: el Worker de Cloudflare con limite de 20 peticiones por 60 segundos por IP sirve como plantilla para asistentes de sitio estatico sin backend propio.
-- Verificacion pre-produccion de personajes: la bateria de preguntas trampa (privacidad, fuera de tema, peticiones de accion) con umbral 6/6 puede reutilizarse como suite de evaluacion de regresion para cualquier asistente con persona restringida.
-- Referencia de diseno para equipos que separan persona y modelo: el repositorio ilustra como mantener el control del discurso publico en una capa de codigo independiente del proveedor de inferencia, lo que facilita cambiar de modelo sin reescribir la politica.
+- Atencion al publico en el sitio del atelier: la burbuja recibe preguntas de visitantes y responde dentro de la persona publica de Onyx, con guardarrailes que impiden filtrar informacion del equipo o del proceso interno.
+- Divulgacion de la cadena de fabricacion: el asistente puede explicar el proceso por capas (diseno, corte, animacion 2D, diario publico) en la medida en que este recogido en `persona.js`.
+- Proteccion de privacidad en formularios conversacionales: si un visitante introduce un nombre o dato personal, la logica de persona evita repetirlo, lo que reduce la exposicion de datos en respuestas generadas.
+- Despliegue serverless de bajo coste: el Worker de Cloudflare escala sin gestion de servidores y aplica limite de 20 peticiones por 60 segundos por IP para contener abuso.
+- Verificacion continua de seguridad conversacional: el protocolo de preguntas trampa (6/6) sirve como prueba de regresion antes de cada despliegue, aplicable a cualquier asistente con restricciones de persona.
+- Integracion en paginas estaticas: el widget se inserta incluyendo `widget.html`, `widget.css` y `widget.js` y apuntando a la URL del Worker, sin backend propio.
+- Referencia de diseno para agentes con contrato de confidencialidad: el patron de separar persona y logica en `persona.js` es reutilizable en asistentes de marca con requisitos estrictos de no divulgacion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de calidad mencionada es el protocolo interno del atelier, que exige superar 6/6 preguntas trampa antes de cada puesta en produccion; no se aportan resultados numericos de esa bateria ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; el modelo se ejecuta en Cloudflare Workers AI, no en hardware del usuario.
-- GPU recomendadas: no disponible.
-- Ejecucion en GPU de consumo: no disponible; el despliegue es serverless en el edge de Cloudflare.
-- Opciones de despliegue: Cloudflare Workers (`npx wrangler dev` para desarrollo local, `npx wrangler deploy` para produccion) y widget estatico en la pagina (`widget.html`, `widget.css`, `widget.js` apuntando a la URL del Worker).
-- Latencia y throughput: no disponibles. El unico limite documentado es de 20 peticiones por 60 segundos por IP.
+- No aplica inferencia local: el modelo subyacente se ejecuta en Cloudflare Workers AI y el codigo del agente en Cloudflare Workers.
+- No se requiere VRAM ni GPU por parte del usuario; el despliegue se hace con `npx wrangler dev` en local y `npx wrangler deploy` en produccion.
+- No cabe ni deja de caber en GPU de consumo porque no se distribuyen pesos.
+- Opciones de despliegue documentadas: Cloudflare Workers (Wrangler) para el backend y pagina estatica para el widget.
+- Latencia y throughput: no disponibles; el unico limite conocido es el de tasa de 20 peticiones por 60 segundos por IP.
 
 ## Comparativa con modelos similares
-
-No disponible. No se identifican en la informacion proporcionada modelos comparables, porque el repositorio no publica pesos ni especifica el LLM subyacente; la comparacion solo seria posible contra otras implementaciones de asistentes de sitio con persona restringida, y no se aportan datos de esas alternativas.
+No disponible. El repositorio no es un modelo de lenguaje con pesos comparables; es una aplicacion de agente conversacional sobre un servicio de inferencia gestionado (Cloudflare Workers AI) cuyo modelo concreto no se identifica en la model card.
 
 ## Limitaciones y advertencias
-
-- No es un modelo descargable: no hay pesos, tokenizador ni artefactos de inferencia; el repositorio es codigo de aplicacion.
-- El modelo de lenguaje subyacente no se identifica, por lo que no se puede evaluar su calidad, sesgos, contexto ni comportamiento fuera del personaje.
-- Idioma restringido al frances: no se documenta soporte de castellano ni de otras lenguas.
-- La licencia MIT cubre solo el codigo; el personaje Onyx, su apariencia y los textos de persona quedan reservados al atelier, lo que impide reutilizarlos en un producto propio.
-- Riesgo de alucinacion no evaluado: la model card no reporta tasas de error ni resultados de la bateria de preguntas trampa.
-- La eficacia de los guardarraíles depende de la implementacion en `persona.js` y del cumplimiento del modelo subyacente; no se documenta una capa de moderacion adicional.
-- El limite de 20 peticiones por 60 segundos por IP puede ser insuficiente para escenarios de alto trafico.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion externa por parte de la comunidad.
+- No es un modelo descargable: no hay pesos, tokenizador ni configuracion de inferencia en el repositorio, por lo que no puede evaluarse ni desplegarse como modelo autonomo.
+- El modelo subyacente de Workers AI no se especifica; su calidad, contexto y comportamiento quedan fuera del control del repositorio.
+- Solo soporta frances; no hay soporte documentado de otros idiomas.
+- La licencia MIT cubre el codigo, pero el personaje Onyx, su apariencia y los textos de persona son propiedad del atelier: la licencia no concede derechos sobre el personaje.
+- Las imagenes de la burbuja (cabezas de Onyx a 512 y 1000 px) no estan en el repositorio y se sirven desde el sitio.
+- Riesgo de alucinacion del modelo subyacente mitigado solo parcialmente mediante la persona y las respuestas de respaldo; la model card no detalla mecanismos adicionales.
+- El limite de tasa por IP puede afectar a usuarios tras NAT compartida.
+- No hay informacion sobre sesgos, evaluaciones de seguridad independientes ni metricas de calidad.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/iamonyx/onyx-agent
 - Sitio del atelier: https://onyx-atelier.pages.dev/
-- Repositorio `porte-fidelite` mencionado en la model card: no disponible (sin URL en la informacion proporcionada)
+- Repositorio mencionado en la model card: `porte-fidelite` (sin URL proporcionada)

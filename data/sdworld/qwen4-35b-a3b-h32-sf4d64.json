@@ -5,7 +5,7 @@
   "author": "sdworld",
   "url": "https://huggingface.co/sdworld/Qwen4-35B-A3B-H32-SF4D64",
   "created_at": "2026-12-14T05:07:01.000Z",
-  "updated_at": "2026-12-14T05:07:50.000Z",
+  "updated_at": "2026-12-16T04:46:10.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 44743666323,
   "parameters_human": "44.74B",

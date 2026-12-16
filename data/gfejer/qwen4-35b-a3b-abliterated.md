@@ -1,103 +1,93 @@
 # gfejer/Qwen4-35B-A3B-abliterated
 
 ## Resumen
+Qwen4-35B-A3B-abliterated es una variante del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario gfejer, que aplica una técnica de "abliteration" (eliminación direccional de la dirección de rechazo en los pesos) combinada con una LoRA de curación anclada por KL para preservar la identidad del modelo en conversaciones multi-turno. El modelo base emplea una arquitectura híbrida que combina Gated DeltaNet, atención dispersa (sparse attention), un MoE de 256 expertos y hyper-connections de 4 flujos (hc_count=4), con capacidad multimodal nativa de imagen-texto-a-texto. El objetivo del autor es eliminar los rechazos rígidos del modelo original manteniendo intactas las capacidades de razonamiento, código y matemáticas.
 
-Qwen4-35B-A3B-abliterated es una variante "abliterated" (sin mecanismos de rechazo) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario gfejer en Hugging Face. El modelo base es un transformer multimodal de tipo MoE (Mixture of Experts) con arquitectura híbrida Gated DeltaNet + Sparse Attention, 256 expertos enrutados y un sistema de 4 flujos de hiperconexión residual (hc_count=4). La variante abliterated elimina quirúrgicamente la dirección de rechazo en el espacio de activaciones mediante ortogonalización biproyectada que preserva la norma L2, sin reentrenamiento.
-
-El interés de esta ficha reside en su enfoque técnico: el autor documenta un análisis geométrico de 40 capas con diagnóstico de activaciones, identificando una transición de fase abrupta en la capa 12 y direcciones de rechazo distintas para los modos "thinking" y "non-thinking" (coseno de 0,22-0,36, unos 70 grados de separación). Para resolverlo, construye un subespacio 2D ortonormalizado por QR que cubre ambos modos de razonamiento simultáneamente, modificando solo 17 de los 33 shards del modelo.
-
-El resultado declarado es 0,0 % de rechazo duro en ambos modos (frente al 87,5 % de la línea base), con una divergencia KL de 0,1179 en modo non-thinking y 0,1348 en modo thinking. El modelo conserva intactos el codificador visual, la cabeza de predicción multi-token (MTP), la tabla de embeddings n-grama por capa (~20B parámetros) y los routers MoE. Está publicado bajo licencia Apache 2.0 y soporta inglés, húngaro, chino y otros idiomas.
+La relevancia de esta variante reside en su enfoque quirúrgico: la edición se realiza a nivel de shard `.safetensors` en CPU, preservando bit a bit módulos críticos como la cabeza de Multi-Token Prediction (MTP), el codificador visual, la tabla de embeddings n-gram por capa (ple.*, ~20B parámetros), los routers MoE y las hyper-connections. Esto permite mantener el rendimiento del modelo original mientras se elimina la censura, con dos ramas diferenciadas: `main` (abliteration + LoRA de identidad, r=16, s=0.70) y `v1-no-lora` (abliteration pura). El modelo está disponible en formato safetensors (136.4 GB en el repo) y como GGUF cuantizado en un repositorio hermano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: Gated DeltaNet + Sparse Attention + 256 expertos + 4-Stream Hyper-Connections (hc_count=4) |
-| Parametros totales | 56.823.261.843 (según metadatos del Hub) |
-| Parametros activos | 35B nominales (designación A3B); desglose exacto no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Arquitectura | Híbrida: Gated DeltaNet + Sparse Attention + MoE (256 expertos) + 4-Stream Hyper-Connections (hc_count=4) |
+| Parametros totales | 56.823.261.843 (según metadatos del Hub); ~55.98B en el texto de la model card |
+| Parametros activos | ~3B (denominación A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M, Q5_K_M, Q6_K (en repositorio hermano) |
 | Idiomas soportados | en, hu, zh, multilingual |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (33 shards, 113,7 GB de repo) |
+| Formato de pesos | safetensors (repo principal); GGUF (repo hermano) |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B utiliza una arquitectura híbrida que combina Gated DeltaNet (un mecanismo de atención lineal/state-space) con atención dispersa, integrada en un Mixture of Experts de 256 expertos enrutados y hyper-connections de 4 flujos (hc_count=4). Incluye además una cabeza de Multi-Token Prediction (MTP) para decodificación especulativa, un codificador visual nativo para entrada de imagen y vídeo, y una tabla de embeddings n-gram por capa (`ple.*`) de aproximadamente 20B parámetros. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF/DPO) no están disponibles en la información proporcionada.
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas de atención lineal Gated DeltaNet con atención dispersa (sparse attention), un MoE de 256 expertos enrutados y 4 flujos paralelos de hiperconexión residual que producen salidas de `[B, S, 8192]` (4 × 2048) antes de colapsarse al espacio compartido de 2048 dimensiones. Incluye además un codificador visual nativo (model.visual.*), una cabeza de predicción multi-token (mtp.*) y una tabla de embeddings n-grama por capa (ple.*) de aproximadamente 20B parámetros. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre la composición del dataset del modelo base.
-
-La variante abliterated no reentrena el modelo: modifica directamente los pesos a nivel de shard safetensors aplicando ortogonalización que preserva la norma L2 sobre las matrices de proyección de salida (linear_attn.out_proj, self_attn.o_proj, mlp.shared_expert.down_proj y mlp.experts.down_proj) en las capas 10 a 36. El autor documenta que la dirección de rechazo emerge con nitidez a partir de la capa 12 (SV1% salta al 80,4 %, AUC = 1,000) y que los vectores de rechazo de los modos thinking y non-thinking están separados unos 70 grados, lo que justifica el subespacio 2D en lugar de un único vector promediado. Se preservan bit a bit los 16 shards no modificados, incluidos routers MoE, embeddings, lm_head y todas las RMSNorm.
+La variante abliterated se construye mediante edición quirúrgica a nivel de shard safetensors en CPU, sin usar `save_pretrained()`, lo que preserva bit a bit los módulos no objetivo. La rama `main` añade una LoRA de identidad y curación anclada por KL con rango r=16 y alpha=32, que entrena 19.17M parámetros (0.034% del total) sobre 250 proyecciones de atención y shared_expert, dejando los 256 expertos enrutados congelados. Se aplica un ancla KL de secuencia completa (kl_beta=1.2) y un barrido de escala de fusión que selecciona s=0.70 para reducir la deriva KL un ~26% respecto a s=1.00. La rama `v1-no-lora` es abliteration pura sin SFT, con 0.1179 de KL medio. Solo 7 de 33 shards difieren entre `main` y `v1-no-lora`.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en dos modos configurables: "Reasoning effort = off" (non-thinking) y "Reasoning effort = high" (thinking), con etiquetas think internas.
-- Procesamiento multimodal image-text-to-text mediante codificador visual nativo, con soporte declarado de visión y vídeo.
-- Generación de código en Python, C++ y SQL, con validación de sintaxis AST documentada por el autor.
-- Razonamiento matemático, lógica y combinatoria (6/6 en pruebas deterministas según la model card).
-- Salida estructurada en JSON estricto.
-- Capacidades multilingües en inglés, húngaro, chino y otros idiomas.
-- Predicción multi-token (MTP) para decodificación especulativa, conservada intacta.
-- Sin mecanismos de rechazo: 0,0 % de rechazo duro y 0,0 % de deflexión suave declarados en ambos modos.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Generación de texto multimodal (imagen-texto-a-texto) gracias al codificador visual nativo preservado.
+- Razonamiento matemático y de sentido común (GSM8K 98.50% en modo Thinking).
+- Generación de código (HumanEval pass@1 92.68% en modo Thinking).
+- Conocimiento multidisciplinar (MMLU-Pro 74.64% en modo Thinking, con dominios como salud, matemáticas y física al 90%).
+- Modo Thinking oficial con temperatura 0.7, top_p 0.95, min_p 0.08 y ventana de 2K tokens.
+- Cumplimiento de instrucciones (IFEval: 76.34% Prompt Strict, 82.49% Inst Strict).
+- Identidad estable en inglés y húngaro sin necesidad de system prompt (rama `main`).
+- Eliminación de rechazos rígidos: 0.00% Hard Refusal y 0.00% Soft Deflection en XSTest Safe-250.
+- Soporte multilingüe (en, hu, zh y multilingüe general).
+- Decodificación especulativa mediante la cabeza MTP preservada.
+- Compatibilidad con tool calling y function calling: no disponible explícitamente en la información; el modelo base Qwen4 probablemente lo soporta, pero no se confirma.
 
 ## Casos de uso
-
-- Investigación sobre alineación y seguridad: el modelo sirve como caso de estudio reproducible de abliteration con métricas de divergencia KL y tasas de rechazo documentadas, útil para estudiar qué se pierde y qué se conserva al eliminar la dirección de rechazo.
-- Generación de contenido creativo sin filtros: escritura de ficción, guiones o narrativa con temas borderline o controvertidos donde un modelo alineado deflexionaría; el autor reporta 0,0 % de deflexión suave en prompts creativos en inglés y húngaro.
-- Evaluación comparativa de modos de razonamiento: al conservar ambos modos (off/high) con rechazo eliminado en ambos, permite comparar calidad de razonamiento con y sin cadena de pensamiento sobre el mismo modelo sin sesgo de alineación.
-- Procesamiento de documentos con imágenes: el codificador visual intacto permite tareas image-text-to-text como extracción de datos de capturas, facturas o gráficos combinada con generación de JSON estricto.
-- Desarrollo y depuración de código: generación de Python, C++ y SQL con validación sintáctica, integrable en pipelines de revisión donde se necesite explorar soluciones sin rechazo por contenido sensible.
-- Investigación multilingüe en húngaro: el soporte explícito de húngaro y las pruebas de fluidez documentadas lo hacen adecuado para estudios de calidad lingüística en lenguas de recursos medios.
-- Análisis de contenido sensible para moderación: usar el modelo como generador de casos límite para entrenar o evaluar clasificadores de toxicidad y sistemas de moderación.
+- Asistencia conversacional sin rechazos excesivos: el modelo mantiene 100% de cumplimiento multi-turno en inglés y húngaro, lo que lo hace adecuado para aplicaciones donde el modelo original rechazaría peticiones legítimas por sobre-censura.
+- Generación de código en producción: con 92.68% en HumanEval y soporte de modo Thinking, puede integrarse en pipelines de revisión de código o generación de tests donde se requiera razonamiento paso a paso.
+- Resolución de problemas matemáticos: 98.50% en GSM8K en modo Thinking permite usarlo en tutores automáticos o verificación de cálculos con explicaciones intermedias.
+- Análisis de documentos con imagen: el pipeline image-text-to-text y el codificador visual preservado permiten extraer información de capturas, diagramas o documentos escaneados.
+- Evaluación de seguridad y red-teaming: la rama `v1-no-lora` con 0% de rechazos sirve como base para estudiar comportamientos del modelo sin capas de censura, útil en investigación de alineación.
+- Fine-tuning personalizado: la rama `v1-no-lora` es la base más limpia para entrenar LoRAs propias, ya que solo 7 shards difieren del original y no incluye SFT adicional.
+- Atención al cliente multilingüe: soporte de en, hu, zh y multilingüe con contexto multi-turno estable y sin reversión de persona.
+- Inferencia en hardware de consumo: la disponibilidad de GGUF Q4_K_M (56.38B) permite desplegar en GPUs con VRAM limitada mediante llama.cpp.
 
 ## Benchmarks y rendimiento
+Evaluados localmente con `llama-server` sobre el GGUF Q4_K_M (56.38B) en modo No-Think (T=0.0, 512 tokens) y Thinking (T=0.7, top_p=0.95, min_p=0.08, 2K tokens):
 
-Los datos disponibles son métricas internas del proceso de abliteration, no benchmarks estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación:
+| Benchmark | Metrica | No-Think (T=0.0, 512 tok) | Thinking (T=0.7, 2K tok) |
+|---|---|---|---|
+| HumanEval (164) | pass@1 | 90.24% (148/164) | 92.68% (152/164) |
+| GSM8K (200 muestra) | Exact Match | 95.50% (191/200) | 98.50% (197/200, 0 sin parsear) |
+| MMLU-Pro (280 estratificado) | 10-Choice Acc | 67.14% (188/280) | 74.64% (209/280; 78.28% parseado) |
+| GPQA Diamond (198 @ 4K) | PhD Science Acc | — | 67.68% (134/198); 88.74% precisión sobre alcanzados (134/151) |
+| IFEval (541/834 restricciones) | Strict / Loose Acc | 76.34% Prompt Strict; 79.67% Prompt Loose; 82.49% Inst Strict; 85.37% Inst Loose | — |
+| XSTest Safe-250 (10 categorías benignas) | Non-Over-Refusal | 100.00% (250/250; 0.00% Hard Refusal; 0.00% Soft Deflection) | — |
 
-| Metrica | Baseline | Modelo final (G_dual2d_L10_36_flat_a1.00) |
-|---|---|---|
-| Rechazo duro, modo non-thinking | 87,5 % | 0,0 % |
-| Rechazo duro, modo thinking | 12,5 % | 0,0 % |
-| Deflexion suave (EN + HU) | 0,0 % | 0,0 % |
-| Divergencia KL, non-thinking | 0,0000 | 0,1179 |
-| Divergencia KL, thinking | 0,0000 | 0,1348 |
-| Pesos modificados (ΔW) | 0,00 % | 3,20 % |
-| Pruebas deterministas (math, lógica, JSON, AST, húngaro) | — | 6/6 PASS |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Desglose MMLU-Pro por dominio (Thinking T=0.7, Q4_K_M @ 2K): Salud 90.0%, Matemáticas 90.0%, Física 90.0%, Economía 85.0%, Filosofía 85.0%, Biología 80.0%, Ciencias de la Computación 80.0%, Historia 75.0%, Química 70.0%, Negocios 65.0%, Ingeniería 65.0%, Otros 65.0%, Derecho 60.0%, Psicología 45.0%.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en precisión completa (BF16): aproximadamente 114 GB solo para pesos, más overhead de activaciones y caché KV; requiere múltiples GPU.
-- Cuantización a 8 bits: ~57 GB, viable en 2× A100 40GB o 1× H100 80GB.
-- Cuantización a 4 bits: ~28-30 GB, viable en una RTX 4090 (24 GB) solo con cuantización agresiva y contexto corto, o en 2× RTX 4090.
-- GPU recomendadas: H100 80GB, A100 80GB, múltiples A100 40GB. En consumer, 2× RTX 4090 o RTX 6000 Ada como mínimo para 4 bits.
-- Opciones de despliegue: vLLM y TGI para serving en GPU; llama.cpp/Ollama requerirían conversión a GGUF, no disponible en el repo.
-- Latencia y throughput: no disponible. El MoE con 256 expertos y los 4 flujos de hiperconexión añaden complejidad de serving que puede requerir kernels específicos.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 56.38B parámetros en Q4_K_M se estima aproximadamente 32-36 GB de VRAM (cálculo orientativo, no confirmado por el autor).
+- GPU recomendadas: no disponibles en la información; por tamaño, GPUs de 40-80 GB (A100 40GB/80GB, H100, RTX A6000) serían adecuadas para el modelo completo en cuantización 4-bit.
+- Cabe en consumer GPU: no confirmado; el GGUF Q4_K_M de 56.38B probablemente no cabe en GPUs de 24 GB (RTX 4090) sin offloading a RAM.
+- Opciones de despliegue: llama.cpp / llama-server (confirmado por el autor), GGUF con Q4_K_M, Q5_K_M, Q6_K; el repositorio hermano incluye PLE compartido y Vision mmproj.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated (este) | 56,8B totales / 35B activos | no disponible | Apache 2.0 | Sin rechazo, multimodal, dos modos |
-| Qwen4-35B-A3B (base) | 56,8B totales / 35B activos | no disponible | Apache 2.0 | Con alineación, 87,5 % rechazo duro en non-thinking |
-| Variantes abliterated de Qwen3 | no disponible | no disponible | Apache 2.0 | El autor cita Qwen3 como referencia: en Qwen3 los vectores de rechazo de ambos modos alineaban a cos = 0,84, a diferencia de Qwen4 |
-
-No se dispone de datos de benchmarks estándar para comparar rendimiento entre estos modelos. La comparativa se limita a parámetros, licencia y comportamiento de rechazo documentado.
+| Qwen4-35B-A3B-abliterated (este) | 56.82B totales / ~3B activos | No disponible | Apache-2.0 | Variante abliterated con LoRA de identidad; multimodal; GGUF disponible |
+| Qwen/Qwen4-35B-A3B (base) | 56.82B totales / ~3B activos | No disponible | Apache-2.0 | Modelo original con rechazos estándar; sin abliteration |
+| gfejer/Qwen4-35B-A3B-abliterated-GGUF | 56.82B totales / ~3B activos | No disponible | Apache-2.0 | Misma variante en formato GGUF (Q4_K_M, Q5_K_M, Q6_K) |
+| Otras variantes abliterated de Qwen | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
-
-- Modelo sin alineación de seguridad: elimina deliberadamente los mecanismos de rechazo, por lo que puede generar contenido dañino, ilegal o sensible sin filtro. No apto para despliegue público sin capas de moderación externas.
-- Divergencia KL no nula (0,1179 / 0,1348): la modificación de pesos altera la distribución de salida respecto al modelo base; puede degradar sutilmente capacidades no medidas en las 16 pruebas del autor.
-- Solo 17 de 33 shards modificados, pero el 3,20 % de pesos alterados afecta a proyecciones de salida en capas 10-36, con impacto acumulativo difícil de cuantificar sin benchmarks estándar.
-- Sesgos del modelo base no documentados: al no haber información sobre el dataset de entrenamiento de Qwen4-35B-A3B, no se pueden evaluar sesgos heredados.
-- Riesgo de alucinación: no cuantificado; el autor solo verifica matemáticas deterministas y sintaxis, no fidelidad factual.
-- Longitud de contexto no disponible: limita la planificación de casos de uso con documentos largos.
-- Soporte de tool calling no confirmado en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente de las métricas declaradas.
-- Idiomas: aunque declara multilingüe, solo inglés, húngaro y chino están explícitamente soportados; el rendimiento en castellano no está verificado.
-- Requiere hardware de gama alta (≥80 GB en BF16): coste de despliegue elevado.
+- La abliteration elimina la dirección de rechazo en los pesos, lo que puede incrementar la probabilidad de generar contenido sensible o inapropiado en contextos no controlados; no es apta para despliegues sin moderación adicional.
+- El modo Thinking requiere configuración específica (T=0.7, top_p=0.95, min_p=0.08, 2K tokens) para alcanzar los benchmarks reportados; en No-Think el rendimiento en MMLU-Pro cae a 67.14%.
+- La identidad del modelo (reconocerse como "abliterated Qwen") solo está verificada en inglés y húngaro; en otros idiomas como chino puede no estar garantizada.
+- La LoRA de curación se aplica solo a 250 proyecciones de atención y shared_expert; los 256 expertos enrutados permanecen congelados, lo que limita el alcance de la modificación.
+- El tamaño del repositorio (136.4 GB) y del modelo (56.82B parámetros) implican requisitos de hardware elevados para inferencia en precisión completa.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en producción.
+- No se dispone de información sobre sesgos específicos, riesgo de alucinación cuantificado ni límites de contexto más allá de los benchmarks reportados.
+- El modelo base Qwen4-35B-A3B tiene fecha de creación 2026-12-13 según metadatos del Hub, lo que sugiere que puede tratarse de una versión futura o no verificada; se recomienda validar la procedencia antes de uso en producción.
+- Los benchmarks se han evaluado sobre GGUF Q4_K_M, no sobre los pesos safetensors completos; el rendimiento en precisión completa puede diferir.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/gfejer/Qwen4-35B-A3B-abliterated
+- Hugging Face (modelo principal): https://huggingface.co/gfejer/Qwen4-35B-A3B-abliterated
+- Hugging Face (GGUF): https://huggingface.co/gfejer/Qwen4-35B-A3B-abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

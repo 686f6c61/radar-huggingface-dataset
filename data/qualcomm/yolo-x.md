@@ -2,113 +2,114 @@
 
 ## Resumen
 
-Yolo-X es una exportación optimizada del detector de objetos YOLOX Small, publicada por Qualcomm en su repositorio de Hugging Face como parte del ecosistema Qualcomm AI Hub Models. El modelo original YOLOX fue desarrollado por Megvii-BaseDetection y este artefacto consiste en pesos y binarios compilados específicamente para ejecutarse sobre la NPU Hexagon de los chipsets Snapdragon y Dragonwing de Qualcomm, con soporte para runtimes ONNX Runtime, QNN (Qualcomm Neural Network) y TensorFlow Lite.
+Yolo-X es un modelo de deteccion de objetos en tiempo real basado en la arquitectura YOLOX (variante Small) que Qualcomm distribuye empaquetado y optimizado para sus propios aceleradores, en concreto la NPU de chipsets Snapdragon y Dragonwing. No es un modelo de lenguaje: es un detector de cajas delimitadoras y clases sobre imagenes de entrada de 640x640, con 8,98 millones de parametros y un peso en punto flotante de 34,3 MB, que baja a 8,96 MB en cuantizacion w8a8.
 
-El modelo resuelve la tarea de detección de objetos en tiempo real: dado un tensor de imagen de 640x640 píxeles, devuelve cajas delimitadoras y clases de objetos. Su relevancia radica en que está precompilado y cuantizado para aceleración por hardware en dispositivos móviles y de borde, con latencias de inferencia del orden de 5 a 22 milisegundos según el chipset, lo que lo hace apto para aplicaciones de visión por computador en tiempo real en teléfonos, cámaras inteligentes y plataformas IoT.
+La relevancia practica del repositorio no esta en el algoritmo, que procede del proyecto open source YOLOX de Megvii, sino en el trabajo de compilacion, perfilado y cuantizacion que Qualcomm realiza con su herramienta AI Hub Workbench. El resultado son artefactos listos para desplegar (ONNX, QNN_DLC y TFLite) con latencias medidas en NPU que van de 5,5 ms a 21,6 ms segun el chipset, lo que lo hace util para vision por computador embebida en movil, automocion, IoT industrial y dispositivos de borde.
 
-La arquitectura subyacente es YOLOX, un detector de una sola etapa (single-stage) basado en una red troncal CSPDarknet con cuello PAN y cabecera desacoplada (decoupled head) con predicción ancla-libre (anchor-free). El checkpoint exportado corresponde a la variante Small, con 8,98 millones de parámetros y un tamaño de 34,3 MB en precisión float.
+El modelo se publica bajo licencia Apache 2.0 y esta pensado para desarrolladores que necesitan integrar deteccion de objetos en aplicaciones Android o en hardware con acelerador Qualcomm sin tener que reconstruir el pipeline de exportacion desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOX (detector single-stage, CSPDarknet + PAN + cabecera desacoplada anchor-free) |
+| Arquitectura | YOLOX (detector de objetos de una etapa, backbone CSPNet con decodificacion anchor-free) |
 | Parametros totales | 8,98 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 640x640 px) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; resolucion de entrada 640x640) |
 | Tipos de cuantizacion | float, w8a16, w8a8, w8a8_mixed_int16 |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, QNN_DLC, TFLITE (y pesos PyTorch en el repo) |
+| Formato de pesos | ONNX, QNN_DLC, TFLite; el repositorio usa PyTorch como libreria de origen |
+| Tamano en float | 34,3 MB |
+| Tamano en w8a16 | 9,53 MB |
+| Tamano en w8a8 | 8,96 MB |
+| Resolucion de entrada | 640x640 |
+| Pipeline | object-detection |
 
 ## Arquitectura y entrenamiento
 
-YOLOX es un detector de objetos de una sola etapa que introduce mejoras sobre la familia YOLO clásica: cabecera desacoplada (decoupled head) que separa las ramas de clasificación y regresión, predicción ancla-libre (anchor-free) que elimina la necesidad de clústeres de anclas, y una estrategia de asignación dinámica de etiquetas (SimOTA) durante el entrenamiento. La variante Small emplea una troncal CSPDarknet con bloques Focus y SPP, un cuello PAN para fusión multi-escala y tres niveles de detección (strides 8, 16 y 32). La entrada es de 640x640 píxeles.
+Yolo-X sigue la arquitectura YOLOX, un detector de una sola etapa que combina un backbone CSPNet con un cuello FPN y una cabeza de prediccion anchor-free con decoupled head, es decir, ramas separadas para clasificacion y regresion de cajas. La version empaquetada por Qualcomm corresponde al checkpoint YoloX Small, con 8,98 millones de parametros y entrada fija de 640x640 pixeles.
 
-El modelo original fue entrenado por Megvii sobre el conjunto de datos COCO (detección de 80 clases). La información proporcionada no detalla el número exacto de tokens ni la composición del dataset más allá de la referencia a COCO, ni especifica si hubo etapas de refinamiento posteriores. La innovación principal de esta publicación de Qualcomm no está en el entrenamiento sino en la compilación y cuantización para la NPU Hexagon: los artefactos QNN_DLC y TFLITE están optimizados para ejecutarse íntegramente en la unidad de procesamiento neuronal del chipset, con variantes de cuantización que reducen el tamaño del modelo de 34,3 MB (float) a 8,96 MB (w8a8).
+El entrenamiento original proviene del proyecto YOLOX de Megvii-BaseDetection, que emplea tecnicas como SimOTA para la asignacion dinamica de etiquetas y augmentacion Mosaic y MixUp. La informacion disponible no detalla el numero de tokens ni la composicion del dataset, ni si hubo etapas de ajuste adicionales por parte de Qualcomm; lo que si se documenta es el proceso posterior de compilacion y cuantizacion con Qualcomm AI Hub Workbench, que genera variantes en punto flotante y en precision reducida (w8a16, w8a8 y w8a8_mixed_int16) para ejecucion en NPU. No se mencionan innovaciones como decodificacion especulativa ni atencion lineal, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: devuelve cajas delimitadoras y clases para las 80 categorías de COCO.
-- Inferencia en tiempo real: latencias de 5 a 22 ms según chipset, aptas para vídeo a 30-60 FPS.
-- Ejecución acelerada por NPU: los artefactos QNN_DLC y TFLITE están compilados para la Hexagon NPU de Qualcomm.
-- Múltiples runtimes: soporte para ONNX Runtime, QNN SDK y TensorFlow Lite.
-- Cuantización post-entrenamiento: variantes w8a16, w8a8 y w8a8_mixed_int16 para reducir memoria y latencia.
-- Exportación personalizable: la librería ai-hub-models permite recompilar con pesos afinados, formas de entrada personalizadas y configuraciones de dispositivo específicas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente de visión).
+- Deteccion de objetos en imagenes: devuelve cajas delimitadoras y clases para los objetos presentes en la entrada de 640x640.
+- Inferencia en tiempo real sobre NPU de Qualcomm: latencias medidas entre 5,5 ms y 21,6 ms en punto flotante segun el chipset.
+- Ejecucion en movil y dispositivos de borde: artefactos preparados para Android y para chipsets Snapdragon y Dragonwing.
+- Multiples runtimes y precisiones: ONNX (float, w8a16, w8a8, w8a8_mixed_int16), QNN_DLC y TFLite, lo que permite elegir el compromiso entre precision y tamano.
+- Exportacion personalizada: la libreria Qualcomm AI Hub Models permite recompilar con pesos ajustados, formas de entrada propias y configuraciones de dispositivo.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Vigilancia y videovigilancia en el borde: el modelo puede procesar flujos de cámara en tiempo real directamente en la NPU de un dispositivo Snapdragon, detectando personas, vehículos y objetos sin enviar vídeo a la nube, con latencias de 5-13 ms que permiten 60 FPS.
-- Automoción y ADAS de bajo coste: integrado en plataformas Dragonwing (QCS8550, IQ-8275), detecta peatones, vehículos y señales en tiempo real para sistemas de asistencia a la conducción embebidos.
-- Inventario y logística: en dispositivos móviles con Snapdragon 8 Gen 3, detecta productos y paquetes en almacenes mediante la cámara del teléfono, con la ventaja de ejecución local sin conectividad.
-- Robótica de consumo: permite a robots domésticos o drones identificar obstáculos y objetos con un consumo energético mínimo al ejecutarse en NPU dedicada.
-- Control de calidad industrial: desplegado en cámaras inteligentes con chipset QCS8450, detecta defectos en líneas de producción a velocidades de línea (inferencia en ~21 ms).
-- Aplicaciones móviles de realidad aumentada: la detección de objetos a 5-9 ms en Snapdragon 8 Elite permite superponer información sobre objetos reconocidos en tiempo real sin degradar la experiencia de usuario.
-- Análisis de aforo y conteo: procesamiento de vídeo en dispositivos de borde para contar personas en espacios públicos, con cuantización w8a8 que reduce el modelo a menos de 9 MB.
+- Vision artificial en aplicaciones Android: integracion del artefacto TFLite u ONNX en una app movil para detectar objetos en la camara en tiempo real, aprovechando latencias de 5 a 10 ms en chipsets Snapdragon de gama alta.
+- Vigilancia y analitica de video en el borde: procesamiento de flujos de camara en dispositivos con NPU Qualcomm sin enviar video a la nube, reduciendo ancho de banda y latencia.
+- Robotica y drones: deteccion de obstaculos o de objetos de interes a bordo con presupuesto de potencia y memoria muy ajustado, gracias a los 8,96 MB del modelo en w8a8.
+- Automocion y transporte: deteccion de peatones, vehiculos y senales en sistemas embebidos con chipset Dragonwing, donde las latencias de 13 a 17 ms permiten ciclos de inferencia compatibles con tiempo real.
+- Control de calidad en fabrica: inspeccion visual de piezas en lineas de produccion con dispositivos IoT industrial equipados con QCS8550 o IQ-8275, usando la variante cuantizada para reducir huella de memoria.
+- Retail y analitica de aforo: conteo y localizacion de personas u objetos en camaras de tienda o recinto, ejecutando el modelo localmente en un gateway con NPU.
+- Prototipado rapido con exportacion a medida: uso de la libreria Qualcomm AI Hub Models para reentrenar o ajustar el checkpoint YoloX Small y recompilarlo con formas de entrada o precisiones distintas a las predefinidas.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona latencias de inferencia medidas sobre hardware Qualcomm, no benchmarks de precisión (mAP) sobre COCO. Se presentan a continuación los datos de latencia disponibles:
+No se han publicado resultados de benchmarks de precision (mAP u similares) en la informacion disponible. Si se documentan latencias de inferencia por chipset en punto flotante con runtime ONNX y unidad de computo NPU:
 
-| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 | ONNX | float | 5,462 | 5 - 157 | NPU |
-| Snapdragon 8 Elite Gen 6 | ONNX | float | 5,889 | 5 - 157 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 6,396 | 5 - 162 | NPU |
-| Snapdragon 8 Elite For Galaxy | ONNX | float | 7,671 | 3 - 159 | NPU |
-| Snapdragon X2 Elite | ONNX | float | 7,837 | 5 - 5 | NPU |
-| Snapdragon 8 Gen 3 | ONNX | float | 9,082 | 2 - 177 | NPU |
-| Snapdragon X Elite | ONNX | float | 13,399 | 14 - 14 | NPU |
-| Dragonwing QCS8550 (proxy) | ONNX | float | 13,326 | 0 - 18 | NPU |
-| Dragonwing IQ-8275 | ONNX | float | 15,181 | 5 - 9 | NPU |
-| Dragonwing IQ-9075 | ONNX | float | 17,319 | 5 - 8 | NPU |
-| Snapdragon 8 Gen 1 | ONNX | float | 21,619 | 1 - 203 | NPU |
-| QCS8450 | ONNX | float | 21,619 | 1 - 203 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a16 | 10,762 | 6 - 209 | NPU |
-| Snapdragon 8 Elite For Galaxy | ONNX | w8a16 | 8,815 | 2 - 201 | NPU |
-| Snapdragon X2 Elite | ONNX | w8a16 | 11,197 | 2 - 2 | NPU |
-| Snapdragon X Elite | ONNX | w8a16 | 14,371 | 3 - 3 | NPU |
+| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) |
+|---|---|---|---|---|
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 5,462 | 5 - 157 |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 5,889 | 5 - 157 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 6,396 | 5 - 162 |
+| Snapdragon 8 Elite For Galaxy Mobile | ONNX | float | 7,671 | 3 - 159 |
+| Snapdragon X2 Elite | ONNX | float | 7,837 | 5 - 5 |
+| Snapdragon 8 Gen 3 Mobile | ONNX | float | 9,082 | 2 - 177 |
+| Qualcomm Dragonwing QCS8550 (Proxy) | ONNX | float | 13,326 | 0 - 18 |
+| Snapdragon X Elite | ONNX | float | 13,399 | 14 - 14 |
+| Qualcomm Dragonwing IQ-X7181 | ONNX | float | 13,399 | 14 - 14 |
+| Qualcomm Dragonwing IQ-8275 | ONNX | float | 15,181 | 5 - 9 |
+| Qualcomm Dragonwing IQ-9075 | ONNX | float | 17,319 | 5 - 8 |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 21,619 | 1 - 203 |
+| Qualcomm QCS8450 | ONNX | float | 21,619 | 1 - 203 |
 
-No se han publicado resultados de precisión (mAP, recall) en la información disponible. Para métricas de calidad del modelo original YOLOX Small se recomienda consultar el repositorio de Megvii-BaseDetection.
+En precision w8a16 con runtime ONNX se documentan, entre otros, 8,815 ms en Snapdragon 8 Elite For Galaxy Mobile, 10,762 ms en Snapdragon 8 Elite Gen 5 For Galaxy Mobile, 11,197 ms en Snapdragon X2 Elite y 14,371 ms en Snapdragon X Elite. La tabla completa de resultados por precision y chipset esta en la pagina de Qualcomm AI Hub.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el modelo en float ocupa 34,3 MB; en w8a16, 9,53 MB; en w8a8, 8,96 MB. La memoria pico durante la inferencia varía entre 2 MB y 209 MB según chipset y precisión.
-- GPU recomendadas: no aplica en el sentido tradicional; el modelo está optimizado para la NPU Hexagon de Qualcomm. Puede ejecutarse en CPU/GPU genérica vía ONNX Runtime, pero sin las optimizaciones de latencia mostradas.
-- Cabe en GPU de consumo: sí, cualquier GPU con más de 100 MB de VRAM puede ejecutar la variante float vía ONNX Runtime, aunque el rendimiento óptimo se obtiene en NPU Qualcomm.
-- Opciones de despliegue: ONNX Runtime (1.28-1.30), Qualcomm QNN SDK (QAIRT 2.51), TensorFlow Lite, y la librería ai-hub-models para exportación personalizada.
-- Latencia y throughput: 5,46 ms en el chipset más rápido (Snapdragon 8 Elite Extreme Gen 6), lo que equivale a más de 180 FPS teóricos; 21,6 ms en Snapdragon 8 Gen 1 (~46 FPS). La cuantización w8a16 incrementa la latencia en algunos chipset (por ejemplo, de 6,4 a 10,8 ms en el 8 Elite Gen 5 For Galaxy), por lo que la variante float puede ser preferible en NPU.
+- Inferencia en NPU de Qualcomm: el modelo esta compilado para la NPU de chipsets Snapdragon y Dragonwing; no se documenta ejecucion en GPU de escritorio.
+- Memoria: el peso ocupa 34,3 MB en float, 9,53 MB en w8a16 y 8,96 MB en w8a8; la memoria pico medida durante la inferencia oscila entre 0 y 209 MB segun chipset y precision.
+- Chipsets soportados: Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8550 y QCS8450.
+- GPU de escritorio (A100, H100, RTX 4090): no disponible; no hay datos de despliegue en GPU convencional en la informacion proporcionada.
+- Opciones de despliegue: ONNX Runtime (1.28.0 y 1.30.0), Qualcomm AI Runtime (QAIRT 2.51) con QNN_DLC, y TFLite; la exportacion personalizada se realiza con la libreria Qualcomm AI Hub Models.
+- Latencia: entre 5,5 ms y 21,6 ms en float y entre 8,8 ms y 14,4 ms en w8a16 para los chipsets documentados; no se proporciona throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Contexto/uso | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Yolo-X (YOLOX Small, Qualcomm) | 8,98 M | 640x640 | Deteccion de objetos, optimizado NPU Qualcomm | Apache 2.0 | Hugging Face, AI Hub |
-| YOLOX Small (Megvii original) | 8,94 M | 640x640 | Deteccion de objetos, PyTorch generico | Apache 2.0 | GitHub Megvii |
-| YOLOv8n (Ultralytics) | 3,2 M | 640x640 | Deteccion de objetos, multiplataforma | AGPL-3.0 | Ultralytics |
-| YOLOv5s (Ultralytics) | 7,2 M | 640x640 | Deteccion de objetos, multiplataforma | GPL-3.0 | Ultralytics |
+| Modelo | Parametros | Entrada | Licencia | Enfoque |
+|---|---|---|---|---|
+| Yolo-X (Qualcomm) | 8,98 M | 640x640 | Apache 2.0 | Deteccion de objetos optimizada para NPU Qualcomm |
+| YOLOX Small (Megvii) | 8,94 M | 640x640 | Apache 2.0 | Deteccion de objetos generica, checkpoint original |
+| YOLOv8n (Ultralytics) | 3,2 M | 640x640 | AGPL-3.0 | Deteccion de objetos de proposito general |
+| YOLOv11n (Ultralytics) | 2,6 M | 640x640 | AGPL-3.0 | Deteccion de objetos de proposito general |
 
-La ventaja diferencial de Yolo-X frente a los originales es la compilación y cuantización para NPU Qualcomm, con latencias medidas y artefactos listos para desplegar. Frente a YOLOv8n, ofrece mayor número de parámetros pero licencia Apache 2.0 (más permisiva que AGPL-3.0) y optimización específica para hardware móvil Qualcomm. No se dispone de datos de mAP comparativos en la información proporcionada.
+La diferencia principal frente a los checkpoints genericos no esta en el numero de parametros, sino en el empaquetado: Yolo-X incluye artefactos precompilados y perfilados para NPU Qualcomm, mientras que los modelos de Ultralytics usan licencia AGPL-3.0, mas restrictiva para uso comercial cerrado. No se dispone de datos de precision (mAP) para establecer una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de detección de objetos, no un modelo de lenguaje: no genera texto, no razona y no soporta instrucciones en lenguaje natural.
-- Las clases detectables están limitadas a las 80 categorías de COCO; objetos fuera de ese vocabulario no se reconocerán.
-- No se han publicado métricas de precisión (mAP) en la información disponible, por lo que no es posible evaluar la calidad de detección a partir de los datos de la model card.
-- La cuantización w8a8 y w8a16 puede degradar la precisión de detección respecto a float; no se documenta la pérdida exacta.
-- El rendimiento óptimo depende de la NPU Hexagon de Qualcomm; en otras plataformas (GPU NVIDIA, CPU genérica) las latencias serán sustancialmente mayores.
-- Riesgo de alucinación en el sentido de falsos positivos y detecciones espurias, inherente a los detectores de una etapa en escenas con oclusión o baja iluminación.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo original YOLOX y sus dependencias deben verificarse por separado.
-- El repositorio ocupa 5,3 GB debido a los múltiples artefactos compilados; no todos son necesarios para un despliegue concreto.
-- La fecha de actualización del repositorio (2026-12-02) es posterior a la de creación (2025-03-14), lo que sugiere revisiones; conviene verificar la versión de los artefactos antes de desplegar.
+- No se publican metricas de precision (mAP, recall) en la informacion disponible, por lo que no es posible evaluar la calidad de deteccion frente a otros modelos sin medirla.
+- El modelo esta optimizado y perfilado exclusivamente para chipsets Qualcomm; su rendimiento fuera de esa familia de NPU no esta documentado.
+- La resolucion de entrada esta fijada en 640x640 en los artefactos preexportados; otros tamanos requieren recompilar con la libreria Qualcomm AI Hub Models.
+- El proceso de cuantizacion a w8a8 y w8a16 puede degradar la precision de deteccion respecto a float; no se aportan datos de esa degradacion.
+- Al ser un detector de clases cerradas, no reconoce categorias fuera del conjunto de entrenamiento del checkpoint YoloX Small original.
+- Riesgo de sesgo heredado del dataset de entrenamiento original de YOLOX, no documentado en esta ficha.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del proyecto YOLOX original y de los datasets empleados en el entrenamiento.
+- Requiere Android o un entorno con los runtimes soportados (ONNX Runtime, QAIRT, TFLite); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qualcomm/Yolo-X
-- Qualcomm AI Hub (modelo Yolo-X): https://aihub.qualcomm.com/models/yolox
-- Repositorio ai-hub-models (Yolo-X): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/yolox
-- Implementación original YOLOX (Megvii): https://github.com/Megvii-BaseDetection/YOLOX/
+- Repositorio en Hugging Face: https://huggingface.co/qualcomm/Yolo-X
+- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/yolox
+- Libreria Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/yolox
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Qualcomm (sitio corporativo): https://www.qualcomm.com/
-- Qualcomm en Wikipedia: https://en.wikipedia.org/wiki/Qualcomm
+- Proyecto YOLOX original (Megvii-BaseDetection): https://github.com/Megvii-BaseDetection/YOLOX/
+- Web de Qualcomm: https://www.qualcomm.com/
+- Informacion corporativa de Qualcomm: https://www.qualcomm.com/company

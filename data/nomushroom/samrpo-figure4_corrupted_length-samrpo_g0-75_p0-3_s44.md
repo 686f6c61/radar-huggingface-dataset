@@ -2,89 +2,102 @@
 
 ## Resumen
 
-samrpo-figure4_corrupted_length-samrpo_g0.75_p0.3_s44 es un checkpoint de política (policy) resultante de los experimentos SA-MRPO, un método de aprendizaje por refuerzo con múltiples recompensas (multi-reward) aplicado sobre el modelo base Qwen/Qwen2.5-3B-Instruct. Lo publica el usuario noMushroom en Hugging Face y su propósito es reproducir un punto concreto del estudio: la figura 4, dedicada al análisis del efecto de corromper la recompensa de longitud. No es un modelo de propósito general, sino un artefacto de investigación que documenta cómo se comporta el entrenamiento cuando parte de la señal de recompensa de longitud es ruidosa.
+samrpo-figure4_corrupted_length-samrpo_g0.75_p0.3_s44 es un checkpoint experimental de ajuste fino por refuerzo (RL) publicado por el usuario noMushroom sobre el modelo base Qwen/Qwen2.5-3B-Instruct. Forma parte de los experimentos SA-MRPO (una variante de optimizacion de politica con multiples recompensas) y corresponde concretamente a la Figura 4 del estudio, centrada en el escenario de recompensa de longitud corrupta. El entrenamiento combina una recompensa de correccion con una recompensa cuadratica de longitud en el rango de 1000 a 4000 tokens, corrompida con probabilidad 0.3, y un coeficiente gamma de 0.75.
 
-El modelo hereda la arquitectura transformer densa de Qwen2.5-3B-Instruct, con 3.397.103.616 parámetros, y se ha afinado mediante RL sobre el dataset DeepScaleR-Preview durante una época (149 pasos), con 4 respuestas por prompt, 256 prompts por paso, tasa de aprendizaje de 1e-6 y un límite de 4096 tokens por respuesta. La recompensa combina corrección y una recompensa de longitud cuadrática con rango (1000, 4000) tokens, corrompida con probabilidad 0,3 y ponderada con γ = 0,75. La semilla de entrenamiento es 44.
+El modelo tiene 3.397.103.616 parametros en pesos completos (aproximadamente 3,4 mil millones) y se distribuye en formato safetensors en float32, con un tamano de repositorio de 13,6 GB. Su relevancia es fundamentalmente de investigacion: sirve como artefacto reproducible para estudiar como afecta una recompensa de longitud ruidosa al comportamiento de un modelo de razonamiento matematico, y permite replicar los resultados de la figura correspondiente mediante el codigo publicado por el autor.
 
-Su relevancia es metodológica: sirve para estudiar la robustez del algoritmo SA-MRPO frente a señales de recompensa imperfectas, un problema habitual cuando se quiere controlar la verbosidad de modelos de razonamiento. Los pesos se distribuyen en float32 y están pensados para evaluarse con el código de `samrpo.evaluate`, no como un asistente listo para producción.
+No es un modelo orientado a produccion ni a uso general: es un checkpoint intermedio de un barrido experimental, con 44 descargas y sin resultados de benchmarks publicados en la informacion disponible. Su interes radica en la metodologia de RL multi-recompensa y en la trazabilidad del experimento (semilla 44, configuracion YAML concreta, numero de pasos y datos de entrenamiento).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2), decoder-only |
-| Parametros totales | 3.397.103.616 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento limita la respuesta a 4096 tokens) |
-| Tipos de cuantizacion | no disponible; el repositorio publica pesos en float32 |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-research (Qwen Research License) |
+| Arquitectura | Transformer decoder-only (Qwen2), heredada de Qwen/Qwen2.5-3B-Instruct |
+| Parametros totales | 3.397.103.616 (aproximadamente 3,4 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el limite de respuesta durante el entrenamiento fue de 4096 tokens) |
+| Tipos de cuantizacion | No disponible (los pesos se publican en float32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponibles (heredados del modelo base Qwen2.5-3B-Instruct, no documentados en esta ficha) |
+| Licencia | qwen-research (Qwen Research License, heredada del modelo base) |
 | Formato de pesos | safetensors (float32) |
+| Tamano del repositorio | 13,6 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Modelo base | Qwen/Qwen2.5-3B-Instruct |
+| Metodo de entrenamiento | SA-MRPO con gamma = 0.75, semilla 44 |
+| Dataset de entrenamiento | DeepScaleR-Preview |
+| Pasos de entrenamiento | 149 pasos (1 epoca), 4 respuestas por prompt, 256 prompts por paso, learning rate 1e-6 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2.5-3B-Instruct: un transformer decoder-only denso con atención causal estándar, sin mezcla de expertos ni mecanismos híbridos SSM. Sobre esa base se aplica un proceso de RL con múltiples recompensas (SA-MRPO) cuyo objetivo combina una recompensa de corrección con una recompensa de longitud de forma cuadrática entre 1000 y 4000 tokens. En este checkpoint concreto, la recompensa de longitud se corrompe con probabilidad 0,3, lo que introduce ruido deliberado en la señal para medir la tolerancia del algoritmo.
+La arquitectura subyacente es la de Qwen2.5-3B-Instruct: un transformer decoder-only con atencion causal, normalizacion RMSNorm y embeddings rotatorios (RoPE), con 3,4 mil millones de parametros. Sobre ese modelo base se aplica un ajuste fino por refuerzo con el metodo SA-MRPO, que optimiza una politica con multiples recompensas simultaneas: una recompensa de correccion (respuesta correcta en tareas de matematicas) y una recompensa cuadratica de longitud definida sobre el intervalo (L_min, L_max) = (1000, 4000) tokens.
 
-El entrenamiento se realizó durante una época (149 pasos) sobre DeepScaleR-Preview, con 4 respuestas muestreadas por prompt y 256 prompts por paso, tasa de aprendizaje de 1e-6 y un límite de generación de 4096 tokens. El factor γ = 0.75 modula la contribución relativa de las recompensas. El resultado se guarda como política final en float32. No se documentan en la información disponible detalles sobre RLHF, DPO ni innovaciones de decodificación especulativa o atención lineal.
+El detalle distintivo de este checkpoint es que la recompensa de longitud se corrompe con probabilidad 0.3, es decir, en aproximadamente un 30 % de los casos la senal de longitud es ruidosa o incorrecta. El objetivo del experimento (Figura 4) es medir la robustez del algoritmo SA-MRPO frente a esa corrupcion. El entrenamiento se realizo durante una epoca (149 pasos) sobre el dataset DeepScaleR-Preview, con 4 respuestas muestreadas por prompt, 256 prompts por paso, tasa de aprendizaje de 1e-6 y un limite de 4096 tokens por respuesta. El coeficiente gamma del metodo se fijo en 0.75 y la semilla en 44.
+
+No se documentan en la informacion disponible innovaciones adicionales como decodificacion especulativa, atencion lineal ni tecnicas de RLHF/DPO distintas del propio esquema de RL multi-recompensa. Tampoco se especifica la composicion exacta del dataset DeepScaleR-Preview ni el numero total de tokens procesados.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del ajuste instructivo de Qwen2.5-3B-Instruct.
-- Razonamiento matemático reforzado mediante RL sobre DeepScaleR-Preview, orientado a problemas con solución verificable.
-- Control de longitud de respuesta entrenado explícitamente con recompensa de longitud (rango 1000-4000 tokens), aunque con ruido del 30 % en la señal.
-- Soporte de conversaciones multi-turno (formato chat de Qwen2.5-Instruct).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no documentado para este checkpoint.
-- Capacidades de agente y razonamiento multi-paso: no documentadas específicamente.
-- No dispone de visión, audio ni modo thinking explícito documentado.
+- Generacion de texto autoregresiva en el estilo instructivo heredado de Qwen2.5-3B-Instruct.
+- Razonamiento matematico y resolucion de problemas de varios pasos, reforzado especificamente mediante la recompensa de correccion durante el RL.
+- Generacion de cadenas de razonamiento extensas (hasta 4096 tokens por respuesta durante el entrenamiento), con control de longitud inducido por la recompensa cuadratica.
+- Conversacion multi-turno en formato instructivo, segun la plantilla del modelo base.
+- Capacidad multilingue heredada del modelo base (no documentada en esta ficha).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (depende de lo que herede del modelo base).
+- Soporte de agentes y razonamiento multi-paso: no documentado especificamente para este checkpoint.
+- Capacidades de vision o audio: no disponibles (modelo exclusivamente de texto).
+- Modo de pensamiento explicito (etiquetas think): no documentado en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL: cargar el checkpoint con `samrpo.evaluate` para replicar la figura 4 del estudio y verificar el comportamiento bajo recompensa de longitud corrompida. Es su uso principal y previsto por el autor.
-- Estudio de robustez de algoritmos multi-reward: comparar este checkpoint (p = 0,3 de corrupción) con variantes del mismo experimento para medir cómo degrada el ruido en la señal la calidad de las respuestas.
-- Análisis de verbosidad en modelos de razonamiento: examinar si el modelo respeta el rango de 1000-4000 tokens pese al ruido, útil para investigar control de longitud en producción.
-- Investigación sobre recompensas de longitud cuadráticas: usar los pesos como referencia para diseñar funciones de recompensa que penalicen respuestas demasiado cortas o largas en tareas matemáticas.
-- Evaluación comparativa de checkpoints intermedios: servir como punto de comparación frente a otros checkpoints SA-MRPO (distintos γ, semillas o niveles de corrupción) en un mismo pipeline de evaluación.
-- Docencia y divulgación: ejemplo reproducible de cómo se aplica RL con múltiples recompensas sobre un modelo de 3B, adecuado para talleres que trabajen con transformers y datasets matemáticos.
-- Fine-tuning posterior controlado: partir de estos pesos para estudiar la transferencia de políticas entrenadas con recompensa ruidosa a otras tareas de razonamiento.
+- Investigacion en RL multi-recompensa: el checkpoint sirve como punto de comparacion reproducible para estudiar el efecto de una recompensa de longitud corrupta (probabilidad 0.3) sobre la longitud y la correccion de las respuestas, replicando la Figura 4 del estudio con el script `eval_math.py`.
+- Analisis de robustez de algoritmos de RL: permite comparar el comportamiento de SA-MRPO con gamma = 0.75 frente a otras semillas y configuraciones del mismo barrido, midiendo si la politica colapsa hacia respuestas cortas o mantiene la correccion cuando la senal de longitud es ruidosa.
+- Evaluacion de modelos de razonamiento matematico en entornos controlados: util para medir exactitud en conjuntos como MATH o MATH500 mediante el pipeline de evaluacion publicado, y para analizar la distribucion de longitudes de respuesta.
+- Estudio de la relacion entre longitud y precision: al disponer de un modelo entrenado con una recompensa cuadratica de longitud en (1000, 4000) tokens, se puede trazar la curva de precision frente a numero de tokens generados y detectar sobre-razonamiento o infra-razonamiento.
+- Reproducibilidad de experimentos academicos: el repositorio incluye configuracion YAML (`samrpo/configs/figure4_corrupted_length.yaml`), semilla y parametros exactos, lo que facilita la replicacion en entornos de investigacion con 4 GPU (valor por defecto de `--tp`).
+- Generacion de respuestas matematicas con control de verbosidad: en escenarios donde se necesita limitar la extension de la respuesta a un rango concreto de tokens, el modelo ha sido optimizado para respetar ese rango, aunque con la advertencia de que la senal de longitud fue parcialmente corrupta.
+- Base para experimentos de destilacion o comparacion: al estar en float32 y ser compatible con transformers, puede usarse como referencia para medir el impacto de la cuantizacion en modelos ajustados con RL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el procedimiento de evaluacion (`scripts/prepare_matheval.py` y `scripts/eval_math.py`, con resultados volcados en `matheval.csv`), pero no incluye cifras de exactitud ni comparaciones numericas con otros checkpoints.
 
 ## Requisitos de hardware
 
-- VRAM estimada en float32: aproximadamente 13,6 GB solo para pesos (3,397 mil millones de parámetros × 4 bytes), más overhead de activaciones y KV cache.
-- VRAM estimada en bfloat16: alrededor de 6,8 GB para pesos; en cuantización de 8 bits, unos 3,4 GB; en 4 bits, unos 1,7-2 GB (estimaciones teóricas, no verificadas por el autor).
-- GPU recomendadas: A100 40 GB o H100 para float32 completo; RTX 4090 (24 GB) o A6000 (48 GB) para float32 o bf16 con margen.
-- Cabe en GPU de consumo: sí en bf16 o cuantizado en RTX 3090/4090 (24 GB); en float32 completo requiere al menos 16-24 GB y puede quedar justo en tarjetas de 16 GB.
-- Opciones de despliegue: `transformers` (uso documentado por el autor), `text-generation-inference` (el modelo está etiquetado como compatible con endpoints), y potencialmente vLLM o llama.cpp si se generan conversiones, aunque no están documentadas para este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en float32: aproximadamente 13,6 GB solo para pesos (3,4 B parametros x 4 bytes), mas overhead de activaciones y cache KV; en la practica se necesitan del orden de 16-20 GB para secuencias largas.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 3,5-4 GB de pesos; en 4 bits, alrededor de 2 GB de pesos. No se publican variantes cuantizadas oficiales, pero al ser un modelo Qwen2 estandar es convertible con herramientas habituales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX A6000 para inferencia en float32 sin cuantizar; el script de evaluacion usa `--tp` con 4 GPU por defecto.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas (RTX 4090, RTX 4080, RTX 3090) usando cuantizacion de 8 o 4 bits; en float32 completo requiere alrededor de 16 GB o mas de VRAM.
+- Opciones de despliegue: transformers (metodo documentado en la model card), text-generation-inference (el tag `text-generation-inference` y `endpoints_compatible` estan presentes), y previsiblemente llama.cpp, Ollama o vLLM tras conversion a GGUF o formatos compatibles, aunque no se documentan en la ficha.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| samrpo-figure4_corrupted_length (este) | 3,4 B | no disponible | RL multi-reward con recompensa de longitud corrompida | qwen-research | Hugging Face, 0 descargas |
-| Qwen2.5-3B-Instruct | 3,1 B | 32 768 tokens (según model card del base) | Instruct generalista | qwen-research | Hugging Face, ampliamente usado |
-| Otros checkpoints SA-MRPO del mismo autor | 3,4 B | no disponible | Variantes de γ, semilla y corrupción | qwen-research | Hugging Face |
+| samrpo-figure4_corrupted_length-samrpo_g0.75_p0.3_s44 | 3,4 B | No disponible (limite de respuesta 4096 tokens en entrenamiento) | RL multi-recompensa (SA-MRPO) sobre Qwen2.5-3B-Instruct | qwen-research | Hugging Face, 44 descargas |
+| Qwen/Qwen2.5-3B-Instruct (modelo base) | 3,1 B | 32.768 tokens (segun documentacion de Qwen2.5, no verificada en esta ficha) | Instruct generalista | qwen-research | Ampliamente disponible |
+| Otros checkpoints del barrido SA-MRPO del mismo autor | 3,4 B | No disponible | Variantes de gamma, semilla y corrupcion | qwen-research | Hugging Face (repositorio del autor) |
 
-La comparación con el base es la más informativa: este checkpoint parte de Qwen2.5-3B-Instruct y añade un ajuste por RL orientado a matemáticas y control de longitud, a costa de un propósito mucho más estrecho y de una licencia de investigación. No se dispone de datos de rendimiento para comparar numéricamente.
+La comparacion con el modelo base es la mas relevante: este checkpoint anade un ajuste por RL orientado a matematicas y control de longitud, a costa de un posible deterioro en capacidades generales no evaluadas. Frente a otros modelos de 3 B de la familia Qwen2.5, la diferencia principal es el metodo de entrenamiento, no la arquitectura ni el tamano. No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas como Llama-3.2-3B-Instruct o Gemma-2-2B.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigación, no un modelo listo para producción; su uso previsto es la reproducción de experimentos.
-- El entrenamiento introduce corrupción deliberada en la recompensa de longitud (probabilidad 0,3), por lo que el control de longitud puede ser menos fiable que en otras variantes.
-- Riesgo de alucinación inherente a los modelos de 3B y acentuado en tareas matemáticas fuera de la distribución de DeepScaleR-Preview.
-- Sesgos: no documentados en la información disponible; hereda los del modelo base Qwen2.5-3B-Instruct.
-- Idiomas soportados no especificados; no se garantiza un comportamiento multilingüe más allá del base.
-- Licencia qwen-research: restringe el uso comercial; es necesario revisar los términos de la Qwen Research License antes de cualquier despliegue.
-- El repositorio tiene 0 descargas y 0 likes, sin validación comunitaria; la reproducibilidad depende del código `samrpo` del autor.
-- Pesos en float32: mayor coste de almacenamiento y VRAM que una distribución en bf16.
-- No hay benchmarks publicados que permitan estimar su calidad absoluta o relativa.
+- Es un checkpoint experimental de investigacion, no un modelo afinado para produccion; no se han publicado evaluaciones de calidad ni de seguridad.
+- La recompensa de longitud fue corrompida con probabilidad 0.3 durante el entrenamiento, por lo que el control de longitud aprendido puede ser imperfecto o inconsistente.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; los modelos de 3 B ajustados con RL en matematicas pueden degradar su comportamiento en dominios generales.
+- Sesgos conocidos: no documentados; hereda los del modelo base Qwen2.5-3B-Instruct, no analizados en esta ficha.
+- Limitaciones de contexto e idioma: la longitud de contexto efectiva no se documenta; el entrenamiento limito las respuestas a 4096 tokens, lo que puede afectar a tareas que requieran razonamientos mas largos.
+- Restricciones de licencia: la licencia qwen-research (Qwen Research License) no permite uso comercial sin autorizacion expresa; es adecuada para investigacion, no para despliegues comerciales.
+- El repositorio ocupa 13,6 GB en float32, lo que dificulta su descarga y despliegue en entornos con recursos limitados.
+- No se documentan variantes cuantizadas oficiales ni soporte verificado en motores de inferencia distintos de transformers y TGI.
+- El modelo no incluye informacion sobre tool calling, agentes ni modo de pensamiento; no debe asumirse que estas capacidades funcionen correctamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/noMushroom/samrpo-figure4_corrupted_length-samrpo_g0.75_p0.3_s44
+- Pagina del modelo en Hugging Face: https://huggingface.co/noMushroom/samrpo-figure4_corrupted_length-samrpo_g0.75_p0.3_s44
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Repositorio de codigo del estudio (referenciado en la model card como "code release"): no se proporciona URL en la informacion disponible
+- Configuracion del experimento: `samrpo/configs/figure4_corrupted_length.yaml` (dentro del code release, sin URL directa)
+- Paper o blog del metodo SA-MRPO: no disponible en la informacion proporcionada

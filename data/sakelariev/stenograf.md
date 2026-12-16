@@ -2,113 +2,118 @@
 
 ## Resumen
 
-Stenograf (Стенограф) es un modelo de reconocimiento automático del habla (ASR) especializado en búlgaro, desarrollado por el usuario independiente sakelariev. Su nombre hace referencia a un estenógrafo, y el modelo está diseñado para producir transcripciones limpias y editadas, sin muletillas, tartamudeos ni falsos arranques, imitando el estilo de las actas oficiales de la Asamblea Nacional de Bulgaria. Está construido sobre `google/embeddinggemma-2` y emplea una arquitectura CTC con un modelo de lenguaje de 4-gramas para el decodificado.
+Stenograf (Стенограф, "estenógrafo" en búlgaro) es un modelo de reconocimiento automático del habla (ASR) en búlgaro desarrollado por el usuario de Hugging Face `sakelariev`. Está diseñado específicamente para habla espontánea —debates parlamentarios, entrevistas, podcasts y programas de radio y televisión— y no solo para frases leídas. El modelo se presenta como la mejor alternativa abierta para búlgaro espontáneo, con un 7,38 % de WER en su benchmark parlamentario, frente al 10,08 % de ElevenLabs Scribe v3 (API de pago) y al 14–19 % de los modelos basados en Whisper.
 
-El modelo se presenta como la mejor alternativa abierta para habla espontánea en búlgaro (debates, entrevistas, tertulias), con un WER del 7,38 % en el benchmark parlamentario del autor, frente al 10,08 % de ElevenLabs Scribe v3 y al 14-19 % de los modelos basados en Whisper. Su principal ventaja operativa es la eficiencia: al usar CTC con una sola pasada hacia delante y búsqueda por haces, alcanza aproximadamente 40× tiempo real en CPU de un Apple M4 Pro, sin necesidad de conexión a internet ni API externa.
+Técnicamente es un modelo CTC de 386 millones de parámetros construido sobre `google/embeddinggemma-2`, con decodificación por búsqueda en haz y un modelo de lenguaje de 4-gramas de 256 MB. Incluye dos modos de decodificación (rápido y con rescorer de 33M parámetros) y un modelo opcional de puntuación y mayúsculas basado en XLM-R (555 MB). Su principal atractivo es la eficiencia: funciona a unas 40× tiempo real en la CPU de un Apple M4 Pro y a 126× en GPU, sin necesidad de conexión a internet ni de API externa. La licencia es Apache 2.0 y el repositorio ocupa 2,4 GB.
 
-El modelo tiene 386M parámetros, licencia Apache 2.0 y un tamaño de repositorio de 2,4 GB, que incluye los pesos del modelo acústico, un modelo de lenguaje de 4-gramas de 256 MB, un reordenador de texto de 67 MB y un modelo de puntuación de 555 MB. Es relevante para quienes necesitan ASR de alta calidad en búlgaro sobre hardware modesto y con requisitos de privacidad estrictos.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CTC sobre `google/embeddinggemma-2` con decodificado por haces y modelo de lenguaje de 4-gramas (KenLM); reordenador de texto opcional de 33M parámetros |
-| Parametros totales | 386M (modelo acústico); 33M (reordenador); modelo de puntuación XLM-R aparte |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | búlgaro (bg) |
+| Arquitectura | Modelo CTC (reconocimiento del habla sin decodificación autorregresiva) sobre `google/embeddinggemma-2` |
+| Parámetros totales | 386 M (modelo ASR); 33 M (rescorer de texto); 555 M (modelo de puntuación XLM-R); LM de 4-gramas de 256 MB |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (el repo incluye safetensors y pesos PyTorch; no se detallan cuantizaciones) |
+| Idiomas soportados | Búlgaro (bg) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, pytorch |
-| Tamano del repositorio | 2,4 GB |
-| Modelo base | google/embeddinggemma-2 |
-| Pipeline | automatic-speech-recognition |
+| Formato de pesos | PyTorch / safetensors |
 
 ## Arquitectura y entrenamiento
 
-Stenograf es un modelo CTC (Connectionist Temporal Classification) construido sobre `google/embeddinggemma-2`. A diferencia de los modelos ASR autorregresivos como Whisper, realiza una única pasada hacia delante seguida de una búsqueda por haces guiada por un modelo de lenguaje de 4-gramas (KenLM, 256 MB), lo que elimina la decodificación autorregresiva y reduce drásticamente la latencia. Opcionalmente, un reordenador de texto de 33M parámetros (`--tlm`) selecciona el mejor candidato entre hasta 16 propuestas de la búsqueda por haces, y un modelo XLM-R independiente (`--punct`) añade puntuación y mayúsculas sin alterar las palabras.
+Stenograf es un modelo CTC (Connectionist Temporal Classification) de 386 millones de parámetros afinado a partir de `google/embeddinggemma-2`. Al ser CTC, realiza una única pasada hacia delante seguida de una búsqueda en haz, sin decodificación autorregresiva, lo que explica su velocidad (unas 40× tiempo real en CPU y 126× en GPU). La decodificación se apoya en un modelo de lenguaje de 4-gramas de 256 MB y, de forma opcional, en un rescorer de texto de 33 millones de parámetros que reevalúa hasta 16 candidatos propuestos por la búsqueda en haz. Este rescorer reduce el WER entre 1 y 1,4 puntos en habla leída a cambio de un 10–20 % más de tiempo de cómputo.
 
-El entrenamiento se apoya en datos de habla espontánea alineados con estenogramas oficiales del Parlamento búlgaro, lo que explica que el modelo aprenda a omitir muletillas y repeticiones como hacen los estenógrafos humanos. El modelo de lenguaje se entrenó exclusivamente con datos abiertos: Wikipedia, frases de Common Voice y estenogramas parlamentarios, con identificadores personales eliminados. Los pesos del reordenador se ajustaron sobre conjuntos de desarrollo (Common Voice dev y un conjunto de habla espontánea), nunca sobre los conjuntos de test.
+El entrenamiento combina datos de Common Voice y transcripciones (estenogramas) del Parlamento Nacional de Bulgaria, con identificadores personales eliminados. El modelo de lenguaje se construyó únicamente con datos abiertos: Wikipedia, frases de Common Voice y estenogramas parlamentarios. No se entrenó con FLEURS. Un detalle distintivo es que el modelo aprende a producir texto limpio y editado, sin muletillas, tartamudeos ni falsos arranques, imitando el estilo de los estenógrafos parlamentarios. Como complemento opcional existe un modelo XLM-R separado (555 MB) que añade comas, puntos, signos de interrogación y mayúsculas sin modificar ninguna palabra.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en búlgaro, optimizado para habla espontánea (debates, entrevistas, tertulias, podcasts, radio y televisión).
-- Transcripción con estilo editado: omite muletillas, tartamudeos y falsos arranques, imitando el estilo de los estenogramas oficiales.
-- Dos modos de decodificado: rápido (por defecto, búsqueda por haces con LM de 4-gramas) y con reordenador (`--tlm`), que reduce el WER 1-1,4 puntos en habla leída a cambio de un 10-20 % más de tiempo.
-- Puntuación y mayúsculas opcionales mediante un modelo XLM-R separado (`--punct`), sin modificar las palabras transcritas.
-- Ejecución totalmente local, sin API ni conexión a internet.
-- No soporta tool calling, function calling, agentes, visión ni audio más allá de la transcripción ASR.
-- Capacidad multilingüe limitada al búlgaro.
+- Reconocimiento automático del habla en búlgaro para habla espontánea (debates, entrevistas, podcasts, radio y televisión).
+- Decodificación CTC rápida con búsqueda en haz y modelo de lenguaje de 4-gramas.
+- Modo con rescorer (`--tlm`) que mejora el WER en habla leída mediante un modelo de texto de 33M parámetros.
+- Puntuación y mayúsculas opcionales mediante un modelo XLM-R independiente (`--punct`), sin alterar las palabras transcritas.
+- Eliminación de muletillas y repeticiones, produciendo transcripciones limpias y editadas.
+- Ejecución local sin API ni conexión a internet.
+- No soporta tool calling, agentes, visión, audio de entrada más allá del ASR ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripción de sesiones parlamentarias y actas oficiales: el modelo aprende de estenogramas reales y produce texto editado sin muletillas, lo que reduce la corrección manual posterior en flujos de documentación legislativa.
-- Subtitulado de podcasts, tertulias y programas de radio o televisión: con un WER del 6,0 % en el conjunto interno de broadcast del autor y 40× tiempo real en CPU, permite generar subtítulos en local sin depender de servicios en la nube.
-- Periodismo y entrevistas: transcripción rápida de grabaciones de campo en un portátil, sin conexión, preservando la privacidad de las fuentes.
-- Investigación en lingüística búlgara: generación de corpus transcritos de habla espontánea con calidad cercana a la estenografía humana, útil para estudios de variación y sociolingüística.
-- Accesibilidad y documentación de reuniones: transcripción de reuniones internas con puntuación y mayúsculas opcionales para actas legibles, ejecutable en hardware de oficina.
-- Despliegue en entornos con requisitos de soberanía del dato: al no requerir API externa, encaja en administraciones públicas y organizaciones que no pueden enviar audio a terceros.
-- Preprocesado para pipelines de NLP en búlgaro: transcripción masiva de archivos de audio para alimentar sistemas de búsqueda, resumen o análisis posteriores.
+- Transcripción de sesiones parlamentarias y debates políticos: el modelo está entrenado con estenogramas del Parlamento Nacional de Bulgaria y obtiene un 7,38 % de WER en ese dominio, por lo que es adecuado para generar actas y transcripciones oficiales de forma local.
+- Subtitulado y transcripción de podcasts y programas de radio o televisión: con un 6,00 % de WER en su conjunto interno de difusión, permite transcribir contenido de audio largo a unas 40× tiempo real en CPU.
+- Periodismo y entrevistas: la capacidad de eliminar muletillas y falsos arranques reduce el trabajo de edición posterior en transcripciones de entrevistas.
+- Dictado y habla leída: el modo con rescorer (`--tlm`) reduce el WER entre 1 y 1,4 puntos en habla leída, lo que lo hace útil para dictado y transcripción de textos leídos.
+- Procesamiento por lotes en servidores sin GPU: al funcionar a 40× tiempo real en CPU, es viable para transcribir archivos de audio en equipos modestos sin depender de servicios en la nube.
+- Aplicaciones con requisitos de privacidad o sin conectividad: al ejecutarse completamente en local, es apto para entornos con datos sensibles o sin acceso a internet.
+- Generación de transcripciones con puntuación y mayúsculas: el modelo XLM-R opcional (`--punct`) añade puntuación y capitalización sin cambiar las palabras, útil para publicar transcripciones legibles.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (WER en %, menor es mejor; hipótesis y referencias normalizadas: minúsculas, sin puntuación, dígitos escritos con palabras).
+WER en %, menor es mejor. Hipótesis y referencias pasan por el mismo normalizador: minúsculas, sin puntuación y dígitos escritos como palabras.
 
-| Sistema | Abierto | Parliament benchmark | Broadcast† | FLEURS | Common Voice |
-|---|---|---|---|---|---|
-| Stenograf + rescorer | sí | **7,18** | 6,22 | 8,69 | 10,45 |
-| Stenograf, fast (por defecto) | sí | 7,38 | **6,00** | 9,63 | 11,84 |
-| Stenograf, sin LM | sí | 10,16 | 9,96 | 15,57 | 17,38 |
-| ElevenLabs Scribe v3 | no (API) | 10,08 | 11,20 | **3,77** | **5,82** |
-| Zipformer transducer, offline (65M) | sí | 11,50 | 11,52 | 10,02\* | 9,13\* |
-| Zipformer transducer, streaming 640 ms (65M) | sí | 12,61 | 12,71 | 12,13\* | 13,01\* |
-| NVIDIA Canary-1b-v2 | sí | 13,99 | 14,11 | 9,17 | 18,31 |
-| whisper-bg (Whisper-large-v3-turbo fine-tune) | sí | 14,26 | 21,01 | 10,33 | 15,80 |
-| Parakeet-TDT 0.6B v3 (int6, Phonon) | sí | 15,24 | 14,63 | 12,75 | 16,38 |
-| OpenAI whisper-large-v3-turbo | sí | 17,22 | 17,43 | 13,66 | 20,15 |
-| BuzzASR bulgarian (Whisper-large-v3 fine-tune) | sí | 18,86 | 19,99 | 12,26\* | 1,38‡ |
+| Sistema | Abierto | Parliament benchmark | Broadcast† | FLEURS | Common Voice | Velocidad§ |
+|---|---|---|---|---|---|---|
+| Stenograf + rescorer | sí | **7,18** | 6,22 | 8,69 | 10,45 | ≈110 |
+| **Stenograf, rápido (por defecto)** | sí | 7,38 | **6,00** | 9,63 | 11,84 | 126 |
+| Stenograf, sin LM | sí | 10,16 | 9,96 | 15,57 | 17,38 | 135 |
+| ElevenLabs Scribe v3 | no (API) | 10,08 | 11,20 | **3,77** | **5,82** | ≈20 (nube) |
+| Zipformer transducer, offline (65M) | sí | 11,50 | 11,52 | 10,02* | 9,13* | 87 (CPU) |
+| Zipformer transducer, streaming 640 ms (65M) | sí | 12,61 | 12,71 | 12,13* | 13,01* | 40 (CPU) |
+| NVIDIA Canary-1b-v2 | sí | 13,99 | 14,11 | 9,17 | 18,31 | 6 (CPU) |
+| whisper-bg (fine-tune de Whisper-large-v3-turbo) | sí | 14,26 | 21,01 | 10,33 | 15,80 | 14 |
+| Parakeet-TDT 0.6B v3 (int6, Phonon) | sí | 15,24 | 14,63 | 12,75 | 16,38 | 114 |
+| OpenAI whisper-large-v3-turbo | sí | 17,22 | 17,43 | 13,66 | 20,15 | 14 |
+| BuzzASR bulgarian (fine-tune de Whisper-large-v3) | sí | 18,86 | 19,99 | 12,26* | 1,38‡ | 11 |
 
-† Conjunto interno de podcasts, TV y radio (unos 50 minutos de noviembre de 2026), no publicado. ‡ BuzzASR se entrenó con datos de Common Voice 25 y FLEURS; su model card no indica que se reservaran los clips de test de Common Voice. \* Los modelos Zipformer y BuzzASR se entrenaron con datos de FLEURS y Common Voice, por lo que esas columnas son in-domain para ellos. Datos de Zipformer: archivos ONNX int8 con sherpa-onnx, configuración de decodificado de sus model cards, medidos el 2026-11-23.
+§ Velocidad en × tiempo real (mayor es más rápido) en un Apple M4 Pro, medida ejecutando los clips del benchmark: en GPU, salvo donde se indica CPU. Stenograf + rescorer se estima a partir del modo rápido (el rescorer añade un 10–20 %). Scribe se ejecuta en la nube de ElevenLabs, por lo que su velocidad depende de la red. Solo en CPU, Stenograf funciona a unas 40× (35× con el rescorer).
+
+† Broadcast: conjunto de prueba interno del autor con podcasts, TV y radio (unos 50 minutos de noviembre de 2026), con referencias revisadas y corregidas a mano. No está publicado.
+
+‡ BuzzASR se entrenó con datos de Common Voice 25 y FLEURS. Su model card no indica si los clips de test de Common Voice se reservaron, y un 1,4 % de WER en Common Voice frente a un 18,9 % en habla parlamentaria sugiere que no.
+
+* Los modelos Zipformer y BuzzASR se entrenaron con datos de FLEURS y Common Voice, por lo que esas dos columnas son in-domain para ellos (este modelo también se entrenó con Common Voice, pero no con FLEURS). Los números de Zipformer corresponden a archivos ONNX int8 con sherpa-onnx, con los ajustes de decodificación de sus model cards, medidos el 23-11-2026.
+
+Notas de lectura de la tabla: en habla leída (FLEURS, Common Voice), Scribe v3 es muy superior (aproximadamente la mitad de WER), ya que los datos de entrenamiento de Stenograf contienen poco habla leída. Entre los modelos abiertos, Stenograf + rescorer es el mejor en FLEURS (8,69, frente a 9,17 de Canary y 10,02 de Zipformer); en Common Voice, Zipformer y BuzzASR, ambos entrenados con datos de Common Voice, van por delante. Los pesos del rescorer se ajustaron en los conjuntos de desarrollo (Common Voice dev y un conjunto dev de habla espontánea).
 
 ## Requisitos de hardware
 
-- Modelo acústico de 386M parámetros: cabe con holgura en GPU de consumo (RTX 3060 12 GB, RTX 4090, etc.) y en CPU moderna.
-- Rendimiento declarado por el autor: aproximadamente 40× tiempo real en CPU de Apple M4 Pro y 95× en su GPU; con reordenador, 35× en CPU y 85× en GPU.
-- La puntuación añade unos 0,3 s por cada 6 minutos de audio en CPU.
-- Componentes adicionales: LM de 4-gramas de 256 MB, reordenador de 67 MB y modelo de puntuación de 555 MB; el repositorio completo ocupa 2,4 GB.
-- Opciones de despliegue: inferencia con PyTorch (librería declarada); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no se publican cifras absolutas de latencia por segundo de audio más allá de los factores de tiempo real citados.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo ASR tiene 386 M de parámetros, el rescorer 33 M, el modelo de puntuación 555 M y el repo completo ocupa 2,4 GB.
+- GPU recomendadas: no se especifican modelos concretos; el autor reporta 126× tiempo real en la GPU de un Apple M4 Pro.
+- CPU: unas 40× tiempo real en CPU (35× con el rescorer), medido en un Apple M4 Pro; la puntuación añade unos 0,3 s por cada 6 minutos de audio en CPU.
+- Cabe en GPU de consumo: no hay datos específicos sobre RTX 4090 u otras GPU de consumo; el tamaño de 386 M de parámetros sugiere que sí, pero no está confirmado en la información disponible.
+- Opciones de despliegue: ejecución local con PyTorch (librería `pytorch`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 126× tiempo real en GPU (modo rápido), ≈110× con rescorer, 135× sin LM; 40× en CPU (35× con rescorer).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | WER Parliament | WER FLEURS | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Stenograf + rescorer | 386M | no disponible | 7,18 | 8,69 | Apache 2.0 | Hugging Face |
-| ElevenLabs Scribe v3 | no disponible | no disponible | 10,08 | **3,77** | propietaria (API) | solo API |
-| NVIDIA Canary-1b-v2 | no disponible | no disponible | 13,99 | 9,17 | abierta | Hugging Face |
-| whisper-large-v3-turbo | no disponible | no disponible | 17,22 | 13,66 | abierta | Hugging Face |
-| Zipformer transducer offline | 65M | no disponible | 11,50 | 10,02 | abierta | Hugging Face |
+| Stenograf (rápido) | 386 M (+ LM 256 MB) | No disponible | 7,38 | 9,63 | Apache 2.0 | Abierto (HF) |
+| Zipformer transducer offline | 65 M | No disponible | 11,50 | 10,02* | No disponible | Abierto (HF) |
+| NVIDIA Canary-1b-v2 | No disponible | No disponible | 13,99 | 9,17 | No disponible | Abierto |
+| whisper-bg (fine-tune) | No disponible | No disponible | 14,26 | 10,33 | No disponible | Abierto (HF) |
+| OpenAI whisper-large-v3-turbo | No disponible | No disponible | 17,22 | 13,66 | No disponible | Abierto |
+| ElevenLabs Scribe v3 | No disponible | No disponible | 10,08 | 3,77 | Propietaria (API) | Solo API de pago |
 
-Stenograf destaca en habla espontánea (parlamento, broadcast) frente a alternativas abiertas y frente a Scribe v3, pero queda por detrás de Scribe v3 en habla leída (FLEURS, Common Voice). Frente a los Zipformer, es más grande (386M frente a 65M) pero obtiene mejor WER en habla espontánea.
+* Los modelos Zipformer se entrenaron con datos de FLEURS, por lo que esa métrica es in-domain para ellos. Stenograf destaca en habla espontánea (parlamento y difusión) y en velocidad; Scribe v3 es superior en habla leída (FLEURS y Common Voice).
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta búlgaro; no es multilingüe.
-- Su ventaja en habla espontánea es en parte estilística: al omitir muletillas y repeticiones como los estenogramas, el WER baja, pero en palabras erróneas y ortografía Scribe v3 es ligeramente mejor según el autor.
-- En habla leída (FLEURS, Common Voice) queda claramente por detrás de Scribe v3 (aproximadamente 2× peor WER) y de modelos entrenados específicamente en esos dominios.
-- Riesgo de alucinación o de omisión de contenido: al estilo estenográfico, puede descartar palabras del hablante que no formen parte del texto editado esperado.
-- El conjunto de broadcast usado en los benchmarks es interno y no está publicado, por lo que no es reproducible de forma independiente.
-- Los resultados de benchmarks están declarados por el autor y no verificados (`verified: false` en el model-index).
-- No se documentan sesgos específicos más allá de los derivados de los datos de entrenamiento (Wikipedia, Common Voice, estenogramas parlamentarios).
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento subyacentes (Common Voice, Wikipedia).
-- No se documentan cuantizaciones ni formatos GGUF/ONNX, lo que limita el despliegue en algunos runtimes.
+- Solo soporta búlgaro; no hay capacidades multilingües.
+- En habla leída (FLEURS, Common Voice) es claramente inferior a ElevenLabs Scribe v3 (aproximadamente el doble de WER), porque sus datos de entrenamiento contienen poco habla leída.
+- En Common Voice, los modelos Zipformer y BuzzASR, entrenados con esos datos, obtienen mejores resultados.
+- El conjunto de prueba "Broadcast" es interno del autor, no está publicado y sus referencias se corrigieron a mano, por lo que no es reproducible de forma independiente.
+- Los resultados de benchmarks declarados en el model-index no están verificados (`verified: false`).
+- El rescorer mejora el WER en habla leída pero no aporta ventaja en conversaciones, entrevistas y difusión (±0,2).
+- Los pesos del rescorer se ajustaron en los conjuntos de desarrollo, lo que puede introducir un sesgo de optimización sobre esos datos.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un modelo CTC con LM de 4-gramas, la calidad depende del dominio de entrenamiento (parlamento y datos abiertos).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento (Common Voice, estenogramas parlamentarios) si se redistribuye el modelo.
+- No se documentan requisitos de cuantización ni compatibilidad con frameworks de despliegue estándar (vLLM, llama.cpp, Ollama), lo que puede complicar la integración en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sakelariev/stenograf
+- Modelo en Hugging Face: https://huggingface.co/sakelariev/stenograf
 - Dataset del benchmark parlamentario: https://huggingface.co/datasets/sakelariev/bg-parliament-asr-bench
-- Common Voice 22.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_22_0
+- Dataset Common Voice 22.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_22_0
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Zipformer transducer offline: https://huggingface.co/preslaff/bulgarian-asr-zipformer
-- Zipformer transducer streaming: https://huggingface.co/preslaff/bulgarian-asr-zipformer-streaming
-- BuzzASR bulgarian: https://huggingface.co/BuzzASR/bulgarian
+- Zipformer transducer offline (comparativa): https://huggingface.co/preslaff/bulgarian-asr-zipformer
+- Zipformer transducer streaming (comparativa): https://huggingface.co/preslaff/bulgarian-asr-zipformer-streaming
+- BuzzASR bulgarian (comparativa): https://huggingface.co/BuzzASR/bulgarian

@@ -2,79 +2,89 @@
 
 ## Resumen
 
-sante-embed-v2 es un modelo de embeddings de texto orientado a recuperacion de informacion en el dominio medico, publicado por Singaraj B en Hugging Face. Resuelve el problema de la busqueda semantica y el reranking sobre corpus biomedicos, donde los modelos de embeddings genericos suelen rendir peor por la terminologia especializada. El modelo se distribuye con la libreria sentence-transformers y una licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
+sante-embed-v2 es un modelo de embeddings de texto orientado a recuperación, reranking y agrupamiento (clustering) en el dominio médico, publicado por el autor Singaraj B en Hugging Face. Se distribuye como adaptadores LoRA sobre una arquitectura base de tipo transformer (no se indica explícitamente el modelo base en la información disponible) y se integra con la librería `sentence-transformers` mediante PEFT.
 
-Tecnicamente, no es un modelo entrenado desde cero: parte de un modelo base de sentence-transformers (no especificado en la model card) al que se aplica un ajuste fino con LoRA y un objetivo contrastivo InfoNCE con negativos en el lote y negativos duros. Los adaptadores de dominio se entrenaron por separado y se fusionaron en un unico conjunto de pesos. El repositorio ocupa 0,9 GB y se publica en formato safetensors.
+El modelo se posiciona como número 1 por Borda count en el leaderboard MTEB(Medical, v1) a fecha de 15 de diciembre de 2026, con una puntuación media (Task) de 69,82. Está afinado con un objetivo contrastivo (InfoNCE con negativos en batch y negativos duros) sobre datos del dominio médico, lo que lo hace relevante para pipelines de búsqueda semántica y RAG en aplicaciones clínicas y científicas.
 
-La relevancia actual del modelo es acotada pero concreta: cubre el nicho de retrieval medico con un artefacto ligero, entrenado en una sola GPU NVIDIA L40S, y con una interfaz de uso que distingue entre instruccion de tarea para consultas y codificacion directa para documentos. No hay datos publicados sobre dimensiones del embedding, longitud maxima de secuencia ni resultados de benchmarks.
+El repositorio ocupa 0,9 GB, se publica bajo licencia Apache-2.0 y su uso principal es la similitud de frases (`sentence-similarity`). Las consultas aceptan una instrucción de tarea de una línea como prefijo, mientras que los documentos se codifican sin instrucción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (modelo base de sentence-transformers con adaptadores LoRA fusionados) |
+| Arquitectura | Transformer con adaptadores LoRA fusionados (modelo base no especificado) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bfloat16 segun el ejemplo de uso) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; uso recomendado en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (con artefactos peft/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de frases basado en sentence-transformers, ajustado mediante parameter-efficient fine-tuning con LoRA. La funcion de perdida es InfoNCE contrastiva, con negativos en el lote y negativos duros, un esquema habitual en embeddings de retrieval de alta calidad. Segun la model card, se entrenaron adaptadores especificos de dominio de forma separada y posteriormente se fusionaron en un unico modelo, lo que sugiere una estrategia de especializacion por subdominio medico antes de la consolidacion.
+El modelo se construye mediante ajuste fino con eficiencia de parámetros (PEFT) usando LoRA y un objetivo contrastivo InfoNCE con negativos en batch y negativos duros. Se entrenaron adaptadores específicos por dominio de forma separada y posteriormente se fusionaron en un único conjunto de pesos. El entrenamiento se ejecutó en una sola GPU NVIDIA L40S en CloudRift, dentro de su programa AI Builder Grant.
 
-El entrenamiento se ejecuto en una unica GPU NVIDIA L40S, con computo proporcionado por CloudRift a traves de su programa AI Builder Grant. No se especifican el modelo base concreto, el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO (poco habituales en modelos de embeddings). Tampoco se detalla la dimension del vector de embedding ni la longitud maxima de secuencia soportada, datos que la model card omite.
+Los datos de entrenamiento son un ajuste fino in-domain que, según la model card, solapa con las fuentes de varias tareas de MTEB declaradas en el registro del modelo: CMedQAv2-reranking, CmedqaRetrieval, MedicalQARetrieval, MedrxivClusteringP2P.v2, MedrxivClusteringS2S.v2, NFCorpus, SciFact y TRECCOVID. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset más allá de esta declaración.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para similitud semantica entre consultas y documentos.
-- Retrieval medico: recuperacion de pasajes que responden a una pregunta clinica.
-- Reranking de candidatos recuperados en pipelines de busqueda.
-- Clustering de documentos biomedicos por similitud de embedding.
-- Soporte de instruccion de tarea en la consulta: las queries aceptan una linea de instruccion (por ejemplo, "Given a medical question, retrieve passages that answer it"), mientras que los documentos se codifican sin prompt.
-- Compatibilidad con el ecosistema sentence-transformers y con endpoints compatibles (tag `endpoints_compatible`).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generación de embeddings de texto para similitud semántica y recuperación de pasajes.
+- Recuperación (retrieval) con instrucción de tarea en la consulta: `Instruct: <tarea>\nQuery:`.
+- Reranking de candidatos recuperados.
+- Clustering de documentos (P2P y S2S, según las tareas MTEB declaradas).
+- Soporte de búsqueda semántica bilingüe o multilingüe: no confirmado (idiomas no disponibles).
+- Integración con `sentence-transformers` y `peft`.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Busqueda semantica en bases de conocimiento medico: indexar articulos, guias clinicas o fichas de medicamentos y recuperar los pasajes mas relevantes para una consulta en lenguaje natural. El modelo esta entrenado especificamente para este tipo de correspondencia pregunta-pasaje.
-- Reranking en pipelines RAG sanitarios: usar el modelo como segunda etapa tras un retrieval lexical (BM25) para reordenar candidatos por similitud semantica antes de pasarlos a un LLM generador.
-- Asistencia a la documentacion clinica: dado un caso o sintoma descrito por un profesional, recuperar literatura de referencia o protocolos internos relacionados.
-- Deduplicacion y agrupacion de registros medicos: generar embeddings de informes o historiales y aplicar clustering para detectar duplicados o agrupar casos similares.
-- Construccion de motores de busqueda internos para hospitales o aseguradoras: indexar su corpus propio (protocolos, normativas, FAQs) y ofrecer busqueda semantica sobre el, con la ventaja de la licencia Apache-2.0 para despliegue comercial.
-- Evaluacion de similitud entre pares de textos clinicos: comparar descripciones de sintomas, diagnosticos o tratamientos para tareas de validacion y control de calidad de datos.
-- Filtrado de contenido en foros o plataformas de salud: detectar consultas duplicadas o agrupar hilos por tematica medica.
+- Búsqueda semántica en literatura médica: indexar artículos de PubMed, medRxiv o guías clínicas como embeddings y recuperar los pasajes más relevantes para una pregunta clínica usando la instrucción de tarea en la consulta.
+- RAG sobre historiales clínicos y protocolos: construir un pipeline de recuperación aumentada donde el modelo actúa como retriever antes de un LLM generador, aprovechando su afinado en dominios médicos.
+- Reranking de resultados de motores de búsqueda: reordenar los candidatos devueltos por BM25 o un retriever inicial según la similitud semántica con la consulta.
+- Clustering de documentos científicos: agrupar abstracts o informes médicos por temática usando los embeddings como entrada a algoritmos de clustering (k-means, HDBSCAN).
+- Sistemas de preguntas y respuestas biomédicas: emparejar preguntas de pacientes o profesionales con respuestas candidatas en bases de conocimiento (CMedQAv2, MedicalQA).
+- Deduplicación y detección de contenido duplicado en corpus médicos: calcular similitud entre documentos para eliminar redundancias en datasets de entrenamiento o bases documentales.
+- Búsqueda de evidencia para revisión sistemática: localizar pasajes que respalden o refuten una hipótesis clínica en corpus como TREC-COVID o SciFact.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Resultado |
+|---|---|
+| MTEB(Medical, v1) — Mean (Task) | 69,82 |
+| MTEB(Medical, v1) — ranking | #1 por Borda count (a 2026-12-15) |
+
+No se han publicado resultados desglosados por tarea ni comparativas numéricas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,9 GB, por lo que la inferencia en bfloat16 deberia caber holgadamente en GPUs de consumo con 8 GB o mas.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA L40S; para inferencia, cualquier GPU con al menos 8 GB de VRAM deberia ser suficiente, incluidas RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: si, previsiblemente en la mayoria de modelos con 8 GB o mas, aunque la cifra exacta depende del modelo base, que no se especifica.
-- Opciones de despliegue: sentence-transformers (libreria nativa), integracion con la Inference API de Hugging Face (tag `endpoints_compatible`), y potencialmente Text Embeddings Inference (TEI) de Hugging Face para servir embeddings a escala. No se documenta soporte explicito de vLLM, llama.cpp u Ollama, que no son el entorno natural para un encoder de embeddings.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,9 GB en safetensors y el uso recomendado es bfloat16, por lo que la inferencia cabe holgadamente en GPUs consumer de 8-16 GB.
+- GPU recomendadas: NVIDIA L40S (usada en entrenamiento); para inferencia son suficientes GPUs consumer como RTX 3060/4070/4090.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 8 GB de VRAM.
+- Opciones de despliegue: `sentence-transformers` con `peft`; también es posible servir los embeddings mediante frameworks compatibles con modelos de sentence-transformers (por ejemplo, TEI o vLLM con soporte de embeddings, aunque no se documenta explícitamente).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de especificaciones suficientes (modelo base, dimension del embedding, contexto) para establecer una comparativa cuantitativa fiable con alternativas como PubMedBERT, BioLORD o los modelos de embeddings medicos de sentence-transformers. Se indica, por tanto, que la comparativa no esta disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sante-embed-v2 | no disponible | no disponible | MTEB(Medical, v1) Mean 69,82 (#1) | Apache-2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica el modelo base, la dimension del embedding ni la longitud maxima de secuencia, lo que dificulta evaluar su idoneidad para documentos largos.
-- No hay benchmarks publicados: el rendimiento real en retrieval medico es desconocido y debe validarse contra un conjunto de evaluacion propio antes de usarlo en produccion.
-- El modelo esta especializado en dominio medico; su rendimiento fuera de ese dominio no esta documentado y probablemente sea inferior al de embeddings genericos.
-- No se declaran los idiomas soportados. El ejemplo de uso esta en ingles, por lo que el soporte de castellano no esta garantizado.
-- Riesgo de alucinacion no aplica directamente (es un modelo de embeddings, no generativo), pero si existe riesgo de recuperar pasajes irrelevantes o de falsos positivos en similitud, con implicaciones serias en contextos clinicos.
-- En aplicaciones sanitarias, cualquier uso debe acompanarse de supervision humana y de validacion clinica; el modelo no sustituye el juicio medico.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- El tag `peft` sugiere que los pesos pueden requerir cargar adaptadores LoRA ademas del modelo base, lo que anade complejidad al despliegue si no se han fusionado por completo.
+- El ajuste fino es in-domain y solapa con las fuentes de varias tareas de MTEB(Medical, v1) declaradas en el registro del modelo; el rendimiento en el leaderboard puede estar parcialmente inflado por esa superposición y no reflejar generalización a datos externos.
+- No se especifica el modelo base ni el número de parámetros, lo que dificulta evaluar su coste computacional y su comportamiento fuera del dominio médico.
+- No se documentan los idiomas soportados; no se puede asumir un rendimiento multilingüe.
+- No se documenta la longitud máxima de contexto; los textos largos pueden requerir truncado.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings, pero la calidad de la recuperación depende de la distribución de los datos de entrenamiento.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento subyacentes (CMedQAv2, medRxiv, TREC-COVID, SciFact, NFCorpus) por si imponen restricciones adicionales.
+- No hay información sobre sesgos ni sobre evaluación en poblaciones o dominios clínicos no representados en el entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Singaraj/sante-embed-v2
-- CloudRift (proveedor de computo del grant): https://cloudrift.ai
+- Leaderboard MTEB(Medical, v1): https://mteb-leaderboard.hf.space/benchmark/MTEB-Medical-v1
+- CloudRift: https://cloudrift.ai

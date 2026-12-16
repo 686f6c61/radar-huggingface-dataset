@@ -2,94 +2,113 @@
 
 ## Resumen
 
-`armpln/clasificador-es-sentimiento` es un modelo de clasificación de sentimiento en español obtenido mediante fine-tuning del modelo base `mrm8488/electricidad-base-discriminator`, que a su vez es un ELECTRA preentrenado sobre corpus en castellano. El autor, armpln, lo publica a través del ecosistema `transformers` de Hugging Face con pesos en safetensors y un total de 109.852.418 parámetros, lo que lo sitúa en la categoría de modelos base (~110 M) ligeros y desplegables en hardware modesto.
+`armpln/clasificador-es-sentimiento` es un clasificador binario de sentimiento en espanol obtenido mediante ajuste fino de `mrm8488/electricidad-base-discriminator`, un ELECTRA de tipo base preentrenado sobre texto en espanol. El modelo resuelve una tarea acotada: asignar la etiqueta `LABEL_1` (positivo) o `LABEL_0` (negativo) a resenas cortas en espanol, con especial enfasis en el dominio de hoteles y alojamiento, que domina los datos de entrenamiento.
 
-El modelo resuelve una tarea acotada y bien definida: asignar una etiqueta de sentimiento a un texto en español (clasificación de secuencia). Su relevancia práctica radica en que combina un backbone ELECTRA entrenado específicamente en español con un ajuste supervisado que, según la model card, alcanza una accuracy de 0,9592 y una pérdida de validación de 0,1521 en el conjunto de evaluación. Es, por tanto, una pieza útil como componente de análisis de opiniones en pipelines de NLP en castellano.
+El modelo tiene 109.852.418 parametros y se distribuye en formato `safetensors` para la libreria `transformers`, con un tamano de repositorio de 0,4 GB. Fue entrenado como trabajo academico universitario sobre el conjunto `mteb/SpanishSentimentClassification` (1.029 ejemplos de entrenamiento y 147 de validacion), con una precision declarada de 0,9660 sobre el conjunto de validacion.
 
-La información publicada por el autor es escasa: la model card se generó automáticamente con el Trainer y no documenta el dataset de entrenamiento, los idiomas soportados ni la licencia. Esto limita la evaluación rigurosa y obliga a tratar el modelo como un artefacto experimental más que como un componente listo para producción sin validación adicional.
+Su relevancia es limitada pero util como referencia: es un ejemplo limpio y reproducible de ajuste fino de un encoder ligero para clasificacion de sentimiento en espanol, con hiperparametros documentados y curva de entrenamiento publicada. No obstante, el desequilibrio de clases (83 % positivos frente a 17 % negativos) y el reducido tamano del conjunto de datos condicionan su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ELECTRA (transformer encoder, discriminador) |
+| Arquitectura | ELECTRA (discriminador base), `ElectraForSequenceClassification` |
 | Parametros totales | 109.852.418 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantización dinámica posible vía PyTorch) |
-| Idiomas soportados | no disponible (el modelo base está preentrenado en español) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (limitada por la del modelo base; truncado con `truncation=True`) |
+| Tipos de cuantizacion | no disponible (pesos en `safetensors`; admite cuantizacion posterior con herramientas estandar de `transformers`) |
+| Idiomas soportados | espanol |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un ELECTRA discriminador, una arquitectura transformer encoder en la que el preentrenamiento sustituye el enmascaramiento clásico de tokens por una tarea de detección de tokens reemplazados por un generador. El modelo base `mrm8488/electricidad-base-discriminator` fue preentrenado sobre texto en español, lo que proporciona representaciones contextuales adaptadas al idioma antes del ajuste. Sobre esa base, el autor aplica un fine-tuning de clasificación de secuencia con una cabeza de clasificación.
+El modelo es un encoder ELECTRA de tamano base, heredado de `mrm8488/electricidad-base-discriminator`, con una cabeza de clasificacion de secuencias de dos clases (`ElectraForSequenceClassification`). ELECTRA emplea un esquema de preentrenamiento con discriminador frente a generador, en el que el modelo aprende a distinguir tokens reemplazados por un generador auxiliar; esta arquitectura resulta mas eficiente en computo que los esquemas de enmascaramiento clasico para el mismo presupuesto de entrenamiento. El preentrenamiento del modelo base se realizo sobre texto en espanol.
 
-Los hiperparámetros documentados son: learning rate 2e-05, batch de entrenamiento y evaluación de 64, semilla 42, optimizador AdamW (variante fused, betas 0,9/0,999, epsilon 1e-08), scheduler lineal y 10 épocas. El entrenamiento consta de 170 pasos en total (17 por época), lo que indica un conjunto de datos pequeño. No se especifica el número de tokens de entrenamiento, la composición del dataset, el número de etiquetas ni si hubo técnicas de alineación como RLHF o DPO. Las versiones de framework declaradas son Transformers 5.27.1, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3.
+El ajuste fino se llevo a cabo con la API `Trainer` de `transformers` sobre una GPU de Google Colab, con `learning_rate=2e-05`, `train_batch_size=64`, `eval_batch_size=64`, semilla 42, optimizador `ADAMW_TORCH_FUSED` con betas (0,9; 0,999) y epsilon 1e-08, planificador lineal y un maximo de 10 epocas. Se aplico parada temprana con paciencia 2 monitorizando `eval_loss` y se cargo el mejor modelo al final del entrenamiento (`metric_for_best_model="eval_loss"`). El preprocesado consistio en tokenizacion con el tokenizador del modelo base, truncado y relleno dinamico por lote mediante `DataCollatorWithPadding`. No se documenta uso de RLHF, DPO ni tecnicas de alineacion adicionales.
 
 ## Capacidades
 
-- Clasificación de sentimiento de textos en español (tarea `text-classification`).
-- Salida de etiquetas con puntuaciones de confianza propias de un clasificador de secuencia.
-- Procesamiento de fragmentos de texto cortos y medios, típicos de reseñas, tuits o comentarios.
-- Compatible con el pipeline `text-classification` de `transformers` y con endpoints de inferencia.
-- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso.
-- Capacidad multilingüe: no documentada; el backbone está orientado al español.
+- Clasificacion binaria de sentimiento (positivo/negativo) sobre textos cortos en espanol.
+- Salida de etiqueta y puntuacion de confianza mediante el pipeline `text-classification` de `transformers`.
+- Especializacion en resenas de hoteles y alojamiento, dominio principal de los datos de entrenamiento.
+- Uso educativo y experimental para transfer learning y practicas con la libreria `transformers`.
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No dispone de soporte documentado de tool calling, function calling ni comportamiento de agente.
+- No dispone de modo de razonamiento ni etiquetas think.
+- Capacidad multilingue no disponible: el modelo esta entrenado y declarado solo para espanol.
 
 ## Casos de uso
 
-- Análisis de opiniones en reseñas de producto: el modelo clasifica cada reseña en una categoría de sentimiento, permitiendo agregar métricas de satisfacción por producto o categoría con un coste computacional muy bajo.
-- Monitorización de redes sociales: procesar en lote comentarios y publicaciones en español para detectar tendencias de percepción sobre una marca o evento.
-- Enrutado de tickets de soporte: usar la etiqueta de sentimiento como señal para priorizar tickets negativos hacia agentes humanos o colas de atención preferente.
-- Moderación de comunidades: filtrar comentarios con sentimiento fuertemente negativo como paso previo a una revisión humana en foros y plataformas.
-- Encuestas y feedback abierto: clasificar respuestas de NPS o formularios abiertos para resumir la distribución de sentimiento sin lectura manual.
-- Señal auxiliar en pipelines de NLP: alimentar un sistema mayor (por ejemplo, un RAG de atención al cliente) con la polaridad del mensaje para ajustar la respuesta.
-- Extracción de series temporales de opinión: ejecutar el clasificador sobre corpus históricos para construir indicadores de sentimiento a lo largo del tiempo.
+- Clasificacion de resenas de hoteles y alojamiento: el modelo asigna polaridad positiva o negativa a resenas cortas en espanol, lo que permite agregar puntuaciones de satisfaccion por establecimiento y detectar opiniones negativas para su revision por el equipo de atencion al cliente. Es el dominio para el que se diseno el ajuste fino.
+- Monitorizacion de reputacion en plataformas de reserva: integrado en un proceso que recoja resenas nuevas, el clasificador puede etiquetar automaticamente cada entrada y alimentar paneles de sentimiento por hotel, ciudad o temporada.
+- Filtrado previo en encuestas de satisfaccion: para respuestas abiertas breves en espanol, el modelo actua como primera capa de triaje que separa comentarios positivos de negativos antes de un analisis manual mas profundo.
+- Prototipado academico de transfer learning: sirve como punto de partida reproducible para estudiantes que quieran ajustar un encoder ELECTRA en espanol a una tarea de clasificacion, ya que los hiperparametros y la curva de entrenamiento estan documentados.
+- Etiquetado asistido en anotacion de datos: el modelo puede preetiquetar resenas cortas y reducir el esfuerzo manual de anotadores, que despues corrigen los casos dudosos.
+- Analisis exploratorio de opinion en redes sociales o foros: para mensajes muy breves en espanol, el clasificador ofrece una senal rapida de polaridad, siempre que se acepte la limitacion de que no existe clase neutra.
 
 ## Benchmarks y rendimiento
 
-La model card declara métricas de evaluación, pero el `model-index` no contiene resultados formales (lista `results` vacía). Los datos disponibles provienen del registro de entrenamiento:
+La model card declara los resultados de evaluacion del autor sobre el conjunto de validacion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 | Metrica | Valor |
 |---|---|
-| Accuracy (evaluacion final) | 0,9592 |
-| Loss de validacion (final) | 0,1521 |
-| Accuracy maxima observada (epocas 7-8) | 0,9660 |
-| Loss de validacion minima (epoca 8) | 0,1184 |
+| Loss (validacion, mejor checkpoint) | 0,1184 |
+| Accuracy (validacion, mejor checkpoint) | 0,9660 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Tampoco se documenta el tamaño ni la composición del conjunto de evaluación, por lo que la accuracy declarada no es directamente comparable con otros modelos.
+Evolucion por epoca segun la model card:
+
+| Epoca | Validation Loss | Accuracy |
+|---|---|---|
+| 1 | 0,4621 | 0,8231 |
+| 2 | 0,4562 | 0,8231 |
+| 3 | 0,3866 | 0,8231 |
+| 4 | 0,2839 | 0,8231 |
+| 5 | 0,1830 | 0,9456 |
+| 6 | 0,1609 | 0,9524 |
+| 7 | 0,1273 | 0,9660 |
+| 8 | 0,1184 | 0,9660 |
+| 9 | 0,1431 | 0,9592 |
+| 10 | 0,1521 | 0,9592 |
+
+El campo `model-index` de la model card esta vacio (`results: []`), por lo que no hay resultados adicionales declarados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 0,45 GB de pesos (110 M de parámetros), más activaciones; cabe holgadamente en cualquier GPU consumer.
-- VRAM estimada en fp16/bf16: ~0,22 GB de pesos; ejecutable incluso en CPU con latencia aceptable para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (RTX 3050, RTX 4090, T4, A100, H100); no requiere GPU de datacenter.
-- Cabe en GPU consumer y en CPU; también es viable en entornos serverless con límites de memoria bajos.
-- Opciones de despliegue: `transformers` (pipeline `text-classification`), TorchScript/ONNX para exportación, y servidores de inferencia compatibles con modelos `transformers` (por ejemplo, endpoints de Hugging Face). No se documenta soporte GGUF ni despliegue con llama.cpp/Ollama.
-- Latencia y throughput: no disponibles; por el tamaño del modelo se espera un throughput alto en GPU y moderado en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en precision completa (fp32) para 109,8 millones de parametros, mas el overhead de activaciones y del pipeline; alrededor de 0,25 GB en fp16.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el modelo cabe holgadamente en tarjetas consumer como GTX 1650, RTX 3060, RTX 4090 o superiores, y tambien en CPU para cargas por lotes pequenas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU con latencias aceptables para textos cortos.
+- Opciones de despliegue: pipeline `text-classification` de `transformers`, servidores de inferencia compatibles con `transformers` (por ejemplo TGI), exportacion a ONNX para inferencia optimizada en CPU; `llama.cpp` y `Ollama` no son aplicables porque el modelo no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El entrenamiento se realizo en una GPU de Google Colab, sin datos publicados de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| armpln/clasificador-es-sentimiento | 109,9 M | no disponible | Clasificacion de sentimiento (es) | no disponible | Hugging Face |
-| mrm8488/electricidad-base-discriminator | ~110 M (base) | no disponible | Backbone ELECTRA en español | no disponible | Hugging Face |
-| BETO (dccuchile/bert-base-spanish-wwm-cased) | ~110 M | 512 tokens | Backbone BERT en español | no disponible | Hugging Face |
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada para construir una tabla con resultados frente a alternativas. A continuacion se comparan aspectos estructurales con modelos de la misma categoria (clasificacion de sentimiento en espanol basada en encoders), indicando solo lo conocido.
 
-La comparación con alternativas de la misma categoría se ve limitada por la ausencia de datos de licencia y de evaluación común. Frente a BETO, el modelo aquí descrito ofrece una tarea ya ajustada (sentimiento) pero sin documentación de dataset ni de robustez; frente a su propio modelo base, añade la cabeza de clasificación pero pierde la generalidad del backbone.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `armpln/clasificador-es-sentimiento` | 109.852.418 | no disponible | no disponible | Hugging Face, 32 descargas |
+| `mrm8488/electricidad-base-discriminator` (modelo base, sin cabeza de clasificacion) | no disponible en la informacion | no disponible | no disponible | Hugging Face |
+| Alternativas de clasificacion de sentimiento en espanol | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparacion fiable es con su propio modelo base: `electricidad-base-discriminator` es un ELECTRA base preentrenado en espanol, y `clasificador-es-sentimiento` anade una cabeza de clasificacion binaria ajustada sobre `mteb/SpanishSentimentClassification`. No se dispone de datos para comparar rendimiento con otros clasificadores de sentimiento en espanol.
 
 ## Limitaciones y advertencias
 
-- Model card generada automáticamente: no documenta dataset, etiquetas, idiomas ni sesgos, lo que impide evaluar su validez fuera del conjunto de evaluación del autor.
-- Riesgo de sobreajuste: 10 épocas sobre un conjunto de solo 170 pasos de entrenamiento; la accuracy de validación podría no generalizar a dominios distintos.
-- Sesgos desconocidos: al no documentarse la composición del corpus de ajuste, no es posible identificar sesgos de dominio, género, registro o variedad dialectal del español.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza en textos ambiguos, irónicos o de dominio especializado.
-- Licencia no disponible: no se puede confirmar el uso comercial; debe contactarse con el autor o tratarse como no apto para producción comercial sin aclaración.
-- Idiomas no documentados: aunque el backbone es español, no hay garantía de comportamiento en otras lenguas ni en variantes dialectales.
-- Sin métricas de calibración ni matriz de confusión: la accuracy agregada oculta el rendimiento por clase.
-- Descargas y likes nulos en el momento de la consulta: no hay evidencia de uso comunitario ni de validación independiente.
+- Solo dos clases: no existe clase neutra ni mixta, por lo que las resenas ambivalentes se fuerzan a positivo o negativo.
+- Desequilibrio de clases: el conjunto de entrenamiento contiene 851 ejemplos positivos (aproximadamente 83 %) y 178 negativos (aproximadamente 17 %), por lo que el modelo tiende a favorecer la clase positiva.
+- Conjunto de datos reducido: 1.029 ejemplos de entrenamiento y 147 de validacion, lo que implica un margen de variacion amplio en las metricas declaradas.
+- El conjunto de test (296 ejemplos) no se utilizo, por lo que no hay evaluacion independiente publicada.
+- Dominio sesgado: los datos corresponden principalmente a resenas de hoteles y alojamiento; el rendimiento fuera de ese dominio no esta documentado.
+- Idioma: solo espanol; no hay soporte declarado para otros idiomas.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si existe riesgo de clasificacion erronea en textos sarcasticos, ironicos o con negaciones complejas, no evaluado en la model card.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base `mrm8488/electricidad-base-discriminator` antes de cualquier despliegue en produccion.
+- Modelo de caracter academico: la model card lo describe explicitamente como un trabajo universitario, sin garantias de robustez para produccion.
+- Longitud de contexto no documentada: los textos se truncan con el tokenizador del modelo base, por lo que entradas largas pueden perder informacion relevante.
+- Sin soporte de generacion, agentes ni tool calling: no debe emplearse en tareas distintas de la clasificacion binaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/armpln/clasificador-es-sentimiento
 - Modelo base: https://huggingface.co/mrm8488/electricidad-base-discriminator
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/mteb/SpanishSentimentClassification

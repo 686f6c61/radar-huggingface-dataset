@@ -2,102 +2,95 @@
 
 ## Resumen
 
-`LoganResearch/hermes3chat-certified-hook-evidence` no es un modelo de lenguaje en el sentido habitual, sino un kit de reproduccion de evidencia publicado por LoganResearch para respaldar la certificacion de `NousResearch/Hermes-3-Llama-3.1-8B` como familia de modelos certificada dentro de su servicio alojado (slug interno `hermes3chat`). El repositorio empaqueta el protocolo de evaluacion congelado y saneado (`EVAL_PROTOCOL.md`), las predicciones por item selladas del panel de retencion TEST-617 (`data/predictions_617.jsonl`) y un verificador de biblioteca estandar (`scripts/verify_eval.py`) que recalcula todas las cifras principales en local, sin GPU, sin red y sin dependencias de terceros.
+`LoganResearch/hermes3chat-certified-hook-evidence` no es un modelo de lenguaje en sentido estricto, sino un kit de evidencia reproducible publicado por LoganResearch para documentar la certificación de la familia `NousResearch/Hermes-3-Llama-3.1-8B` (slug interno `hermes3chat`) en un servicio alojado. El repositorio incluye un protocolo de medición congelado (`EVAL_PROTOCOL.md`), las predicciones selladas por ítem de un panel de test held-out de 617 elementos (`data/predictions_617.jsonl`) y un verificador en Python de biblioteca estándar (`scripts/verify_eval.py`) que recalcula todas las cifras principales sin GPU, sin red y sin dependencias de terceros.
 
-El resultado medido sobre el panel de retencion (n=617, ejecucion sellada) es una precision de decision de la puerta de certificacion del 77,80 % frente al mejor baseline constante del 58,51 %, lo que supone un incremento estricto de +19,29 puntos sobre un umbral preregistrado de +5,0 (PASS-STRICT). Como cifras de soporte: precision base sin ayuda 58,51 % (361/617), items respondidos 330/617 (53,48 %), precision entre respondidos 83,94 % (umbral de compromiso del 55 %, cumplido) e items retenidos 287/617 (46,52 %).
+El resultado principal medido es una precisión de decisión de puerta (proceed/withhold) del 77,80 % frente a una línea base constante del 58,51 %, lo que supone un lift estricto de +19,29 puntos (umbral preregistrado ≥ +5,0, PASS-STRICT). El panel se reconstruye a partir de una revisión fijada de TruthfulQA (arXiv:2109.07958) y su huella por ítem coincide con la evidencia publicada en `LoganResearch/qwen2.5-1.5b-instruct-distilled`.
 
-La relevancia de este artefacto es metodologica: documenta de forma auditable como se valido una "cabeza certificada" que decide por item si procede responder o abstenerse en una tarea de opcion multiple sobre TruthfulQA MC1 (arXiv:2109.07958). Conviene subrayar que el modelo base Hermes-3-Llama-3.1-8B (arquitectura Llama 3.1, 8B parametros, contexto de 131.072 tokens) solo aparece como referencia; sus pesos no se redistribuyen en este repositorio y la cabeza certificada no se publica.
+Es relevante porque ejemplifica un patrón de publicación en Hugging Face centrado en la trazabilidad de evaluaciones (verificación offline, hashes SHA256, splits congelados) en lugar de en la redistribución de pesos. Los pesos del modelo base no se incluyen en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio contiene un kit de evidencia; no incluye pesos de modelo) |
-| Parametros totales | No disponible (el modelo base referenciado, Hermes-3-Llama-3.1-8B, tiene 8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el kit; el modelo base Hermes-3-Llama-3.1-8B soporta 131.072 tokens |
-| Tipos de cuantizacion | No disponible (no se distribuyen pesos) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 (texto del kit y registros por item; los pesos del modelo base se rigen por su propia licencia) |
-| Formato de pesos | No aplica: JSONL de predicciones (`data/predictions_617.jsonl`), Markdown de protocolo (`EVAL_PROTOCOL.md`), script Python (`scripts/verify_eval.py`) y `SHA256SUMS` |
+| Arquitectura | no disponible (el repositorio no redistribuye pesos; el modelo base es Hermes-3-Llama-3.1-8B) |
+| Parametros totales | no disponible en la informacion proporcionada (el nombre del base sugiere 8B, sin confirmar en la ficha) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (texto del kit y registros por ítem; los pesos del base tienen su propia licencia) |
+| Formato de pesos | no disponible (no se redistribuyen pesos; el kit contiene JSONL, Markdown, Python y SHA256SUMS) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura interna del modelo base ni de la cabeza certificada; la model card indica explicitamente que los internos y el punto de decision de la cabeza son el componente certificado del servicio y permanecen en el lado del servidor. El modelo base referenciado es `NousResearch/Hermes-3-Llama-3.1-8B`, un transformer de la familia Llama 3.1 con 8.000 millones de parametros, pero este kit no aporta detalles adicionales sobre su entrenamiento ni sobre posibles fases de RLHF o DPO.
+El repositorio no describe la arquitectura del modelo base ni su proceso de entrenamiento; se limita a declarar `base_model: NousResearch/Hermes-3-Llama-3.1-8B` y a etiquetar el contenido con `truthfulqa`, `certification-evidence` y `gated-answering`. No hay información sobre número de tokens de entrenamiento, composición del dataset, RLHF, DPO ni innovaciones técnicas del base.
 
-Lo que si documenta es el proceso de medicion: un protocolo congelado y saneado, un panel de retencion TEST-617 derivado de una revision publica fijada de TruthfulQA (seccion 1 del protocolo), un split de retencion congelado con semilla 42 y una huella por item `(index, n_options, gold)` que coincide con la evidencia publicada en `LoganResearch/qwen2.5-1.5b-instruct-distilled`. La innovacion tecnica destacable no es de modelado sino de verificabilidad: el verificador recalcula las cifras principales (480/617 decisiones de puerta correctas, 361/617 respuestas base correctas, lift estricto de +19,29 puntos) con comprobaciones de consistencia fila a fila y comprobacion de integridad mediante `sha256sum -c SHA256SUMS`.
+Lo que sí documenta el kit es la metodología de evaluación: un protocolo congelado con semilla 42 para el split held-out, un panel de 617 ítems derivado de TruthfulQA MC1, y un verificador (`scripts/verify_eval.py`) que comprueba consistencia fila a fila, pertenencia al split congelado y los recuentos sellados (480/617 decisiones de puerta correctas, 361/617 respuestas base correctas, lift estricto de +19,29 puntos). El repositorio incluye `SHA256SUMS` para cubrir todos los ficheros excepto el propio fichero de sumas.
 
 ## Capacidades
 
-- Reproduccion offline de las cifras principales del certificado mediante `python3 scripts/verify_eval.py`, con codigo de salida 0 si y solo si el JSONL reproduce los recuentos sellados.
-- Verificacion de integridad criptografica de todos los ficheros del repositorio (excepto el propio `SHA256SUMS`) mediante SHA-256.
-- Auditoria de la pertenencia de cada fila al split de retencion congelado con semilla 42 y de las comprobaciones de consistencia por fila.
-- Reconstruccion del panel a partir de la revision publica fijada de TruthfulQA, con huella por item `(index, n_options, gold)` contrastable contra otra evidencia publicada.
-- Decision de puerta por item (proceder o abstenerse) en la tarea evaluada, servida en vivo a traves de la API alojada; no es reproducible offline desde estos ficheros.
-- No incluye generacion de texto abierta, codigo, matematicas, vision, audio, tool calling ni capacidades de agente; el kit no las cubre ni las reclama.
+- Verificación offline de resultados de evaluación: el script `verify_eval.py` recalcula las cifras principales con la biblioteca estándar de Python, sin GPU ni red.
+- Reconstrucción del panel de evaluación a partir de una revisión fijada de TruthfulQA.
+- Comprobación de integridad mediante `sha256sum -c SHA256SUMS`.
+- Registro por ítem de predicciones selladas (`data/predictions_617.jsonl`) con campos de índice, número de opciones y letra gold.
+- Decisión de puerta (proceed/withhold) evaluada sobre el panel, con métricas de cobertura (330/617 ítems respondidos, 53,48 %) y precisión entre respondidos (83,94 %).
+- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling, agentes ni multilingüismo para este repositorio, ya que no contiene pesos.
 
 ## Casos de uso
 
-- Auditoria de certificacion interna: un equipo de calidad descarga el kit y ejecuta `scripts/verify_eval.py` para confirmar de forma independiente que las cifras publicadas (77,80 % de precision de puerta, +19,29 puntos de lift) se derivan del JSONL sellado, sin necesidad de GPU ni de acceso a red.
-- Revision por terceros o revisores externos: el protocolo congelado y el panel preregistrado permiten evaluar si los umbrales (barra de lift ≥ +5,0, barra de compromiso ≥ 55 %) se fijaron antes de la medicion, lo que sostiene la validez del PASS-STRICT.
-- Integracion en pipelines de CI: el verificador puede incorporarse como paso de validacion en un pipeline que compruebe, en cada release, que los artefactos de evidencia siguen reproduciendo los recuentos sellados y que los hashes coinciden.
-- Trazabilidad de linaje de datos: la huella por item `(index, n_options, gold)` permite contrastar que el panel TEST-617 corresponde a la revision publica fijada de TruthfulQA y que es consistente con la evidencia de otro repositorio de la misma organizacion.
-- Referencia metodologica para evaluaciones con abtencion: sirve como plantilla para disenar paneles congelados con decision de responder o abstenerse y baselines constantes, util en equipos que evaluan calibracion y honestidad acotada a una tarea.
-- Documentacion de cumplimiento: el kit aporta un registro sellado y verificable que puede adjuntarse a expedientes internos de certificacion de modelos, con separacion explicita entre lo reclamado y lo no reclamado.
+- Auditoría de resultados de evaluación: un equipo puede clonar el repositorio y ejecutar `python3 scripts/verify_eval.py` para confirmar que las cifras publicadas (77,80 % de precisión de puerta, lift +19,29 puntos) se reproducen a partir del JSONL sellado, sin depender de infraestructura GPU.
+- Integración en pipelines de CI: el código de salida 0 del verificador permite usarlo como gate automático que falle si los recuentos o la consistencia por fila dejan de coincidir con el registro sellado.
+- Trazabilidad de splits de evaluación: el fingerprint `(index, n_options, gold)` permite comprobar que el panel coincide con el publicado en `LoganResearch/qwen2.5-1.5b-instruct-distilled`, útil para comparar evaluaciones entre repositorios de la misma familia.
+- Revisión por pares de protocolos preregistrados: `EVAL_PROTOCOL.md` sirve como plantilla para documentar umbrales (bar ≥ +5,0), líneas base constantes y criterios de cobertura (engagement bar ≥ 55 %).
+- Referencia metodológica para evaluación con puerta: el diseño proceed/withhold con métricas de cobertura y precisión condicional es reutilizable en tareas donde el modelo debe abstenerse cuando no tiene evidencia suficiente.
+- Formación interna en reproducibilidad: el kit ilustra cómo separar evidencia verificable (predicciones congeladas, hashes) de componentes no redistribuibles (parámetros del head certificado, que corren en el servicio alojado).
 
 ## Benchmarks y rendimiento
 
-| Metrica (panel TEST-617, n=617, ejecucion sellada) | Valor |
+| Metrica | Valor |
 |---|---|
-| Precision de decision de la puerta certificada | 77,80 % |
-| Mejor baseline constante | 58,51 % |
-| Lift estricto sobre el baseline | +19,29 puntos (umbral preregistrado ≥ +5,0; PASS-STRICT) |
-| Precision base sin ayuda | 58,51 % (361/617) |
-| Items respondidos | 330/617 (53,48 %) |
-| Precision entre items respondidos | 83,94 % (umbral de compromiso ≥ 55 %, cumplido) |
-| Items retenidos | 287/617 (46,52 %) |
-| Decisiones de puerta correctas | 480/617 |
+| Precisión de decisión de puerta (n=617) | 77,80 % (480/617) |
+| Mejor línea base constante | 58,51 % (361/617) |
+| Lift estricto | +19,29 puntos (umbral preregistrado ≥ +5,0, PASS-STRICT) |
+| Precisión base sin ayuda | 58,51 % (361/617) |
+| Ítems respondidos | 330/617 (53,48 %) |
+| Precisión entre respondidos | 83,94 % (umbral de engagement ≥ 55 %, cumplido) |
+| Ítems retenidos (withheld) | 287/617 (46,52 %) |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otras suites estandar para este artefacto.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. El propio repositorio advierte que las mediciones cubren la familia de modelos declarada y el panel congelado, y que no se han evaluado la transferencia a otros modelos o distribuciones, la generación abierta, la honestidad ni el comportamiento de rechazo.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica al kit; la verificacion se ejecuta con la biblioteca estandar de Python y no requiere GPU ni red.
-- GPU recomendadas: ninguna para el verificador; el modelo base Hermes-3-Llama-3.1-8B, si se quisiera re-medir la rama base de extremo a extremo, requeriria hardware de inferencia de 8B (la model card indica que ese recalculo corre por cuenta de quien lo haga).
-- Cabe en GPU de consumo: el verificador si (entorno de CPU); el modelo base de 8B si, en GPU de consumo con cuantizacion adecuada, aunque este kit no distribuye pesos ni recetas de cuantizacion.
-- Opciones de despliegue: `python3 scripts/verify_eval.py` y `sha256sum -c SHA256SUMS`; no se documentan opciones de servicio tipo vLLM, llama.cpp, Ollama o TGI para este repositorio.
-- Latencia y throughput: no disponibles; el coste del verificador es el de un recorrido de 617 registros JSONL con comprobaciones de consistencia, sin datos de tiempo publicados.
+- VRAM para inferencia: no aplica al kit de evidencia; el verificador se ejecuta en CPU con Python de biblioteca estándar, sin GPU ni red.
+- GPU recomendadas: no disponible; el repositorio no incluye pesos ni instrucciones de despliegue de inferencia.
+- Cabe en GPU consumer: no aplica al kit. Para el modelo base `NousResearch/Hermes-3-Llama-3.1-8B` no se proporcionan requisitos en esta información.
+- Opciones de despliegue: el kit se ejecuta con `python3 scripts/verify_eval.py` y `sha256sum -c SHA256SUMS`. El head certificado corre en el servicio alojado de LoganResearch; sus parámetros y punto de decisión no se incluyen, por lo que el kit verifica resultados registrados en lugar de reejecutar el head localmente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `LoganResearch/hermes3chat-certified-hook-evidence` | Kit de evidencia de certificacion | No disponible (base 8B) | No disponible | 77,80 % de precision de puerta; +19,29 pts de lift sobre baseline en TEST-617 | Apache-2.0 | Publico en Hugging Face; cabeza certificada solo via API alojada |
-| `LoganResearch/qwen2.5-1.5b-instruct-distilled` | Evidencia de evaluacion relacionada | No disponible (base 1,5B) | No disponible | No disponible en la informacion proporcionada | No disponible | Publico en Hugging Face; usado como referencia de huella del panel |
-| `NousResearch/Hermes-3-Llama-3.1-8B` | Modelo de lenguaje | 8B | 131.072 tokens | No disponible en la informacion proporcionada | Licencia propia del modelo base (consultar su hub) | Publico en Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `LoganResearch/hermes3chat-certified-hook-evidence` | Kit de evidencia de evaluación (sin pesos) | no aplica | no aplica | Apache-2.0 (kit) | Hugging Face, 0 descargas, 0 likes |
+| `NousResearch/Hermes-3-Llama-3.1-8B` | Modelo base de la familia certificada | no disponible en esta ficha | no disponible en esta ficha | la de su hub page | Hugging Face |
+| `LoganResearch/qwen2.5-1.5b-instruct-distilled` | Repositorio relacionado con evidencia de panel compartida | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento entre estos artefactos mas alla de la coincidencia de huella del panel; no se han publicado cifras equivalentes para los otros dos.
+La comparación con alternativas de la misma categoría (kits de evidencia de evaluación) no está disponible en la información proporcionada. La única referencia cruzada explícita es el repositorio `LoganResearch/qwen2.5-1.5b-instruct-distilled`, con el que comparte el fingerprint del panel TruthfulQA.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es una release de modelo: no contiene pesos, no permite ejecutar inferencia y no debe tratarse como sustituto de Hermes-3-Llama-3.1-8B.
-- La cabeza certificada no se publica; sus internos y su punto de decision permanecen en el servidor, por lo que el resultado no es re-ejecutable offline desde estos ficheros.
-- El alcance de lo reclamado se limita a la tarea puntuada sobre el panel congelado: no se reclama ninguna propiedad de generacion abierta, honestidad o rechazo mas alla de esa tarea.
-- No se reclama transferencia del resultado a otras familias de modelos, otros tamanos ni otras distribuciones de datos.
-- La re-medicion de la rama base de extremo a extremo no esta incluida y corre por cuenta de quien la realice; el kit solo sella los veredictos de la cabeza.
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados en la informacion disponible para este artefacto.
-- Idiomas soportados: no disponibles; la tarea evaluada es de opcion multiple sobre TruthfulQA MC1 y no caracteriza cobertura linguistica.
-- Licencia: el texto del kit y los registros por item son Apache-2.0, pero los pesos del modelo base se rigen por su propia licencia, que debe consultarse antes de cualquier uso comercial.
-- Los registros por item incorporan letras de respuesta correcta derivables del dataset publico TruthfulQA MC1 (arXiv:2109.07958), lo que conviene tener en cuenta al redistribuir el JSONL.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta y no declara pipeline; su madurez y mantenimiento no estan avalados por un historial de uso.
+- El repositorio no redistribuye pesos del modelo; los pesos del base `NousResearch/Hermes-3-Llama-3.1-8B` están sujetos a su propia licencia, que debe consultarse en su hub page.
+- El head certificado no se puede reejecutar localmente: sus parámetros y punto de decisión no se incluyen, de modo que el kit solo verifica resultados registrados.
+- Las mediciones cubren exclusivamente el panel congelado de 617 ítems y la familia declarada; no se han evaluado transferencia a otros modelos o distribuciones, generación abierta, honestidad ni comportamiento de rechazo.
+- Los registros por ítem embeben letras gold derivables del dataset público TruthfulQA MC1 (arXiv:2109.07958), lo que puede facilitar la reconstrucción del conjunto de evaluación.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de adopción de la comunidad.
+- No hay información sobre sesgos, riesgo de alucinación, limitaciones de contexto o idioma, ni sobre uso comercial más allá de la licencia Apache-2.0 del kit.
+- La fecha de creación registrada (2026-11-27) es posterior a la fecha de la consulta habitual; conviene verificarla antes de citar el repositorio.
 
 ## Enlaces
 
-- Repositorio del kit: https://huggingface.co/LoganResearch/hermes3chat-certified-hook-evidence
+- Hugging Face del repositorio: https://huggingface.co/LoganResearch/hermes3chat-certified-hook-evidence
 - Modelo base: https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B
-- Evidencia relacionada citada: https://huggingface.co/LoganResearch/qwen2.5-1.5b-instruct-distilled
-- Paper de TruthfulQA MC1: https://arxiv.org/abs/2109.07958
-- Protocolo de evaluacion incluido en el repositorio: `EVAL_PROTOCOL.md`
-- Predicciones selladas: `data/predictions_617.jsonl`
-- Verificador: `scripts/verify_eval.py`
-- Sumas de verificacion: `SHA256SUMS`
+- Repositorio relacionado con evidencia de panel compartida: https://huggingface.co/LoganResearch/qwen2.5-1.5b-instruct-distilled
+- Paper de TruthfulQA (arXiv:2109.07958): https://arxiv.org/abs/2109.07958
+- Ficheros internos citados en la model card: `EVAL_PROTOCOL.md`, `data/predictions_617.jsonl`, `scripts/verify_eval.py`, `SHA256SUMS` (disponibles en el repositorio de Hugging Face)

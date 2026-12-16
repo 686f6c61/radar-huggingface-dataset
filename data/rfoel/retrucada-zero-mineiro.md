@@ -2,92 +2,85 @@
 
 ## Resumen
 
-retrucada-zero-mineiro es una red neuronal de política y valor desarrollada por el usuario rfoel para jugar a truco mineiro 1×1, el modo estándar del juego Retrucada. Se trata de un modelo de aprendizaje por refuerzo entrenado desde cero mediante self-play con PPO, sin datos de partidas humanas ni destilación de otro modelo: la red solo conoce las reglas a través de las acciones legales que expone el motor del juego. Es, por tanto, un ejemplo de agente especializado en un dominio muy concreto, no un modelo de lenguaje.
+`retrucada-zero-mineiro` es una red neuronal de política y valor de muy pequeño tamaño (48.651 parámetros) que juega a truco mineiro 1×1, la modalidad estándar del juego Retrucada. La desarrolla el autor rfoel y se entrenó desde cero mediante autoaprendizaje con PPO, sin partidas humanas ni destilación de otros modelos: el agente solo conoce las reglas a través de las acciones legales que le permite el motor del juego.
 
-La arquitectura es un perceptrón multicapa (MLP) de 239 entradas, dos capas ocultas de 128 neuronas con activación ReLU, y dos cabezas de salida: una política de 10 logits sobre las acciones legales y una cabeza de valor escalar con activación tanh. Con 48.651 parámetros en float32, el modelo ocupa apenas unos kilobytes y se distribuye en un único archivo `model.safetensors`.
+El modelo es un MLP de tres capas (239 entradas → 128 → 128 con ReLU) con dos cabezas: una de política sobre 10 acciones discretas y otra de valor escalar con activación tanh. Esta versión continúa la anterior con 200 iteraciones adicionales (76.800 partidas) en las que el 50% de los enfrentamientos se juega contra robots con hábitos aleatorios (farol, cantar siempre, retirarse fácil, no subir, jugar boca abajo).
 
-Su relevancia es la de un caso de estudio de entrenamiento por refuerzo eficiente: el autor implementó red, gradientes y PPO íntegramente en TypeScript sin librerías de machine learning, y entrenó el modelo en una sola CPU en 20 minutos. Sirve como referencia para quienes quieran construir agentes de juego ligeros y reproducibles, aunque su utilidad práctica queda acotada al ecosistema de Retrucada.
+Su interés es más metodológico que de rendimiento bruto: demuestra que un agente de juego de cartas con información imperfecta puede entrenarse íntegramente en TypeScript sin librerías de ML, en una sola CPU y en 18 minutos, alcanzando tasas de victoria del 60-62% frente a los robots del juego.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MLP (perceptrón multicapa): 239 → 128 → 128 (ReLU) → cabeza de política (10 logits) y cabeza de valor (1, tanh) |
-| Parametros totales | 48.651 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje; la observación es un vector de 239 características) |
-| Tipos de cuantizacion | No disponible (pesos en float32) |
-| Idiomas soportados | Portugués (pt) e inglés (en), según los tags de la model card |
+| Arquitectura | MLP (239 → 128 → 128, ReLU) con cabeza de política (10 logits) y cabeza de valor (1 salida, tanh) |
+| Parámetros totales | 48.651 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; la observación es un vector fijo de 239 características) |
+| Tipos de cuantización | no disponible (pesos en float32) |
+| Idiomas soportados | portugués (pt), inglés (en) — solo para documentación y etiquetas; el modelo no procesa texto |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32, disposición PyTorch `nn.Linear`, `weight` con forma `[out, in]`) |
+| Formato de pesos | safetensors (`model.safetensors`, layout PyTorch `nn.Linear`, `weight` es `[out, in]`) |
 
 ## Arquitectura y entrenamiento
 
-La red recibe un vector de 239 características que codifica únicamente lo que un jugador puede ver: sus propias cartas, la carta girada, las cartas jugadas boca arriba, la puntuación y el estado de apuestas. Nunca ve la mano del oponente. El encoder de referencia es `encode.js`, autocontenido y sin dependencias, y el desglose de bloques de características está documentado en `config.json` mediante el campo `feature_blocks` y sus descripciones en el campo `doc`. La política produce 10 acciones posibles (`play0`, `play1`, `play2`, `hide0`, `hide1`, `hide2`, `raise`, `accept`, `fold`, `playHand`), y las acciones ilegales deben enmascararse antes del softmax mediante `actionMask`.
+La red es un perceptrón multicapa pequeño: 239 entradas que codifican la observación desde el punto de vista de un único jugador (cartas propias, carta volteada, cartas jugadas boca arriba, marcador y estado de apuestas), dos capas ocultas de 128 unidades con ReLU, y dos cabezas lineales: política de 10 acciones y valor con tanh. Nunca ve la mano del oponente. El layout exacto del vector de entrada está documentado en `config.json` (campo `feature_blocks`) y el codificador de referencia es `encode.js`, autocontenido y sin dependencias.
 
-El entrenamiento se realizó con self-play y PPO durante 250 iteraciones, 96.000 partidas en total. Cada iteración juega 384 partidas: un 40 % contra sí mismo, un 25 % contra versiones pasadas y un 35 % contra los robots del juego (34 % easy, 33 % medium, 33 % hard). Después se aplica una actualización PPO con 4 épocas, minibatches de 512, optimizador Adam y tasa de aprendizaje 0,001 con decaimiento lineal hasta 0,0001. La recompensa es +1 por ganar la partida y -1 por perder, sin señal intermedia. Como innovación destacable, se usó un crítico privilegiado durante el entrenamiento: una segunda red que estima el valor viendo también la mano del oponente, lo que reduce el ruido de las ventajas; ese crítico no forma parte del modelo publicado. Todo el sistema (red, gradientes y PPO) está escrito en TypeScript sin librerías de ML y se entrenó en una sola CPU en 20 minutos.
+El entrenamiento es PPO puro con recompensa binaria (+1 por ganar la partida, -1 por perder). Cada iteración juega 384 partidas: 20% contra sí mismo, 15% contra versiones pasadas, 15% contra los robots del juego (easy, medium y hard a partes iguales) y 50% contra robots con hábitos aleatorios. Después se aplica una actualización PPO (4 épocas, minibatches de 512, Adam, learning rate 0,0003 con decaimiento lineal hasta 0,0001). Se usó un crítico privilegiado durante el entrenamiento (una segunda red que ve también la mano del oponente para reducir el ruido de las ventajas), que no forma parte del modelo final. Todo el pipeline (red, gradientes, PPO) está escrito en TypeScript sin librerías de ML y se entrenó en una sola CPU en 18 minutos. Versión de reglas 14, versión de características 1.
 
 ## Capacidades
 
-- Juego de truco mineiro 1×1: selección de acción entre 10 posibles (jugar carta por posición, jugar boca abajo, subir la apuesta, aceptar, retirarse y jugar la mano).
-- Estimación de valor de estado: la cabeza de valor devuelve un escalar en [-1, 1] que aproxima la probabilidad de ganar la partida desde la perspectiva del jugador.
-- Política con enmascaramiento de acciones ilegales: solo considera movimientos legales según el motor del juego.
-- Juego sin información perfecta: opera únicamente con la observación parcial disponible para un jugador.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni generación de texto; no es un modelo de lenguaje.
+- Juego de truco mineiro 1×1 con 10 acciones discretas: `play0`, `play1`, `play2`, `hide0`, `hide1`, `hide2`, `raise`, `accept`, `fold`, `playHand`.
+- Selección de acción con máscara de acciones legales aplicada antes del softmax.
+- Estimación de valor de estado (cabeza de valor con tanh) utilizable para búsqueda o evaluación.
+- Estrategia emergente de farol y gestión de apuestas aprendida por autoaprendizaje, sin supervisión humana.
+- No procesa texto, imágenes ni audio; no tiene capacidades de lenguaje, razonamiento simbólico general ni tool calling.
+- No soporta agentes multi-paso fuera del bucle de decisión del propio juego.
 
 ## Casos de uso
 
-- Agente de referencia para Retrucada: integrar la red como oponente o compañero controlado por ordenador en el juego, cargando `model.safetensors` en PyTorch y usando `encode.js` para construir la observación en cada turno.
-- Investigación en aprendizaje por refuerzo: servir de ejemplo reproducible de un pipeline PPO completo con self-play, crítico privilegiado y entrenamiento en CPU, útil para docencia o para comparar variantes de PPO en dominios de información imperfecta.
-- Evaluación de robots heurísticos: usar el modelo como baremo para medir la calidad de los robots easy, medium y hard del juego, replicando el protocolo de 2000 partidas a 12 puntos con semillas no vistas en entrenamiento.
-- Desarrollo de agentes ligeros en el navegador: al ser una MLP de 48.651 parámetros y disponer de un encoder en JavaScript sin dependencias, puede ejecutarse en un cliente web o en Node.js sin infraestructura de GPU.
-- Pruebas de regresión de reglas: emplear el agente para detectar cambios de comportamiento tras modificaciones del motor del juego, teniendo en cuenta que un cambio de versión de reglas exige reentrenar el modelo.
-- Base para experimentos de self-play: partir de esta red y de su esquema de entrenamiento para explorar variantes (otras recompensas, otros currículos de oponentes, distintas arquitecturas) en juegos de cartas con información oculta.
+- **Agente de juego en Retrucada**: integración directa como oponente o bot en el juego mediante `encode.js` y la carga de `model.safetensors`; el modelo consume la observación del motor y devuelve una acción legal en microsegundos.
+- **Generación de datos de autoaprendizaje**: el agente puede usarse como generador de partidas para entrenar modelos mayores o para crear un dataset de decisiones con valor estimado.
+- **Evaluación de bots heurísticos**: sirve como referencia cuantitativa (tasas de victoria del 60-62% frente a easy, medium y hard) para medir la calidad de nuevos robots del juego.
+- **Investigación en RL con información imperfecta**: caso de estudio reproducible de PPO con crítico privilegiado en un dominio de cartas, con código de entrenamiento en TypeScript y tiempos de entrenamiento de minutos en CPU.
+- **Prototipado de agentes ligeros en el navegador**: al ser un MLP de 48.651 parámetros en float32, puede ejecutarse en JavaScript/WebAssembly sin GPU, adecuado para demos web del juego.
+- **Estudio de explotabilidad**: el propio autor documenta que una red entrenada solo contra este modelo congelado le gana el 55,3% de las partidas, lo que lo convierte en un banco de pruebas para métodos de adaptación y explotación de políticas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card contra los robots del juego, con 2000 partidas a 12 puntos por oponente, alternando asientos, acciones muestreadas de la política y semillas no usadas en entrenamiento:
+Resultados publicados por el autor: 2.000 partidas a 12 puntos contra cada oponente, alternando asientos, acciones muestreadas de la política y semillas no usadas en entrenamiento.
 
-| Oponente | Tasa de victoria | Intervalo de confianza al 95 % |
+| Oponente | Tasa de victoria | Intervalo de confianza al 95% |
 |---|---|---|
-| easy | 59,1 % | 56,9 % – 61,2 % |
-| medium | 59,0 % | 56,8 % – 61,1 % |
-| hard | 54,8 % | 52,6 % – 57,0 % |
+| easy | 60,2% | 58,0% – 62,3% |
+| medium | 61,8% | 59,6% – 63,9% |
+| hard | 60,8% | 58,6% – 62,9% |
+| versión anterior | 53,6% | 51,4% – 55,8% |
 
-El autor señala que las partidas de mineiro son cortas (unas 6 manos frente a 10 en paulista), por lo que los resultados se acercan al 50 %; los propios robots están más igualados entre sí en este modo (hard gana a medium alrededor del 58 % de las veces, frente al 66 % en paulista).
+El autor señala que las partidas de mineiro son cortas (unas 6 manos frente a 10 en paulista), por lo que todos los resultados quedan más cerca del 50%; los propios robots del juego también están más igualados en esta modalidad (hard gana a medium aproximadamente el 61% de las veces, frente al 66% en paulista).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: despreciable; el modelo en float32 ocupa aproximadamente 195 KB (48.651 parámetros × 4 bytes), más el overhead del runtime.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU sin problema.
-- Cabe en cualquier GPU consumer e incluso en dispositivos de bajas prestaciones; también en el navegador mediante una implementación en JavaScript.
-- Opciones de despliegue: PyTorch con `safetensors.torch.load_file`, o cualquier runtime que cargue safetensors; el encoder de referencia es `encode.js` en JavaScript.
-- Latencia y throughput: no publicados; por el tamaño de la red, la inferencia por turno es del orden de microsegundos a milisegundos en CPU.
-- Entrenamiento: el autor lo realizó en una sola CPU en 20 minutos.
+- VRAM estimada: menos de 1 MB para los pesos en float32 (48.651 parámetros); no requiere GPU.
+- GPU recomendadas: ninguna; el modelo está diseñado para ejecutarse en CPU, incluso en un navegador.
+- Cabe en cualquier GPU consumer y en dispositivos sin GPU (CPU, móvil, WebAssembly).
+- Opciones de despliegue: carga directa con `safetensors` y PyTorch (fragmento de código incluido en la model card), o ejecución en JavaScript/TypeScript mediante `encode.js` y una implementación propia de las capas lineales.
+- Latencia y throughput: no disponibles de forma explícita; el entrenamiento completo (red, gradientes y PPO) se realizó en una sola CPU en 18 minutos, lo que da una idea del coste computacional mínimo por iteración.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un agente especializado en un juego concreto, sin equivalentes públicos identificados en la información disponible.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| retrucada-zero-mineiro | 48.651 | No aplica | 54,8 % – 59,1 % de victorias frente a los robots del juego | MIT | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se han publicado comparativas con otros modelos de truco en la información disponible. Como referencia interna, el autor compara contra los robots del propio juego (easy, medium y hard) y contra la versión anterior del modelo, con los resultados de la tabla de benchmarks. No hay datos de otros agentes de truco open source comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre el juego estándar (mineiro): no contempla las particularidades de los oponentes de campaña, los amuletos ni las barajas modificadas.
-- Un cambio en la versión de reglas del juego puede hacer que el modelo juegue mal; en ese caso debe reentrenarse.
-- La calidad de juego se ha medido únicamente contra los robots del juego, no contra personas.
-- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no admite prompts.
-- Riesgo de alucinación no aplicable en el sentido habitual; el riesgo equivalente es una política que elige acciones legales pero subóptimas en estados poco representados en entrenamiento.
-- Sesgos conocidos: no documentados en la información disponible.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación con atribución; conviene revisar el archivo `LICENSE` del repositorio para los términos exactos.
-- Para producción, es imprescindible enmascarar las acciones ilegales antes del softmax; omitir este paso produce acciones inválidas.
+- Solo cubre el juego estándar (mineiro): no incluye los rasgos de los oponentes de campaña, amuletos ni barajas modificadas.
+- Un cambio de reglas (versión de reglas del juego) puede hacer que el modelo juegue mal; requiere reentrenamiento.
+- El rendimiento se ha medido únicamente contra los robots del juego, no contra personas.
+- Es explotable: una red entrenada solo contra este modelo congelado gana el 55,3% de las partidas, y un oponente que se adapte a él encontrará debilidades.
+- No es un modelo de lenguaje: no procesa texto ni tiene capacidades generales; las etiquetas de idioma (pt, en) se refieren a la documentación.
+- El crítico privilegiado usado en entrenamiento no forma parte del modelo y no está disponible para inferencia.
+- Licencia MIT: permite uso comercial y modificación, pero conviene conservar el aviso de copyright.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rfoel/retrucada-zero-mineiro
+- Hugging Face: https://huggingface.co/rfoel/retrucada-zero-mineiro
 - Juego Retrucada: https://retrucada.com
-- Repositorio y paper: no disponibles en la información proporcionada
-- Demos y blogs: no disponibles en la información proporcionada

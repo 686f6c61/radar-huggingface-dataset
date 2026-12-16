@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "wangzi6224/LR-ASD-AVA-safetensors",
+  "slug": "wangzi6224-lr-asd-ava-safetensors",
+  "author": "wangzi6224",
+  "url": "https://huggingface.co/wangzi6224/LR-ASD-AVA-safetensors",
+  "created_at": "2026-12-16T15:06:29.000Z",
+  "updated_at": "2026-12-16T15:06:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "active-speaker-detection",
+    "audio-visual",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3382408,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

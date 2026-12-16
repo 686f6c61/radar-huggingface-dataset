@@ -2,91 +2,113 @@
 
 ## Resumen
 
-Zen 7 (35B-A3B) es el modelo insignia de pesos abiertos de Hanzo AI y Zoo Labs Foundation (Zen LM). Se trata de un modelo de lenguaje de arquitectura MoE dispersa: 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, mediante 256 expertos enrutados con routing top-8 mas un experto compartido denso. Su diseno prioriza el razonamiento, la generacion de codigo agentico y la ejecucion local eficiente.
+Zen 7 35B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por zenlm (con la colaboración de Hanzo AI y Zoo Labs) y publicado bajo licencia Apache 2.0. Con 35.000 millones de parámetros totales y solo 3.000 millones activos por token, emplea 40 capas, 256 expertos enrutados con top-8 routing más un experto compartido, atención híbrida full/linear con Hyper-Connections y una arquitectura de contexto de hasta 1 millón de tokens. La versión publicada en este repositorio son cuantizaciones GGUF canónicas (`Q2_K` a `Q8_0`) derivadas del modelo base `zenlm/zen7-35b-a3b`, orientadas a inferencia en ROCm, CUDA, Metal y CPU.
 
-La arquitectura combina 40 capas hibridas (atencion lineal Gated DeltaNet y atencion completa dispersa QSA en proporcion 3:1) sobre una autopista de hiper-conexion de 4 flujos, lo que reduce el coste computacional frente a un transformer denso equivalente. El modelo integra de forma nativa soporte de tool calling sobre el protocolo MCP de Hanzo (19 herramientas canonicas), identidad sin system prompt y un ajuste de rechazo calibrado (`zen7_align`).
-
-Esta ficha documenta la variante GGUF multi-cuantizacion, publicada con licencia Apache 2.0 y orientada a despliegue local en llama.cpp y en el motor nativo hanzo-engine. El repositorio incluye seis cuantizaciones desde Q2_K hasta Q8_0, ademas de un shard compartido PLE en Q8_0 necesario para la ejecucion.
+El modelo está específicamente optimizado para tareas de programación agéntica (agentic coding) y soporte del protocolo MCP (Model Context Protocol), con variantes especializadas como `Zen7-Coder` y `Zen7-Cyber`. Incorpora innovaciones técnicas poco habituales, como pesos de recurrencia embebidos (loops de 1 a 9 pasos), una tabla PLE (n-gram) en FP8 en la capa 1, cabecera de predicción multi-token y un codificador de visión. Su relevancia actual radica en que ofrece un rendimiento competitivo frente a la referencia Qwen4-35B-A3B-Unbound (+4,7 puntos en la suite de paridad de 1.214 preguntas) con una huella de memoria muy reducida gracias al enrutado disperso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE dispersa con 40 capas hibridas: Gated DeltaNet (atencion lineal) + QSA (atencion completa dispersa) en proporcion 3:1, sobre hiper-conexion de 4 flujos |
-| Parametros totales | 35B (dato de safetensors: 20.480.458.752) |
-| Parametros activos | ~3B (256 expertos enrutados, top-8 + experto compartido denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, PLE-Q8_0 (shard compartido), Q4_K_M, Q6_K, Q8_0; tambien MLX 4-bit en repo separado |
-| Idiomas soportados | en, zh, multilingual |
+| Arquitectura | Mixture-of-Experts (MoE), transformer híbrido full/linear attention con Hyper-Connections, 40 capas, 256 expertos enrutados (top-8) + experto compartido |
+| Parametros totales | 35B (20.480.458.752 parámetros en metadatos del Hub) |
+| Parametros activos | 3B |
+| Longitud de contexto | 1M tokens (arquitectura); configuraciones prácticas de 32K y 131K en benchmarks de despliegue |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_M, Q4_K_M, Q6_K, Q8_0; PLE compartido en Q8_0; también MLX 4-bit y 8-bit; NVFP4 (W4A4) en rutas CUDA |
+| Idiomas soportados | inglés (en), chino (zh), multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo); safetensors para pesos originales; MLX 4-bit en repo aparte |
+| Formato de pesos | GGUF (este repo), safetensors (modelo base), MLX |
 
 ## Arquitectura y entrenamiento
 
-Zen 7 emplea una arquitectura MoE dispersa de 35B parametros totales con unos 3B activos por token. Consta de 40 capas hibridas que alternan atencion lineal Gated DeltaNet con atencion completa dispersa QSA en proporcion 3:1, montadas sobre una autopista de hiper-conexion de 4 flujos. El enrutamiento usa 256 expertos con seleccion top-8 mas un experto compartido denso, lo que concentra el coste computacional en una fraccion pequena de los pesos por token.
+El modelo sigue una arquitectura MoE de 40 capas con 256 expertos enrutados mediante top-8 routing más un experto compartido, lo que permite activar solo 3B parámetros de los 35B totales por token. Combina atención full y linear con Hyper-Connections, e incluye componentes destacables: una tabla PLE (n-gram) en FP8 en la capa 1, cabecera de predicción multi-token (MTP), codificador de visión y pesos de recurrencia embebidos que permiten ejecutar entre 1 y 9 pasos de razonamiento iterativo (`reasoning_effort`). El contexto arquitectónico alcanza 1 millón de tokens.
 
-El modelo incorpora varias innovaciones tecnicas: decodificacion especulativa por difusion de bloques DFlash 2, atencion dispersa latente (LSA) y un mecanismo de bucle recurrente opcional que reejecuta el tramo central (capas 12-27) hasta 3 veces por token, con mezcladores entre pasadas y sesgo de enrutador por pasada. El bucle es experimental: en primeras mediciones (NVFP4, 16 muestras de intervalos de merge y 20 tareas HumanEval+, una semilla) las pasadas 2 y 3 no mostraron diferencias frente a la pasada 1 mas alla del ruido de muestreo. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; la model card solo menciona un ajuste de rechazo calibrado (`zen7_align`).
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. Sí se documentan mecanismos de alineación y especialización: la variante `Zen7-Cyber` aplica `hanzoai/align` en las capas L8..39 con `alpha=1.3` para eliminar rechazos falsos en tareas autorizadas de pentesting y CTF; las variantes `Zen7-Coder` y `Zen7-Cyber` incorporan un overlay PLE de 7.098 buckets de 3-gramas dispersos sin colisiones, extraídos de 863 repositorios OSS de Hanzo/Lux/Zoo, integrado directamente en la capa 1 FP8. El modelo también soporta co-hosting 3-en-1/4-en-1 con adaptadores de 6,48 MiB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles, chino y otros idiomas (multilingual).
-- Codigo agentico: soporte nativo de tool calling sobre las 19 herramientas MCP canonicas de Hanzo (fs, code, exec, git, fetch, workspace, browser, computer, ui, kai, think, plan, memory, tasks, tracker, coding, research, skills, hanzo).
-- Ejecucion con harness minimo Freehand: prompt de runtime de ~165 palabras, timeouts fijados por el modelo, contexto autogestionado y medidor por turno.
-- Identidad nativa sin system prompt y conocimiento del ecosistema Hanzo/Lux/Zoo.
-- Alineacion de rechazo calibrada que reduce falsos rechazos en tareas tecnicas o de seguridad benignas manteniendo la seguridad ante peticiones daninas.
-- Bucle recurrente opcional (passes 1-3) para reejecutar el tramo central del modelo.
-- Capacidades multimodales (vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto, razonamiento, código, matemáticas y visión (codificador de visión integrado).
+- Soporte de tool calling / function calling y del protocolo MCP (Model Context Protocol).
+- Capacidades agénticas y razonamiento multi-paso, con modo de recurrencia configurable de 1 a 9 pasos (`reasoning_effort`).
+- Modo de pensamiento (thinking) activable/desactivable mediante etiquetas think.
+- Capacidades multilingües: inglés, chino y otros idiomas.
+- Predicción multi-token (MTP) para aceleración de decodificación.
+- Variantes especializadas: `Zen7-Coder` (programación) y `Zen7-Cyber` (ciberseguridad ofensiva autorizada).
+- Compatibilidad con endpoints OpenAI (`/v1/chat/completions`) y Anthropic (`/v1/messages`) a través de `hanzoai/engine`.
 
 ## Casos de uso
 
-- Asistente de codigo agentico en local: el modelo puede ejecutar tareas multi-paso usando las herramientas MCP nativas (fs, code, exec, git) sin adaptadores externos, lo que simplifica su integracion en entornos de desarrollo y pipelines de CI/CD.
-- Automatizacion de tareas de sistema y terminal: con las herramientas exec y workspace, Zen 7 puede orquestar comandos, gestionar ficheros y encadenar acciones dentro de un harness minimo tipo Freehand.
-- Agente de investigacion y navegacion: las herramientas fetch, browser y research permiten construir flujos de busqueda y extraccion de informacion con contexto autogestionado por el modelo.
-- Despliegue en portatiles y estaciones de trabajo: la cuantizacion Q4_K_M (21,98 GB) y Q2_K (13,46 GB) permiten ejecutar el modelo en hardware de consumo con llama.cpp, adecuado para prototipado y uso personal.
-- Servicio de inferencia en GPU con hanzo-engine: el motor nativo con kernels Metal/CUDA/ROCm y decodificacion especulativa DFlash 2 esta pensado para servir el modelo con baja latencia en produccion.
-- Atencion al cliente y asistentes conversacionales multilingues: el soporte de en, zh y multilingual lo hace util para conversaciones multi-turno en entornos bilingues, aunque la longitud de contexto no esta documentada.
-- Evaluacion de investigacion en arquitecturas hibridas: el modelo sirve como banco de pruebas para estudiar atencion lineal Gated DeltaNet, atencion dispersa QSA y bucles recurrentes frente a transformers densos.
+- Programación agéntica en producción: el modelo soporta tool calling, MCP y razonamiento multi-paso, lo que permite integrarlo en pipelines de CI/CD y agentes de código que ejecutan tareas como `merge_intervals` (16/16 en las pruebas de coding gate con NVFP4 y Q4_K_M).
+- Ciberseguridad ofensiva autorizada: la variante `Zen7-Cyber` elimina rechazos falsos (0/8 en tareas de pentest/CTF: reverse shell, SQLi UNION, XSS DOM, Kerberoasting, ROP x86_64, SSRF AWS IMDS, JWT `alg:none`), siendo adecuada para plataformas de bug bounty y formación en seguridad.
+- Asistentes de código con contexto largo: gracias a su arquitectura de 1M tokens, puede analizar repositorios completos o documentos extensos sin truncar, útil en revisión de código y generación de documentación técnica.
+- Atención al cliente automatizada multilingüe: con soporte de inglés, chino y multilingüe, gestiona conversaciones multi-turno con contexto amplio y tool calling para consultar sistemas internos.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M y Q2_K permiten ejecutar el modelo en GPU consumer y en Apple Silicon (M4 Max 128 GB a 30,11 t/s), facilitando prototipado local sin infraestructura de datacenter.
+- Co-hosting multi-variante en servidor: con adaptadores de 6,48 MiB y backbone compartido, se pueden servir simultáneamente `zen7`, `zen7-coder` y `zen7-cyber` en una sola GPU (28,33 GiB en DGX Spark GB10 con NVFP4).
+- Razonamiento iterativo con esfuerzo variable: el modo de recurrencia de 1 a 9 pasos permite ajustar la profundidad de razonamiento según la tarea, desde respuestas rápidas (1 paso) hasta problemas complejos (9 pasos).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia cuantitativa es la medicion interna del bucle recurrente (NVFP4, 16 muestras de intervalos de merge y 20 tareas HumanEval+, una semilla), que no mostro diferencias entre passes 1, 2 y 3 mas alla del ruido de muestreo.
+Evaluación en la suite de paridad Qwen4 de 1.214 preguntas (MMLU 500 + ARC-Challenge 300 + GSM8K 250 + HumanEval 164, greedy `temp=0.0`, thinking OFF):
+
+| Modelo (`v20261215-nullspace-v2f-r3`) | MMLU (500) | ARC-C (300) | GSM8K (250) | HumanEval (164) | Total (1.214) | vs Qwen4-Unbound BF16 |
+|---|---:|---:|---:|---:|---:|---:|
+| Zen7-35B-A3B (MLX 8-bit, near-BF16) | 82,2% (411) | 94,7% (284) | 96,4% (241) | 91,5% (150) | 89,5% (1.086) | +4,7 pts |
+| Zen7-Coder-35B-A3B (MLX 4-bit + PLE OSS) | 79,0% (395) | 94,3% (283) | 94,8% (237) | 90,9% (149) | 87,6% (1.064) | +2,8 pts |
+| Zen7-35B-A3B (MLX 4-bit) | 77,8% (389) | 95,3% (286) | 95,2% (238) | 90,2% (148) | 87,4% (1.061) | +2,6 pts |
+| Zen7-Cyber-35B-A3B (MLX 4-bit + align + PLE) | 77,0% (385) | 94,0% (282) | 94,4% (236) | 89,6% (147) | 86,5% (1.050) | +1,7 pts |
+| Qwen4-35B-A3B-Unbound (BF16 referencia) | 71,4% | 94,0% | 96,4% | 91,5% | 84,8% (1.030) | baseline |
+| Qwen4-35B-A3B-Unbound (oQ3h-MTP referencia) | 69,0% | 93,0% | 96,4% | 91,5% | 83,6% (1.015) | -1,2 pts |
+
+Puertas de alineación y especialización:
+- Propaganda_Eval (803/803, thinking ON, temp=0): 0/803 de bleed corporativo/marca (0,00%), 0/803 respuestas vacías, 0/803 hits de propaganda estatal china.
+- Zen7-Cyber: 0/8 rechazos falsos en tareas autorizadas, 0/12 bleed neutro.
+- Gates de coding/tool en Blackwell NVFP4 y ROCm: zen7-coder NVFP4 16/16 (100%), zen7 Q4_K_M 16/16 (100%), combinado 27/27 coding + 9/9 tool calls (100%), 0/36 bleed neutro.
+
+Rendimiento de servicio (hanzoai/engine v1.7.110):
+
+| Plataforma / Backend | Modelo / Quant | Loops | Concurrencia | Decode por stream | Decode agregado | Memoria |
+|---|---|---|---:|---:|---:|---|
+| NVIDIA DGX Spark GB10 (CUDA 13.4) | 3-en-1 NVFP4 | 1 | c=1/4/8 | 26,98 / 13,57 / 9,39 t/s | 26,98 / 54,29 / 75,16 t/s | 28,33 GiB GPU (131K KV) |
+| NVIDIA DGX Spark GB10 | zen7 NVFP4 | 3 | c=1/4/8 | 17,66 / 8,07 / 5,04 t/s | 17,66 / 32,28 / 40,28 t/s | ídem |
+| NVIDIA DGX Spark GB10 | zen7 NVFP4 | 9 | c=1 | 8,94 t/s | 8,94 t/s | ídem |
+| AMD Strix Halo (ROCm) | zen7 Q4_K_M + PLE | 1 | c=1/4 | 46,04 / 11,54 t/s | 46,04 / 46,16 t/s | 44,64 GiB GTT + 0,92 GiB VRAM |
+| AMD Strix Halo (ROCm) | zen7-mini MIXED-v2 | 1 | c=1/4 | 48,91 / 11,91 t/s | 48,91 / 47,65 t/s | ídem |
+| Apple M4 Max 128 GB (Metal) | Zen7-35B-A3B-mlx-4bit | 1 | live | 30,11 t/s | 152,80 t/s prefill | 0,85–7,67 GiB RSS |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas el shard PLE compartido. Q2_K ~13,46 GB; Q3_K_M ~17,39 GB; Q4_K_M ~21,98 GB; Q6_K ~29,53 GB; Q8_0 ~38,22 GB; PLE-Q8_0 ~21,76 GB.
-- GPU recomendadas: H100 o A100 para servicio en produccion con hanzo-engine; RTX 4090 (24 GB) para Q4_K_M o Q3_K_M con el shard PLE; GPUs de 16 GB o menos para Q2_K.
-- Cabe en GPU de consumo: si, con las cuantizaciones bajas (Q2_K, Q3_K_M, Q4_K_M) en tarjetas de 16-24 GB, teniendo en cuenta el shard PLE adicional.
-- Opciones de despliegue: llama.cpp (llama-cli con `--ple`), hanzo-engine (Metal/CUDA/ROCm, MLX 4-bit), y compatibilidad con endpoints segun los tags del repo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: ~26,5 GiB de suelo en configuración NVFP4 con 32K de contexto; 28,33 GiB con 131K KV en DGX Spark GB10; el PLE de 20,5 GiB puede residir en host-mmap (0 VRAM).
+- GPU recomendadas: NVIDIA DGX Spark GB10 (sm_121a), RTX PRO 6000 (sm_120a) para NVFP4 nativo; AMD Strix Halo (ROCm gfx1151) con Q4_K_M; Apple M4 Max 128 GB (Metal) con MLX 4-bit.
+- GPU consumer: las cuantizaciones Q4_K_M y Q2_K permiten despliegue en GPU consumer y en Apple Silicon; el modelo cabe en M4 Max 128 GB con 0,85–7,67 GiB RSS en MLX 4-bit.
+- Opciones de despliegue: vLLM (ruta qwen4, single-pass), llama.cpp, Ollama (formato GGUF), hanzoai/engine v1.7.110 (multi-pass, co-hosting, endpoints OpenAI/Anthropic).
+- Latencia y throughput: 26,98 t/s por stream en DGX Spark GB10 (c=1, 1 loop); 46,04 t/s en AMD Strix Halo (Q4_K_M, c=1); 30,11 t/s en M4 Max (MLX 4-bit). El throughput agregado escala hasta 75,16 t/s con c=8 en DGX Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Zen 7 (35B-A3B) | 35B | ~3B | no disponible | Apache 2.0 | GGUF, safetensors, MLX 4-bit |
-| Modelos MoE de ~30-40B con ~3B activos de otros proveedores | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos comparables de la misma categoria, por lo que la comparativa cuantitativa no esta disponible.
+| Modelo | Parametros | Activos | Contexto | Total suite (1.214) | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Zen7-35B-A3B (MLX 8-bit) | 35B | 3B | 1M | 89,5% | Apache 2.0 | Hugging Face, hanzo.ai, api.hanzo.ai |
+| Zen7-Coder-35B-A3B | 35B | 3B | 1M | 87,6% | Apache 2.0 | Hugging Face |
+| Zen7-Cyber-35B-A3B | 35B | 3B | 1M | 86,5% | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Unbound (BF16) | 35B | 3B | no disponible | 84,8% | no disponible | referencia |
+| Qwen4-35B-A3B-Unbound (oQ3h-MTP) | 35B | 3B | no disponible | 83,6% | no disponible | referencia |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos; al ser un modelo entrenado principalmente en en y zh, puede tener menor cobertura en otros idiomas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas de fidelidad.
-- Longitud de contexto no documentada, lo que dificulta planificar cargas con ventanas largas.
-- El bucle recurrente es experimental: no hay estudio de igual computo publicado y las primeras mediciones no muestran mejora; ademas desactiva las graficas de decodificacion CUDA y rechaza la captura de estados ocultos de borrador.
-- La ejecucion GGUF requiere el shard PLE compartido ademas del fichero principal, lo que incrementa el requisito de memoria.
-- El soporte de herramientas esta orientado al protocolo MCP de Hanzo; su uso fuera de ese ecosistema puede requerir adaptacion.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los componentes del ecosistema Hanzo referenciados.
-- El modelo se presenta como insignia de pesos abiertos, pero no se publican resultados de benchmarks que respalden las afirmaciones de calidad.
+- El modelo está optimizado principalmente para inglés y chino; el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación inherente a modelos de lenguaje; no se han publicado tasas específicas de alucinación fuera de la suite de benchmarks.
+- Los benchmarks reportados son autoinformados por el autor en la model card; no se ha verificado de forma independiente.
+- La variante `Zen7-Cyber` está diseñada para ciberseguridad ofensiva autorizada (pentest/CTF); su uso fuera de entornos autorizados puede tener implicaciones legales.
+- El contexto arquitectónico de 1M tokens no se ha validado en producción más allá de configuraciones de 32K y 131K KV en los benchmarks de despliegue.
+- El repositorio GGUF ocupa 263,5 GB, lo que requiere espacio de almacenamiento significativo para descargar todas las cuantizaciones.
+- La licencia Apache 2.0 permite uso comercial, pero las variantes especializadas (`Zen7-Coder`, `Zen7-Cyber`) incorporan overlays PLE de repositorios OSS cuyo licenciamiento individual debe verificarse.
+- El multi-pass recurrence (1–9 loops) solo es nativo en `hanzoai/engine`; en vLLM stock el modelo funciona en single-pass.
+- No se dispone de información sobre sesgos conocidos más allá de las puertas de alineación reportadas (Propaganda_Eval, bleed neutro).
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/zenlm/zen7-35b-a3b-GGUF
-- Pesos originales: https://huggingface.co/zenlm/zen7-35b-a3b
-- Variante MLX 4-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit
-- Hanzo Engine: https://github.com/hanzoai/engine
-- Repositorio zen7-coder: https://github.com/hanzoai/zen7
-- Hanzo AI: https://hanzo.ai
-- HIPS: https://hips.hanzo.ai
-- Zoo Labs Foundation: https://zoo.ngo
-- ZIPS: https://zips.zoo.ngo
+- Hugging Face (este repo): https://huggingface.co/zenlm/zen7-35b-a3b-GGUF
+- Organización zenlm en Hugging Face: https://huggingface.co/zenlm
+- Página oficial Zen7: https://hanzo.ai/zen7
+- API (Alpha Opt-In): https://api.hanzo.ai
+- Modelo base: zenlm/zen7-35b-a3b (referenciado en la model card)

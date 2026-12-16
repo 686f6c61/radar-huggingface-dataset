@@ -2,96 +2,114 @@
 
 ## Resumen
 
-GR00T N1.6 real-synth-checkpoints es una colección de tres ajustes finos (fine-tunes) del modelo fundacional de robótica NVIDIA GR00T N1.6-3B, publicada por el usuario mws-physical-ai. El modelo está especializado en la tarea de retirada de basura (remove-trash) con el robot humanoide Unitree G1 equipado con manos BrainCo. No se trata de un modelo de lenguaje, sino de un modelo de política visuomotora (vision-language-action, VLA) que traduce observaciones visuales y consignas de tarea en acciones de control para el robot.
+`mws-physical-ai/gr00t-n16-real-synth-checkpoints` es una colección de fine-tunes del modelo fundacional de robótica NVIDIA GR00T N1.6-3B, desarrollados por `mws-physical-ai` para la tarea de retirada de basura ("remove-trash") con el robot humanoide Unitree G1 equipado con manos BrainCo. El repositorio agrupa catorce configuraciones de entrenamiento que exploran distintas proporciones de episodios reales (teleoperados) frente a episodios sintéticos generados, con el objetivo de medir cómo afecta la mezcla de datos al rendimiento en políticas de manipulación.
 
-La relevancia de esta publicación reside en el estudio del equilibrio entre datos reales y datos sintéticos en el entrenamiento de políticas robóticas. El repositorio agrupa tres configuraciones con distintas proporciones de episodios reales y sintéticos (50/50, 80/20 y 100/0), lo que permite comparar cómo afecta la mezcla de datos al rendimiento en episodios reales retenidos. Cada carpeta incluye el checkpoint de inferencia, su configuración, estadísticas y las instrucciones de preprocesamiento necesarias para cargarlo.
+Cada carpeta contiene un checkpoint de inferencia completo con su propia configuración, estadísticas de normalización e instrucciones de preprocesamiento (`PREPROCESSING.md`), lo que permite cargarlo como directorio local sin dependencias adicionales. El modelo base tiene 3.000 millones de parámetros y el pipeline declarado es `robotics`.
 
-El modelo base, GR00T N1.6-3B, es un VLA de 3.000 millones de parámetros desarrollado por NVIDIA. Esta colección no aporta un modelo nuevo desde cero, sino pesos ajustados sobre esa base para un robot y una tarea concretos, con un tamaño de repositorio de 23 GB que incluye los tres conjuntos de checkpoints.
+La relevancia de esta colección es metodológica: publica sistemáticamente checkpoints intermedios y finales de múltiples mezclas real/sintético (desde 0 hasta 200 episodios sintéticos, con 0 a 100 episodios reales), junto con resultados de evaluación en vídeo sobre el G1. Esto permite comparar directamente el impacto del data augmentation sintético en una tarea robótica concreta, algo poco habitual en el ecosistema open source.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) derivada de NVIDIA GR00T N1.6-3B; detalles internos no disponibles |
-| Parametros totales | 3B (heredados del modelo base) |
+| Arquitectura | no disponible en la informacion proporcionada (modelo base: NVIDIA GR00T N1.6-3B, política fundacional para robótica) |
+| Parametros totales | 3B (heredados del modelo base `nvidia/GR00T-N1.6-3B`) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | nvidia-open-model-license (etiquetada como "other" en Hugging Face) |
+| Idiomas soportados | no disponible (modelo de robótica, no de lenguaje) |
+| Licencia | NVIDIA Open Model License (`nvidia-open-model-license`) |
 | Formato de pesos | safetensors |
+| Pipeline | robotics |
+| Tamaño del repositorio | 255,8 GB |
+| Modelo base | `nvidia/GR00T-N1.6-3B` |
+| Datasets de entrenamiento | `mws-physical-ai/g1-brainco-remove-trash-teleop-combined-20261120`, `mws-physical-ai/postloop100-20261124` |
+| Hardware objetivo | Unitree G1 con manos BrainCo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo NVIDIA GR00T N1.6-3B, un modelo fundacional de robótica de tipo vision-language-action. La información proporcionada no detalla la composición interna de la arquitectura (backbone visual, codificador de lenguaje, cabeza de acciones), por lo que esos detalles se consideran no disponibles.
+La información disponible no detalla la arquitectura interna del modelo base GR00T N1.6-3B (tipo de backbone, mecanismo de atención, encoder de visión o representación de acciones). Lo que sí se documenta es el procedimiento de fine-tuning: cada carpeta corresponde a una mezcla de datos concreta de episodios reales teleoperados y episodios sintéticos, entrenada mediante optimización supervisada sobre la tarea de retirada de basura.
 
-El entrenamiento consiste en ajuste fino sobre el modelo base con dos datasets publicados por el mismo autor: mws-physical-ai/g1-brainco-remove-trash-teleop-combined-20261120 y mws-physical-ai/postloop100-20261124. Se documentan tres configuraciones según la proporción de episodios reales frente a sintéticos:
-
-| Carpeta | Episodios reales | Episodios sintéticos | Episodios reales retenidos | Paso de optimizador guardado | Pasos totales |
-|---|---:|---:|---:|---:|---:|
-| real50-synth50 | 50 | 50 | 2 | 12.000 | 20.000 |
-| real80-synth20 | 80 | 20 | 2 | 12.000 | 12.000 |
-| real100-synth0 | 42 | 0 | 10 | 7.000 | 20.000 |
-
-La model card indica que los números de época no están disponibles en los metadatos publicados y que la ejecución real20k empleó 52 episodios reales entre sus particiones de entrenamiento y validación. No se especifica si hubo RLHF, DPO ni otras técnicas de alineación; al tratarse de un modelo de control robótico, esos mecanismos no son habituales.
+El repositorio publica catorce configuraciones con mezclas que van desde `real0-synth100` (solo sintético) hasta `real100-synth0` (solo real), pasando por combinaciones intermedias como `real50-synth50`, `real80-synth20`, `real20-synth80`, `real100-synth50`, `real100-synth100`, `real100-synth150` y `real100-synth200`. Los entrenamientos se ejecutan entre 12.000 y 20.000 pasos de optimización; los números de época no están disponibles en los metadatos publicados. Para cada configuración se indica el mejor checkpoint (step 3.000, 6.000, 7.000, 11.000 o 12.000 según la mezcla) y el checkpoint final. La carpeta `real50-synth0` contiene la línea base `real20k` entrenada solo con datos reales (52 episodios reales repartidos entre entrenamiento y validación).
 
 ## Capacidades
 
-- Control visuomotor de un robot humanoide Unitree G1 equipado con manos BrainCo para la tarea de retirada de basura.
-- Ejecución de políticas de imitación entrenadas a partir de demostraciones de teleoperación.
-- Aprendizaje conjunto a partir de datos reales y datos sintéticos, con configuraciones que permiten evaluar el efecto de la proporción entre ambos.
-- Inferencia a partir de checkpoints locales con configuración, estadísticas y preprocesamiento propios por carpeta.
-- Capacidades de lenguaje, tool calling, agentes, razonamiento multi-paso, visión general o audio: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Generación de políticas de manipulación robótica para el humanoide Unitree G1 con manos BrainCo.
+- Ejecución de la tarea específica de retirada de basura, evaluada con métricas de brush, scoop y success.
+- Aprendizaje a partir de demostraciones teleoperadas y de datos sintéticos generados.
+- Inferencia con checkpoint autocontenido: cada carpeta incluye configuración, estadísticas y preprocesamiento propios.
+- No se documentan capacidades de lenguaje natural, visión general, tool calling, agentes ni razonamiento multi-paso; el pipeline es exclusivamente `robotics`.
+- No se documenta soporte multilingüe ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Investigación en sim-to-real: comparar las tres mezclas (50/50, 80/20, 100/0) para medir cómo influye la proporción de datos sintéticos en el éxito de la tarea sobre episodios reales retenidos.
-- Retirada de basura en entornos controlados: desplegar el checkpoint real100-synth0 en el Unitree G1 con manos BrainCo para ejecutar la política entrenada solo con datos reales.
-- Evaluación de políticas de imitación: usar los episodios reales retenidos (2 o 10 según la configuración) como conjunto de validación para comparar checkpoints.
-- Aumento de datos sintéticos: emplear la configuración real50-synth50 para estudiar si el dato sintético compensa la escasez de demostraciones reales en una tarea concreta.
-- Reproducción de experimentos: cargar cada carpeta como directorio de checkpoint local siguiendo su PREPROCESSING.md para replicar los resultados publicados.
-- Prototipado de pipelines de robótica: integrar el checkpoint en un flujo de inferencia sobre el robot G1 para validar el preprocesamiento y las estadísticas antes de escalar a otras tareas.
+- **Evaluación comparativa de data augmentation sintético**: cargar dos checkpoints con distinta proporción real/sintético (por ejemplo `real100-synth0` frente a `real100-synth100`) y medir la tasa de éxito en el mismo conjunto de vídeos de evaluación, para decidir cuánto dato sintético conviene generar antes de invertir en más teleoperación.
+- **Despliegue de política de retirada de basura en el Unitree G1**: usar el checkpoint `protocol107/real100-synth0` (step 12.000), que obtiene 62,00 % de éxito y 92,00 % en la métrica brush sobre 50 vídeos puntuados, como política de referencia en el robot físico.
+- **Línea base de solo datos reales**: emplear `real50-synth0` (línea base `real20k`, 52 episodios reales, 20.000 pasos) para cuantificar el rendimiento mínimo alcanzable sin generación sintética antes de escalar el dataset.
+- **Estudio de escalado de datos sintéticos**: entrenar o evaluar las variantes `real100-synth50`, `real100-synth100`, `real100-synth150` y `real100-synth200` manteniendo fijos los 100 episodios reales, para trazar la curva de rendimiento frente al volumen de datos sintéticos.
+- **Transferencia desde simulación pura**: usar `protocol107/real0-synth100` (step 3.000 como mejor checkpoint) para analizar hasta qué punto una política entrenada exclusivamente con datos sintéticos es utilizable en el robot real.
+- **Reproducción de experimentos de mezcla de datos**: cada carpeta incluye su `PREPROCESSING.md` y estadísticas, lo que permite reproducir el pipeline de preprocesamiento y comparar configuraciones de forma controlada.
+- **Integración en pipelines de investigación en robótica**: cargar el checkpoint como directorio local en el framework de inferencia de GR00T y sustituir la política por defecto en experimentos de manipulación con manos antropomórficas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tasas de éxito, métricas de error de trayectoria ni comparaciones cuantitativas entre las tres configuraciones.
+Los resultados publicados corresponden a evaluación en robot (vídeos del G1 y vídeos externos) sobre el dataset `mws-physical-ai/gr00t-g1-remove-trash-eval-20261127`. Las métricas son brush, scoop, success y la combinación de las tres (all three = 1).
+
+| Checkpoint evaluado | Vídeos G1 | Vídeos externos | Vídeos puntuados | Brush | Scoop | Success | All three = 1 | Media 3 métricas | Media 4 métricas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 teleop + 100 synthetic · step 12.000 | 52 | 51 | 50 | 38,5/50 (77,00 %) | 28,5/50 (57,00 %) | 24/50 (48,00 %) | 24/50 (48,00 %) | 91/150 (60,67 %) | 115/200 (57,50 %) |
+| 100 teleop + 0 synthetic · step 12.000 | 25 + 57 | 79 | 50 | 46/50 (92,00 %) | 36/50 (72,00 %) | 31/50 (62,00 %) | 29/50 (58,00 %) | no disponible | no disponible |
+| 50 teleop + 50 synthetic · step 12.000 | 33 | 0 | 0 (iniciado) | — | — | — | — | — | — |
+| 20 teleop + 80 synthetic · step 10.000 | 18 | 0 | 0 (iniciado) | — | — | — | — | — | — |
+
+No se han publicado resultados de benchmarks de lenguaje (MMLU, HumanEval, GSM8K u otros) en la información disponible; el modelo no es de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo base es de 3B parámetros, pero no se documentan requisitos de memoria ni cuantizaciones para este ajuste.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; la model card solo indica cargar la carpeta como checkpoint local y seguir el PREPROCESSING.md antes de cargar el procesador.
-- Latencia y throughput: no disponible.
+- **VRAM estimada para inferencia**: no disponible en la información proporcionada. El modelo base declara 3B parámetros, pero no se especifica el presupuesto de memoria del pipeline de robótica (que incluye encoders de visión y estado).
+- **GPU recomendadas**: no disponible. Al ser un modelo de robótica de 3B, es razonable esperar que quepa en GPUs de consumo de gama alta, pero la información no lo confirma.
+- **Compatibilidad con GPU de consumo**: no disponible.
+- **Opciones de despliegue**: carga como directorio local de checkpoint siguiendo el `PREPROCESSING.md` de cada carpeta. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un pipeline de robótica).
+- **Latencia y throughput**: no disponibles.
+- **Almacenamiento**: el repositorio completo ocupa 255,8 GB; conviene descargar únicamente la carpeta de la mezcla deseada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gr00t-n16-real-synth-checkpoints | 3B (base) | no disponible | VLA para Unitree G1 (remove-trash) | nvidia-open-model-license | Hugging Face, 23 GB |
-| nvidia/GR00T-N1.6-3B | 3B | no disponible | VLA fundacional de robótica | nvidia-open-model-license | Hugging Face |
-| Otros ajustes del mismo autor (postloop100-real50-synth50, real80-synth20, remove-trash-real20k) | 3B (base) | no disponible | VLA para Unitree G1 | nvidia-open-model-license | Hugging Face |
+| `mws-physical-ai/gr00t-n16-real-synth-checkpoints` | 3B (base) | no disponible | Política robótica (remove-trash, G1 + BrainCo) | NVIDIA Open Model License | Hugging Face, repo de 255,8 GB con 14 mezclas |
+| `nvidia/GR00T-N1.6-3B` | 3B | no disponible | Modelo fundacional de robótica | NVIDIA Open Model License | Hugging Face (modelo base) |
+| Otras alternativas de políticas robóticas open source | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La única comparación directa documentada es con el modelo base `nvidia/GR00T-N1.6-3B`, del que estos checkpoints son fine-tunes. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: los checkpoints están entrenados únicamente para la tarea remove-trash con el robot Unitree G1 y manos BrainCo; no se espera generalización a otras tareas, robots o morfologías.
-- Volumen de datos reducido: las configuraciones emplean entre 42 y 80 episodios reales, con solo 2 o 10 episodios reales retenidos para evaluación, lo que limita la robustez estadística de cualquier conclusión.
-- Metadatos incompletos: no se publican números de época, métricas de éxito ni detalles de la arquitectura interna.
-- Licencia: nvidia-open-model-license, etiquetada como "other" en Hugging Face; es necesario revisar sus términos antes de cualquier uso comercial.
-- Riesgo de sobreajuste al entorno de recogida de datos y de fallo ante variaciones de iluminación, objetos o posiciones no vistas durante el entrenamiento.
-- Dependencia del preprocesamiento: cada carpeta exige seguir su PREPROCESSING.md; omitirlo puede invalidar la inferencia.
-- Sesgos y alucinaciones en el sentido de los modelos de lenguaje: no aplicables directamente, pero no se documenta ningún análisis de sesgo para este modelo de control.
-- Sin descargas ni validación comunitaria en el momento de la consulta (0 descargas, 0 likes).
+- **Dominio muy restringido**: los checkpoints están especializados en la tarea de retirada de basura con un robot concreto (Unitree G1 con manos BrainCo); no son modelos de propósito general y no deben usarse fuera de ese contexto sin reentrenamiento.
+- **Evaluación incompleta**: dos de las cuatro configuraciones con resultados publicados tienen 0 vídeos puntuados ("0 (iniciado)"), por lo que su rendimiento real no está cuantificado.
+- **Mejor checkpoint frente a checkpoint final**: el mejor checkpoint no siempre coincide con el último paso (por ejemplo, step 3.000 en `real0-synth100`, step 7.000 en `real50-synth50`); usar el checkpoint final sin comprobar el mejor puede degradar el rendimiento.
+- **Sesgos conocidos**: no disponibles en la información proporcionada.
+- **Riesgo de alucinación**: no aplica en el sentido habitual de modelos de lenguaje, pero sí existe riesgo de generalización deficiente fuera de la distribución de entrenamiento (objetos, posiciones o condiciones de iluminación no vistas).
+- **Restricciones de licencia**: la NVIDIA Open Model License impone condiciones de uso comercial que deben revisarse antes de desplegar en producción; no es una licencia permisiva tipo Apache 2.0.
+- **Tamaño del repositorio**: 255,8 GB exigen planificar el almacenamiento y descargar solo las carpetas necesarias.
+- **Preprocesamiento obligatorio**: es imprescindible seguir el `PREPROCESSING.md` de cada carpeta antes de cargar el procesador; omitirlo invalida la inferencia.
+- **Metadatos incompletos**: no se publican números de época, arquitectura interna ni detalles de los datos sintéticos (generador, simulador, fidelidad).
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1.6-3B
-- Release 50 real / 50 synthetic: https://huggingface.co/mws-physical-ai/gr00t-n16-postloop100-real50-synth50-20261126/tree/5f99eb053d01432342751a98b6dfeaf012424df3
-- Release 80 real / 20 synthetic: https://huggingface.co/mws-physical-ai/gr00t-n16-postloop100-real80-synth20-20261127/tree/09cc322a183fb2af9cb934f665d4d843cbb003fa
-- Release real-only real20k: https://huggingface.co/mws-physical-ai/gr00t-n16-remove-trash-real20k-20261125/tree/153c3a8fedbca7fe23b83198134c74ded071d5e9
+- Dataset de evaluación: https://huggingface.co/datasets/mws-physical-ai/gr00t-g1-remove-trash-eval-20261127
+- Resultados de evaluación: https://huggingface.co/datasets/mws-physical-ai/gr00t-g1-remove-trash-eval-20261127#evaluation-results
 - Dataset de teleoperación: https://huggingface.co/datasets/mws-physical-ai/g1-brainco-remove-trash-teleop-combined-20261120
 - Dataset postloop100: https://huggingface.co/datasets/mws-physical-ai/postloop100-20261124
+- Checkpoint `real80-synth20` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/real80-synth20/checkpoint-last
+- Checkpoint `real50-synth0` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/real50-synth0/checkpoint-last
+- Checkpoint `protocol107/real100-synth0` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/protocol107/real100-synth0/checkpoint-last
+- Checkpoint `protocol107/real100-synth100` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/protocol107/real100-synth100/checkpoint-last
+- Checkpoint `protocol107/real100-synth150` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/protocol107/real100-synth150/checkpoint-last
+- Checkpoint `protocol107/real100-synth200` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/protocol107/real100-synth200/checkpoint-last
+- Checkpoint `protocol107/real100-synth50` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/protocol107/real100-synth50/checkpoint-last
+- Checkpoint `protocol107/real80-synth20` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/protocol107/real80-synth20/checkpoint-last
+- Checkpoint `skurchev_dogen_20261129/synth100` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/skurchev_dogen_20261129/synth100/checkpoint-last
+- Checkpoint `skurchev_dogen_20261129/synth80_real20` (último): https://huggingface.co/mws-physical-ai/gr00t-n16-real-synth-checkpoints/tree/main/skurchev_dogen_20261129/synth80_real20/checkpoint-last

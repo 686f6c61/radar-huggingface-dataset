@@ -16,8 +16,6 @@
     "gguf",
     "zh",
     "en",
-    "base_model:OmniDimen/OmniDimen-e-beta",
-    "base_model:quantized:OmniDimen/OmniDimen-e-beta",
     "license:mit",
     "endpoints_compatible",
     "region:us",
@@ -25,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 6944,
+  "downloads_30d": 8562,
   "trending_score": 0,
   "parameters": 30697345596,
   "parameters_human": "30.70B",

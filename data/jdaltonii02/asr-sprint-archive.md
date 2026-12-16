@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`jdaltonII02/asr-sprint-archive` es un modelo de reconocimiento automatico del habla (ASR) publicado por el usuario jdaltonII02 en Hugging Face, orientado especificamente a kinyarwanda (rw) e ingles (en) en condiciones de habla no estandar, con enfasis en el habla con tartamudeo (stuttering). El modelo se enmarca en la iniciativa "asr-sprint-rwanda-2026" y se distribuye bajo una licencia propia denominada `cdli-non-standard-speech-terms`, con acceso restringido que exige aceptar condiciones en la plataforma.
+`jdaltonII02/asr-sprint-archive` es un checkpoint de reconocimiento automático del habla (ASR) publicado por el usuario jdaltonII02 en el marco de la iniciativa asr-sprint-rwanda-2026. El modelo esta especializado en habla no estandar, con enfasis en tartamudeo (stuttering), y cubre kinyarwanda (rw) e ingles (en). Se distribuye en formato safetensors y su pipeline declarado es `automatic-speech-recognition`.
 
-El repositorio tiene un tamano de 385,5 GB, lo que sugiere un artefacto de gran volumen: probablemente pesos en safetensors acompanados de checkpoints intermedios, artefactos de entrenamiento o multiples variantes del modelo. No se especifica en la informacion disponible la arquitectura concreta, el numero de parametros ni la longitud de contexto, por lo que estos datos se marcan como no disponibles.
+El interes del artefacto reside en su dominio: los sistemas ASR comerciales suelen degradarse ante disfluencias, repeticiones y bloqueos propios del tartamudeo, y el kinyarwanda es un idioma de bajos recursos con cobertura limitada en modelos multilingues generalistas. El repositorio referencia tres datasets de entrenamiento o evaluacion: dos corpus de habla no estandar (kinyarwanda e ingles) de cdli y el corpus `badrex/kinyarwanda-speech-1000h`.
 
-Su relevancia actual radica en la escasez de recursos ASR para kinyarwanda y, en particular, para habla no estandar (tartamudeo, disfluencias), un nicho poco cubierto por los modelos multilingues comerciales. El modelo se apoya en tres datasets: `cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0`, `cdli/rwandan_english_nonstandard_speech_v1.0` y `badrex/kinyarwanda-speech-1000h`.
+El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar. El repo ocupa 422,5 GB, lo que sugiere la presencia de multiples checkpoints o artefactos auxiliares ademas de los pesos principales. No se han publicado datos de arquitectura, parametros ni benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
 
@@ -14,37 +14,40 @@ Su relevancia actual radica en la escasez de recursos ASR para kinyarwanda y, en
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (modelo ASR; depende del encoder de audio) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | kinyarwanda (rw), ingles (en) |
-| Licencia | cdli-non-standard-speech-terms |
+| Licencia | cdli-non-standard-speech-terms (etiquetada como `license:other`) |
 | Formato de pesos | safetensors |
+| Pipeline | automatic-speech-recognition |
+| Tamano del repositorio | 422,5 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo en la informacion proporcionada. El tag `safetensors` confirma que los pesos se distribuyen en ese formato, y la pipeline declarada es `automatic-speech-recognition`, lo que implica un modelo de secuencia a secuencia orientado a transcripcion de audio a texto. No se especifica si se trata de un encoder-decoder tipo Whisper, un modelo CTC, un transducer o una arquitectura hibrida.
+No se ha proporcionado informacion sobre la arquitectura del modelo (tipo de encoder/decoder, atencion, capas, dimensiones ocultas ni funcion de perdida). Tampoco se detallan el numero de tokens de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste como fine-tuning supervisado, destilacion o adaptacion con LoRA.
 
-Respecto al entrenamiento, los tags del repositorio indican el uso de tres datasets: dos corpus CDLI de habla no estandar en kinyarwanda e ingles (`cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0` y `cdli/rwandan_english_nonstandard_speech_v1.0`) y el corpus `badrex/kinyarwanda-speech-1000h`, que por su nombre sugiere aproximadamente 1000 horas de audio en kinyarwanda. No se detalla el numero total de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos, fine-tuning supervisado o decodificacion especulativa. La etiqueta `asr-sprint-rwanda-2026` sugiere un contexto de competicion o sprint de desarrollo, pero no se aportan mas detalles.
+Los metadatos indican que el modelo se asocia a tres conjuntos de datos: `cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0`, `cdli/rwandan_english_nonstandard_speech_v1.0` y `badrex/kinyarwanda-speech-1000h`. Los dos primeros apuntan a habla no estandar en kinyarwanda e ingles, coherente con la etiqueta `stuttering`; el tercero es un corpus de kinyarwanda de aproximadamente 1000 horas segun su nombre. No se especifica si estos datasets se usaron para entrenamiento, validacion o ambas cosas.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion audio a texto) en kinyarwanda e ingles.
-- Manejo especifico de habla no estandar, con enfasis declarado en tartamudeo y disfluencias.
-- Procesamiento de audio en dominios de habla no estandar, un nicho habitualmente mal cubierto por modelos ASR genericos.
-- Soporte bilingue limitado a rw y en; no se declaran otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplicable a un modelo ASR puro).
-- No se documentan capacidades de vision, audio generativo ni modo "thinking".
+- Transcripcion de voz a texto (ASR) en kinyarwanda e ingles.
+- Tratamiento especifico de habla no estandar, con la etiqueta `stuttering` como rasgo diferencial.
+- Procesamiento de audio en el pipeline `automatic-speech-recognition` de Hugging Face.
+- No consta soporte de traduccion, diarizacion, deteccion de emociones ni otras tareas de audio.
+- No consta soporte de tool calling, agentes ni razonamiento multi-paso: es un modelo ASR, no un modelo generativo de texto.
+- Capacidades multilingues limitadas a los dos idiomas declarados (rw, en).
 
 ## Casos de uso
 
-- Transcripcion de entrevistas clinicas o terapeuticas con pacientes que tartamudean: el modelo esta entrenado sobre corpus de habla no estandar, lo que deberia reducir la tasa de error frente a ASR generico en disfluencias y repeticiones.
-- Subtitulado accesible de contenido en kinyarwanda: util para organismos publicos y medios de Ruanda que necesitan subtitulos automaticos en un idioma con pocos recursos ASR.
-- Investigacion linguistica sobre tartamudeo: permite generar transcripciones anotadas de corpus de habla disfluente para estudios foneticos y clinicos.
-- Sistemas de dictado asistido para hablantes con disfluencias: integrado en aplicaciones de escritura por voz que necesitan tolerar repeticiones y bloqueos.
-- Evaluacion comparativa de ASR en habla no estandar: sirve como referencia (baseline) en benchmarks de robustez para kinyarwanda e ingles.
-- Digitalizacion de archivos orales en ingles con habla no estandar: transcripcion de grabaciones historicas o de campo donde los modelos comerciales fallan por acentos y disfluencias.
-- Despliegue en pipelines de investigacion con acceso restringido: adecuado para equipos que acepten la licencia CDLI y trabajen en entornos controlados.
+- Transcripcion de entrevistas y sesiones clinicas con personas que tartamudean: el modelo esta etiquetado para habla no estandar, por lo que puede emplearse en flujos donde los ASR generalistas fallan ante repeticiones y bloqueos, siempre que el audio sea en kinyarwanda o ingles.
+- Subtitulado de contenido audiovisual en kinyarwanda: util para medios locales, television publica y creadores de contenido que necesitan transcripciones en un idioma con poca cobertura en modelos comerciales.
+- Documentacion de servicios publicos en Ruanda: transcripcion de llamadas o atenciones presenciales en kinyarwanda para generar actas y registros, con revision humana posterior.
+- Investigacion linguistica sobre disfluencias: generacion de transcripciones anotadas de corpus de tartamudeo para estudios de fonetica y terapia del lenguaje, aprovechando la asociacion con los datasets de cdli.
+- Evaluacion comparativa de ASR en habla no estandar: servir como linea base o checkpoint de referencia en experimentos academicos sobre robustez frente a tartamudeo.
+- Integracion en pipelines de accesibilidad: transcripcion en tiempo casi real de conversaciones para personas con discapacidad auditiva, en entornos donde el idioma principal sea kinyarwanda o ingles.
+- Procesamiento por lotes de archivos de audio en servidores con GPU: el formato safetensors permite cargar los pesos en frameworks como PyTorch o Transformers, aunque el acceso gated obliga a gestionar credenciales en el pipeline de descarga.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros ni la arquitectura.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: al distribuirse en safetensors y con pipeline `automatic-speech-recognition`, es compatible con frameworks estandar de Hugging Face Transformers; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI (estos ultimos orientados principalmente a modelos de lenguaje, no a ASR).
-- Latencia y throughput estimados: no disponible.
-- Nota operativa: el repositorio ocupa 385,5 GB, por lo que la descarga y el almacenamiento requieren planificacion de infraestructura independientemente del hardware de inferencia.
+- VRAM estimada para inferencia: no disponible. Depende del tamano real del checkpoint, que no se ha publicado; el repo de 422,5 GB probablemente incluye varios artefactos y no solo un unico conjunto de pesos.
+- GPU recomendadas: no disponible. Para modelos ASR de tamano medio suelen bastar GPU consumer, pero no hay datos para confirmarlo en este caso.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: al estar en safetensors, es compatible con frameworks que cargan este formato (Transformers, vLLM con soporte de audio, TGI). No consta conversion a GGUF ni soporte verificado en llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles.
+- Nota operativa: el acceso gated exige aceptar la licencia en Hugging Face y autenticarse con un token para descargar; conviene prever espacio en disco muy superior al habitual dado el tamano del repo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Enfoque habla no estandar | Parametros | Contexto | Licencia | Acceso |
-|---|---|---|---|---|---|---|
-| jdaltonII02/asr-sprint-archive | rw, en | Si (tartamudeo declarado) | no disponible | no disponible | cdli-non-standard-speech-terms | Restringido (gated) |
-| Whisper (OpenAI) | Multilingue (incluye rw) | No especifico | 39M–1,55B segun variante | 30 s de audio | MIT | Abierto |
-| MMS (Meta) | Mas de 1000 idiomas (incluye rw) | No especifico | no disponible por variante | no disponible | CC-BY-NC | Abierto |
+No se dispone de datos de parametros, contexto ni rendimiento de este modelo, por lo que no es posible construir una comparativa cuantitativa fiable. Como referencia cualitativa de la categoria (ASR multilingue con cobertura de idiomas africanos), cabria comparar con Whisper de OpenAI (multilingue, incluido kinyarwanda con cobertura limitada), MMS de Meta (soporte de mas de 1000 idiomas) o SeamlessM4T, pero no hay informacion en la ficha que permita afirmar superioridad o inferioridad en ningun eje.
 
-La comparativa se limita a alternativas genericas conocidas; no se dispone de datos de rendimiento del modelo evaluado para establecer una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Datos de rendimiento |
+|---|---|---|---|---|---|
+| jdaltonII02/asr-sprint-archive | no disponible | no disponible | rw, en | cdli-non-standard-speech-terms | no disponible |
+| Whisper (OpenAI) | 39M-1,55B segun variante | 30 s de audio | ~99 idiomas | MIT | publicados por OpenAI |
+| MMS (Meta) | ~300M-1B segun variante | variable | >1000 idiomas | CC-BY-NC 4.0 | publicados por Meta |
+
+La comparativa anterior es solo orientativa: los datos de Whisper y MMS proceden de sus respectivas documentaciones publicas y no de la informacion proporcionada para este modelo.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es descargable de forma anonima.
-- Licencia no estandar (`cdli-non-standard-speech-terms`): es imprescindible revisar los terminos antes de cualquier uso comercial; no se garantiza permiso de uso comercial.
-- Cobertura linguistica limitada a kinyarwanda e ingles; no se declaran otros idiomas.
-- Sin datos publicos de benchmarks: no es posible estimar la tasa de error (WER/CER) ni comparar objetivamente con alternativas.
-- Riesgo de alucinacion en transcripcion: como todo modelo ASR generativo, puede producir texto plausible no presente en el audio, especialmente en segmentos con ruido o disfluencias severas.
-- Sesgos potenciales derivados de los corpus de entrenamiento (CDLI y badrex), cuya composicion demografica y de dominio no se detalla.
-- El gran tamano del repositorio (385,5 GB) implica costes de almacenamiento y transferencia significativos.
-- No se documenta la arquitectura ni el numero de parametros, lo que dificulta la planificacion de recursos y la auditoria tecnica.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria publica.
+- Sesgos conocidos: no disponibles. Al entrenarse sobre corpus de habla no estandar de cdli y badrex, el modelo puede estar sesgado hacia las condiciones de grabacion, acentos y dominios de esos datasets.
+- Riesgo de alucinacion: los modelos ASR pueden insertar texto no presente en el audio, especialmente con ruido o silencios; no hay evaluacion publicada de tasas de error (WER/CER).
+- Limitaciones de contexto o idioma: solo se declaran kinyarwanda e ingles; no hay soporte documentado para otros idiomas. La longitud maxima de audio procesable no se especifica.
+- Restricciones de licencia: la licencia `cdli-non-standard-speech-terms` es una licencia personalizada etiquetada como `other`; es imprescindible revisar sus terminos antes de cualquier uso comercial, ya que puede imponer restricciones sobre redistribucion, uso derivado o tratamiento de datos personales de hablantes con tartamudeo.
+- Acceso restringido: el repo es gated, lo que anade friccion a la reproducibilidad y a la integracion en CI/CD.
+- Tamano del repositorio: 422,5 GB es un volumen muy elevado; conviene verificar que artefactos son necesarios antes de descargar el repo completo.
+- Ausencia de documentacion: no hay model card con detalles de entrenamiento, evaluacion ni uso previsto, lo que dificulta auditar su idoneidad en produccion.
+- Caveat de produccion: al no haber benchmarks publicados, no se recomienda desplegarlo en entornos criticos sin una evaluacion propia con datos representativos del dominio objetivo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jdaltonII02/asr-sprint-archive
-- Dataset CDLI kinyarwanda habla no estandar: https://huggingface.co/datasets/cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0
-- Dataset CDLI ingles habla no estandar: https://huggingface.co/datasets/cdli/rwandan_english_nonstandard_speech_v1.0
-- Dataset badrex kinyarwanda 1000h: https://huggingface.co/datasets/badrex/kinyarwanda-speech-1000h
+- Dataset cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0: https://huggingface.co/datasets/cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0
+- Dataset cdli/rwandan_english_nonstandard_speech_v1.0: https://huggingface.co/datasets/cdli/rwandan_english_nonstandard_speech_v1.0
+- Dataset badrex/kinyarwanda-speech-1000h: https://huggingface.co/datasets/badrex/kinyarwanda-speech-1000h

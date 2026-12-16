@@ -2,86 +2,88 @@
 
 ## Resumen
 
-DiffusorRT Android Nemotron-Labs-Diffusion-3B-Q4-V79 es un paquete de ejecución compilado, no un checkpoint de Transformers al uso. Lo publica el usuario Inaba2Meguru y deriva del modelo base nvidia/Nemotron-Labs-Diffusion-3B. Su propósito es ejecutar ese modelo de difusión de 3.000 millones de parámetros cuantizado a 4 bits sobre la NPU Hexagon V79 del SoC Qualcomm Snapdragon 8 Elite (SM8750), dentro de la aplicación DiffusorRT para Android.
+DiffusorRT Android Nemotron-Labs-Diffusion-3B Q4 V79 es un paquete de ejecución derivado de `nvidia/Nemotron-Labs-Diffusion-3B`, un modelo de difusión de 3B parámetros publicado por NVIDIA Labs. El autor, Inaba2Meguru, ha re-cuantizado los pesos originales a 4 bits simétricos mediante GPTQ y los ha compilado en binarios de contexto `qnn.htp` (QAIRT 2.45.0.260326) para ejecutarse sobre la NPU Hexagon V79 de los SoC Qualcomm Snapdragon 8 Elite (SM8750) en Android.
 
-El paquete contiene binarios de contexto qnn.htp generados con QAIRT 2.45.0.260326, junto con los activos de la aplicación: la model card del dispositivo (`phone.json`) y los ficheros del tokenizador (`bpe.json`). No incluye código de aplicación ni pesos en formato estándar (safetensors o GGUF); es material compilado para un runtime propietario y un hardware concreto.
+El interés del paquete reside en que reúne en un único conjunto de pesos tres modos de decodificación —difusión, autorregresiva y auto-especulativa— y los empaqueta para inferencia en dispositivo móvil, algo poco habitual en modelos de 3B parámetros. No es un checkpoint de Transformers ni una aplicación: es un artefacto de despliegue con el modelo compilado, la configuración de la app (`phone.json`) y los activos del tokenizador (`bpe.json`).
 
-Su relevancia es acotada pero técnica: demuestra la viabilidad de llevar un modelo de difusión de 3B a 4 bits a la NPU de un teléfono de gama alta, compartiendo los mismos pesos para decodificación por difusión, autorregresiva y autoespeculativa. El repositorio ocupa 2,1 GB, pero el conjunto completo de ficheros que descarga la aplicación asciende a 4,84 GB, según se detalla en `android-pack.json`.
+El repositorio ocupa 6,8 GB e incluye referencias a archivos del paquete de iPhone que deben descargarse de otro repositorio (4,69 GB en total). La licencia es la NVIDIA Nemotron Open Model License.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión (base: Nemotron-Labs-Diffusion-3B); paquete compilado para NPU Hexagon V79 vía QNN HTP |
-| Parámetros totales | 3.000 millones (según el nombre del modelo base) |
-| Parámetros activos | no disponible |
+| Arquitectura | Modelo de difusión (familia Nemotron-Labs-Diffusion), con modos de decodificación de difusión, autorregresiva y auto-especulativa sobre los mismos pesos |
+| Parametros totales | 3B (según el nombre del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits (Q4) |
+| Tipos de cuantizacion | 4 bits simétrica con GPTQ (re-cuantizada desde el checkpoint upstream) |
 | Idiomas soportados | no disponible |
 | Licencia | nvidia-nemotron-open-model-license |
-| Formato de pesos | qnn.htp context binaries (QAIRT 2.45.0.260326), `phone.json`, `bpe.json`; no es safetensors ni GGUF |
+| Formato de pesos | Binarios de contexto `qnn.htp` (QAIRT 2.45.0.260326) para NPU Hexagon V79; no es un checkpoint de Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, nvidia/Nemotron-Labs-Diffusion-3B, es un modelo de difusión de 3.000 millones de parámetros. La model card del paquete destaca que los mismos pesos sirven para tres modos de decodificación: difusión, autorregresiva y autoespeculativa. No se proporcionan detalles sobre la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO.
+El modelo base es `nvidia/Nemotron-Labs-Diffusion-3B` (revisión `0d51902d`), un modelo de difusión de 3B parámetros. La model card del paquete indica que los mismos pesos sirven para decodificación por difusión, autorregresiva y auto-especulativa, lo que sugiere un diseño que permite alternar entre paradigmas de generación sin cambiar de checkpoint.
 
-Este repositorio no contiene el entrenamiento ni los pesos originales, sino su compilación para inferencia en NPU. Los binarios de contexto se han generado con Qualcomm AI Runtime (QAIRT) 2.45.0.260326 y están ligados a la NPU Hexagon V79 del Snapdragon 8 Elite (SM8750). El paquete de ejecución reutiliza, sin cambios, el del pack para iPhone (jimmylearnML/DiffusorRT-iPhone-Nemotron-Labs-Diffusion-3B-Q4, revisión 0343d805), y los pesos originales proceden de nvidia/Nemotron-Labs-Diffusion-3B (revisión 0d51902d).
+El paquete de Inaba2Meguru no entrena el modelo: re-cuantiza los pesos a 4 bits simétricos con GPTQ, una elección que el autor describe como más cercana al checkpoint original que los pesos 4-bit afines de MLX, y por ello el paquete de ejecución es propio y no reutiliza el de iPhone. Los binarios se compilan con QAIRT 2.45.0.260326 para el Hexagon V79. No se dispone de datos sobre el conjunto de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto mediante decodificación por difusión sobre NPU.
-- Decodificación autorregresiva con los mismos pesos.
-- Decodificación autoespeculativa, también con los mismos pesos.
-- Ejecución íntegra en la NPU Hexagon V79 del Snapdragon 8 Elite.
-- Integración en la aplicación DiffusorRT para Android mediante `android-pack.json`.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo en la información disponible.
+- Generación de texto mediante decodificación por difusión, autorregresiva o auto-especulativa sobre los mismos pesos.
+- Ejecución en la NPU Hexagon V79 de Snapdragon 8 Elite (SM8750) mediante binarios `qnn.htp`.
+- Integración con la app DiffusorRT para Android a través de `phone.json` y `bpe.json`.
+- Capacidades de razonamiento, código, matemáticas o visión: no disponibles en la información proporcionada.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Modo de pensamiento (etiquetas think), audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en smartphone de gama alta: ejecutar un modelo de 3B a 4 bits directamente en la NPU de un Snapdragon 8 Elite, sin conexión a servidores externos, para aplicaciones de generación de texto en el dispositivo.
-- Evaluación de decodificación por difusión en hardware móvil: comparar en un mismo dispositivo los modos de difusión, autorregresivo y autoespeculativo usando los mismos pesos, lo que permite medir latencia y calidad relativa por modo.
-- Desarrollo de aplicaciones DiffusorRT: integrar el pack fijando el repositorio a un commit concreto y leyendo `android-pack.json` para obtener rutas, tamaños y hashes SHA-256 de cada fichero en `Android/data/ai.diffusorrt.phone/files/models/nemotron-3b-q4-v79/`.
-- Investigación en cuantización 4 bits sobre NPU: analizar el comportamiento de un modelo de difusión de 3B compilado con QAIRT 2.45.0.260326 en el acelerador Hexagon.
-- Pruebas de privacidad por diseño: escenarios donde los datos no pueden salir del dispositivo y se requiere un modelo generativo local de tamaño medio.
-- Prototipado de asistentes offline: usar el modelo como motor de texto en apps Android que deban funcionar sin red, aceptando la dependencia de hardware Snapdragon 8 Elite.
+- Inferencia local en móvil con Snapdragon 8 Elite: el paquete está compilado específicamente para la NPU Hexagon V79, de modo que la app DiffusorRT puede ejecutar el modelo sin conexión en un teléfono SM8750, aprovechando la aceleración del NPU en lugar de la CPU o GPU.
+- Asistentes personales sin conexión: al ejecutarse íntegramente en el dispositivo, el modelo permite generar texto en escenarios sin red, con los datos del usuario sin salir del teléfono.
+- Prototipado de decodificación por difusión en dispositivo: el paquete permite comparar en hardware real los modos de difusión, autorregresivo y auto-especulativo con los mismos pesos, útil para investigar latencia y calidad en plataformas móviles.
+- Aplicaciones de privacidad sensible: al no requerir servicios en la nube, encaja en casos donde el texto generado no debe abandonar el dispositivo, como notas personales o borradores de mensajes.
+- Evaluación de cuantización 4-bit GPTQ en NPU: investigadores pueden medir la degradación de calidad frente al checkpoint upstream de 3B y frente a la variante 4-bit afín de MLX.
+- Integración en pipelines de aplicaciones Android: el archivo `android-pack.json` documenta rutas, tamaños y SHA-256 de cada archivo, lo que facilita la verificación de integridad y el empaquetado en el directorio `Android/data/ai.diffusorrt.phone/files/models/nemotron-3b-q4-v79/`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que los resultados de hardware, cuando se reportan, son específicos del dispositivo y del prompt utilizado.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- SoC: Qualcomm Snapdragon 8 Elite (SM8750), obligatorio; los binarios de contexto solo se ejecutan en la NPU Hexagon V79 de ese chip.
-- VRAM: no aplica; la inferencia se realiza en la NPU del teléfono. El pack completo de ficheros descargados por la aplicación ocupa 4,84 GB, y el repositorio en Hugging Face ocupa 2,1 GB.
-- GPU de escritorio: no compatible; no hay pesos en safetensors ni GGUF para ejecutar en A100, H100 o RTX 4090.
-- Opciones de despliegue: exclusivamente la aplicación DiffusorRT para Android con QAIRT 2.45.0.260326; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; dependen del dispositivo y del prompt.
+- SoC obligatorio: Qualcomm Snapdragon 8 Elite (SM8750) con NPU Hexagon V79; los binarios de contexto solo se ejecutan en esa NPU.
+- VRAM/RAM estimada: no disponible de forma explícita; el repositorio ocupa 6,8 GB y el paquete completo de descarga se indica en 4,69 GB.
+- GPU recomendadas: no aplica; el paquete está orientado a la NPU Hexagon V79, no a GPU de escritorio.
+- Compatibilidad con GPU de consumo: no disponible; el artefacto no es un checkpoint de Transformers ni GGUF.
+- Opciones de despliegue: app DiffusorRT para Android con QAIRT 2.45.0.260326; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card advierte que los resultados de hardware, cuando se reportan, son específicos del dispositivo y del prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DiffusorRT Android Nemotron-Labs-Diffusion-3B-Q4-V79 | 3.000 M | no disponible | qnn.htp (NPU Hexagon V79) | nvidia-nemotron-open-model-license | Hugging Face, 0 descargas |
-| nvidia/Nemotron-Labs-Diffusion-3B | 3.000 M | no disponible | no disponible | nvidia-nemotron-open-model-license | Hugging Face (modelo base) |
-| jimmylearnML/DiffusorRT-iPhone-Nemotron-Labs-Diffusion-3B-Q4 | 3.000 M | no disponible | pack para iPhone (DiffusorRT) | nvidia-nemotron-open-model-license | Hugging Face (pack para iOS) |
+| DiffusorRT Android Nemotron-Labs-Diffusion-3B Q4 V79 | 3B | no disponible | qnn.htp (NPU Hexagon V79) | nvidia-nemotron-open-model-license | Hugging Face, 0 descargas |
+| nvidia/Nemotron-Labs-Diffusion-3B (upstream) | 3B | no disponible | checkpoint de Transformers | nvidia-nemotron-open-model-license | Hugging Face |
+| Paquete DiffusorRT para iPhone (referenciado en la model card) | 3B | no disponible | paquete propio para iPhone | no disponible | referenciado en `android-pack.json` |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+El paquete Android no es intercambiable con el de iPhone: el autor indica que los pesos 4-bit GPTQ simétricos son propios y que el paquete de ejecución es distinto.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint reutilizable: es material compilado para la aplicación DiffusorRT y la NPU Hexagon V79; no puede cargarse con Transformers, llama.cpp ni otros runtimes estándar.
-- Dependencia total de hardware: los binarios qnn.htp solo funcionan en el Snapdragon 8 Elite (SM8750); no hay soporte para otros SoC ni para GPU de escritorio.
-- Dependencia de versión: los binarios requieren QAIRT 2.45.0.260326; cambios de runtime pueden invalidar la compilación.
-- Licencia: nvidia-nemotron-open-model-license, que debe revisarse antes de cualquier uso comercial; los derechos del modelo original pertenecen a NVIDIA.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan mitigaciones específicas.
-- Sesgos: no disponibles en la información proporcionada.
-- Integración: se recomienda fijar el repositorio a un commit concreto y verificar los SHA-256 de `android-pack.json` antes de desplegar.
-- Repositorio con 0 descargas y 0 likes; sin validación comunitaria conocida.
+- El artefacto solo funciona en la NPU Hexagon V79 de Snapdragon 8 Elite (SM8750); no es portable a otros SoC ni a GPU de escritorio.
+- No es un checkpoint de Transformers ni una aplicación: requiere la app DiffusorRT y seguir `android-pack.json` para colocar los archivos en la ruta correcta.
+- Los binarios se compilaron con QAIRT 2.45.0.260326; versiones distintas del runtime pueden no ser compatibles.
+- La cuantización 4-bit GPTQ introduce degradación de calidad frente al checkpoint upstream; no se han publicado métricas que la cuantifiquen.
+- La licencia NVIDIA Nemotron Open Model License es "other" y no equivale a Apache 2.0 ni MIT; deben revisarse sus términos antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado en noviembre de 2026; no hay evidencia pública de validación por terceros.
+- Sesgos conocidos, riesgo de alucinación, limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- El paquete referencia archivos del paquete de iPhone que deben descargarse de otro repositorio (4,69 GB en total), lo que complica el despliegue.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Inaba2Meguru/DiffusorRT-Android-Nemotron-Labs-Diffusion-3B-Q4-V79
-- Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Diffusion-3B/tree/0d51902da1f8869f83413ce642fab402fa5641e0
-- Pack para iPhone reutilizado: https://huggingface.co/jimmylearnML/DiffusorRT-iPhone-Nemotron-Labs-Diffusion-3B-Q4/tree/0343d805c686cc0fb714bc64cc0e58d5ed2737df
-- Licencia NVIDIA Nemotron Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
+- Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Diffusion-3B
+- Revisión del modelo base citada: https://huggingface.co/nvidia/Nemotron-Labs-Diffusion-3B/tree/0d51902da1f8869f83413ce642fab402fa5641e0
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/

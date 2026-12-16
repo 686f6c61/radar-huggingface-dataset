@@ -2,113 +2,111 @@
 
 ## Resumen
 
-Wisp-2.1-1.5B-Pro es un modelo de autocompletado de codigo (fill-in-the-middle, FIM) desarrollado por Wisp Science Lab. Se trata de un derivado por destilacion de Qwen2.5-Coder-1.5B, cuyo maestro es Qwen2.5-Coder-32B, ambos bajo licencia Apache-2.0. El objetivo es ofrecer latencia de tecleo (keystroke) casi instantanea en el editor, algo que un modelo de 32B no puede alcanzar en hardware de consumo.
+Wisp-2.1-1.5B-Pro es un modelo de autocompletado de codigo (fill-in-the-middle) desarrollado por Wisp Science Lab (philipjohnbasile) como ajuste fino de Qwen/Qwen2.5-Coder-1.5B, destilado a partir del profesor Qwen/Qwen2.5-Coder-32B. El modelo esta disenado especificamente para la edicion de codigo en el editor, con una ventana de contexto orientada a repositorios y una arquitectura Qwen2 de 1,54 mil millones de parametros.
 
-El modelo combina un tronco transformer Qwen2 denso de 1.540 millones de parametros con un sidecar de decodificacion especulativa EAGLE-3 v2 (Pre-Norm, 3-Tap), lo que permite generar rafagas de 3 tokens por pasada de verificacion. Segun el autor, alcanza 30,4 ms de latencia p50 en caliente y 74,4 ms p95 en Apple Silicon con MLX en 8 bits, con 0 errores de paridad sobre 1.189 comparaciones frente a la decodificacion autorregresiva.
-
-Su relevancia radica en el nicho: completado de codigo en el editor con ventana de contexto de repositorio, soporte de formato PSM/SPM y un bundle de solo 1,64 GB. No es un modelo conversacional generalista, sino una pieza de infraestructura para asistentes de codigo de baja latencia.
+Su principal innovacion es la integracion de un sidecar de decodificacion especulativa EAGLE-3 v2 (Pre-Norm 3-Tap), con el que el autor declara 30,4 ms de latencia p50 en caliente y 74,4 ms p95 en Apple Silicon con MLX a 8 bits, lo que supone 1,65x de aceleracion frente a su propia decodificacion autorregresiva. El modelo se distribuye bajo licencia Apache-2.0 y esta orientado a tareas de code completion, autocomplete y FIM en entornos de desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso Qwen2 (tronco Pure-FA) + sidecar de decodificacion especulativa EAGLE-3 v2 |
+| Arquitectura | Transformer Qwen2 (decoder-only), con sidecar de decodificacion especulativa EAGLE-3 v2 |
 | Parametros totales | 1.543.714.304 (1,54B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | MLX 8 bits (certificado); otros formatos no disponibles |
-| Idiomas soportados | codigo (11 lenguajes en el benchmark; lista completa no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MLX 8 bits certificado; otros no disponibles |
+| Idiomas soportados | Codigo (11 lenguajes en el benchmark declarado); texto conversacional segun etiquetas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); edicion MLX separada |
+| Formato de pesos | safetensors (transformers); edicion MLX para Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-1.5B y se obtiene por destilacion desde Qwen2.5-Coder-32B como maestro, segun indica el autor, realizada en un unico Mac. El tronco es un transformer denso Qwen2 estandar; la innovacion principal es el acoplamiento con un sidecar EAGLE-3 v2 de tipo Pre-Norm 3-Tap, que actua como cabezal de borrador especulativo. En cada paso de verificacion (T=5) el modelo propone rafagas de 3 tokens mas una segunda rama raiz (esquema TREE_5_T5), que se validan de forma conjunta.
+El modelo parte de Qwen/Qwen2.5-Coder-1.5B y se ha obtenido mediante destilacion desde Qwen/Qwen2.5-Coder-32B (ambos Apache-2.0), realizado por el autor en un unico Mac. El tronco es un transformer decoder-only de la familia Qwen2 con 1,54B de parametros, orientado a tareas de completado de codigo en modo FIM (fill-in-the-middle), con soporte para formatos de prompt PSM (prefix-suffix-middle) y SPM (suffix-prefix-middle).
 
-El autor declara 13/13 puertas de certificacion Stage-11 y 0/1.189 discrepancias de paridad codiciosa frente a la decodificacion autorregresiva, lo que respalda que la decodificacion especulativa es sin perdida. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. El modelo esta especializado en tareas FIM con contexto de repositorio y soporta los formatos PSM (prefix-suffix-middle) y SPM.
+La innovacion tecnica destacada es un sidecar de decodificacion especulativa EAGLE-3 v2 con arquitectura Pre-Norm 3-Tap. Segun el autor, el modelo borrador emite rafagas de 3 tokens y una segunda rama raiz dentro de una unica pasada de verificacion T=5 (configuracion TREE_5_T5), lo que permite alcanzar 30,4 ms p50 en caliente y 74,4 ms p95 con 0 errores de paridad greedy sobre 1.189 muestras. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Completado de codigo fill-in-the-middle (FIM) en formato PSM y SPM, orientado a autocompletado en editor.
-- Generacion de codigo en al menos 11 lenguajes segun el benchmark declarado (Rust, entre otros; lista completa no disponible).
-- Completado con contexto de repositorio (repo-context FIM), es decir, condicionado por fragmentos del proyecto.
-- Decodificacion especulativa EAGLE-3 v2 con paridad codiciosa sin perdida.
-- Auto-stop limpio tras completar la sugerencia (segun los ejemplos de la model card).
-- Compatible con text-generation-inference y endpoints compatibles (segun tags del modelo).
-- Capacidades conversacionales genericas: no documentadas; el modelo esta optimizado para completado, no para dialogo.
-- Tool calling, agentes y razonamiento multi-paso: no documentados en la informacion disponible.
-- Vision y audio: no soportados.
+- Completado de codigo fill-in-the-middle (FIM) con formatos PSM y SPM.
+- Autocompletado en editor con latencia baja en caliente (30,4 ms p50 declarados en MLX 8 bits).
+- Generacion de codigo en 11 lenguajes segun el benchmark declarado (Tier-1 y Tier-2 con 8 lenguajes).
+- Decodificacion especulativa integrada (EAGLE-3 v2) con verificación en arbol T=5.
+- Ejecucion optimizada en Apple Silicon mediante MLX.
+- Conversacion y generacion de texto segun las etiquetas del repositorio (pipeline text-generation).
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- No se documenta soporte explicito de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Autocompletado en IDE de baja latencia: el modelo esta disenado para emitir sugerencias en decenas de milisegundos (30,4 ms p50 declarados), lo que permite mostrarlas mientras el desarrollador escribe sin interrumpir el flujo.
-- Extension de editor con contexto de repositorio: al aceptar contexto FIM de proyecto, puede completar llamadas a APIs internas y firmas de funciones coherentes con el codigo circundante.
-- Completado en macOS con Apple Silicon: la edicion MLX en 8 bits y el sidecar EAGLE-3 permiten ejecutarlo localmente en un Mac sin GPU dedicada, con un bundle de 1,64 GB.
-- Relleno de funciones incompletas en refactorizaciones: el formato SPM/PSM encaja con tareas de insertar el cuerpo de una funcion entre cabecera y resto del fichero.
-- Asistente de codigo en entornos con requisitos de privacidad: al ser un modelo de 1,5B con licencia Apache-2.0, puede desplegarse on-premise sin enviar codigo a terceros.
-- Generacion de tests o snippets cortos en pipelines de CI: el autor declara 90,0% pass@1 en su benchmark Tier-2A ejecutable (n=80, 8 lenguajes), lo que lo hace apto para tareas de completado verificable en entornos controlados.
-- Servicio de autocompletado multi-tenant: por su tamano reducido, permite multiples instancias concurrentes en una sola GPU consumer, aunque no se han publicado cifras de throughput.
+- Autocompletado en IDE: el modelo emite sugerencias de codigo en modo FIM con latencias declaradas de 30,4 ms p50, adecuadas para ghost typing en editores como VS Code o Neovim mediante extensiones que consuman un endpoint local.
+- Completado consciente de repositorio: el benchmark Tier-1 se define como "Repo-Context FIM" sobre 30 repositorios, por lo que el modelo esta pensado para completar codigo con contexto de ficheros cercanos en proyectos reales.
+- Asistentes de codigo en local para Apple Silicon: la edicion MLX 8 bits y el sidecar EAGLE-3 permiten ejecutar el modelo en un Mac sin GPU dedicada, con un bundle declarado de 1,64 GB.
+- Relleno de plantillas y scaffolding de codigo: el soporte PSM/SPM lo hace util para generar cuerpos de funciones o bloques entre marcadores de prefijo y sufijo en pipelines de generacion de codigo.
+- Integracion en pipelines CI/CD para generacion de parches o tests: el modelo puede usarse como generador de fragmentos de codigo en scripts automatizados, aunque la tasa de acierto en repositorios reales (12,5% pass@1 en Tier-2B) limita su uso sin revision humana.
+- Prototipado de asistentes conversacionales sobre codigo: las etiquetas "conversational" y "text-generation" sugieren uso en dialogos tecnicos breves, aunque no hay benchmarks declarados para esa tarea.
+- Evaluacion e investigacion de decodificacion especulativa: el modelo y su sidecar EAGLE-3 v2 sirven como referencia reproducible para estudiar latencia y paridad en decodificacion especulativa sobre modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index de la model card (todos marcados como no verificados):
 
-| Benchmark | Metrica | Resultado |
+| Metrica | Dataset | Valor |
 |---|---|---|
-| Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 lenguajes) | Exact Match (PSM/SPM mixto, MLX-8bit) | 37,99% |
-| Wisp Blind Tier-1 (mismo conjunto) | Exact Match (SPM warm-cache) | 40,64% |
-| Tier-2A ejecutable (n=80, 8 lenguajes) | pass@1 | 90,0% |
-| Tier-2B repo real (n=240, 8 lenguajes) | pass@1 | 12,5% |
+| Exact Match (PSM/SPM mixto, MLX 8 bits certificado) | Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 lenguajes) | 37,99 |
+| Exact Match (orden SPM con cache caliente) | Wisp Blind Tier-1 Repo-Context FIM | 40,64 |
+| pass@1 ejecutable (Tier-2A) | n=80, 8 lenguajes | 90,0 |
+| pass@1 en repositorios reales (Tier-2B) | n=240, 8 lenguajes | 12,5 |
 
-Latencia declarada en Apple Silicon con MLX 8 bits y EAGLE-3 v2:
+Datos de latencia declarados por el autor en Apple Silicon con MLX 8 bits y EAGLE-3 v2:
 
 | Medida | Valor |
 |---|---|
 | Latencia p50 en caliente | 30,4 ms |
 | Latencia p95 | 74,4 ms |
 | Aceleracion frente a AR propio | 1,65x |
-| Errores de paridad codiciosa | 0 / 1.189 |
-| Ficheros de 3K tokens | 41,2 ms |
+| Errores de paridad greedy | 0 / 1.189 |
+| Escalado a ficheros de 3K tokens | 41,2 ms |
 
-Comparaciones de latencia declaradas por el autor en M5 Max: Qwen2.5-Coder-1.5B (padre) 51,6 ms; DeepSeek-V2-Lite 16B 90,9 ms; JetBrains Mellum-4B 229,5 ms; Qwen2.5-Coder-32B 252,1 ms. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 3,1 GB de pesos mas overhead (unos 4-5 GB en total); en 8 bits, alrededor de 1,6 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM para FP16 (RTX 3060/4060 en adelante); A100, H100 o L40S para despliegue concurrente a escala.
-- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y en Apple Silicon (edicion MLX).
-- Opciones de despliegue: transformers, text-generation-inference (tag endpoints_compatible), MLX para Apple Silicon; soporte de vLLM, llama.cpp u Ollama no confirmado en la informacion disponible.
-- Latencia: 30,4 ms p50 y 74,4 ms p95 en caliente en Apple Silicon con MLX 8 bits y EAGLE-3 v2 (datos del autor). Throughput no disponible.
+- VRAM estimada para inferencia: aproximadamente 3,1 GB en pesos completos en fp16/bf16 (tamano del repo 3,1 GB); alrededor de 1,6 GB en cuantizacion de 8 bits (bundle MLX declarado de 1,64 GB).
+- GPU recomendadas: Apple Silicon (M-series) con MLX, donde el autor declara las mediciones; en GPU NVIDIA, cualquier tarjeta con al menos 4 GB de VRAM para fp16 y 2 GB para 8 bits.
+- Cabe en GPU de consumo: si, en RTX 3060/4060 y superiores, y en cualquier Mac con Apple Silicon.
+- Opciones de despliegue: transformers, text-generation-inference, endpoints compatibles, MLX (edicion especifica Apple Silicon). No se mencionan llama.cpp, Ollama ni vLLM en la informacion disponible.
+- Latencia y throughput estimados: 30,4 ms p50 y 74,4 ms p95 en caliente con MLX 8 bits y EAGLE-3 v2 en Apple Silicon; 41,2 ms para ficheros de 3K tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wisp-2.1-1.5B-Pro | 1,54B | no disponible | FIM + EAGLE-3 v2 | Apache-2.0 | 30,4 ms p50 declarados en MLX; 37,99% EM Tier-1 |
-| Qwen2.5-Coder-1.5B (padre) | 1,5B | 32K (segun el modelo base) | Codigo generalista | Apache-2.0 | 51,6 ms declarados en la misma prueba; sin sidecar especulativo |
-| JetBrains Mellum-4B | 4B | no disponible | FIM | no disponible | 229,5 ms declarados en la prueba del autor |
-| DeepSeek-V2-Lite 16B | 16B (MoE) | no disponible | Codigo generalista | no disponible | 90,9 ms declarados en la prueba del autor |
+| Wisp-2.1-1.5B-Pro | 1,54B | No disponible | 37,99% EM Tier-1; 90% pass@1 Tier-2A; 30,4 ms p50 | Apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-1.5B (base) | 1,5B | No disponible | 51,6 ms p50 en la comparativa del autor | Apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-32B (profesor) | 32B | No disponible | 252,1 ms p50 en la comparativa del autor | Apache-2.0 | Hugging Face |
+| JetBrains Mellum-4B | 4B | No disponible | 229,5 ms p50 en la comparativa del autor | No disponible | No disponible |
+| DeepSeek-V2-Lite 16B | 16B (MoE) | No disponible | 90,9 ms p50 en la comparativa del autor | No disponible | No disponible |
 
-La comparativa se limita a los datos de latencia publicados por el autor; no hay resultados de benchmarks estandar comparables entre estos modelos en la informacion disponible.
+Las cifras de latencia de los modelos comparados provienen de la propia model card del autor y no de fuentes independientes.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en FIM y autocompletado; su rendimiento en generacion libre, dialogo o razonamiento no esta documentado y probablemente sea limitado.
-- Los benchmarks son propios del autor (Wisp Blind Tier-1, Tier-2A, Tier-2B), no verificados de forma independiente y marcados como `verified: false` en el model-index.
-- El pass@1 en repos reales (Tier-2B) es solo del 12,5%, lo que indica que el completado en codigo de produccion complejo sigue siendo fragil.
-- No se detalla la longitud de contexto soportada ni la composicion del dataset de entrenamiento, lo que dificulta evaluar sesgos y cobertura de lenguajes.
-- Riesgo de alucinacion en APIs o funciones inexistentes al completar codigo; conviene validar las sugerencias con tests.
-- La certificacion de latencia y paridad se realizo en Apple Silicon con MLX 8 bits; el comportamiento en otras plataformas (CUDA, ROCm) no esta documentado.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se distribuye tal cual.
-- Solo se declara el idioma "code"; capacidades multilingues en lenguaje natural no disponibles.
+- Todos los resultados de benchmarks y latencia estan declarados por el autor y marcados como no verificados; no hay evaluacion independiente disponible.
+- La tasa de acierto en repositorios reales es baja (12,5% pass@1 en Tier-2B), lo que limita su uso en produccion sin revision humana.
+- El modelo esta orientado a codigo y FIM; su rendimiento en tareas generales de lenguaje natural no esta documentado.
+- La longitud de contexto no esta especificada en la informacion disponible.
+- El sidecar EAGLE-3 v2 y las mediciones de latencia se han certificado en Apple Silicon con MLX 8 bits; el comportamiento en otras plataformas no esta documentado.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo deriva de Qwen2.5-Coder-1.5B y Qwen2.5-Coder-32B, por lo que conviene revisar las condiciones de los modelos base.
+- El repositorio registra 0 likes y 1.370 descargas en el momento de la consulta, lo que indica una adopcion limitada y poca validacion comunitaria.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos para este modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/philipjohnbasile/Wisp-2.1-1.5B-Pro
 - Edicion Apple Silicon (MLX): https://huggingface.co/philipjohnbasile/Wisp-2.1-1.5B-Pro-MLX
-- Playground (Space): https://huggingface.co/spaces/philipjohnbasile/wisp-2-1-demo
+- Playground: https://huggingface.co/spaces/philipjohnbasile/wisp-2-1-demo
 - Coleccion Wisp family: https://huggingface.co/collections/philipjohnbasile/the-wisp-family-fieldbook-series-6b046d3efc921b5ab45b42f5
 - Wisp Science Lab: https://wisp.science/
-- Pagina de modelos de Wisp: https://wisp.science/models/
+- Pagina de modelos: https://wisp.science/models/
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B
-- Modelo maestro (destilacion): https://huggingface.co/Qwen/Qwen2.5-Coder-32B
+- Profesor de destilacion: https://huggingface.co/Qwen/Qwen2.5-Coder-32B

@@ -2,93 +2,95 @@
 
 ## Resumen
 
-AURION es un modelo de lenguaje publicado por Muaaz Iqbal (Kasur, Punjab, Pakistán) bajo licencia Apache 2.0 y distribuido principalmente en formato GGUF para su uso con Ollama. Con 8.190.735.360 parámetros (aproximadamente 8B) y un tamaño de repositorio de 33,7 GB, el modelo se presenta como la base de un ecosistema de asistente personal multilingüe, con especial énfasis en urdu, roman-urdu, hindi y árabe, aunque declara soporte para 13 idiomas en sus metadatos.
+AURION V5.0 es un proyecto de ecosistema de IA local-first publicado por Muaaz Iqbal (Kasur, Punjab, Pakistan) bajo el identificador `muaaziqbal/AURION` en Hugging Face. El componente central publicado es un modelo de lenguaje de 8.190.735.360 parámetros en formato GGUF (cuantización Q4_K_M de aproximadamente 5 GB), etiquetado como `text-generation` y distribuido con licencia Apache 2.0. Alrededor de ese modelo base, la model card describe una capa de ecosistema escrita en Python con solo biblioteca estándar: gateway de proveedores, perfiles de prompt especializados, gestión de proyectos y tareas, memoria con RAG y centro de seguridad.
 
-El modelo se orienta a tareas de asistencia personal, agentes con tool calling, generación de código, memoria persistente y dominios especializados como medicina y cirugía. La model card describe además un ecosistema de herramientas en Python (gateway de modelos, perfiles de prompt especializados, gestión de proyectos, memoria con RAG y centro de seguridad) que rodea al modelo base, si bien el propio autor aclara que muchas de estas capacidades son perfiles de prompt y no modelos independientes.
+El modelo está orientado a un caso de uso muy concreto: asistente personal multilingüe con énfasis en urdu, roman-urdu, hindi y árabe, con soporte declarado de tool calling, agentes, código, documentos de oficina y tareas administrativas. La versión V5.0 mantiene sin cambios los pesos del modelo base de 8B respecto a versiones anteriores y añade únicamente la capa de ecosistema y los perfiles de prompt; la propia model card advierte que los 27 perfiles especializados no son 27 modelos independientes.
 
-La relevancia actual del modelo radica en su enfoque local-first y offline, su licencia permisiva y su orientación a idiomas infrarrepresentados en la mayoría de modelos abiertos. No obstante, la información técnica verificable es limitada: no se detallan la composición del dataset de entrenamiento, el número de tokens utilizados ni resultados de benchmarks.
+Su relevancia actual es limitada pero identificable: se trata de uno de los pocos repositorios GGUF que declara soporte explícito de urdu y roman-urdu junto a inglés, hindi y árabe, con despliegue local vía Ollama y sin dependencias externas. No obstante, la documentación mezcla especificaciones verificables con afirmaciones de marketing no respaldadas por benchmarks públicos, por lo que debe evaluarse con cautela antes de cualquier uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no especificada en la información proporcionada) |
-| Parámetros totales | 8.190.735.360 (~8B) |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | No disponible (la model card no especifica la arquitectura del transformer base) |
+| Parametros totales | 8.190.735.360 (8B) |
+| Parametros activos | No aplica (no se declara MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF Q4_K_M (principal); otras cuantizaciones no disponibles |
-| Idiomas soportados | ur, en, hi, ar, zh, es, fr, tr, ps, fa, ru, de, bn |
+| Tipos de cuantizacion | Q4_K_M (GGUF, ~5 GB); no se detallan otras cuantizaciones en la informacion disponible |
+| Idiomas soportados | ur, en, hi, ar, zh, es, fr, tr, ps, fa, ru, de, bn (13 idiomas en metadatos); la model card afirma "119+ languages" sin desglose |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (también safetensors según los metadatos del repo) |
+| Formato de pesos | GGUF (libreria `gguf`, compatible con Ollama y endpoints) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna del modelo más allá de su naturaleza de modelo de generación de texto con aproximadamente 8B de parámetros. No se especifica si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida, ni se indica la ventana de contexto nativa. El repositorio incluye pesos en formato GGUF (con una variante Q4_K_M de unos 5 GB) y los metadatos apuntan a la existencia de safetensors, pero no se ofrece información sobre la arquitectura subyacente.
+La informacion disponible no detalla la arquitectura interna del modelo base: no se indica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones de atencion o mecanismo de atencion empleado. Los metadatos del Hub confirman 8.190.735.360 parametros de pesos completos y un tamano de repositorio de 33,7 GB, lo que sugiere que el repositorio contiene multiples artefactos ademas del GGUF Q4_K_M de 5 GB (posiblemente pesos en otros formatos, media y codigo del ecosistema).
 
-Tampoco se dispone de datos sobre el proceso de entrenamiento: no se indica el número de tokens, la composición del dataset, si hubo fases de RLHF, DPO o ajuste por instrucciones, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card menciona etiquetas think y un enfoque en agentes y tool calling, pero sin detallar el mecanismo de entrenamiento que lo sustenta.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. La model card menciona un "updated AURION model prompt" en V5.0 y la existencia de 27 perfiles de prompt especializados en 8 departamentos, pero aclara explicitamente que se trata de perfiles de prompt y no de modelos independientes. La capa de ecosistema V5 (gateway, AgentOS, ProjectOS, Memory v5 + RAG, Security Center) esta implementada en Python con solo biblioteca estandar y no forma parte de los pesos del modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe, con foco declarado en urdu, roman-urdu, hindi y árabe, además de inglés, chino, español, francés, turco, pastún, persa, ruso, alemán y bengalí.
-- Soporte de tool calling y function calling, orientado a la construcción de agentes.
-- Capacidades de razonamiento multi-paso y ejecución de tareas encadenadas dentro del ecosistema AURION (AgentOS, ProjectOS).
-- Memoria persistente y recuperación de documentos mediante RAG (TF-IDF) según la model card.
-- Generación de código y asistencia en tareas de programación.
-- Capacidades declaradas de visión, generación de imágenes, vídeo, texto a voz y voz a texto, aunque estas parecen depender de modelos externos orquestados por el ecosistema (Whisper, Piper, Stable Diffusion) y no del modelo de 8B en sí.
-- Dominio especializado declarado en medicina y cirugía, sin datos verificables sobre el ajuste específico.
-- Modo de pensamiento mediante etiquetas think, según la model card.
+- Generacion de texto conversacional multilingue, con enfasis declarado en urdu, roman-urdu, hindi y arabe, y soporte de ingles, chino, espanol, frances, turco, pashto, persa, ruso, aleman y bengali segun metadatos.
+- Tool calling y function calling, segun los tags del repositorio (`tool-use`, `agent`).
+- Soporte de agentes y razonamiento multi-paso mediante la capa AgentOS del ecosistema (cola de workers acotada y contratos de tarea despachados por modelo).
+- Generacion de codigo, segun el tag `coding` y la descripcion del ecosistema.
+- Memoria persistente y recuperacion aumentada (Memory v5 + RAG) a nivel de ecosistema, no del modelo base.
+- Capacidades multimodales declaradas en tags: vision, text-to-image, image-to-image, image-editing, image-generation, text-to-video, video-generation, text-to-speech, speech-to-text y text-to-audio. La model card asocia estas capacidades a componentes del ecosistema (Piper, Whisper, Stable Diffusion) y no al modelo GGUF de 8B, que es exclusivamente de generacion de texto.
+- Dominio medico y quirurgico declarado en tags (`medical`, `surgical`, `medicine`), sin documentacion tecnica que lo respalde.
+- Gestion de documentos de oficina, tareas administrativas y control del PC, segun la descripcion del ecosistema.
 
 ## Casos de uso
 
-- Asistencia personal multilingüe en local: el modelo puede gestionar conversaciones multi-turno en urdu, hindi, árabe o inglés sin conexión, lo que lo hace adecuado para usuarios que necesitan privacidad y soporte en idiomas poco cubiertos por modelos comerciales.
-- Agentes con tool calling en entornos controlados: gracias a su soporte declarado de function calling, puede integrarse en flujos donde el modelo decida qué herramienta invocar (consultas a bases de datos, APIs internas) dentro de un gateway como el descrito en la model card.
-- Generación de código en pipelines de desarrollo: puede asistir en tareas de autocompletado, explicación de código o generación de scripts, integrándose en herramientas locales mediante Ollama.
-- Gestión documental y ofimática: la model card menciona procesamiento de documentos de oficina y tareas administrativas, por lo que podría emplearse para resumir, clasificar o extraer información de documentos en entornos empresariales.
-- Memoria y recuperación de conocimiento interno: con el componente de memoria y RAG descrito, el modelo puede responder preguntas sobre documentación propia de una organización, con etiquetado de fuentes.
-- Despliegue en entornos con requisitos de soberanía de datos: al ser local-first y con licencia Apache 2.0, encaja en administraciones públicas u organizaciones que no pueden enviar datos a la nube.
-- Prototipado de asistentes médicos: aunque sin validación clínica publicada, el modelo declara especialización en medicina y cirugía, lo que podría servir para experimentación en entornos formativos o de triaje no crítico.
+- Asistente personal multilingue en urdu y roman-urdu: el modelo puede mantener conversaciones multi-turno en escritura urdu y en transliteracion latina, un nicho poco cubierto por modelos abiertos. Es adecuado porque los metadatos declaran explicitamente `ur` y el tag `roman-urdu`, aunque no se publica evaluacion de calidad por idioma.
+- Atencion al cliente en mercados de Asia del Sur: con soporte de hindi, urdu, arabe y bengali, puede gestionar consultas en varios idiomas desde un unico despliegue local via Ollama, evitando costes de API en entornos con conectividad limitada.
+- Despliegue offline en equipos de sobremesa: el GGUF Q4_K_M de 5 GB cabe en GPUs de consumo con 8 GB de VRAM o en CPU con RAM suficiente, lo que permite ejecutar el asistente sin conexion en oficinas o administraciones con requisitos de privacidad.
+- Automatizacion de tareas administrativas y documentos de oficina: la capa ProjectOS permite registrar proyectos y tareas secuenciales con dependencias, util para flujos de gestion documental en pequenas organizaciones.
+- Integracion en pipelines de codigo asistido: el tag `coding` y el soporte de tool calling permiten conectarlo a un gateway compatible con OpenAI para autocompletado o generacion de scripts en entornos locales.
+- Prototipado de agentes con memoria: Memory v5 + RAG y AgentOS permiten construir asistentes con memoria persistente y perfiles de prompt por departamento sin instalar dependencias externas, adecuado para pruebas de concepto en investigacion aplicada.
+- Evaluacion de modelos multilingues de bajo coste: investigadores que necesiten una linea base GGUF para urdu o roman-urdu pueden usar el modelo como referencia, siempre que validen su calidad con benchmarks propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni evaluaciones multilingues, y las afirmaciones de capacidades no van acompanadas de metricas verificables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5 GB para la cuantización Q4_K_M; entre 16 y 18 GB para FP16 (8B parámetros).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: sí, la variante Q4_K_M cabe en GPUs con 6-8 GB de VRAM; en FP16 requiere GPUs de 16 GB o superiores.
-- Opciones de despliegue: Ollama (soporte nativo declarado), llama.cpp, vLLM y TGI para los pesos en safetensors.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB con la cuantizacion Q4_K_M publicada (5 GB de pesos mas overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090). En GPUs de datacenter como A100 o H100 el modelo cabe con holgura, pero el rendimiento estara limitado por el propio tamano del modelo, no por la GPU.
+- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM usando Q4_K_M. En configuraciones con menos VRAM puede ejecutarse parcialmente en CPU.
+- Opciones de despliegue: Ollama (soporte declarado en tags), llama.cpp (formato GGUF), y servidores compatibles con endpoints de Hugging Face. La capa de ecosistema V5 usa un gateway propio que enruta entre Ollama local, APIs compatibles con OpenAI y la Inference API de Hugging Face.
+- Latencia y throughput estimados: no disponibles. No se publican mediciones de tokens por segundo ni latencia en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AURION | ~8B | No disponible | Apache 2.0 | GGUF en Hugging Face, Ollama |
-| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | Muy amplia, múltiples formatos |
-| Qwen 2.5 7B | 7B | 128K | Apache 2.0 | Muy amplia, múltiples formatos |
-| Mistral 7B | 7B | 32K | Apache 2.0 | Muy amplia, múltiples formatos |
+| Modelo | Parametros | Contexto | Idiomas destacados | Licencia | Formato |
+|---|---|---|---|---|---|
+| AURION V5.0 (8B) | 8,19B | No disponible | ur, roman-urdu, hi, ar, en (13 en metadatos) | Apache 2.0 | GGUF |
+| Llama 3.1 8B Instruct | 8,03B | 128K | en, es, fr, de, hi, ar y otros | Llama 3.1 Community | safetensors, GGUF |
+| Qwen2.5 7B Instruct | 7,62B | 128K | zh, en, ar, es y otros | Apache 2.0 | safetensors, GGUF |
+| Mistral 7B Instruct v0.3 | 7,24B | 32K | en, fr, de, es, it | Apache 2.0 | safetensors, GGUF |
 
-La comparación de rendimiento no es posible porque AURION no publica benchmarks. En términos de contexto y documentación técnica, los modelos citados ofrecen especificaciones más completas y verificables.
+AURION comparte el rango de parametros y la licencia Apache 2.0 con Qwen2.5 y Mistral, y el formato GGUF con todos ellos. Su diferenciador declarado es el soporte de urdu y roman-urdu, ausente o debil en los comparables. En cambio, no publica longitud de contexto ni benchmarks, frente a los 128K y evaluaciones publicas de Llama 3.1 y Qwen2.5. La comparativa de rendimiento no puede establecerse con datos disponibles.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks, por lo que el rendimiento real en tareas estándar (MMLU, HumanEval, GSM8K) es desconocido.
-- La model card mezcla capacidades del modelo base con las de un ecosistema de herramientas externas (Whisper, Piper, Stable Diffusion), lo que puede inducir a confusión sobre qué hace realmente el modelo de 8B.
-- No se detalla la longitud de contexto, lo que dificulta planificar su uso en conversaciones largas o RAG con documentos extensos.
-- El soporte de 13 idiomas está declarado, pero no hay evaluación publicada de calidad por idioma; el foco real parece estar en urdu, roman-urdu, hindi y árabe.
-- La especialización médica y quirúrgica no está respaldada por validación clínica ni por datos de entrenamiento verificables; no debe usarse en decisiones clínicas.
-- Riesgo de alucinación inherente a los modelos de 8B, sin datos específicos de mitigación.
-- Aunque la licencia es Apache 2.0, la model card menciona una "Organization/Government edition" con código licenciado, lo que podría implicar restricciones adicionales en componentes del ecosistema no incluidos en el modelo.
-- El repositorio tiene 33,7 GB, pero solo se documenta con detalle la variante Q4_K_M; otras cuantizaciones pueden no estar disponibles o no haber sido validadas.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad en generacion, codigo, matematicas ni multilingue.
+- Arquitectura y datos de entrenamiento no documentados: se desconoce el modelo base, el corpus y el proceso de alineacion, lo que impide auditar sesgos o procedencia de datos.
+- Longitud de contexto no especificada: no se puede planificar el uso en tareas de contexto largo sin medirla empiricamente.
+- Discrepancia entre metadatos y model card: los metadatos listan 13 idiomas, mientras la model card afirma "119+ languages" sin desglose ni evaluacion.
+- Capacidades multimodales y medicas declaradas en tags pero no atribuidas al modelo GGUF: la vision, generacion de imagen/video/audio y el dominio medico corresponden a componentes del ecosistema (Piper, Whisper, Stable Diffusion) o a afirmaciones sin respaldo tecnico. No deben asumirse en el modelo de 8B.
+- Riesgo de alucinacion elevado en dominios especializados, especialmente medico y quirurgico, donde no hay validacion publicada y el uso en produccion sanitaria seria irresponsable sin evaluacion clinica.
+- La model card mezcla especificaciones verificables con lenguaje promocional (trailers, "0.6B a 671B", edicion gobierno): la escalera de tamanos anunciada no esta respaldada por artefactos publicados en la informacion disponible.
+- Licencia Apache 2.0 permisiva para uso comercial, pero la model card menciona una "Organization/Government edition" con "licensed code words" cuya condiciones no se detallan; conviene revisar el archivo LICENSE y cualquier termino adicional del repositorio.
+- El ecosistema V5 (gateway, AgentOS, ProjectOS) se describe con limitaciones reconocidas por el autor: sin ejecucion paralela, sin recuperacion robusta de tareas interrumpidas y con perfiles de prompt que no son agentes independientes con uso de herramientas.
+- Repositorio de 33,7 GB con multiples artefactos y media: el despliegue debe seleccionar solo el GGUF necesario, no el repositorio completo.
 
 ## Enlaces
 
-- [Hugging Face: muaaziqbal/AURION](https://huggingface.co/muaaziqbal/AURION)
-- [Licencia Apache 2.0 en el repositorio](https://huggingface.co/muaaziqbal/AURION/blob/main/LICENSE)
-- [Pesos GGUF Q4_K_M](https://huggingface.co/muaaziqbal/AURION/blob/main/AURION-8B-Q4_K_M.gguf)
-- [Perfil del autor en GitHub](https://github.com/muaaz-iqbal)
-- [Plataforma Mizanora](https://mizanoraorg.web.app)
-- [Ollama](https://ollama.com)
-- [Tráiler en Google Drive (calidad completa)](https://drive.google.com/file/d/1waRWDgCwHPFc_hMz4VoD1asu9GvZ7av4/view)
-- [Tráiler anterior 3.1](https://drive.google.com/file/d/1dJuz0r8Bs3arl_WxcrybM6FQ0zs-mVr1/view)
+- Hugging Face: https://huggingface.co/muaaziqbal/AURION
+- Licencia: https://huggingface.co/muaaziqbal/AURION/blob/main/LICENSE
+- GGUF Q4_K_M: https://huggingface.co/muaaziqbal/AURION/blob/main/AURION-8B-Q4_K_M.gguf
+- Perfil del autor en GitHub: https://github.com/muaaz-iqbal
+- Plataforma Mizanora: https://mizanoraorg.web.app
+- Ollama: https://ollama.com
+- Trailer AURION 4.0 (Google Drive): https://drive.google.com/file/d/1waRWDgCwHPFc_hMz4VoD1asu9GvZ7av4/view
+- Trailer AURION 3.1 (Google Drive): https://drive.google.com/file/d/1dJuz0r8Bs3arl_WxcrybM6FQ0zs-mVr1/view

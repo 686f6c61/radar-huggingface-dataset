@@ -2,99 +2,90 @@
 
 ## Resumen
 
-`iaac-maai/hackathon-team1-weld-anomaly-ae` es un autoencoder convolucional de deteccion de anomalias entrenado para identificar defectos en radiografias de soldaduras de acero. Lo desarrollaron Jerome, Kazuko, Amelia y Sahil como parte del hackathon *AI Methods I* del Master en IA para Arquitectura y Entorno Construido del IAAC (Instituto de Arquitectura Avanzada de Cataluna), en noviembre de 2026. El modelo aborda un problema clasico de inspeccion industrial: la revision manual de radiografias de soldadura es lenta y depende del criterio del inspector.
+El modelo `iaac-maai/hackathon-team1-weld-anomaly-ae` es un autoencoder convolucional de pequeno tamano (718.369 parametros) disenado para detectar defectos en radiografias de soldaduras de acero (porosidad, grietas y falta de penetracion). Lo desarrolla el equipo Team 1 (Jerome, Kazuko, Amelia, Sahil) en el marco del hackathon de la asignatura *AI Methods I* del Master en IA para Arquitectura y Entorno Construido del IAAC (noviembre de 2026).
 
-La aproximacion es de tipo *one-class*: el autoencoder se entrena exclusivamente con soldaduras sin defecto, de modo que la reconstruccion de una soldadura sana es fiel, mientras que la de una soldadura defectuosa presenta un error elevado en la zona del defecto. El error de reconstruccion por pixel actua como mapa de calor que localiza la anomalia. Esto evita la necesidad de ejemplos etiquetados de cada tipo de defecto durante el entrenamiento.
+La aproximacion es de deteccion de anomalias no supervisada: el modelo se entrena exclusivamente con soldaduras sin defectos, de modo que un tile que no puede reconstruir correctamente se marca como anomalo. El error de reconstruccion por pixel actua como mapa de calor que localiza el defecto. Se distribuye en formato ONNX para inferencia con ONNX Runtime y como `state_dict` de PyTorch, con licencia MIT.
 
-El modelo es deliberadamente pequeno (718.369 parametros, entrada de 64x64 pixeles en escala de grises) y se distribuye en formato ONNX para inferencia ligera. Su proposito declarado es ser una herramienta de cribado que ordene las radiografias por riesgo para que el inspector revise primero las mas sospechosas, no un sistema de aceptacion o rechazo segun normativa.
+Su relevancia radica en que ofrece un pipeline de cribado ligero y desplegable en CPU para inspeccion radiografica industrial, pensado como ayuda de priorizacion para inspectores (no como sustituto de la decision de aceptacion/rechazo bajo normativa de soldadura). El modelo trabaja sobre tiles en escala de grises de 64x64 pixeles normalizados en el rango 0-1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder convolucional (ConvAE): encoder con 3 bloques Conv 3x3 stride 2 + BatchNorm + ReLU, capa lineal a codigo latente de 32 dimensiones, decoder con convoluciones transpuestas y activacion sigmoide |
+| Arquitectura | Autoencoder convolucional (`ConvAE(64, 32)`) |
 | Parametros totales | 718.369 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada fija de 64x64 pixeles) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX float32 y PyTorch state_dict) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (entrada de imagen) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`anomaly_ae.onnx`) y PyTorch state_dict (`anomaly_ae.pt`) |
+| Formato de pesos | ONNX (`anomaly_ae.onnx`) y PyTorch `state_dict` (`anomaly_ae.pt`) |
+| Entrada | Tensor float32 `(N, 1, 64, 64)` en rango 0-1, escala de grises |
+| Salida | Tensor `reconstruction` de misma forma `(N, 1, 64, 64)` |
+| Tamano del repositorio | 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un autoencoder convolucional simetrico. El encoder reduce una imagen de 64x64 pixeles en escala de grises (rango 0-1) mediante tres bloques de convolucion 3x3 con stride 2, BatchNorm y ReLU, pasando de 64 a 8 pixeles de resolucion espacial, y una capa lineal que comprime la representacion a un vector latente de 32 numeros. El decoder reconstruye la imagen con convoluciones transpuestas y una sigmoide final. La puntuacion de anomalia es el error cuadratico medio entre la entrada y la reconstruccion, y el mapa de error por pixel identifica la localizacion del defecto.
+El modelo es un autoencoder convolucional simetrico. El encoder aplica tres bloques de convolucion 3x3 con stride 2, BatchNorm y ReLU, reduciendo la imagen de 64 px a 8 px, seguidos de una capa lineal que comprime la representacion a un codigo latente de 32 numeros. El decoder replica la estructura con convoluciones transpuestas y una activacion sigmoide final. Se selecciono como la mejor de cuatro configuraciones evaluadas (Conv 128 px latent 32, Conv 128 px latent 128, Dense 128 px latent 32 y esta Conv 64 px latent 32) segun ROC AUC de validacion, siendo ademas la de menor numero de parametros.
 
-El entrenamiento utilizo exclusivamente las 3.783 imagenes de soldaduras sin defecto de los 20 cordones de soldadura asignados al conjunto de entrenamiento del dataset RIAWELC. Se empleo perdida MSE, optimizador Adam con learning rate 0.001, tamano de lote 64, volteos aleatorios como aumento de datos y parada temprana sobre el error de validacion con soldaduras sanas (mejor epoca: 21). El entrenamiento completo tardo 8 segundos en una GPU RTX 5080 Laptop. Se selecciono el mejor de cuatro disenos comparando ROC AUC de validacion: Conv 128 px latente 32, Conv 128 px latente 128, Dense 128 px latente 32 y Conv 64 px latente 32 (el elegido).
-
-El dataset RIAWELC contiene 24.407 imagenes de 227x227 pixeles procedentes de 29 radiografias, en cuatro clases (sin defecto, porosidad, grieta, falta de penetracion). El equipo elimino 2.514 duplicados (todas las imagenes de test originales estaban tambien en entrenamiento) y rehizo la particion por cordon de soldadura para evitar fuga de datos: 20 cordones para entrenamiento, 5 para validacion y 4 para test.
+El entrenamiento usa perdida MSE, optimizador Adam con learning rate 0.001, batch de 64, flips aleatorios y early stopping sobre el error de tiles de validacion sin defecto (mejor epoca: 21). El entrenamiento completo requirio 8 segundos en una GPU RTX 5080 Laptop. Los datos provienen del dataset RIAWELC (24.407 tiles de 227x227 px de 29 radiografias), tras eliminar 2.514 duplicados (21.893 tiles unicos) y realizar un split por soldadura (20 soldaduras de entrenamiento, 5 de validacion, 4 de test). Solo se usaron los 3.783 tiles sin defecto de las soldaduras de entrenamiento.
 
 ## Capacidades
 
-- Deteccion de anomalias en radiografias de soldadura mediante error de reconstruccion.
-- Localizacion aproximada del defecto mediante mapa de error por pixel.
-- Clasificacion en tres niveles de riesgo segun umbrales calibrados: bajo (score <= 0,000255), revision (0,000255-0,001442) y alto (> 0,001442).
-- Discriminacion entre soldadura sana y defectuosa con ROC AUC cercano a 0,99 en cordones no vistos.
-- Deteccion especifica de porosidad, grieta y falta de penetracion (AUC por clase entre 0,985 y 0,999).
-- Inferencia ligera via ONNX Runtime, sin dependencia de GPU para servir el modelo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual y de una sola tarea.
+- Deteccion de anomalias en imagenes de radiografia de soldaduras (porosidad, grietas, falta de penetracion).
+- Reconstruccion de imagen y generacion de mapa de error por pixel `(input - rebuilt)^2`.
+- Clasificacion en tres niveles de riesgo mediante umbrales configurables: low (<= 0.000255), check (0.000255 - 0.001442) y high (> 0.001442).
+- Inferencia en CPU o GPU via ONNX Runtime; el modelo se carga como sesion ONNX estandar.
+- Preprocesado definido en `anomaly_ae_config.json` (escala de grises, redimensionado a 64x64, normalizacion 0-1).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Cribado previo a inspeccion manual: el modelo puntua cada tile de radiografia y ordena la cola de revision, de modo que el inspector revisa primero los tiles con nivel "alto" y reduce el tiempo dedicado a los casos claramente sanos.
-- Control de calidad en linea de produccion de soldadura: integrado en un pipeline que recibe radiografias digitalizadas, preprocesa a 64x64 en escala de grises y emite un score por tile; los tiles con score superior al umbral alto se derivan a revision humana mientras el resto continua el flujo.
-- Triaje en auditorias de estructuras existentes: ante un lote grande de radiografias historicas de una planta o puente, el modelo permite priorizar que cordones requieren inspeccion detallada y cuales pueden archivarse con revision superficial.
-- Deteccion temprana de falta de penetracion en uniones criticas: dado que esta clase obtiene AUC de 0,999 en test, el modelo es util como primera barrera en soldaduras estructurales donde este defecto es especialmente peligroso.
-- Investigacion y docencia en inspeccion automatizada: el modelo, su notebook y sus figuras son publicos, lo que lo convierte en una referencia reproducible para experimentar con autoencoders en deteccion de anomalias industriales.
-- Prototipado rapido de sistemas de vision para el entorno construido: al ser un modelo ONNX de menos de 1 MB y 718.369 parametros, se puede desplegar en dispositivos de borde o en entornos con recursos limitados para validar la viabilidad de un flujo de inspeccion automatizada antes de invertir en un modelo mayor.
-- Generacion de mapas de calor para informes tecnicos: el mapa de error por pixel permite adjuntar a cada radiografia una visualizacion de las zonas sospechosas, facilitando la comunicacion entre el sistema automatico y el inspector.
+- Cribado de radiografias en linea de inspeccion: el modelo puntua cada tile y ordena los resultados por riesgo, de modo que el inspector revisa primero los tiles con nivel `high` y reduce el tiempo de revision manual.
+- Control de calidad en fabricacion de estructuras soldadas: integrado en un pipeline que procesa lotes de radiografias y genera un informe con el mapa de error por tile para cada soldadura.
+- Priorizacion en auditorias de mantenimiento: al analizar radiografias historicas de activos en servicio, el modelo puede resaltar zonas sospechosas para inspeccion visual o ensayos adicionales.
+- Prototipado de sistemas de inspeccion en entornos con recursos limitados: al ser un modelo de 718.369 parametros y exportable a ONNX, puede ejecutarse en CPU sin GPU dedicada.
+- Investigacion en deteccion de anomalias no supervisada: sirve como baseline reproducible (codigo y notebook publicos) para comparar con tecnicas mas complejas sobre RIAWELC.
+- Filtrado previo en pipelines de vision industrial: descarta tiles claramente sanos antes de pasar por modelos mas costosos o por revision humana.
+- Educacion y formacion de inspectores: el mapa de error y la reconstruccion sin defecto permiten visualizar donde se concentra la anomalia en cada caso.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Validacion (5 cordones) | Test (4 cordones no vistos) |
-|---|---|---|
-| ROC AUC (defecto vs sano) | 0,990 | 0,999 |
-| AUC porosidad | 0,994 | 0,999 |
-| AUC grieta | 0,985 | 0,999 |
-| AUC falta de penetracion | 0,998 | 0,999 |
-| Precision / recall al umbral del 95% | 0,981 / 0,958 | 0,994 / 0,984 |
-| Baseline solo contraste, ROC AUC | 0,946 | 0,936 |
-
-Distribucion de niveles de riesgo en test: el 90,9% de los tiles sanos caen en nivel bajo, el 9,1% en revision y el 0% en alto; solo el 0,5% de los tiles con defecto caen en nivel bajo. El propio autor advierte que el test contiene solo 4 cordones de soldadura, por lo que la cifra de 0,99 ROC AUC debe interpretarse con cautela.
+No se han publicado resultados de benchmarks completos en la informacion disponible. La model card menciona que el modelo fue el mejor de cuatro configuraciones segun ROC AUC de validacion y que las cuatro superaron una linea base basada solo en contraste, pero la tabla de resultados aparece truncada en la informacion proporcionada (solo se ve el encabezado "ROC AUC" sin cifras). No se dispone de valores numericos de ROC AUC, precision, recall ni F1 para validacion o test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en float32; el modelo tiene 718.369 parametros y acepta lotes de imagenes de 64x64x1.
-- GPU recomendadas: cualquier GPU moderna sirve; el entrenamiento se completo en 8 segundos en una RTX 5080 Laptop. Para inferencia no se requiere GPU.
-- Cabe en cualquier GPU de consumo, e incluso en CPU: ONNX Runtime ejecuta el modelo en pocos milisegundos por tile.
-- Opciones de despliegue: ONNX Runtime (formato nativo), conversion a otros runtimes ONNX, o carga del state_dict en PyTorch con la clase `ConvAE(64, 32)` del notebook.
-- Latencia y throughput: no se han publicado mediciones formales; por el tamano del modelo se espera un throughput muy alto en CPU y practicamente despreciable en GPU.
+- VRAM estimada para inferencia: inferior a 100 MB (modelo de 718.369 parametros en float32, mas el overhead de ONNX Runtime); cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. En GPU, cualquier tarjeta consumer moderna es suficiente (el entrenamiento se completo en 8 segundos en una RTX 5080 Laptop).
+- Cabe en GPU consumer: si, en practicamente cualquier modelo.
+- Opciones de despliegue: ONNX Runtime (formato principal), PyTorch (cargando el `state_dict` en la clase `ConvAE`), y cualquier runtime compatible con ONNX (ONNX Runtime Web, servidores de inferencia con soporte ONNX).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo y la resolucion de entrada (64x64), se espera inferencia en milisegundos por tile en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrada | ROC AUC reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| hackathon-team1-weld-anomaly-ae | Autoencoder convolucional | 718.369 | 64x64 gris | 0,999 (test, 4 cordones) | MIT | ONNX + PyTorch en HF |
-| Baseline solo contraste (mismo estudio) | Heuristico de contraste | no aplica | 64x64 gris | 0,936 (test) | no aplica | Referencia en la model card |
-| Clasificador CNN de Perri et al. (RIAWELC) | CNN supervisada | no disponible | 227x227 gris | no disponible en la informacion proporcionada | no disponible | Paper academico |
+No se han proporcionado datos de modelos comparables en la informacion disponible. El modelo es un autoencoder convolucional especifico para inspeccion de soldaduras por rayos X; no se dispone de cifras de rendimiento de alternativas para establecer una comparativa cuantitativa.
 
-No se dispone de datos publicos de benchmarks de otros autoencoders de deteccion de anomalias en soldadura en la informacion proporcionada, por lo que la comparativa se limita a los elementos citados en la model card.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `iaac-maai/hackathon-team1-weld-anomaly-ae` | 718.369 | no aplica | ROC AUC no disponible | MIT | Hugging Face (ONNX + PyTorch) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dataset muy pequeno y homogeneo: 29 cordones de soldadura de un unico laboratorio y una unica configuracion de rayos X; la transferencia a otros equipos o exposiciones no esta garantizada.
-- Etiquetas a nivel de tile: no se ha medido si el mapa de error senala exactamente la ubicacion del defecto, solo si el tile es anomalo.
-- El modelo puntua tambien la textura del grano de la radiografia: en imagenes con grano marcado parte del score proviene del ruido, no del defecto.
-- Las grietas son el defecto mas dificil de detectar por ser finas y tenues, aunque el AUC reportado en test es alto.
-- Herramienta de cribado unicamente: la aceptacion o rechazo segun normas como ISO 5817 depende del tamano del defecto y del espesor de la placa, que el modelo no mide.
-- El conjunto de test tiene solo 4 cordones, por lo que las metricas de 0,99 ROC AUC deben tomarse como indicativas y no como garantia de generalizacion.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni asume responsabilidad por decisiones tomadas a partir de las predicciones.
-- El modelo no redistribuye las imagenes de entrenamiento; cualquier uso que requiera los datos debe citar a los autores del dataset RIAWELC.
+- El modelo es una ayuda de cribado y no una decision de aceptacion/rechazo bajo normativa de soldadura; la model card lo indica explicitamente.
+- Entrenado solo con 3.783 tiles sin defecto de 20 soldaduras; la generalizacion a otros materiales, espesores, equipos de rayos X o condiciones de adquisicion no esta garantizada.
+- La resolucion de entrada es muy baja (64x64), lo que puede perder defectos pequenos o de bajo contraste.
+- Los umbrales de riesgo (0.000255 y 0.001442) estan calibrados sobre el conjunto de validacion del dataset RIAWELC y pueden requerir recalibracion en otros dominios.
+- Riesgo de falsos positivos y falsos negativos inherente a la deteccion de anomalias no supervisada; no se han publicado metricas de precision/recall en la informacion disponible.
+- No se redistribuyen las imagenes del dataset RIAWELC; es necesario citar a los autores del dataset.
+- Licencia MIT: permite uso comercial, pero no hay garantia de idoneidad para aplicaciones criticas de seguridad.
+- No es un modelo de lenguaje: no soporta texto, tool calling ni razonamiento; cualquier uso fuera de inspeccion de imagenes de soldadura queda fuera de su proposito.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/iaac-maai/hackathon-team1-weld-anomaly-ae
-- Repositorio del proyecto (codigo, notebook y figuras): https://github.com/iaac-maai/hackathon-team1-weld-anomaly
+- Hugging Face: https://huggingface.co/iaac-maai/hackathon-team1-weld-anomaly-ae
+- Repositorio de codigo, notebook y figuras: https://github.com/iaac-maai/hackathon-team1-weld-anomaly
 - Dataset RIAWELC: https://github.com/stefyste/RIAWELC
-- Paper del dataset: B. Totino, F. Spagnolo, S. Perri, "RIAWELC: A Novel Dataset of Radiographic Images for Automatic Weld Defects Classification", ICMECE 2022.
-- Paper relacionado: S. Perri, F. Spagnolo, F. Frustaci, P. Corsonello, "Welding Defects Classification Through a Convolutional Neural Network", Manufacturing Letters, Elsevier.
+- Archivo ONNX: https://huggingface.co/iaac-maai/hackathon-team1-weld-anomaly-ae/resolve/main/anomaly_ae.onnx
+- Configuracion: https://huggingface.co/iaac-maai/hackathon-team1-weld-anomaly-ae/resolve/main/anomaly_ae_config.json
+- Figura de ejemplo: https://huggingface.co/iaac-maai/hackathon-team1-weld-anomaly-ae/resolve/main/figures/how_it_works_crack.png

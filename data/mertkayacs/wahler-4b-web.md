@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Wahler-4B-web es una distribucion cuantizada en GGUF del modelo Wahler-4B, publicada por mertkayacs y disenada especificamente para su ejecucion en navegador mediante wllama 4.0.0 sobre WebGPU. El modelo base cuenta con 4.205.751.296 parametros (aproximadamente 4,2 mil millones) y esta orientado a la toma de decisiones conversacionales, segun indica la etiqueta `decision-model` de su repositorio. La licencia es Apache 2.0 y el unico idioma declarado es el aleman.
+Wahler-4B-web es una distribucion cuantizada en GGUF del modelo Wahler-4B, orientada a su ejecucion en navegador mediante WebGPU y la libreria wllama 4.0.0. El modelo original procede de eschatiaLabs y esta especializado en tareas de decision (decision-model), con capacidades conversacionales y una plantilla de chat basada en Qwen3.5. El repositorio, publicado por el usuario mertkayacs, contiene los pesos divididos en siete fragmentos Q4_K_M con verificacion de integridad SHA-256 y un manifiesto de carga para el runtime Emberwick.
 
-La particularidad de esta publicacion no es el modelo en si, sino el empaquetado: el autor ha dividido el fichero GGUF Q4_K_M en siete fragmentos (`shards`) que suman 2.708.805.024 bytes, con un manifiesto (`browser-manifest.json`) que permite al navegador verificar la integridad SHA-256 de cada pieza, almacenarlas en OPFS y cargarlas a traves de wllama. El repositorio incluye ademas un fichero de calibracion y un conjunto de 62 identificadores de tokens de respuesta mas un token marcador de decision (`symbols.json`).
+La relevancia de esta publicacion radica en que permite ejecutar un modelo de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) completamente en el navegador del cliente, sin depender de servidores externos. El repositorio pesa 2,7 GB y la cuantizacion Q4_K_M reduce el modelo a 2.708.805.024 bytes repartidos en siete shards, con un shard maximo de 521.472.192 bytes. El idioma soportado segun los metadatos es exclusivamente aleman (de).
 
-Es relevante ahora porque demuestra un flujo completo de despliegue de un LLM de 4B en el cliente (navegador), sin backend, con verificacion criptografica de pesos y pruebas de paridad frente al modelo sin dividir. Para desarrolladores que evaluan inferencia local en WebGPU, este repositorio aporta datos concretos de integridad, paridad de argmax y requisitos de memoria que rara vez se publican junto a una cuantizacion.
+La licencia es Apache 2.0, lo que facilita el uso comercial y la redistribucion. El modelo esta disenado para ejecutarse en entornos con al menos 8 GiB de memoria de dispositivo y 3,1 GiB de almacenamiento libre, con una estimacion de memoria viva de 4,8 GiB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, plantilla de chat Qwen3.5 embebida en el GGUF) |
+| Arquitectura | no disponible (plantilla de chat Qwen3.5, modelo base Wahler-4B) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (con fichero de calibracion incluido); se menciona BF16 como referencia de comparacion |
+| Tipos de cuantizacion | Q4_K_M (siete shards GGUF) |
 | Idiomas soportados | aleman (de) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF dividido en 7 shards; el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (dividido en 7 shards) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Wahler-4B en la documentacion proporcionada: no se detalla si emplea atencion completa, atencion lineal, mezcla de expertos o alguna variante hibrida, ni se especifican el numero de capas, dimensiones ocultas o cabezas de atencion. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF, DPO o ajuste por preferencias. La unica referencia estructural es que el GGUF embebe el tokenizer y la plantilla de chat de Qwen3.5, lo que sugiere compatibilidad con el formato conversacional de esa familia.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Wahler-4B ni sobre su proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Los metadatos indican que la plantilla de chat embebida en el GGUF corresponde a Qwen3.5, lo que sugiere una arquitectura de tipo transformer con convenciones de chat heredadas de la familia Qwen, pero no se confirma explicitamente.
 
-La innovacion tecnica documentada se centra en el proceso de cuantizacion y division. El autor reporta que la cuantizacion Q4_K_M nativa mantiene un 97,50% de acuerdo de argmax frente a BF16 sobre 40 decisiones reservadas (`held-out`), con una brecha maxima de probabilidad de 0,3419. La operacion de division preserva los 426 tensores y los 39 campos de metadatos no de cabecera del fichero original, y los bytes de calibracion quedan intactos, de modo que la degradacion de ECE atribuible al split es 0,0000, por debajo del umbral de reajuste de 0,02. Se incluye ademas una prueba en ZeroGPU sobre una particion NVIDIA RTX Pro 6000 Blackwell Server Edition con offload de GPU, que reproduce la accion `socialize` para una solicitud concreta.
+La innovacion tecnica destacable de esta distribucion es el proceso de cuantizacion y fragmentacion: el modelo se divide en siete shards Q4_K_M con verificacion SHA-256 por fragmento, un manifiesto de carga (`browser-manifest.json`) y un archivo de calibracion incluido. Segun la model card, la cuantizacion nativa Q4_K_M mantiene un 97,50% de acuerdo de argmax frente a BF16 en 40 decisiones retenidas, con una brecha maxima de probabilidad de 0,3419. La integridad del split se verifico con 426 payloads de tensores y 39 campos de metadatos no de cabecera coincidentes con la fuente sin dividir. La degradacion de ECE por la operacion de split es de 0,0000, por debajo del umbral de refit de 0,02.
 
 ## Capacidades
 
-- Generacion de texto conversacional en aleman, con plantilla de chat Qwen3.5 embebida en el GGUF.
-- Toma de decisiones discretas: el repositorio incluye `symbols.json` con 62 identificadores de tokens de respuesta y un token marcador de decision, lo que permite mapear la salida del modelo a un conjunto cerrado de acciones.
-- Ejecucion en navegador mediante wllama 4.0.0 sobre WebGPU, con verificacion SHA-256 de cada shard y almacenamiento en OPFS.
-- Carga por fragmentos: el manifiesto `browser-manifest.json` actua como lista autoritativa de ficheros y permite iniciar la carga desde el primer shard.
-- Compatibilidad con endpoints (`endpoints_compatible` segun los tags del repositorio).
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio, modo de razonamiento explicito ni matematicas avanzadas.
+- Generacion de texto conversacional en aleman.
+- Modelo especializado en decisiones (decision-model): la model card menciona 62 IDs de token de respuesta y un token marcador de decision en `symbols.json`, lo que indica un formato de salida estructurado para tareas de clasificacion o eleccion.
+- Ejecucion en navegador mediante WebGPU y wllama 4.0.0, con almacenamiento de los shards en OPFS.
+- Verificacion de integridad SHA-256 de cada fragmento antes de la carga.
+- Aplicacion de un archivo de calibracion incluido en el repositorio.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistentes conversacionales en aleman completamente en el cliente: el modelo se carga en el navegador via WebGPU y wllama, sin enviar datos a un servidor, lo que resulta adecuado para aplicaciones con requisitos de privacidad estrictos.
-- Clasificacion y enrutado de decisiones acotadas: gracias a los 62 tokens de respuesta y al token marcador de decision en `symbols.json`, se puede mapear la salida a un conjunto finito de acciones (por ejemplo, seleccion de categoria o siguiente paso en un flujo).
-- Demostraciones y prototipos sin infraestructura: un equipo puede publicar una demo interactiva en una pagina web estatica, con los siete shards servidos como recursos y verificados por hash antes de la inferencia.
-- Verificacion de integridad de pesos en produccion: el manifiesto con SHA-256 por fragmento permite auditar que el modelo cargado coincide con el publicado, util en entornos regulados.
-- Formacion y evaluacion de tecnicas de cuantizacion: el repositorio aporta metricas reproducibles (acuerdo de argmax, brecha de probabilidad, ECE) que sirven como referencia para comparar pipelines de cuantizacion.
-- Aplicaciones offline de escritorio empaquetadas con WebGPU: dado que la politica de admision exige 8 GiB de memoria de dispositivo y 3,1 GiB de almacenamiento libre, encaja en equipos de gama media-alta con navegadores modernos.
+- Clasificacion y toma de decisiones en el navegador: el modelo emite un token marcador de decision y 62 IDs de token de respuesta, lo que permite integrarlo en flujos de decision estructurada (por ejemplo, seleccion de opciones o enrutamiento) sin enviar datos a un servidor.
+- Asistentes conversacionales en aleman con privacidad local: al ejecutarse via WebGPU en el cliente, los datos del usuario no abandonan el dispositivo, lo que resulta adecuado para aplicaciones sensibles que requieran cumplimiento de privacidad.
+- Aplicaciones web sin backend de inferencia: el runtime Emberwick carga el manifiesto y los siete shards desde OPFS, eliminando la necesidad de infraestructura de servidor GPU.
+- Demostraciones y prototipos de IA en navegador: util para validar flujos de inferencia WebGPU con un modelo de 4,2 mil millones de parametros y cuantizacion Q4_K_M.
+- Procesamiento de texto en entornos con recursos limitados: la cuantizacion Q4_K_M reduce el peso a 2,7 GB, lo que permite ejecucion en equipos con 8 GiB de memoria de dispositivo.
+- Verificacion de integridad en pipelines de despliegue: el manifiesto y los hashes SHA-256 permiten auditar que los pesos cargados coinciden con los publicados, util en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos medidos por el autor son de paridad e integridad de la cuantizacion:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas internas de la cuantizacion:
 
 | Metrica | Valor |
 |---|---|
-| Acuerdo de argmax Q4_K_M vs BF16 | 97,50% sobre 40 decisiones reservadas |
-| Brecha maxima de probabilidad | 0,3419 |
-| Integridad del split (tensores) | 426 de 426 coinciden |
-| Integridad del split (metadatos no de cabecera) | 39 de 39 coinciden |
-| Degradacion de ECE por el split | 0,0000 (umbral de reajuste 0,02) |
-| Tamano total GGUF | 2.708.805.024 bytes (7 shards) |
-| Shard mayor | 521.472.192 bytes |
+| Acuerdo de argmax Q4_K_M vs BF16 (40 decisiones retenidas) | 97,50% |
+| Brecha maxima de probabilidad nativa | 0,3419 |
+| Degradacion de ECE por split | 0,0000 (umbral de refit 0,02) |
+| Payloads de tensores verificados | 426 |
+| Campos de metadatos no de cabecera verificados | 39 |
+| Prueba ZeroGPU | Coincidencia con la accion `socialize` registrada para la peticion `bec19ee96b7a7677d55f8590f3d328133553990e82eb1562cdaefe7aba2fc064` en NVIDIA RTX Pro 6000 Blackwell Server Edition |
 
 ## Requisitos de hardware
 
 - Memoria de dispositivo minima segun la politica de admision: 8 GiB.
-- Almacenamiento libre minimo: 3,1 GiB (los siete shards ocupan aproximadamente 2,7 GB).
-- Memoria viva estimada: 4,8 GiB (estimacion pendiente de medicion real en hardware de navegador).
-- GPU: cualquier dispositivo con soporte WebGPU; la prueba de inferencia nativa se realizo en una NVIDIA RTX Pro 6000 Blackwell Server Edition. No se documentan pruebas en GPU de consumo como RTX 4090, RTX 3090 o equivalentes AMD/Intel.
-- Despliegue: wllama 4.0.0 en navegador (WebGPU + OPFS). El repositorio declara prueba de GPU con llama.cpp nativo, pero no se especifican otras opciones como vLLM, TGI, Ollama o llama.cpp de escritorio.
-- Latencia y throughput: no disponibles. El autor indica que la velocidad WebGPU y el pico de memoria en navegador se reportan desde la linea de ejecucion del runtime Emberwick, fuera de este repositorio.
+- Almacenamiento libre minimo: 3,1 GiB.
+- Memoria viva estimada: 4,8 GiB.
+- Tamano total de los pesos GGUF: 2.708.805.024 bytes (siete shards; el mayor de 521.472.192 bytes).
+- GPU: la model card no especifica GPU recomendadas para navegador; se menciona una prueba nativa en llama.cpp con GPU y una prueba ZeroGPU en NVIDIA RTX Pro 6000 Blackwell Server Edition. No se confirma compatibilidad con GPUs de consumo concretas.
+- Despliegue: wllama 4.0.0 sobre WebGPU con almacenamiento OPFS y el runtime Emberwick; tambien existe prueba nativa con llama.cpp y soporte de offload a GPU.
+- Latencia y throughput: no disponibles; la model card indica que la velocidad WebGPU y la memoria pico en navegador se reportan desde el lane de runtime de Emberwick, sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base Wahler-4B ni de sus alternativas en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A continuacion se resumen los datos objetivos disponibles frente a la categoria generica de modelos de aproximadamente 4B en GGUF para inferencia local:
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. Como referencia estructural, se puede comparar con el modelo base del que deriva:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wahler-4B-web | 4,2B | no disponible | Apache 2.0 | GGUF Q4_K_M en 7 shards | Navegador (WebGPU/wllama), aleman |
-| Alternativas de ~4B en GGUF | no disponible | no disponible | no disponible | GGUF | Local en escritorio/servidor |
+| Wahler-4B-web (esta ficha) | 4.205.751.296 | no disponible | Q4_K_M en 7 shards GGUF | Apache 2.0 | Hugging Face, ejecucion en navegador via wllama |
+| Wahler-4B (base) | no disponible en esta ficha | no disponible | no disponible | no disponible | Hugging Face (mertkayacs/Wahler-4B) |
+| eschatiaLabs/Wahler-4B (origen) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se identifican en la informacion proporcionada modelos comparables concretos con los que contrastar parametros, contexto, rendimiento y disponibilidad.
+No se identifican en la informacion disponible otros modelos comparables de la misma categoria (decision-model en aleman ejecutables en navegador).
 
 ## Limitaciones y advertencias
 
-- El unico idioma declarado es el aleman; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- No se documentan sesgos conocidos, pero al no publicarse la composicion del dataset de entrenamiento no es posible evaluar riesgos de sesgo de forma informada.
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad ni de tasa de alucinacion.
-- La cuantizacion Q4_K_M introduce una divergencia medible frente a BF16 (2,50% de desacuerdo de argmax en la muestra de 40 decisiones), relevante en tareas de clasificacion sensible.
-- La politica de admision exige 8 GiB de memoria de dispositivo y 3,1 GiB de almacenamiento libre; equipos por debajo de esos umbrales no podran cargar el modelo.
-- Las cifras de memoria viva (4,8 GiB) son estimaciones pendientes de medicion real en navegador; el rendimiento WebGPU no esta cuantificado en el repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso en produccion.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Wahler-4B antes de un despliegue comercial, ya que esta publicacion es una cuantizacion derivada.
-- No se documenta longitud de contexto, por lo que no se puede garantizar el comportamiento en conversaciones largas.
+- Idioma: el modelo solo declara soporte de aleman (de); no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Contexto: la longitud de contexto no esta documentada, lo que impide planificar cargas de trabajo con ventanas largas.
+- Alucinacion: no hay datos publicados sobre tasas de alucinacion; al ser un modelo de decision con salida estructurada, el riesgo se concentra en la seleccion incorrecta de opciones.
+- Licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y las atribuciones correspondientes.
+- Requisitos de admision: la politica exige al menos 8 GiB de memoria de dispositivo y 3,1 GiB de almacenamiento libre; estos valores son estimaciones pendientes de medicion real en hardware de navegador.
+- Rendimiento en navegador: la velocidad WebGPU y la memoria pico no estan medidas ni publicadas; solo existe prueba nativa con llama.cpp y GPU.
+- Dependencia de runtime: el formato de carga esta ligado a wllama 4.0.0 y al runtime Emberwick; otros motores pueden requerir adaptaciones.
+- Formato de salida: el uso de 62 IDs de token de respuesta y un token marcador de decision implica que el modelo esta pensado para tareas de eleccion estructurada, no para generacion libre sin restricciones.
+- Sin datos de entrenamiento: no se documenta la composicion del dataset ni si hubo alineacion (RLHF/DPO), lo que limita la evaluacion de sesgos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mertkayacs/Wahler-4B-web
 - Modelo base: https://huggingface.co/mertkayacs/Wahler-4B
-- wllama (runtime de inferencia en navegador): no disponible en la informacion proporcionada
-- Documentacion de WebGPU: no disponible en la informacion proporcionada
-- Paper o blog tecnico del modelo: no disponible en la informacion proporcionada
+- Modelo de origen (eschatiaLabs): https://huggingface.co/eschatialabs/Wahler-4B
+- Contacto de patrocinio: founders@eschatialabs.com
+- Archivos de referencia en el repositorio: `browser-manifest.json`, `export-report.json`, `symbols.json`

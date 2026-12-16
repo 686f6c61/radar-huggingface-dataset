@@ -2,100 +2,99 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-1.5B-QMF es una cuantizacion experimental del modelo DeepSeek-R1-Distill-Qwen-1.5B de DeepSeek AI, publicada por el usuario ShamelesAbyss bajo el sello Quantum Morph Laboratory (QML) en su version 0.12.0 "CONVERGENCE". El modelo base es un transformer Qwen2ForCausalLM de 1.777 millones de parametros, 28 capas, dimension oculta 1536, 12 cabezas de atencion de consulta y 2 de clave-valor, y un vocabulario de 151.936 tokens, destilado por DeepSeek para razonamiento.
+DeepSeek-R1-Distill-Qwen-1.5B-QMF es una cuantizacion experimental del modelo de razonamiento DeepSeek-R1-Distill-Qwen-1.5B de DeepSeek AI, publicada por el usuario ShamelesAbyss bajo el marco Quantum Morph Laboratory (QML). El modelo base es un transformer Qwen2 de 1.777 millones de parametros (1,777,088,000) con 28 capas, hidden de 1536 y vocabulario de 151.936 tokens, destilado del DeepSeek-R1 para tareas de razonamiento en ingles.
 
-La particularidad de esta publicacion es el formato de contenedor QMF (Quantum Morph Format) v1, generado en Rust puro con `#![forbid(unsafe_code)]` y sin dependencias de Python. No se trata de archivos GGUF ni safetensors, y no son cargables directamente por Transformers, llama.cpp ni vLLM: requieren el runtime propietario Q-Hub / Q-Synapse de QML. Se publican tres variantes: una referencia BF16 sin perdida, una INT3 general con Hadamard y GPTQ, y una QMR-300 de 3 bits por parametro basada en CONVERGENCE MAP-B y GPTQ.
+La particularidad de esta publicacion es que no usa formatos estandar como GGUF o safetensors, sino un contenedor propietario QMF v1 generado con la libreria quantum-morph-laboratory, que no es cargable directamente por Transformers, llama.cpp ni vLLM. Se ofrecen tres variantes: una referencia BF16 sin perdida, una cuantizacion INT3 con Hadamard y GPTQ, y una variante QMR-300 de 3 bits por parametro (BPP) con compresion de 5,33x respecto al original.
 
-El interes practico es doble: por un lado, demuestra una compresion de hasta 5,33 veces respecto al safetensors original (3,31 GiB) manteniendo el modelo en un contenedor de 666 MB; por otro, expone una metodologia de calibracion y evaluacion de fidelidad numerica poco habitual en publicaciones de cuantizacion. Su utilidad real esta limitada por el ecosistema cerrado de ejecucion y por la degradacion medida en tareas de razonamiento.
+Es relevante ahora porque propone un enfoque alternativo de compresion extrema con telemetria de fidelidad numerica detallada, aunque su ecosistema cerrado y la ausencia de benchmarks estandar limitan su evaluacion practica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer decoder-only denso) |
-| Parametros totales | 1.777.088.000 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (el modelo base soporta contexto extendido; la model card no lo declara para el bundle) |
-| Tipos de cuantizacion | BF16 de referencia, INT3 (Hadamard + GPTQ), QMR-300 (3 bits, CONVERGENCE MAP-B + GPTQ) |
-| Idiomas soportados | en (segun metadatos de Hugging Face) |
+| Arquitectura | Qwen2ForCausalLM (transformer decoder-only, 28 capas, hidden 1536, 12 cabeceras Q / 2 KV) |
+| Parametros totales | 1.777.088.000 (1,777,088,000) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16 (referencia), INT3 (Hadamard + GPTQ), QMR-300 (MAP-B + GPTQ, 3 BPP) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | QMF v1 (contenedor nativo de Quantum Morph Laboratory); no es GGUF ni safetensors |
+| Formato de pesos | QMF v1 (contenedor propietario de Quantum Morph Laboratory; no GGUF ni safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only denso de la familia Qwen2, con 28 capas, hidden size 1536, 12 cabezas de consulta y 2 de clave-valor (GQA), vocabulario de 151.936 tokens y 339 tensores en total. DeepSeek lo obtuvo por destilacion de su modelo de razonamiento R1, de ahi su orientacion a cadenas de pensamiento y tareas de logica y matematicas. La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset del modelo base, por lo que esos datos figuran como no disponibles.
+El modelo base es un transformer decoder-only de la familia Qwen2 con 28 capas, dimension oculta de 1536, 12 cabeceras de atencion de consulta y 2 de clave/valor (GQA), y un vocabulario de 151.936 tokens. Fue destilado por DeepSeek AI a partir de DeepSeek-R1 para tareas de razonamiento, con 339 tensores y un total de 1.777.088.000 parametros. El peso original en safetensors ocupa 3.554.214.621 bytes (3,31 GiB).
 
-La aportacion tecnica de esta publicacion no es el entrenamiento sino la compresion. El pipeline QMF aplica transformadas de Hadamard y GPTQ para INT3, y una variante propia llamada CONVERGENCE MAP-B combinada con GPTQ para QMR-300. La calibracion se realizo sobre un corpus minimo de 6 documentos y 197 tokens, disjunto de los conjuntos de evaluacion, con identidad de cache documentada. El contenedor incluye cabecera, directorio de tensores, escalas por bloque, metadatos, checksums CRC-32 por blob y un trailer CRC-32 de archivo completo. La verificacion de la variante BF16 frente al safetensors original reporta error relativo de Frobenius y de matvec de 0,0 en las 198 matrices comparadas, lo que confirma que el contenedor no introduce perdida por si mismo.
+La publicacion QMF no entrena el modelo, sino que lo cuantiza con un pipeline propio ejecutado en Rust seguro (sin dependencias de Python). La variante INT3 aplica transformada de Hadamard y GPTQ; la variante QMR-300 usa MAP-B y GPTQ para alcanzar exactamente 3 BPP. La calibracion se realizo con un corpus de 6 documentos y 197 tokens, disjunto de los conjuntos de evaluacion. Los artefactos incluyen cabecera, directorio de tensores, escalas por bloque, metadatos y checksums CRC-32 por blob y de fichero completo. La verificacion numerica reporta 0,0 de error relativo de Frobenius y 0,0 de error relativo de matvec entre la referencia BF16 QMF y el safetensors original en 198 matrices.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de un solo turno, con modo de razonamiento heredado de DeepSeek-R1 (etiquetas think en la salida del modelo base).
-- Razonamiento multi-paso y resolucion de problemas de logica y matematicas, aunque con degradacion medible tras la cuantizacion a 3 bits.
-- Generacion de codigo basica, coherente con el modelo destilado de 1.5B.
-- Soporte de tool calling y function calling: no documentado en la model card; el modelo base no lo garantiza de forma nativa.
-- Capacidades de agente: no documentadas.
-- Multilingue: limitado a ingles segun los metadatos; el modelo base Qwen2 tiene cobertura multilingue mas amplia, pero el bundle no la declara.
-- Capacidades especiales: ninguna adicional (sin vision, sin audio). El unico rasgo diferencial es el contenedor QMF y su motor de inferencia QML.
+- Generacion de texto y razonamiento paso a paso, heredadas del modelo base DeepSeek-R1-Distill-Qwen-1.5B (etiquetas think en el modelo original).
+- Capacidad de resolucion de problemas matematicos y logicos, segun el modelo base destilado de R1.
+- Generacion de codigo y tareas de programacion basicas, limitadas por el tamano de 1.5B.
+- Conversacion multi-turno en ingles.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado especificamente en la model card.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales: ninguna adicional documentada; el foco es la compresion QMF.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de cuantizacion extrema: el bundle permite reproducir la comparativa entre BF16, INT3 y QMR-300 con perplexity, KL de logits y acuerdo top-1 documentados, util para investigadores que estudien el limite practico de los 3 bits por parametro.
-- Despliegue en hardware muy restringido: la variante QMR-300 ocupa 570,9 MB de pesos en GPU y 28,9 MiB de cache KV en INT8, lo que permite ejecutar el modelo en equipos con menos de 1 GB de VRAM dedicada.
-- Prototipado de asistentes de razonamiento en local: con 56,36 tok/s en backend GpuFull sobre una RTX 4070 Laptop, sirve para demos interactivas de cadenas de pensamiento sin depender de la nube.
-- Investigacion en formatos de contenedor: el diseno QMF con checksums CRC-32 por blob y verificacion criptografica de archivo completo es un caso de estudio para quienes disenen pipelines de distribucion de pesos verificables.
-- Educacion y divulgacion: la documentacion de calibracion, fidelidad numerica y atribucion de rendimiento por backend es un ejemplo didactico de evaluacion rigurosa de modelos cuantizados.
-- Pruebas de integracion con el runtime QML: util para equipos que ya usan Q-Hub o Q-Synapse y quieren validar el flujo completo de inspeccion, carga y decodificacion greedy sobre un modelo pequeno.
+- Inferencia en hardware muy limitado: la variante QMR-300 ocupa 570,9 MiB de pesos en GPU, lo que permite ejecutar un modelo de razonamiento de 1.5B en GPU consumer de gama baja o integrada mediante el runtime Q-Hub/Q-Synapse.
+- Evaluacion de tecnicas de cuantizacion extrema: util para investigadores que quieran medir el impacto de 3 BPP con GPTQ y Hadamard sobre un modelo de razonamiento, con telemetria de fidelidad numerica ya publicada.
+- Educacion y experimentacion con formatos propietarios: sirve para estudiar el diseno de contenedores QMF v1 y su verificacion por CRC-32 y SHA-256.
+- Prototipado offline en Windows: el runtime oficial qml.exe para Windows permite ejecutar el modelo sin Python ni dependencias externas, adecuado para entornos aislados.
+- Comparacion de fidelidad numerica: los datos de PPL, KL y acuerdo top-1 permiten analizar el compromiso entre compresion y calidad en tareas de generacion.
+- Pruebas de razonamiento en ingles con presupuesto de VRAM reducido: la variante INT3 (627 MiB de pesos en GPU) ofrece un equilibrio entre compresion (4,92x) y fidelidad (78,46% compuesta) para experimentos de razonamiento.
 
 ## Benchmarks y rendimiento
 
-La model card publica una matriz de cinco suites propias (TITAN, CHIMERA, SCRIBE, CONVERGENCE y MICRO) con decodificacion greedy, contexto 2048, max_tokens 1024 y cache KV INT8. No se reportan MMLU, HumanEval ni GSM8K.
+Datos publicados en la model card (evaluacion nativa con 74 tareas estandar y 12 casos de razonamiento, ctx=2048, max_tokens=1024, greedy, KV INT8):
 
-| Variante | TITAN /12 | CHIMERA /12 | SCRIBE /16 | CONVERGENCE /24 | MICRO /10 | Tok/s (gpu-hybrid) |
+| Variante | TITAN /12 | CHIMERA /12 | SCRIBE /16 | CONVERGENCE /24 | MICRO /10 | Tok/s (TITAN) |
 |---|---:|---:|---:|---:|---:|---:|
-| original-bf16 | 5 | 4 | 0 | 4 | 0 | 7,85 |
-| int3-general | 4 | 1 | 1 | 0 | no disponible | 19,87 |
-| qmr-300-general | 2 | no disponible | no disponible | no disponible | no disponible | 6,16 |
+| original-bf16 | 5/12 | 4/12 | 0/16 | 4/24 | 0/10 | 7,85 |
+| int3-general | 4/12 | 1/12 | no disponible | no disponible | no disponible | 19,87 |
+| qmr-300-general | 2/12 (GpuFull) | no disponible | no disponible | no disponible | no disponible | 56,36 (GpuFull) |
 
-Fidelidad numerica medida frente a la referencia BF16 (perplexity de referencia 14,757532):
+Fidelidad numerica medida:
 
-| Variante | Error Frobenius rel. medio | PPL candidato | Ratio PPL | KL de logits medio | Acuerdo top-1 | Coseno capa final | Fidelidad compuesta |
+| Variante | Err. Frobenius medio | PPL ref. | PPL cand. | Ratio PPL | KL logit medio | Acuerdo top-1 | Fidelidad compuesta |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| original-bf16 | 0,0000 | 14,757532 | 1,0000x | 0,000000 | 100,00% | 1,0000 | 100,00% |
-| int3-general | 0,2310 | 17,527814 | 1,1877x | 0,323513 | 72,73% | 0,9194 | 78,46% |
-| qmr-300-general | 0,2417 | 19,454795 | 1,3183x | 0,509867 | 74,43% | 0,8792 | 75,14% |
+| original-bf16 | 0,0000 | 14,757532 | 14,757532 | 1,0000x | 0,000000 | 100,00% | 100,00% |
+| int3-general | 0,2310 | 14,757532 | 17,527814 | 1,1877x | 0,323513 | 72,73% | 78,46% |
+| qmr-300-general | 0,2417 | 14,757532 | 19,454795 | 1,3183x | 0,509867 | 74,43% | 75,14% |
 
-En el backend GpuFull, la variante qmr-300-general alcanzo 56,36 tok/s de decodificacion media (9,15 veces mas rapido que los 6,16 tok/s de gpu-hybrid) con idéntico resultado de 2/12 en TITAN.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las suites TITAN, CHIMERA, SCRIBE, CONVERGENCE y MICRO son internas del proyecto QML y no son comparables con benchmarks publicos.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 3.087.141.968 bytes (2,87 GiB) para BF16, 627.078.224 bytes (598 MiB) para INT3 y 570.929.008 bytes (544 MiB) para QMR-300.
-- Cache KV: 28,9 MiB en INT8 para la variante QMR-300 segun la medicion en GpuFull.
-- GPU recomendadas: la model card documenta ejecucion en NVIDIA GeForce RTX 4070 Laptop GPU de 8 GiB mediante Vulkan; el backend WGPU Hybrid usa 197 operaciones lineales en GPU y atencion en CPU.
-- Cabe en GPU de consumo: si, cualquier GPU con al menos 1 GB de VRAM libre para las variantes de 3 bits, y alrededor de 3 GB para la referencia BF16.
-- Opciones de despliegue: exclusivamente Q-Hub / Q-Synapse con el CLI o la aplicacion de escritorio de QML 0.12.0. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento observado: 56,36 tok/s en GpuFull y 6,16 tok/s en gpu-hybrid para QMR-300; 7,85 tok/s para BF16 en gpu-hybrid. La model card advierte que las cifras no son comparaciones controladas entre backends.
+- VRAM estimada para inferencia: pesos en GPU de 3.087 MiB (BF16), 627 MiB (INT3) y 571 MiB (QMR-300); KV cache INT8 de 28,9 MiB en la prueba GpuFull con QMR-300.
+- GPU recomendadas: la evaluacion se realizo en una NVIDIA GeForce RTX 4070 Laptop GPU de 8 GiB con Vulkan; el modelo cabe en cualquier GPU consumer con mas de 1 GiB de VRAM libre en las variantes cuantizadas.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o integradas con soporte Vulkan, usando las variantes INT3 o QMR-300.
+- Opciones de despliegue: exclusivamente Q-Hub / Q-Synapse con el CLI o aplicacion de escritorio qml v0.12.0 (CONVERGENCE). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 56,36 tok/s de decodificacion media con backend GpuFull (QMR-300), 19,87 tok/s con int3-general en WGPU Hybrid y 7,85 tok/s con BF16 en WGPU Hybrid, medidos en un Intel Core i9-14900HX con 32 GiB de RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Ejecutable en ecosistema estandar |
-|---|---:|---|---|---|---|
-| DeepSeek-R1-Distill-Qwen-1.5B-QMF (QMR-300) | 1,777 M | no disponible | QMF v1 | MIT | No (solo QML) |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1,777 M | 32.768 tokens (modelo base Qwen2) | safetensors | MIT | Si (Transformers, vLLM, llama.cpp) |
-| Qwen2.5-1.5B-Instruct | 1.543 M | 32.768 tokens | safetensors, GGUF | Apache 2.0 | Si |
-| Llama-3.2-1B-Instruct | 1.240 M | 128.000 tokens | safetensors, GGUF | Llama 3.2 Community License | Si |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-R1-Distill-Qwen-1.5B-QMF (este) | 1,777M | no disponible | QMF v1 | MIT | Requiere runtime QML |
+| DeepSeek-R1-Distill-Qwen-1.5B (base) | 1,777M | 32.768 tokens (segun modelo base) | safetensors | MIT | Transformers, vLLM, llama.cpp |
+| Qwen2.5-1.5B | 1,54B | 32.768 tokens | safetensors, GGUF | Apache 2.0 | Amplia |
 
-La comparativa de rendimiento frente a estos modelos no esta disponible en la informacion proporcionada, ya que los benchmarks publicados son suites internas de QML sin equivalencia con MMLU, HumanEval o GSM8K.
+La comparativa detallada de rendimiento con alternativas no esta disponible porque la model card no publica benchmarks estandar comparables con MMLU, HumanEval o GSM8K.
 
 ## Limitaciones y advertencias
 
-- El formato QMF no es compatible con el ecosistema estandar: sin el runtime QML 0.12.0 no se puede cargar el modelo, lo que limita su portabilidad y su uso en produccion convencional.
-- La calibracion se hizo con solo 197 tokens en 6 documentos, un corpus muy reducido que puede no representar dominios especializados y sesgar las escalas de cuantizacion.
-- La degradacion es sustancial: en QMR-300 la perplexity sube un 31,83% y el acuerdo top-1 cae al 74,43%; en INT3 el acuerdo top-1 es del 72,73%. El razonamiento multi-paso se resiente de forma notable (2/12 en TITAN para QMR-300 frente a 5/12 en BF16).
-- Riesgo de alucinacion elevado en las variantes de 3 bits, agravado por el modo de razonamiento del modelo base, que genera cadenas de pensamiento largas donde los errores se acumulan.
-- Idiomas: solo ingles declarado; el rendimiento en castellano no esta verificado y probablemente sea deficiente.
-- La licencia MIT del bundle se hereda del modelo base, pero el runtime QML es un proyecto separado cuya licencia y condiciones de uso no se detallan en la model card; conviene revisarlas antes de un despliegue comercial.
-- Publicacion con 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad; las cifras proceden unicamente del autor.
-- El repositorio ocupa 4,9 GB e incluye las tres variantes; conviene descargar solo el artefacto necesario.
+- El formato QMF v1 es propietario y no es cargable por Transformers, llama.cpp, vLLM ni Ollama; requiere el runtime Q-Hub/Q-Synapse v0.12.0, lo que limita la portabilidad y la integracion en pipelines estandar.
+- La cuantizacion QMR-300 degrada la perplejidad un 31,8% respecto a la referencia BF16 y reduce el acuerdo top-1 al 74,43%, con una fidelidad compuesta del 75,14%.
+- La calibracion se realizo con solo 197 tokens en 6 documentos, lo que puede sesgar la cuantizacion hacia dominios muy concretos.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion inherente a un modelo de 1.5B destilado de razonamiento, no cuantificado en la informacion disponible.
+- Los benchmarks publicados son suites internas del proyecto QML (TITAN, CHIMERA, SCRIBE, CONVERGENCE, MICRO) no comparables con estandares publicos.
+- Licencia MIT del modelo base, pero el runtime y el formato QMF pertenecen al proyecto Quantum Morph Laboratory; conviene revisar los terminos del repositorio GitHub antes de uso comercial.
+- El proyecto se etiqueta como experimental y la model card no documenta soporte de tool calling ni capacidades de agentes.
 
 ## Enlaces
 

@@ -2,85 +2,99 @@
 
 ## Resumen
 
-Tiny Qwen3.5 Dense 2M es un modelo de lenguaje de texto, con 2.068.944 parámetros, desarrollado por Naoki Shibata (shibatch) y entrenado desde cero sobre una época completa del corpus de entrenamiento de TinyStories. No es un modelo oficial de Qwen: no contiene pesos originales de Qwen y su tokenizador es un BPE byte-level personalizado de 1.004 tokens, distinto del tokenizador de Qwen3.5. Su propósito es experimental y educativo, no asistencial.
+Tiny Qwen3.5 Dense 2M es un modelo de lenguaje de texto de 2.068.944 parámetros (2,07 M) entrenado desde cero por Naoki Shibata (shibatch) sobre el corpus TinyStories. Utiliza la arquitectura `Qwen3_5ForCausalLM` con tres capas de atención lineal Gated DeltaNet seguidas de una capa de atención completa, y un MLP denso con compuerta en cada capa. No es un modelo oficial de Qwen ni reutiliza pesos originales: es una reimplementación a escala mínima orientada a la investigación y a la validación de la arquitectura Qwen3.5 en un entorno de consumo.
 
-El modelo implementa la arquitectura `Qwen3_5ForCausalLM` con atención híbrida: tres capas de Gated DeltaNet (atención lineal) seguidas de una capa de atención completa, con un MLP denso con compuerta en cada capa. Con 4 capas, `hidden_size` de 256 y una longitud máxima de posición de 1.024 tokens, está diseñado para validar implementaciones de la arquitectura Qwen3.5 y del camino de conversión a GGUF en un entorno de recursos muy limitados.
+El modelo se distribuye con checkpoint en float32 para Transformers, una cuantización GGUF Q4_K_M para llama.cpp y un bloque NextN adicional de 542.016 parámetros para decodificación especulativa (MTP) en llama.cpp. Su contexto máximo es de 1.024 tokens y su vocabulario BPE personalizado de 1.004 tokens (matriz de embeddings de 1.024 filas con filas de relleno sin usar). La licencia es MIT y el único idioma declarado es inglés.
 
-Su relevancia es fundamentalmente técnica: sirve como banco de pruebas reproducible de atención lineal híbrida, cuantización GGUF y ejecución en llama.cpp con un coste de entrenamiento de aproximadamente 26 minutos en una única GPU de consumo. No está pensado como asistente de propósito general.
+Es relevante ahora porque demuestra que la arquitectura híbrida de Qwen3.5 (linear attention + full attention) puede entrenarse completa en unos 25 minutos en una GPU de consumo (RTX 5060 Ti) y ejecutarse en llama.cpp con decodificación especulativa MTP, lo que sirve como banco de pruebas para validar tooling, conversores GGUF y estrategias de cuantización antes de escalar a modelos mayores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 3 capas Gated DeltaNet (atención lineal) + 1 capa de atención completa, MLP denso con compuerta (`Qwen3_5ForCausalLM`) |
-| Parametros totales | 2.068.944 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 1.024 tokens (`max_position_embeddings`) |
-| Tipos de cuantizacion | GGUF Q4_K_M incluido (mezcla de 27 tensores Q4_K entre 55 tensores); conversión reproducible vía `convert_to_gguf.py` |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Qwen3_5ForCausalLM (híbrida: 3 capas Gated DeltaNet de atención lineal + 1 capa de atención completa; MLP denso con compuerta) |
+| Parametros totales | 2.068.944 (2,07 M) en el checkpoint base; +542.016 en el bloque NextN (MTP), total 2.610.960 según metadatos del Hub |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 1.024 tokens (`max_position_embeddings: 1024`) |
+| Tipos de cuantizacion | GGUF Q4_K_M (embeddings/proyección de salida atados en Q8_0 dentro del preset Q4_K_M); checkpoint HF en float32 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT (Naoki Shibata) |
-| Formato de pesos | safetensors (float32, carpeta `hf/`) y GGUF (Q4_K_M, carpeta `gguf/`) |
+| Formato de pesos | safetensors (HF, float32) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3.5 en su variante densa de texto. La pila de 4 capas alterna tres capas de Gated DeltaNet con atención lineal y una capa final de atención completa. Los detalles concretos: `hidden_size` 256, `intermediate_size` 256, 8 cabezas de atención con 1 cabeza KV, `head_dim` 32, 4 cabezas de clave lineales con dimensión 32, 8 cabezas de valor lineales con dimensión 32 y kernel de convolución lineal de 4. Los embeddings están atados (`tie_word_embeddings: true`) y la matriz de embeddings de 1.024 filas incluye filas de relleno no utilizadas. Para el modelo de solo texto, las secciones M-RoPE `[4, 0, 0]` proporcionan a llama.cpp los metadatos necesarios, siendo todos los ejes de posición equivalentes para tokens de texto.
+La arquitectura es una pila de 4 capas con `hidden_size: 256`, `intermediate_size: 256`, 8 cabezas de atención (`head_dim: 32`) y 1 cabeza KV. Las tres primeras capas usan atención lineal Gated DeltaNet con 4 cabezas de clave y 8 cabezas de valor (dimensiones 32), kernel de convolución lineal 4; la cuarta capa es atención completa. Los embeddings de entrada y la proyección de salida están atados (`tie_word_embeddings: true`). El tokenizador es un BPE a nivel de byte personalizado de 1.004 tokens, compartido con un experimento local Tiny Qwen3-Next, no el tokenizador original de Qwen3.5. Para texto, las secciones M-RoPE `[4, 0, 0]` son equivalentes en todos los ejes posicionales y solo existen para satisfacer los metadatos que espera llama.cpp.
 
-El entrenamiento se realizó en float32 con autocast BF16 sobre una NVIDIA GeForce RTX 5060 Ti, usando Flash Linear Attention para acelerar el camino de Gated DeltaNet. Se usaron 2.098.294 historias de entrenamiento y 21.195 de validación (1% reservado), empaquetadas como `BOS + story + EOS` en bloques contiguos de 256 tokens sin relleno, con 2.441.089 bloques de entrenamiento. Se procesaron 624.918.528 tokens en una época, con batch de 32, AdamW, learning rate pico de 4,0e-4, 1.000 pasos de warmup, scheduler warmup + cosine decay hasta el 10% del pico, `weight_decay` 0 y recorte de gradiente 1,0, durante 76.284 pasos. El tiempo total, incluyendo preprocesado, fue de aproximadamente 25 minutos y 45 segundos. La pérdida de validación final sobre 16 batches fue 1,4809 (perplejidad 4,3969), frente a 1,7282 en el paso 10.000; la pérdida de entrenamiento media de los últimos 500 pasos fue 1,4735. El tokenizador es un BPE byte-level personalizado compartido con un experimento local Tiny Qwen3-Next.
+El entrenamiento se realizó en float32 con autocast BF16 sobre una NVIDIA GeForce RTX 5060 Ti, usando Flash Linear Attention para acelerar la ruta Gated DeltaNet y la convolución PyTorch de Transformers (sin `causal-conv1d`). Se procesó el corpus completo de TinyStories en 1 época: 2.119.489 historias totales (2.098.294 de entrenamiento y 21.195 de validación, 1 % retenido), empaquetadas como `BOS + historia + EOS` en bloques contiguos de 256 tokens sin relleno. Fueron 2.441.089 bloques de entrenamiento, 76.284 pasos con `batch_size` 32, 624.918.528 tokens procesados, optimizador AdamW, LR pico 4,0e-4 con warmup de 1.000 pasos y decaimiento coseno hasta el 10 %, `weight_decay` 0 y `gradient_clip` 1,0. El tiempo total incluyendo preprocesado fue de aproximadamente 25 minutos y 45 segundos. El bloque NextN de MTP se entrenó después en una pasada adicional sobre TinyStories (154.107 actualizaciones) con el checkpoint y el tokenizador congelados.
 
 ## Capacidades
 
-- Generación de texto en inglés, limitada a continuaciones de historias infantiles al estilo TinyStories.
-- Razonamiento y código: no disponible; el modelo no ha sido entrenado para estas tareas.
-- Tool calling / function calling: no soportado.
-- Soporte de agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingües: no disponibles; solo inglés.
-- Capacidades especiales: ninguna (sin visión, audio ni modo thinking); es un modelo de solo texto.
-- Compatible con `transformers` (`Qwen3_5ForCausalLM`) y con llama.cpp mediante el GGUF incluido.
+- Generación de texto en inglés a nivel de historia infantil: el modelo está entrenado exclusivamente con TinyStories, por lo que produce continuaciones narrativas simples y coherentes a corto plazo.
+- Razonamiento de corto alcance y coherencia local dentro de ventanas de contexto de hasta 1.024 tokens.
+- No dispone de capacidades de código, matemáticas, visión, audio ni tool calling: el corpus de entrenamiento no las cubre.
+- No soporta function calling ni uso como agente multi-paso.
+- Capacidad multilingüe limitada al inglés; el tokenizador BPE de 1.004 tokens está ajustado al vocabulario de TinyStories.
+- Decodificación especulativa mediante el bloque NextN (MTP) cuando se ejecuta en llama.cpp con `--spec-type draft-mtp`; en la prueba del autor con Q4_K_M se aceptaron 159 de 452 tokens borrador (35,2 %) y la salida greedy coincidió con la decodificación sin MTP en cinco prompts de prueba.
+- Modo conversacional declarado en los metadatos del Hub, aunque el modelo no está diseñado como asistente general.
 
 ## Casos de uso
 
-- Validación de implementaciones de Qwen3.5: sirve para comprobar que una implementación de `Qwen3_5ForCausalLM` o de atención híbrida Gated DeltaNet + atención completa carga y genera correctamente, con un coste de cómputo mínimo.
-- Pruebas de pipelines de conversión HF a GGUF: el repositorio incluye `convert_to_gguf.py`, que reproduce la conversión y cuantización Q4_K_M, útil para verificar herramientas de conversión con tokenizadores BPE personalizados.
-- Docencia y divulgación: permite mostrar de extremo a extremo el ciclo completo de entrenamiento, evaluación, cuantización y despliegue de un modelo de lenguaje en una sola GPU de consumo en menos de media hora.
-- Experimentos de atención lineal: al combinar tres capas Gated DeltaNet con una capa de atención completa, es un banco de pruebas para medir el comportamiento y la estabilidad de la atención lineal en modelos pequeños.
-- Pruebas de integración en llama.cpp: el GGUF Q4_K_M permite validar `llama-completion` y el manejo de metadatos M-RoPE en entornos con recursos muy limitados.
-- Generación de cuentos sintéticos de juguete: puede producir continuaciones breves al estilo TinyStories para probar plantillas de prompts y flujos de generación, sin garantías de coherencia.
+- Banco de pruebas de la arquitectura Qwen3.5: validar la implementación de `Qwen3_5ForCausalLM` con capas Gated DeltaNet y atención completa en Transformers 5.15.0 antes de portar cambios a modelos mayores.
+- Validación de conversores GGUF: usar `convert_to_gguf.py` y el checkpoint de 2 M para comprobar que el pipeline HF→GGUF de llama.cpp maneja correctamente los metadatos M-RoPE y las capas lineales.
+- Pruebas de decodificación especulativa MTP: medir tasas de aceptación de borradores y verificar equivalencia greedy entre decodificación con y sin MTP en un modelo que cabe en cualquier GPU.
+- Docencia e investigación de modelos de lenguaje: ilustrar el ciclo completo de entrenamiento desde cero (tokenizador, dataset, pérdida de validación, cuantización) con un coste de cómputo de menos de media hora en una GPU de consumo.
+- Generación de cuentos infantiles cortos en inglés: continuar prompts tipo "Once upon" con hasta 100 tokens mediante `llama-completion`, útil para demos de inferencia local.
+- Test de integración en CI para servidores de inferencia: desplegar `llama-server` con el GGUF Q4_K_M y el endpoint `/completion` como smoke test ligero de pipelines de despliegue.
+- Evaluación de cuantización: comparar Q4_K_M con el checkpoint float32 en pérdida de perplejidad y calidad de muestras en un modelo donde las diferencias son medibles rápidamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta métricas de diagnóstico de entrenamiento: pérdida de validación final de 1,4809 (perplejidad 4,3969) y pérdida de entrenamiento media de 1,4735 en los últimos 500 pasos. El autor indica explícitamente que estas métricas son diagnósticos de entrenamiento y no benchmarks de lenguaje general.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo reporta métricas de diagnóstico del entrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Pérdida de validación final (16 lotes) | 1,4809 |
+| Perplejidad de validación final | 4,3969 |
+| Pérdida de validación en el paso 10.000 | 1,7282 |
+| Pérdida de entrenamiento media (últimos 500 pasos) | 1,4735 |
+| Tasa de aceptación MTP (Q4_K_M, llama.cpp) | 159/452 tokens (35,2 %) |
+
+El autor advierte explícitamente de que estas cifras son diagnósticos de entrenamiento, no benchmarks de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (2,07 M de parámetros); el GGUF Q4_K_M ocupa unos pocos megabytes.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el entrenamiento se realizó en una NVIDIA GeForce RTX 5060 Ti.
-- Cabe en cualquier GPU de consumo, e incluso en CPU, dada la carga mínima.
-- Opciones de despliegue: `transformers` (con `flash-linear-attention` 0.6.0; `causal-conv1d` opcional, no requerido) y llama.cpp mediante `llama-completion` con el GGUF Q4_K_M.
-- Latencia y throughput estimados: no disponibles; por el tamaño, la latencia será muy baja, pero no se han publicado cifras.
+- VRAM estimada para inferencia: inferior a 10 MB en Q4_K_M (2,07 M de parámetros más el bloque MTP de 542 K); el checkpoint float32 ocupa aproximadamente 8 MB de pesos.
+- GPU recomendadas: cualquier GPU con soporte CUDA, ROCm o incluso CPU; el entrenamiento se hizo en una RTX 5060 Ti, pero la inferencia cabe en cualquier GPU de consumo, integrada o en CPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, GTX 1650, iGPU) y en Raspberry Pi; no requiere A100 ni H100.
+- Opciones de despliegue: Transformers 5.15.0 con `flash-linear-attention` 0.6.0 (ruta de referencia), llama.cpp con `llama-completion` o `llama-server` (soporta MTP con `--spec-type draft-mtp --spec-draft-n-max 3`), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles como cifras publicadas; el tamaño del modelo hace que la latencia esté dominada por el overhead del runtime más que por el cómputo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Tiny Qwen3.5 Dense 2M | 2.068.944 | 1.024 | MIT | Hugging Face (safetensors + GGUF) | Híbrido Gated DeltaNet + atención completa; entrenado en TinyStories |
-| TinyStories baseline (modelos del paper original) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | Referencia del dataset; no se dispone de comparación numérica |
-| Qwen3.5 oficial | no disponible en la información proporcionada | no disponible | no disponible | no disponible | El autor aclara que este modelo no usa pesos ni tokenizador oficiales |
+| Tiny Qwen3.5 Dense 2M | 2,07 M (+542 K MTP) | 1.024 | MIT | Hugging Face (safetensors + GGUF) | Híbrido Gated DeltaNet + atención completa, TinyStories |
+| TinyStories-1M (GPT-Neo) | ~1 M | 2.048 | MIT | Hugging Face | Transformer estándar entrenado en TinyStories |
+| TinyStories-8M (GPT-Neo) | ~8 M | 2.048 | MIT | Hugging Face | Misma familia, mayor escala |
+| Tiny Qwen3-Next (experimento local del autor) | no disponible | no disponible | no disponible | No publicado | Comparte tokenizador BPE de 1.004 tokens |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa.
+La comparación con los modelos TinyStories de GPT-Neo es la más directa por corpus y escala; el resto de alternativas de la familia Qwen3.5 no son comparables en tamaño. No hay datos de benchmarks comunes publicados para esta ficha que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un asistente de propósito general: el autor lo indica explícitamente; está entrenado solo con TinyStories.
-- Riesgo alto de repeticiones, contradicciones y finales abruptos, reconocido por el autor.
-- Solo inglés; sin capacidades multilingües.
-- Contexto muy limitado: 1.024 tokens.
-- No soporta tool calling, agentes ni razonamiento multi-paso.
-- Tokenizador personalizado de 1.004 tokens, distinto del de Qwen3.5; puede requerir validación específica en herramientas de conversión.
-- Licencia MIT, que permite uso comercial, pero el modelo no es adecuado para producción por su calidad y alcance.
-- Las métricas publicadas son diagnósticos de entrenamiento, no benchmarks; no deben interpretarse como rendimiento general.
+- Sesgos: el corpus TinyStories contiene narrativas infantiles sintéticas en inglés; el modelo hereda sus patrones estereotipados y su vocabulario limitado.
+- Riesgo de alucinación y degeneración: el autor señala que, por su tamaño, son posibles repeticiones, contradicciones y finales abruptos; no debe usarse como asistente de propósito general.
+- Contexto muy corto: 1.024 tokens máximos, con entrenamiento en bloques de 256 tokens; más allá de esa longitud la coherencia se degrada.
+- Idioma: solo inglés; el tokenizador de 1.004 tokens no cubre otros idiomas.
+- Licencia MIT: permite uso comercial, pero el modelo no ofrece garantías de calidad ni de seguridad para producción.
+- No es un modelo oficial de Qwen: no incluye pesos originales de Qwen y no debe presentarse como tal.
+- Metadatos M-RoPE `[4, 0, 0]` son un artificio para compatibilidad con llama.cpp; no implican capacidad multimodal.
+- El bloque MTP solo funciona en llama.cpp; `example_generate.py` usa generación estándar de Transformers sin decodificación especulativa.
+- Los checkpoints del optimizador y el log completo de entrenamiento no se distribuyen, lo que limita la reproducibilidad exacta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shibatch/tinyqwen35dense2m
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Documentación de Transformers para Qwen3.5: https://huggingface.co/docs/transformers/model_doc/qwen3_5
+- Documentación de Qwen3.5 en Transformers: https://huggingface.co/docs/transformers/model_doc/qwen3_5
+- Archivos incluidos en el repo: `hf/`, `gguf/tinyqwen35dense2m-Q4_K_M.gguf`, `example_generate.py`, `convert_to_gguf.py`, `artifact_metadata.json`, `eval_text_generation.json`, `qwen3_5_config_dump.json`

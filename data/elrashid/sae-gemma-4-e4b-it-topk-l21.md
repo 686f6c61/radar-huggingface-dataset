@@ -2,95 +2,88 @@
 
 ## Resumen
 
-El modelo `elrashid/sae-gemma-4-e4b-it-topk-l21` no es un modelo de lenguaje generativo, sino un **autoencoder disperso (SAE, sparse autoencoder) de tipo TopK** entrenado sobre las activaciones del flujo residual de la capa 21 de `google/gemma-4-E4B-it`. Lo desarrolla el investigador M. Elrashid (BUiD) como artefacto de interpretabilidad mecanística para el trabajo *The Refusal Slope: A Mechanistic Taxonomy of Feature Fate in Quantized Edge Intelligence*. Su funcion es descomponer las representaciones internas del modelo base en caracteristicas dispersas y monitorizables.
+`elrashid/sae-gemma-4-e4b-it-topk-l21` es un sparse autoencoder (SAE) de tipo TopK entrenado sobre la capa 21 del modelo `google/gemma-4-E4B-it`, publicado por el usuario `elrashid` en Hugging Face. No es un modelo generativo: es una herramienta de interpretabilidad mecanicista que descompone las activaciones internas del modelo base en un conjunto disperso de características interpretables.
 
-El SAE toma activaciones de dimension 2560 (`d_in=2560`) y las proyecta a un diccionario de 40960 caracteristicas (`d_sae=40960`), manteniendo activas como maximo `k=64` en cada paso (TopK). Se entreno con la receta v2 del autor, que incorpora eliminacion del token BOS y estandarizacion por dimension, y alcanza un FVU (fraction of variance unexplained) de 0,2717. El repositorio ocupa 0,8 GB y se distribuye en formato PyTorch bajo licencia MIT, con acceso restringido (gated) en Hugging Face.
+El artefacto se enmarca en el campo de la interpretabilidad y la seguridad en IA: permite analizar qué representaciones internas activa Gemma 4 E4B cuando procesa texto, identificar rasgos monosemánticos y auditar comportamientos del modelo base. El repositorio ocupa 0,8 GB y se distribuye en formato PyTorch con acceso restringido (gated) bajo un acuerdo de uso para investigación.
 
-Su relevancia es doble: por un lado, permite estudiar que caracteristicas internas del Gemma 4 E4B se ven afectadas al cuantizar el modelo para despliegue en dispositivos de borde; por otro, sirve de base para un clasificador logistico de seguridad (`gate-gemma-4-e4b-it-l21`) que puntua la probabilidad de que un prompt sea danino antes de generar. No debe confundirse con un LLM: no genera texto por si mismo.
+Su relevancia radica en que los SAE TopK son una de las técnicas más utilizadas para extraer características interpretables de transformers modernos, y este artefacto concreto está asociado a un modelo base reciente (Gemma 4 E4B) y a una capa específica (capa 21), lo que lo hace útil para estudios de mecanística sobre ese checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder disperso TopK (SAE) sobre flujo residual de transformer |
-| Parametros totales | no disponible (dimension de entrada 2560, diccionario 40960, k=64) |
-| Parametros activos | 64 caracteristicas activas por token (TopK) |
-| Longitud de contexto | no disponible (depende del modelo base) |
-| Tipos de cuantizacion | no disponible (el SAE se distribuye en PyTorch; la cuantizacion aplica al modelo base en el estudio) |
+| Arquitectura | Sparse autoencoder (TopK SAE) sobre activaciones de la capa 21 de `google/gemma-4-E4B-it` |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (depende del modelo base, no del SAE) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Licencia | research-use-access-agreement (acceso restringido, gated) |
 | Formato de pesos | PyTorch (repositorio de 0,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El SAE es un autoencoder de una sola capa con activacion TopK: dado un vector de activacion del flujo residual de la capa 21 del modelo base (dimension 2560), lo codifica en un espacio disperso de 40960 dimensiones y retiene unicamente las `k=64` caracteristicas de mayor magnitud, reconstruyendo despues la activacion original. Esta formulacion fuerza dispersidad exacta y evita el colapso de caracteristicas tipico de los SAE con regularizacion L1.
+Se trata de un sparse autoencoder con activación TopK, una variante de SAE en la que se fuerza la dispersión manteniendo únicamente las K activaciones más altas por token. El SAE se entrena para reconstruir las activaciones de la capa 21 del modelo base `google/gemma-4-E4B-it`, de modo que el diccionario aprendido capture características interpretables de esa capa.
 
-El entrenamiento emplea el dataset `monology/pile-uncopyrighted` y la receta v2 del autor, que combina eliminacion del token BOS y estandarizacion por dimension antes de la codificacion. El resultado es un FVU de 0,2717, metrica que cuantifica la varianza no explicada por la reconstruccion. El SAE se entreno especificamente para el estudio sobre el destino de caracteristicas bajo cuantizacion en inteligencia de borde, comparando el comportamiento de las representaciones del Gemma 4 E4B en precision completa frente a versiones cuantizadas.
+El dataset declarado en las etiquetas del repositorio es `monology/pile-uncopyrighted`, un corpus de texto de dominio general sin material con copyright. No se dispone de información sobre el número de tokens de entrenamiento, la dimensión del diccionario, el valor de K, la función de pérdida exacta ni si se aplicaron técnicas auxiliares (dead feature resampling, normalización, etc.). Tampoco se detalla si el entrenamiento se realizó sobre activaciones residuales, MLP o attention, ni el número de pasos.
 
 ## Capacidades
 
-- Descomposicion de activaciones del flujo residual de la capa 21 de `google/gemma-4-E4B-it` en 40960 caracteristicas interpretables.
-- Extraccion de caracteristicas dispersas con dispersidad exacta controlada (`k=64`).
-- Base para analisis de interpretabilidad mecanistica: identificar caracteristicas asociadas a conceptos, seguridad o comportamiento.
-- Soporte para estudios de cuantizacion: permite medir que caracteristicas se degradan o desaparecen al cuantizar el modelo base.
-- Integracion con el clasificador de seguridad `gate-gemma-4-e4b-it-l21`, que aplica regresion logistica sobre estas caracteristicas para puntuar P(harmful) de un prompt.
-- No genera texto, no soporta tool calling, no tiene capacidades de agente ni multilingues por si mismo.
+- Extracción de características interpretables de las activaciones de la capa 21 de Gemma 4 E4B.
+- Análisis de representaciones internas del modelo base para estudios de interpretabilidad mecanicista.
+- Soporte para auditoría de comportamientos y detección de rasgos asociados a conceptos concretos.
+- No genera texto ni realiza tareas de NLP por sí mismo: es un componente de análisis.
+- No dispone de tool calling, capacidades de agente ni soporte multilingüe propio.
+- No incluye modo de razonamiento ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- **Auditoria de seguridad previa a generacion**: usar las caracteristicas del SAE como entrada a un clasificador logistico que puntue el riesgo de un prompt antes de que el modelo base responda, evitando coste de generacion en peticiones peligrosas.
-- **Analisis de degradacion por cuantizacion**: comparar las activaciones de la capa 21 en el modelo en fp16 frente a versiones de 8 o 4 bits para identificar que caracteristicas se pierden y como afecta a la calidad.
-- **Interpretabilidad mecanistica de Gemma 4 E4B**: localizar caracteristicas asociadas a conceptos concretos (idioma, tema, estilo) y estudiar su activacion en distintos prompts.
-- **Investigacion en seguridad de IA**: reproducir y extender la taxonomia del paper *The Refusal Slope* sobre el destino de caracteristicas relacionadas con rechazo en modelos cuantizados.
-- **Construccion de filtros de contenido**: entrenar clasificadores ligeros sobre las 40960 caracteristicas para deteccion de toxicidad, jailbreak o contenido no deseado.
-- **Depuracion de comportamiento anomalo**: inspeccionar que caracteristicas se activan en respuestas erroneas o alucinadas para diagnosticar la causa interna.
-- **Docencia e investigacion en interpretabilidad**: material reproducible para cursos o laboratorios sobre SAE y analisis de representaciones internas.
+- Auditoría de seguridad de Gemma 4 E4B: usar el SAE para inspeccionar qué características se activan ante prompts sensibles y detectar representaciones asociadas a contenido dañino antes de desplegar el modelo base.
+- Investigación en interpretabilidad mecanicista: analizar la estructura del diccionario aprendido en la capa 21 para estudiar cómo Gemma 4 E4B organiza conceptos en su representación interna.
+- Detección de características "dead" o redundantes: evaluar la utilizad del diccionario y comparar con SAE entrenados en otras capas del mismo modelo.
+- Estudio de monosemanticidad: medir cuántas características del diccionario responden a conceptos únicos y cuantificar la superposición entre ellas.
+- Análisis comparativo entre checkpoints: contrastar las características extraídas de la capa 21 de Gemma 4 E4B con las de otras variantes o versiones del modelo base.
+- Base para técnicas de steering o edición de activaciones: las direcciones aprendidas por el SAE pueden emplearse como punto de partida para intervenir sobre el comportamiento del modelo en investigación controlada.
+- Reproducción de experimentos de interpretabilidad: al estar asociado a un DOI (`10.57967/hf/9446`), sirve como artefacto reproducible en publicaciones o estudios internos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| FVU (fraction of variance unexplained) | 0,2717 |
-| Dimension de entrada (`d_in`) | 2560 |
-| Dimension del diccionario (`d_sae`) | 40960 |
-| Dispersidad (`k`) | 64 |
-| Capa analizada | 21 (flujo residual) |
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un SAE y no de un modelo generativo, las métricas habituales (MMLU, HumanEval, GSM8K) no aplican; las métricas relevantes serían reconstrucción (MSE), fracción de características muertas, L0/L1 de activación y métricas de interpretabilidad, ninguna de las cuales está reportada en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del SAE: el repositorio ocupa 0,8 GB, por lo que cabe en cualquier GPU consumer con al menos 2 GB libres, aunque la inferencia requiere tambien cargar el modelo base `google/gemma-4-E4B-it` para obtener las activaciones.
-- GPU recomendadas para el modelo base: A100, H100 o RTX 4090 para precision completa; RTX 3090 o RTX 4080 para cuantizacion en 8 bits.
-- Cabe en GPU consumer: si, el SAE por si solo cabe en cualquier GPU moderna; el modelo base E4B requiere cuantizacion para GPUs de 8-12 GB.
-- Opciones de despliegue: PyTorch nativo para el SAE; el modelo base puede servirse con vLLM, TGI o llama.cpp segun cuantizacion.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0,8 GB en disco, por lo que la carga del SAE en memoria es manejable en GPU consumer, pero el coste real depende de ejecutar el modelo base Gemma 4 E4B para obtener las activaciones.
+- GPU recomendadas: no disponible. Para ejecutar el modelo base y extraer activaciones se requiere hardware capaz de mover Gemma 4 E4B; para solo cargar el SAE, una GPU consumer con suficiente VRAM para los pesos del SAE es suficiente.
+- Cabe en GPU consumer: sí para el SAE en sí (0,8 GB de pesos); el modelo base determina el requisito real.
+- Opciones de despliegue: no disponible. Al ser un artefacto PyTorch, se carga con `torch.load`/`safetensors` según el formato exacto del repo; no está pensado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimension entrada | Diccionario | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `elrashid/sae-gemma-4-e4b-it-topk-l21` | SAE TopK capa 21 | 2560 | 40960 | MIT | Gated en HF |
-| `elrashid/gate-gemma-4-e4b-it-l21` | Clasificador logistico sobre SAE | 40960 (caracteristicas) | no aplica | no disponible | HF |
-| SAE genericos de Gemma (comunidad) | SAE L1/TopK | variable | variable | variable | HF |
+| Modelo | Tipo | Capa / base | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `elrashid/sae-gemma-4-e4b-it-topk-l21` | TopK SAE | Capa 21 de Gemma 4 E4B | research-use-access-agreement (gated) | Hugging Face, acceso restringido |
+| SAE de Gemma 2 (p. ej. Gemma Scope) | SAE (JumpReLU/TopK) | Varias capas de Gemma 2 | Gemma Terms of Use | Hugging Face, acceso público |
+| SAE de Llama 3 (comunidad) | SAE | Varias capas de Llama 3 | Según autor | Hugging Face |
+| SAE de Pythia (comunidad) | SAE | Varias capas de Pythia | Apache 2.0 / MIT según autor | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento frente a otros SAE en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento (reconstrucción, L0, características muertas) entre este SAE y alternativas, por lo que la comparación se limita a aspectos de disponibilidad, licencia y modelo base.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto ni respuestas; solo transforma activaciones internas.
-- El FVU de 0,2717 implica que una parte significativa de la varianza no se reconstruye; las caracteristicas no capturan toda la informacion del flujo residual.
-- Especifico de la capa 21 y del modelo `google/gemma-4-E4B-it`; no es transferible a otras capas ni a otros modelos.
-- El acceso esta restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
-- No se han documentado sesgos especificos del SAE, pero hereda los sesgos del dataset Pile-uncopyrighted y del modelo base.
-- Riesgo de interpretacion erronea: las caracteristicas dispersas no siempre corresponden a conceptos semanticos claros; requieren validacion empirica.
-- La licencia MIT aplica al SAE, pero el uso del modelo base Gemma esta sujeto a los terminos de Google.
-- No hay informacion publica sobre latencia, throughput ni comportamiento en produccion.
+- Licencia `research-use-access-agreement` con acceso restringido (gated): el uso comercial no está permitido sin autorización expresa y requiere aceptar condiciones en Hugging Face.
+- Al ser un SAE, no es un modelo utilizable para generación, razonamiento ni tareas de NLP; su uso está limitado a análisis e interpretabilidad.
+- No se han publicado métricas de calidad del diccionario (reconstrucción, características muertas, monosemanticidad), por lo que no es posible evaluar su fidelidad sin reproducir el entrenamiento.
+- El SAE está entrenado sobre una capa concreta (capa 21) de un modelo base concreto (`google/gemma-4-e4b-it`); no es transferible a otras capas, otros checkpoints ni otros modelos.
+- El dataset de entrenamiento declarado (`monology/pile-uncopyrighted`) puede introducir sesgos propios del corpus; no se documenta ningún análisis de sesgo.
+- No se especifican hiperparámetros (K, dimensión del diccionario, learning rate, número de pasos), lo que dificulta la reproducibilidad.
+- El modelo base Gemma 4 E4B tiene su propia licencia y condiciones de uso que deben respetarse al utilizar este SAE.
+- Riesgo de alucinación no aplica directamente al SAE, pero sí al modelo base sobre el que se extraen las activaciones.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face del SAE: https://huggingface.co/elrashid/sae-gemma-4-e4b-it-topk-l21
-- Clasificador de seguridad asociado: https://huggingface.co/elrashid/gate-gemma-4-e4b-it-l21
+- Hugging Face: https://huggingface.co/elrashid/sae-gemma-4-e4b-it-topk-l21
+- DOI: https://doi.org/10.57967/hf/9446
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/monology/pile-uncopyrighted
-- DOI del trabajo: https://doi.org/10.57967/hf/9446
+- Dataset declarado: https://huggingface.co/datasets/monology/pile-uncopyrighted

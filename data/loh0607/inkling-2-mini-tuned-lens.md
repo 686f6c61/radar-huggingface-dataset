@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Inkling 2 Mini Tuned Lens es un artefacto de interpretabilidad publicado por la investigadora independiente loh0607 (Lohitha) sobre el modelo base `thinkingmachines/Inkling-2-Mini`, un transformer con arquitectura "looped" en el que las capas 6 a 17 se ejecutan tres veces, produciendo 48 visitas de capa por token a partir de solo 24 capas fisicas. El paquete no contiene los pesos del modelo: incluye 12 traductores lineales de 2304 × 2304 entrenados para mapear estados ocultos intermedios al "espacio" de la capa final, de forma que la cabeza de salida original del modelo pueda leerlos directamente.
+`loh0607/inkling-2-mini-tuned-lens` es un conjunto de lentes ajustadas (tuned lenses) para el modelo Inkling 2 Mini de Thinking Machines, un transformer con bucles (looped transformer) en el que las capas 6 a 17 se ejecutan tres veces, dando lugar a 48 visitas de capa por token a partir de 24 capas. No es una copia del modelo base: contiene únicamente 48 traductores lineales de 2304 × 2304 que proyectan el estado oculto de cada visita de capa al espacio de la capa final, de modo que el propio head de salida del modelo puede interpretar la predicción intermedia.
 
-La tecnica subyacente es el **tuned lens** descrito por Belrose et al. (2023) en *Eliciting Latent Predictions from Transformers with the Tuned Lens* (arXiv:2303.08112). Frente al clasico *logit lens*, que aplica sin mas la cabeza de salida a un estado intermedio, el tuned lens aprende una transformacion afín por capa (`A @ h + b`) que corrige la deriva de representacion entre capas. En este caso, los traductores elevan la coincidencia de la palabra predicha respecto al logit lens del 1-25 % al 48-72 %, segun la visita de capa.
+La técnica sigue el artículo "Eliciting Latent Predictions from Transformers with the Tuned Lens" (Belrose et al., 2023): cada traductor se entrena para aproximar la distribución de salida final del modelo mediante divergencia KL, partiendo de la identidad (equivalente al logit lens). El resultado es una herramienta de interpretabilidad que permite observar cómo se forma la respuesta del modelo a lo largo de las distintas visitas de capa, incluidas las tres pasadas del bucle.
 
-Es relevante ahora porque los modelos con pesos compartidos y multiples pasadas (looped transformers) son una linea activa de investigacion en eficiencia de parametros, y las herramientas de interpretabilidad estandar asumen una correspondencia biunivoca capa-visita que aqui no se cumple. Este release es una **version de investigacion** (0 descargas, 0 likes en el momento de la consulta, publicada el 27 de noviembre de 2026) y esta pensada para quienes analizan el flujo residual interno de Inkling 2 Mini, no para inferencia generativa.
+Su relevancia radica en que los transformers con bucles son una arquitectura emergente y poco explorada, y este repositorio ofrece una implementación lista para usar con la librería oficial `tuned-lens`, con resultados medidos en pasajes retenidos. El repositorio ocupa 1,9 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tuned lens sobre transformer con capas repetidas (looped transformer); 12 traductores lineales de 2304 × 2304 + sesgo de 2304 |
-| Parametros totales | No disponible (los traductores suman 12 × (2304² + 2304) ≈ 63,8 M de parametros; el modelo base no se incluye en el repo) |
+| Arquitectura | Traductores lineales por visita de capa (tuned lens) sobre un transformer con bucles (looped transformer) |
+| Parametros totales | 48 traductores de 2304 × 2304 (matriz A) más sesgo b de 2304; el modelo base no está incluido |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Inkling 2 Mini) |
-| Tipos de cuantizacion | No disponible; pesos de los traductores en fp16 |
-| Idiomas soportados | No disponible (los datos de entrenamiento del lens son TinyStories en ingles y preguntas cortas en formato chat) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; los pesos se publican en fp16 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (`translators.safetensors`) y `params.pt` en el formato de la coleccion `tuned-lens` |
+| Formato de pesos | `translators.safetensors` (safetensors) y `params.pt` (PyTorch) en el formato de la librería tuned-lens |
 
 ## Arquitectura y entrenamiento
 
-Cada traductor es una transformacion afín `A @ h + b` que se aplica al estado oculto `h` en la entrada de una visita de capa concreta; la salida pasa despues por la normalizacion final y la tabla de salida propias de Inkling 2 Mini. Los traductores se inicializan como identidad (equivalente exacto al logit lens) y se entrenan con Adam durante 4 epocas, minimizando la divergencia KL entre la prediccion del lens y la prediccion real del modelo en la capa final. La cobertura es de 12 de las 48 visitas: la visita 5 (preludio), las visitas 9, 12 y 15 en cada una de las tres pasadas del bucle (visitas 9/12/15, 21/24/27 y 33/36/39) y las visitas 43 y 45 (coda, capas fisicas 19 y 21). El mapeo completo visita-capa esta en `layer_visits.json`.
+El modelo base, Inkling 2 Mini, es un transformer con bucles de 24 capas en el que las capas 6 a 17 se ejecutan tres veces, lo que produce 48 visitas de capa por token: visitas 0–5 corresponden al preludio (capas 0–5), visitas 6–17 al primer ciclo del bucle, 18–29 al segundo, 30–41 al tercero y 42–47 a la coda (capas 18–23). Cada traductor es una transformación afín `A @ h + b` que se aplica al estado oculto en la entrada de cada visita, seguida de la normalización final y la tabla de salida del propio Inkling. Una particularidad documentada es que el modelo reinicia cada ciclo del bucle desde la salida del preludio y pasa el trabajo del ciclo anterior mediante "mensajes" con compuerta dentro de las capas, por lo que la entrada de la capa 6 es idéntica en los tres ciclos (visitas 6, 18 y 30).
 
-El conjunto de entrenamiento es reducido: 150 pasajes (texto de TinyStories y preguntas cortas en formato chat) de unas 30 posiciones cada uno, lo que arroja 4.127 posiciones por visita, divididas en 3.303 de entrenamiento y 824 de validacion. Esta escala limitada de datos, junto con el uso de fp16, es una de las principales fuentes de incertidumbre sobre la generalizacion de los traductores fuera del dominio de entrenamiento.
+El entrenamiento utilizó 150 pasajes (texto de TinyStories y preguntas breves en formato de chat), con unas 30 posiciones por pasaje, lo que da 4.127 posiciones por visita (3.303 de entrenamiento y 824 retenidas, divididas por pasaje). El objetivo es la divergencia KL entre la predicción de la lente y la predicción real del modelo en la capa final, usando la tabla de salida y la normalización final reales de Inkling. Cada traductor se inicializa como "sin cambio" (exactamente el logit lens) y se entrena durante 4 épocas con Adam. La librería oficial no aplica el logit soft cap de Inkling (tanh a 30), lo que deja invariantes las predicciones principales.
 
 ## Capacidades
 
-- Lectura de predicciones latentes: proyecta estados ocultos intermedios al espacio de la capa final para inspeccionar que token predecia el modelo en cada visita de capa.
-- Seguimiento del bucle: al cubrir las tres pasadas de las capas 6-17, permite comparar como evoluciona la prediccion a lo largo de las repeticiones.
-- Compatibilidad con la coleccion `tuned-lens` de Alignment Research, lo que facilita reutilizar su codigo de evaluacion y visualizacion.
-- Integracion con NDIF para acceder al modelo base sin descargar pesos localmente.
-- No realiza generacion de texto, tool calling, razonamiento multi-paso, vision ni audio por si mismo: es un instrumento de analisis, no un modelo generativo.
+- Interpretabilidad de modelos: lectura de predicciones latentes en cada una de las 48 visitas de capa, incluidas las tres pasadas del bucle.
+- Visualización de la formación de la respuesta a lo largo de la profundidad del modelo, no solo en las capas finales.
+- Compatibilidad directa con la librería `tuned-lens` de Alignment Research mediante la variable de entorno `TUNED_LENS_REPO_ID`.
+- Correspondencia verificada con la implementación de referencia en `translators.safetensors` en el 100 % de las posiciones retenidas.
+- No incluye generación de texto, tool calling, agentes, visión ni capacidades multilingües propias: es un artefacto de análisis, no un modelo generativo.
 
 ## Casos de uso
 
-- Analisis de flujo residual en looped transformers: inspeccionar en que pasada del bucle el modelo "decide" el siguiente token, comparando las visitas 9, 21 y 33 para la misma capa fisica.
-- Investigacion en interpretabilidad mecanicista: usar los traductores como linea base para estudiar si la informacion intermedia se recupera linealmente, y contrastarlo con sondas entrenadas sobre el estado oculto.
-- Docencia y divulgacion: ilustrar la diferencia entre logit lens y tuned lens con un caso real donde el logit lens falla estrepitosamente (1-5 % de acierto en las capas del bucle frente al 48-60 % del lens afin).
-- Auditoria de sesgos de prediccion temprana: examinar que palabras candidatas aparecen en capas tempranas antes de que el modelo las emita, util para detectar sesgos que se forman en el preludio.
-- Validacion de tecnicas de early exit: medir la calidad de la prediccion en visitas intermedias para decidir si es viable salir antes en tareas de baja exigencia.
-- Reproduccion de resultados: el repo incluye scripts de entrenamiento y evaluacion, de modo que un equipo puede reentrenar los traductores con mas datos o cubrir las 36 visitas restantes.
+- Análisis de mecanismos en transformers con bucles: investigar cómo evoluciona la predicción del modelo a través de los tres ciclos de las capas 6–17, comparando la información disponible en cada visita.
+- Auditoría de razonamiento intermedio: estudiar si el modelo "decide" la respuesta en el bucle o en la coda, como muestra el ejemplo publicado con la pregunta sobre Yo-Yo Ma.
+- Investigación en interpretabilidad comparada: contrastar el comportamiento de un transformer con bucles frente a uno estándar usando la misma metodología de tuned lens.
+- Docencia y divulgación: ilustrar de forma práctica cómo funciona el logit lens y su versión entrenada sobre un modelo real.
+- Desarrollo de sondas y probes: usar las representaciones traducidas como entrada para clasificadores o probes que detecten pasos intermedios ocultos.
+- Validación de técnicas de interpretabilidad: reproducir el experimento de Belrose et al. (2023) en una arquitectura no estándar y medir la mejora frente al logit lens.
+- Integración en pipelines de análisis con NDIF: cargar el modelo base a través de NDIF y aplicar las lentes desde este repositorio para estudiar activaciones sin infraestructura local.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre pasajes reservados (824 posiciones por visita). La metrica es la frecuencia con la que la palabra mas probable segun el lens coincide con la prediccion final real de Inkling 2 Mini:
+Resultados publicados en pasajes retenidos (frecuencia con la que la palabra principal de la lente coincide con la predicción final real de Inkling):
 
-| Zona | Visitas | Logit lens | Tuned lens |
-|---|---|---|---|
-| Preludio (capa 5) | 5 | 3 % | 57 % |
-| Bucle, pasadas 1-3 (capas 9, 12, 15) | 9, 12, 15, 21, 24, 27, 33, 36, 39 | 1-5 % | 48-60 % |
-| Coda (capas 19, 21) | 43, 45 | 12-25 % | 66-72 % |
+| Zona | Logit lens | Tuned lens |
+|---|---|---|
+| Preludio (capas 0–5) | 1–7 % | 46–58 % |
+| Ciclos 1–3 del bucle (capas 6–17) | 1–27 % | 47–69 % |
+| Coda (capas 18–23) | 12–71 % | 66–87 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ni tendria sentido para un artefacto de interpretabilidad.
+Ejemplo en vivo con la pregunta "Which instrument is Yo-Yo Ma famous for playing? Answer in one word." (respuesta real: "Cel"): el logit lens solo encuentra la respuesta en las dos últimas capas, mientras que el tuned lens la muestra formándose en el bucle y convirtiéndose en la predicción principal durante el tercer ciclo (visita 9 de la capa, tercer ciclo: "Cel" como primera opción).
 
 ## Requisitos de hardware
 
-- El repositorio pesa 0,3 GB; los 12 traductores en fp16 ocupan aproximadamente 128 MB, por lo que caben en cualquier GPU consumer, incluso en CPU.
-- La inferencia real requiere el modelo base Inkling 2 Mini, cuyos requisitos de VRAM no estan disponibles en la informacion proporcionada.
-- Alternativa sin hardware propio: ejecutar el modelo base a traves de NDIF (ndif.us) y aplicar los traductores localmente sobre los estados ocultos extraidos.
-- Despliegue: no aplica vLLM, llama.cpp ni Ollama (no hay pesos generativos); el consumo es via PyTorch y la libreria `tuned-lens`.
-- Latencia y throughput: no disponibles; el coste dominante es la extraccion de estados ocultos del modelo base, no la aplicacion del lens.
+- VRAM estimada para inferencia: los traductores ocupan 1,9 GB en fp16; el modelo base Inkling 2 Mini no está incluido y sus requisitos no se detallan en la información disponible.
+- GPU recomendadas: no disponibles para el modelo base; las lentes caben en cualquier GPU consumer con al menos 2–3 GB de VRAM libre.
+- Cabe en GPU consumer: sí, para las lentes; el modelo base requiere acceso aparte (por ejemplo, mediante NDIF).
+- Opciones de despliegue: librería `tuned-lens` (PyTorch) y carga directa de `translators.safetensors`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Modelo base | Cobertura | Metrica (acierto top-1) | Licencia |
-|---|---|---|---|---|
-| Este tuned lens (loh0607) | Inkling 2 Mini (looped, 48 visitas) | 12 de 48 visitas | 48-72 % | Apache 2.0 |
-| Logit lens (baseline sin entrenar) | Cualquiera | Todas las capas | 1-25 % en este modelo | No aplica |
-| Tuned lens de Belrose et al. (2023) | GPT-2, Pythia, etc. | Todas las capas | No disponible en la informacion proporcionada | MIT (codigo) |
-| Sondas sobre estado oculto | Especifico por tarea | Punto unico | No disponible | No disponible |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `loh0607/inkling-2-mini-tuned-lens` | Tuned lens sobre transformer con bucles | 48 traductores 2304 × 2304 | No disponible | Apache 2.0 | Hugging Face |
+| Tuned lens estándar para transformers (Belrose et al., 2023) | Tuned lens sobre transformer convencional | Un traductor por capa | No aplica | No disponible | Librería `tuned-lens` |
+| Logit lens (técnica sin entrenamiento) | Proyección directa sin parámetros | 0 | No aplica | No aplica | Implementación de referencia |
 
-No se conocen otros tuned lens publicados especificamente para Inkling 2 Mini en la informacion disponible.
+No se dispone de datos de benchmarks comparativos frente a otras lentes publicadas para modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Cobertura parcial: solo 12 de las 48 visitas, y siempre leidas en la **entrada** de la visita, no en su salida.
-- Conjunto de entrenamiento muy pequeno (4.127 posiciones por visita, dominio TinyStories y chat corto); la generalizacion a otros dominios o idiomas no esta validada.
-- Pesos en fp16, lo que puede introducir error numerico en la comparacion con el modelo base en bf16 o fp32.
-- El autor advierte explicitamente que el tuned lens lee lo que el modelo **esta a punto de decir**, no pasos intermedios de razonamiento ocultos; para eso hace falta una sonda entrenada sobre el estado oculto.
-- No es un modelo generativo: no debe usarse para producir texto, codigo ni respuestas.
-- Requiere acceso al modelo base y a sus estados ocultos; sin Inkling 2 Mini los traductores son inutiles.
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero el modelo base puede tener condiciones propias que deben verificarse por separado.
-- Publicacion de investigacion con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de los resultados.
+- Conjunto de entrenamiento pequeño: 4.127 posiciones por visita, lo que puede limitar la generalización a dominios distintos de TinyStories y preguntas de chat breves.
+- Pesos en fp16, sin versiones cuantizadas publicadas.
+- La lente lee lo que el modelo está a punto de decir; según el autor, no revela pasos de razonamiento intermedio ocultos (nombró a la persona oculta con una frecuencia similar a la de un nombre no relacionado del prompt), mientras que un probe entrenado sobre el paso oculto sí lo hizo.
+- La librería oficial no aplica el logit soft cap (tanh a 30) de Inkling, aunque las predicciones principales no cambian.
+- La entrada de la capa 6 es idéntica en los tres ciclos del bucle (visitas 6, 18 y 30), por lo que esos tres traductores ven los mismos datos.
+- No es un modelo generativo: no debe usarse para producir texto, código ni respuestas; requiere el modelo base Inkling 2 Mini para funcionar.
+- Los idiomas soportados no están documentados.
+- Aunque la licencia es Apache 2.0, el uso comercial de las lentes depende también de los términos del modelo base Inkling 2 Mini, que no se detallan en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/loh0607/inkling-2-mini-tuned-lens
+- Hugging Face: https://huggingface.co/loh0607/inkling-2-mini-tuned-lens
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paper del tuned lens: https://arxiv.org/abs/2303.08112
-- Codigo y scripts de entrenamiento: https://github.com/Lohitha0607/looped-reasoning
-- Entrada de blog del autor: https://lohitha0607.github.io/2026/11/27/looped-reasoning.html
-- Libreria tuned-lens: https://github.com/AlignmentResearch/tuned-lens
-- NDIF (acceso remoto al modelo): https://ndif.us
+- Artículo del tuned lens: https://arxiv.org/abs/2303.08112
+- Librería tuned-lens: https://github.com/AlignmentResearch/tuned-lens
+- Código y scripts de entrenamiento: https://github.com/Lohitha0607/looped-reasoning
+- Entrada de blog: https://lohitha0607.github.io/2026/11/27/looped-reasoning.html
+- NDIF: https://ndif.us

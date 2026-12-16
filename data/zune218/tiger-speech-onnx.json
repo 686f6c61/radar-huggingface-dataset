@@ -5,7 +5,7 @@
   "author": "zune218",
   "url": "https://huggingface.co/zune218/tiger-speech-onnx",
   "created_at": "2026-12-16T00:33:34.000Z",
-  "updated_at": "2026-12-16T00:35:17.000Z",
+  "updated_at": "2026-12-16T02:03:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "onnx",
+    "coreml",
     "speech-separation",
     "base_model:JusperLee/TIGER-speech",
     "base_model:quantized:JusperLee/TIGER-speech",
@@ -20,12 +21,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 44315200,
-  "storage_human": "44 MB",
+  "storage_bytes": 50571701,
+  "storage_human": "51 MB",
   "context_length": null,
   "base_model": "JusperLee/TIGER-speech",
   "formats": [

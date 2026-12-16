@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RanaGaber/back_ged_syntax_binary_qalb14-15",
+  "slug": "ranagaber-back_ged_syntax_binary_qalb14-15",
+  "author": "RanaGaber",
+  "url": "https://huggingface.co/RanaGaber/back_ged_syntax_binary_qalb14-15",
+  "created_at": "2026-12-16T15:12:50.000Z",
+  "updated_at": "2026-12-16T15:13:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "token-classification",
+    "grammatical-error-detection",
+    "arabic",
+    "back-ged",
+    "custom_code",
+    "ar",
+    "base_model:CAMeL-Lab/bert-base-arabic-camelbert-msa",
+    "base_model:finetune:CAMeL-Lab/bert-base-arabic-camelbert-msa",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 108621314,
+  "parameters_human": "108.6M",
+  "storage_bytes": 2607352692,
+  "storage_human": "2.6 GB",
+  "context_length": null,
+  "base_model": "CAMeL-Lab/bert-base-arabic-camelbert-msa",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

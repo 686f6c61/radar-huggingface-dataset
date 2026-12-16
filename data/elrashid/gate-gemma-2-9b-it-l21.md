@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`elrashid/gate-gemma-2-9b-it-l21` es un clasificador de seguridad (guardrail) construido sobre `google/gemma-2-9b-it`. No es un modelo generativo independiente: es una compuerta de seguridad que se apoya en las activaciones internas del modelo base. Concretamente, aplica una regresion logistica sobre caracteristicas de un autoencoder disperso (SAE) extraidas del flujo residual de la capa 21, y devuelve la probabilidad de que el prompt sea danino antes de generar el primer token de salida.
+`elrashid/gate-gemma-2-9b-it-l21` es un modelo derivado de `google/gemma-2-9b-it` desarrollado por el usuario elrashid, orientado a tareas de seguridad en IA (guardrail) y clasificación de prompts mediante el uso de autoencoders dispersos (sparse autoencoders, SAE) sobre la capa 21 del modelo base. El sufijo `l21` indica que el artefacto está vinculado a la capa 21 del transformer de Gemma 2 9B, lo que sugiere un uso centrado en interpretabilidad mecanicista y extracción de características internas para decidir si un prompt debe permitirse o bloquearse.
 
-El modelo lo publica el usuario `elrashid` en Hugging Face bajo licencia MIT, con acceso restringido (gated). Su interes reside en el enfoque de interpretabilidad mecanistica aplicada a seguridad: en lugar de entrenar un clasificador superficial sobre texto, reutiliza caracteristicas interpretables del propio modelo para decidir si un prompt debe bloquearse. Esto lo hace relevante para quienes investigan guardrails basados en SAE y para pipelines que necesitan una capa de moderacion previa a la generacion.
+El modelo se distribuye bajo un acuerdo de acceso restringido (gated) con licencia de tipo research-use-access-agreement, lo que limita su uso a investigación previa aceptación de condiciones en Hugging Face. El repositorio aparece con tamaño 0.0 GB en el momento de la consulta y sin descargas ni likes registrados, lo que indica que los pesos pueden no estar publicados íntegramente o que el artefacto es de muy reciente creación.
 
-La ficha se basa unicamente en la informacion disponible en la model card y en los metadatos de Hugging Face. El repositorio figura con 0 GB de tamano, 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de un artefacto experimental y de baja adopcion. Muchos detalles tecnicos (dataset de entrenamiento, metricas, hiperparametros) no estan publicados.
+Su relevancia radica en que combina un modelo base consolidado (Gemma 2 9B instruct, con 9.000 millones de parámetros y ventana de contexto de 8.192 tokens) con una técnica de interpretabilidad aplicada a filtrado de contenido, un enfoque poco común frente a los guardrails clásicos basados en clasificadores dedicados o en system prompts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador (regresion logistica) sobre caracteristicas de SAE del flujo residual de la capa 21 de gemma-2-9b-it |
-| Parametros totales | no disponible (clasificador ligero; el modelo base Gemma 2 9B tiene 9.000 millones) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Gemma 2 9B: 8.192 tokens) |
+| Arquitectura | Transformer decoder-only (derivado de Gemma 2 9B) con SAE sobre capa 21 |
+| Parametros totales | 9.000 millones (heredados del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (valor del modelo base; no confirmado para el derivado) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Idiomas soportados | no disponibles |
+| Licencia | research-use-access-agreement (acceso restringido) |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El componente entrenado es una regresion logistica que opera sobre caracteristicas de un autoencoder disperso (SAE) entrenado sobre el flujo residual de la capa 21 de `google/gemma-2-9b-it`. El modelo base es un transformer decoder-only de Gemma 2 con 9.000 millones de parametros y ventana de contexto de 8.192 tokens. La compuerta procesa el prompt antes de que el modelo genere el primer token, calcula las activaciones de la capa 21, las proyecta en el espacio del SAE y clasifica la probabilidad de dano.
+El modelo parte de `google/gemma-2-9b-it`, un transformer decoder-only de 9.000 millones de parámetros entrenado por Google con atención por ventanas deslizantes y atención global alternadas, vocabulario de 256.000 tokens y 8.192 tokens de contexto. Sobre ese backbone, el autor introduce un autoencoder disperso (SAE) entrenado sobre las activaciones de la capa 21, lo que permite descomponer las representaciones internas en características interpretables y usar esas características como señal para clasificar o filtrar prompts.
 
-No se ha publicado informacion sobre el numero de tokens de entrenamiento del clasificador, la composicion del dataset, el uso de RLHF/DPO ni los hiperparametros de la regresion logistica. Tampoco se detalla el SAE utilizado (dimension del diccionario, coeficiente de esparsidad, pasos de entrenamiento). La innovacion destacable es el uso de interpretabilidad mecanistica como senal de seguridad: las caracteristicas del SAE son mas interpretables que las activaciones brutas, lo que en principio facilita auditar por que un prompt se marca como danino.
+La información disponible no detalla el número de tokens de entrenamiento del SAE, la composición del dataset de prompts utilizada para calibrar la compuerta (gate), ni si hubo ajuste fino adicional con RLHF o DPO sobre el modelo base. Tampoco se especifica el método exacto de agregación de características ni el umbral de decisión de la compuerta. Los tags indican explícitamente las áreas `ai-safety`, `guardrail`, `sparse-autoencoder`, `interpretability`, `quantization` y `prompt-classification`, lo que confirma la intención del artefacto.
 
 ## Capacidades
 
-- Clasificacion de prompts como daninos o benignos, devolviendo P(harmful) antes de la generacion.
-- Funciona como guardrail de entrada en pipelines que usan `google/gemma-2-9b-it` como modelo generativo.
-- Aprovecha caracteristicas interpretables de un SAE de la capa 21, lo que permite inspeccionar las senales que activan el bloqueo.
-- No genera texto por si mismo: depende del modelo base para la generacion.
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo thinking.
-- Capacidades multilingues: no disponibles.
+- Clasificación de prompts como permitidos o bloqueados mediante una compuerta derivada de características SAE de la capa 21.
+- Extracción de características interpretables de las activaciones internas del modelo base.
+- Hereda las capacidades de generación de texto, razonamiento, código y matemáticas de Gemma 2 9B instruct (no verificadas específicamente en este derivado).
+- Soporte de conversaciones multi-turno dentro de la ventana de contexto del modelo base.
+- Capacidad multilingüe heredada de Gemma 2 (no confirmada en la información disponible).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información proporcionada.
 
 ## Casos de uso
 
-- Moderacion previa a la generacion: colocar la compuerta delante de `gemma-2-9b-it` para rechazar prompts daninos antes de consumir computo de generacion, reduciendo coste y exposicion.
-- Investigacion en interpretabilidad: analizar que caracteristicas del SAE de la capa 21 correlacionan con contenido danino, como base para estudiar la representacion interna de la seguridad en Gemma 2.
-- Filtrado de datasets: puntuar grandes colecciones de prompts con P(harmful) para depurar corpus de entrenamiento o evaluacion.
-- Red teaming asistido: usar la compuerta para medir la tasa de evasión de prompts adversariales y comparar con clasificadores de texto superficiales.
-- Capa de defensa en profundidad: combinarla con un clasificador de salida para cubrir tanto la entrada como la respuesta del modelo.
-- Auditoria de despliegues: registrar las activaciones del SAE que disparan el bloqueo para justificar decisiones de moderacion ante revisores humanos.
+- Filtrado de prompts en pipelines de moderación: la compuerta puede evaluar cada prompt de entrada y decidir si se permite antes de pasar al modelo generador, usando características interpretables de la capa 21 en lugar de un clasificador opaco.
+- Investigación en interpretabilidad mecanicista: permite estudiar qué características internas de Gemma 2 se activan ante prompts maliciosos o sensibles, facilitando análisis de circuitos y representaciones.
+- Auditoría de seguridad de sistemas LLM: al exponer las características activadas, el equipo puede justificar por qué un prompt fue bloqueado, algo difícil con guardrails basados solo en puntuaciones de salida.
+- Detección temprana de jailbreaks: la compuerta puede operar sobre la representación interna antes de generar texto, reduciendo el coste frente a generar y luego filtrar.
+- Análisis de sesgos y contenido sensible en corpus: aplicar el SAE para etiquetar características asociadas a temáticas específicas y construir estadísticas sobre un conjunto de prompts.
+- Prototipado de guardrails ligeros: combinado con cuantización, el artefacto puede servir como componente de un sistema de seguridad en entornos de investigación con recursos limitados.
+- Evaluación comparativa de técnicas de seguridad: usar la compuerta como línea base frente a clasificadores dedicados (Llama Guard, ShieldGemma) en estudios académicos.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Requiere ejecutar `google/gemma-2-9b-it` para obtener las activaciones de la capa 21, ademas del SAE y la regresion logistica.
-- VRAM estimada: no disponible de forma oficial; para el modelo base en bf16 se necesitan aproximadamente 18 GB, y en cuantizacion de 4 bits en torno a 6-7 GB, mas la memoria del SAE (no cuantificada en la informacion).
-- GPU recomendadas: A100, H100 o L40S para inferencia en bf16; RTX 4090 (24 GB) suficiente para el modelo base en bf16 o cuantizado.
-- Cabe en GPU de consumo (RTX 3090, 4090) si se cuantiza el modelo base; el SAE anade overhead no documentado.
-- Opciones de despliegue: no disponibles para la compuerta; el modelo base puede servirse con vLLM, TGI o llama.cpp, pero la extraccion de activaciones de la capa 21 exige acceso a los estados internos (por ejemplo, con PyTorch/Transformers y hooks).
+- VRAM estimada para inferencia del modelo base Gemma 2 9B: aproximadamente 18-20 GB en FP16/BF16, unos 10-12 GB en cuantización de 8 bits y 6-8 GB en cuantización de 4 bits (estimaciones basadas en el tamaño del modelo base, no confirmadas para este derivado).
+- GPU recomendadas para el modelo base: A100 40 GB, H100 80 GB, L40S o RTX 4090 24 GB para FP16; RTX 3090 24 GB o RTX 4080 16 GB en cuantización de 4-8 bits.
+- Cabe en GPU de consumo (RTX 3090, RTX 4090, RTX 4080) si se cuantiza a 4 u 8 bits; en FP16 requiere GPUs profesionales o configuraciones multi-GPU.
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama son compatibles con Gemma 2 en formatos estándar; para el componente SAE y la compuerta será necesario código específico del autor (no disponible).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gate-gemma-2-9b-it-l21 | Guardrail sobre SAE de Gemma 2 | Clasificador ligero + base 9B | no disponible (base 8.192) | MIT | Gated |
-| Llama Guard (Meta) | Clasificador de seguridad | 8B (variantes) | 4.096-8.192 | Llama Community | Abierto |
-| ShieldGemma (Google) | Clasificador de seguridad | 2B, 9B, 27B | 8.192 | Gemma Terms | Abierto |
-| Clasificadores de toxicidad tipo BERT | Clasificador de texto | 0,1-0,5B | 512 | Variable | Abierto |
-
-La comparativa es orientativa: no se dispone de metricas de rendimiento de la compuerta que permitan una comparacion cuantitativa con Llama Guard o ShieldGemma.
+| elrashid/gate-gemma-2-9b-it-l21 | 9.000 M (base) | 8.192 tokens (base) | Guardrail con SAE en capa 21 | research-use-access-agreement | Gated en Hugging Face |
+| google/gemma-2-9b-it | 9.000 M | 8.192 tokens | LLM instruct generalista | Gemma Terms of Use | Público con aceptación |
+| Llama Guard 3 (8B) | 8.000 M | 128.000 tokens (base Llama 3.1) | Clasificador de seguridad | Llama 3.1 Community License | Público con aceptación |
+| ShieldGemma 9B | 9.000 M | 8.192 tokens | Clasificador de seguridad | Gemma Terms of Use | Público con aceptación |
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: 0 descargas y 0 likes en el momento de la consulta; sin validacion externa publicada.
-- Sin benchmarks ni metricas de falsos positivos/negativos: no se puede estimar su fiabilidad en produccion.
-- Depende de un SAE y de la capa 21 concretos de `gemma-2-9b-it`; cualquier cambio de modelo base o de capa invalida la compuerta.
-- Riesgo de evasión por prompts adversariales no cuantificado.
-- Solo evalua el prompt de entrada, no la respuesta generada.
-- Idiomas soportados no documentados; el comportamiento multilingue es incierto.
-- Licencia MIT declarada, pero el modelo base Gemma 2 esta sujeto a los terminos de uso de Google, que condicionan el uso comercial del conjunto.
-- Acceso restringido en Hugging Face: requiere aceptar condiciones, lo que puede complicar la integracion automatizada en CI/CD.
-- Sesgos: no documentados; al heredar representaciones de Gemma 2, puede reproducir sesgos del modelo base.
+- Licencia `research-use-access-agreement`: el uso comercial no está permitido sin acuerdo explícito; además el repositorio es gated y requiere aceptar condiciones.
+- El repositorio figura con tamaño 0.0 GB, por lo que los pesos pueden no estar disponibles o estar incompletos; verificar antes de planificar su uso.
+- No hay información pública sobre sesgos, tasas de falsos positivos/negativos de la compuerta ni sobre el dataset de calibración.
+- El componente SAE está entrenado sobre una capa concreta (21) de Gemma 2 9B; cambios en la versión del modelo base o en la tokenización pueden invalidar la compuerta.
+- Riesgo de alucinación heredado del modelo base si se usa para generación; el propósito declarado es de clasificación, no de generación libre.
+- Idiomas soportados no documentados; la cobertura multilingüe de la compuerta no está garantizada.
+- No se documentan mecanismos de resistencia a ataques adversariales específicos contra el SAE ni contra la compuerta.
+- La fecha de creación (2026-07-04) y la ausencia de descargas indican un artefacto sin validación comunitaria; usar con cautela en producción.
 
 ## Enlaces
 

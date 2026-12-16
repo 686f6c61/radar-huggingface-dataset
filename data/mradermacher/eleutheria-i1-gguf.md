@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Eleutheria-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo base Eleutheria, desarrollado originalmente por CVLTAI y empaquetado por mradermacher. El modelo base cuenta con 55.518.065.792 parámetros (aproximadamente 55,5 mil millones), lo que lo sitúa en la categoría de modelos densos de gran tamaño, adecuados para tareas de razonamiento complejo y generación de texto de alta calidad. Esta versión GGUF está pensada para facilitar el despliegue en entornos con recursos limitados mediante técnicas de cuantización con imatrix.
+Eleutheria-i1-GGUF es la colección de cuantizaciones en formato GGUF del modelo Eleutheria, desarrollado por CVLTAI y cuantizado por mradermacher. Se trata de un modelo multimodal de tipo Mixture of Experts (MoE) con 55.518.065.792 parámetros totales, etiquetado con las claves qwen4, moe, actgra, value-alignment y multimodal, lo que sugiere una arquitectura derivada de la familia Qwen con alineamiento por valores y capacidades de visión.
 
-La relevancia de esta ficha radica en que el repositorio ofrece un conjunto muy amplio de cuantizaciones (desde IQ1_S hasta Q6_K), lo que permite ejecutar un modelo de 55B en hardware de consumo o en servidores con VRAM moderada, a costa de cierta pérdida de precisión. El autor de la cuantización es mradermacher, conocido en la comunidad por publicar versiones GGUF de modelos populares con calidad optimizada mediante matrices de importancia (imatrix).
+El modelo base está publicado bajo licencia Apache 2.0 y orientado a conversación en inglés, con soporte declarado para transformers y endpoints compatibles. La relevancia de esta ficha radica en que mradermacher ofrece cuantizaciones ponderadas con imatrix en un rango muy amplio de tamaños, desde 19,9 GB (IQ1_S) hasta 51,1 GB (Q6_K), lo que permite desplegar un modelo de más de 55.000 millones de parámetros en hardware de consumo y en estaciones de trabajo con GPUs de 24-48 GB.
 
-No obstante, la información pública disponible sobre el modelo base es muy escasa: no se especifican licencia, idiomas, arquitectura detallada ni datos de entrenamiento en la model card proporcionada. Esta ficha refleja únicamente los datos verificables y marca explícitamente como "no disponible" todo aquello que no se ha podido confirmar.
+El repositorio ocupa 678,0 GB e incluye 24 variantes de cuantización más el fichero imatrix. Los ficheros mmproj para la parte de visión se distribuyen en el repositorio estático hermano (Eleutheria-GGUF), no en este repositorio de cuantizaciones ponderadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, inferido por el formato GGUF y el tamaño) |
-| Parametros totales | 55.518.065.792 (~55,5B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | MoE (Mixture of Experts), etiquetada como qwen4 y actgra; multimodal |
+| Parámetros totales | 55.518.065.792 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix); el modelo base original se distribuye presumiblemente en safetensors |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | inglés (según la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones ponderadas con imatrix); el modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base Eleutheria en la documentación proporcionada. Por el tamaño (55,5B parámetros) y el formato de publicación (GGUF compatible con llama.cpp), se trata con alta probabilidad de un transformer denso, aunque no se confirma si emplea atención lineal, decodificación especulativa u otras innovaciones. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF, DPO o ajuste instruct.
+La información disponible indica que Eleutheria es un modelo MoE multimodal, con etiquetas que apuntan a una arquitectura de la familia Qwen (qwen4) y a un mecanismo denominado actgra, cuyo significado técnico no se detalla en la model card. La etiqueta value-alignment sugiere que el modelo base ha pasado por un proceso de alineamiento orientado a valores, aunque no se especifican los métodos concretos (RLHF, DPO u otros) ni la composición del dataset de entrenamiento.
 
-La única información técnica relevante es que las cuantizaciones se han generado con matrices de importancia (imatrix) y que el proceso de conversión se realizó desde el formato Hugging Face (convert_type: hf). El tag "conversational" sugiere que el modelo está orientado a diálogo, pero no se detalla el proceso de alineación.
+No se dispone de datos sobre el número de tokens de entrenamiento, la proporción de datos de código, matemáticas o multilingües, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. El repositorio de cuantizaciones no incluye información sobre el proceso de entrenamiento del modelo base; toda esa información residiría en la model card de CVLTAI/Eleutheria, no incluida en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" indica que el modelo está ajustado para mantener diálogos multi-turno.
-- Razonamiento y generación de texto general: por su tamaño (55,5B), se espera capacidad para tareas complejas de comprensión y generación, aunque no se documentan capacidades específicas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se especifican idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede desplegarse en infraestructuras de inferencia compatibles con la API de Hugging Face.
+- Generación de texto conversacional en inglés, según la etiqueta conversational y el campo language de la model card.
+- Capacidades multimodales: el modelo está etiquetado como multimodal y la model card indica explícitamente que es un modelo de visión, con ficheros mmproj disponibles en el repositorio estático.
+- Arquitectura MoE, lo que implica que solo una fracción de los parámetros se activa por token, aunque el número de parámetros activos no está disponible.
+- Alineamiento por valores (value-alignment) como característica declarada del modelo base.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: la model card declara únicamente inglés.
+- Modo de razonamiento explícito (thinking mode): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: gracias a las cuantizaciones IQ2/IQ3 y Q4, un modelo de 55,5B puede ejecutarse en GPUs con 24-48 GB de VRAM (por ejemplo, RTX 4090 o A6000), permitiendo experimentación local con un modelo de gran tamaño.
-- Asistente conversacional autoalojado: el tag "conversational" y el formato GGUF permiten integrar el modelo en aplicaciones de chat mediante llama.cpp u Ollama, manteniendo los datos en infraestructura propia.
-- Prototipado rápido de aplicaciones de razonamiento: las cuantizaciones Q4_K_M y Q5_K_M ofrecen un equilibrio entre calidad y tamaño para validar casos de uso antes de migrar a versiones de mayor precisión.
-- Investigación sobre cuantización: el repositorio incluye más de 20 variantes de cuantización, lo que permite comparar el impacto de cada nivel en la calidad de salida para tareas concretas.
-- Generación de texto en pipelines por lotes: con cuantizaciones Q2/Q3 puede desplegarse en servidores con VRAM limitada para tareas de generación masiva donde la latencia no es crítica.
-- Evaluación comparativa de modelos: sirve como base para comparar el rendimiento de un modelo de 55B frente a alternativas más pequeñas en tareas de razonamiento, usando las distintas cuantizaciones como variable de control.
+- Asistente conversacional multimodal en inglés: el modelo puede procesar imágenes junto con texto gracias a su naturaleza multimodal y a los ficheros mmproj del repositorio estático, lo que permite construir asistentes que respondan preguntas sobre capturas, documentos escaneados o fotografías.
+- Análisis de documentos con imágenes: en un pipeline de extracción de información, el modelo puede recibir páginas escaneadas y generar resúmenes o respuestas estructuradas, aprovechando su tamaño de 55.000 millones de parámetros para tareas de comprensión compleja.
+- Despliegue en estaciones de trabajo con GPU única: la cuantización i1-Q4_K_M (36,1 GB) permite ejecutar el modelo en GPUs de 48 GB como la RTX A6000 o la L40S, y la i1-IQ3_M (27,8 GB) en GPUs de 32 GB, manteniendo calidad razonable para uso interno.
+- Evaluación de alineamiento por valores: dado el etiquetado value-alignment, el modelo es adecuado para experimentos de investigación sobre comportamiento alineado y respuestas seguras en dominios sensibles, comparando variantes de cuantización para medir el impacto de la compresión en la alineación.
+- Prototipado con llama.cpp u Ollama: las cuantizaciones i1-Q4_K_S (34,8 GB) e i1-Q4_K_M (36,1 GB) están marcadas como óptimas en relación tamaño/velocidad/calidad, lo que facilita integrar el modelo en aplicaciones locales mediante llama.cpp sin necesidad de infraestructura de servidor.
+- Generación de cuantizaciones propias: el fichero imatrix (0,5 GB) incluido en el repositorio permite a investigadores crear sus propias cuantizaciones ponderadas con calibración específica para su dominio, algo útil si se necesita un equilibrio distinto entre tamaño y calidad.
+- Investigación sobre eficiencia de cuantización en MoE: el rango de 24 variantes desde IQ1_S hasta Q6_K permite estudiar la degradación de calidad de un MoE multimodal de 55.000 millones de parámetros bajo compresión extrema, un caso de interés para quienes investigan despliegue en hardware limitado.
 
 ## Benchmarks y rendimiento
 
@@ -52,45 +54,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización):
-  - IQ1_S / IQ1_M: ~14-16 GB
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: ~16-20 GB
-  - Q2_K / Q2_K_S: ~20-22 GB
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M: ~22-26 GB
-  - Q3_K_S / Q3_K_M / Q3_K_L: ~26-30 GB
-  - IQ4_XS / small-IQ4_NL / Q4_0 / Q4_1: ~30-34 GB
-  - Q4_K_S / Q4_K_M: ~32-36 GB
-  - Q5_K_S / Q5_K_M: ~38-42 GB
-  - Q6_K: ~44-48 GB
-- GPU recomendadas: A100 40/80 GB, H100, RTX A6000 (48 GB) para cuantizaciones altas; RTX 4090 (24 GB) solo para cuantizaciones IQ2/IQ3 o Q3_K_S con offloading parcial.
-- ¿Cabe en GPU de consumo? Sí, en RTX 4090/3090 (24 GB) con cuantizaciones IQ2/IQ3 y posible offloading a RAM; en GPUs de 16 GB solo con cuantizaciones IQ1/IQ2 muy agresivas y rendimiento degradado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF experimental), TGI (no soporta GGUF de forma nativa).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: entre 20 GB (i1-IQ1_M, 20,7 GB) y 52 GB (i1-Q6_K, 51,1 GB), según la cuantización elegida. La opción recomendada i1-Q4_K_M ocupa 36,1 GB.
+- GPU recomendadas: para las cuantizaciones Q4_K_M y superiores, GPUs de 48 GB o más (RTX A6000, L40S, A100 80 GB, H100). Para i1-IQ3_M (27,8 GB) o i1-IQ3_S (27,6 GB), GPUs de 32 GB como la RTX 5090 o la A6000 con margen ajustado.
+- Cabe en GPU de consumo: sí, en configuraciones de 24 GB con cuantizaciones de baja calidad como i1-IQ2_M (24,1 GB) o i1-Q2_K (25,3 GB), aunque la model card advierte de calidad muy baja en esos rangos. En GPUs de 24 GB (RTX 4090, RTX 3090) las opciones prácticas se limitan a IQ2/IQ3 con riesgo de degradación notable.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; también endpoints compatibles según las etiquetas del repositorio. Para la parte de visión es necesario descargar los ficheros mmproj del repositorio estático Eleutheria-GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Eleutheria-i1-GGUF (este) | 55,5B | no disponible | no disponible | GGUF | Hugging Face |
-| Llama 3.3 70B | 70B | 128K | Llama 3.3 Community License | safetensors, GGUF | Hugging Face, Ollama |
-| Qwen2.5 72B | 72B | 128K | Apache 2.0 (mayoría de variantes) | safetensors, GGUF | Hugging Face, Ollama |
-| Mistral Large 2 | 123B | 128K | Mistral Research License | safetensors | API, Hugging Face |
+No se dispone de información suficiente sobre modelos comparables de la misma categoría (MoE multimodal de ~55.000 millones de parámetros) en la información proporcionada. La comparativa con alternativas como Qwen2.5-VL, Llama 3.3 70B o Mixtral 8x7B requeriría datos de benchmarks y especificaciones que no están incluidos en esta ficha.
 
-No se dispone de datos de rendimiento del modelo base Eleutheria para establecer una comparación cuantitativa; la tabla anterior solo compara parámetros, contexto y licencia de alternativas conocidas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Eleutheria-i1-GGUF | 55.518.065.792 | no disponible | Apache 2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible contactar con el autor del modelo base (CVLTAI) antes de usarlo en producción.
-- Idiomas no especificados: no se puede garantizar un rendimiento adecuado en castellano u otros idiomas distintos del inglés.
-- Contexto desconocido: se desconoce la ventana de contexto máxima, lo que limita el diseño de aplicaciones que dependan de contextos largos.
-- Riesgo de alucinación: inherente a los modelos generativos de este tamaño; no se documentan medidas de mitigación.
-- Pérdida de calidad por cuantización: las variantes IQ1/IQ2 pueden degradar notablemente el rendimiento en tareas de razonamiento; se recomienda Q4_K_M o superior para producción.
-- Sin benchmarks publicados: no hay evidencia verificable de rendimiento frente a modelos comparables.
-- Modelo base con escasa documentación: la model card original no detalla datos de entrenamiento, sesgos conocidos ni proceso de alineación.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad.
+- Idiomas: la model card declara únicamente inglés, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; el etiquetado value-alignment sugiere un proceso de alineamiento, pero no se detallan sus criterios ni posibles sesgos residuales.
+- Riesgo de alucinación: no disponible; no hay evaluaciones publicadas en la información proporcionada.
+- Limitaciones de contexto: la longitud de contexto no está disponible, lo que impide valorar su idoneidad para tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base CVLTAI/Eleutheria debe verificarse por si impone condiciones adicionales no reflejadas en este repositorio de cuantizaciones.
+- Caveat importante para producción: las cuantizaciones por debajo de Q3 (especialmente IQ1 e IQ2) están marcadas por el autor como de calidad baja o "para desesperados"; no se recomiendan para producción. Las variantes Q4_K_M y superiores son las únicas con calidad razonable según las notas del repositorio.
+- Visión: los ficheros mmproj no están en este repositorio, sino en el repositorio estático; un despliegue multimodal incompleto si solo se descarga este repositorio.
+- Parámetros activos desconocidos: al ser MoE, el coste real de inferencia depende de los parámetros activos, que no se especifican; las estimaciones de VRAM basadas en el tamaño del fichero son orientativas.
+- Fecha de creación del repositorio: 2026-12-13, según los metadatos del Hub.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Eleutheria-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Eleutheria-i1-GGUF
 - Modelo base: https://huggingface.co/CVLTAI/Eleutheria
-- Perfil del autor de la cuantización: https://huggingface.co/mradermacher
+- Repositorio de cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Eleutheria-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#Eleutheria-i1-GGUF
+- Guía de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests

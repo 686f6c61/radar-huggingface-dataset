@@ -2,86 +2,97 @@
 
 ## Resumen
 
-DawnRank-4B es un reranker de texto en arquitectura cross-encoder, desarrollado por yingchen-ai y derivado por ajuste fino del modelo Yuanbao-Search/Yuanbao-Reranker-4B. Con 4.021.784.576 parametros (unos 4B), su funcion es puntuar la relevancia de un documento respecto a una consulta y a una instruccion del usuario, devolviendo una decision binaria "yes"/"no" a partir de la probabilidad del token correspondiente. Esta pensado para la fase de reordenacion en pipelines de recuperacion aumentada por generacion (RAG) y busqueda semantica.
+DawnRank-4B es un reranker generativo de tipo cross-encoder, multilingue e instruccional, con 4.021.784.576 parametros, publicado por yingchen-ai bajo licencia Apache-2.0. Se obtiene a partir de Yuanbao-Search/Yuanbao-Reranker-4B mediante destilacion tri-profesor con LoRA (r=32, alpha=64) y WiSE-FT en FP32 (0.75/0.25), usando el dataset yingchen-ai/DawnRank-Distill-Data. Su proposito es puntuar pares consulta-documento en pipelines de recuperacion de informacion, con soporte de instrucciones en el prompt.
 
-El modelo se apoya en la familia Qwen3 (tag `qwen3` en el repositorio) y hereda el tokenizador con formato de chat (`<|im_start|>`), lo que permite introducir instrucciones en el prompt y hacer que el reranker sea sensible a requisitos especificos ("instruction-aware"). Soporta chino, ingles y otros idiomas dentro de la etiqueta `multilingual`, y se distribuye con licencia Apache-2.0, lo que facilita su uso comercial sin restricciones adicionales.
+El modelo esta construido sobre la familia Qwen3 (etiqueta qwen3 en el Hub) y expone la tarea text-ranking con pipeline text-ranking. Su innovacion principal es una cabeza de puntuacion diferencial en FP32 que calcula s(q, d) = h_{-1} . (W_yes - W_no), alineando la evaluacion offline con la decodificacion from_2_way_softmax de vLLM y reduciendo el pico de VRAM de puntuacion un 61,8 % respecto al calculo ingenuo de logits sobre todo el vocabulario.
 
-Su relevancia actual radica en que ofrece una alternativa abierta de 4B parametros para reordenacion de alta precision, con pesos en safetensors compatibles con `transformers` y un patron de inferencia sencillo basado en la diferencia de logits entre los tokens "yes" y "no". El informe tecnico esta anunciado como pendiente de publicacion.
+Es relevante porque recupera el rendimiento instruccional sin degradar la recuperacion: mejora +4,20 puntos de p-MRR en FollowIR-3 (6,71 a 10,91) y +1,79 de MRR en InstructIR-test (93,42 a 95,21) frente a su modelo base, manteniendo o superando C-MTEB-4, Extra-3 y Ret-11. Existe tambien un hermano de 0,6B (DawnRank-0.6B).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en transformer causal (familia Qwen3), adaptado para ranking |
+| Arquitectura | Transformer decoder-only (familia Qwen3) con cabeza de puntuacion diferencial FP32 sobre tokens "yes"/"no" |
 | Parametros totales | 4.021.784.576 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en bfloat16/safetensors) |
-| Idiomas soportados | Chino (zh), ingles (en), multilingue |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, inferencia de referencia en bfloat16) |
+| Idiomas soportados | zh, en, multilingue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compatible con transformers) |
+| Formato de pesos | safetensors (tamano del repo: 8,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-DawnRank-4B es un cross-encoder construido sobre un modelo de lenguaje causal de la familia Qwen3, con 4.021 millones de parametros. En lugar de generar texto libre, el modelo evalua conjuntamente consulta, instruccion y documento en un unico pase y emite una respuesta restringida a "yes" o "no". La puntuacion de relevancia se obtiene calculando la diferencia entre los logits de los tokens "yes" y "no" en la capa de salida, tal como muestra el codigo de inicio rapido de la model card. El prompt incluye un prefijo de sistema que define la tarea de juicio y un sufijo de asistente con etiquetas think vacias antes de la respuesta.
+DawnRank-4B es un cross-encoder generativo: recibe un prompt con prefijo de sistema, instruccion, consulta y documento, y puntua el par mediante la diferencia de pesos del vocabulario entre los tokens "yes" y "no" aplicada al estado oculto final en FP32. Esta cabeza diferencial evita el colapso de empates por cuantizacion en BF16 y reduce el pico de VRAM de puntuacion un 61,8 % frente al calculo completo de logits sobre el vocabulario.
 
-El modelo se obtiene por ajuste fino de Yuanbao-Search/Yuanbao-Reranker-4B. No se han publicado en la informacion disponible detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). El autor indica que el informe tecnico se publicara proximamente.
+El entrenamiento parte de Yuanbao-Search/Yuanbao-Reranker-4B y aplica destilacion tri-profesor decontaminada con tres profesores (Qwen3-Reranker-8B, bge-reranker-v2-m3 y Yuanbao-Reranker-4B), usando LoRA con r=32 y alpha=64, seguido de WiSE-FT en FP32 con pesos 0,75/0,25. El dataset de destilacion es yingchen-ai/DawnRank-Distill-Data (split ret_parent_23k y pipeline completo). El codigo de entrenamiento y evaluacion esta disponible en el repositorio GitHub del autor bajo Apache-2.0.
 
 ## Capacidades
 
-- Reordenacion de documentos (reranking) en tareas de recuperacion de informacion, con puntuacion basada en la diferencia de logits entre "yes" y "no".
-- Reranking sensible a instrucciones: el prompt permite especificar requisitos adicionales que el modelo tiene en cuenta al juzgar la relevancia.
-- Procesamiento multilingue, con cobertura declarada de chino, ingles y otros idiomas.
-- Evaluacion conjunta consulta-documento en un unico pase (cross-encoder), lo que permite capturar interacciones finas entre ambos.
-- Integracion con el ecosistema `transformers` mediante `AutoModelForCausalLM` y `AutoTokenizer`.
-- No se documentan en la informacion disponible capacidades de generacion libre, tool calling, agentes, vision ni audio; el modelo esta especializado en ranking.
+- Puntuacion de relevancia consulta-documento en modo cross-encoder (reranking) para motores de busqueda y sistemas RAG.
+- Reranking instruccional: acepta una instruccion en el prompt (etiqueta `<Instruct>`) para adaptar el criterio de relevancia a la tarea.
+- Capacidad multilingue con soporte declarado de chino, ingles y multilingue.
+- Salida de puntuacion continua mediante sigmoide sobre la diferencia de logits "yes"/"no", apta para ordenar candidatos.
+- Compatible con endpoints del Hub (tag endpoints_compatible) y con transformers.
+- No dispone de modo de razonamiento extendido: el prompt de referencia incluye etiquetas think vacias antes de la respuesta.
+- No se declaran capacidades de vision, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Reordenacion en pipelines RAG: tras una primera fase de recuperacion por embeddings o BM25, DawnRank-4B reordena los candidatos segun su relevancia real respecto a la consulta, mejorando la precision del contexto que se entrega al generador.
-- Busqueda empresarial interna: reordenar resultados de un corpus documental corporativo aplicando instrucciones como "prioriza documentos posteriores a 2024" o "descarta contenido duplicado", gracias a la naturaleza instruction-aware del modelo.
-- Atencion al cliente con base de conocimiento: seleccionar los articulos de ayuda mas pertinentes para cada consulta antes de que un LLM redacte la respuesta, reduciendo alucinaciones por contexto irrelevante.
-- Filtrado de resultados en motores de busqueda vertical: puntuar pares consulta-documento en dominios especializados (legal, medico, tecnico) donde la coincidencia lexica es insuficiente.
-- Evaluacion de calidad de datasets de recuperacion: usar el modelo como juez para puntuar pares consulta-documento y construir o depurar conjuntos de entrenamiento para otros recuperadores.
-- Sistemas multilingues de recuperacion: al soportar chino, ingles y otros idiomas, permite reordenar resultados en aplicaciones con usuarios de distintas lenguas sin desplegar un modelo por idioma.
-- Moderacion y priorizacion de contenido: juzgar si un documento cumple una serie de requisitos definidos en la instruccion (por ejemplo, politicas editoriales) y ordenar por cumplimiento.
+- Reranking en pipelines RAG: el modelo reordena los k documentos recuperados por un retriever denso o BM25 antes de pasarlos al LLM generador; su cabeza diferencial FP32 permite integrarlo en vLLM con from_2_way_softmax sin recalcular logits completos.
+- Busqueda web instruccional: con la instruccion "Given a web search query, retrieve relevant passages that answer the query" el modelo puntua pasajes segun la intencion de la consulta, util en motores de busqueda que necesitan reordenar resultados en zh y en.
+- Filtrado de contexto para agentes: dado un contexto recuperado, el modelo descarta fragmentos irrelevantes antes de la generacion, reduciendo tokens de entrada y alucinaciones por contexto ruidoso.
+- Evaluacion de calidad de datasets de recuperacion: el modelo sirve como juez de relevancia (pares consulta-pasaje) para curar corpus de entrenamiento o validar anotaciones humanas.
+- Busqueda empresarial multilingue: en entornos con documentacion en chino e ingles, el cross-encoder puntua pares en ambos idiomas sin cambiar de modelo, aprovechando el soporte multilingue declarado.
+- Reranking con criterios personalizados: la capacidad instruccional permite definir el criterio de relevancia (por ejemplo, "recupera pasajes que respondan a la consulta" frente a "recupera pasajes que mencionen la entidad"), util en dominios legales o tecnicos.
+- Destilacion de un reranker ligero: el hermano DawnRank-0.6B permite desplegar la misma tarea en entornos con menos VRAM, usando DawnRank-4B como referencia de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (SDPA estandar, FP32 DiffHead H2):
+
+| Modelo | C-MTEB-4 (MAP) | MMTEB-4 (MAP) | Extra-3 (MAP) | Ret-11 (MAP) | FollowIR-3 (p-MRR) | InstructIR-test (MRR, 8.371q) |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen3-Reranker-4B (H2/meta) | 66,82 | 79,22 | 77,15 | 74,15 | 14,72 | 87,87 |
+| Yuanbao-Reranker-4B (H2/meta) | 69,57 | 78,39 | 79,70 | 75,54 | 6,71 | 93,42 |
+| DawnRank-4B (H2/meta) | 69,82 | 78,38 | 79,76 | 75,64 | 10,91 | 95,21 |
+
+DawnRank-4B lidera C-MTEB-4, Extra-3, Ret-11 e InstructIR-test (con 91,77 % Top-1 en InstructIR-test), mientras que Qwen3-Reranker-4B mantiene la mejor puntuacion en MMTEB-4 y FollowIR-3.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 8-9 GB solo para los pesos, mas memoria para activaciones y cache KV; en la practica se recomienda reservar 12-16 GB para lotes pequenos.
-- En cuantizacion de 8 bits, la huella de pesos baja a unos 4-5 GB; en 4 bits, a unos 2-3 GB, aunque no se documentan cuantizaciones oficiales publicadas.
-- GPU recomendadas: A100 (40/80 GB) o H100 para despliegues de alto throughput; L40S o A10G para servicio de volumen medio.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas (RTX 4090, RTX 4080, RTX 3090) en bfloat16 con lotes pequenos; en 8 GB (RTX 3070/4060 Ti) requeriria cuantizacion.
-- Opciones de despliegue: `transformers` con `device_map="auto"` (patron documentado en la model card); vLLM o TGI para servir con batching continuo; llama.cpp u Ollama si se generan pesos GGUF, aunque no se documentan en el repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 8 GB solo para pesos (4.021.784.576 parametros a 2 bytes); el repo ocupa 8,1 GB en safetensors.
+- La cabeza diferencial FP32 reduce el pico de VRAM de puntuacion un 61,8 % frente al calculo de logits sobre todo el vocabulario, segun la model card.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cabe en GPU de 16-24 GB (por ejemplo RTX 4090, A10, L4) en bfloat16, y en A100/H100 para mayor throughput.
+- Cabe en GPU consumer de 24 GB en bfloat16; en GPU de 12-16 GB seria necesario cuantizar, aunque no se publican recetas de cuantizacion.
+- Opciones de despliegue: transformers (codigo de referencia en la model card), vLLM (la model card menciona alineacion con from_2_way_softmax), y endpoints del Hub (tag endpoints_compatible). No se documentan soportes para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| DawnRank-4B | 4,02B | No disponible | Apache-2.0 | Cross-encoder instruction-aware, multilingue |
-| Yuanbao-Search/Yuanbao-Reranker-4B | 4B (aproximado) | No disponible | No disponible | Modelo base del que deriva DawnRank-4B |
-| BAAI/bge-reranker-v2-m3 | No disponible | No disponible | No disponible | Reranker multilingue ampliamente usado; sin datos comparativos en esta ficha |
+| Modelo | Parametros | Contexto | C-MTEB-4 (MAP) | MMTEB-4 (MAP) | FollowIR-3 (p-MRR) | InstructIR-test (MRR) | Licencia |
+|---|---:|---|---:|---:|---:|---:|---|
+| DawnRank-4B | 4,02B | no disponible | 69,82 | 78,38 | 10,91 | 95,21 | Apache-2.0 |
+| Yuanbao-Reranker-4B (base) | 4B | no disponible | 69,57 | 78,39 | 6,71 | 93,42 | no disponible |
+| Qwen3-Reranker-4B | 4B | no disponible | 66,82 | 79,22 | 14,72 | 87,87 | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, licencia y disponibilidad.
+DawnRank-4B supera a su modelo base en C-MTEB-4, Extra-3, Ret-11, FollowIR-3 e InstructIR-test, y a Qwen3-Reranker-4B en cuatro de las seis metricas reportadas. Qwen3-Reranker-4B conserva ventaja en MMTEB-4 y FollowIR-3.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks ni un informe tecnico; el rendimiento real frente a alternativas establecidas no esta cuantificado.
-- Al ser un modelo de juicio binario, puede producir falsos positivos o negativos en documentos ambiguos o parcialmente relevantes; conviene calibrar el umbral sobre la diferencia de logits en el dominio de uso.
-- Riesgo de sesgo heredado de los datos de entrenamiento del modelo base; no se documentan evaluaciones de sesgo ni de robustez.
-- La longitud maxima de contexto no esta especificada, lo que impide garantizar el comportamiento con documentos largos.
-- La cobertura multilingue esta declarada de forma generica; el rendimiento en idiomas distintos del chino y el ingles no esta verificado.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en esta ficha; conviene revisar la licencia de Yuanbao-Search/Yuanbao-Reranker-4B antes de un despliegue en produccion.
-- El repositorio tiene muy pocas descargas y ningun "like" en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
-- El patron de inferencia depende de los identificadores de token "yes" y "no" y del formato de chat de Qwen3; modificaciones en el tokenizador o en el prompt pueden alterar la puntuacion.
+- Es un modelo de reranking, no un generador de texto: no debe usarse para generar respuestas, codigo o razonamiento abierto.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero la puntuacion puede ser erronea en pares fuera de distribucion o con instrucciones ambiguas.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que limita planificar el truncado de documentos largos.
+- El soporte multilingue se declara de forma generica (zh, en, multilingue); no hay evaluaciones publicadas por idioma mas alla de los conjuntos C-MTEB y MMTEB.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Yuanbao-Reranker-4B no tiene licencia documentada en la informacion disponible; conviene verificar la cadena de licencias antes de produccion.
+- El modelo tiene 56 descargas y 0 likes en el Hub, por lo que la validacion comunitaria es escasa.
+- La evaluacion se realizo con SDPA estandar y FP32 DiffHead H2; los resultados pueden variar con otras implementaciones de atencion o cuantizacion.
+- No se publican recetas de cuantizacion ni soporte para motores distintos de transformers y vLLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yingchen-ai/DawnRank-4B
+- Dataset de destilacion: https://huggingface.co/datasets/yingchen-ai/DawnRank-Distill-Data
+- Hermano de 0,6B: https://huggingface.co/yingchen-ai/DawnRank-0.6B
+- Codigo de entrenamiento y evaluacion: https://github.com/yingchen066/DawnRank
 - Modelo base: https://huggingface.co/Yuanbao-Search/Yuanbao-Reranker-4B
-- Informe tecnico: anunciado como pendiente de publicacion, sin enlace disponible.

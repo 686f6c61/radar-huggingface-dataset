@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "irenkadj/xlmr-large-uk-persuasion-detection",
+  "slug": "irenkadj-xlmr-large-uk-persuasion-detection",
+  "author": "irenkadj",
+  "url": "https://huggingface.co/irenkadj/xlmr-large-uk-persuasion-detection",
+  "created_at": "2026-12-16T20:53:56.000Z",
+  "updated_at": "2026-12-16T20:55:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "uk",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 559892482,
+  "parameters_human": "559.9M",
+  "storage_bytes": 1136931268,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

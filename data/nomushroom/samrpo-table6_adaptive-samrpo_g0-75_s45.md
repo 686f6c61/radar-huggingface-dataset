@@ -2,56 +2,62 @@
 
 ## Resumen
 
-El modelo `samrpo-table6_adaptive-samrpo_g0.75_s45` es un checkpoint de investigación publicado por el usuario noMushroom, resultado de un experimento de aprendizaje por refuerzo (RL) sobre el modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-7B`. No se trata de un modelo entrenado desde cero, sino de un ajuste fino con la técnica SA-MRPO (un esquema de optimización con múltiples recompensas), aplicado específicamente al razonamiento matemático con control adaptativo de la longitud de la respuesta.
+`samrpo-table6_adaptive-samrpo_g0.75_s45` es un checkpoint experimental de ajuste fino mediante aprendizaje por refuerzo publicado por el usuario noMushroom. Parte del modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-7B`, un transformer denso de 7.615.616.512 parámetros derivado de la familia Qwen2, y aplica el método SA-MRPO (multi-reward reinforcement learning) con un factor γ = 0.75 y semilla 45. El objetivo del entrenamiento es el razonamiento matemático adaptativo: combinar una recompensa de corrección con una recompensa cuadrática de longitud que penaliza respuestas fuera del intervalo de 1024 a 2048 tokens.
 
-El checkpoint corresponde al segundo run de la configuración etiquetada como "Table 6" del paper asociado al código de SA-MRPO, con un hiperparámetro γ = 0.75 y semilla 45. La recompensa combina corrección de la respuesta con una penalización cuadrática de longitud en el rango (L_min, L_max) = (1024, 2048) tokens, de modo que el modelo aprende a razonar de forma más concisa sin perder precisión. El entrenamiento se realizó durante una época (149 pasos) sobre DeepScaleR-Preview.
+El checkpoint se entrenó durante una época (149 pasos) sobre el conjunto DeepScaleR-Preview, con 4 respuestas por prompt, 256 prompts por paso, tasa de aprendizaje de 1e-6 y un límite de 4096 tokens por respuesta. Corresponde a la configuración `samrpo/configs/table6_adaptive.yaml` y a la tabla 6 de los experimentos del autor. Su relevancia es fundamentalmente de investigación: permite reproducir y comparar variantes de RL multi-recompensa orientadas a controlar la longitud de las cadenas de razonamiento sin degradar la precisión.
 
-Su relevancia es fundamentalmente metodológica: sirve para reproducir y auditar experimentos de RL multi-recompensa sobre modelos de razonamiento de 7B, y sus pesos en float32 están disponibles bajo licencia MIT. Al ser un artefacto de investigación con cero descargas y sin model card extendida, debe tratarse como material de estudio, no como un modelo listo para producción.
+El modelo se distribuye en float32 con pesos safetensors, licencia MIT y compatibilidad con el pipeline `text-generation` de transformers y con text-generation-inference. No es un modelo de producción generalista, sino un artefacto de laboratorio con evaluación externa publicada en cuatro benchmarks matemáticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), derivada del modelo base DeepSeek-R1-Distill-Qwen-7B |
-| Parametros totales | 7.615.616.512 (7,6B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explícita; el entrenamiento usó un límite de respuesta de 4.096 tokens y el modelo base Qwen2 soporta contexto extendido (el valor exacto no se indica en la información proporcionada) |
-| Tipos de cuantizacion | no disponible (los pesos se publican en float32; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (la model card no especifica idiomas; el modelo base tiene cobertura multilingüe, pero no se detalla) |
+| Arquitectura | Transformer denso de la familia Qwen2 (heredada de DeepSeek-R1-Distill-Qwen-7B) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la model card; el entrenamiento y la evaluación usan un límite de respuesta de 4096 tokens |
+| Tipos de cuantizacion | no disponible en la model card; los pesos se publican en float32 y son cuantizables con herramientas estándar (GGUF, AWQ, GPTQ) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32), compatible con transformers |
+| Formato de pesos | safetensors (float32) |
+| Tamano del repositorio | 30,5 GB |
+| Modelo base | deepseek-ai/DeepSeek-R1-Distill-Qwen-7B |
+| Metodo de entrenamiento | SA-MRPO, γ = 0.75, semilla 45 |
+| Dataset de entrenamiento | DeepScaleR-Preview |
+| Descargas / likes | 35 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base DeepSeek-R1-Distill-Qwen-7B, un transformer decoder-only de la familia Qwen2 con aproximadamente 7,6 mil millones de parámetros, destilado a partir de DeepSeek-R1. Sobre esta base, el checkpoint aplica SA-MRPO, un método de optimización por política con múltiples recompensas que combina una señal de corrección (exactitud de la respuesta) con una recompensa cuadrática de longitud. En esta configuración concreta, γ = 0.75 y el rango objetivo de longitud es (1024, 2048) tokens.
+La arquitectura es la del modelo base DeepSeek-R1-Distill-Qwen-7B: un transformer denso con normalización RMSNorm, atención con RoPE y tokenizador Qwen2, del que se heredan todos los hiperparámetros estructurales. El checkpoint no introduce cambios arquitectónicos; la totalidad de la diferencia respecto al base reside en el ajuste por refuerzo.
 
-El entrenamiento consistió en una época de 149 pasos sobre el dataset DeepScaleR-Preview, con 4 respuestas por prompt, 256 prompts por paso, tasa de aprendizaje de 1e-6 y un límite de 4.096 tokens por respuesta. No se documentan en la información disponible detalles sobre la composición exacta del dataset, el uso de RLHF/DPO adicional ni innovaciones de inferencia como decodificación especulativa. Un aspecto relevante es que estos pesos provienen de un segundo run de la misma configuración: como el muestreo de rollouts no es determinista, los resultados pueden diferir de los reportados en el paper (que corresponden al primer run, cuyos pesos ya no están disponibles).
+El entrenamiento aplica SA-MRPO con una configuración adaptativa de recompensa: una señal de corrección (exactitud de la respuesta matemática) combinada con una recompensa cuadrática de longitud definida sobre el intervalo (L_min, L_max) = (1024, 2048) tokens. Esto incentiva respuestas que ni sean excesivamente cortas ni se extiendan más allá de 2048 tokens. Se ejecutó una época completa (149 pasos) sobre DeepScaleR-Preview, con 4 muestras por prompt, 256 prompts por paso, tasa de aprendizaje 1e-6 y un límite de generación de 4096 tokens durante el muestreo. El autor no documenta en la model card el uso de DPO, RLHF clásico ni datos adicionales fuera de DeepScaleR-Preview.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso, heredado del modelo base DeepSeek-R1-Distill-Qwen-7B.
-- Razonamiento matemático orientado a problemas de competición (AIME, AMC, MATH, Minerva).
-- Control adaptativo de la longitud del razonamiento: el entrenamiento con recompensa de longitud favorece respuestas más concisas dentro del rango objetivo.
-- Generación de cadenas de razonamiento con etiquetas think, propias de la familia R1.
-- Capacidad multilingüe heredada del modelo base, aunque no documentada explícitamente en la model card.
-- Soporte de tool calling / function calling: no disponible de forma explícita en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado específicamente; el modelo puede encadenar razonamiento, pero no se garantiza un modo agente entrenado.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto y razonamiento matemático de varios pasos, con cadenas de razonamiento (etiquetas think heredadas del modelo base DeepSeek-R1-Distill).
+- Resolución de problemas de competición matemática (AIME, AMC, MATH, Minerva) bajo decodificación greedy.
+- Control adaptativo de la longitud de la respuesta: el entrenamiento con recompensa cuadrática de longitud favorece respuestas en el rango 1024-2048 tokens, con una media observada de 894 tokens en evaluación.
+- Generación de código y razonamiento general: capacidades heredadas del modelo base, aunque no evaluadas en esta model card.
+- Soporte de tool calling y function calling: no documentado en la model card; depende de las capacidades del base.
+- Soporte de agentes y razonamiento multi-paso: no documentado específicamente; el modelo base Qwen2 admite plantillas de chat conversacional.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas.
+- Modo de pensamiento extendido (thinking): heredado del base, sin control explícito documentado más allá del límite de 4096 tokens.
 
 ## Casos de uso
 
-- Investigación en RL multi-recompensa: reproducir y comparar el efecto de la penalización de longitud sobre la precisión en matemáticas, usando el checkpoint como referencia del segundo run de la configuración Table 6.
-- Evaluación de concisión en razonamiento: analizar cómo el modelo reduce el número medio de tokens de respuesta (894 de media en el conjunto evaluado) frente a su modelo base, útil para estudiar el equilibrio precisión/longitud.
-- Benchmarking de modelos de razonamiento de 7B: servir como punto de comparación en suites como MATH500, AMC23, AIME24 o Minerva con decodificación greedy y límite de 4.096 tokens.
-- Docencia y formación: ilustrar en cursos de aprendizaje por refuerzo cómo se aplica una recompensa compuesta (corrección + longitud) sobre un modelo destilado.
-- Generación de soluciones matemáticas paso a paso en entornos controlados: con decodificación greedy y prompts bien acotados, para tareas de resolución de problemas donde se prioriza la trazabilidad del razonamiento.
-- Auditoría de reproducibilidad: comparar los resultados de este segundo run con los del paper para cuantificar la variabilidad debida al muestreo no determinista de rollouts.
+- Reproducción de experimentos de RL multi-recompensa: el checkpoint permite replicar la fila de la tabla 6 del estudio SA-MRPO con la configuración `table6_adaptive.yaml`, comparando el efecto de γ = 0.75 y la semilla 45 frente a otras variantes.
+- Investigación sobre control de longitud en cadenas de razonamiento: sirve para estudiar cómo una recompensa cuadrática sobre (1024, 2048) tokens afecta a la precisión y a la verbosidad en problemas de matemáticas, midiendo la relación entre tokens medios y exactitud.
+- Evaluación de métodos de RL sobre modelos destilados: al partir de DeepSeek-R1-Distill-Qwen-7B, permite aislar el efecto del ajuste por refuerzo respecto al modelo base sin cambiar la arquitectura ni el tokenizador.
+- Generación de soluciones matemáticas con presupuesto de tokens acotado: en pipelines donde el coste por respuesta importa, el modelo produce soluciones con una media de 894 tokens en los benchmarks evaluados, lo que facilita estimar coste y latencia.
+- Benchmarking interno de infraestructura de evaluación: el repositorio incluye scripts (`prepare_matheval.py`, `eval_math.py`) que permiten integrar el checkpoint en una batería de evaluación matemática reproducible con soporte multi-GPU (`--tp`, 4 GPUs por defecto).
+- Fine-tuning posterior como punto de partida: al estar liberado en float32 y con licencia MIT, puede usarse como inicialización para nuevos experimentos de RL o SFT en dominios matemáticos.
+- Docencia y formación en RL para LLM: el checkpoint y su configuración asociada constituyen un ejemplo concreto y reproducible de entrenamiento con recompensas compuestas.
 
 ## Benchmarks y rendimiento
 
-Evaluación externa con decodificación greedy y límite de 4.096 tokens, según la model card:
+Evaluación externa publicada por el autor, con decodificación greedy y límite de 4096 tokens:
 
-| Benchmark | Problemas | Precisión (%) | Tokens medios de respuesta |
+| Benchmark | Problemas | Precision (%) | Tokens medios de respuesta |
 |---|---|---|---|
 | AIME24 | 30 | 30,00 | 1534 |
 | AMC23 | 83 | 59,04 | 931 |
@@ -59,42 +65,42 @@ Evaluación externa con decodificación greedy y límite de 4.096 tokens, según
 | Minerva | 272 | 28,31 | 525 |
 | Media | — | 48,39 | 894 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos ni métricas adicionales (por ejemplo, HumanEval o GSM8K).
+No se han publicado en la información disponible resultados comparativos frente al modelo base ni frente a otras variantes de SA-MRPO.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 30,5 GB solo para los pesos, más memoria para el contexto y el estado de atención; se recomienda al menos 40-48 GB en FP32.
-- En bfloat16: en torno a 15-16 GB de pesos, lo que permite ejecución en una GPU de 24 GB (RTX 3090/4090) con contexto moderado.
-- En cuantización de 8 bits: alrededor de 8 GB de pesos; en 4 bits, en torno a 4-5 GB, aunque no se documentan variantes cuantizadas oficiales.
-- GPU recomendadas: A100 (40/80 GB) o H100 para FP32/BF16 sin restricciones de contexto; RTX 4090 o L40S para BF16; GPUs consumer de 16-24 GB para cuantización.
-- Opciones de despliegue: transformers (soporte oficial documentado), text-generation-inference (etiqueta `text-generation-inference` presente) y compatibilidad con endpoints; llama.cpp/Ollama requerirían conversión a GGUF, no disponible de forma oficial.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en float32: aproximadamente 30,5 GB solo para pesos, más overhead de activaciones y caché KV; no cabe en GPUs de consumo.
+- VRAM estimada en bfloat16: alrededor de 15,2 GB de pesos, lo que permite ejecución en una GPU de 24 GB (RTX 3090, RTX 4090, A10G) con margen limitado para contexto largo.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 7,6 GB de pesos; en 4 bits, alrededor de 3,8 GB, lo que permite ejecución en GPUs de consumo de 8-12 GB.
+- GPUs recomendadas: A100 40/80 GB, H100, L40S para evaluación a precisión completa; RTX 4090 o A6000 para bfloat16; RTX 3060/4060 Ti de 12 GB o superiores para cuantización de 4 bits.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM`), text-generation-inference (el repositorio está marcado como `endpoints_compatible`), vLLM, llama.cpp y Ollama tras conversión a GGUF, aunque el autor no publica artefactos cuantizados.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Los scripts de evaluación del autor asumen 4 GPUs por defecto (`--tp 4`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento matemático | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| samrpo-table6_adaptive-samrpo_g0.75_s45 | 7,6B | no disponible explícito | Media 48,39% en AIME24/AMC23/MATH500/Minerva | MIT | Hugging Face (repo propio) |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B (modelo base) | 7,6B | contexto Qwen2 (valor no indicado) | no disponible en esta ficha | MIT | Hugging Face |
-| Otros checkpoints SA-MRPO del mismo autor | 7,6B (misma base) | no disponible | no disponible | MIT | Hugging Face (repos del autor) |
+| samrpo-table6_adaptive-samrpo_g0.75_s45 | 7,6 B | no disponible (límite de respuesta 4096) | Media 48,39 % en AIME24/AMC23/MATH500/Minerva | MIT | Hugging Face, 35 descargas |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B (modelo base) | 7,6 B | no disponible en esta ficha | No comparado en la model card | MIT | Hugging Face |
+| Otras variantes SA-MRPO del mismo autor | 7,6 B | no disponible | No disponible | MIT | Hugging Face (no referenciadas en la información) |
 
-La comparación directa con el modelo base y con otros checkpoints del mismo experimento requiere consultar sus respectivas model cards, ya que la información proporcionada no incluye sus métricas.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa con alternativas de la misma categoría no está disponible.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de investigación: no hay model card extendida, ni documentación de sesgos, ni garantías de calidad para uso general.
-- Los pesos corresponden a un segundo run con muestreo no determinista; los resultados pueden no coincidir con los del paper, que usa el primer run (no disponible).
-- Riesgo de alucinación inherente a los modelos de razonamiento destilados, especialmente fuera del dominio matemático.
-- El entrenamiento se centró en matemáticas (DeepScaleR-Preview); el rendimiento en otros dominios (código, conocimiento general, conversación) no está documentado.
-- Idiomas soportados no especificados; el comportamiento multilingüe no está validado en esta ficha.
-- No se documentan variantes cuantizadas oficiales, lo que limita el despliegue en hardware modesto sin conversión manual.
-- Licencia MIT: permite uso comercial, pero el usuario debe verificar las condiciones del modelo base y del dataset de entrenamiento.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+- Es un checkpoint experimental de investigación: no ha pasado un proceso de alineación de seguridad ni de evaluación de sesgos documentado.
+- Riesgo de alucinación inherente a los modelos de razonamiento destilados; no se han publicado tasas de error factual fuera del dominio matemático.
+- La evaluación se limita a cuatro benchmarks matemáticos con decodificación greedy; no hay datos de rendimiento en código, conversación general ni tareas multilingües.
+- Idiomas soportados no declarados: se desconoce el comportamiento fuera del inglés y del dominio matemático.
+- La recompensa de longitud está calibrada para el intervalo (1024, 2048) tokens; respuestas fuera de ese rango pueden degradarse o truncarse si se aplica un límite de generación inferior a 4096 tokens.
+- El repositorio ocupa 30,5 GB por almacenar los pesos en float32; el despliegue en producción exige conversión a bfloat16 o cuantización.
+- Licencia MIT heredada del modelo base: permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- El modelo base es una destilación de DeepSeek-R1 sobre Qwen2-7B; las limitaciones del base (contexto efectivo, sesgos del corpus de entrenamiento) se trasladan al checkpoint.
+- No se documenta soporte de tool calling, agentes ni multimodalidad; asumir su disponibilidad requiere validación propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/noMushroom/samrpo-table6_adaptive-samrpo_g0.75_s45
+- Hugging Face: https://huggingface.co/noMushroom/samrpo-table6_adaptive-samrpo_g0.75_s45
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
-- Configuración del experimento en el código: `samrpo/configs/table6_adaptive.yaml` (repo de código de SA-MRPO, ruta indicada en la model card; URL no disponible)
-- Paper de SA-MRPO: no disponible en la información proporcionada
-- Repositorio de código de SA-MRPO: no disponible en la información proporcionada
+- Configuración de entrenamiento referenciada: `samrpo/configs/table6_adaptive.yaml` (repositorio de código del autor, no enlazado en la model card)
+- Scripts de evaluación referenciados: `scripts/prepare_matheval.py`, `scripts/eval_math.py` (repositorio de código del autor, no enlazado en la model card)

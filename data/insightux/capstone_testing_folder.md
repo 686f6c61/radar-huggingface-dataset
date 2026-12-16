@@ -2,88 +2,84 @@
 
 ## Resumen
 
-InsightUX/capstone_testing_folder no es un modelo de lenguaje, sino un paquete de aplicacion de escritorio para Windows orientado a la investigacion de experiencia de usuario mediante eye-tracking. Lo publica el usuario InsightUX en Hugging Face bajo licencia MIT y contiene el codigo fuente completo de una aplicacion, herramientas de evaluacion guiada, pruebas automatizadas, un modelo de mirada en formato ONNX (models/gaze_cnn_v4.onnx) con sus datos externos y un checkpoint de calibracion (checkpoints/best_model_v4.pt). El repositorio ocupa aproximadamente 0,1 GB.
+InsightUX/capstone_testing_folder no es un modelo de lenguaje, sino un paquete de proyecto completo publicado en Hugging Face que contiene el codigo fuente de una aplicacion de escritorio para Windows, herramientas de evaluacion guiada, tests automatizados y un modelo ONNX de seguimiento ocular (gaze tracking) junto con un checkpoint de calibracion. Lo desarrolla el usuario InsightUX y se distribuye bajo licencia MIT.
 
-El componente de aprendizaje automatico es una red neuronal convolucional (CNN) para estimacion de la mirada, exportada a ONNX, que se usa junto con la webcam del equipo para calibrar y validar la posicion de la mirada del usuario. La aplicacion incluye ademas un modo de evaluacion guiada con 16 comprobaciones, incluida una calibracion nueva y una validacion de nueve objetivos, asi como pruebas unitarias y de integracion ejecutables con pytest.
+El componente de aprendizaje automatico es `models/gaze_cnn_v4.onnx` (con datos externos) y su checkpoint `checkpoints/best_model_v4.pt`, orientados a estimar la direccion de la mirada a partir de la webcam. El repositorio resuelve el problema de reproducir un entorno de investigacion UX: incluye un lanzador guiado con 16 comprobaciones, calibracion y validacion con nueve objetivos, y un conjunto de pruebas de regresion con pytest.
 
-Es relevante como ejemplo de proyecto final (capstone) reproducible de investigacion UX: empaqueta el pipeline completo de captura, calibracion, medida y generacion de informes (REPORT_TABLES.html y CSV de las tablas 5.1 a 5.5). No debe confundirse con un modelo generativo: no hay pesos de transformer, tokenizador ni pipeline de inferencia de texto publicados en la informacion disponible.
+Es relevante como ejemplo de empaquetado reproducible de un pipeline de investigacion con vision por computador en local, no como un modelo generativo. El tamano del repositorio es de aproximadamente 0,1 GB y no se proporcionan datos de arquitectura, parametros ni contexto del modelo CNN.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN para estimacion de mirada (gaze_cnn_v4), exportada a ONNX; aplicacion de escritorio en Python con interfaz Tk/WebView2 |
+| Arquitectura | CNN de seguimiento ocular (gaze), exportada a ONNX; detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX y checkpoint PyTorch .pt) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (models/gaze_cnn_v4.onnx con datos externos) y checkpoint PyTorch (checkpoints/best_model_v4.pt) |
+| Formato de pesos | ONNX (`models/gaze_cnn_v4.onnx` con datos externos) y checkpoint PyTorch (`checkpoints/best_model_v4.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el componente de vision es una CNN de estimacion de mirada (gaze_cnn_v4) exportada a ONNX, acompanada de un checkpoint de entrenamiento en PyTorch (best_model_v4.pt). No se detallan la profundidad de la red, el numero de capas, el tamano de las imagenes de entrada, el numero de parametros ni el dataset de entrenamiento empleado. Tampoco se especifican tecnicas de aumento de datos, funcion de perdida ni metrica de error angular de la mirada.
+La model card no describe la arquitectura del modelo de gaze. Se infiere del nombre de los ficheros (`gaze_cnn_v4.onnx`, `best_model_v4.pt`) que se trata de una red neuronal convolucional entrenada en PyTorch y exportada a ONNX para inferencia. No se especifican capas, resolucion de entrada, numero de parametros, dataset de entrenamiento, numero de tokens ni si se aplico algun tipo de ajuste fino o RLHF.
 
-La parte de aplicacion es un programa de escritorio para Windows que requiere Python 3.11 con soporte de Tcl/Tk y Microsoft Edge WebView2 Runtime, e integra Playwright con Chromium para comprobaciones de interfaz. El paquete incluye pruebas de regresion con pytest y un manifiesto (UPLOAD_MANIFEST.json) que registra tamanos y hashes SHA-256 de los ficheros. El modo Drishti AI es opcional y depende de servicios remotos configurados mediante GEMINI_API_KEY o de un proxy autorizado con DRISHTI_PROXY_URL y DRISHTI_APP_SECRET; no se incluyen credenciales.
+El resto del paquete corresponde a la aplicacion InsightUX: codigo fuente para Windows, instalacion con Python 3.11 y Microsoft Edge WebView2 Runtime, un lanzador guiado (`START_GUIDED_TESTING.cmd`), pruebas unitarias e de integracion con pytest, y un proxy opcional para Drishti AI que utiliza Gemini sin requerir clave de API del usuario.
 
 ## Capacidades
 
-- Estimacion de la mirada mediante webcam a partir de un modelo ONNX (gaze_cnn_v4) y un checkpoint de calibracion.
-- Calibracion del usuario y validacion con nueve objetivos dentro del flujo de evaluacion guiada.
-- Evaluacion guiada con 16 comprobaciones, incluidas comprobaciones de tiempo y de recursos que confirman la recogida de datos, sin imponer limites de velocidad ni de RAM.
-- Ejecucion de comprobaciones seguras (TC12/13): cinco pruebas unitarias y una de integracion.
-- Grabacion de sesiones de navegacion normales de al menos 30 segundos y parada controlada.
-- Gestion de participantes y de personas dentro de la aplicacion, con calibracion y grabaciones separadas y excluidas de la evaluacion por perfil.
-- Generacion de informes: REPORT_TABLES.html, CSV de las tablas 5.1 a 5.5 y carpeta _evidence/ por cada carpeta de resultados.
-- Pruebas automatizadas con pytest, incluidas comprobaciones opcionales de interfaz en navegador (variable INSIGHTUX_RUN_UI_CHECKS=1).
-- Integracion opcional con servicios remotos de IA (Drishti AI) mediante clave de API o proxy autorizado.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling ni agentes.
+- Estimacion de la direccion de la mirada a partir de imagenes de webcam mediante el modelo ONNX de gaze.
+- Calibracion del usuario y validacion con nueve objetivos.
+- Evaluacion guiada con 16 comprobaciones, incluidas cinco pruebas unitarias y una de integracion (TC12/13).
+- Grabacion de sesiones de navegacion de al menos 30 segundos con comprobaciones de tiempos y recursos.
+- Gestion de participantes y perfiles dentro de la aplicacion.
+- Generacion de informes en HTML y CSV (tablas 5.1 a 5.5) con evidencias asociadas.
+- Integracion opcional con Drishti AI a traves de un proxy con Gemini.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigacion de usabilidad con eye-tracking: el paquete permite montar un entorno de estudio en un portatil Windows, calibrar la mirada del participante y registrar sesiones de navegacion para analizar patrones de atencion visual.
-- Validacion de calibracion en laboratorio: el flujo guiado exige una calibracion nueva y una validacion de nueve objetivos, lo que facilita comprobar la precision del modelo de mirada antes de cada sesion.
-- Docencia y proyectos finales: al incluir codigo fuente, plan de pruebas (TEST_PLAN.html) e informes generados, sirve como material reproducible para asignaturas de interaccion persona-ordenador o vision por computador.
-- Pruebas de regresion de una aplicacion de captura: pytest y las comprobaciones TC12/13 permiten verificar que la recogida de datos y la integracion funcionan tras cambios en el codigo.
-- Auditoria de resultados: los CSV de las tablas 5.1 a 5.5 y la carpeta _evidence/ permiten reconstruir y revisar las mediciones de cada sesion.
-- Evaluacion comparativa de interfaces web: la grabacion de sesiones de navegacion de al menos 30 segundos con Playwright y Chromium permite estudiar la atencion del usuario sobre paginas reales.
-- Prototipado de asistentes con analisis de mirada: la integracion opcional con Drishti AI mediante GEMINI_API_KEY o proxy permite anadir analisis remoto sobre las capturas, siempre que se configuren las credenciales localmente.
+- Investigacion UX con seguimiento ocular: el modelo ONNX estima puntos de mirada sobre la pantalla y la aplicacion registra sesiones de navegacion para analizar atencion visual en interfaces.
+- Validacion de calibracion en estudios con participantes: el flujo guiado exige recalibracion y validacion con nueve objetivos antes de registrar datos, lo que permite comprobar la fiabilidad de las mediciones.
+- Reproduccion de experimentos academicos: el paquete incluye tests de regresion y comprobaciones de copia de codigo fuente, lo que facilita verificar que una instalacion nueva se comporta igual que la referencia.
+- Evaluacion automatizada de pipelines de vision: las pruebas pytest y las comprobaciones TC12/13 permiten detectar regresiones en la captura y el procesamiento de imagenes sin intervencion humana.
+- Auditoria de rendimiento de una aplicacion de escritorio: las comprobaciones de tiempos y recursos confirman que la recogida de datos se completa, aunque no imponen limites de velocidad ni de memoria.
+- Prototipado de asistencia con IA en investigacion UX: Drishti AI puede consultarse a traves del proxy configurado sin que el usuario final gestione claves de API, util para resumir o interpretar sesiones.
+- Docencia en vision por computador: el codigo fuente, el modelo ONNX y el checkpoint permiten estudiar un pipeline completo de captura, inferencia y evaluacion en un entorno Windows reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye error angular de la mirada, precision por objetivo, latencia de inferencia ni throughput del modelo ONNX.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entorno de ejecucion: portatil o equipo con Windows, Python 3.11 con Tcl/Tk y Microsoft Edge WebView2 Runtime; se requiere webcam con acceso habilitado.
-- VRAM estimada: no disponible; el modelo ONNX de mirada es un componente auxiliar y el repositorio completo ocupa unos 0,1 GB, por lo que no se anticipa una carga significativa de memoria de GPU, aunque no se confirma en la documentacion.
-- GPU recomendadas: no disponibles; la model card no especifica aceleracion por GPU ni versiones de CUDA, ROCm o DirectML.
-- Compatibilidad con GPU de consumo: no confirmada; el diseno parece orientado a ejecucion en CPU dentro de una aplicacion de escritorio.
-- Despliegue: aplicacion nativa de Windows lanzada con START_GUIDED_TESTING.cmd; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el paquete incluye el modelo ONNX con datos externos y el checkpoint .pt; los entornos virtuales, artefactos de compilacion y datos de sesion se excluyen del repositorio.
+- VRAM estimada para inferencia: no disponible; el modelo es una CNN pequena exportada a ONNX y el repositorio completo ocupa 0,1 GB, por lo que es probable que quepa en GPU de consumo, aunque no se confirma.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el modelo ONNX puede ejecutarse en CPU mediante ONNX Runtime.
+- Requisitos de sistema: Windows, Python 3.11 con soporte Tcl/Tk, Microsoft Edge WebView2 Runtime, Chromium para Playwright y acceso a webcam.
+- Opciones de despliegue: aplicacion de escritorio empaquetada con script de arranque (`START_GUIDED_TESTING.cmd`), entorno virtual con `requirements.txt` y pruebas mediante pytest.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de estimacion de mirada ni proyectos de investigacion UX con caracteristicas equivalentes, y no se dispone de datos de rendimiento para establecer una comparacion fundamentada.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de seguimiento ocular ni paquetes equivalentes de evaluacion UX.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no escribe codigo y no soporta tool calling ni agentes; cualquier uso en ese sentido queda fuera de su proposito.
-- Solo Windows: la instalacion documentada depende de Python 3.11 con Tcl/Tk y de Microsoft Edge WebView2 Runtime, y no se describe soporte para Linux ni macOS.
-- No se deben copiar entornos virtuales entre equipos; hay que crear uno nuevo con los comandos indicados.
-- Hay que descargar los ficheros reales del modelo y no los punteros de Git LFS, o la aplicacion no dispondra de los pesos ONNX.
+- No es un modelo de lenguaje: no ofrece generacion de texto, razonamiento, codigo ni soporte multilingue.
+- No se documentan sesgos, datos de entrenamiento ni metricas de error del modelo de gaze.
+- Riesgo de alucinacion no aplicable al componente CNN, pero la integracion con Drishti AI (Gemini) si puede producir respuestas imprecisas.
+- La aplicacion esta orientada exclusivamente a Windows; no se menciona soporte para Linux o macOS.
+- Requiere descargar los ficheros reales del modelo y no los punteros de Git LFS, lo que puede provocar fallos si se clona sin LFS.
+- Las comprobaciones de tiempos y recursos solo confirman que la recogida se completa; no garantizan velocidad ni consumo de memoria.
+- El test de comparacion de copia de codigo fuente se omite si no existe la carpeta de referencia, por lo que la cobertura puede variar.
 - Las rutas temporales largas de Windows pueden afectar a algunas pruebas.
-- La prueba de comparacion de copias del codigo fuente requiere una carpeta de referencia separada y se omite si no esta disponible.
-- Las mediciones guiadas y los informes de pytest son independientes: ejecutar pytest no realiza un estudio real de mirada.
-- Los servicios remotos opcionales (Drishti AI) requieren credenciales que no se incluyen; los servicios no disponibles deben marcarse como Blocked en la guia.
-- No se incluyen cuentas locales, sesiones ni calibraciones previas; los datos nuevos se generan en testing/data/.
-- Riesgo de sesgo y de alucinacion: no aplica al componente de vision en el sentido habitual, pero no se documentan sesgos demograficos del modelo de mirada ni su precision en distintos tonos de piel, gafas o condiciones de iluminacion, lo que es un caveat relevante para produccion.
-- Licencia MIT: permite uso comercial y modificacion con atribucion; conviene conservar el aviso de copyright y revisar las licencias de las dependencias de terceros (Playwright, Chromium, WebView2).
-- El modelo no debe usarse para vigilancia ni para inferir estados cognitivos o emocionales sin consentimiento informado y sin revision etica, dado el caracter sensible de los datos de seguimiento ocular.
+- No se incluyen cuentas locales, sesiones ni calibraciones previas; los datos deben generarse de nuevo.
+- El proxy de Drishti AI puede no estar disponible y debe marcarse como bloqueado en la guia si no responde.
+- Licencia MIT: permite uso comercial y modificacion, pero se recomienda conservar el aviso de copyright.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/InsightUX/capstone_testing_folder
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/InsightUX/capstone_testing_folder
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion proporcionada.

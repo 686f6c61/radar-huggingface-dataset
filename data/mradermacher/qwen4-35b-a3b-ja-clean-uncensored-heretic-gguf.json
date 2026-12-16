@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 4,
-  "downloads_30d": 3067,
+  "downloads_30d": 3602,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
-      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
-      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …"
-    },
-    {
-      "title": "mradermacher/model_requests · Hugging Face",
-      "url": "https://huggingface.co/mradermacher/model_requests",
-      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "mradermacher · GitHub",
-      "url": "https://github.com/mradermacher",
-      "snippet": "mradermacher has one repository available. Follow their code on GitHub."
-    },
-    {
-      "title": "mradermacher/Qwen4-35B-A3B-heretic-uncensored-GGUF",
-      "url": "https://abliteration.org/models/mradermacher/Qwen4-35B-A3B-heretic-uncensored-GGUF",
-      "snippet": "Dec 5, 2026 · Qwen4-35B-A3B-heretic-uncensored-GGUF by mradermacher. Method: M1 Direction removal. 20.1K downloads, 1 like …"
-    },
-    {
-      "title": "Mradermacher - Find Top AI Models on Hugging Face",
-      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
-      "snippet": "2 days ago · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by …"
-    }
-  ]
+  "sources": []
 }

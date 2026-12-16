@@ -2,102 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-v2-AikimiHead-JA-LPFja-x3.5-GGUF es una derivacion no oficial, publicada por el usuario yasono-enpitsu, del modelo Qwen4-35B-A3B de Alibaba Cloud. Se distribuye unicamente en formato GGUF cuantizado (UD-Q4_K_XL) y su proposito es doble: reducir la tasa de rechazos del modelo original (variante "Heretic") y mejorar la coherencia del japones, evitando que se filtren palabras en ingles o chino en las respuestas en ese idioma. El autor la describe como una modificacion personal sin el respaldo de Qwen, Unsloth, OS-Software, Aikimi ni del resto de autores de las obras de las que deriva.
+Qwen4-35B-A3B-Heretic-v2-AikimiHead-JA-LPFja-x3.5-GGUF es una derivacion comunitaria no oficial del modelo Qwen4-35B-A3B de Alibaba Cloud, publicada por el usuario yasono-enpitsu en Hugging Face. Su objetivo es doble: reducir la tasa de rechazos (comportamiento "uncensored") y evitar que las respuestas en japones se contaminen con palabras en ingles o chino. Se distribuye exclusivamente en formato GGUF cuantizado (UD-Q4_K_XL), pensado para ejecucion local con llama.cpp y motores compatibles.
 
-Tecnicamente es un ensamblaje de piezas: parte del GGUF de OS-Software (variante Heretic v2, con capas intermedias alteradas para reducir rechazos), sustituye la capa de salida por la del modelo en japones de Aikimi, aplica el parche `patch_qwen4_ja.py` de mattyatea para bloquear la seleccion de caracteres no JIS, hangul y palabras funcionales chinas, e incorpora a 3,5x el componente de la LoRA multilingue de LPFchan que penaliza palabras inglesas en contexto japones. El resultado es un modelo conversacional bilingue ja/en orientado a inferencia local, con licencia Apache-2.0 y un tamano de repo de 37,1 GB.
+El modelo combina cuatro modificaciones sobre el modelo base: el checkpoint intermedio de OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2, la cabeza de salida japonesa de Aikimi/Qwen4-35B-A3B-JP, un parche de tokenizacion de mattyatea que restringe caracteres no JIS y una LoRA multilingue de LPFchan escalada 3,5x para penalizar palabras en ingles en contexto japones. El resultado pesa 56.376.690.560 parametros (segun metadatos del Hub) y ocupa un repositorio de 37,1 GB repartido en dos ficheros GGUF mas un proyector multimodal opcional.
 
-La relevancia de esta ficha es acotada: no es un modelo de referencia ni un lanzamiento oficial, sino un ejemplo de "model merging" a nivel de tensores de salida y parches de tokenizer sobre un modelo base. Resulta util para quienes necesiten un modelo Qwen con sesgo japones fuerte y menor tasa de negativas, pero debe tratarse como artefacto experimental sin evaluacion independiente.
+Es relevante para desarrolladores que necesitan un modelo Qwen4 de gran tamano con buen comportamiento en japones en entornos locales con GPU de consumo, y que aceptan el trade-off de un modelo modificado sin garantias, con menor alineacion de seguridad y sin evaluacion exhaustiva publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen4 (detalles de atencion y MoE no disponibles en la informacion proporcionada) |
-| Parametros totales | 56.376.690.560 (~56,4 mil millones, segun safetensors del modelo base) |
-| Parametros activos | El nombre indica "35B-A3B" (aproximadamente 3 mil millones activos), pero el dato no se confirma en la informacion disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-Q4_K_XL (unica cuantizacion publicada en este repo) |
-| Idiomas soportados | japones (ja), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos shards principales + `mmproj-BF16.gguf` opcional para vision) |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); detalles internos exactos no disponibles |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre comercial indica 35B-A3B |
+| Parametros activos | No disponible de forma explicita; el sufijo A3B del nombre sugiere aproximadamente 3B activos |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | UD-Q4_K_XL (unica publicada en este repo); el proyector multimodal en BF16 |
+| Idiomas soportados | Japones (ja) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (2 ficheros divididos) + mmproj-BF16.gguf |
+| Tamano del repo | 37,1 GB |
+| Fichero principal | 24,7 GB (parte 1 de 2) |
+| Descargas | 5.402 |
+| Creado / actualizado | 2026-12-07 / 2026-12-16 |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado desde cero ni de un fine-tuning clasico, sino de una composicion de artefactos publicados bajo Apache-2.0. El autor no documenta ningun entrenamiento adicional: las modificaciones se aplican sobre pesos ya existentes. Concretamente, se parte del GGUF UD-Q4_K_XL de OS-Software (derivado Heretic v2, con intervencion en capas intermedias), se reemplazan los cuatro tensores de la capa de salida por los del modelo japones de Aikimi, se aplica el parche de tokenizer/logits de mattyatea para impedir la generacion de caracteres fuera del repertorio JIS, hangul y palabras funcionales chinas, y se integra en la capa de salida la correccion de la LoRA multilingue de LPFchan (v2.0) escalada a 3,5x, limitada al componente que penaliza lexico ingles en contexto japones.
+El modelo hereda la arquitectura del Qwen4-35B-A3B de Alibaba Cloud, un transformer con mezcla de expertos (MoE) segun la nomenclatura oficial (35B totales, aproximadamente 3B activos). No se dispone de informacion detallada sobre el numero de capas, dimensiones de atencion, mecanismo de enrutamiento ni datos de entrenamiento del modelo base en la informacion proporcionada.
 
-El segundo shard del GGUF y el fichero `mmproj-BF16.gguf` (para entrada de imagen) se toman sin cambios de la publicacion de Unsloth. El modelo base declarado es Qwen/Qwen4-35B-A3B. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en esta derivacion, ya que el autor no aporta esos datos y remite a las fuentes originales. La innovacion tecnica reseñable es el enfoque de "output head swapping" combinado con parches de logits y escalado selectivo de una LoRA, una tecnica de bajo coste que no requiere reentrenar el modelo completo.
+El proceso de modificacion es puramente de fusion de artefactos, no de entrenamiento desde cero. Sobre el checkpoint intermedio de OS-Software (que ya incorpora cambios en capas intermedias para reducir rechazos) se sustituyen los cuatro tensores de la cabeza de salida por los de la version japonesa de Aikimi, se aplica el parche `patch_qwen4_ja.py` de mattyatea para impedir la seleccion de kanjis fuera de JIS, hangul y palabras funcionales chinas, y se incrusta en la cabeza una LoRA de LPFchan (v2.0) escalada 3,5x para suprimir palabras inglesas en contexto japones. El segundo fichero GGUF (tablas n-gram/PLE) y el proyector multimodal `mmproj-BF16.gguf` se toman sin cambios de la cuantizacion de Unsloth.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones e ingles, con reduccion deliberada de mezcla de lexico ingles y chino en respuestas japonesas.
-- Razonamiento con modo de pensamiento: las mediciones del autor se realizaron con "pensamiento activado" (etiquetas think), aunque no se detalla el mecanismo.
-- Matematicas: el autor reporta 91/100 en MGSM en japones, lo que indica capacidad aritmetica y de razonamiento multilingue razonable.
-- Conocimiento general y sentido comun en japones: 96/100 en JCommonsenseQA segun el autor.
-- Entrada de imagen: el repo incluye `mmproj-BF16.gguf` de Unsloth, por lo que el modelo es multimodal (vision) si se carga con el proyector correspondiente; el autor advierte que la comprension de imagen no esta suficientemente medida.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en la informacion proporcionada.
-- Menor tasa de rechazo que el modelo original: es el objetivo declarado de la variante Heretic, aunque el autor no cuantifica la reduccion.
-- Multilingue limitado: solo ja y en declarados; el autor indica que otros idiomas no se han medido.
+- Generacion de texto conversacional en japones e ingles, con menor mezcla de ingles y chino en respuestas japonesas que el modelo base.
+- Razonamiento con modo de pensamiento (la evaluacion del autor se realizo "con pensamiento activado").
+- Capacidad multimodal: el repositorio incluye `mmproj-BF16.gguf`, lo que indica soporte de entrada de imagen, aunque el autor advierte que la comprension de imagenes no se ha medido suficientemente.
+- Menor tasa de rechazo que el modelo base (comportamiento "uncensored").
+- Aritmetica y razonamiento matematico en japones (evaluado con MGSM en japones).
+- Sentido comun en japones (evaluado con JCommonsenseQA).
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponible.
+- Idiomas distintos de japones e ingles: no evaluados y no garantizados.
 
 ## Casos de uso
 
-- Asistente conversacional en japones para atencion al cliente: el parche de tokenizer y el head japones reducen la aparicion de caracteres chinos y hangul espurios, un problema habitual en modelos multilingues al generar japones; adecuado para respuestas de cara al usuario en ese idioma.
-- Generacion de contenido editorial en japones: articulos, resumenes y borradores donde la presencia de palabras en ingles sin traducir rompe el registro; el escalado 3,5x de la correccion LPFchan esta pensado precisamente para este escenario.
-- Traduccion y adaptacion EN→JA: al tener cabeza de salida japonesa y penalizacion de lexico ingles, puede emplearse en pipelines de localizacion, siempre con revision humana.
-- Razonamiento matematico en japones: con 91/100 en MGSM (muestra de 100, segun el autor), sirve para tutoria o resolucion de problemas aritmeticos explicados en japones en entornos educativos.
-- Inferencia local en estaciones de trabajo: al publicarse en GGUF Q4_K_XL (24,7 GB el primer shard), es desplegable con llama.cpp u Ollama en equipos con suficiente VRAM o RAM, sin depender de APIs externas.
-- Experimentacion en investigacion sobre alineacion y rechazos: la variante Heretic permite estudiar el comportamiento de modelos con menor tendencia a negarse, en entornos controlados y con revision de seguridad.
-- Procesamiento de documentos con imagen (si se carga el `mmproj`): extraccion de texto o descripcion de capturas en japones, con la cautela de que el autor no ha validado esta capacidad.
+- Asistente conversacional en japones de uso local: el modelo esta optimizado para responder en japones sin contaminacion lexica en ingles o chino, lo que lo hace adecuado para interfaces de chat en japones desplegadas en estaciones de trabajo con GPU de consumo.
+- Generacion de texto creativo en japones sin filtros excesivos: la modificacion "Heretic" reduce rechazos, util para escritura de ficcion o guiones donde el modelo base podria negarse a continuar.
+- Evaluacion comparativa de tecnicas de fusion de modelos: el repositorio documenta con precision los cuatro componentes y sus versiones, lo que lo convierte en un caso de estudio reproducible de merging de cabezas de salida y LoRAs en formato GGUF.
+- Razonamiento matematico en japones: con 91/100 en MGSM (japones) en la evaluacion del autor, es viable para asistencia en ejercicios y explicaciones matematicas en japones.
+- Preguntas de sentido comun y QA en japones: 96/100 en JCommonsenseQA en la evaluacion del autor, util para sistemas de preguntas y respuestas en japones con conocimiento general.
+- Experimentacion multimodal local: el `mmproj-BF16.gguf` incluido permite probar entrada de imagen en motores GGUF compatibles, aunque el autor no garantiza la calidad de la comprension visual.
+- Base para derivaciones adicionales: al estar todo bajo Apache 2.0 y con NOTICE detallados, sirve como punto de partida para otras modificaciones comunitarias sobre Qwen4.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son mediciones del propio autor, con 100 preguntas por tarea, pensamiento activado, Strata 0.2.28 y una RTX 5090. No hay comparacion con otros modelos en la informacion proporcionada.
+Evaluacion del autor (con modo de pensamiento activado, 100 preguntas por tarea, Strata 0.2.28, GPU RTX 5090):
 
-| Tarea | Resultado | Condiciones |
-|---|---|---|
-| JCommonsenseQA (japones) | 96 / 100 | 100 preguntas, thinking activado, RTX 5090 |
-| MGSM (japones) | 91 / 100 | 100 preguntas, thinking activado, RTX 5090 |
+| Tarea | Resultado |
+|---|---|
+| JCommonsenseQA | 96 / 100 |
+| MGSM (japones) | 91 / 100 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor advierte que la mezcla de idiomas disminuye pero no desaparece, y que contexto largo, vision e idiomas distintos de ja/en no se han medido suficientemente.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor advierte explicitamente que la mezcla de idiomas se reduce pero no desaparece, y que no ha medido suficientemente el rendimiento en contextos largos, comprension de imagenes ni idiomas distintos de japones e ingles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el shard principal pesa 24,7 GB y el segundo shard completa el GGUF UD-Q4_K_XL; para cargar el modelo completo en GPU se necesitan aproximadamente 25-30 GB de VRAM, mas overhead de contexto y cache KV. El `mmproj-BF16.gguf` anade unos pocos GB si se usa vision.
-- GPU recomendadas: RTX 5090 (32 GB) es la que uso el autor; tambien encajan A100 40/80 GB, H100 y RTX 6000 Ada. En GPUs de 24 GB (RTX 4090, RTX 3090) el modelo completo no cabe en VRAM y requiere offloading parcial a RAM.
-- Cabe en consumer GPU: si, en RTX 5090 de forma holgada; en RTX 4090/3090 solo con offloading parcial o reduciendo contexto.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF (LM Studio, koboldcpp). El repo esta etiquetado como `endpoints_compatible`. vLLM y TGI no son la via natural para un GGUF de este tipo.
-- Latencia y throughput: no disponibles. El autor no publica tokens por segundo ni latencias.
+- VRAM estimada para inferencia: el fichero principal pesa 24,7 GB en UD-Q4_K_XL; con overhead de contexto y cache KV se recomienda al menos 28-32 GB de VRAM para uso comodo, y el repositorio completo ocupa 37,1 GB en disco.
+- GPU recomendadas: el autor realizo las evaluaciones en una RTX 5090 (32 GB de VRAM). GPUs de 24 GB (RTX 4090, RTX 3090) pueden ejecutar el modelo con contexto reducido o descargando capas a CPU.
+- GPU de consumo: cabe en RTX 5090 y, con margen ajustado, en RTX 4090/3090; en GPUs de 16 GB o menos requerira offloading parcial a RAM del sistema.
+- Opciones de despliegue: llama.cpp y motores compatibles con GGUF (Ollama, LM Studio, KoboldCpp, etc.); el tag `endpoints_compatible` del Hub indica compatibilidad con endpoints de inferencia estandar. No se documenta soporte de vLLM ni TGI para este artefacto GGUF.
+- Latencia y throughput: no disponibles. El autor solo indica que las evaluaciones se ejecutaron en una RTX 5090 con modo de pensamiento activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Este modelo (Heretic v2 + Aikimi + LPFja x3.5) | ~56,4 B totales (3B activos segun nombre) | no disponible | ja, en | Apache-2.0 | GGUF UD-Q4_K_XL | Derivacion no oficial, sesgo japones, menor rechazo |
-| Qwen/Qwen4-35B-A3B (base) | ~56,4 B totales | no disponible | multilingue | Apache-2.0 | safetensors y otras | Modelo original de Alibaba Cloud, sin modificaciones |
-| unsloth/Qwen4-35B-A3B-GGUF | ~56,4 B totales | no disponible | multilingue | Apache-2.0 | GGUF (varias cuantizaciones) | Cuantizaciones oficiales de Unsloth, sin parches de idioma |
-| Aikimi/Qwen4-35B-A3B-JP-GGUF | ~56,4 B totales | no disponible | ja, en | Apache-2.0 | GGUF | Enfocado a japones; aporta la cabeza de salida usada aqui |
+| Modelo | Parametros | Contexto | Evaluacion publicada | Licencia | Formato |
+|---|---|---|---|---|---|
+| yasono-enpitsu/Qwen4-35B-A3B-Heretic-v2-AikimiHead-JA-LPFja-x3.5-GGUF | 56,4 B totales (MoE, ~3 B activos por nombre) | No disponible | JCommonsenseQA 96/100, MGSM ja 91/100 (autor) | Apache 2.0 | GGUF UD-Q4_K_XL |
+| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF | Mismo base Qwen4-35B-A3B | No disponible | No disponible | Apache 2.0 | GGUF |
+| Aikimi/Qwen4-35B-A3B-JP-GGUF | Mismo base Qwen4-35B-A3B | No disponible | No disponible | Apache 2.0 | GGUF |
+| unsloth/Qwen4-35B-A3B-GGUF | Mismo base Qwen4-35B-A3B | No disponible | No disponible | Apache 2.0 | GGUF (incluye UD-Q4_K_XL) |
+| Qwen/Qwen4-35B-A3B | 35 B totales, ~3 B activos (segun nombre) | No disponible | No disponible en esta ficha | Apache 2.0 | Pesos originales |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
+Los cuatro derivados comparten el mismo modelo base y licencia; la diferencia principal de esta version es la combinacion de cabeza japonesa, parche de tokenizacion y LoRA multilingue escalada, con una evaluacion parcial publicada por el autor que los otros derivados no incluyen.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado no oficial: no esta respaldado por Qwen, Unsloth, OS-Software, Aikimi, mattyatea ni LPFchan. No debe presentarse como version oficial de Qwen4.
-- Reduccion deliberada de rechazos: la variante Heretic disminuye la tasa de negativas, lo que incrementa el riesgo de generar contenido inapropiado o danino. El autor recomienda tratar todas las salidas como no fiables y verificarlas.
-- Riesgo de alucinacion: no se ha evaluado de forma independiente; las unicas metricas son 100 preguntas por tarea del propio autor, sin intervalos de confianza.
-- Mezcla de idiomas mitigada pero no eliminada: el autor lo indica explicitamente; pueden aparecer restos de ingles o chino en respuestas japonesas.
-- Contexto largo, vision e idiomas distintos de ja/en no medidos: no hay garantias de comportamiento en esos escenarios.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los datos de entrenamiento de Aikimi incluyen JaQuAD (CC BY-SA 3.0, derivado de Wikipedia japonesa), lo que puede imponer obligaciones de atribucion o share-alike sobre obras derivadas; conviene revisar `notices/NOTICE-Aikimi.txt` antes de un despliegue comercial.
-- Calidad de cuantizacion: solo se publica UD-Q4_K_XL; no hay versiones de mayor o menor precision, lo que limita el ajuste fino entre calidad y recursos.
-- Sin garantias: se distribuye "as-is", sin soporte ni responsabilidad del autor.
-- Idiomas: solo ja y en declarados; no se debe asumir competencia en castellano ni en otras lenguas.
+- Modelo modificado para rechazar menos: la alineacion de seguridad es menor que la del Qwen4 original; el autor recomienda tratar todas las salidas como no confiables y verificarlas antes de usarlas.
+- Riesgo de alucinacion: no se ha evaluado de forma especifica; al ser un modelo con menos rechazos, la probabilidad de generar contenido incorrecto con apariencia de seguridad aumenta.
+- Mezcla de idiomas reducida pero no eliminada: el autor lo advierte explicitamente; pueden aparecer palabras en ingles o chino en respuestas japonesas, especialmente en contextos largos o dominios tecnicos.
+- Rendimiento no medido en contextos largos, comprension de imagenes ni idiomas distintos de japones e ingles.
+- Derivacion comunitaria no oficial: no esta respaldada por Qwen, Unsloth, OS-Software, Aikimi, mattyatea ni LPFchan.
+- Licencia Apache 2.0 con NOTICE de terceros: el componente Aikimi incluye datos de entrenamiento con licencia CC BY-SA 3.0 (JaQuAD, derivado de Wikipedia japonesa), lo que puede imponer obligaciones adicionales de atribucion o share-alike en productos derivados; conviene revisar `notices/NOTICE-Aikimi.txt` antes de uso comercial.
+- Sin garantias: el modelo se ofrece "as-is"; el autor declina responsabilidad por cualquier uso.
+- Unica cuantizacion publicada: UD-Q4_K_XL; no hay versiones BF16, FP8 ni cuantizaciones menores en este repositorio.
+- El autor indica que existe una version mas reciente del proyecto (Qwen4-35B-A3B-Enpitsu-JA) reconstruida sobre una base "Unbound" con GGUF Q4_K_M, NVFP4, FP8 y BF16; esta ficha describe la version Heretic-v2 solicitada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Heretic-v2-AikimiHead-JA-LPFja-x3.5-GGUF
-- Version mas reciente indicada por el autor: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2
+- Version mas reciente del autor: https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Derivado Heretic v2 (OS-Software): https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF
-- Modelo japones de Aikimi: https://huggingface.co/Aikimi/Qwen4-35B-A3B-JP-GGUF
+- Cuantizacion de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Base "Heretic v2": https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF
+- Cabeza japonesa de Aikimi: https://huggingface.co/Aikimi/Qwen4-35B-A3B-JP-GGUF
 - Parche japones de mattyatea: https://huggingface.co/mattyatea/Qwen4-35B-A3B-UD-IQ4_XS-JA-NoZhLeak-GGUF
 - LoRA multilingue de LPFchan: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA

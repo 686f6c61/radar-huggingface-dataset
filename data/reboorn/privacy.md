@@ -2,87 +2,96 @@
 
 ## Resumen
 
-`reboorn/privacy` es un modelo derivado de Qwen3.5-4B, publicado por el usuario reboorn, especializado en deteccion de informacion sensible (PII) y ejecucion dinamica de politicas de privacidad en dispositivos. Segun su model card, se ha entrenado con un procedimiento denominado SchemaPO-v5.6 (variante A0, step-96, semilla 20261209) sobre una base SFT de 4B y se distribuye cuantizado en FP8 de grano fino (blockwise, `e4m3fn`). El modelo hereda la arquitectura multimodal de Qwen3.5, con torre visual y atencion lineal hibrida, y esta pensado para tareas de extraccion estructurada de entidades sensibles y aplicacion de reglas de politica en local.
+reboorn/privacy es un modelo de deteccion de informacion sensible y ejecucion dinamica de politicas de privacidad, desarrollado por el usuario reboorn sobre el modelo base Qwen/Qwen3.5-4B. Se trata de un fine-tuning completo del backbone de lenguaje (con el codificador visual congelado) entrenado con la receta SchemaPO-v5.6 sobre el conjunto Clean V4.2, orientado a despliegue on-device en tareas de extraccion de informacion sensible y cumplimiento de politicas en conversaciones multi-turno.
 
-El interes practico esta en que combina un tamano contenido (5.170 millones de parametros reales en safetensors, ligeramente superior a los 4B del nombre comercial por el encoder visual y las cabezas) con un formato de pesos FP8 que reduce el espacio en disco y la VRAM necesaria para inferencia, manteniendo la compatibilidad con `transformers`, vLLM y SGLang. Esto lo hace candidato a despliegues en estaciones de trabajo o incluso en GPU de consumo con suficiente memoria.
+El modelo se publica en precision nativa BFloat16 (un unico archivo `model.safetensors` de 10,35 GB) y declara compatibilidad con `transformers`, `vLLM` y `SGLang`. Su relevancia radica en que aborda un problema poco cubierto por los modelos generalistas: no solo detectar PII, sino mantener un registro de preferencias y aplicar politicas de privacidad de forma dinamica a lo largo de una sesion, con metricas especificas de fuga cero (zero-leak) y cumplimiento P0.
 
-La licencia Apache 2.0 facilita su uso comercial, aunque la informacion publicada es escasa: no hay datos de benchmarks, idiomas declarados ni detalles sobre el dataset de entrenamiento mas alla de la referencia a la base SFT. La model card se limita a documentar el proceso de cuantizacion y la verificacion de carga de pesos.
+Con aproximadamente 5.175 millones de parametros totales segun los metadatos del Hub y licencia Apache 2.0, es un modelo pequeno lo bastante como para ejecutarse en GPU de consumo, lo que encaja con su propuesta de privacidad on-device.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con atencion lineal y torre visual (Qwen3_5ForConditionalGeneration) |
-| Parametros totales | 5.174.964.736 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con codificador visual congelado y backbone de lenguaje ajustado a parametros completos) |
+| Parametros totales | 5.174.964.736 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 blockwise `e4m3fn` (weight_block_size [128, 128], activacion dinamica); pesos sensibles en BF16 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (publicado en BFloat16 nativo; compatible con cuantizacion estandar de vLLM/SGLang no confirmada en la model card) |
+| Idiomas soportados | no disponible (el benchmark REDACT-80 cubre EN y ZH_CN) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8 + BF16 mixto) |
+| Formato de pesos | safetensors (BFloat16, archivo unico de 10.350.019.328 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen3.5-4B, un transformer hibrido que combina capas de atencion estandar (`self_attn`) con capas de atencion lineal (`linear_attn`, con proyecciones `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b` y convolucion `conv1d`), ademas de una torre visual (`visual`) que lo habilita como modelo image-text-to-text. Sobre esta base se aplico un ajuste fino supervisado (referido como `Clean V3.2 SFT-4B`) y posteriormente el entrenamiento SchemaPO-v5.6, orientado a la deteccion de informacion sensible y a la ejecucion de politicas.
+El modelo parte de Qwen/Qwen3.5-4B, una arquitectura `Qwen3_5ForConditionalGeneration` de tipo conditional generation con codificador visual congelado y backbone de lenguaje ajustado a parametros completos. El entrenamiento se realizo en dos fases: primero un SFT de 1,00 epoca sobre Clean V4.2 (54.784 filas de entrenamiento, 856 pasos) y despues un RL de 1,00 epoca con SchemaPO-v5.6 (96 pasos, semilla 20261209), ejecutado sobre 16 GPU NVIDIA A100-SXM4 de 40 GB. El pool de RL congelado consta de 3.072 elementos con 1,00 epoca.
 
-La cuantizacion afecta a 200 proyecciones lineales del modelo de lenguaje, que se almacenan en FP8 de grano fino con escala inversa en FP32; los embeddings, la cabeza de salida (`lm_head`), la torre visual, las proyecciones auxiliares de atencion lineal y todos los parametros de normalizacion se conservan en BF16. La model card reporta una verificacion de dequantizacion determinista con error relativo medio de 0,0274 y maximo de 0,0357, y una carga completa de 724/724 tensores sin advertencias en `transformers`. No se especifican el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La innovacion destacable es la propia receta SchemaPO-v5.6, orientada a deteccion de privacidad y ejecucion dinamica de politicas, junto con el conjunto Clean V4.2 disenado para evitar solapamiento (zero-overlap) entre fases de entrenamiento y evaluacion. No se detalla en la informacion disponible la composicion del dataset, el uso de RLHF/DPO ni tecnicas de decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Extraccion de informacion sensible (PII) y clasificacion de datos personales.
-- Ejecucion dinamica de politicas de privacidad definidas por esquema (SchemaPO).
-- Generacion de texto conversacional en formato chat.
-- Procesamiento de imagenes y texto (pipeline image-text-to-text), util para detectar informacion sensible en capturas o documentos.
-- Salida estructurada orientada a esquemas, segun el nombre del metodo de entrenamiento.
-- Compatibilidad con tool calling y function calling: no confirmada en la informacion disponible.
-- Razonamiento multi-paso y modo thinking: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Extraccion de informacion sensible (PII) y deteccion de privacidad en texto.
+- Ejecucion dinamica de politicas de privacidad a lo largo de conversaciones multi-turno, manteniendo un registro de preferencias (ledger).
+- Cumplimiento de politicas con metricas de zero-leak y cumplimiento P0.
+- Procesamiento multimodal image-text-to-text (segun los tags del Hub y el pipeline declarado), con codificador visual congelado.
+- Generacion de texto conversacional y modo base para tareas de QA sobre sesiones.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (los benchmarks cubren EN y ZH_CN).
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Redaccion de PII en local: el modelo puede procesar textos o capturas antes de enviarlos a servicios en la nube, detectando nombres, direcciones o identificadores y sustituyendolos por marcadores, gracias a su torre visual y a la extraccion estructurada.
-- Cumplimiento de privacidad en pipelines de datos: integrado como paso previo a un ETL, permite etiquetar registros con datos personales y aplicar reglas de politica antes de almacenarlos o compartirlos.
-- Filtrado de documentos en atencion al cliente: analiza conversaciones y adjuntos para detectar informacion sensible y decidir si se redacta, se escala o se bloquea el contenido.
-- Asistente de privacidad en estacion de trabajo: al ejecutarse en FP8 con un tamano contenido, puede desplegarse en una GPU local y actuar como guardia previo a la salida de datos del equipo.
-- Analisis de imagenes con datos sensibles: la torre visual permite revisar capturas de pantalla, formularios escaneados o fotos para localizar identificadores antes de su publicacion.
-- Generacion de politicas ejecutables: dado un esquema de politica, el modelo puede transformar requisitos en reglas aplicables sobre texto o imagenes, segun el enfoque SchemaPO.
-- Prototipado de agentes de privacidad: su compatibilidad con vLLM y SGLang permite servirlo como endpoint y encadenarlo con otros modelos en flujos multi-paso.
+- Redaccion y anonimizacion de documentos en local: el modelo detecta entidades sensibles y aplica reglas de redaccion antes de que el texto salga del dispositivo, aprovechando su tamano de 4B para ejecucion on-device.
+- Cumplimiento de politicas de privacidad en asistentes conversacionales: mantiene un registro de preferencias y aplica politicas dinamicas en sesiones multi-turno, con metricas declaradas de cumplimiento P0 del 98,20 %.
+- Filtrado de PII en pipelines de datos de entrenamiento: extrae y clasifica informacion sensible en lotes de texto antes de alimentar modelos o bases de datos, con F1 estricto macro-4 del 87,38 % en PII-Bench Task 1 con few-shot.
+- Auditoria de conversaciones de atencion al cliente: analiza transcripciones para detectar fugas de datos personales y verificar que el agente respeto las politicas configuradas.
+- Enmascarado de datos en formularios y tickets: aplica reglas de redaccion sobre texto libre en ingles y chino, usando REDACT-80 como referencia de rendimiento en tareas de redaccion parcial.
+- Despliegue en servidores de inferencia con vLLM o SGLang: el modelo se sirve con `vllm serve reboorn/privacy --dtype bfloat16`, lo que facilita integrarlo en servicios de moderacion o preprocesado de datos.
+- Evaluacion de agentes con memoria: el benchmark PersonaMem-v2 y AMP-Bench Direct-Session QA lo orientan a tareas de QA sobre sesiones y memoria de usuario, util en asistentes personalizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| PrefLedger-CL v2.2 (1.000 episodios / 3.310 turnos) | 4-Tuple F1 / Pref F1 / Final Ledger / P0 Compliance / Mem0 Zero-Leak | 84,74 % / 83,99 % / 86,90 % / 98,20 % / 86,45 % |
+| AMP-Bench 1.892 (coarse_plus_nel / Portable) | Unit F1 | 87,30 % / 89,89 % (fail=0) |
+| AMP-Bench Direct-Session QA (2.400 preguntas) | All QA / Privacy QA / Raw Leakage | 70,75 % / 66,55 % / 13,87 % |
+| PII-Bench Task 1 (1.621 filas) | 0-shot / FS4 Strict Macro-4 F1 | 85,91 % / 87,38 % |
+| PersonaMem-v2 (1.223 mensajes) | Micro F1 | 69,93 % |
+| Nemotron-2000 | Exact Typed F1 | 79,78 % |
+| REDACT-80 (EN+ZH_CN) | Repaired Partial F1 | 53,16 % |
+
+No se han publicado resultados de benchmarks comparativos con modelos similares en la informacion disponible; los datos anteriores son resultados propios del autor sobre conjuntos de evaluacion especificos de la receta SchemaPO.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan aproximadamente 54,2 GB en el repositorio, pero al estar en FP8 el modelo en memoria ronda los 5-6 GB de pesos; con cache KV y overhead de ejecucion, se estima un consumo de 8-12 GB en BF16/FP16 y algo menos en FP8, aunque no hay cifras oficiales.
-- GPU recomendadas: A100, H100 o L40S para despliegue en vLLM/SGLang con FP8 nativo; RTX 4090 o RTX 6000 Ada para inferencia en FP8.
-- GPU de consumo: cabe previsiblemente en RTX 4090 (24 GB) y en GPUs de 16 GB con cuantizacion adicional; no confirmado por el autor.
-- Opciones de despliegue: `transformers`, vLLM y SGLang con soporte de `FineGrainedFP8Config` (weight_block_size [128, 128]).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BFloat16: aproximadamente 10,35 GB solo de pesos, mas memoria de activaciones y KV cache; se recomienda al menos 16 GB de VRAM para contexto moderado.
+- GPU recomendadas: NVIDIA A100-SXM4 40 GB (usada en entrenamiento), H100, A10G o L40S para servicio en produccion.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en BFloat16; en RTX 3090 (24 GB) tambien es viable. En GPU de 16 GB seria necesario cuantizar, aunque no se documentan formatos de cuantizacion publicados.
+- Opciones de despliegue: `transformers`, `vLLM` (`vllm serve reboorn/privacy --dtype bfloat16`) y `SGLang`, segun la model card. No se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| reboorn/privacy | 5.170 M | no disponible | Apache 2.0 | Hugging Face | FP8 blockwise, especializado en PII |
-| Qwen/Qwen3.5-4B | ~4B (nominal) | no disponible | no disponible | Hugging Face | Modelo base generalista |
-| Modelos de PII tipo GLiNER o Presidio | variable | variable | variable | Hugging Face / repos | Enfoques alternativos, no comparables directamente |
+| reboorn/privacy | 5,17 B | no disponible | Privacidad y politicas (SchemaPO) sobre Qwen3.5-4B | Apache 2.0 | Hugging Face (121 descargas) |
+| Qwen/Qwen3.5-4B (base) | ~4 B | no disponible | Modelo generalista multimodal | no disponible | Hugging Face |
+| Modelos de deteccion de PII especializados | no disponible | no disponible | Extraccion de PII | variable | no disponible |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas de la misma categoria; los unicos datos ciertos son el modelo base Qwen/Qwen3.5-4B y los resultados propios del autor.
 
 ## Limitaciones y advertencias
 
-- No hay informacion publicada sobre sesgos, idiomas soportados ni evaluacion de calidad; el uso en produccion requiere validacion propia.
-- Riesgo de alucinacion inherente a los modelos generativos; en tareas de extraccion de PII conviene validar la salida contra el esquema esperado.
-- La cuantizacion FP8 introduce un error relativo de hasta el 3,57 % en los pesos, segun la verificacion del autor; puede afectar a tareas sensibles a precision.
-- La model card no documenta el dataset de entrenamiento ni posibles restricciones de uso mas alla de la licencia Apache 2.0.
-- El modelo tiene pocas descargas (92) y ningun like, por lo que su madurez y soporte comunitario son limitados.
-- La fecha de creacion indicada (2026-11-22) es futura respecto a la informacion habitual; conviene verificar la procedencia del repositorio.
+- Sesgos conocidos: no disponible; el modelo se evalua en ingles y chino, por lo que su comportamiento en castellano no esta documentado.
+- Riesgo de alucinacion: no se reportan metricas especificas de alucinacion; en tareas de extraccion de entidades sensibles conviene validar las salidas antes de actuar sobre ellas.
+- Limitaciones de contexto e idioma: la longitud de contexto no se declara y los idiomas soportados no estan disponibles; los benchmarks solo cubren EN y ZH_CN.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen3.5-4B.
+- Caveat de produccion: el rendimiento en tareas de redaccion parcial (REDACT-80, 53,16 % F1) es notablemente inferior al de otras tareas, por lo que no deberia usarse como unico mecanismo de anonimizacion en entornos regulados.
+- El modelo se publica en un unico archivo de 10,35 GB en BFloat16 sin cuantizaciones oficiales, lo que condiciona el despliegue en hardware limitado.
+- El numero de descargas es bajo (121) y no hay likes, lo que sugiere un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reboorn/privacy
+- Hugging Face: https://huggingface.co/reboorn/privacy
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio de transformers: https://github.com/huggingface/transformers
-- vLLM: https://github.com/vllm-project/vllm
-- SGLang: https://github.com/sgl-project/sglang

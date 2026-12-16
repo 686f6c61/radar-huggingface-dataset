@@ -2,95 +2,78 @@
 
 ## Resumen
 
-El modelo `sanggusti/dev-gsm8k-min-dpo-sigmoid-smoke-pref-r1` es un ajuste fino publicado en Hugging Face por el usuario sanggusti. Por su identificador y sus etiquetas (`dpo`, `trl`, `gsm8k`), se trata de un experimento de alineacion mediante Direct Preference Optimization (DPO) sobre un modelo base de la familia Qwen 3.5, orientado a mejorar el razonamiento matematico en el conjunto de datos GSM8K. El sufijo "smoke" sugiere que es una ejecucion de prueba o validacion de un pipeline de entrenamiento, no un modelo destinado a produccion.
+`sanggusti/dev-gsm8k-min-dpo-sigmoid-smoke-pref-r1` es un checkpoint de ajuste fino experimental publicado por el usuario sanggusti, derivado del modelo base `Qwen/Qwen3.5-2B`. Se trata de un adaptador LoRA entrenado mediante tecnicas de preferencia (DPO con funcion sigmoide, segun el nombre del run) sobre el dataset `sanggusti/gsm8k-min-rft-pairs`, orientado a razonamiento matematico en minangkabau, un idioma de bajos recursos. Forma parte de un estudio de preference tuning nativo y se etiqueta explicitamente como run de desarrollo (smoke/pilot).
 
-El checkpoint contiene 1.881.825.088 parametros en formato safetensors (aproximadamente 1,88 mil millones), lo que lo situa en la gama de modelos pequenos capaces de ejecutarse en GPU de consumo. El repositorio ocupa 3,9 GB, coherente con pesos en precision de 16 bits.
+El checkpoint no ha sido evaluado y el autor lo declara como no registrado fuera de su serie de experimentos. Aunque el nombre sugiere un ajuste sobre GSM8K, el dataset de entrenamiento tiene solo 329 filas, por lo que el alcance real del ajuste es muy limitado. Su relevancia es metodologica (exploracion de tecnicas de preferencia en idiomas de bajos recursos) mas que practica: no es un modelo listo para produccion.
 
-La relevancia de esta ficha es limitada: la model card ha sido generada automaticamente y no contiene informacion sustantiva sobre datos de entrenamiento, hiperparametros, evaluacion ni licencia. Se trata, por tanto, de un artefacto de investigacion temprana sin documentacion publica verificable.
+El repositorio ocupa 3,9 GB y se distribuye en formato safetensors bajo la libreria `transformers`. La licencia declarada en la model card es MIT, aunque el campo de licencia de la ficha de Hugging Face aparece como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer, familia qwen3_5_text (segun tag de Hugging Face) |
-| Parametros totales | 1.881.825.088 (1,88 mil millones) |
+| Arquitectura | Transformer (derivado de Qwen3.5-2B; tipo `qwen3_5_text`) |
+| Parametros totales | no disponible (el recuento no esta verificado; no se debe inferir del tamano del repo) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | min (minangkabau) segun la model card; no disponibles en la ficha de Hugging Face |
+| Licencia | MIT (segun la model card); campo de licencia de HF no disponible |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 3,9 GB |
-| Tecnica de ajuste | DPO (Direct Preference Optimization) via TRL |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la familia `qwen3_5_text`, un transformer decoder-only segun la etiqueta de Hugging Face. El modelo ha sido sometido a un ajuste con DPO empleando la libreria TRL, tal como indican las etiquetas `dpo` y `trl`. El nombre del checkpoint ("gsm8k", "min", "sigmoid", "smoke", "pref", "r1") apunta a un entrenamiento sobre preferencias derivadas de GSM8K, probablemente con una variante de perdida DPO con funcion sigmoide, en una ejecucion de prueba ("smoke test") y posiblemente en una sola ronda ("r1").
+El modelo parte de `Qwen/Qwen3.5-2B` y se ajusta mediante LoRA con `lora_r=16`, `lora_alpha=32` y `lora_dropout=0.05`. Los modulos objetivo incluyen proyecciones de atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) asi como proyecciones especificas de la arquitectura base (`in_proj_qkv`, `in_proj_a`, `in_proj_b`, `in_proj_z`, `out_proj`), lo que indica que el modelo base incorpora mecanismos de atencion lineal o hibrida con estado recurrente.
 
-No se dispone de informacion sobre el modelo base exacto, el volumen de tokens de entrenamiento, la composicion del dataset de preferencias, ni si hubo etapas previas de SFT o RLHF. La model card no documenta hiperparametros, infraestructura de computo ni procedimiento de preprocesado. Tampoco se detalla ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa, modos de razonamiento explicitos, etc.).
+El entrenamiento usa tecnicas de preferencia (DPO con funcion sigmoide, segun el nombre del run) sobre el dataset `sanggusti/gsm8k-min-rft-pairs` (revision `1294e188107fd28a43e02ba1e38356f1cab8009e`), con 329 filas y una cobertura de 0,329. No se documentan el numero total de tokens, la composicion completa del dataset ni si hubo fases adicionales de RLHF o DPO mas alla del ajuste de preferencia. El autor indica que los hiperparametros mas alla del nombre del run no estan registrados en el repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` y el pipeline `text-generation`.
-- Razonamiento matematico orientado a problemas de tipo GSM8K, por el proposito declarado en el identificador.
-- Ajuste por preferencias (DPO), lo que en principio favorece respuestas alineadas con el criterio del dataset de preferencias empleado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad documentada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto en minangkabau (idioma objetivo del ajuste).
+- Razonamiento matematico orientado a problemas tipo GSM8K, aunque con datos de entrenamiento muy reducidos.
+- Ajuste de preferencias mediante DPO sigmoide, orientado a alinear respuestas con pares de preferencia.
+- Capacidades heredadas del modelo base Qwen3.5-2B (no documentadas en esta ficha).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- No se documenta soporte multilingue mas alla del idioma `min` declarado.
 
 ## Casos de uso
 
-- Evaluacion de pipelines DPO: el checkpoint sirve como artefacto de referencia para comprobar que un flujo de entrenamiento con TRL y DPO se ejecuta de principio a fin antes de lanzar entrenamientos a mayor escala.
-- Experimentacion academica con GSM8K: util para reproducir o comparar variantes de la perdida DPO (por ejemplo, la variante sigmoide) sobre un modelo pequeno de 1,88 mil millones de parametros.
-- Pruebas de inferencia en hardware de consumo: su tamano permite cargarlo en GPU con 8-16 GB de VRAM para validar pipelines de generacion sin necesidad de infraestructura dedicada.
-- Desarrollo de harness de evaluacion: sirve como sujeto de prueba para herramientas de benchmarking de razonamiento matematico en entornos de integracion continua.
-- Investigacion sobre alineacion de modelos pequenos: permite estudiar como afecta DPO al comportamiento de un modelo de menos de 2 mil millones de parametros en tareas de aritmetica.
-- Docencia y formacion: ejemplo practico de como se publica un checkpoint ajustado con TRL en el Hub y de las carencias documentales habituales en artefactos de investigacion temprana.
+- Investigacion sobre preference tuning en idiomas de bajos recursos: el checkpoint sirve como punto de partida para reproducir o comparar tecnicas de DPO sigmoide en minangkabau, dado que el autor documenta la linea de experimentos y las revisiones del dataset.
+- Experimentos de ajuste LoRA sobre Qwen3.5-2B: los hiperparametros registrados (`lora_r=16`, `lora_alpha=32`, modulos objetivo) permiten reutilizar la configuracion como referencia en nuevos runs.
+- Evaluacion de tecnicas de alineacion en dominios matematicos: el dataset de pares de preferencia orientado a GSM8K permite medir el efecto del ajuste de preferencia sobre el razonamiento aritmetico en un idioma concreto.
+- Base para ablaciones controladas: al ser un smoke run con cobertura de datos conocida (329 filas, 0,329), es util como condicion base en comparativas de metodos de preferencia.
+- Prototipado academico de modelos para minangkabau: puede emplearse en demos de generacion de texto en ese idioma, siempre que se valide cualitativamente antes de cualquier uso real.
+- Estudio de linaje y trazabilidad de checkpoints: el repositorio documenta revisiones de dataset y estructura de logs de evaluacion, lo que lo hace util como ejemplo de gestion reproducible de experimentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion con datos, y no se dispone de cifras de MMLU, GSM8K, HumanEval ni de ninguna otra metrica para este checkpoint.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el checkpoint no ha sido evaluado ("No evals of this checkpoint found in `logs/` (unevaluated)").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 5 y 7 GB para contextos moderados.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 2 GB para pesos.
-- VRAM estimada en cuantizacion de 4 bits: en torno a 1,2 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090, A10, L4, A100, H100). Cabe holgadamente en GPU de consumo.
-- Despliegue: compatible con transformers de forma nativa; para cuantizacion y servidores ligeros seria necesario convertir los pesos a GGUF (llama.cpp, Ollama) o a formatos AWQ/GPTQ, ya que el repositorio solo publica safetensors. vLLM y TGI requeririan verificacion de compatibilidad con la arquitectura `qwen3_5_text`.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible. El recuento de parametros no esta verificado y no debe inferirse del tamano del repositorio (3,9 GB).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio usa la libreria `transformers` y formato safetensors; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparacion se limita a caracteristicas estructurales. Se incluyen alternativas de tamano comparable de la familia Qwen.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Documentacion |
-|---|---|---|---|---|---|
-| sanggusti/dev-gsm8k-min-dpo-sigmoid-smoke-pref-r1 | 1,88 B | no disponible | no disponible | safetensors | model card automatica, sin datos |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32 768 tokens | Apache 2.0 | safetensors, GGUF | model card completa con benchmarks |
-| Qwen2.5-Math-1.5B-Instruct | 1,54 B | 4 096 tokens | Apache 2.0 | safetensors | model card con evaluacion en GSM8K y MATH |
-| SmolLM2-1.7B-Instruct | 1,71 B | 8 192 tokens | Apache 2.0 | safetensors, GGUF | model card completa con benchmarks |
-
-La comparacion de rendimiento con estos modelos no es posible con la informacion disponible.
+No disponible. No se han proporcionado datos de rendimiento ni de parametros verificados que permitan una comparativa rigurosa con alternativas de la misma categoria. Como referencia estructural, el modelo deriva de `Qwen/Qwen3.5-2B`, pero no se dispone de sus especificaciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card esta generada automaticamente y no contiene informacion sobre sesgos, riesgos ni usos fuera de alcance.
-- No se documenta la licencia, por lo que el uso comercial no esta autorizado de forma explicita y debe considerarse restringido hasta confirmacion del autor.
-- El sufijo "smoke" indica que probablemente se trata de una ejecucion de prueba; la calidad del ajuste DPO no esta validada.
-- Riesgo elevado de alucinacion y de respuestas incorrectas en matematicas, dado el tamano reducido del modelo y la ausencia de evaluacion publicada.
-- No se especifican idiomas soportados; el comportamiento multilingue es incierto.
-- No se conoce la longitud de contexto efectiva, lo que impide planificar su uso en tareas de contexto largo.
-- No hay garantia de compatibilidad con vLLM, TGI u otros servidores de inferencia sin verificacion previa de la arquitectura `qwen3_5_text`.
-- Ausencia de informacion sobre el modelo base exacto, lo que dificulta la reproducibilidad.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso o validacion por parte de la comunidad.
+- Checkpoint de desarrollo (pilot/smoke run): el autor lo declara explicitamente como no registrado y fuera de la serie principal.
+- Sin evaluacion: no existen exportaciones de evaluacion que referencien este checkpoint, por lo que su rendimiento real es desconocido.
+- Datos de entrenamiento muy limitados: 329 filas con cobertura de 0,329, lo que restringe la generalizacion del ajuste.
+- Hiperparametros incompletos: mas alla del nombre del run, no se registran todos los hiperparametros en el repositorio.
+- Licencia: la model card declara MIT, pero el campo de licencia de la ficha de Hugging Face aparece como no disponible; conviene verificar antes de uso comercial.
+- Idiomas: solo se declara `min` (minangkabau); no hay evidencia de soporte multilingue.
+- Riesgo de alucinacion: no evaluado; al tratarse de un modelo de 2B ajustado con datos escasos, el riesgo es previsiblemente alto en dominios fuera del conjunto de entrenamiento.
+- No apto para produccion sin validacion previa: la ausencia de benchmarks y de documentacion de capacidades impide garantizar comportamiento fiable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-min-dpo-sigmoid-smoke-pref-r1
-- Paper de DPO (Direct Preference Optimization): https://arxiv.org/abs/2305.18290
-- Paper de TRL: https://arxiv.org/abs/2203.02155
-- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
-- Paper de Lacoste et al. (2019) sobre estimacion de emisiones: https://arxiv.org/abs/1910.09700
+- Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-min-dpo-sigmoid-smoke-pref-r1
+- Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-min-rft-pairs
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

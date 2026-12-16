@@ -2,49 +2,55 @@
 
 ## Resumen
 
-El modelo `rlcl-Qwen2.5-1.5B-Instruct-igbo-s125`, publicado por el usuario ronke21 en Hugging Face, es un ajuste fino (fine-tune) del modelo Qwen2.5-1.5B-Instruct de Alibaba. El nombre sugiere que se ha aplicado una técnica denominada "rlcl" (probablemente relacionada con "reinforcement learning" o "continual learning", aunque no se especifica) sobre un conjunto de datos en igbo, con un parámetro o semilla "s125". El resultado es un modelo conversacional de 1.543.714.304 parámetros (aproximadamente 1.500 millones) empaquetado en safetensors, con un tamaño de repositorio de 3,1 GB.
+`rlcl-Qwen2.5-1.5B-Instruct-igbo-s125` es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario ronke21 en Hugging Face. El identificador y las etiquetas indican que forma parte de una línea de experimentos denominada "rlcl" (probablemente *Reinforcement Learning / Continual Learning* o *Replay-based Continual Learning*, aunque la expansión exacta no está documentada), orientada al estudio del olvido catastrófico (*forgetting*) al adaptar el modelo al idioma igbo. El sufijo `-s125` sugiere un paso o semilla concreta del procedimiento experimental.
 
-El modelo se distribuye con acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de poder descargarlo. No se proporciona información sobre la licencia, los idiomas soportados ni los detalles del entrenamiento. La única referencia técnica es el modelo base Qwen2.5-1.5B-Instruct, un transformer decoder-only de la familia Qwen2.5, que sirve como punto de partida para este ajuste.
+El modelo se distribuye como un checkpoint LoRA fusionado (*lora-merged*) en formato safetensors, con 1.543.714.304 parámetros (aproximadamente 1,54 mil millones), lo que coincide con el tamaño del Qwen2.5-1.5B base. Su relevancia radica en que documenta un caso de adaptación lingüística de bajo coste sobre un modelo conversacional pequeño, útil para investigadores que trabajan en idiomas de bajos recursos como el igbo y en técnicas para mitigar el olvido de capacidades previas durante el ajuste.
 
-La relevancia de esta ficha es limitada: se trata de un experimento de investigación con cero descargas y cero "likes" en el momento de la consulta, sin documentación pública sobre su rendimiento o composición del dataset. Aun así, se detallan a continuación las especificaciones deducibles del modelo base y las advertencias necesarias para cualquier uso en producción.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, está marcado como acceso restringido (*gated*) y no incluye model card descriptiva, licencia ni lista de idiomas. Toda la información técnica disponible proviene de los metadatos del Hub y del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero no se confirma en este fine-tune) |
-| Tipos de cuantizacion | No disponible (solo se ofrecen pesos safetensors en el repositorio) |
-| Idiomas soportados | No disponible (el nombre sugiere igbo, pero no se documenta) |
+| Arquitectura | Transformer decoder-only (Qwen2), según el modelo base Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1.543.714.304 (~1,54 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; los pesos se publican en safetensors (probablemente bf16/fp16), cuantizables a posteriori con herramientas estándar (GGUF, AWQ, GPTQ) |
+| Idiomas soportados | No disponibles; el nombre del checkpoint indica adaptación al igbo, pero no hay lista oficial |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors |
+| Formato de pesos | safetensors (transformers); etiqueta `lora-merged` |
+| Tamano del repositorio | 3,1 GB |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Libreria y pipeline | transformers, text-generation; compatible con text-generation-inference y endpoints |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only con atención causal, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El modelo base tiene 1.543.714.304 parámetros y fue entrenado por Alibaba con un corpus multilingüe de varios billones de tokens, seguido de ajuste supervisado (SFT) y optimización por preferencias (DPO) para alineamiento conversacional. Sin embargo, no se dispone de información sobre el proceso de entrenamiento específico de este fine-tune: no se indica el número de tokens de ajuste, la composición del dataset en igbo, ni si se emplearon técnicas de RLHF, DPO o aprendizaje continuo. La etiqueta "lora-merged" sugiere que se aplicó un adaptador LoRA y posteriormente se fusionó con los pesos base, pero no se detalla la configuración (rango, alpha, capas objetivo).
+La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only denso con atención por grupos de consultas (GQA) y normalización RMSNorm, entrenado originalmente por Alibaba Qwen con datos multilingües y ajustado con instrucciones y preferencias (RLHF/DPO) para uso conversacional. El checkpoint aquí presentado no modifica la arquitectura: se trata de un LoRA fusionado sobre el modelo base, por lo que conserva la misma topología y el mismo número de parámetros.
 
-La innovación declarada, "rlcl" y "forgetting", apunta a un experimento sobre olvido catastrófico (catastrophic forgetting) al especializar el modelo en un idioma de bajos recursos como el igbo. No obstante, al no publicarse métricas ni descripción del método, no es posible evaluar si el ajuste preserva las capacidades originales del modelo base o si, por el contrario, las degrada.
+El procedimiento de ajuste, según las etiquetas del repositorio (`rlcl`, `forgetting`, `igbo`, `s125`), parece consistir en un ciclo de aprendizaje continuo o por refuerzo aplicado a datos en igbo, con el objetivo declarado de estudiar el olvido de capacidades. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la configuración del LoRA (rango, alpha, módulos objetivo) ni sobre si se emplearon técnicas de replay, regularización o destilación. Tampoco hay datos sobre hiperparámetros, duración del entrenamiento o hardware utilizado. Cualquier afirmación adicional sobre el proceso sería especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional: hereda la capacidad del modelo base Qwen2.5-1.5B-Instruct para mantener diálogos multi-turno.
-- Razonamiento y matemáticas básicas: el modelo base incluye entrenamiento en tareas de razonamiento y aritmética, aunque el fine-tune podría haber alterado este comportamiento.
-- Generación de código: el modelo base soporta generación de código en varios lenguajes, pero no hay evidencia de que se conserve tras el ajuste en igbo.
-- Tool calling / function calling: el modelo base Qwen2.5-1.5B-Instruct soporta llamadas a funciones, pero no se confirma en este fine-tune.
-- Capacidades multilingües: el nombre indica especialización en igbo; no se documenta el resto de idiomas.
-- Modo "thinking": no disponible.
-- Visión o audio: no disponible (modelo solo de texto).
+- Generación de texto conversacional en el estilo del modelo base Qwen2.5-1.5B-Instruct (seguimiento de instrucciones, respuestas multi-turno).
+- Adaptación al idioma igbo, según indica el nombre del checkpoint; el grado real de competencia en igbo no está cuantificado en la información disponible.
+- Razonamiento básico y resolución de problemas sencillos, heredados del modelo base.
+- Generación de código y matemáticas elementales, limitada por el tamaño de 1,5 B parámetros del modelo base.
+- Soporte de tool calling / function calling heredado de Qwen2.5-1.5B-Instruct (no verificado específicamente tras el ajuste).
+- Capacidad de agentes y razonamiento multi-paso limitada por el tamaño del modelo.
+- Capacidades multilingües del modelo base (Qwen2.5 cubre decenas de idiomas), potencialmente degradadas tras el ajuste al igbo por olvido catastrófico, que es precisamente el fenómeno que el checkpoint parece estudiar.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: el modelo puede emplearse como caso de estudio para medir cómo un ajuste fino en un idioma de bajos recursos afecta a las capacidades originales del modelo base en inglés y otros idiomas.
-- Experimentos de especialización lingüística en igbo: útil para probar la viabilidad de adaptar modelos pequeños a idiomas con pocos datos, aunque sin métricas públicas no se puede garantizar su calidad.
-- Generación de texto en igbo para prototipos: se podría usar en entornos de investigación para generar respuestas conversacionales en igbo, siempre que se valide manualmente la calidad.
-- Evaluación de técnicas de fusión de LoRA: dado el tag "lora-merged", sirve para comparar el efecto de fusionar adaptadores frente a mantenerlos separados.
-- Reproducción de experimentos académicos: si el autor publica posteriormente el método "rlcl", este checkpoint podría servir como referencia para replicar resultados.
-- Docencia sobre fine-tuning de modelos pequeños: ejemplo práctico de cómo se publica un modelo derivado de Qwen2.5-1.5B con acceso restringido y sin documentación.
+- Investigación sobre olvido catastrófico: el checkpoint sirve como punto de comparación en experimentos que miden la degradación de capacidades del modelo base (por ejemplo, MMLU o HumanEval en inglés) tras el ajuste al igbo, permitiendo evaluar técnicas de mitigación como replay o regularización.
+- Adaptación de asistentes conversacionales al igbo: puede emplearse como base para prototipos de chat en igbo en entornos con recursos muy limitados, dado su tamaño de 1,5 B parámetros y su formato compatible con transformers y TGI.
+- Evaluación comparativa de checkpoints de la serie `rlcl`: los sufijos `-s125` y similares permiten comparar pasos o semillas del procedimiento de entrenamiento continuo, midiendo la evolución de la pérdida en igbo frente a la retención de capacidades originales.
+- Despliegue en entornos de baja VRAM: al ser un modelo de 1,5 B parámetros, puede ejecutarse en GPU de consumo (por ejemplo, RTX 3060 de 12 GB en fp16, o menos con cuantización a 8/4 bits) para servir endpoints de generación de texto con text-generation-inference.
+- Generación de texto y resúmenes en igbo para proyectos de preservación lingüística: útil como línea base para pipelines de procesamiento de texto en igbo, siempre que se valide la calidad con hablantes nativos.
+- Fine-tuning adicional: al estar en formato safetensors y ser compatible con transformers, puede usarse como punto de partida para ajustes LoRA posteriores en dominios específicos (educación, noticias, salud) en igbo o en otros idiomas de bajos recursos.
+- Estudio de metodologías RLCL: el repositorio puede servir como referencia reproducible para quienes investigan métodos de aprendizaje continuo con refuerzo aplicados a modelos de lenguaje pequeños.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +58,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp16, los 1.543.714.304 parámetros ocupan aproximadamente 3,1 GB; con cuantización a 8 bits, unos 1,6 GB; a 4 bits, unos 0,8 GB (estimaciones teóricas, no confirmadas para este checkpoint).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (por ejemplo, RTX 3050, RTX 4060, T4). Para cuantización 4 bits, bastaría con 2 GB, por lo que cabría en GPUs integradas o en CPU con llama.cpp.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas (RTX 3060 en adelante) e incluso en algunas integradas con cuantización agresiva.
-- Opciones de despliegue: transformers (librería nativa), text-generation-inference (tag "endpoints_compatible"), vLLM (si se convierte a formato compatible), llama.cpp/Ollama (requiere convertir safetensors a GGUF, no incluido en el repo).
-- Latencia y throughput estimados: no disponibles. Al ser un modelo de 1.5B, se espera una latencia baja en GPU moderna (decenas de milisegundos por token), pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,1 GB de pesos más overhead de activaciones y KV cache; en la práctica, entre 4 y 6 GB para contextos moderados.
+- VRAM estimada con cuantización de 8 bits: alrededor de 1,6 GB de pesos; con 4 bits, aproximadamente 0,8-1 GB de pesos, más overhead.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4090); A100 y H100 son sobredimensionadas para este tamaño y solo se justifican en despliegues por lotes o investigación a gran escala.
+- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB o más en fp16, y en tarjetas de 4 GB con cuantización a 4 bits.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`), vLLM, llama.cpp/Ollama tras conversión a GGUF, y servidores compatibles con la API de OpenAI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; para un modelo de 1,5 B en una RTX 4090 se esperan decenas de tokens por segundo, pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| rlcl-Qwen2.5-1.5B-Instruct-igbo-s125 | 1.543.714.304 | No disponible | No disponible | Gated en HF |
-| Qwen/Qwen2.5-1.5B-Instruct | 1.543.714.304 | 32.768 tokens | Apache 2.0 | Público en HF |
-| meta-llama/Llama-3.2-1B-Instruct | 1.240.000.000 (aprox.) | 128.000 tokens | Llama 3.2 Community License | Gated en HF |
-| google/gemma-2-2b-it | 2.600.000.000 (aprox.) | 8.192 tokens | Gemma Terms of Use | Gated en HF |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rlcl-Qwen2.5-1.5B-Instruct-igbo-s125 | ~1,54 B | No disponible (base: 32.768) | Ajuste LoRA fusionado al igbo, estudio de olvido | No disponible | Gated en Hugging Face |
+| Qwen/Qwen2.5-1.5B-Instruct | ~1,54 B | 32.768 tokens | Modelo base conversacional multilingüe | Apache 2.0 (según el modelo base) | Público |
+| Qwen/Qwen2.5-3B-Instruct | ~3,09 B | 32.768 tokens | Modelo base conversacional de mayor tamaño | Apache 2.0 (según el modelo base) | Público |
+| Llama-3.2-1B-Instruct | ~1,24 B | 128.000 tokens | Modelo conversacional multilingüe de Meta | Llama 3.2 Community License | Público con aceptación de términos |
 
-La comparativa se limita a parámetros y disponibilidad, ya que no hay datos de rendimiento para el modelo objeto de esta ficha. El modelo base Qwen2.5-1.5B-Instruct es la alternativa más directa y con licencia permisiva, mientras que Llama-3.2-1B y Gemma-2-2B son opciones de tamaño similar con contextos y licencias distintas.
+La comparativa se limita a modelos de tamaño similar porque no se dispone de benchmarks del checkpoint `rlcl` ni de otros ajustes comparables al igbo en la información proporcionada. El principal diferencial de este checkpoint es su propósito experimental (medición de olvido) más que su rendimiento absoluto.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al derivar de Qwen2.5, podría heredar sesgos del corpus original, pero el ajuste en igbo podría introducir sesgos específicos del dataset utilizado, sin que se haya publicado información al respecto.
-- Riesgo de alucinación: presente en todos los modelos generativos; sin benchmarks ni evaluación humana, no se puede cuantificar. La especialización en un idioma de bajos recursos podría aumentar la generación de contenido inventado.
-- Limitaciones de contexto o idioma: no se confirma la longitud de contexto efectiva tras el fine-tune; el modelo base soporta 32.768 tokens, pero el ajuste podría haber reducido esta capacidad. El soporte de idiomas distintos del igbo es incierto.
-- Restricciones de licencia para uso comercial: la licencia no está disponible, lo que impide determinar si se permite uso comercial. El acceso restringido añade una barrera adicional.
-- Caveats para producción: el modelo tiene cero descargas y cero "likes", sin documentación técnica, sin métricas y sin garantías de calidad. No se recomienda su uso en entornos productivos sin una evaluación exhaustiva previa. La etiqueta "forgetting" sugiere que el ajuste podría degradar capacidades del modelo base, lo que supone un riesgo adicional.
+- No hay model card, licencia ni lista de idiomas publicadas; el uso comercial queda en un limbo legal hasta que el autor o el modelo base (Apache 2.0 en Qwen2.5) aclaren los términos aplicables.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la reproducibilidad automatizada.
+- Riesgo de olvido catastrófico: el propio nombre del checkpoint (`forgetting`) sugiere que el ajuste al igbo puede haber degradado capacidades del modelo base en inglés, código o matemáticas; no se han publicado evaluaciones que cuantifiquen esta degradación.
+- La calidad en igbo no está validada por hablantes nativos ni por benchmarks; el sufijo `-s125` indica un punto intermedio de un proceso experimental, no necesariamente el mejor checkpoint de la serie.
+- Riesgo de alucinación inherente a modelos de 1,5 B parámetros, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- No se documenta el dataset de entrenamiento, lo que impide evaluar sesgos, contaminación de benchmarks o problemas de privacidad en los datos.
+- El contexto máximo real tras el ajuste no está verificado; se asume el del modelo base (32.768 tokens), pero podría haberse reducido durante el entrenamiento.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia comunitaria de uso ni reportes de errores.
+- No se recomienda su uso en producción sin una evaluación previa exhaustiva en el dominio objetivo y sin claridad sobre la licencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-1.5B-Instruct-igbo-s125
+- Repositorio en Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-1.5B-Instruct-igbo-s125
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio de Qwen2.5 (GitHub): https://github.com/QwenLM/Qwen2.5
-- Paper de Qwen2.5 (arXiv): no disponible en la información proporcionada
-- Blog de Qwen2.5: no disponible en la información proporcionada
+- Documentación de Qwen2.5 (blog oficial de Qwen): https://qwenlm.github.io/blog/qwen2.5/
+- Repositorio de Qwen2.5 en GitHub: https://github.com/QwenLM/Qwen2.5
+- No se han encontrado papers, blogs, demos ni repositorios adicionales específicos de este checkpoint en la información proporcionada.

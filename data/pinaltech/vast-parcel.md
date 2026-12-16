@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Vast Parcel es un clasificador binario de numeros de seguimiento de envios, desarrollado por pinaltech como componente del cliente de correo Picacho. No es un modelo generativo ni un LLM: es una red de bolsa de caracteristicas (bag-of-features) con una unica capa oculta de 8 unidades y salida logistica, cuyo peso total es de 512 KB. Su funcion es decidir, a partir de las palabras que rodean a un candidato numerico en un correo, si ese candidato es realmente un numero de seguimiento de un transportista.
+Vast Parcel es un clasificador binario de pequeno tamano desarrollado por pinaltech para la aplicacion Picacho. Su tarea no es generar texto, sino decidir si un candidato numerico o alfanumerico detectado en un correo electronico es realmente un numero de seguimiento de envio o, por el contrario, es un numero de pedido, telefono, SKU, identificador fiscal o similar. El problema que resuelve es concreto: el filtro heuristico previo basado en formatos de transportista y digitos de control deja pasar aproximadamente uno de cada diez numeros aleatorios de 10 o 12 digitos, por lo que se necesita un modelo que analice el contexto linguistico alrededor de cada candidato.
 
-El problema que resuelve es concreto: la aplicacion ya detecta candidatos sin modelo (secuencias de mayusculas y digitos que cumplen el formato y digito de control de algun transportista segun el catalogo `tracking_number_data`). Sin embargo, aproximadamente uno de cada diez numeros aleatorios de 10 o 12 digitos supera algun control de transportista, por lo que numeros de pedido, factura o telefono pasarian el filtro. Este modelo aporta la senal contextual que distingue un numero de seguimiento de un numero que simplemente lo parece.
-
-Es relevante por su enfoque de despliegue: se ejecuta en local, en macOS mediante Core ML (`parcel-v1.mlmodel`) y en Windows, Linux y telefonos mediante un runtime propio de Picacho (`parcel-v1.bin`), con licencia MIT. Su interes tecnico no esta en la escala sino en la ingenieria de caracteristicas multilingues y en la verificacion de paridad entre el codigo de entrenamiento en Python y la implementacion en Rust de la aplicacion.
+Tecnicamente es una red de tipo bag-of-features con una unica capa oculta de 32 unidades y salida logistica, con 1.048.641 parametros almacenados en enteros de 8 bits con una escala por fila en el formato propio PICAOTP2, ocupando 1,18 MB. El modelo se distribuye como `parcel-v2.bin` y se ejecuta en el runtime nativo de Picacho (no requiere Python ni transformers), lo que lo hace adecuado para inferencia local en escritorio. Su relevancia radica en que ejemplifica una categoria de modelos muy practicos: clasificadores de contexto pequenos, multilingues (lexicon con mas de 30 idiomas) y deterministas, pensados para integrarse dentro de una aplicacion de correo en lugar de servirse como un LLM general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red bag-of-features con una capa oculta de 8 unidades y salida logistica (clasificador binario) |
-| Parametros totales | no disponible (peso del fichero: 512 KB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: caracteristicas hasheadas del entorno del candidato, no secuencia de tokens) |
-| Tipos de cuantizacion | no disponible (pesos en formato nativo; no se documentan variantes cuantizadas) |
-| Idiomas soportados | multilingue (lexico con raices en varios idiomas para conceptos de envio, pedido, factura, etc.) |
+| Arquitectura | Red bag-of-features con una capa oculta de 32 unidades y salida logistica (formato PICAOTP2) |
+| Parametros totales | 1.048.641 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de caracteres alrededor del candidato (ventanas cercanas de 60 caracteres, misma linea, sujeto y lineas de etiqueta previas); no es un contexto de tokens como en un LLM |
+| Tipos de cuantizacion | Enteros de 8 bits con una escala por fila (formato PICAOTP2) |
+| Idiomas soportados | Multilingue: el lexicon de conceptos cubre mas de 30 idiomas |
 | Licencia | MIT |
-| Formato de pesos | `.mlmodel` (Core ML, macOS) y `.bin` (runtime nativo propio de Picacho) |
+| Formato de pesos | `parcel-v2.bin` (formato propietario PICAOTP2 de Picacho); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo no procesa texto como una secuencia: construye un vector de caracteristicas a partir del candidato numerico y su contexto. Las caracteristicas incluyen las palabras que rodean al numero, sus prefijos, la forma y linea del numero, el asunto del mensaje y los conceptos del lexico OTP heredados del modelo de codigos de verificacion (`../otp/features.py`). A ello se anaden los conceptos de `lexicon.json` nombrados por las palabras anteriores y posteriores al numero, las cercanas en su misma linea y las del asunto: *track*, *parcel*, *deliver*, *ship*, *order*, *invoice*, *customer*, *phone* y *reference*, con raices en multiples idiomas. Todas las caracteristicas se hashean en 16.384 posiciones.
+El modelo no es un transformer ni un modelo generativo: es un clasificador de bolsa de caracteristicas. Para cada candidato numerico o alfanumerico se extraen caracteristicas de contexto: palabras anteriores y posteriores y sus prefijos de 4 caracteres, palabras mas cercanas y pares de palabras multi-paso, puntuacion adyacente, patron normalizado del candidato (`digits`, `1z`, `s10`, `prefix_digits`, `digits_suffix`, `mixed`), longitud en buckets, disposicion de linea (`ownline`, longitud de linea, linea citada), posicion en el documento (en el sujeto, desplazamiento absoluto y relativo, longitud del cuerpo, numero de candidatos), palabras y bigramas del sujeto, y conceptos extraidos del lexicon (`track`, `parcel`, `deliver`, `ship`, `carrier`, `pickup`, `return_ship`, `order`, `invoice`, `customer`, `phone`, `reference`, `product`, `promo`, `legal_id`, `tech`, `cancel_review`). Tambien se anaden indicios estructurales como URLs de seguimiento frente a no seguimiento, zonas de pie de pagina, divisas y frases promocionales de envio gratuito. Todo se hashea en 32.768 slots.
 
-Sobre ese vector se aplica una red con una capa oculta de 8 unidades y salida logistica. Un candidato con puntuacion igual o superior a 0,5 se clasifica como numero de seguimiento. El entrenamiento se realiza con numpy (`train.py`), con exportacion opcional a Core ML mediante `coremltools` (requiere Python 3.13 o anterior). Los datos de entrenamiento son correos sinteticos generados por `data.py`: cada numero del corpus es un numero de prueba valido del catalogo (`numbers.json`), presentado como numero de seguimiento en correos de envio o como numero de pedido, factura, cuenta, telefono o reserva en otros correos. La validacion retiene etiquetas, frases y asuntos por cuartos. El proyecto mantiene un fichero `parity.json` verificado por el test `cargo test matches_the_training_code`, que comprueba que la implementacion en Rust de la aplicacion encuentra cada numero candidato en la misma posicion, con las mismas caracteristicas, vector y puntuacion que el codigo de entrenamiento.
+El entrenamiento es deterministico sobre correo sintetico (500.000 mensajes, aproximadamente 1,28 millones de candidatos), con decaimiento de learning rate coseno, feature dropout, lexical dropout y ponderacion en dos etapas de ejemplos dificiles. Los numeros del dataset son numeros de prueba validos del catalogo de `tracking_number_data`, presentados como numeros de seguimiento en notificaciones de transportista, tablas clave-valor HTML, pares pedido+seguimiento en la misma linea, numeros en el asunto, envios multi-paquete, URLs de seguimiento y correo informal; y como numeros no de seguimiento en correos con palabras de envio pero sin numero de seguimiento, promociones, pies de pagina legales, telefonos, facturas, transferencias, recetas, reservas, reuniones, tickets de soporte y alertas de CI. La aplicacion reconstruye las mismas caracteristicas en Rust y verifica la paridad mediante `parity.json` y el test `cargo test matches_the_training_code`.
 
 ## Capacidades
 
-- Clasificacion binaria de candidatos numericos como numero de seguimiento o no, a partir del contexto textual que los rodea.
-- Deteccion de contexto de envio en multiples idiomas mediante lexico de raices (*track*, *parcel*, *deliver*, *ship*, *order*, *invoice*, *customer*, *phone*, *reference*).
-- Uso de la forma del numero, su linea y el asunto del mensaje como senales adicionales.
-- Distincion entre numeros de seguimiento y numeros de pedido, factura, cuenta, telefono o reserva que superan el digito de control de algun transportista.
-- Inferencia local en macOS (Core ML) y en Windows, Linux y telefonos (runtime nativo de Picacho).
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes.
+- Clasificacion binaria de contexto: decide si un candidato es un numero de seguimiento (puntuacion >= 0,5) o no lo es.
+- Analisis de contexto multilingue mediante lexicon de conceptos en mas de 30 idiomas.
+- Deteccion de patrones de candidato (solo digitos, prefijo alfanumerico, sufijos, mixtos) y de disposicion en el documento (linea propia, sujeto, pie de pagina).
+- Integracion con el catalogo de formatos y digitos de control de transportistas mediante la crate `tracking-numbers`.
+- Soporte de marcas schema.org `ParcelDelivery`: los numeros declarados por el remitente se aceptan con o sin el modelo.
+- Resumen por cuenta de todos los paquetes mencionados en el correo, ordenados por fecha de ultima actualizacion.
+- Sin capacidades de generacion de texto, razonamiento abierto, codigo, matematicas, vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Filtrado de numeros de seguimiento en un cliente de correo: el modelo decide si un candidato detectado por las reglas de formato y digito de control es realmente un numero de seguimiento, reduciendo los falsos positivos de numeros de pedido o factura que pasan el control. Es el caso para el que fue disenado.
-- Resumen de envios por cuenta: la aplicacion usa las confirmaciones del modelo para listar en la vista Summary de cada cuenta todos los envios de los que informa el correo, ordenados por la fecha de actualizacion mas reciente.
-- Extraccion de eventos de entrega desde texto libre: al confirmar el numero, la aplicacion puede asociar fechas de actualizacion indicadas en el texto ("Updated:") o en el marcado schema.org `ParcelDelivery`.
-- Procesamiento de correo multilingue: el lexico con raices en varios idiomas permite reconocer contexto de envio en mensajes de transportistas y tiendas en distintas lenguas.
-- Despliegue en escritorio y movil sin conexion: al ser un modelo de 512 KB con runtime nativo, puede ejecutarse en el dispositivo sin enviar el correo a un servidor, lo que resulta adecuado para clientes de correo con requisitos de privacidad.
-- Integracion en pipelines de clasificacion de correo: como clasificador binario de bajo coste, puede incorporarse como etapa previa antes de reglas mas costosas o de un modelo mayor.
+- Extraccion de numeros de seguimiento en un cliente de correo: el modelo se ejecuta sobre cada candidato detectado por el filtro heuristico y evita que numeros de pedido, telefonos o identificadores fiscales aparezcan como paquetes en el lector de mensajes.
+- Panel de resumen de envios por cuenta: al clasificar los candidatos de todos los mensajes, la aplicacion puede listar cada paquete con su fecha de actualizacion mas reciente (evento de entrega en markup o fecha "Updated:" en el texto).
+- Filtrado de falsos positivos en correos promocionales: las frases de envio gratuito y los pies de pagina legales con numeros de registro se descartan gracias a las caracteristicas de conceptos (`promo`, `legal_id`) y a los indicios estructurales de zona de pie de pagina.
+- Deteccion de seguimientos en correos informales de personas: el lexicon y las caracteristicas de palabras cercanas permiten reconocer numeros de seguimiento escritos sin el formato de notificacion de transportista.
+- Procesamiento de envios multi-paquete: el modelo puntua cada candidato de forma independiente, de modo que un mismo correo con varios numeros puede devolver varios seguimientos validos.
+- Despliegue local sin conexion en escritorio: al ser un binario de 1,18 MB con runtime nativo, se instala y elimina desde los ajustes de la aplicacion (Local AI -> Find tracking numbers) sin depender de servicios en la nube.
+- Verificacion de paridad en integracion continua: el archivo `parity.json` y el test de Rust permiten comprobar que la implementacion de la aplicacion reproduce exactamente las puntuaciones del entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Metricas de validacion publicadas en la model card, con retencion por cuartos de etiquetas, frases y asuntos:
+| Evaluacion | Precision | Recall | Mensajes exactos |
+|---|---|---|---|
+| Redaccion no vista (10.000 mensajes) | 98,2 % | 97,1 % | 97,6 % |
+| Redaccion vista (10.000 mensajes) | 100,0 % | 100,0 % | 100,0 % |
+| Suite real independiente (120 casos) | 100,0 % | 100,0 % | 100,0 % (120/120) |
 
-| Condicion | Precision | Recall |
-|---|---|---|
-| Retenido fuera de entrenamiento | 99,9% | 93% |
-| Visto en entrenamiento | 100% | 100% |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es un LLM de proposito general.
+El propio autor advierte que el correo real contendra formulaciones no cubiertas por las plantillas y que mas ejemplos variados mejorarian el modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo pesa 512 KB y se ejecuta en CPU o en el runtime Core ML del dispositivo.
-- GPU recomendadas: no requiere GPU.
-- Cabe en cualquier GPU de consumo y en dispositivos moviles; no necesita GPU dedicada.
-- Opciones de despliegue: Core ML en macOS (compilado al instalar); runtime nativo propio de Picacho en Windows, Linux y telefonos.
+- VRAM estimada: practicamente nula; el archivo de pesos ocupa 1,18 MB y la inferencia es una pasada sobre caracteristicas hasheadas en 32.768 slots.
+- GPU recomendadas: no se requiere GPU; el modelo esta pensado para ejecutarse en CPU dentro de la aplicacion de escritorio.
+- Cabe en cualquier GPU de consumo e incluso en CPU de gama baja; no hay requisitos de memoria relevantes.
+- Opciones de despliegue: runtime nativo de Picacho (`NativeModel` en `src/manage/local_ai/runtime.rs`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de clasificacion de numeros de seguimiento con este enfoque y formato de despliegue.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vast Parcel (pinaltech) | 1.048.641 | Ventana de caracteres alrededor del candidato | Precision 98,2 % / recall 97,1 % en redaccion no vista | MIT | Hugging Face, runtime nativo de Picacho |
+| Filtro heuristico de Picacho (sin modelo) | 0 | Formato de transportista y digito de control | Acepta aproximadamente 1 de cada 10 numeros aleatorios de 10 o 12 digitos | MIT (parte de la app) | Incluido en la aplicacion |
+| Modelos comparables de clasificacion de contexto | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen modelos publicos directamente comparables en la informacion disponible; las alternativas reales son el filtro heuristico de la propia aplicacion o clasificadores genericos entrenados a medida.
 
 ## Limitaciones y advertencias
 
-- Entrenado con correo sintetico: los correos reales tendran formulaciones que las plantillas no cubren; el propio autor indica que ejemplos mas variados mejorarian el modelo.
-- El recall sobre datos retenidos es del 93%, por lo que aproximadamente un 7% de los numeros de seguimiento reales podria no confirmarse.
-- Depende del lexico compilado en la aplicacion: un cambio de lexico requiere actualizar tanto la aplicacion como el modelo.
-- Los pesos dependen ligeramente de la version de numpy usada en el entrenamiento, lo que obliga a actualizar tamanos y digests tras cada reentrenamiento.
-- La exportacion a Core ML requiere Python 3.13 o anterior; en versiones mas recientes `coremltools` no puede escribir el fichero.
-- El modelo no es un LLM: no genera texto, no razona y no debe usarse fuera de la tarea de clasificacion para la que fue entrenado.
-- Riesgo de sesgo hacia los formatos y transportistas del catalogo `tracking_number_data`; transportistas no cubiertos no se reconoceran.
-- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright.
-- En el momento de la informacion, el repositorio tiene 0 descargas y 0 likes y un tamano de 0.0 GB, lo que sugiere que los ficheros de pesos aun no estan publicados o no son accesibles.
+- Dependencia de plantillas: el entrenamiento es sintetico y el propio autor senala que el correo real contendra formulaciones no cubiertas, lo que puede reducir precision y recall fuera de dominio.
+- Riesgo de falsos positivos y negativos en numeros con contexto ambiguo; el umbral fijo de 0,5 no se ajusta por tipo de correo.
+- El lexicon esta compilado en la aplicacion: cualquier cambio en `lexicon_v2.json` exige actualizar la aplicacion ademas de publicar un modelo nuevo.
+- El modelo no es un LLM: no genera texto, no razona de forma abierta y no sirve para tareas distintas de la clasificacion de candidatos de seguimiento.
+- La licencia MIT permite uso comercial sin restricciones, pero el formato de pesos PICAOTP2 es propietario y solo lo consume el runtime de Picacho.
+- La version `parcel-v2.bin` debe coincidir en tamano y SHA-256 con la constante `PARCEL` de `src/manage/local_ai/mod.rs`; un desajuste impide la instalacion.
+- El modelo se instala y elimina segun el ajuste "Find tracking numbers"; si se desactiva, la aplicacion vuelve al filtro heuristico y a la regla de no aceptar numeros desnudos de menos de 12 digitos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pinaltech/vast-parcel
 - Crate `tracking-numbers`: https://crates.io/crates/tracking-numbers
 - Catalogo `tracking_number_data`: https://github.com/jkeen/tracking_number_data
-- `coremltools`: https://pypi.org/project/coremltools/

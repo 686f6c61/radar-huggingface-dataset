@@ -2,119 +2,98 @@
 
 ## Resumen
 
-PlatoKeys es una colección de matrices de alineación lineal en formato `.safetensors` que permiten sustituir el codificador de texto de un modelo de difusión (Krea 2, MOSS-Image) por un codificador más pequeño y rápido, sin reentrenar el modelo generativo. Cada fichero contiene una transformación lineal calibrada en forma cerrada (Ridge o Procrustes) que proyecta los estados ocultos de un codificador origen (Qwen3.5-2B o Qwen3.5-9B) al espacio latente esperado por el modelo destino (Qwen3.5-9B o Qwen3-VL-4B). El autor es `nynxz` y el trabajo se apoya en la técnica "Plato's Key" publicada por Stanford Hazy Research en noviembre de 2026.
+PlatoKeys es un repositorio de pesos de alineación de codificadores cruzados (*cross-encoder keys*) en formato `.safetensors`, desarrollado por el usuario nynxz, destinado a los nodos de ComfyUI **ComfyUI-PlatoKeys** y **ComfyUI-PandorasWorkspace**. No es un modelo generativo en sentido estricto: es un conjunto de matrices de proyección calibradas en forma cerrada (regresión ridge) que permiten sustituir o puentear el codificador de texto de modelos de difusión por otro codificador distinto, o conectar modalidades diferentes (audio, imagen, texto) sin reentrenar el modelo base.
 
-El paquete no es un modelo generativo en sentido estricto: es un conjunto de artefactos de calibración diseñados para el nodo personalizado ComfyUI-PlatoKeys. Resuelve el problema del coste computacional del codificador de texto en pipelines de difusión, permitiendo, por ejemplo, usar Qwen3.5-2B en lugar de Qwen3.5-9B como encoder de MOSS-Image, o Qwen3-VL-4B en lugar de un encoder mayor para Krea 2, manteniendo una similitud coseno de tokens en torno a 0,90-0,94.
+El repositorio está inspirado en el trabajo *Plato's Key* de Stanford Hazy Research y en la Hipótesis de Representación Platónica, que postula que las representaciones internas de distintos modelos convergen en un espacio latente compartido. Aprovechando esa convergencia, las claves permiten, por ejemplo, usar un `Qwen3.5-2B` en lugar del `Qwen3.5-9B` que espera MOSS-Image, o alimentar Z-Image-Turbo con audio hablado sin transcripción previa.
 
-Los artefactos ocupan entre 16 MB y 240 MB en fp16, con un repositorio total de 1,7 GB. La relevancia actual radica en que ofrece una alternativa de calibración cerrada, reproducible y ligera frente al ajuste fino de encoders, con métricas de calidad publicadas por variante (TokCos, CtrCos, CntCos, RelL2, R², NormR, ChStdR).
+El repositorio ocupa 2,5 GB e incluye cinco subdirectorios (`moss_image/`, `krea2/`, `z_image/`, `cross_modal/` y `ablations/`) con claves de distintos tamaños (desde 13,1 MB hasta 241 MB), acompañadas de métricas de calibración (coseno de tokens, coseno de centroides y R²). La licencia es Apache 2.0.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformación lineal calibrada (Ridge cerrado o Procrustes) sobre estados ocultos de transformers Qwen3.5 / Qwen3-VL |
-| Parámetros totales | No disponible (son matrices de proyección, no un modelo con parámetros en el sentido habitual; tamaño por fichero entre 16 MB y 240 MB en fp16) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del codificador origen y del pipeline ComfyUI) |
-| Tipos de cuantización | Solo se distribuyen pesos en fp16; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.safetensors` |
+| Arquitectura | no disponible (no es un modelo neuronal; son matrices de proyección ridge calibradas sobre codificadores existentes) |
+| Parametros totales | no disponible (tamaño del repo: 2,5 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Cada fichero implementa una proyección lineal entre el espacio de representación de un codificador origen y el de un codificador destino. Se ofrecen dos familias de métodos: Ridge en forma cerrada (con `alpha=0.01`) y Procrustes de Plato's Key (con escalado LS o de varianza), además de una variante PCA-Procrustes de rango 256. Las variantes `_norm` añaden un escalado de varianza del objetivo para corregir la NormR. La calibración se realiza sobre pares de estados ocultos alineados por token; en el caso de tokenizadores distintos (Qwen3.5 → Qwen3-VL), la alineación se hace por spans de bytes UTF-8 con una coincidencia de tokens del 99,99%.
+Cada archivo `.safetensors` contiene una clave de alineación calculada en forma cerrada mediante regresión ridge entre las representaciones de un codificador origen y las de un codificador destino. No hay entrenamiento iterativo ni ajuste fino del modelo base: se extraen activaciones de ambos codificadores sobre un conjunto de prompts y se resuelve la proyección lineal óptima. Las claves pueden operar sobre la última capa (`last`), sobre la capa `hidden(-2)` o sobre concatenaciones de varias capas (por ejemplo, `[21,28,35,42]` en Gemma 4 E4B o `[18,24,30,35]` en Gemma 4 E2B).
 
-Los conjuntos de calibración documentados son 2.000 prompts diversos para MOSS-Image (75.116 tokens de entrenamiento y 5.710 de validación retenidos) y taps multi-capa para Krea 2: 12 capas proporcionales del origen (`[1,3,5,7,9,11,13,15,17,19,21,23]` para Qwen3.5-2B y `[2,4,7,10,12,15,18,20,23,26,28,31]` para Qwen3.5-9B) mapeadas a las capas `[2,5,8,11,14,17,20,23,26,29,32,35]` de Krea 2, con aplanado a `[B, seq, 30720]`. No se documenta RLHF, DPO ni ajuste fino; el método es puramente de regresión lineal en forma cerrada.
+El repositorio documenta métricas de calidad de la alineación por clave: similitud coseno de tokens (TokCos), similitud coseno de centroides (CtrCos) y coeficiente de determinación R². Los valores más altos corresponden a la clave `qwen3vl_4b_to_zimage_qwen3_4b_ridge.safetensors` (TokCos 0,9565; CtrCos 0,9672; R² 0,9964), que habilita visión sin entrenamiento sobre Z-Image. Las rutas con cambio de tokenizador (Gemma 4 SentencePiece frente a Qwen BPE) presentan métricas inferiores, con R² entre 0,44 y 0,59. El subdirectorio `ablations/` incluye variantes con Procrustes, normalización (`*_norm`) y PCA, junto con los JSON de métricas de calibración.
 
 ## Capacidades
 
-- Sustitución de codificador de texto en pipelines ComfyUI: permite usar Qwen3.5-2B como encoder de MOSS-Image en lugar de Qwen3.5-9B, o Qwen3.5-2B/9B como encoder de Krea 2 en lugar de Qwen3-VL-4B.
-- Alineación bidireccional en el par Qwen3.5-2B ↔ Qwen3.5-9B (hay claves en ambos sentidos).
-- Alineación cross-tokenizer Qwen3.5 → Qwen3-VL-4B mediante spans de bytes UTF-8.
-- Soporte de text encoding plano (`Load Plato Key` + `Plato Key Encode`) y de parcheo de CLIP (`Patch CLIP (Plato Key)`) para Visual Fusion y nodos CLIP descendentes.
-- Taps multi-capa (12 capas) para Krea 2, con eliminación automática del prefijo sistema+usuario de Krea 2.
-- No incluye generación de texto, razonamiento, código, matemáticas, tool calling ni capacidades de agente: es un artefacto de calibración, no un LLM.
-- No se documentan capacidades multilingües propias.
+- Sustitución de codificadores de texto en modelos de difusión: permite reemplazar el codificador nativo de MOSS-Image (`Qwen3.5-9B`), Krea 2 (`Qwen3-VL-4B`, 12 capas) o Z-Image / Z-Image-Turbo (`Qwen3-4B`) por codificadores más ligeros (`Qwen3.5-2B`, `Gemma 4 E2B`, `Gemma 4 E4B`).
+- Alineación cruzada entre tokenizadores distintos (SentencePiece de Gemma 4 frente a BPE de Qwen).
+- Visión sin entrenamiento sobre Z-Image mediante la clave `qwen3vl_4b_to_zimage_qwen3_4b_ridge.safetensors`.
+- Audio hablado a imagen sin transcripción previa (ruta `Gemma 4 E4B → Z-Image`).
+- Puentes cross-modales de audio ambiental a imagen y de imagen a sonido en una sola pasada, sin transcripción, sin captioning y sin llamada a `generate()` de un LLM (subdirectorio `cross_modal/`, con claves como `clap_env_audio_to_zimage_basis.safetensors`).
+- Integración con los nodos Patch CLIP (Plato Key) y Plato Key Encode, con soporte de Visual Fusion y de `CLIPTextEncode` estándar.
+- Compatibilidad con `CLIPLoader(type="qwen_image")` de ComfyUI mediante la clave específica `qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors`.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni agentes: el repositorio no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Acelerar pipelines de MOSS-Image en ComfyUI: cargar `qwen35_2b_to_qwen35_9b_moss_image_ridge.safetensors` y usar Qwen3.5-2B como encoder, reduciendo el coste de codificación de texto manteniendo TokCos 0,8978 frente al encoder de 9B.
-- Reducir VRAM en inferencia de Krea 2: emplear la clave `qwen35_2b_to_qwen3vl_4b_krea2_ridge.safetensors` (120 MB) para sustituir Qwen3-VL-4B por Qwen3.5-2B con TokCos 0,9352 y RelL2 0,3548.
-- Maximizar calidad con encoder grande en Krea 2: usar `qwen35_9b_to_qwen3vl_4b_krea2_ridge.safetensors` (240 MB) cuando se disponga de VRAM para Qwen3.5-9B y se priorice fidelidad (TokCos 0,9432, R² 0,7723).
-- Flujos de Visual Fusion: parchear el CLIP con `Patch CLIP (Plato Key)` y alimentar `Text Encode (Fusion)` para inyectar representaciones alineadas en nodos CLIP descendentes.
-- Prototipado rápido en estaciones con GPU de consumo: las claves de 16 MB permiten experimentar con el par 2B↔9B sin descargar codificadores adicionales.
-- Evaluación comparativa de métodos de calibración: las variantes Ridge, Procrustes, Procrustes+norm y PCA-256 permiten medir el impacto de cada técnica sobre TokCos, CtrCos, CntCos, RelL2, R², NormR y ChStdR en el mismo pipeline.
-- Despliegue de pipelines de difusión con encoder ligero en producción: al ser ficheros `.safetensors` de tamaño reducido, se integran en imágenes de contenedor sin penalizar el arranque.
+- Reducción de VRAM en pipelines de MOSS-Image: sustituir el codificador `Qwen3.5-9B` por `Qwen3.5-2B` con la clave `qwen35_2b_to_qwen35_9b_moss_image_ridge.safetensors` (16,8 MB, TokCos 0,8978, R² 0,7486), manteniendo el modelo de difusión intacto y liberando memoria para el UNet o el VAE.
+- Krea 2 con codificador alternativo: usar `qwen35_9b_to_qwen3vl_4b_krea2_ridge.safetensors` (241 MB, R² 0,7723) para alimentar Krea 2 con un codificador más fuerte, o la variante `Qwen3.5-2B → Krea 2` (121 MB) cuando prima la velocidad.
+- Generación de imagen condicionada por imagen en Z-Image-Turbo: aplicar `qwen3vl_4b_to_zimage_qwen3_4b_ridge.safetensors` (13,1 MB, R² 0,9964) para habilitar entrada visual sin reentrenar el modelo, útil en flujos de edición o fusión de tokens virtuales.
+- Generación de imagen a partir de voz: con `gemma4_e4b_4layer_to_zimage_qwen3_4b_ridge.safetensors` (52,5 MB, TokCos 0,9448) se puede condicionar Z-Image con audio hablado sin pasar por un ASR, por ejemplo para ilustrar una locución.
+- Sonificación de escenas: las claves de `cross_modal/` permiten convertir audio ambiental (no voz) en imagen y viceversa en una sola pasada, aplicable a prototipos de diseño sonoro o visualización de paisajes sonoros.
+- Migración de flujos existentes de ComfyUI: la clave `qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors` está calibrada para el `CLIPLoader(type="qwen_image")` estándar, de modo que se puede cambiar el codificador sin modificar el grafo.
+- Evaluación de alineación entre codificadores: los JSON de métricas en `ablations/` permiten comparar TokCos, CtrCos y R² entre rutas y decidir qué compromiso entre tamaño y fidelidad conviene en cada pipeline.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor sobre los conjuntos de validación retenidos (TokCos = similitud coseno por token; CtrCos = coseno de centro; CntCos = coseno de contenido; RelL2 = error L2 relativo; R² = coeficiente de determinación; NormR = ratio de norma; ChStdR = ratio de desviación típica por canal).
+No se han publicado resultados de benchmarks en la información disponible. El repositorio sí publica métricas de calidad de alineación por clave:
 
-MOSS-Image, dirección Qwen3.5-2B → Qwen3.5-9B:
-
-| Fichero | Método | TokCos | CtrCos | CntCos | RelL2 | R² | NormR | ChStdR |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `qwen35_2b_to_qwen35_9b_moss_image_ridge.safetensors` (recomendado) | Ridge (`alpha=0.01`) | 0,8978 | 0,8402 | 0,8088 | 0,4291 | 0,7486 | 0,9035 | 0,9981 |
-| `qwen35_2b_to_qwen35_9b_moss_image_ridge_norm.safetensors` | Ridge + escala de varianza | 0,8951 | 0,8402 | 0,8088 | 0,4497 | 0,7238 | 1,0092 | 0,9981 |
-| `qwen35_2b_to_qwen35_9b_moss_image_procrustes.safetensors` | Procrustes + LS | 0,8560 | 0,7850 | 0,7598 | 0,5163 | 0,6360 | 0,8640 | 0,9854 |
-| `qwen35_2b_to_qwen35_9b_moss_image_procrustes_norm.safetensors` | Procrustes + varianza | 0,8514 | 0,7850 | 0,7598 | 0,5463 | 0,5925 | 1,0072 | 0,9854 |
-| `qwen35_2b_to_qwen35_9b_moss_image_procrustes_pca256.safetensors` | PCA-256 Procrustes | 0,8375 | 0,7492 | 0,7109 | 0,5419 | 0,5991 | 0,8393 | 0,9855 |
-
-MOSS-Image, dirección Qwen3.5-9B → Qwen3.5-2B:
-
-| Fichero | Método | TokCos | CtrCos | CntCos | RelL2 | R² | NormR | ChStdR |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `qwen35_9b_to_qwen35_2b_moss_image_ridge.safetensors` (recomendado) | Ridge | 0,9433 | 0,8902 | 0,8693 | 0,3309 | 0,8384 | 0,9333 | 0,9986 |
-| `qwen35_9b_to_qwen35_2b_moss_image_ridge_norm.safetensors` | Ridge + varianza | 0,9408 | 0,8902 | 0,8693 | 0,3471 | 0,8222 | 1,0056 | 0,9986 |
-| `qwen35_9b_to_qwen35_2b_moss_image_procrustes.safetensors` | Procrustes + LS | 0,8884 | 0,8184 | 0,7939 | 0,4539 | 0,6962 | 0,8806 | 0,9834 |
-| `qwen35_9b_to_qwen35_2b_moss_image_procrustes_norm.safetensors` | Procrustes + varianza | 0,8842 | 0,8184 | 0,7939 | 0,4801 | 0,6601 | 1,0061 | 0,9834 |
-| `qwen35_9b_to_qwen35_2b_moss_image_procrustes_pca256.safetensors` | PCA-256 Procrustes | 0,8693 | 0,7793 | 0,7443 | 0,4864 | 0,6512 | 0,8548 | 0,9838 |
-
-Krea 2 (tap de 12 capas), Qwen3.5-2B → Qwen3-VL-4B:
-
-| Fichero | Método | TokCos | CtrCos | CntCos | RelL2 | R² | NormR | ChStdR |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `qwen35_2b_to_qwen3vl_4b_krea2_ridge.safetensors` (recomendado) | Ridge | 0,9352 | 0,8638 | 0,8573 | 0,3548 | 0,7412 | 0,9377 | 0,9977 |
-| `qwen35_2b_to_qwen3vl_4b_krea2_ridge_norm.safetensors` | Ridge + varianza | 0,9309 | 0,8638 | 0,8573 | 0,3756 | 0,7097 | 1,0181 | 0,9977 |
-| `qwen35_2b_to_qwen3vl_4b_krea2_procrustes.safetensors` | Procrustes + LS | 0,9008 | 0,7954 | 0,7920 | 0,4443 | 0,5965 | 0,9168 | 0,9711 |
-| `qwen35_2b_to_qwen3vl_4b_krea2_procrustes_norm.safetensors` | Procrustes + varianza | 0,8914 | 0,7954 | 0,7920 | 0,4817 | 0,5258 | 1,0360 | 0,9711 |
-
-Krea 2 (tap de 12 capas), Qwen3.5-9B → Qwen3-VL-4B:
-
-| Fichero | Método | TokCos | CtrCos | CntCos | RelL2 | R² | NormR | ChStdR |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `qwen35_9b_to_qwen3vl_4b_krea2_ridge.safetensors` (recomendado) | Ridge | 0,9432 | 0,8798 | 0,8759 | 0,3324 | 0,7723 | 0,9454 | 0,9978 |
-| `qwen35_9b_to_qwen3vl_4b_krea2_ridge_norm.safetensors` | Ridge + varianza | 0,9400 | 0,8798 | 0,8759 | 0,3500 | 0,7472 | 1,0164 | 0,9978 |
-| `qwen35_9b_to_qwen3vl_4b_krea2_procrustes.safetensors` | Procrustes + LS | 0,9020 | 0,7932 | 0,7932 | 0,4417 | 0,6000 | 0,9155 | 0,9697 |
-| `qwen35_9b_to_qwen3vl_4b_krea2_procrustes_norm.safetensors` | Procrustes + varianza | 0,8937 | 0,7932 | 0,7932 | 0,4769 | 0,5334 | 1,0285 | 0,9697 |
-
-No se han publicado resultados de benchmarks generativos (MMLU, HumanEval, GSM8K, FID, CLIP score) en la información disponible.
+| Clave | Ruta | Tamano | Capas | TokCos | CtrCos | R² |
+|---|---|---:|---|---:|---:|---:|
+| `qwen35_2b_to_qwen35_9b_moss_image_ridge` | Qwen3.5-2B → Qwen3.5-9B | 16,8 MB | last | 0,8978 | 0,8402 | 0,7486 |
+| `qwen35_2b_comfy_to_qwen35_9b_moss_ridge` | Qwen3.5-2B (ComfyUI) → Qwen3.5-9B | 16,8 MB | last | 0,8859 | 0,8333 | 0,7371 |
+| `gemma4_e4b_4layer_to_qwen35_9b_moss_image_ridge` | Gemma 4 E4B → Qwen3.5-9B | 83,9 MB | [21,28,35,42] | 0,8860 | 0,7638 | 0,5936 |
+| `gemma4_e2b_4layer_to_qwen35_9b_moss_image_ridge` | Gemma 4 E2B → Qwen3.5-9B | 50,4 MB | [18,24,30,35] | 0,8556 | 0,7008 | 0,4739 |
+| `qwen35_9b_to_qwen35_2b_moss_image_ridge` | Qwen3.5-9B → Qwen3.5-2B | 16,8 MB | last | 0,9433 | 0,9008 | 0,8384 |
+| `qwen35_9b_to_qwen3vl_4b_krea2_ridge` | Qwen3.5-9B → Krea 2 | 241 MB | 12-layer | 0,9432 | 0,8798 | 0,7723 |
+| `qwen35_2b_to_qwen3vl_4b_krea2_ridge` | Qwen3.5-2B → Krea 2 | 121 MB | 12-layer | 0,9352 | 0,8638 | 0,7412 |
+| `gemma4_e4b_12layer_to_qwen3vl_4b_krea2_ridge` | Gemma 4 E4B → Krea 2 | 157,5 MB | 12-layer | — | 0,7454 | 0,5400 |
+| `gemma4_e2b_12layer_to_qwen3vl_4b_krea2_ridge` | Gemma 4 E2B → Krea 2 | 94,6 MB | 12-layer | — | 0,7007 | 0,4698 |
+| `qwen3vl_4b_to_zimage_qwen3_4b_ridge` | Qwen3-VL-4B → Z-Image | 13,1 MB | hidden(-2) | 0,9565 | 0,9672 | 0,9964 |
+| `gemma4_e4b_4layer_to_zimage_qwen3_4b_ridge` | Gemma 4 E4B → Z-Image | 52,5 MB | [21,28,35,42] | 0,9448 | 0,7483 | 0,5617 |
+| `gemma4_e2b_4layer_to_zimage_qwen3_4b_ridge` | Gemma 4 E2B → Z-Image | 31,5 MB | [18,24,30,35] | 0,9314 | 0,6884 | 0,4422 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para las claves: insignificante (16 MB a 240 MB en fp16); el requisito real lo impone el codificador origen y el modelo de difusión.
-- Codificador Qwen3.5-2B: apto para GPU de consumo (RTX 3060 12 GB, RTX 4070, RTX 4090) en fp16; en cuantización de 4 bits cabe en GPUs de 6-8 GB.
-- Codificador Qwen3.5-9B: requiere aproximadamente 18 GB en fp16, por lo que se recomienda A100 40 GB, H100 o RTX 4090 24 GB (justo en fp16; en 8 bits cabe holgadamente).
-- Codificador Qwen3-VL-4B: aproximadamente 8 GB en fp16; cabe en RTX 3060 12 GB, RTX 4070 y superiores.
-- Despliegue: exclusivamente a través de ComfyUI con el nodo ComfyUI-PlatoKeys; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a matrices de proyección).
-- Latencia y throughput: no disponibles.
+- VRAM adicional para las claves: despreciable. Las claves más pequeñas ocupan 13,1 MB y las mayores 241 MB; se cargan en CPU o GPU junto con el codificador y no requieren memoria significativa.
+- VRAM dominante: la del codificador origen y el modelo de difusión destino. Sustituir `Qwen3.5-9B` por `Qwen3.5-2B` reduce la huella del codificador; las rutas con `Gemma 4 E2B` o `E4B` son las más ligeras.
+- GPU recomendadas: no disponible en la documentación. Al ejecutarse dentro de ComfyUI, las claves funcionan sobre cualquier GPU compatible con los modelos base (MOSS-Image, Krea 2, Z-Image).
+- Cabe en GPU de consumo: sí, siempre que el modelo de difusión y el codificador elegidos quepan; las claves en sí no condicionan el requisito.
+- Opciones de despliegue: ComfyUI con los nodos **ComfyUI-PlatoKeys** o **ComfyUI-PandorasWorkspace**. Los archivos se colocan en `ComfyUI/models/plato_keys/` o `ComfyUI/models/pandora_keys/` (ambos nodos descubren claves de forma recursiva).
+- Latencia y throughput: no disponibles. Al ser una proyección lineal, el coste añadido por la clave es una multiplicación de matrices de dimensión reducida, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Origen → destino | Tamaño | Método | TokCos | Licencia |
-|---|---|---|---:|---|---:|
-| PlatoKeys MOSS-Image (2B→9B) | Qwen3.5-2B → Qwen3.5-9B | 16 MB | Ridge | 0,8978 | Apache 2.0 |
-| PlatoKeys MOSS-Image (9B→2B) | Qwen3.5-9B → Qwen3.5-2B | 16 MB | Ridge | 0,9433 | Apache 2.0 |
-| PlatoKeys Krea 2 (2B→VL-4B) | Qwen3.5-2B → Qwen3-VL-4B | 120 MB | Ridge | 0,9352 | Apache 2.0 |
-| PlatoKeys Krea 2 (9B→VL-4B) | Qwen3.5-9B → Qwen3-VL-4B | 240 MB | Ridge | 0,9432 | Apache 2.0 |
-
-No se dispone de información sobre otros paquetes de claves de alineación comparables publicados en la misma fecha; el único referente metodológico citado es Plato's Key de Stanford Hazy Research. No se dispone de comparación con codificadores ajustados por fine-tuning.
+No disponible. PlatoKeys no es un modelo de lenguaje ni un modelo de difusión, sino un conjunto de claves de alineación entre codificadores; no se han identificado alternativas equivalentes en la información proporcionada. Como referencia de la técnica, el repositorio cita el trabajo *Plato's Key* de Stanford Hazy Research.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, código ni imágenes por sí mismo; solo transforma representaciones latentes.
-- Depende estrictamente de ComfyUI y del nodo ComfyUI-PlatoKeys; no hay integración documentada con otros frameworks.
-- Solo se distribuyen pesos en fp16; no hay versiones cuantizadas ni GGUF.
-- La calidad de la alineación es aproximada: RelL2 entre 0,33 y 0,55 y R² entre 0,53 y 0,84 según variante, lo que implica divergencia respecto al codificador original.
-- Las claves están calibradas para pares concretos de codificadores (Qwen3.5-2B/9B y Qwen3-VL-4B) y para plantillas específicas (MOSS-Image con `
+- No es un modelo autónomo: requiere ComfyUI y los nodos ComfyUI-PlatoKeys o ComfyUI-PandorasWorkspace, además del codificador origen y del modelo destino.
+- Las métricas de alineación no son uniformes: las rutas con cambio de tokenizador (Gemma 4 frente a Qwen) bajan a R² entre 0,44 y 0,59, lo que implica pérdida de fidelidad en la representación.
+- Las claves están calibradas sobre prompts concretos; no se documenta su comportamiento fuera de esa distribución ni con prompts muy largos o en idiomas distintos del inglés.
+- La model card no especifica idiomas soportados ni longitud de contexto.
+- El repositorio tiene 0 descargas y 37 likes en el momento de la consulta, y fue creado en noviembre de 2026; se trata de un proyecto muy reciente y poco validado por la comunidad.
+- La licencia Apache 2.0 permite uso comercial, pero los modelos base sobre los que operan las claves (MOSS-Image, Krea 2, Z-Image, Qwen, Gemma) tienen sus propias licencias que deben verificarse por separado.
+- La información sobre `cross_modal/` está truncada en la model card; no se dispone de la tabla completa de claves ni de sus métricas.
+- No se documentan sesgos, tasas de alucinación ni comportamiento en producción.
+
+## Enlaces
+
+- Repositorio en Hugging Face: https://huggingface.co/nynxz/PlatoKeys
+- ComfyUI-PlatoKeys: https://github.com/Nynxz/ComfyUI-PlatoKeys
+- ComfyUI-PandorasWorkspace: https://github.com/Nynxz/ComfyUI-PandorasWorkspace
+- Blog de Stanford Hazy Research sobre Plato's Key: https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key

@@ -2,96 +2,99 @@
 
 ## Resumen
 
-TriPrism-Lite-V4 es un cross-encoder reranker ligero desarrollado por TriPrism, obtenido mediante destilacion de conocimiento a partir del modelo profesor TriPrism-Lite-V3. Su funcion es reordenar un conjunto de documentos candidatos devueltos por un sistema de recuperacion (por ejemplo BM25) en funcion de su relevancia respecto a una consulta, mejorando la precision de los pipelines de busqueda. Se construye sobre la arquitectura BERT de `cross-encoder/ms-marco-MiniLM-L6-v2`, con 6 capas, 384 dimensiones ocultas y 22,7 millones de parametros, lo que lo sitúa en la categoria de modelos de reordenamiento desplegables en hardware modesto.
+TriPrism-Lite-V4 es un modelo cross-encoder de reordenamiento (reranking) de texto, desarrollado por TriPrism y publicado en Hugging Face bajo licencia Apache 2.0. Su funcion es puntuar pares de consulta-documento para reordenar los resultados de un sistema de recuperacion inicial (tipicamente BM25), actuando como segunda etapa en pipelines de recuperacion de informacion. No es un modelo generativo ni un modelo de embeddings: recibe una consulta y un pasaje candidato de forma conjunta y devuelve una puntuacion de relevancia.
 
-El modelo esta disenado para entornos con recursos limitados: se entreno en una GPU NVIDIA T4 con AMP en FP16 y declara una latencia de aproximadamente 5,1 ms por par (P50) y un throughput de unos 4600 documentos por segundo en lote. Estas cifras lo hacen adecuado para etapas de reranking dentro de sistemas de recuperacion aumentada por generacion (RAG) y motores de busqueda que necesitan baja latencia.
+El modelo se construye sobre el backbone `cross-encoder/ms-marco-MiniLM-L6-v2` de Microsoft, con 22.713.601 parametros totales y una longitud maxima de secuencia de 256 tokens. Su interes practico radica en que ofrece reordenamiento neuronal con un coste computacional muy bajo, lo que permite ejecutarlo en GPU de gama consumer o incluso en entornos con recursos limitados (la model card lo etiqueta como "T4-optimized"). El repositorio ocupa aproximadamente 0,1 GB en formato safetensors.
 
-La relevancia actual del modelo radica en su estrategia de destilacion: segun la model card, en el conjunto SciFact conserva el 97,6% del rendimiento del profesor y en SciDocs lo supera en todas las metricas reportadas, lo que sugiere una buena generalizacion en dominios cientificos. El modelo solo soporta ingles y su licencia no esta declarada.
+La version V4 se presenta como una iteracion de TriPrism-Lite-V3, con resultados mixtos en los benchmarks reportados: mejora en SciDocs (NDCG@10 de 0,2665 frente a 0,2522) pero empeora en SciFact (0,6485 frente a 0,6642). El modelo esta orientado principalmente al ingles, aunque la documentacion incluye una seccion en chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (cross-encoder), 6 capas, 384 dimensiones ocultas |
+| Arquitectura | BERT-based cross-encoder (backbone MiniLM-L6) |
 | Parametros totales | 22.713.601 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenado con FP16 AMP; pesos en safetensors) |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria sentence-transformers) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud maxima de secuencia) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantizacion via frameworks externos) |
+| Idiomas soportados | Ingles (principal); documentacion tambien en chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
+| Modelo base | cross-encoder/ms-marco-MiniLM-L6-v2 |
+| Tarea (pipeline) | Text ranking (cross-encoder reranker) |
+| Etiquetas de salida | 1 (puntuacion escalar de relevancia) |
+| Libreria | sentence-transformers / Transformers |
+| Tamano del repositorio | ~0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en BERT: recibe pares (consulta, documento) de forma conjunta y produce una puntuacion de relevancia, a diferencia de los bi-encoders que generan embeddings independientes. Parte de los pesos de `cross-encoder/ms-marco-MiniLM-L6-v2` (6 capas, 384 dimensiones ocultas, 22,7 millones de parametros) y se entrena como estudiante con el modelo TriPrism-Lite-V3 congelado como profesor.
+TriPrism-Lite-V4 es un cross-encoder basado en BERT con backbone MiniLM-L6. A diferencia de un bi-encoder (que codifica consulta y documento por separado y compara embeddings), el cross-encoder concatena consulta y documento en una unica secuencia, los procesa conjuntamente a traves del encoder y aplica una cabeza de clasificacion/ranking que produce una puntuacion escalar de relevancia. Este diseno suele ofrecer mayor precision que los bi-encoders a costa de un mayor coste de inferencia, ya que requiere una pasada del modelo por cada par consulta-documento.
 
-La destilacion usa una funcion de perdida compuesta: `BCE(positivos, 1) + BCE(negativos, 0) + 0,5 * MSE(diferencia de puntuaciones del estudiante, diferencia de puntuaciones del profesor)`. El conjunto de entrenamiento son 80.000 tripletas deterministas derivadas de MS MARCO con la estrategia `bert-ensemble-margin-mse`, con aislamiento estricto por consulta para evitar fugas de datos entre particiones. El entrenamiento se realizo en Google Colab sobre una NVIDIA T4 con AMP en FP16.
+El modelo parte del checkpoint `cross-encoder/ms-marco-MiniLM-L6-v2` y ha sido ajustado por TriPrism. Las etiquetas del repositorio mencionan "knowledge-distillation", lo que sugiere que el ajuste incorpora tecnicas de destilacion de conocimiento, aunque la model card no detalla el dataset de entrenamiento, el numero de tokens ni el procedimiento exacto (no se especifica RLHF, DPO ni datos de preferencias). Tampoco se documenta ninguna innovacion tecnica adicional como decodificacion especulativa o atencion lineal; se trata de una arquitectura transformer estandar de tipo encoder.
 
 ## Capacidades
 
-- Reordenamiento de documentos (reranking) por relevancia respecto a una consulta en ingles.
-- Puntuacion de pares consulta-documento mediante cross-encoder.
-- Integracion con la libreria sentence-transformers a traves de la clase `CrossEncoder`.
-- Compatible con Text Embeddings Inference (TEI) y con endpoints, segun las etiquetas del repositorio.
-- Optimizado para hardware T4 y despliegue de baja latencia.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un modelo de ranking.
-- Capacidad multilingue limitada al ingles.
+- Reordenamiento neuronal de documentos: puntua pares consulta-documento y devuelve una puntuacion de relevancia (a mayor puntuacion, mayor relevancia predicha).
+- Integracion en pipelines de recuperacion en dos etapas: disenado para refinar los Top-100 candidatos devueltos por BM25 u otro recuperador inicial.
+- Evaluacion de ranking: evaluado con NDCG@10 en los conjuntos SciFact y SciDocs.
+- Procesamiento conjunto de consulta y pasaje: al ser cross-encoder, captura interacciones token a token entre consulta y documento.
+- Compatibilidad con Sentence Transformers (`CrossEncoder`) y con text-embeddings-inference (etiqueta `text-embeddings-inference` y `endpoints_compatible` en el Hub).
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni modo de razonamiento: es exclusivamente un modelo de scoring para ranking.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras una recuperacion inicial con BM25 o un bi-encoder, el modelo reordena los 50-100 candidatos por relevancia antes de pasarlos al modelo generador, mejorando la precision del contexto recuperado con una latencia de milisegundos por par.
-- Motores de busqueda documental en ingles: integrado como segunda etapa de ranking sobre los resultados de un indice invertido, aprovechando su throughput de aproximadamente 4600 documentos por segundo en lote.
-- Busqueda cientifica y literatura academica: los resultados reportados en SciFact y SciDocs indican buen comportamiento en dominios cientificos, adecuado para buscadores de articulos o bases de conocimiento tecnicas.
-- Atencion al cliente con base de conocimiento: seleccion de los articulos de ayuda mas relevantes para una consulta del usuario antes de que un LLM componga la respuesta, reduciendo alucinaciones por contexto irrelevante.
-- Filtrado de candidatos en sistemas de recomendacion de contenido textual: puntuacion de pares (consulta, item) para ordenar resultados en ingles.
-- Despliegue en infraestructura modesta: al caber en GPUs de gama baja (entrenado en T4) y con solo 22,7 millones de parametros, es viable en servidores con recursos limitados o incluso en CPU para volumenes moderados.
-- Evaluacion offline de sistemas de recuperacion: uso como juez de relevancia para calcular NDCG o MRR en conjuntos de validacion.
+- Busqueda documental empresarial: tras una recuperacion inicial con BM25 o un indice invertido, TriPrism-Lite-V4 reordena los 100 mejores candidatos para mejorar la precision en los primeros puestos, con un coste bajo gracias a sus 22,7M de parametros.
+- Recuperacion aumentada (RAG) para preguntas y respuestas: en un pipeline RAG, el modelo puntua los fragmentos recuperados antes de pasarlos al modelo generador, reduciendo el ruido en el contexto y mejorando la fidelidad de las respuestas.
+- Busqueda cientifica en literatura: los benchmarks reportados (SciFact, SciDocs) indican que el modelo esta evaluado en dominios cientificos, por lo que es adecuado para reordenar articulos o resumenes en buscadores academicos.
+- Atencion al cliente con base de conocimiento: reordenar articulos de ayuda recuperados por palabra clave para mostrar primero los mas relevantes, con latencia baja en GPU T4 o consumer.
+- Sistemas de soporte tecnico y documentacion: dado su limite de 256 tokens por par, es adecuado para reordenar fragmentos cortos (titulos, parrafos, entradas de FAQ) en lugar de documentos completos.
+- Despliegue en entornos con recursos limitados: su tamano (~0,1 GB) permite servirlo en una unica GPU de gama media o incluso en CPU para cargas moderadas, integrándose en APIs de busqueda internas.
+- Evaluacion offline de sistemas de recuperacion: usar las puntuaciones del modelo para analizar y comparar la calidad de rankings en experimentos de IR.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre un pool de candidatos BM25 Top-100:
+Los unicos datos publicados en la informacion disponible comparan V4 con su predecesor V3, usando recuperacion inicial BM25 Top-100 y metrica NDCG@10:
 
-| Evaluacion | Modelo | NDCG@10 | MRR@10 | MAP@10 | Recall@10 |
-|---|---|---|---|---|---|
-| SciFact | V3 (profesor) | 0,6642 | 0,6410 | 0,6302 | 0,7368 |
-| SciFact | V4 (estudiante) | 0,6485 | 0,6232 | 0,6115 | 0,7279 |
-| SciDocs | V3 (profesor) | 0,2522 | 0,2752 | 0,0860 | 0,1503 |
-| SciDocs | V4 (estudiante) | 0,2665 | 0,2852 | 0,0919 | 0,1618 |
+| Benchmark | V3 NDCG@10 | V4 NDCG@10 | Resultado |
+|---|---:|---:|---|
+| SciFact | 0,6642 | 0,6485 | V3 superior |
+| SciDocs | 0,2522 | 0,2665 | V4 superior |
 
-Rendimiento de inferencia declarado: latencia P50 de aproximadamente 5,1 ms por par y throughput de aproximadamente 4600 documentos por segundo en lote sobre NVIDIA T4 con FP16.
+La model card advierte explicitamente de que estos resultados reflejan la configuracion de evaluacion reportada y no deben interpretarse como garantias universales de rendimiento. No se han publicado en la informacion disponible resultados frente a otros modelos de referencia (por ejemplo, el cross-encoder base de MS MARCO) ni en otros conjuntos como BEIR o MS MARCO.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP16 (22,7 millones de parametros, aproximadamente 45 MB de pesos mas activaciones); el repositorio ocupa 0,1 GB.
-- GPU recomendadas: NVIDIA T4 (entorno de entrenamiento declarado); cualquier GPU con al menos 2 GB de VRAM es suficiente.
-- Cabe en GPUs de consumo: si, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores; tambien es viable en CPU para volumenes moderados.
-- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (TEI), integracion via endpoints; al ser un cross-encoder BERT estandar, es compatible con frameworks de inferencia para transformers.
-- Latencia y throughput: aproximadamente 5,1 ms por par (P50) y aproximadamente 4600 documentos por segundo en lote sobre T4.
+- VRAM estimada para inferencia: al tratarse de un modelo de 22,7M de parametros en FP32 (~91 MB de pesos) o FP16 (~45 MB), la VRAM necesaria es inferior a 1 GB incluyendo activaciones y overhead del runtime; es facilmente ejecutable en cualquier GPU moderna.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; la model card lo etiqueta como "T4-optimized", por lo que NVIDIA T4 es el objetivo declarado. Tambien funciona en RTX 3060, RTX 4090, A100, H100 y similares.
+- GPU consumer: si, cabe en practicamente cualquier GPU consumer, incluidas GTX 1650 o superiores, y en CPU para cargas moderadas.
+- Opciones de despliegue: Sentence Transformers (`CrossEncoder`), Transformers, text-embeddings-inference (compatible con endpoints), y exportacion a ONNX u otros runtimes segun necesidad. No se documenta soporte nativo GGUF ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia estructural, al ser un cross-encoder requiere una inferencia por par consulta-documento, por lo que el coste escala linealmente con el numero de candidatos (por ejemplo, 100 pasadas para reordenar un Top-100).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Notas |
 |---|---|---|---|---|---|
-| TriPrism-Lite-V4 | 22,7 M | no disponible | Cross-encoder destilado de V3 | no disponible | Hugging Face |
-| cross-encoder/ms-marco-MiniLM-L6-v2 (base) | 22,7 M | 512 tokens (estandar MiniLM) | Cross-encoder entrenado en MS MARCO | Apache 2.0 (segun el modelo original) | Hugging Face |
-| TriPrism-Lite-V3 (profesor) | no disponible | no disponible | Cross-encoder profesor | no disponible | Hugging Face |
+| TriPrism-Lite-V4 | 22,7M | 256 tokens | Cross-encoder reranking | Apache 2.0 | Base MiniLM-L6; NDCG@10 SciFact 0,6485 / SciDocs 0,2665 |
+| cross-encoder/ms-marco-MiniLM-L6-v2 | ~22,7M | 512 tokens (configuracion tipica del backbone) | Cross-encoder reranking | Apache 2.0 | Modelo base del que deriva V4; referencia estandar en reranking ligero |
+| TriPrism-Lite-V3 | No disponible | No disponible | Cross-encoder reranking | No disponible | Predecesor; NDCG@10 SciFact 0,6642 / SciDocs 0,2522 |
 
-No se dispone de datos de benchmarks comparativos con otros rerankers de la misma categoria en la informacion proporcionada, salvo la comparacion con su profesor V3 recogida en la seccion de benchmarks.
+No se dispone en la informacion proporcionada de comparativas con otros rerankers ligeros (por ejemplo, modelos de la familia MiniLM de otros autores o rerankers multilingues); los datos de la tabla para el modelo base y V3 se limitan a lo indicado en la model card y los metadatos del Hub.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; las consultas o documentos en otros idiomas no estan cubiertos.
-- La licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido; es necesario contactar con el autor antes de un despliegue en produccion.
-- Al ser un cross-encoder, la puntuacion no es un embedding reutilizable: cada par requiere una pasada completa por el modelo, lo que limita su uso a etapas de reranking sobre un numero acotado de candidatos.
-- El modelo puede heredar sesgos de MS MARCO, el conjunto de entrenamiento, en dominios y tematicas poco representadas.
-- Riesgo de alucinacion no aplica directamente (no genera texto), pero sus puntuaciones pueden ser poco fiables en dominios muy alejados de los datos de entrenamiento.
-- Resultados de SciDocs con valores absolutos bajos (NDCG@10 de 0,2665), lo que sugiere margen de mejora en escenarios de literatura cientifica compleja.
-- El repositorio no tiene descargas ni likes y fue creado en diciembre de 2026, por lo que carece de validacion externa de la comunidad.
-- No se especifica la longitud maxima de contexto soportada, dato relevante para documentos largos.
+- Idioma: disenado principalmente para ranking en ingles; el rendimiento en otros idiomas no esta documentado ni garantizado, pese a que la documentacion incluye una seccion en chino.
+- Longitud de contexto: maximo de 256 tokens por par consulta-documento, lo que limita el reordenamiento de pasajes largos o documentos completos; sera necesario trocear el contenido.
+- Coste de inferencia: al ser un cross-encoder, requiere puntuar cada par individualmente; reordenar 100 candidatos implica 100 pasadas del modelo, lo que puede ser costoso en cargas de alta concurrencia.
+- Dependencia de la recuperacion inicial: el rendimiento final depende de la calidad de los candidatos devueltos por el recuperador de primera etapa (BM25 u otro).
+- Rendimiento no uniforme: V4 mejora a V3 en SciDocs pero empeora en SciFact, por lo que la eleccion entre versiones deberia validarse en el dominio concreto de uso.
+- Alucinacion: no aplica en el sentido generativo, pero las puntuaciones de relevancia pueden ser erroneas en dominios fuera de la distribucion de entrenamiento; la model card advierte de que los resultados varian segun dataset y dominio.
+- Licencia: Apache 2.0 permite uso comercial con atribucion; no obstante, se recomienda revisar las obligaciones de la licencia del modelo base (tambien Apache 2.0) y de los datasets de evaluacion.
+- Madurez del proyecto: el modelo tiene muy pocas descargas y likes en el Hub (54 descargas, 1 like en el momento de la consulta) y fue publicado recientemente, por lo que carece de validacion comunitaria extensa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TriPrism/TriPrism-Lite-V4
 - Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2
-- Dataset de entrenamiento: https://huggingface.co/datasets/sentence-transformers/msmarco
-- Modelo profesor (referenciado en la model card): https://huggingface.co/TriPrism/TriPrism-Lite-V3
+- Libreria Sentence Transformers: https://www.sbert.net/
+- Repositorio Sentence Transformers: https://github.com/UKPLab/sentence-transformers
+- Documentacion de text-embeddings-inference: https://github.com/huggingface/text-embeddings-inference

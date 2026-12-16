@@ -5,7 +5,7 @@
   "author": "moteml",
   "url": "https://huggingface.co/moteml/read-columns",
   "created_at": "2026-12-07T17:09:15.000Z",
-  "updated_at": "2026-12-14T01:12:08.000Z",
+  "updated_at": "2026-12-16T06:51:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "tabular-classification",
@@ -25,10 +25,11 @@
     "tabular-classification",
     "en",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,22 +48,39 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Column role annotation",
+      "dataset": "103 public finance files from 34 government portals",
+      "metric": "Columns labeled right (%)",
+      "value": 88.6
+    }
+  ],
   "sources": [
     {
-      "title": "Google Fi Wireless for Phone Plans & Mobile Phone Deals",
-      "url": "https://fi.google.com/",
-      "snippet": "Explore Google Fi Wireless and enjoy flexible plans, superior coverage, and seamless device integration for a unique mobile …Read more"
+      "title": "Zoeken op latitude en longitude in Google Maps",
+      "url": "https://support.google.com/maps/answer/18539?hl=nl&co=GENIE.Platform%3DDesktop",
+      "snippet": "Zoeken op latitude en longitude in Google Maps Als je naar een plaats zoekt in Google Maps, voer je de gps-coördinaten voor de …Read more"
     },
     {
-      "title": "Google",
-      "url": "https://www.google.fi/index.html",
-      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …Read more"
+      "title": "Advertise your business on Google",
+      "url": "https://support.google.com/business/answer/7025532?hl=en",
+      "snippet": "How Google Ads in the Google Maps app works When customers search for businesses or explore a local area within Google Maps, …Read more"
     },
     {
-      "title": "Manage your Google Fi account",
-      "url": "https://support.google.com/fi/answer/6061725?hl=en&co=GENIE.Platform%3DAndroid",
-      "snippet": "You can manage your entire Google Fi account through the Google Fi app or on the Google Fi website. Find out more on how to …Read more"
+      "title": "How can I create numbered map markers in Google Maps V3?",
+      "url": "https://stackoverflow.com/questions/2436484/how-can-i-create-numbered-map-markers-in-google-maps-v3",
+      "snippet": "In Google Drive using the Google My Maps, it creates numbered icons when using a map layer that is set to 'Sequence of Numbers' …Read more"
+    },
+    {
+      "title": "Get LatLng from Zip Code - Google Maps API - Stack Overflow",
+      "url": "https://stackoverflow.com/questions/5585957/get-latlng-from-zip-code-google-maps-api",
+      "snippet": "May 28, 2016 · All I want is some simple example code that shows me how to obtain a latlng element from an inputted zip code OR a …Read more"
+    },
+    {
+      "title": "Google Maps - Reddit",
+      "url": "https://www.reddit.com/r/GoogleMaps/",
+      "snippet": "r/GoogleMaps is participating in ongoing protests regarding changes to Reddit's API accessibility. The subreddit may reopen at some …Read more"
     }
   ]
 }

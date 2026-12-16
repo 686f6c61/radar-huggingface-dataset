@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Huihui-gemma-4-12B-it-qat-abliterated-mlx-4bit es una cuantizacion en 4 bits para MLX del modelo huihui-ai/Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated, que a su vez es una version "abliterated" (con el filtrado de seguridad eliminado deliberadamente) de google/gemma-4-12B-it-qat-q4_0-unquantized. El autor de esta conversion es bottleneckmaxxer, que se limita a proporcionar el checkpoint convertido a formato MLX; el modelo original procede de Google y la desactivacion del filtrado de huihui-ai.
+Huihui-gemma-4-12B-it-qat-abliterated-mlx-4bit es una conversión a MLX en cuantización de 4 bits (group size 64) de Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated, una versión "abliterated" (sin filtros de seguridad) del modelo multimodal Gemma 4 12B instruct de Google, originalmente entrenado con QAT (quantization-aware training). El repositorio lo publica el usuario bottleneckmaxxer y su único mérito técnico es el empaquetado para el ecosistema MLX de Apple; todo el crédito del modelo subyacente corresponde a Google y a huihui-ai.
 
-El modelo es multimodal (pipeline image-text-to-text) y conserva las partes de vision y audio del checkpoint original, por lo que se trata de un checkpoint multimodal completo y no solo de texto. La cuantizacion se realizo con mlx-vlm 0.8.1 en modo affine, con 4 bits y tamano de grupo 64, dando como resultado 4,554 bits por peso y aproximadamente 6,8 GB de pesos.
-
-Es relevante para desarrolladores que trabajan en el ecosistema Apple Silicon (MLX) y necesitan ejecutar localmente un modelo Gemma 4 de 12B multimodal sin filtrado de seguridad, por ejemplo en entornos de investigacion sobre alineacion, red teaming o generacion de contenido sin restricciones. No se han publicado resultados de benchmarks ni evaluaciones de calidad para esta conversion.
+El modelo es un checkpoint multimodal completo (image-text-to-text) que conserva las partes de visión y audio, con un tamaño de repo de 6,8 GB y un peso efectivo de 4,554 bits por parámetro. Está pensado para ejecutarse localmente en hardware Apple Silicon mediante mlx-vlm u oMLX, no para despliegues en GPU NVIDIA. Su relevancia radica en ofrecer una variante sin censura de un modelo de 12B con capacidades multimodales y licencia Apache 2.0 en el metadata, aunque el propio README remite a la licencia de Gemma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 (transformer multimodal, tipo gemma4_unified) |
-| Parametros totales | 12B (segun el nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits MLX affine, group size 64 (4,554 bits por peso) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (sujeta a la licencia Gemma 4) |
-| Formato de pesos | safetensors (MLX) |
+| Arquitectura | Transformer multimodal (gemma4_unified), con módulos de visión y audio; detalles internos no disponibles |
+| Parametros totales | 12B (según el nombre del modelo; no verificado) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit afín (group size 64), 4,554 bits por peso; variantes publicadas en 5-bit gs64 y 4-bit gs32 |
+| Idiomas soportados | No disponible (los prompts de evaluación incluyen inglés y turco) |
+| Licencia | apache-2.0 en metadata; el README remite a la licencia de Gemma 4 |
+| Formato de pesos | safetensors para MLX (librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 12B en variante instruct (it) y con cuantizacion consciente del entrenamiento (QAT, q4_0). Sobre esa base, huihui-ai aplico la tecnica de "abliteration", que elimina o atenua la direccion de rechazo en el espacio de activaciones para reducir el comportamiento de negativa ante peticiones sensibles. Esta conversion concreta no reentrena ni modifica los pesos mas alla de la cuantizacion: toma el safetensors bf16 original (23,9 GB) y lo convierte a 4 bits con mlx-vlm 0.8.1.
+La información disponible indica que el modelo deriva de google/gemma-4-12B-it-qat-q4_0-unquantized, es decir, un Gemma 4 de 12B en modo instruct entrenado con quantization-aware training para tolerar la cuantización a 4 bits. Sobre esa base, huihui-ai aplicó una técnica de "abliteration" que elimina deliberadamente los mecanismos de rechazo y filtrado de seguridad del modelo. El checkpoint conserva la torre de visión y audio, por lo que es multimodal completo (pipeline image-text-to-text).
 
-La innovacion tecnica de este repositorio es exclusivamente la conversion a MLX: cuantizacion affine de 4 bits con grupo de 64, conservando las torres de vision y audio. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF/DPO del modelo original en la informacion proporcionada.
+La conversión a MLX se realizó con mlx-vlm 0.8.1 mediante cuantización afín de 4 bits con group size 64, partiendo del model.safetensors en bf16 del repositorio base. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruct.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con las partes de vision conservadas en el checkpoint.
-- Componentes de audio conservados segun la model card (no evaluados).
-- Razonamiento y respuesta multi-turno (heredado de Gemma 4 it).
-- Generacion sin filtrado de seguridad (abliterated): responde a peticiones que el modelo original rechazaria.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generación de texto conversacional en modo instruct.
+- Procesamiento de imagen y texto (image-text-to-text), con la torre de visión conservada.
+- Procesamiento de audio, según el README ("vision/audio parts kept").
+- Razonamiento y generación de código: capacidad esperable de un Gemma 4 instruct, aunque no hay benchmarks publicados en la información disponible.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Multilingüismo: no documentado; los prompts de evaluación usan inglés y turco.
+- Modo "sin censura": el filtrado de seguridad ha sido eliminado deliberadamente, lo que permite respuestas a peticiones que el modelo original rechazaría.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: ejecutar el modelo en local para estudiar como varian las respuestas al eliminar la direccion de rechazo, comparando con el Gemma 4 original.
-- Red teaming y evaluacion de robustez: generar respuestas sin filtro para construir conjuntos de datos de ataques y medir la eficacia de clasificadores de seguridad externos.
-- Desarrollo en Apple Silicon: prototipado rapido de aplicaciones multimodales en Mac con MLX, aprovechando los 6,8 GB de pesos para caber en memoria unificada.
-- Descripcion de imagenes sin restricciones: tareas de vision-lenguaje donde el filtrado del modelo base bloquea contenido legitimo (por ejemplo, analisis de imagenes medicas o de violencia en entornos de moderacion).
-- Generacion de contenido creativo sin censura: ficcion, guiones o material editorial donde se requiere libertad expresiva y el operador asume la revision posterior.
-- Integracion en oMLX: usar el modelo como carpeta local en la aplicacion oMLX para flujos de trabajo de escritorio en macOS.
-- Experimentacion con cuantizacion: analizar el impacto de la cuantizacion 4-bit MLX sobre la coherencia del modelo abliterated frente al checkpoint bf16.
+- Investigación sobre alineación y seguridad: el modelo sirve para estudiar cómo se comporta un Gemma 4 12B cuando se le retira el filtrado de seguridad, comparando respuestas frente al modelo original en entornos controlados de laboratorio.
+- Inferencia local en Mac con Apple Silicon: al estar en formato MLX 4-bit (6,8 GB), cabe en equipos con 16 GB de memoria unificada y permite ejecutar un modelo multimodal de 12B sin GPU dedicada.
+- Prototipado de aplicaciones de visión y lenguaje en local: descripción de imágenes, preguntas sobre capturas o documentos escaneados mediante mlx-vlm, útil para desarrolladores que quieren probar pipelines multimodales sin depender de la nube.
+- Evaluación de cuantizaciones: el repositorio publica métricas de KL y acuerdo top-1 frente a una conversión de 8 bits (KL 0,095 y 90,8% de acuerdo para esta variante), lo que lo convierte en un caso de estudio para medir el impacto de la cuantización 4-bit en modelos multimodales.
+- Generación de contenido sin restricciones temáticas en entornos editoriales o creativos donde el filtrado del modelo base resulta demasiado restrictivo, con revisión humana obligatoria.
+- Integración en oMLX: el README indica que funciona como carpeta de modelo local en oMLX, lo que permite usarlo en un cliente de escritorio para Mac con interfaz gráfica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la calidad de la cuantizacion y la entrada de imagen no fueron evaluadas; solo se comprobo que el modelo carga y genera texto coherente con `mlx_vlm generate`.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento es la comparación entre variantes de cuantización medida frente a una conversión de 8 bits del mismo modelo, sobre 6 prompts (3 en inglés, 3 en turco) y 960 tokens generados en 8 bits:
+
+| Variante | Tamano | KL vs 8-bit | Acuerdo top-1 |
+|---|---|---|---|
+| 5-bit, group 64 | 7,8 GB | 0,022 | 95,5% |
+| 4-bit, group 32 | 7,1 GB | 0,071 | 92,3% |
+| 4-bit, group 64 (este repo) | 6,8 GB | 0,095 | 90,8% |
+
+El propio autor advierte que la muestra es pequeña y debe interpretarse como una clasificación aproximada, no como un benchmark.
 
 ## Requisitos de hardware
 
-- Pesos en disco: aproximadamente 6,8 GB (4,554 bits por peso).
-- VRAM/memoria unificada estimada para inferencia: no disponible; como referencia, los pesos ocupan 6,8 GB y habria que anadir la cache KV y las activaciones, por lo que se recomienda al menos 12-16 GB de memoria unificada para contexto moderado (estimacion orientativa, no publicada por el autor).
-- GPU compatibles: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX; no es compatible con CUDA ni con GPUs NVIDIA (A100, H100, RTX 4090) en este formato.
-- Cabe en Mac consumer con memoria unificada de 16 GB o superior; en equipos de 8 GB es probable que resulte ajustado con contexto largo.
-- Despliegue: mlx-vlm (comando `python -m mlx_vlm generate`) y oMLX como carpeta local. No es compatible directamente con vLLM, llama.cpp, Ollama o TGI en este formato.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repo pesa 6,8 GB; en Apple Silicon se necesita memoria unificada suficiente para los pesos más la caché KV, por lo que 16 GB es el mínimo práctico y 24-32 GB da margen para contexto largo y visión.
+- GPU recomendadas: no aplica GPU NVIDIA; el formato MLX está pensado para Apple Silicon (series M1, M2, M3, M4 y superiores).
+- Cabe en hardware de consumo: sí, en Mac con 16 GB o más de memoria unificada.
+- Opciones de despliegue: mlx-vlm (línea de comandos y API Python) y oMLX como cliente local. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que no consumen pesos MLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (MLX 4-bit abliterated) | 12B | no disponible | MLX safetensors 4-bit | apache-2.0 / Gemma 4 | Hugging Face, 0 descargas |
-| huihui-ai/Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated | 12B | no disponible | safetensors bf16 | apache-2.0 / Gemma 4 | Hugging Face (modelo base) |
-| google/gemma-4-12B-it-qat-q4_0-unquantized | 12B | no disponible | safetensors | Gemma 4 | Hugging Face (original con filtrado) |
+| Este repo (Gemma 4 12B abliterated MLX 4-bit) | 12B (no verificado) | No disponible | Imagen, texto, audio | Apache 2.0 en metadata / licencia Gemma 4 | Hugging Face, 65 descargas |
+| google/gemma-4-12B-it-qat-q4_0-unquantized | 12B | No disponible | Imagen, texto, audio | Licencia Gemma 4 | Hugging Face (modelo oficial) |
+| huihui-ai/Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated | 12B | No disponible | Imagen, texto, audio | Apache 2.0 en metadata | Hugging Face (base de este repo, sin cuantizar) |
+| Variantes MLX del mismo autor (5-bit gs64, 4-bit gs32) | 12B | No disponible | Imagen, texto, audio | Apache 2.0 en metadata | Hugging Face, 7,8 GB y 7,1 GB respectivamente |
 
-La comparacion con alternativas de otros ecosistemas (por ejemplo, versiones GGUF del mismo modelo abliterated para llama.cpp) no esta disponible en la informacion proporcionada.
+Frente al modelo oficial de Google, este repo añade la eliminación de filtros de seguridad y el empaquetado MLX 4-bit, a costa de una pérdida medible de fidelidad (KL 0,095 frente a 8 bits). Frente a la versión sin cuantizar de huihui-ai, reduce el tamaño a 6,8 GB para ejecución local en Mac.
 
 ## Limitaciones y advertencias
 
-- El filtrado de seguridad se ha eliminado deliberadamente: el modelo puede producir contenido sensible, controvertido o inapropiado. Es necesario revisar las salidas y no usarlo donde eso sea inaceptable.
-- Riesgo de alucinacion: no evaluado en esta conversion; la cuantizacion 4-bit puede degradar la coherencia respecto al checkpoint bf16.
-- La entrada de imagen no fue evaluada por el autor, aunque las torres de vision se conservan.
-- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
-- Longitud de contexto no documentada.
-- Licencia: aunque la etiqueta indica apache-2.0, el uso esta sujeto a la licencia Gemma 4 (license_link a ai.google.dev), que impone terminos adicionales para uso comercial; conviene revisarla antes de desplegar en produccion.
-- Modelo con 0 descargas y 0 likes: sin validacion por parte de la comunidad.
-- Formato exclusivo MLX: no utilizable en infraestructura CUDA/NVIDIA sin reconvertir.
-- El recuento de parametros (12B) procede del nombre del modelo y no ha sido verificado.
+- El filtrado de seguridad se ha eliminado deliberadamente: el modelo puede generar contenido sensible, controvertido o inapropiado. El propio README recomienda revisar las salidas y no usarlo donde eso sea inaceptable.
+- Riesgo de alucinación: no hay datos específicos, pero es un riesgo inherente a modelos de 12B cuantizados a 4 bits.
+- La cuantización 4-bit gs64 es la variante con mayor degradación de las tres publicadas (KL 0,095, acuerdo top-1 del 90,8% frente a 8 bits), medida además sobre una muestra muy pequeña.
+- Ambigüedad de licencia: el metadata declara apache-2.0, pero el README y el campo license_link remiten a la licencia de Gemma 4; conviene verificar las condiciones reales antes de uso comercial.
+- Solo es ejecutable en el ecosistema MLX (Apple Silicon); no hay pesos GGUF ni safetensors estándar para vLLM o llama.cpp en este repo.
+- Longitud de contexto, idiomas soportados y capacidades de tool calling no están documentados en la información disponible.
+- El recuento de parámetros y el tamaño de 12B provienen del nombre del modelo y no están verificados por el autor del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bottleneckmaxxer/Huihui-gemma-4-12B-it-qat-abliterated-mlx-4bit
-- Modelo base (huihui-ai): https://huggingface.co/huihui-ai/Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated
+- Repositorio Hugging Face: https://huggingface.co/bottleneckmaxxer/Huihui-gemma-4-12B-it-qat-abliterated-mlx-4bit
+- Modelo base (huihui-ai, sin cuantizar): https://huggingface.co/huihui-ai/Huihui-gemma-4-12B-it-qat-q4_0-unquantized-abliterated
 - Modelo original de Google: https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-unquantized
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Variante 5-bit group 64: https://huggingface.co/bottleneckmaxxer/Huihui-gemma-4-12B-it-qat-abliterated-mlx-5bit
+- Variante 4-bit group 32: https://huggingface.co/bottleneckmaxxer/Huihui-gemma-4-12B-it-qat-abliterated-mlx-4bit-gs32
 - MLX: https://github.com/ml-explore/mlx
 - oMLX: https://github.com/jundot/omlx
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

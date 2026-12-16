@@ -2,125 +2,130 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-LookAtMyQuant-3.5-10.6GB es una cuantización extrema del modelo MoE Qwen/Qwen4-35B-A3B (35.000 millones de parámetros totales, 3.000 millones activos por token) desarrollada por el usuario shinmegamiboson dentro del proyecto LookAtMyQuant. El objetivo es permitir la inferencia de un modelo de esta escala en dispositivos con un presupuesto de memoria de 8 GB, como un smartphone de gama alta o un portátil básico, mediante una división del checkpoint en pesos calientes residentes en RAM (3,5 GB de pico) y expertos enrutados fríos almacenados en flash (15,62 GB) que se leen bajo demanda con `os.pread`.
+Qwen4-35B-A3B-LookAtMyQuant-3.5-10.6GB es una cuantizacion experimental del modelo MoE Qwen/Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos) publicada por el usuario shinmegamiboson dentro del proyecto LookAtMyQuant. Su objetivo es ejecutar un modelo MoE de 35B en dispositivos con tan solo 3,5 GB de RAM pico, manteniendo en memoria las capas densas, la cabeza de salida y los expertos enrutados mas calientes, y dejando el resto de expertos en flash (15,62 GB en frio) que se leen bajo demanda con `os.pread` y una cache LRU de 256 MB.
 
-La innovación central es un esquema de offload selectivo con caché LRU de 256 MB para expertos fríos, junto con un router conmutable entre dos modos (`stock` y `fast`) que intercambian precisión por reducción de tráfico de E/S. El modo `stock` alcanza un 85,17% de precisión en un conjunto combinado de 263 ítems, mientras que `fast` reduce las lecturas de flash por token de 141,0 MB a 59,3 MB a costa de bajar al 74,90%.
+El checkpoint se construye a partir de la variante destilada de 2 bits de 11,4 GB del mismo autor, e incorpora dos modos de router conmutables (`stock` y `fast`) empaquetados en `steering.safetensors`, ademas de tablas n-gram/embedding de 100 millones de tokens y un esquema de precision de cola de 2-3 bits que recupera 6,4 puntos porcentuales en recall factual segun la model card. La relevancia actual radica en que demuestra que un MoE de 35B puede caber en el presupuesto de memoria de un movil o portatil de 8 GB, a costa de una velocidad de decodificacion muy baja (3,06 tokens/s en una H100 en el benchmark del autor).
 
-El modelo se distribuye con el runtime propio LookAtMyQuant, que soporta Apple Silicon (MLX) y NVIDIA CUDA, y se acompaña de un drafter especulativo de 4 bits de 51,9 MB que acelera la decodificación en Apple Silicon. Es relevante ahora porque demuestra que un MoE de 35B puede ejecutarse en hardware móvil con latencias de decodificación de decenas de tokens por segundo, un hito práctico para el despliegue de LLM en el borde.
+La ficha describe un artefacto de cuantizacion, no un modelo base nuevo: la arquitectura, el entrenamiento y las capacidades subyacentes corresponden a Qwen4-35B-A3B, mientras que las cifras de rendimiento y los requisitos de hardware son especificos de este empaquetado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4, 40 capas según ficheros `layer_00` a `layer_39`) |
-| Parámetros totales | 35.000 millones (modelo base Qwen4-35B-A3B) |
-| Parámetros activos | 3.000 millones por token (MoE) |
-| Longitud de contexto | no disponible (el conjunto de evaluación cubre 0–16K y multi-hop 8K–32K) |
-| Tipos de cuantización | Destilación 2-bit con cola de 2–3 bits en expertos fríos; drafter especulativo de 4 bits; tablas n-gram/embedding de 100M tokens |
-| Idiomas soportados | en (inglés) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (pesos calientes), binarios `.bin` alineados a 4.096 bytes (expertos fríos), `steering.safetensors`, `luts.safetensors` |
-| Tamaño en disco | 18,56 GB total (15,62 GB en flash fría + pesos calientes) |
-| RAM pico | 3,5 GB |
-| Runtime | LookAtMyQuant (`trellis`), MLX y CUDA |
+| Arquitectura | Transformer MoE (mezcla de expertos), heredada de Qwen4-35B-A3B; empaquetado con runtime LookAtMyQuant (flash-offload + cache LRU) |
+| Parametros totales | 35.000 millones (modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3.000 millones (modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona evaluaciones en rangos 0-16K y 8K-32K, sin declarar el maximo oficial) |
+| Tipos de cuantizacion | Destilado 2 bits con precision de cola de 2-3 bits; split de pesos en memoria (2,90 GB calientes) y flash (15,62 GB frios); tablas n-gram/embedding de 100M tokens |
+| Idiomas soportados | Ingles (segun metadatos de la model card) |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (`layer_XX_packed.safetensors`, `head_packed.safetensors`, `embed_packed.safetensors`, `steering.safetensors`) y binarios alineados a 4.096 bytes (`layer_XX_cold.bin`, `ple_ngram.bin`) |
+| Tamano del repositorio | 20,6 GB (18,56 GB en disco segun la model card) |
+| Descargas / likes | 114.200 descargas, 424 likes |
+| Libreria / runtime | `trellis` en Hugging Face; runtime LookAtMyQuant (MLX en Apple Silicon, CUDA en NVIDIA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos. La cuantización LookAtMyQuant no reentrena el modelo desde cero, sino que parte de los pesos destilados de 2 bits del checkpoint de 11,4 GB y los reorganiza en una división caliente/frío: las proyecciones densas, la cabeza de salida y los expertos enrutados más frecuentes permanecen en RAM (2,90 GB de pesos calientes más routers conmutables), mientras que los expertos fríos se almacenan en ficheros `layer_XX_cold.bin` alineados a 4.096 bytes y se transmiten mediante `os.pread` con una caché LRU de 256 MB. El runtime mantiene además unos 0,45 GB para caché KV y overhead.
+El modelo subyacente es Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos de 35B parametros totales y 3B activos. Sobre esa base, el autor aplica un proceso de destilacion y cuantizacion a 2 bits (variante de 11,4 GB) y un empaquetado especifico denominado `qwen4-packed-1-split` que divide los pesos en tres categorias: capas densas, cabeza de salida y expertos enrutados mas calientes residentes en RAM (2,90 GB), expertos frios almacenados en ficheros `layer_XX_cold.bin` alineados a 4.096 bytes y servidos mediante `os.pread` con una cache LRU de 256 MB, y tablas n-gram/embedding de 100 millones de tokens (7,07 GB) accesibles sin ocupar RAM.
 
-Las innovaciones técnicas incluyen una tabla n-gram/embedding de 100M tokens (7,07 GB) que se transmite desde flash sin ocupar RAM, con lecturas paralelas de 16 vías y fijación opcional de buckets calientes en RAM (`--ple-ram-mb`); una cola de precisión de 2–3 bits que recupera +6,4 puntos porcentuales en recall factual sobre PopQA+SimpleQA sin coste adicional de RAM; y dos conjuntos de routers destilados en `steering.safetensors` (modos `stock` y `fast`). El modo `stock` iguala la precisión del modelo destilado completo de 11,4 GB (85,17%), mientras que `fast` reduce el tráfico de flash por token 2,4 veces. Se incluye un drafter especulativo de 4 bits (51,9 MB) que logra 1,87 tokens por paso de verificación sin pérdida de precisión.
+La innovacion tecnica principal es el esquema de offload selectivo con dos modos de router conmutables instantaneamente: `stock`, que reproduce el comportamiento del modelo destilado de 11,4 GB (85,17% de precision combinada en 263 items), y `fast`, que reduce las lecturas de flash en frio por token de 141,0 MB a 59,3 MB (2,4x menos trafico de almacenamiento) a cambio de bajar al 74,90% de precision combinada. Ademas, el autor menciona precision de cola de 2-3 bits que recupera 6,4 puntos porcentuales en recall factual en PopQA y SimpleQA sin coste adicional de RAM, lectura paralela de 16 vias con `os.pread` y fijacion opcional de buckets calientes (`--ple-ram-mb`). No se dispone de informacion sobre el dataset de entrenamiento original de Qwen4-35B-A3B ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, incluyendo matemáticas de competición y problemas de nivel MATH-500.
-- Razonamiento científico de nivel graduado (evaluado en el conjunto Graduate Science).
-- Razonamiento multi-hop sobre contextos largos (evaluado en 8K–32K).
-- Recuperación factual (evaluada en PopQA y SimpleQA) mejorada por la cola de 2–3 bits.
-- Modo de pensamiento (`thinking=True`) en la API Python del runtime.
-- Decodificación especulativa opcional con drafter de 4 bits en Apple Silicon.
-- Conmutación instantánea de router (`stock` / `fast`) para ajustar latencia y precisión.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado.
-- Capacidades de visión o audio: no disponible.
+- Generacion de texto conversacional en ingles, con soporte de modo de razonamiento (`thinking=True` en la API Python).
+- Razonamiento matematico: la model card reporta 97,01% en MATH-500 nivel 5 y 71,67% en competicion matematica (60 items) con el router `stock`.
+- Razonamiento cientifico de posgrado: 68,75% en 64 items con router `stock`.
+- Razonamiento multi-salto en contextos largos: 100,00% en 72 items de 8K-32K con router `stock`.
+- Recuperacion factual: mejoras declaradas en PopQA y SimpleQA gracias a las tablas n-gram/embedding y la precision de cola.
+- Capacidad de ejecucion en dispositivos con 3,5 GB de RAM pico, orientada a moviles y portatiles de 8 GB.
+- Soporte de decodificacion especulativa mediante un drafter 4-bit de 51,9 MB (1,87 tokens por paso de verificacion, sin perdida de calidad).
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni function calling.
 
 ## Casos de uso
 
-- Asistente matemático en dispositivo móvil: el modelo resuelve problemas de competición y ecuaciones lineales (por ejemplo, sistemas 3x+4y=31 y 5x-2y=17) con un 71,67% de precisión en modo `stock`, ejecutándose en 3,5 GB de RAM pico, lo que permite integrarlo en una app de smartphone sin depender de la nube.
-- Tutor de ciencias en portátil de 8 GB: con un 68,75% de precisión en Graduate Science y lecturas de flash de 141 MB/token, puede desplegarse en un portátil básico para responder preguntas de física, química y biología con razonamiento paso a paso.
-- Razonamiento sobre documentos largos en el borde: el conjunto de evaluación multi-hop 8K–32K alcanza un 100% en modo `stock`, lo que lo hace adecuado para resumir y conectar información en informes extensos sin salir del dispositivo.
-- Recuperación factual asistida: la cola de 2–3 bits y la tabla n-gram mejoran el recall en PopQA+SimpleQA en +6,4 puntos, útil para sistemas de preguntas y respuestas sobre bases de conocimiento factual en entornos con RAM limitada.
-- Despliegue en servidor con CUDA: en una H100 alcanza 157,0 tokens/s en modo `stock` y 163,0 en `fast` (medido por kernels de GPU más lecturas de flash solapadas), adecuado para servir un MoE de 35B con presupuesto de VRAM reducido frente a los 19,1 GB del checkpoint completo.
-- Prototipado rápido en Apple Silicon: con un M5 Max y el drafter de 4 bits se alcanzan 61,5 tokens/s en `stock` y 74,8 en `fast`, lo que permite iterar en desarrollo local sin GPU dedicada.
-- Evaluación de cuantizaciones extremas: el checkpoint sirve como banco de pruebas para investigar el equilibrio entre precisión, tráfico de E/S y latencia en esquemas de offload de expertos MoE.
+- Inferencia local en moviles y portatiles de 8 GB: el checkpoint cabe en 3,5 GB de RAM pico con 15,62 GB en flash, lo que permite ejecutar un MoE de 35B en un smartphone de gama alta o un portatil con 8 GB de memoria, aceptando una velocidad de decodificacion baja (3,06 tokens/s en H100).
+- Asistente conversacional offline en ingles: el modelo mantiene conversaciones multi-turno en ingles con modo de razonamiento activable, adecuado para escenarios sin conectividad donde la privacidad impide enviar datos a la nube.
+- Razonamiento matematico y cientifico en entornos con recursos limitados: con el router `stock` alcanza 97,01% en MATH-500 nivel 5 y 68,75% en ciencia de posgrado, lo que lo hace util para tutoria o resolucion de problemas paso a paso en dispositivos modestos.
+- Recuperacion factual en contextos largos: las tablas n-gram/embedding de 100M tokens y el rendimiento del 100% en pruebas multi-salto de 8K-32K lo hacen apto para preguntas sobre documentos extensos sin GPU dedicada.
+- Investigacion en tecnicas de offload y cuantizacion: el proyecto publica diez builds comparables con metricas de divergencia y precision, por lo que sirve como banco de pruebas para estudiar el compromiso entre memoria, latencia y calidad en MoE.
+- Despliegue con decodificacion especulativa en Apple Silicon: combinado con el drafter 4-bit de 51,9 MB, el runtime MLX acelera la generacion sin perdida de calidad, util para demos interactivas en Mac.
+- Evaluacion comparativa de routers: los modos `stock` y `fast` permiten medir en produccion el impacto de reducir el trafico de flash de 141,0 MB a 59,3 MB por token sobre la precision de la tarea concreta.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (conjunto combinado de 263 ítems):
+Resultados declarados en la model card para los dos modos de router de este build (263 items combinados):
 
-| Router | Cold flash/token | Competition Math (60) | MATH-500 L5 (67) | Graduate Science (64) | Multi-Hop 8K–32K (72) | Combinado (263) | Divergencia 0–16K (nats/token) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `stock` (por defecto) | 141,0 MB | 71,67% | 97,01% | 68,75% | 100,00% | 85,17% | 0,0922 |
-| `fast` | 59,3 MB | 55,00% | 95,52% | 46,88% | 97,22% | 74,90% | 0,1284 |
+| Metrica | `stock` (por defecto) | `fast` |
+|---|---:|---:|
+| Lectura de flash en frio por token | 141,0 MB | 59,3 MB |
+| Competicion matematica (60 items) | 71,67% | 55,00% |
+| MATH-500 nivel 5 (67 items) | 97,01% | 95,52% |
+| Ciencia de posgrado (64 items) | 68,75% | 46,88% |
+| Multi-salto 8K-32K (72 items) | 100,00% | 97,22% |
+| Precision combinada (263 items) | 85,17% | 74,90% |
+| Divergencia next-token 0-16K (nats/token) | 0,0922 | 0,1284 |
 
-Velocidad de decodificación (un solo stream, bs=1, suma de kernels y lecturas solapadas):
+Comparativa dentro de la propia linea LookAtMyQuant (precision combinada en 263 items / divergencia 0-16K):
 
-| Router | H100 (tok/s) | Apple M5 Max (tok/s) | Apple M5 Max + drafter 4-bit (tok/s) |
-|---|---:|---:|---:|
-| `stock` | 157,0 | 60,4 | 61,5 |
-| `fast` | 163,0 | 64,3 | 74,8 |
-
-Comparativa de la línea LookAtMyQuant sobre Qwen4-35B-A3B:
-
-| Release | RAM | Almacenamiento | Precisión combinada | Divergencia (nats/token) |
+| Build | Memoria | Almacenamiento | Precision combinada | Divergencia (nats/token) |
 |---|---:|---:|---:|---:|
 | 19,1 GB | 19,1 GB | 26,13 GB | 90,11% | 0,0206 |
 | 14,7 GB | 14,7 GB | 21,69 GB | 88,59% | 0,0495 |
 | 11,4 GB | 11,4 GB | 18,45 GB | 85,17% | 0,0922 |
-| 5,3–13,5 GB split | 5,3 GB pico | 17,07 GB frío | 84,41% (sweetspot) / 88,59% (stock) | 0,0813 / 0,0495 |
-| 3,5–10,6 GB (este repo) | 3,5 GB pico | 15,62 GB frío | 85,17% (stock) / 74,90% (fast) | 0,0922 / 0,1284 |
-| Drafter 4-bit | 51,9 MB | 51,9 MB | Sin pérdida (1,87 tok/verificación) | 0,0000 |
+| 5,3-13,5 GB split | 5,3 GB pico | 17,07 GB frio | 84,41% (sweetspot) / 88,59% (stock) | 0,0813 / 0,0495 |
+| 3,5-10,6 GB split (este repo) | 3,5 GB pico | 15,62 GB frio | 85,17% (stock) / 74,90% (fast) | 0,0922 / 0,1284 |
+| Drafter 4-bit | 51,9 MB | 51,9 MB | Sin perdida (1,87 tokens/verificacion) | 0,0000 |
+
+Velocidad de decodificacion: 3,06 tokens/s en una NVIDIA H100 de 80 GB con router `stock`, 64 tokens generados tras warmup, sin modelo drafter y excluyendo carga del modelo y lectura del prompt. El build posterior de 3,5 + 17,1 GB alcanza 3,27 tokens/s en las mismas condiciones.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM de inferencia: 3,5 GB de pico en RAM (2,90 GB de pesos calientes + 0,256 GB de caché LRU + ~0,45 GB de caché KV y overhead).
-- Almacenamiento: 18,56 GB en disco, de los cuales 15,62 GB son flash fría; se recomienda NVMe por el streaming de expertos.
-- GPU recomendadas: NVIDIA H100 para máximo throughput (157–163 tok/s); Apple Silicon M5 Max para 60,4–74,8 tok/s; cualquier GPU CUDA compatible con el runtime LookAtMyQuant.
-- Cabe en consumidor: sí, en un smartphone de 8 GB o un portátil de 8 GB de RAM, siempre que se disponga de almacenamiento flash rápido.
-- Opciones de despliegue: runtime LookAtMyQuant (`lamq generate`, API Python `runtime_mlx.Runtime`), con soporte MLX y CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 157,0/163,0 tok/s en H100 (stock/fast); 60,4/64,3 tok/s en M5 Max; 61,5/74,8 tok/s en M5 Max con drafter. Medido como suma de kernels, no como throughput end-to-end de servidor.
+- VRAM/RAM pico: 3,5 GB (2,90 GB de pesos calientes + routers conmutables + 0,256 GB de cache LRU de expertos frios + ~0,45 GB de cache KV y overhead del runtime).
+- Almacenamiento: 15,62 GB en flash en frio; 18,56 GB en disco segun la model card (20,6 GB de repositorio completo en Hugging Face).
+- GPU recomendadas: NVIDIA H100 de 80 GB (3,06 tokens/s medidos); el runtime soporta CUDA en general y MLX en Apple Silicon, pero no se detallan requisitos minimos por GPU.
+- Cabe en GPU de consumo: si, en el sentido de que el presupuesto de memoria es de 3,5 GB, pero el cuello de botella es el almacenamiento y el ancho de banda de flash, no la VRAM; no se publican cifras para RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: runtime LookAtMyQuant (`pip install git+https://github.com/ShinMegamiBoson/lookatmyquant.git`), con soporte para Apple Silicon MLX y NVIDIA CUDA; API Python (`runtime_mlx.Runtime`); CLI `lamq generate`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 3,06 tokens/s en H100 con router `stock` y sin drafter; con el drafter 4-bit de 51,9 MB se reportan 1,87 tokens por paso de verificacion en Apple Silicon, sin cifras absolutas de tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | RAM pico | Precisión combinada | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Este checkpoint (3,5–10,6 GB) | 35B (3B activos) | no disponible | 3,5 GB | 85,17% (stock) | no disponible | Hugging Face, runtime LookAtMyQuant |
-| LookAtMyQuant 11,4 GB | 35B (3B activos) | no disponible | 11,4 GB | 85,17% | no disponible | Hugging Face |
-| LookAtMyQuant 19,1 GB | 35B (3B activos) | no disponible | 19,1 GB | 90,11% | no disponible | Hugging Face |
-| LookAtMyQuant 5,3–13,5 GB split | 35B (3B activos) | no disponible | 5,3 GB | 84,41% / 88,59% | no disponible | Hugging Face |
+No se dispone de datos de modelos externos comparables en la informacion proporcionada. La unica comparativa disponible es interna a la linea LookAtMyQuant del mismo autor:
 
-No se dispone de datos de benchmarks de modelos de otros autores (por ejemplo, otras cuantizaciones de Qwen4-35B-A3B) en la información proporcionada.
+| Build | Memoria pico | Almacenamiento | Precision combinada | Licencia |
+|---|---:|---:|---:|---|
+| Este build (3,5-10,6 GB) | 3,5 GB | 15,62 GB frio | 85,17% (`stock`) / 74,90% (`fast`) | No disponible |
+| 5,3-13,5 GB split | 5,3 GB | 17,07 GB frio | 84,41% / 88,59% | No disponible |
+| 11,4 GB | 11,4 GB | 18,45 GB | 85,17% | No disponible |
+| 14,7 GB | 14,7 GB | 21,69 GB | 88,59% | No disponible |
+| 19,1 GB | 19,1 GB | 26,13 GB | 90,11% | No disponible |
+
+Frente a otras alternativas de la misma categoria (MoE de ~35B o cuantizaciones de Qwen4-35B-A3B ajenas a este proyecto), no hay datos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial; el modelo base Qwen/Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
-- Solo inglés declarado; no hay soporte multilingüe confirmado.
-- El modo `fast` degrada notablemente el rendimiento: cae del 85,17% al 74,90% combinado y del 68,75% al 46,88% en Graduate Science.
-- La precisión depende del patrón de acceso a expertos; el tráfico de flash (141 MB/token en `stock`) exige almacenamiento NVMe rápido y puede degradarse en almacenamiento lento.
-- La decodificación medida es por kernels de GPU y lecturas solapadas, no throughput end-to-end de servidor; las cifras reales en producción pueden ser inferiores.
-- Riesgo de alucinación inherente al modelo base y agravado por la cuantización de 2 bits; la cola de 2–3 bits solo recupera +6,4 puntos en recall factual.
-- La divergencia de next-token de 0,0922 nats/token (stock) indica desviación respecto al modelo original.
-- Requiere el runtime propietario LookAtMyQuant; no es compatible con ecosistemas estándar como vLLM, llama.cpp u Ollama.
-- Contexto máximo no documentado; las evaluaciones cubren hasta 32K pero no se garantiza estabilidad más allá.
-- Sesgos conocidos del modelo base: no disponibles en la información proporcionada.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse la licencia del modelo base Qwen/Qwen4-35B-A3B antes de cualquier despliegue en produccion.
+- Solo ingles: los metadatos declaran exclusivamente `en`, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: el modo `fast` cae al 74,90% de precision combinada y al 46,88% en ciencia de posgrado, con una divergencia next-token de 0,1284 nats/token; el modo `stock` tambien presenta divergencia de 0,0922 nats/token respecto al modelo destilado de 11,4 GB.
+- Calidad inferior al modelo base: incluso el mejor build de la linea (19,1 GB) alcanza 90,11% frente al modelo destilado de referencia, y este build mobile se queda en 85,17%.
+- Rendimiento muy bajo: 3,06 tokens/s en una H100 implica que en dispositivos moviles la velocidad sera previsiblemente inferior; no es apto para aplicaciones interactivas en tiempo real.
+- Dependencia de almacenamiento: requiere 15,62 GB de flash en frio y lectura aleatoria con `os.pread`; el rendimiento depende criticamente de la velocidad del almacenamiento (SSD/NVMe), no solo de la RAM.
+- Contexto maximo no declarado: la model card evalua rangos 0-16K y 8K-32K pero no especifica la longitud de contexto oficial del modelo.
+- Ecosistema limitado: solo funciona con el runtime LookAtMyQuant; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, lo que complica la integracion en infraestructura estandar.
+- Artefacto de cuantizacion: no es un modelo entrenado desde cero; los sesgos y limitaciones de Qwen4-35B-A3B se heredan y pueden amplificarse por la destilacion a 2 bits y la precision de cola de 2-3 bits.
+- Fecha de creacion futura en los metadatos (2026-12-05): conviene verificar la procedencia y reproducibilidad del checkpoint antes de confiar en el.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-3.5-10.6GB
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint 11,4 GB: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-11.4GB
-- Checkpoint 19,1 GB: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-19.1GB
-- Checkpoint 14,7 GB: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-14.7GB
-- Split 5,3–13,5 GB: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-13.5GB
+- Build de 11,4 GB (origen de los pesos destilados): https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-11.4GB
+- Build posterior de 3,5 + 17,1 GB: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-3.5-17.1GB
+- Build de 5,3-13,5 GB split: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-13.5GB
+- Build de 14,7 GB: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-14.7GB
+- Build de 19,1 GB: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-19.1GB
 - Drafter 4-bit: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-drafter
-- Runtime LookAtMyQuant: https://github.com/ShinMegamiBoson/lookatmyquant
+- Repositorio del runtime LookAtMyQuant: https://github.com/ShinMegamiBoson/lookatmyquant
+- Comparativa de builds y comandos: https://lookatmyquant.com/qwen4/
+- Ejecuciones cronometradas: https://lookatmyquant.com/qwen4/#earlier

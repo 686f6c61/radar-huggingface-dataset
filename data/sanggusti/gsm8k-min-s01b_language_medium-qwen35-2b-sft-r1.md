@@ -2,96 +2,101 @@
 
 ## Resumen
 
-El modelo `sanggusti/gsm8k-min-s01b_language_medium-qwen35-2b-sft-r1` es un ajuste fino por supervisión (SFT) derivado de la familia Qwen 3.5, con aproximadamente 1.880 millones de parámetros (1.881.825.088 según los pesos en safetensors). Lo publica el usuario sanggusti en Hugging Face y su nomenclatura sugiere un entrenamiento orientado a razonamiento matemático sobre el conjunto de datos GSM8K, con una variante de "language medium" y un identificador de experimento (`s01b`) que apunta a una ejecución concreta dentro de una batería de pruebas.
+Checkpoint de ajuste fino mediante LoRA y RFT-SFT sobre el modelo base `Qwen/Qwen3.5-2B`, publicado por el usuario `sanggusti` dentro de un estudio de ajuste de preferencias nativas denominado `s01b_language_medium`. El objetivo del experimento es adaptar un modelo de 2B parámetros a razonamiento aritmético en lengua `min` (minangkabau, lengua regional de Indonesia) usando el conjunto `sanggusti/gsm8k-min-rft` (427 filas, cobertura 0,427).
 
-El modelo se distribuye en formato transformers con pesos safetensors (3,9 GB de repositorio) y está etiquetado con `qwen3_5_text`, `text-generation` y `sft` de la librería TRL, lo que confirma que se trata de un modelo de texto entrenado con el flujo de ajuste supervisado de TRL. La model card es una plantilla automática sin contenido sustantivo: no documenta datos de entrenamiento, hiperparámetros, licencia ni idiomas, por lo que buena parte de las especificaciones no están disponibles.
+El modelo resuelve un problema concreto de investigación: medir cuánto mejora el rendimiento en una lengua de bajos recursos tras un ajuste fino ligero (LoRA, rango 16) y cuantificar el olvido catastrófico en inglés que provoca. Los resultados publicados muestran una ganancia de +8,64 puntos en la evaluación nativa en `min` (0,3639 frente a 0,2775 del base) a costa de una pérdida de −3,64 puntos en inglés (0,7544 frente a 0,7908 del base).
 
-Su relevancia es limitada y de nicho: resulta útil como referencia para quienes investigan recetas de SFT sobre modelos pequeños de la familia Qwen 3.5 aplicadas a tareas de aritmética y razonamiento paso a paso, pero no constituye un modelo listo para producción ni cuenta con validación pública (0 descargas y 0 likes en el momento de la consulta).
+Se trata de un artefacto de investigación, no de un modelo listo para producción. El repo ocupa 3,9 GB y usa el formato safetensors con la arquitectura `qwen3_5_text`. La licencia declarada en la model card es MIT, aunque el campo de licencia de Hugging Face figura como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer decoder-only (familia Qwen 3.5, tag `qwen3_5_text`) |
-| Parametros totales | 1.881.825.088 (~1,88 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer `qwen3_5_text` (modelo base Qwen/Qwen3.5-2B) |
+| Parametros totales | No disponible en la información proporcionada (el recuento de parámetros no está verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF no publicadas) |
+| Idiomas soportados | `min` (minangkabau) declarado en la model card; inglés evaluado como referencia de regresión |
+| Licencia | MIT (según la model card); campo de licencia de HF no disponible |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
 | Tamano del repositorio | 3,9 GB |
-| Pipeline | text-generation |
+| Libreria | transformers |
+| Metodo de ajuste | RFT-SFT con LoRA (r=16, alpha=32, dropout=0,05, all-linear) |
+| Datos de entrenamiento | `sanggusti/gsm8k-min-rft` (427 filas, cobertura 0,427) |
+| Semilla | 11 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer decoder-only de la familia Qwen 3.5, tal como indica el tag `qwen3_5_text` del repositorio. Con 1.881.825.088 parámetros, se sitúa en la franja de modelos pequeños (aproximadamente 2B), lo que encaja con el sufijo `qwen35-2b` del identificador. No se dispone de información sobre el número de capas, dimensión oculta, número de cabezas de atención ni mecanismos específicos (atención lineal, decodificación especulativa, etc.) porque la model card no los documenta.
+El checkpoint parte de `Qwen/Qwen3.5-2B`, un transformer de la familia Qwen3.5 orientado a texto. Sobre él se aplica un ajuste LoRA con rango 16, alpha 32, dropout 0,05 y módulos lineales completos (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `out_proj`, además de `in_proj_qkv`, `in_proj_a`, `in_proj_b` e `in_proj_z`, lo que indica que el bloque base incluye capas de atención lineal o híbrida con proyecciones de estado). El entrenamiento es RFT-SFT (rejection fine-tuning seguido de supervisión) con 3 épocas, batch size 4, learning rate 2e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,03, weight decay 0 y `train_on_inputs=True`.
 
-El entrenamiento se realizó mediante ajuste supervisado (SFT) con la librería TRL, según los tags `trl` y `sft`. El nombre del modelo (`gsm8k-min-s01b_language_medium`) sugiere que el conjunto de datos de ajuste está relacionado con GSM8K, probablemente en una versión filtrada o minimizada ("min"), y que el experimento corresponde a una ejecución concreta (`s01b`) dentro de una campaña. No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni los hiperparámetros (tasa de aprendizaje, épocas, precisión mixta). La model card indica explícitamente "[More Information Needed]" en todas las secciones de detalles de entrenamiento.
+El conjunto de datos tiene solo 427 filas, lo que sitúa el ajuste en el régimen de baja cobertura (0,427) y explica el compromiso observado entre la mejora en `min` y la regresión en inglés. No se menciona RLHF, DPO ni etapas de alineación adicionales. El estudio se enmarca en una serie denominada `s01b_language_medium` con configuración `configs/series/s01b_language_medium.yaml`, revisiones de datos fijadas en `data/dataset_revisions.json` y registro de experimentos en `docs/experiments.md`.
 
 ## Capacidades
 
-- Generación de texto conversacional, dado el tag `conversational` y el pipeline `text-generation`.
-- Razonamiento aritmético y resolución de problemas matemáticos de tipo GSM8K, presumiblemente el objetivo del ajuste fino.
-- Razonamiento paso a paso (chain-of-thought), inferido del sufijo `r1` del identificador, aunque no está documentado explícitamente.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto y razonamiento aritmético en minangkabau (`min`), evaluado con GSM8K traducido.
+- Razonamiento matemático de nivel escolar (GSM8K) con emparejamiento numérico (`numeric_match_locale`).
+- Capacidad residual de razonamiento matemático en inglés (0,7544 de precisión sobre GSM8K-en), aunque degradada respecto al base.
+- Decodificación determinista con temperatura 0,0 y hasta 2048 tokens de salida en las evaluaciones publicadas.
+- Soporte de tool calling, function calling, agentes, visión, audio o modo de razonamiento extendido: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación de recetas de SFT sobre modelos pequeños: el modelo sirve como punto de comparación para investigar cómo afecta el ajuste supervisado con datos GSM8K al rendimiento aritmético de un Qwen 3.5 de ~2B, en un entorno controlado de laboratorio.
-- Generación de soluciones matemáticas paso a paso en entornos educativos experimentales: puede emplearse para producir explicaciones de problemas aritméticos de primaria y secundaria, siempre con revisión humana dada la ausencia de benchmarks publicados.
-- Prototipado de asistentes de tutoría matemática: al ser un modelo pequeño (~1,88B), cabe en GPUs de consumo y permite iterar rápidamente sobre prompts y formatos de respuesta antes de escalar a modelos mayores.
-- Investigación sobre alineación y formato de respuesta: útil para estudiar cómo el formato de las etiquetas think y las trazas de razonamiento afectan a la precisión en tareas de aritmética.
-- Generación de datos sintéticos de razonamiento: el modelo puede emplearse para producir borradores de cadenas de razonamiento que luego se filtran y se usan para entrenar modelos mayores, un flujo habitual en pipelines de destilación.
-- Despliegue en entornos con recursos limitados: con 3,9 GB en safetensors y ~1,88B de parámetros, es viable en una GPU consumer de 8-12 GB de VRAM tras cuantización, lo que permite experimentar en local sin infraestructura cloud.
-- Reproducibilidad de experimentos: al estar publicado con pesos abiertos y tags de TRL, permite reproducir el ajuste y comparar con otras variantes de la misma campaña.
+- Investigación sobre ajuste de preferencias en lenguas de bajos recursos: el checkpoint sirve como punto de medida para cuantificar la ganancia en `min` (+8,64 puntos) y la regresión en inglés (−3,64 puntos) frente al base.
+- Evaluación comparativa de métodos de ajuste ligero: al fijar semilla (11), datos y configuración, permite reproducir el experimento y comparar con otras variantes de la serie `s01b`.
+- Análisis de olvido catastrófico: la pareja de evaluaciones en `en` y `min` con intervalos de Wilson al 95 % permite medir el compromiso entre idiomas tras el ajuste.
+- Punto de partida para ajustes posteriores en lenguas regionales de Indonesia: el LoRA entrenado sobre `min` puede servir de inicialización para nuevas rondas con más datos.
+- Validación de pipelines de evaluación multilingüe: el uso del scorer `numeric_match_locale` con temperatura 0,0 y 2048 tokens de salida es reproducible en entornos de CI para comparar checkpoints.
+- Docencia y demostración de ajuste LoRA: el repositorio documenta hiperparámetros completos (rango, alpha, módulos objetivo, scheduler) y permite reproducir el flujo en un modelo de 2B parámetros con recursos modestos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados publicados en la model card, con scorer `numeric_match_locale`, temperatura 0,0, máximo 2048 tokens e intervalos de Wilson al 95 %:
+
+| Evaluacion | Condicion | Precision | n | Base | Delta |
+|---|---|---|---|---|---|
+| en | Regresion en ingles (control de olvido) | 0,7544 [0,730, 0,777] | 1319 | 0,7908 | −3,64 |
+| min | Nativo (idioma de entrenamiento y evaluacion coinciden) | 0,3639 [0,338, 0,390] | 1319 | 0,2775 | +8,64 |
+| min (pro1) | Nativo sobre la reinstanciacion pro1 | 0,3336 [0,309, 0,359] | 1319 | 0,2418 | +9,17 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,8-4,5 GB solo para pesos, más overhead de activaciones y caché KV (estimación típica para ~1,88B parámetros).
-- VRAM estimada en cuantización de 8 bits: aproximadamente 2-2,5 GB.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 1,2-1,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 4060, RTX 3070, RTX 4070, A10, L4). Para cuantización 4 bits, basta con 4-6 GB (GTX 1660 Super, RTX 3050).
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 8 GB o más.
-- Opciones de despliegue: transformers (nativo), vLLM, TGI, llama.cpp y Ollama tras conversión a GGUF (no se publican pesos GGUF en el repositorio, habría que generarlos).
-- Latencia y throughput estimados: no disponible (no se documentan mediciones).
+- VRAM estimada para inferencia: no disponible de forma explícita; el recuento de parámetros no está verificado y el repo ocupa 3,9 GB en safetensors (lo que da una cota inferior del espacio en disco, no de VRAM).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Encaje en GPU de consumo: no confirmado; por el tamaño del repo (3,9 GB) y el modelo base de 2B parámetros, es plausible en GPUs de 8-16 GB en cuantización, pero no hay datos verificados.
+- Opciones de despliegue: librería `transformers` declarada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| sanggusti/gsm8k-min-s01b_language_medium-qwen35-2b-sft-r1 | ~1,88B | no disponible | no disponible | Hugging Face (0 descargas) | SFT sobre Qwen 3.5 orientado a GSM8K |
-| Qwen2.5-1.5B-Instruct | ~1,54B | 32.768 tokens | Apache 2.0 | Hugging Face, muy extendido | Modelo base de referencia de la generación anterior |
-| Qwen2.5-Math-1.5B-Instruct | ~1,54B | 4.096 tokens | Apache 2.0 | Hugging Face | Especializado en matemáticas, con benchmarks publicados |
-| Llama-3.2-1B-Instruct | ~1,24B | 131.072 tokens | Llama 3.2 Community License | Hugging Face | Alternativa de tamaño similar con licencia restrictiva |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Este checkpoint (`sanggusti/gsm8k-min-s01b_language_medium-qwen35-2b-sft-r1`) | No verificado (base 2B) | No disponible | MIT (model card) | Ajuste LoRA RFT-SFT sobre Qwen3.5-2B para `min`; 61 descargas, 0 likes |
+| Qwen/Qwen3.5-2B (base) | 2B (según nombre) | No disponible | No disponible | Modelo base sin ajuste; referencia de las evaluaciones (0,2775 en `min`, 0,7908 en `en`) |
+| Otras variantes de la serie `s01b_language_medium` | No disponible | No disponible | No disponible | No se detallan en la información proporcionada |
 
-La comparación es aproximada: no se dispone de datos de rendimiento del modelo evaluado, por lo que la tabla solo contrasta parámetros, contexto, licencia y disponibilidad. El modelo de sanggusti carece de licencia declarada, lo que impide compararlo en igualdad de condiciones con alternativas de licencia abierta.
+No se dispone de datos suficientes para comparar con alternativas de otros autores en la misma categoría (ajuste de modelos de 2B a lenguas de bajos recursos).
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla automática sin información sustantiva: no hay datos de entrenamiento, hiperparámetros, evaluación ni procedencia del dataset.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; en la práctica, esto bloquea su adopción en producción.
-- No se declaran idiomas soportados; se desconoce si el ajuste preserva el multilingüismo del modelo base.
-- Riesgo elevado de alucinación en tareas fuera del dominio de GSM8K, al ser un ajuste fino estrecho sobre un modelo pequeño.
-- Ausencia total de benchmarks publicados: no hay evidencia de que el ajuste mejore al modelo base en matemáticas.
-- Sesgos conocidos: no documentados, pero heredados previsiblemente del modelo base Qwen 3.5 y del dataset GSM8K (problemas de aritmética escolar en inglés).
-- 0 descargas y 0 likes: sin validación por parte de la comunidad.
-- El identificador sugiere un experimento de una campaña mayor (`s01b`); podría tratarse de un checkpoint intermedio no destinado a uso general.
-- No se publican pesos cuantizados (GGUF, AWQ, GPTQ), por lo que el despliegue en llama.cpp u Ollama requiere conversión manual.
-- Fecha de creación en el repositorio: 2026-12-08, dato a verificar por posible error de metadatos.
+- Artefacto de investigación: la propia model card lo declara como tal y remite a los informes del estudio para el alcance.
+- Regresión en inglés: −3,64 puntos en GSM8K-en respecto al base, con intervalos de Wilson que no se solapan claramente con el base (0,730-0,777 frente a 0,7908).
+- Cobertura de datos baja: 427 filas y cobertura 0,427; el ajuste puede no generalizar fuera de la distribución de GSM8K-min.
+- Precisión absoluta modesta en `min`: 0,3639, lejos de utilidad práctica para producción.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Restricciones de licencia: la model card declara MIT, pero el campo de licencia de Hugging Face figura como no disponible; conviene verificar antes de uso comercial.
+- Idiomas: solo `min` está declarado; el soporte multilingüe más allá de inglés y minangkabau no está documentado.
+- Contexto máximo: no disponible; no se puede planificar despliegue con ventanas largas sin verificar la configuración del modelo base.
+- Recuento de parámetros sin verificar: no se debe inferir tamaño de pesos ni VRAM a partir del campo de parámetros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sanggusti/gsm8k-min-s01b_language_medium-qwen35-2b-sft-r1
-- Paper de TRL (referencia del flujo SFT): no disponible en la informacion proporcionada
-- Paper de GSM8K: no disponible en la informacion proporcionada
-- Repositorio de Qwen 3.5: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/sanggusti/gsm8k-min-s01b_language_medium-qwen35-2b-sft-r1
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-min-rft
+- Dataset de evaluación en inglés: https://huggingface.co/datasets/sanggusti/gsm8k-en
+- Dataset de evaluación en minangkabau: https://huggingface.co/datasets/sanggusti/gsm8k-min
+- Dataset de evaluación pro1: https://huggingface.co/datasets/sanggusti/gsm8k-min-pro1

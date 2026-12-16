@@ -5,7 +5,7 @@
   "author": "noMushroom",
   "url": "https://huggingface.co/noMushroom/samrpo-figure4_corrupted_length-dvao_p0.1_s43",
   "created_at": "2026-12-13T12:05:54.000Z",
-  "updated_at": "2026-12-13T12:19:58.000Z",
+  "updated_at": "2026-12-16T05:23:59.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 3397103616,
   "parameters_human": "3.40B",

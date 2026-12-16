@@ -2,122 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-Coder-Reasoning-IQ4_XS es una cuantización GGUF del modelo Qwen4-35B-A3B, publicada por el usuario Gamb3 en Hugging Face. El modelo base lo desarrolla el equipo Qwen (Alibaba) y emplea una arquitectura Mixture of Experts (MoE) con 56.376 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, según indica la nomenclatura A3B. Está orientado a generación de código y razonamiento, e incluye capacidad multimodal de entrada imagen-texto mediante un proyector de visión opcional.
+Qwen4-35B-Coder-Reasoning-IQ4_XS es una cuantizacion GGUF en formato IQ4_XS del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Gamb3. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 56.376.690.560 parametros totales y aproximadamente 3B parametros activos por token, orientado a generacion de codigo y razonamiento, con soporte multimodal de entrada imagen-texto. El autor lo presenta como un archivo unico de unos 30 GB que reduce el modelo original en bf16 (113 GB) a un tamano que cabe en una GPU de 16 GB de VRAM mediante el reparto de pesos expertos en RAM del sistema.
 
-La relevancia de esta ficha radica en la receta de cuantización: el autor comprime un modelo bf16 de 113 GB a un único archivo de 29,96 GB (4,25 bits por peso) que cabe en una GPU de 16 GB de VRAM cuando se descargan parte de los expertos a la RAM del sistema con `--n-cpu-moe`. La matriz de importancia (imatrix) se construyó con 1,15 millones de tokens de conversaciones de código y razonamiento del propio modelo, incluyendo trazas de pensamiento, lo que preserva el rendimiento en tareas de programación y matemáticas.
-
-Según las mediciones del autor, la cuantización mantiene una divergencia KL de 0,048 respecto a bf16 en código reservado, coincide con el token superior de bf16 el 93,5 % de las veces y obtiene 83,5 frente a 86,3 en HumanEval, diferencias dentro del ruido estadístico. La licencia Apache 2.0 y el formato GGUF para llama.cpp facilitan su despliegue en entornos de desarrollo con hardware modesto.
+La relevancia de esta ficha radica en que demuestra que un modelo MoE de 56B parametros totales puede ejecutarse en hardware de consumo con cuantizacion agresiva y offloading selectivo de expertos, manteniendo un rendimiento cercano al bf16 en tareas de codigo y matematicas. El autor publica mediciones propias sobre el archivo exacto (LiveCodeBench v6 68.0, AIME 2025+2026 95.8, GPQA Diamond 81.8) junto con los scripts y salidas crudas, lo que facilita la reproducibilidad. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), con cabecera MTP y proyector de visión opcional |
-| Parametros totales | 56.376.690.560 (56,38 mil millones) |
-| Parametros activos | Aproximadamente 3 mil millones (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | 32.768 tokens en la configuración medida por el autor; contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | GGUF IQ4_XS con receta per-tensor "Q4-code" (4,25 bpw); proyector de visión en f16; imatrix incluida |
+| Arquitectura | Mixture of Experts (MoE), transformer, con cabeza MTP (multi-token prediction) y proyector de vision opcional |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | ~3B por token (segun la model card) |
+| Longitud de contexto | 32.768 tokens recomendados en la configuracion de ejemplo; el autor evalua con presupuestos de razonamiento de 38k y 95k tokens |
+| Tipos de cuantizacion | IQ4_XS (importancia matrix calibrada con 1,15M tokens de conversaciones de codigo y razonamiento del propio modelo) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único de 29,96 GB), más mmproj f16 de 0,90 GB e imatrix de 0,40 GB |
+| Formato de pesos | GGUF (archivo unico, sin shards) + mmproj F16 opcional para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts: de los 56,38 mil millones de parámetros totales, solo unos 3 mil millones se activan por token, lo que reduce el coste computacional de la inferencia a cambio de un mayor requisito de memoria. Incluye una cabecera MTP (multi-token prediction), incorporada en la actualización oficial de Qwen del 7 de diciembre de 2026, y un proyector de visión que habilita la entrada de imágenes. El modelo base está entrenado con datos de código, razonamiento y matemáticas, e incorpora trazas de pensamiento con etiquetas think y control de esfuerzo de razonamiento (`reasoning_effort`: high por defecto, low para tareas simples).
+El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura MoE con 56,4B parametros totales y aproximadamente 3B activos por token, lo que permite un coste de inferencia bajo por token pese al tamano total. Incluye una cabeza MTP (multi-token prediction) que el autor indica que esta presente en los pesos cuantizados, y un proyector de vision separado (mmproj) que habilita la entrada de imagenes. La cuantizacion IQ4_XS se ha generado con una importance matrix (imatrix) calibrada sobre 1,15M tokens de conversaciones de codigo y razonamiento del propio modelo, incluyendo trazas de pensamiento, lo que sesga la precision de la cuantizacion hacia las capas y pesos mas relevantes para esas tareas.
 
-Esta publicación no entrena el modelo, sino que lo cuantiza. El autor generó una matriz de importancia a partir de 1,15 millones de tokens de conversaciones propias del modelo sobre código y razonamiento, incluidas las trazas de pensamiento, y aplicó una mezcla por tensor que denomina Q4-code: el archivo lleva la etiqueta IQ4_XS porque su tamaño (4,25 bpw) coincide con esa receta estándar, pero no es la receta IQ4_XS de serie. El resultado es un único archivo GGUF sin fragmentos, compatible con compilaciones de llama.cpp que soporten Qwen4 (medido en el commit `b3dceab`). No se dispone de información sobre la composición exacta del dataset de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
+Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. El autor reporta que la cuantizacion mantiene una divergencia KL de 0,048 sobre codigo de validacion, coincide con el token top del bf16 el 93,5% de las veces y obtiene HumanEval 83,5 frente a 86,3 del bf16, con MBPP y GSM8K dentro del ruido. La innovacion tecnica destacable de esta publicacion es el reparto de expertos en RAM del sistema mediante `--n-cpu-moe 16`, que permite cargar el modelo en 13,7 GiB de VRAM con contexto de 32k y el proyector de vision activo.
 
 ## Capacidades
 
-- Generación de código: completado y generación de funciones, con un 83,5 de pass@1 en HumanEval en estilo completion sin pensamiento.
-- Razonamiento matemático: 96,6 en MATH-500 y 86,0 en GSM8K 5-shot estricto según las mediciones del autor sobre este GGUF.
-- Razonamiento de nivel graduado: 86,9 en GPQA según los datos publicados por Qwen para el modelo bf16.
-- Modo de pensamiento con etiquetas think y esfuerzo de razonamiento configurable (high por defecto, low para respuestas rápidas).
-- Entrada multimodal imagen-texto mediante el proyector de visión opcional (`mmproj-Qwen4-35B-A3B-f16.gguf`).
-- Capacidades de agente: tareas de terminal (Terminal Bench 4.1: 21,2), tareas profesionales de agente (APEX Agents v1.1: 59,0) e ingeniería de software (DeepSWE v1.1: 61,8), según datos de Qwen para bf16.
-- Desarrollo de repositorios: 51,7 en NL2Repo según Qwen.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible; el modelo base se distribuye con plantilla de chat compatible con `--jinja`, pero no se detalla el soporte de herramientas.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think) y esfuerzo de razonamiento configurable (high por defecto, xhigh disponible).
+- Generacion y comprension de codigo en lenguajes de programacion competitiva y tareas de ingenieria, con evaluacion en LiveCodeBench v6.
+- Razonamiento matematico de competicion (AIME 2025 y 2026) y razonamiento cientifico de nivel graduado (GPQA Diamond).
+- Capacidades multimodales de entrada imagen-texto a traves del proyector mmproj opcional en formato F16.
+- Soporte de conversaciones multi-turno y modo conversacional (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con llama.cpp mediante `--jinja` para plantillas de chat.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la model card, aunque el modelo base Qwen4-35B-A3B y el formato de chat con `--jinja` lo permiten en la practica.
+- Capacidades de agente y razonamiento multi-paso: no documentadas explicitamente en la model card.
 
 ## Casos de uso
 
-- Asistente de programación en local: el modelo puede completar funciones y resolver tareas de HumanEval en una GPU de 16 GB con `--n-cpu-moe 16`, lo que permite integrarlo en el flujo de trabajo de un desarrollador sin depender de APIs externas.
-- Razonamiento matemático asistido: con 96,6 en MATH-500 y salida en formato `\boxed{}`, es adecuado para resolver problemas de matemáticas paso a paso y verificar resultados en entornos educativos o de investigación.
-- Agente de terminal y automatización de tareas: los resultados en Terminal Bench 4.1 (21,2) y APEX Agents v1.1 (59,0) lo sitúan como candidato para pipelines de agentes que ejecutan comandos y completan tareas de varios pasos.
-- Ingeniería de software asistida: con 61,8 en DeepSWE v1.1 y 51,7 en NL2Repo, puede emplearse para generar parches, navegar repositorios y proponer cambios de código en proyectos reales.
-- Análisis de capturas y diagramas: gracias al proyector de visión, puede recibir imágenes junto con texto, por ejemplo para interpretar diagramas de arquitectura o capturas de errores en una herramienta de soporte técnico.
-- Despliegue en estaciones de trabajo modestas: con todos los expertos en RAM necesita solo 5,3 GiB de VRAM, lo que permite ejecutarlo en tarjetas de gama media o en portátiles con 32 GB de RAM, a costa de menor velocidad de generación.
-- Prototipado de razonamiento con control de esfuerzo: el parámetro `reasoning_effort` permite alternar entre respuestas rápidas para consultas simples y cadenas de pensamiento largas para problemas complejos, útil en sistemas de atención al cliente o asistentes internos.
+- Asistente de programacion competitiva: el modelo resuelve problemas de LiveCodeBench v6 con un 68,0% de acierto global (93,0% en faciles, 71,2% en medios, 52,5% en dificiles) usando un presupuesto de 95k tokens, lo que lo hace adecuado para generar soluciones y explicaciones en plataformas de entrenamiento.
+- Generacion de codigo en produccion con restricciones de VRAM: al caber en 13,7 GiB de VRAM con offloading de expertos a RAM, puede desplegarse en estaciones de trabajo con GPU de 16 GB para autocompletado, refactorizacion y generacion de tests en pipelines de CI/CD.
+- Razonamiento matematico asistido: con AIME 2025+2026 en 95,8 y GPQA Diamond en 81,8, es util para tutoria de problemas de competicion y verificacion de derivaciones cientificas en entornos educativos.
+- Analisis de imagenes tecnicas con texto: mediante el proyector mmproj F16 puede procesar capturas de pantalla de errores, diagramas de arquitectura o graficos para explicar codigo o diagnosticar fallos, integrado en herramientas de desarrollo.
+- Evaluacion comparativa de cuantizaciones: el autor publica scripts y salidas crudas en `benchmarks/`, por lo que el modelo sirve como referencia reproducible para medir el impacto de IQ4_XS frente a bf16 en tareas de codigo y matematicas.
+- Despliegue local en portatiles o equipos con 32 GB de RAM: la combinacion de un archivo GGUF unico de 30 GB, llama.cpp y `--n-cpu-moe 16` permite ejecutar el modelo sin GPU dedicada de gran memoria, util para prototipado y desarrollo sin conexion.
+- Chat conversacional con contexto largo: la ventana de 32k tokens recomendada y el modo de pensamiento permiten mantener conversaciones tecnicas extensas con historial de codigo y documentacion.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al original bf16, medida por el autor con llama.cpp:
-
-| Metrica | bf16 original | Este GGUF |
+| Benchmark | Este GGUF, presupuesto 95k tokens | Este GGUF, presupuesto 38k tokens |
 |---|---|---|
-| Divergencia KL en código reservado (con trazas de pensamiento) | 0 | 0,048 |
-| Mismo token superior que bf16 | 100 % | 93,5 % |
-| Perplejidad en código reservado | 1,768 | +2,8 % |
-| HumanEval pass@1 | 0,863 | 0,835 |
-| MBPP pass@1, 3-shot | 0,577 | 0,576 |
-| GSM8K 5-shot, estricto / flexible | 0,868 / 0,850 | 0,860 / 0,851 |
-| Tareas de código difíciles, esfuerzo alto: respuesta alcanzada / finalizada en 12k tokens | 11/12 / 5/12 | 11/12 / 10/12 |
+| LiveCodeBench v6 (175 problemas, ene-abr 2025) | 68,0 (facil 93,0 / medio 71,2 / dificil 52,5) | 60,0 |
+| AIME 2025 + 2026 (60 problemas) | 95,8 | 88,3 |
+| GPQA Diamond (198 preguntas) | 81,8 | 79,8 |
 
-Otras pruebas ejecutadas sobre este GGUF por el autor:
+Datos adicionales reportados por el autor: divergencia KL de 0,048 sobre codigo de validacion, coincidencia de token top con bf16 del 93,5%, HumanEval 83,5 frente a 86,3 del bf16, y MBPP y GSM8K dentro del ruido. De las 117 respuestas de AIME finalizadas, 115 fueron correctas; las 3 restantes agotaron el presupuesto incluso a 95k tokens.
 
-| Benchmark | Resultado |
-|---|---|
-| MATH-500 | 96,6 (483/500) |
-| MMLU-Pro (subconjunto de 560 preguntas) | 84,3 |
-| HumanEval (estilo completion, sin pensamiento) | 83,5 |
-
-Datos publicados por Qwen para el modelo bf16, no reejecutados sobre este GGUF:
-
-| Benchmark | Qwen4-35B-A3B | Qwen3.8-27B |
-|---|---|---|
-| DeepSWE v1.1 | 61,8 | 42,2 |
-| NL2Repo | 51,7 | 42,3 |
-| Terminal Bench 4.1 | 21,2 | 5,6 |
-| APEX Agents v1.1 | 59,0 | 47,5 |
-| GPQA | 86,9 | 89,2 |
-
-Los errores estándar indicados por el autor son de ±2,8 puntos en HumanEval, ±2,2 en MBPP y ±1,0 en GSM8K, de modo que las diferencias frente a bf16 quedan dentro del ruido. En el subconjunto de MMLU-Pro, el error estándar es de ±1,5 puntos y las materias más débiles fueron historia (25/40) y derecho (29/40).
+El autor advierte que los modelos comparados en la tabla de LiveCodeBench se publicaron cerca de las fechas de los concursos, mientras que este modelo es de diciembre de 2026 y podria haber visto los problemas en entrenamiento, por lo que la comparacion debe leerse como "competitivo con modelos de razonamiento de mediados de 2025 en estos problemas", no como una prueba de superioridad. Las cifras de Vals AI para modelos mas recientes (Claude Opus 4.8 87,8; Inkling Small 85,9; Qwen3.8-27B 84,0; gpt-oss-120B 83,2; gpt-oss-20B 80,4) no son comparables directamente porque usan otra seleccion de problemas y los modelos presentes en ambas listas puntuan 12-19 puntos mas alto en Vals AI.
 
 ## Requisitos de hardware
 
-- VRAM estimada a 32k de contexto con proyector de visión cargado: 13,7 GiB con `--n-cpu-moe 16` (configuración recomendada para 16 GB); 15,1 GiB con `--n-cpu-moe 12`; 12,3 GiB con `--n-cpu-moe 20`; 5,3 GiB con todos los expertos en RAM (`--n-cpu-moe 40`).
-- RAM del sistema: se recomienda al menos 32 GB para mantener con holgura los expertos descargados a CPU.
-- GPU recomendadas: cualquier GPU con 16 GB de VRAM (por ejemplo, RTX 4080, RTX 4090, A4000) para la configuración recomendada; con todos los expertos en RAM cabe en tarjetas de 6-8 GB, con menor velocidad.
-- Cabe en GPU de consumo: sí, en RTX 4080 y RTX 4090 con `--n-cpu-moe 16`, y en tarjetas de gama media con todos los expertos en RAM.
-- Opciones de despliegue: llama.cpp con soporte de Qwen4 (medido en el commit `b3dceab`), mediante `llama-server`; también es compatible con `llama-cli` y con la descarga vía `huggingface_hub`. Otras herramientas (vLLM, TGI, Ollama) no se mencionan en la información disponible.
-- Latencia y throughput: la velocidad de generación depende de la GPU y del ancho de banda de la RAM del sistema, ya que los expertos en CPU se leen desde memoria; no se proporcionan cifras concretas de tokens por segundo.
+- VRAM estimada: 13,7 GiB con contexto de 32k y proyector de vision cargado, usando `--n-cpu-moe 16` para mantener los pesos expertos de algunas capas en RAM del sistema.
+- GPU recomendadas: cualquier GPU con 16 GB de VRAM o mas (RTX 4090, RTX 4080, A100, H100); el modelo esta disenado para caber en 16 GB.
+- Cabe en GPU de consumo: si, en GPU de 16 GB como RTX 4090 o RTX 4080 con offloading de expertos a RAM.
+- RAM del sistema: 32 GB es una cantidad comoda segun el autor, ya que lo que no cabe en VRAM se aloja en RAM.
+- Opciones de despliegue: llama.cpp (medido en el commit `b3dceab`), llama-server con `--jinja`, `-ngl 99`, `--n-cpu-moe 16`, `-c 32768`, `-fa on`; descarga mediante `huggingface_hub` (`hf download`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Presupuesto de razonamiento: el autor recomienda dar margen (por ejemplo, 95k tokens) porque en problemas dificiles el modelo piensa mas alla de 38k tokens; el presupuesto mayor anade 15 puntos en problemas dificiles de codigo y 7,5 en AIME.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (bf16) | 56,38 mil millones totales, ~3 mil millones activos | No disponible | HumanEval 0,863; GSM8K 0,868; GPQA 86,9 | Apache 2.0 | Safetensors |
-| Este GGUF (IQ4_XS, Q4-code) | 56,38 mil millones totales, ~3 mil millones activos | 32.768 en la configuración medida | HumanEval 0,835; GSM8K 0,860; MATH-500 96,6 | Apache 2.0 | GGUF |
-| Qwen3.8-27B | No disponible | No disponible | DeepSWE 42,2; NL2Repo 42,3; Terminal Bench 5,6; GPQA 89,2 | No disponible | No disponible |
+| Modelo | Parametros | Activos | Contexto | LiveCodeBench v6 (mismos 175 problemas) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-Coder-Reasoning-IQ4_XS (este) | 56,4B | ~3B | 32k recomendado | 68,0 | Apache 2.0 | GGUF en Hugging Face |
+| DeepSeek-R1-0528 | no disponible | 37B | no disponible | entre este GGUF y los densos de 32B segun el autor | no disponible | no disponible |
+| Qwen3-235B-A22B | no disponible | 22B | no disponible | por debajo de este GGUF segun el autor | no disponible | no disponible |
+| Claude Opus 4 (thinking) | no disponible | no disponible | no disponible | por debajo de este GGUF segun el autor (70,2 en Vals AI) | propietaria | API |
+| o3 / o4-mini (high) | no disponible | no disponible | no disponible | 55,0 en los 80 problemas dificiles frente a 52,5 de este GGUF | propietaria | API |
 
-Frente a Qwen3.8-27B, el modelo base Qwen4-35B-A3B está por delante en 10 de 12 benchmarks publicados por Qwen, empata en uno (Chartography) y queda por detrás en GPQA. La comparación con otras cuantizaciones del mismo modelo no está disponible en la información proporcionada.
+El autor situa a este GGUF, con 3B parametros activos por token, entre DeepSeek-R1-0528 (37B activos) y los modelos densos de razonamiento de 32B, y por delante de Qwen3-235B-A22B y Claude Opus 4 (thinking) en los mismos 175 problemas. En GPQA Diamond, el autor indica que este archivo de 30 GB con 3B activos puntua a menos de 12 puntos de Claude Opus 4.8, con la advertencia de que las cifras de Opus 4.8 y del Qwen4-35B-A3B oficial estan reportadas por los fabricantes y la de este GGUF medida por el autor con una sola muestra a temperatura 0,6.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida de fidelidad: divergencia KL de 0,048, coincidencia del token superior del 93,5 % y un aumento del 2,8 % en perplejidad sobre código reservado.
-- El rendimiento en tareas de código difíciles depende del esfuerzo de razonamiento: con esfuerzo alto, 10 de 12 tareas se finalizaron dentro de 12k tokens, frente a 5 de 12 en bf16, lo que indica que las trazas de pensamiento pueden alargarse más que en el original.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de sesgos o tasas de alucinación en la información disponible.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingüe homogéneo.
-- Contexto limitado a 32.768 tokens en la configuración medida; el contexto nativo del modelo base no se especifica.
-- Rendimiento dependiente del hardware: con expertos en RAM, la velocidad de generación está limitada por el ancho de banda de la memoria del sistema.
-- Requiere una compilación de llama.cpp con soporte de Qwen4; versiones anteriores pueden no cargar el archivo correctamente.
-- La etiqueta IQ4_XS del nombre no corresponde a la receta estándar de llama.cpp, sino a una mezcla per-tensor propia del autor; conviene verificar el comportamiento al cambiar de herramienta de inferencia.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen4-35B-A3B para confirmar que no añade restricciones adicionales.
+- Riesgo de contaminacion de benchmarks: los problemas de LiveCodeBench, AIME y GPQA son de 2025-2026, anteriores a la publicacion del modelo en diciembre de 2026, por lo que podrian estar en los datos de entrenamiento; las comparaciones con modelos de mediados de 2025 no son concluyentes.
+- Diferencias de harness: la cifra de GPQA Diamond de este GGUF se midio con una sola muestra a temperatura 0,6 y presupuesto de 95k tokens, mientras que Qwen recomienda temperatura 1,0 para el modo de pensamiento y xhigh puede elevar las puntuaciones; parte de la brecha de 5 puntos frente al bf16 podria deberse al harness y no a la cuantizacion.
+- Presupuesto de razonamiento: en problemas dificiles el modelo piensa mas alla de 38k tokens; con presupuestos cortos se pierden hasta 15 puntos en codigo dificil y 7,5 en AIME, y 3 respuestas de AIME agotaron incluso 95k tokens.
+- Cuantizacion IQ4_XS: implica perdida de precision frente al bf16 (HumanEval 83,5 frente a 86,3; KL 0,048), aceptable para codigo y matematicas pero no identica al modelo original.
+- Dependencia de hardware y software: requiere una build de llama.cpp con soporte para Qwen4 (medido en `b3dceab`) y offloading de expertos a RAM; sin suficiente RAM del sistema el rendimiento se degrada.
+- Idiomas soportados: no disponibles en la informacion proporcionada; no se puede garantizar cobertura multilingue mas alla de lo que indique el modelo base.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen4-35B-A3B; conviene revisar la licencia y los terminos del modelo base antes de desplegar en produccion.
+- Tool calling y comportamiento de agente: no documentados explicitamente en la model card; su funcionamiento depende de la plantilla de chat (`--jinja`) y del modelo base.
+- El proyector de vision es opcional y en F16; sin el, el modelo solo procesa texto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Gamb3/Qwen4-35B-Coder-Reasoning-IQ4_XS
+- Hugging Face: https://huggingface.co/Gamb3/Qwen4-35B-Coder-Reasoning-IQ4_XS
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de llama.cpp (compilación con soporte de Qwen4): https://github.com/ggml-org/llama.cpp
-- Documentación de llama.cpp: https://github.com/ggml-org/llama.cpp/tree/master/docs
-- Herramienta de descarga: https://huggingface.co/docs/huggingface_hub
+- Benchmarks y salidas crudas del autor: `benchmarks/README.md` dentro del repositorio de Hugging Face
+- LiveCodeBench leaderboard: https://livecodebench.github.io/leaderboard.html

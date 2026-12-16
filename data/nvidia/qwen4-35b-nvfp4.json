@@ -29,8 +29,8 @@
     "modelopt",
     "region:us"
   ],
-  "likes": 42,
-  "downloads_30d": 7,
+  "likes": 79,
+  "downloads_30d": 505,
   "trending_score": 41,
   "parameters": 39858509681,
   "parameters_human": "39.86B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nvidia/Qwen4-35B-A3B-NVFP4",
+  "renamed_at": "2026-12-16T15:15:12.585Z",
   "benchmarks": [],
   "sources": [
     {

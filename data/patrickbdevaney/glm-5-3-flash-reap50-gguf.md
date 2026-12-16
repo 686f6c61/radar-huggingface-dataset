@@ -2,106 +2,103 @@
 
 ## Resumen
 
-GLM-5.3-Flash-REAP50-GGUF es una familia de cuantizaciones GGUF del modelo zai-org/GLM-5.3-Flash, publicada por el usuario patrickbdevaney. El modelo base es un transformer híbrido de tipo MoE (mezcla de expertos) con 164.910 millones de parámetros totales y una arquitectura denominada `glm5-next` en llama.cpp. La modificación principal de esta publicación es la poda de expertos mediante REAP (saliency pruning): se eliminan 144 de los 288 expertos enrutados de cada capa MoE, conservando 8 expertos activos por token, un experto compartido y un ancho de FFN de 2048 por experto.
+GLM-5.3-Flash-REAP50-GGUF es un conjunto de cuantizaciones GGUF del modelo zai-org/GLM-5.3-Flash, publicado por el usuario patrickbdevaney, en el que se han eliminado la mitad de los expertos enrutados de cada capa MoE mediante poda por saliencia REAP (144 de 288 expertos conservados). El objetivo es reducir el peso del modelo lo suficiente para ejecutarlo en una unica maquina con 128 GB de memoria unificada usando llama.cpp, manteniendo un acuerdo top-1 del 0,8425 con el modelo sin podar (medido sobre el padre FP8 en 241.516 tokens reservados; los GGUF en si no han sido evaluados de esa forma).
 
-El objetivo de esta versión es hacer viable la ejecución de un modelo de 165.000 millones de parámetros en una única máquina con 128 GB de memoria unificada (por ejemplo, una Jetson AGX Thor), ofreciendo cinco niveles de cuantización entre 67,2 y 92,5 GiB, además del proyector de visión en F16. La relevancia actual radica en que permite desplegar un modelo multimodal de contexto muy largo (1.048.576 tokens declarados) en hardware de borde, algo imposible con el modelo sin podar en precisión completa.
+El modelo base es un transformer hibrido MoE de 164,91 B de parametros totales con 45 capas mas un bloque MTP, 34 capas de atencion lineal KDA y 11 capas MLA, hyper-conexiones mHC de 4 flujos y una torre de vision ViT de 24 bloques. La ventana de contexto declarada en la cabecera es de 1.048.576 tokens, aunque la recuperacion solo se ha probado hasta 32.000 tokens. La licencia es MIT, heredada del modelo base.
 
-No obstante, el propio autor advierte en la model card que, para uso general, la versión sin podar UD-Q2_K_XL de unsloth (101 GiB) rinde mejor y carga en llama.cpp upstream, y que estos GGUF requieren un fork parcheado de llama.cpp. La licencia es MIT, heredada del modelo base.
+Su relevancia practica es acotada pero clara: permite probar un modelo de 165 B en hardware de consumo o de borde (Jetson AGX Thor, equipos de 128 GB) a costa de perder calidad, y el propio autor recomienda para uso general el GGUF sin podar `UD-Q2_K_XL` de unsloth (101 GiB), que ademas carga en llama.cpp upstream. Los ficheros requieren un fork parcheado de llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE `glm5-next`: 45 capas + 1 bloque MTP (46 bloques en GGUF); capas 0-2 con FFN densa; 34 capas de atención lineal KDA y 11 capas MLA (3, 7, …, 43); hyper-conexiones mHC con 4 flujos |
-| Parametros totales | 164.907.253.550 (164,91 B), según `llama-bench` para el archivo IQ3_M, incluido el bloque MTP |
-| Parametros activos | MoE con 144 de 288 expertos enrutados por capa, 8 activos por token, 1 experto compartido, ancho de FFN de experto 2048 (parámetros activos exactos: no disponible) |
-| Longitud de contexto | 1.048.576 tokens en la cabecera; recuperación (retrieval) probada solo hasta 32.000 tokens |
-| Tipos de cuantizacion | Q4_K_M (4,82 bits/peso), Q4_K_S (4,54), IQ4_XS (4,27), Q3_K_M (3,82), IQ3_M (3,50); proyector de visión F16; router, norms, mHC y tensores conv/state KDA en F32; `output.weight` en Q6_K; ningún tensor en Q8_0 |
+| Arquitectura | Transformer hibrido MoE (`glm5-next`): 34 capas KDA (atencion lineal) + 11 capas MLA, hyper-conexiones mHC (4 flujos), 1 bloque MTP |
+| Parametros totales | 164,91 B (segun `llama-bench` sobre el fichero IQ3_M, MTP incluido); metadatos del Hub: 164.907.253.550 |
+| Parametros activos | 8 expertos enrutados activos por token + 1 experto compartido; FFN de experto de ancho 2048; 144 de 288 expertos enrutados por capa tras poda |
+| Longitud de contexto | 1.048.576 tokens en la cabecera; recuperacion probada solo hasta 32.000 tokens |
+| Tipos de cuantizacion | Q4_K_M (4,82 bits/peso), Q4_K_S (4,54), IQ4_XS (4,27, con imatrix), Q3_K_M (3,82, con imatrix), IQ3_M (3,50, con imatrix); router, norms, mHC y tensores conv/state KDA en F32; `output.weight` en Q6_K; ningun tensor en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT (heredada del modelo base) |
-| Formato de pesos | GGUF (llama.cpp), más `mmproj-GLM-5.3-Flash-REAP50-F16.gguf` para visión; repos hermanos en FP8 safetensors y NVFP4 safetensors |
+| Formato de pesos | GGUF (llama.cpp); proyector de vision `mmproj-GLM-5.3-Flash-REAP50-F16.gguf` en F16 |
 
-Otros datos técnicos: tamaño oculto 4096, 64 cabezas de atención, vocabulario de 154.880 tokens, tamaño del repositorio 435,0 GB.
+Otros datos: tamano del repositorio 435,0 GB; vocabulario de 154.880 tokens; hidden size 4096 con 64 cabezas; capas 0-2 con FFN denso; pipeline `image-text-to-text`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido con mezcla de expertos que combina dos mecanismos de atención: 34 capas de atención lineal KDA (atención lineal con estado) y 11 capas de atención MLA (Multi-head Latent Attention), distribuidas en las capas 3, 7, …, 43. Las tres primeras capas (0-2) usan FFN densa; el resto son capas MoE. El modelo incorpora hyper-conexiones mHC con 4 flujos, implementadas mediante un operador Sinkhorn en el fork de llama.cpp, y un bloque MTP (Multi-Token Prediction) adicional como bloque 45, lo que da 46 bloques en el GGUF. El modelo base es `Glm5NextForConditionalGeneration` y está pensado para entrada image-text-to-text, con una torre de visión ViT de 24 bloques y proyector de tipo `glm4v`.
+El modelo base pertenece a la familia GLM-5 Next (`Glm5NextForConditionalGeneration`). La columna vertebral es un transformer hibrido que alterna 34 capas de atencion lineal KDA con 11 capas de atencion MLA (capas 3, 7, ..., 43), e incorpora hyper-conexiones mHC con 4 flujos y un operador Sinkhorn. Las capas 0 a 2 usan FFN denso; el resto son capas MoE con 288 expertos enrutados, 8 activos por token, un experto compartido y ancho de FFN de 2048. Se anade un bloque MTP (multi-token prediction) en `blk.45`, de modo que el GGUF tiene 46 bloques.
 
-Sobre el entrenamiento del modelo base, la información disponible no detalla el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Lo que sí se documenta es el proceso de poda: se aplicó REAP (saliency pruning) para eliminar la mitad de los expertos enrutados (144 de 288 por capa) y se generó una máscara v2 (pass 2). El modelo FP8 padre, construido a partir de esa máscara, alcanza un 0,8425 de concordancia top-1 con el modelo sin podar sobre 241.516 tokens reservados; los archivos GGUF en sí no han sido evaluados con esa métrica. Existe una máscara v3 posterior (pass3-hope) solo en los repos FP8 y NVFP4, sin versión GGUF, nunca evaluada de extremo a extremo y con un estimador de respaldo en su proceso de healing.
+Sobre el entrenamiento del modelo base no se dispone de informacion en la documentacion proporcionada (numero de tokens, composicion del dataset, uso de RLHF o DPO: no disponible). Lo que si se documenta es el proceso de derivacion: se parte del padre FP8 `GLM-5.3-Flash-REAP50-FP8-v2`, al que se aplica una mascara de poda REAP v2 (segunda pasada) que elimina 144 de los 288 expertos enrutados por capa segun su saliencia, y despues se cuantiza con `llama-quantize` en cinco niveles, tres de ellos con imatrix. El proyector de vision (ViT de 24 bloques, tipo `glm4v`, F16) no se poda. Existe tambien una mascara v3 (`pass3-hope/`) solo en los repos FP8 y NVFP4, sin GGUF asociado y nunca evaluada de extremo a extremo.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno, con ventana de contexto declarada de 1.048.576 tokens.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante la torre ViT de 24 bloques y el proyector `glm4v` en F16, no podado.
-- Generación de código: el build NVFP4 de la misma máscara v2 conservó el 94,8 % de la puntuación en HumanEval+ respecto al modelo sin podar en generación emparejada.
-- Predicción multi-token (MTP) mediante el bloque adicional `blk.45`, probado en el archivo IQ3_M.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente en la información disponible.
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
-- Modo thinking, audio u otras capacidades especiales: no documentadas.
+- Generacion de texto conversacional y razonamiento multi-turno.
+- Procesamiento de imagen y texto (`image-text-to-text`) mediante el proyector ViT incluido; el autor reporta resultados de ChartQA (17/24 en IQ4_XS, 19/24 en IQ3_M).
+- Razonamiento matematico y generacion de codigo: el build NVFP4 de la misma mascara conservo el 94,8 % de la puntuacion HumanEval+ del modelo sin podar en generacion emparejada.
+- Recuperacion en contexto largo: probado con NIAH hasta 32.000 tokens en el fichero Q4_K_M.
+- Decodificacion especulativa mediante el bloque MTP incluido (probado en IQ3_M).
+- Capacidades multilingues: no disponible.
+- Soporte de tool calling / function calling: no disponible en la documentacion proporcionada.
+- Soporte de agentes: no disponible en la documentacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de borde con memoria unificada: el archivo IQ3_M (67,18 GiB) o Q3_K_M (73,37 GiB) permite ejecutar un modelo de 165 B en una Jetson AGX Thor con 128 GB, usando `-ngl 0 --no-repack`; todos los archivos superaron la misma puerta de carga, aritmética y perplejidad en ese dispositivo.
-- Procesamiento de documentos largos con recuperación: la ventana de 1.048.576 tokens permite ingerir libros o expedientes completos, aunque la recuperación solo está validada hasta 32.000 tokens, por lo que conviene limitar el uso a ese rango en producción.
-- Análisis de gráficos e imágenes técnicas: el proyector de visión F16 y los resultados de ChartQA (17/24 en IQ4_XS y 19/24 en IQ3_M) lo hacen adecuado para extracción de datos de gráficas y tablas en entornos con restricciones de memoria.
-- Asistencia a la programación en máquinas de un solo nodo: la retención del 94,8 % en HumanEval+ del build NVFP4 de la misma máscara sugiere utilidad para autocompletado y generación de código en un portátil o estación con 128 GB de memoria unificada, aceptando la degradación respecto al modelo completo.
-- Investigación sobre poda de expertos: los archivos sirven como referencia reproducible para estudiar el impacto de REAP al 50 % en un MoE grande, con cinco niveles de cuantización y metadatos de imatrix por archivo.
-- Pruebas de cuantización y de arquitecturas híbridas KDA/MLA: el fork de llama.cpp y el parche de 15 commits sobre upstream `761797ff` permiten experimentar con el grafo híbrido y el operador mHC Sinkhorn.
-- Prototipado multimodal sin GPU de datacenter: el par GGUF + mmproj permite montar un endpoint compatible con la API de OpenAI (`endpoints_compatible`) en una sola máquina, útil para demos internas.
+- Prototipado de modelos de 165 B en una sola maquina de 128 GB de memoria unificada: los cinco niveles (67,2 a 92,5 GiB) permiten cargar el modelo completo en llama.cpp con el fork parcheado, algo inviable con el modelo sin podar en ese hardware.
+- Inferencia en dispositivos de borde: todos los ficheros pasaron una puerta de carga, aritmetica y perplejidad en un Jetson AGX Thor con `-ngl 0 --no-repack`, lo que habilita experimentos en plataformas embebidas con memoria unificada.
+- Analisis de documentos con imagenes y graficos: el proyector ViT F16 sin podar permite tareas de pregunta-respuesta sobre figuras y tablas (ChartQA), util en extraccion de datos de informes.
+- Evaluacion de tecnicas de poda de expertos: el repositorio sirve como banco de pruebas reproducible para comparar mascaras REAP v2 frente a v3 y frente al modelo sin podar, con el padre FP8 disponible para generar cuantizaciones propias.
+- Recuperacion de informacion en contextos de decenas de miles de tokens: con NIAH verificado hasta 32.000 tokens en Q4_K_M, es adecuado para resumen y QA sobre corpus largos dentro de ese limite.
+- Generacion de codigo asistida en entornos con restricciones de memoria: el build NVFP4 de la misma mascara retuvo el 94,8 % de HumanEval+, lo que sugiere viabilidad para autocompletado y generacion de codigo en equipos de un solo nodo, con la cautela de los limites de generacion descritos abajo.
+- Experimentacion con decodificacion especulativa: el bloque MTP permite medir aceleraciones de decodificacion en el fork de llama.cpp sin necesidad de un modelo borrador externo.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado | Contexto |
 |---|---|---|
-| Concordancia top-1 con el modelo sin podar | 0,8425 | Modelo FP8 padre (máscara v2) sobre 241.516 tokens reservados; los GGUF no se evaluaron así |
-| HumanEval+ (retención) | 94,8 % de la puntuación del modelo sin podar | Build NVFP4 de la máscara v2, generación emparejada |
-| ChartQA | 17/24 | Archivo IQ4_XS |
-| ChartQA | 19/24 | Archivo IQ3_M |
-| Tasa de acierto del tope de tokens | 44–72 % de los prompts de conocimiento general e instrucciones alcanzaron el límite de tokens | Build NVFP4 de la máscara v2 |
-| Recuperación en contexto largo (NIAH) | Probado solo hasta 32.000 tokens | Archivo Q4_K_M |
+| Acuerdo top-1 con el modelo sin podar | 0,8425 | Padre FP8 con mascara v2 frente al sin podar, 241.516 tokens reservados |
+| HumanEval+ (retencion) | 94,8 % de la puntuacion del sin podar | Build NVFP4 de la mascara v2, generacion emparejada |
+| ChartQA | 17/24 (IQ4_XS), 19/24 (IQ3_M) | Evaluacion del autor sobre los GGUF |
+| NIAH | Correcto hasta 32.000 tokens | Fichero Q4_K_M |
+| Tasa de corte por limite de tokens | 44-72 % de los prompts de conocimiento general e instrucciones | Build NVFP4 de la mascara v2 |
 
-No se han publicado resultados de MMLU, GSM8K ni otros benchmarks estándar en la información disponible. El autor señala que ninguna medición ordena los niveles de cuantización por calidad, por lo que la elección debe hacerse por memoria disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, etc.) para estos ficheros GGUF en la informacion disponible. El autor indica explicitamente que ninguna medicion ordena los niveles de cuantizacion por calidad y que los GGUF no han sido evaluados con el criterio de acuerdo top-1.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: entre 67,18 GiB (IQ3_M) y 92,51 GiB (Q4_K_M) para los pesos, más el proyector de visión F16 y la caché KV; el objetivo declarado es una máquina con 128 GB de memoria unificada.
-- GPU recomendadas: el autor valida en Jetson AGX Thor con `-ngl 0 --no-repack`; no se documentan pruebas en A100, H100 ni RTX 4090. Por tamaño, los archivos no caben en GPU de consumo de 24 GB ni en una RTX 4090 de 24 GB.
-- Cabe en GPU de consumo: no, ningún archivo cabe en una GPU consumer convencional; requiere memoria unificada de 128 GB o un pool multi-GPU.
-- Opciones de despliegue: exclusivamente el fork `patrickbdevaney/llama.cpp` (rama `glm5-next-reap50-gguf-v1`), o bien aplicar `glm5-next-llama.cpp.patch` (15 commits sobre upstream `761797ff`) o el bundle incluido. llama.cpp upstream debería rechazar la carga porque espera `glm5-next.hyper_connection.count` y `glm5-next.attention.indexer.kpool`, claves que estos archivos no llevan (conclusión por lectura del código, no por prueba). vLLM, TGI y Ollama no están documentados para esta arquitectura.
-- Latencia y throughput: no disponibles. El autor advierte que el build NVFP4 de la misma máscara alcanzó el tope de tokens en el 44–72 % de los prompts de conocimiento general, lo que sugiere generaciones truncadas en uso conversacional.
+- VRAM/memoria estimada: entre 67,18 GiB (IQ3_M) y 92,51 GiB (Q4_K_M) para los pesos, mas overhead de contexto KV y el proyector de vision F16.
+- GPU recomendadas: el autor documenta recetas (investigadas, no probadas) para DGX Spark, RTX 50/40/30, configuraciones multi-GPU, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct, Intel Arc y CPU.
+- Cabe en GPU de consumo: si, en equipos con 128 GB de memoria unificada (el caso objetivo declarado); en GPUs discretas de 24 GB no cabe ningun fichero.
+- Opciones de despliegue: llama.cpp con el fork `patrickbdevaney/llama.cpp` (rama `glm5-next-r...`), que anade la arquitectura `glm5-next`, el operador Sinkhorn mHC, el grafo hibrido KDA/MLA y la torre de vision. llama.cpp upstream tiene arquitectura `glm5-next` pero espera claves de metadatos distintas (`glm5-next.hyper_connection.count` y `glm5-next.attention.indexer.kpool`), por lo que deberia rechazar estos ficheros. vLLM, Ollama y TGI: no disponible para estos GGUF.
+- Latencia y throughput: no disponible. El unico dato operativo es que todos los ficheros pasaron la puerta de carga, aritmetica y perplejidad en Jetson AGX Thor con `-ngl 0 --no-repack`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / licencia | Notas |
-|---|---|---|---|---|
-| GLM-5.3-Flash-REAP50-GGUF (este) | 164,91 B (144/288 expertos) | 1.048.576 declarados; validado a 32.000 | GGUF, MIT | Requiere fork de llama.cpp; 67,2–92,5 GiB |
-| unsloth/GLM-5.3-Flash-GGUF (UD-Q2_K_XL) | 165 B sin podar | El del modelo base | GGUF, MIT | 101 GiB; carga en llama.cpp upstream; el autor lo recomienda para uso general en 128 GB |
-| GLM-5.3-Flash-REAP50-FP8-v2 | 164,91 B (144/288 expertos) | El del modelo base | FP8 safetensors, MIT | Padre de estos GGUF; 0,8425 de concordancia top-1 |
-| GLM-5.3-Flash-REAP50-NVFP4-v2 | 164,91 B (144/288 expertos) | El del modelo base | NVFP4 safetensors, MIT | Runtime con soporte NVFP4; retuvo 94,8 % en HumanEval+ |
-
-No se dispone de datos de benchmarks comparativos con modelos de otros desarrolladores en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash-REAP50-GGUF (este) | 164,91 B (144/288 expertos) | 1.048.576 en cabecera; probado 32.000 | 0,8425 acuerdo top-1 (FP8 padre); ChartQA 17-19/24 | MIT | GGUF en HF, requiere fork de llama.cpp |
+| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | Referencia sin podar | MIT | HF |
+| unsloth/GLM-5.3-Flash-GGUF `UD-Q2_K_XL` | no disponible | no disponible | Mejor medido que estos ficheros para uso general en 128 GB | MIT (heredada) | GGUF en HF, carga en llama.cpp upstream |
+| GLM-5.3-Flash-REAP50-FP8-v2 | no disponible | no disponible | Padre de estos GGUF; 0,8425 acuerdo top-1 | MIT | safetensors FP8 en HF |
+| GLM-5.3-Flash-REAP50-NVFP4-v2 | no disponible | no disponible | HumanEval+ 94,8 %; corte en 44-72 % de prompts generales | MIT | safetensors NVFP4 en HF |
 
 ## Limitaciones y advertencias
 
-- Degradación por poda: la eliminación del 50 % de los expertos reduce la concordancia top-1 al 0,8425 respecto al modelo sin podar, medida sobre el FP8 padre; los GGUF no han sido evaluados con esa métrica.
-- Truncamiento de generación: en el build NVFP4 de la misma máscara, entre el 44 % y el 72 % de los prompts de conocimiento general e instrucciones alcanzaron el tope de tokens, lo que indica respuestas incompletas en uso conversacional.
-- El propio autor recomienda, para uso general en 128 GB, el UD-Q2_K_XL sin podar (101 GiB) antes que estos archivos, porque mide mejor y carga en llama.cpp upstream.
-- Dependencia de un fork: los archivos no cargan en llama.cpp upstream según la lectura del código del autor; requieren compilar el fork o aplicar un parche de 15 commits. Esto complica el mantenimiento y la actualización.
-- Contexto no validado: la ventana declarada de 1.048.576 tokens solo se probó en recuperación hasta 32.000 tokens; no hay garantía de comportamiento fiable más allá.
-- Idiomas soportados no documentados: no se puede confirmar cobertura multilingüe ni calidad por idioma.
-- Sin datos de sesgos, alucinación ni evaluaciones de seguridad en la información disponible.
-- La máscara v3 (pass3-hope) no tiene versión GGUF, nunca se evaluó de extremo a extremo y su healing usó un estimador de respaldo; no debe asumirse como mejora disponible.
-- Licencia MIT: permite uso comercial, pero al derivar de un modelo base con licencia MIT conviene conservar los avisos de copyright y verificar las condiciones del modelo original.
-- Tamaño del repositorio de 435 GB: la descarga completa es costosa; conviene bajar solo el archivo y el mmproj necesarios.
+- La poda REAP v2 degrada el comportamiento en conocimiento general e instrucciones: en el build NVFP4 de la misma mascara, el modelo alcanzo el limite de tokens en el 44-72 % de los prompts. El autor recomienda el GGUF sin podar `UD-Q2_K_XL` (101 GiB) para uso general en 128 GB.
+- Los GGUF no han sido evaluados con la metrica de acuerdo top-1; ese 0,8425 corresponde al padre FP8. No hay mediciones que ordenen los niveles de cuantizacion por calidad.
+- Dependencia de un fork: llama.cpp upstream espera claves de metadatos distintas y deberia rechazar estos ficheros (conclusion del autor por lectura del codigo fuente, no por prueba).
+- La ventana de contexto de 1.048.576 tokens es nominal; la recuperacion solo se ha verificado hasta 32.000 tokens.
+- La mascara v3 existe solo en los repos FP8 y NVFP4, nunca se ha evaluado de extremo a extremo y su curacion uso un estimador de respaldo; no hay GGUF v3.
+- Riesgo de alucinacion y sesgos: no disponible en la documentacion proporcionada.
+- Idiomas soportados: no disponible.
+- Licencia MIT: permite uso comercial, pero el modelo base y los ficheros derivados pueden heredar obligaciones adicionales no detalladas aqui; conviene revisar la licencia del modelo base.
+- Requiere hardware con al menos 67 GiB libres para pesos, mas contexto y proyector; no es desplegable en GPUs de consumo de 24-48 GB.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Fork de llama.cpp: https://github.com/patrickbdevaney/llama.cpp (rama `glm5-next-reap50-gguf-v1`)
-- Repo hermano FP8: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-FP8-v2
-- Repo hermano NVFP4: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-NVFP4-v2
-- GGUF sin podar recomendado por el autor: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
-- Paper referenciado en los tags: arXiv:2510.13999 (https://arxiv.org/abs/2510.13999)
-- Archivos del repositorio: `GLM-5.3-Flash-REAP50-Q4_K_M.gguf`, `GLM-5.3-Flash-REAP50-Q4_K_S.gguf`, `GLM-5.3-Flash-REAP50-IQ4_XS.gguf`, `GLM-5.3-Flash-REAP50-Q3_K_M.gguf`, `GLM-5.3-Flash-REAP50-IQ3_M.gguf`, `mmproj-GLM-5.3-Flash-REAP50-F16.gguf`, `glm5-next-llama.cpp.patch`, `glm5-next-llama.cpp.bundle`
+- Fork de llama.cpp: https://github.com/patrickbdevaney/llama.cpp
+- Recetas de portabilidad: https://github.com/patrickbdevaney/glm-5.3-reap/tree/main/PORTING
+- Padre FP8: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-FP8-v2
+- Hermano NVFP4: https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-REAP50-NVFP4-v2
+- GGUF sin podar recomendado: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- Paper referenciado en los tags (arXiv:2510.13999): https://arxiv.org/abs/2510.13999

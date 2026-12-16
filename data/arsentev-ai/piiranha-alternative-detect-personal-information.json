@@ -66,6 +66,18 @@
     {
       "task": "PII detection",
       "dataset": "NVIDIA Nemotron-PII",
+      "metric": "PII precision (character level)",
+      "value": 0.993
+    },
+    {
+      "task": "PII detection",
+      "dataset": "NVIDIA Nemotron-PII",
+      "metric": "PII recall (character level)",
+      "value": 0.995
+    },
+    {
+      "task": "PII detection",
+      "dataset": "NVIDIA Nemotron-PII",
       "metric": "Personal-data spans hidden",
       "value": 0.992
     },
@@ -80,6 +92,18 @@
       "dataset": "NVIDIA Nemotron-PII",
       "metric": "Type macro-F1",
       "value": 0.983
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel PII masking EN v1",
+      "metric": "PII precision (character level)",
+      "value": 0.994
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel PII masking EN v1",
+      "metric": "PII recall (character level)",
+      "value": 0.996
     },
     {
       "task": "PII detection",
@@ -102,6 +126,18 @@
     {
       "task": "PII detection",
       "dataset": "Gretel synthetic PII finance (English)",
+      "metric": "PII precision (character level)",
+      "value": 0.941
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel synthetic PII finance (English)",
+      "metric": "PII recall (character level)",
+      "value": 0.94
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel synthetic PII finance (English)",
       "metric": "Personal-data spans hidden",
       "value": 0.919
     },
@@ -116,6 +152,18 @@
       "dataset": "Gretel synthetic PII finance (English)",
       "metric": "Type macro-F1",
       "value": 0.907
+    },
+    {
+      "task": "PII detection",
+      "dataset": "ai4privacy pii-masking-400k (English)",
+      "metric": "PII precision (character level)",
+      "value": 0.626
+    },
+    {
+      "task": "PII detection",
+      "dataset": "ai4privacy pii-masking-400k (English)",
+      "metric": "PII recall (character level)",
+      "value": 0.855
     },
     {
       "task": "PII detection",
@@ -136,5 +184,11 @@
       "value": 0.623
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "People who know McKinsey consultants personally… - Reddit",
+      "url": "https://www.reddit.com/r/consulting/comments/15wlz03/people_who_know_mckinsey_consultants_personally/",
+      "snippet": "All the McKinsey people I’ve worked with are relatively down to earth and pretty smart (or at least good at faking it). I don’t work in …"
+    }
+  ]
 }

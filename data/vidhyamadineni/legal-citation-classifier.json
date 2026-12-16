@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Vidhyamadineni/legal-citation-classifier",
+  "slug": "vidhyamadineni-legal-citation-classifier",
+  "author": "Vidhyamadineni",
+  "url": "https://huggingface.co/Vidhyamadineni/legal-citation-classifier",
+  "created_at": "2026-12-16T14:24:19.000Z",
+  "updated_at": "2026-12-16T14:26:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "joblib",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "legal",
+    "en",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:finetune:answerdotai/ModernBERT-base",
+    "license:mit",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149612554,
+  "parameters_human": "149.6M",
+  "storage_bytes": 642515344,
+  "storage_human": "643 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

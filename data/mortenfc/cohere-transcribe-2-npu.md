@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 On-Device NPU Packs es un conjunto de artefactos precompilados para ejecutar el modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-2.0 directamente sobre unidades de procesamiento neuronal (NPU) de dispositivos moviles. Lo publica el usuario mortenfc bajo licencia Apache-2.0 y no es un modelo entrenado desde cero, sino una redistribucion optimizada del modelo base de CohereLabs, con pesos cuantizados y particionados para distintas familias de hardware.
+`mortenfc/cohere-transcribe-2-npu` es un paquete de artefactos precompilados para reconocimiento automático del habla (ASR) en dispositivo, derivado de `CohereLabs/cohere-transcribe-2.0` y de la variante nórdica `mortenfc/cohere-transcribe-2-nordic`. El autor, `mortenfc`, lo publica bajo licencia Apache-2.0 y orientado a la aplicación "Auto Record Moments", con el objetivo de ejecutar transcripción multilingüe en aceleradores NPU de móviles y SoCs de Qualcomm, Samsung, MediaTek y Google.
 
-El paquete incluye un decodificador en formato GGUF Q8_0 de unos 200 MiB (con filtro mel, puente, decodificador de 8 capas y cabeceras CTC y de limites de palabra), junto con binarios de contexto HTP de Qualcomm QAIRT 2.52 para las plataformas sm8850, sm8750, sm8650 y sm8450, y paquetes LiteRT 2.3 en FP16 para Exynos 2600, MediaTek MT6989 y Google Tensor G5 y G6. El autor indica que las cinco familias NPU insignia estan validadas de extremo a extremo sobre audio multihablante de 15 minutos y 13 segundos.
+El paquete no es un único modelo, sino un conjunto de binarios de inferencia: un decodificador unificado en CPU (bundle de 674 MiB con GGUF q8_0, un puente ONNX de 8 bits, un decodificador Qwen3 0.6B cuantizado a Q8_0 y una cabeza CTC int8 de alineamiento) más contextos NPU precompilados en formato Qualcomm QAIRT y LiteRT. El encoder se divide en chunks y se descarga al NPU, mientras que el decodificador y las cabezas de alineamiento se ejecutan en CPU.
 
-Su relevancia actual radica en que permite transcripcion de voz totalmente local en telefonos y dispositivos embebidos, sin depender de la nube, con reparto del codificador en la NPU y el decodificador en CPU. El recuento de parametros real en safetensors es de 173.610.375, aunque el repositorio ocupa 36,9 GB por acumular variantes para multiples plataformas.
+Su relevancia radica en que demuestra un patrón de despliegue real de ASR de 322 millones de parámetros en NPU heterogéneas, con soporte para 18 idiomas (incluidos danés, sueco, noruego y finés añadidos sobre el modelo base) y marcas de tiempo a nivel de palabra mediante CTC forzado. El repositorio ocupa 58,1 GB, lo que refleja la multiplicidad de variantes de hardware incluidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador dividido (split-encoder) con decodificador de 8 capas; artefactos NPU y GGUF |
-| Parametros totales | 173.610.375 |
+| Arquitectura | Split-encoder con decodificador acoplado; encoder descargado a NPU en chunks y decodificador en CPU (GGUF/ONNX) |
+| Parametros totales | 322.255.360 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF, decodificador); w4fp16 en QAIRT (activaciones FP16 + pesos 4 bits); FP16 en LiteRT |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF, binarios de contexto QAIRT HTP, LiteRT (tflite), ONNX (wrappers EPContext) |
+| Tipos de cuantizacion | w4fp16 (pesos 4 bits, activaciones FP16) en NPU; Q8_0 e int8 en CPU; FP16 en LiteRT |
+| Idiomas soportados | da, sv, nb, no, fi, en, de, nl, fr, es, it, pt, pl, ar, el, ja, ko, vi, zh (18) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF, ONNX, binarios QAIRT HTP (context binaries), LiteRT |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema de reconocimiento automatico del habla con arquitectura de codificador y decodificador separados. En esta redistribucion, el codificador se compila y particiona para ejecutarse en la NPU del dispositivo, mientras que el decodificador se empaqueta como GGUF Q8_0 e incluye el filtro mel, el puente entre codificador y decodificador, ocho capas de decodificacion y las cabeceras CTC y de limites de palabra. Los binarios de Qualcomm emplean el runtime QAIRT 2.52 sobre HTP con formato w4fp16 (activaciones en FP16 y pesos en 4 bits) divididos en cinco fragmentos; los paquetes LiteRT 2.3 usan FP16 y se reparten en seis fragmentos para Exynos 2600 y MediaTek MT6989, y en nueve fragmentos para Tensor G5 y G6, con descarga completa en una unica particion NPU.
+El modelo base `CohereLabs/cohere-transcribe-2.0` es un sistema ASR de 322 millones de parámetros con un encoder dividido que expone taps en las capas L8, L24 y L48. El paquete NPU reorganiza estos taps mediante un puente ONNX de 8 bits (`cohere_nordic_bridge_n8b32.onnx`, 58 MiB) que fusiona las tres salidas a una tasa de 13 Hz, adecuada para el decodificador.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO, ya que esta ficha cubre los artefactos derivados y no el modelo base. La innovacion tecnica destacable es la compilacion anticipada por familia de NPU y la division del codificador en fragmentos que caben en la memoria disponible de cada plataforma, junto con el empaquetado del decodificador en un unico GGUF ligero para ejecucion en CPU.
+El decodificador es un bundle de cuatro ficheros: un GGUF q8_0 de 200 MiB con el decodificador nativo de Cohere 2.0 para 14 idiomas, filtro mel, puente y cabezas de alineamiento CTC/WB a 10 ms; un decodificador Qwen3 0.6B cuantizado a Q8_0 (331 MiB) para los idiomas nórdicos con una mezcla anti-alucinación calibrada con α=0.65; y una cabeza CTC int8 (86 MiB) para alineamiento forzado a 13 Hz y marcas de tiempo por palabra. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
+
+Las innovaciones técnicas destacables son la descarga completa del encoder a NPU en una sola partición (100% single-partition NPU offload en las variantes LiteRT), el uso de contextos QAIRT 2.52 HTP con pesos de 4 bits y activaciones FP16 en cinco chunks, y la combinación de dos decodificadores (nativo y Qwen3) con una mezcla calibrada para mitigar alucinaciones en lenguas nórdicas de baja representación.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) con soporte de audio multihablante de larga duracion; el autor valida sesiones de 15 minutos y 13 segundos.
-- Ejecucion totalmente en dispositivo, con el codificador descargado en la NPU y el decodificador en CPU, sin necesidad de conexion a la nube.
-- Cabecera CTC y cabecera de limites de palabra para segmentacion y alineacion a nivel de palabra.
-- Despliegue en cinco familias de NPU insignia: Qualcomm (sm8850, sm8750, sm8650, sm8450), Samsung Exynos 2600, MediaTek MT6989 y Google Tensor G5 y G6.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica; es un modelo de transcripcion.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: modo de pensamiento, vision o audio mas alla de la transcripcion: no disponible.
+- Reconocimiento automático del habla multilingüe en 18 idiomas, con énfasis en danés, sueco, noruego y finés.
+- Transcripción con marcas de tiempo a nivel de palabra mediante cabeza CTC int8 de alineamiento forzado a 13 Hz.
+- Alineamiento CTC/WB a 10 ms en el decodificador nativo.
+- Inferencia en dispositivo sobre NPU de Qualcomm (sm8850, sm8750, sm8650, sm8450), Samsung Exynos 2600 (s5e9965), MediaTek MT6989 y Google Tensor G5/G6.
+- Ejecución híbrida NPU (encoder) + CPU (decodificador y cabezas).
+- Mezcla anti-alucinación calibrada (α=0.65) para el decodificador nórdico Qwen3.
+- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en el dispositivo: el modelo puede procesar audio multihablante de hasta 15 minutos en local, lo que permite generar actas sin enviar grabaciones a servidores externos y cumplir requisitos de privacidad.
-- Notas de voz en aplicaciones moviles: integrado mediante los paquetes LiteRT o QAIRT, transcribe dictados en tiempo real en telefonos con NPU compatible, reduciendo consumo energetico frente a la ejecucion en CPU o GPU.
-- Subtitulado y busqueda de contenido audiovisual: la cabecera de limites de palabra facilita la alineacion temporal para generar subtitulos y permitir busqueda por palabra clave en grabaciones.
-- Asistentes de accesibilidad: transcripcion local de conversaciones para personas con dificultades auditivas, sin latencia de red ni coste por minuto.
-- Cumplimiento normativo y entornos regulados: al ejecutarse en hardware del propio dispositivo, evita la transferencia de datos de voz a terceros, adecuado para sanidad, legal o banca.
-- Analitica de llamadas en centros de contacto: transcripcion por lotes en dispositivos o gateways con NPU Qualcomm para extraer texto de conversaciones y alimentar sistemas de analisis sin exponer el audio original.
-- Investigacion en procesamiento de voz en el borde: permite experimentar con un modelo ASR de tamano medio sobre plataformas moviles reales, comparando rendimiento entre familias de NPU.
+- Grabación y transcripción en móvil: el paquete está diseñado para "Auto Record Moments", donde el encoder se ejecuta en la NPU del teléfono y el decodificador en CPU, permitiendo transcribir notas de voz sin conexión con marcas de tiempo por palabra.
+- Subtitulado y actas de reuniones en lenguas nórdicas: el decodificador Qwen3 0.6B con mezcla anti-alucinación está pensado para reducir transcripciones inventadas en danés, sueco, noruego y finés, idiomas con menos datos que el inglés.
+- Búsqueda indexada de audio: las marcas de tiempo a 13 Hz generadas por la cabeza CTC permiten segmentar y alinear transcripciones con el audio para construir índices de búsqueda por palabra.
+- Aplicaciones de accesibilidad en dispositivo: la ejecución 100% en NPU en Exynos 2600, MT6989 y Tensor G5/G6 permite transcripción en tiempo real sin enviar audio a la nube, útil para personas con discapacidad auditiva.
+- Procesamiento por lotes en servidores con CPU: el bundle GGUF q8_0 de 200 MiB puede ejecutarse en CPU con llama.cpp u ONNX Runtime para transcripción offline de archivos largos sin GPU.
+- Integración en pipelines de datos: el puente ONNX de 8 bits y las cabezas CTC permiten extraer representaciones a 13 Hz para tareas posteriores de diarización o clasificación de audio.
+- Evaluación comparativa de ASR en dispositivo: el repositorio permite medir latencia y precisión en distintas NPU con los mismos pesos cuantizados, útil para benchmarking de hardware.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El decodificador GGUF Q8_0 ocupa aproximadamente 200 MiB, por lo que requiere muy poca memoria y puede ejecutarse en CPU.
-- Codificador NPU: requiere una de las plataformas validadas (Qualcomm sm8850, sm8750, sm8650 o sm8450; Exynos 2600; MediaTek MT6989; Google Tensor G5 o G6). No se especifica VRAM ni memoria NPU minima por plataforma.
-- No esta pensado para GPU de escritorio; los artefactos son especificos de NPU moviles y el decodificador puede correr en CPU.
-- Opciones de despliegue: runtime QAIRT 2.52 (Qualcomm HTP), LiteRT 2.3 y ejecucion del GGUF mediante llama.cpp u otro motor compatible con GGUF en CPU.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada: el decodificador en CPU ocupa 674 MiB (200 MiB GGUF nativo + 58 MiB puente ONNX + 331 MiB Qwen3 Q8_0 + 86 MiB cabeza CTC); el encoder en NPU usa pesos de 4 bits con activaciones FP16 en cinco chunks (Qualcomm) o FP16 en seis/nueve chunks (LiteRT).
+- GPU/NPU recomendadas: Qualcomm sm8850, sm8750, sm8650 y sm8450 con QAIRT 2.52 HTP; Samsung Exynos 2600 (s5e9965); MediaTek MT6989; Google Tensor G5 y Tensor G6 con LiteRT 2.3.
+- No está orientado a GPU de escritorio ni a consumer GPU convencionales; el despliegue previsto es NPU móvil más CPU.
+- Opciones de despliegue: Qualcomm QAIRT 2.52 (contextos HTP), LiteRT 2.3 con ORT EPContext, ONNX Runtime para el puente y llama.cpp/GGUF para el decodificador en CPU.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| mortenfc/cohere-transcribe-2-npu | 173,6 M | no disponible | Apache-2.0 | ASR en dispositivo con artefactos NPU precompilados |
-| CohereLabs/cohere-transcribe-2.0 | no disponible | no disponible | Apache-2.0 | Modelo base ASR del que deriva esta redistribucion |
-| Whisper (variantes pequenas) | no disponible en esta informacion | no disponible | MIT (en las versiones originales de OpenAI) | ASR generalista, habitualmente ejecutado en CPU o GPU |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| mortenfc/cohere-transcribe-2-npu | 322 M | no disponible | 18 | Apache-2.0 | NPU móvil + CPU |
+| CohereLabs/cohere-transcribe-2.0 | 322 M (base) | no disponible | 14 (nativo) | Apache-2.0 | GPU/CPU |
+| mortenfc/cohere-transcribe-2-nordic | 322 M (base) | no disponible | 18 | Apache-2.0 | GPU/CPU |
+| Whisper large-v3 | ~1.550 M | 30 s de audio | ~99 | MIT | GPU/CPU |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
+La comparativa se limita a los modelos enlazados en la información disponible; no se dispone de datos de rendimiento para contrastar precisión entre ellos.
 
 ## Limitaciones y advertencias
 
-- Es una redistribucion de artefactos, no un modelo nuevo; su calidad depende del modelo base CohereLabs/cohere-transcribe-2.0.
-- La validacion del autor se limita a cinco familias de NPU concretas; otras plataformas no estan cubiertas.
-- Los binarios estan atados a versiones especificas de runtime (QAIRT 2.52 y LiteRT 2.3), lo que puede dificultar la portabilidad a futuras versiones.
-- No se especifican idiomas soportados ni cobertura multilingue; conviene verificar el comportamiento en el idioma objetivo antes de produccion.
-- Riesgo de alucinacion y errores en audio con ruido, solapamiento de hablantes o acentos no representados en el entrenamiento del modelo base.
-- El repositorio ocupa 36,9 GB por incluir variantes para multiples plataformas; la descarga completa puede ser costosa en almacenamiento y ancho de banda.
-- La licencia Apache-2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base y de los runtimes de terceros (Qualcomm, Google, Samsung, MediaTek).
-- No hay informacion sobre sesgos conocidos ni sobre el proceso de entrenamiento del modelo base.
+- No se han publicado métricas de precisión (WER) ni benchmarks; no es posible validar la calidad de transcripción frente a alternativas.
+- El decodificador nórdico Qwen3 0.6B con mezcla α=0.65 es una calibración heurística anti-alucinación; su comportamiento fuera de los idiomas nórdicos no está documentado.
+- El paquete está acoplado a versiones concretas de runtime (QAIRT 2.52, LiteRT 2.3) y a SoCs específicos; no es portable a NPU no listadas.
+- El repositorio ocupa 58,1 GB por la multiplicidad de variantes de hardware, lo que complica su distribución y almacenamiento.
+- No se documentan sesgos, comportamiento con audio ruidoso, ni límites de duración de audio o de longitud de contexto.
+- Aunque la licencia es Apache-2.0, el uso comercial debe verificar las condiciones de los runtimes propietarios de Qualcomm, Samsung, MediaTek y Google necesarios para ejecutar los contextos NPU.
+- No se dispone de información sobre el entrenamiento (datos, tokens, alineamiento) del modelo base más allá de lo indicado en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mortenfc/cohere-transcribe-2-npu
+- Hugging Face: https://huggingface.co/mortenfc/cohere-transcribe-2-npu
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Runtime Qualcomm QAIRT: no disponible en la informacion proporcionada
-- LiteRT: no disponible en la informacion proporcionada
+- Variante nórdica: https://huggingface.co/mortenfc/cohere-transcribe-2-nordic

@@ -2,106 +2,93 @@
 
 ## Resumen
 
-GigaAM-v4-e2e-rnnt-mlx es un port no oficial del modelo de reconocimiento automático del habla GigaAM-v4, desarrollado originalmente por el equipo GigaChat de Sber, adaptado para ejecutarse en Macs con Apple Silicon mediante el framework MLX. El modelo realiza transcripción de audio en ruso e inglés con salida estructurada en JSON que incluye puntuación, segmentación y marcas temporales a nivel de palabra en segundos.
+GigaAM-v4-e2e-rnnt-mlx es un port no oficial a MLX del modelo de reconocimiento automático del habla GigaAM-v4, desarrollado originalmente por el equipo GigaChat de Sber (ai-sage). El port, publicado por el usuario zvasil, adapta el modelo para su ejecución en Mac con Apple Silicon mediante el framework MLX, manteniendo la arquitectura RNNT (Recurrent Neural Network Transducer) end-to-end del original. El modelo toma un archivo de audio como entrada y produce como salida un JSON con texto transcrito, puntuación, segmentación y marcas temporales por palabra en segundos.
 
-El port mantiene el decodificador RNN-T (greedy) y el encoder Zapformer del modelo original, ejecutando el encoder y la cabeza E2E en FP32 sobre Metal. La detección de actividad de voz (VAD), la extracción de características log-mel y la construcción de marcas temporales se delegan al código original de GigaAM ejecutado en CPU. El repositorio incluye pesos, tokenizador y un script de transcripción listo para usar de forma totalmente offline.
-
-Su relevancia radica en que permite ejecutar un ASR de calidad producción en hardware de consumo Apple sin depender de servicios en la nube, con una aceleración medida de aproximadamente 2× frente al decodificado CPU oficial de PyTorch en grabaciones reales. El tamaño del repositorio es de 0,5 GB, lo que facilita su distribución y despliegue local.
+La relevancia de este port radica en que permite ejecutar reconocimiento de voz offline en hardware Apple Silicon con una aceleración significativa respecto a la ejecución en CPU: según las mediciones del autor en un MacBook Pro con M4 Pro y 24 GiB de memoria unificada, el port MLX procesa una grabación de 15:59 en 8,61 s frente a los 17,10 s de la versión oficial en CPU (ratio de medianas de 1,99×). El repositorio ocupa 0,5 GB e incluye pesos y tokenizador listos para usar, con soporte para ruso e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Zapformer (con atención completa) + decodificador RNN-T greedy (E2E) |
+| Arquitectura | RNNT (Recurrent Neural Network Transducer) end-to-end, port a MLX del modelo GigaAM-v4 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio por ventanas VAD y lotes de 4 segmentos ASR) |
-| Tipos de cuantizacion | FP32 (único formato documentado en el port) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; procesa grabaciones largas con VAD y segmentación) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ruso (ru), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (encoder y cabeza E2E convertidos desde `v4_rnnt.ckpt`); VAD en safetensors; tokenizador incluido |
+| Formato de pesos | pesos MLX incluidos en el repositorio (0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original GigaAM-v4 emplea un encoder basado en Zapformer (arquitectura derivada del trabajo de Xiaomi Corp., Daniel Povey y Zengwei Yao, con licencia Apache-2.0) con atención de contexto completo, acoplado a una cabeza de decodificación RNN-T en modo E2E. El port MLX ejecuta el encoder y la cabeza E2E en FP32 sobre Metal, mientras que el pipeline de VAD, extracción de log-mel y alineamiento temporal se ejecuta en CPU usando el código oficial de GigaAM en una revisión fijada (`fc30525741be9c11e4d014814a2df3113730da19`).
+El modelo es un port del GigaAM-v4 original de Sber, que emplea una arquitectura RNNT end-to-end para reconocimiento automático del habla. El port MLX traduce la inferencia al framework MLX de Apple para aprovechar la GPU y la memoria unificada de los chips Apple Silicon. El modelo original dispone de dos cabezas (raw y E2E); este port utiliza únicamente la cabeza E2E, que produce directamente texto con puntuación y marcas temporales por palabra.
 
-Los pesos del encoder y la cabeza E2E se convierten desde el checkpoint oficial `v4_rnnt.ckpt` (SHA-256 `3b44d3f09af3619e5a36efa86debc2807158e077457d41f683b9155ca7bd5f19`), y el resultado de la conversión tiene SHA-256 `7c17b9d0372f003bb80521f22c79af696610b43cae0e76c1eb86751647f3f270`. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica principal del port es la reimplementación del decoder RNN-T greedy y del encoder en MLX para aprovechar la GPU unificada de Apple Silicon, manteniendo equivalencia exacta con la salida oficial.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El pipeline de inferencia incluye detección de actividad de voz (VAD) y segmentación por ventanas para procesar grabaciones largas, con decodificación greedy y contexto completo. El port reproduce exactamente las salidas de la versión oficial en CPU: en las pruebas del autor coincidieron todos los segmentos y palabras, incluidas puntuación y marcas temporales absolutas.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en ruso e inglés sobre archivos de audio WAV.
-- Salida estructurada en JSON con campo `text` (transcripción completa), `duration` (duración del audio) y `segments`, cada uno con texto y array `words` que incluye `text`, `start` y `end` en segundos.
+- Reconocimiento automático del habla (ASR) en ruso e inglés.
+- Salida estructurada en JSON con texto completo, duración del audio, segmentos y marcas temporales de inicio y fin por palabra en segundos.
 - Puntuación automática incluida en la transcripción.
-- Marcas temporales absolutas a nivel de palabra, con pausas contabilizadas en los timecodes.
-- Detección de actividad de voz (VAD) para segmentación previa al reconocimiento.
-- Manejo de silencio: devuelve una lista vacía de segmentos cuando no hay habla.
-- Ejecución totalmente offline tras la descarga inicial de pesos.
-- No incluye etiquetas de idioma por segmento ni diarización de hablantes en la salida.
-- No soporta tool calling, function calling ni razonamiento multi-step (es un modelo puramente ASR).
+- Segmentación de audio con detección de actividad de voz (VAD) para grabaciones largas.
+- Procesamiento offline tras la instalación inicial (no requiere conexión a internet durante la inferencia).
+- Manejo de silencios: para audio en silencio devuelve una lista vacía de segmentos.
+- No se menciona soporte de tool calling, agentes, visión ni otras modalidades en la información disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones y videoconferencias: el modelo procesa grabaciones de Zoom o Plaud de más de 15 minutos generando segmentos con marcas temporales por palabra, adecuado para generar actas indexadas y buscables. En la comparativa del autor, una grabación de Zoom de 15:59 con 2.232 palabras se transcribió en 8,81 s en un M4 Pro.
-- Subtitulado automático de vídeo: la salida JSON con `start` y `end` por palabra permite generar archivos de subtítulos (SRT/VTT) con sincronización precisa, incluyendo puntuación para mejorar la legibilidad.
-- Procesamiento por lotes de corpus en ruso: el port incluye un ejemplo con 24 frases rusas de FLEURS procesadas en un único WAV de 5:06 en 2,70 s, lo que lo hace viable para transcribir grandes volúmenes en local sin coste por API.
-- Investigación en ASR sobre Apple Silicon: sirve como referencia reproducible para comparar decodificación MLX frente a PyTorch CPU, con equivalencia verificada de 148 segmentos y 3.597 palabras en tres WAV de prueba.
-- Aplicaciones de dictado offline en macOS: al ejecutarse sin conexión y con pesos de 0,5 GB, puede integrarse en herramientas de escritorio que requieran privacidad de datos y no puedan enviar audio a la nube.
-- Análisis de llamadas o entrevistas en ruso/inglés: la estructura por segmentos y palabras facilita el post-procesado (búsqueda de términos, extracción de citas con timecode) en pipelines de análisis de conversaciones.
-- Generación de datasets etiquetados: las marcas temporales a nivel de palabra permiten alinear transcripciones con audio para construir corpus de entrenamiento o evaluación de otros sistemas ASR.
+- Transcripción de reuniones y videollamadas: el modelo procesa grabaciones largas (se han probado archivos de Zoom de 15:59 y de Plaud de 13:39) con segmentación automática y marcas temporales por palabra, lo que facilita la generación de actas y la búsqueda dentro de la transcripción.
+- Subtitulado y alineación temporal: las marcas de inicio y fin por palabra permiten generar subtítulos sincronizados o resaltar palabras en interfaces de reproducción.
+- Transcripción offline en entornos sin conectividad: al funcionar completamente en local tras la instalación, es adecuado para entornos con requisitos de privacidad o sin acceso a red, como grabaciones médicas o legales.
+- Procesamiento por lotes en Mac: con un throughput de aproximadamente 2,3× respecto a CPU en el benchmark de FLEURS (2,68 s frente a 6,21 s para 305,88 s de audio), resulta viable transcribir archivos por lotes en un Mac con Apple Silicon.
+- Análisis de llamadas de atención al cliente: la salida JSON con segmentos y tiempos permite extraer métricas como duración de intervenciones, pausas y palabras clave en conversaciones en ruso o inglés.
+- Integración en pipelines de investigación ASR: al reproducir exactamente las salidas de la versión oficial, sirve como sustituto acelerado en experimentos de evaluación o comparación de decodificadores.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa de velocidad entre el decodificado CPU oficial de GigaAM v4 (PyTorch, 6 hilos) y este port MLX (mediana de tres procesos) en un MacBook Pro con Apple M4 Pro y 24 GiB de memoria unificada. La exactitud se verificó comparando la salida con el decodificado CPU oficial: coincidencia total en 148 segmentos y 3.597 palabras, incluyendo puntuación y timecodes absolutos. No se midió precisión frente a transcripción manual.
+El autor publica mediciones de velocidad (no de precisión) en un MacBook Pro con Apple M4 Pro y 24 GiB de memoria unificada:
 
-| WAV | Duración | Segmentos | Palabras | v4 CPU oficial | Port MLX | Aceleración |
-|---|---:|---:|---:|---:|---:|---:|
-| Grabación Plaud | 13:39 | 54 | 926 | 12,06 s | 4,95 s | ~2,44× |
-| Grabación Zoom | 15:59 | 69 | 2.232 | 17,89 s | 8,81 s | ~2,03× |
-| FLEURS, 24 frases rusas | 5:06 | 25 | 439 | 6,20 s | 2,70 s | ~2,30× |
+| Audio | Duración | Segmentos | Palabras | CPU (raw + E2E, 1 ejecución) | MLX E2E (mediana de 3) |
+|---|---:|---:|---:|---:|---:|
+| Grabación Plaud | 13:39 | 54 | 926 | 12,06 s | 4,95 s |
+| Grabación Zoom | 15:59 | 69 | 2232 | 17,89 s | 8,81 s |
+| FLEURS, 24 frases rusas | 5:06 | 25 | 439 | 6,20 s | 2,70 s |
 
-No se han publicado resultados de benchmarks de precisión (WER/CER) en la información disponible.
+En el benchmark de Zoom con una sola cabeza E2E, la mediana de tres ejecuciones fue de 8,61 s para MLX frente a 17,10 s para CPU (ratio de 1,99×). En el WAV de cinco minutos de FLEURS, las medianas fueron 2,68 s para MLX y 6,21 s para CPU (ratio de 2,32×). En todos los casos las salidas coincidieron exactamente con la versión oficial en CPU (segmentos, palabras, puntuación y marcas temporales). No se han publicado métricas de precisión (WER u otras) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware mínimo: macOS sobre Apple Silicon (probado en M4 Pro con 24 GiB de memoria unificada). No se documenta soporte para Intel ni para GPU NVIDIA.
-- Memoria: el repositorio pesa 0,5 GB y los pesos se ejecutan en FP32; 24 GiB de memoria unificada son suficientes según la prueba del autor. No se especifica el mínimo exacto.
-- VRAM estimada: no aplica en el sentido tradicional; se usa memoria unificada. No disponible una cifra mínima concreta.
-- GPU recomendadas: chips de la familia Apple M (M1/M2/M3/M4 y variantes Pro/Max/Ultra) por el soporte de MLX y Metal. No se documentan pruebas en modelos concretos distintos del M4 Pro.
-- Cabe en GPU de consumo: sí, en Apple Silicon; no está pensado para GPU discretas de consumo (RTX) en este port.
-- Despliegue: script `transcribe.py` con MLX; requiere Git, FFmpeg, `uv` y Python 3.13. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo ASR de este tipo).
-- Latencia y throughput: según la tabla anterior, entre 2,03× y 2,44× más rápido que el decodificado CPU oficial en las grabaciones probadas, midiendo desde el arranque de Python hasta la salida JSON (incluye carga de pesos, preparación de audio, VAD y decodificación; sin diarización).
+- Hardware: Mac con Apple Silicon (probado en M4 Pro con 24 GiB de memoria unificada).
+- Sistema operativo: macOS 14 o superior (límite impuesto por los paquetes MLX 0.30.6); el release se verificó en macOS 27.2.1.
+- Software: Git, FFmpeg, uv y Python 3.13.
+- VRAM: no disponible; el modelo ocupa 0,5 GB en disco y se ejecuta en memoria unificada.
+- Opciones de despliegue: ejecución local mediante el script `transcribe.py` incluido en el repositorio, con entorno gestionado por uv. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: aproximadamente 2× más rápido que la versión oficial en CPU en las pruebas del autor (8,61 s frente a 17,10 s para 15:59 de audio en M4 Pro).
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Licencia | Ejecución local | Notas |
+| Modelo | Arquitectura | Idiomas | Licencia | Ejecución | Rendimiento relativo |
 |---|---|---|---|---|---|
-| zvasil/GigaAM-v4-e2e-rnnt-mlx | Zapformer + RNN-T (MLX) | ru, en | MIT | Apple Silicon (MLX) | Port del original, ~2× más rápido que CPU oficial |
-| ai-sage/GigaAM-v4 (original) | Zapformer + RNN-T (PyTorch) | ru, en | MIT | CPU/GPU PyTorch | Modelo base; salida de referencia |
-| Whisper (OpenAI) | Transformer encoder-decoder | multilingüe | MIT | Amplio soporte (CPU, GPU, MLX, etc.) | Referencia generalista; no se dispone de comparación directa en la información |
-| Vosk / Kaldi | HMM-DNN | varios | Apache-2.0 | CPU | Enfoque clásico de ASR; no comparable en arquitectura |
+| GigaAM-v4-e2e-rnnt-mlx (este port) | RNNT end-to-end en MLX | ru, en | MIT | Apple Silicon (MLX) | 1,99×–2,32× más rápido que CPU en M4 Pro |
+| GigaAM-v4 (original, ai-sage) | RNNT end-to-end (dos cabezas) | ru, en | no disponible en la información | CPU (PyTorch) | Referencia de velocidad y salida |
+| Otros modelos ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de precisión que permitan una comparación cuantitativa con Whisper u otros modelos en la información proporcionada.
+La única comparación documentada es frente al GigaAM-v4 original en CPU; no se dispone de datos de otros modelos ASR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Port no oficial: no está mantenido por Sber ni por el equipo GigaChat; la validez de futuras actualizaciones no está garantizada.
-- Solo procesa archivos de audio (WAV) ya grabados; no hay modo streaming ni reconocimiento en tiempo real documentado.
-- Solo ruso e inglés; no se documenta soporte para otras lenguas.
-- No incluye etiquetas de idioma por segmento ni diarización de hablantes en la salida.
-- Ejecución en FP32 únicamente; no se documentan versiones cuantizadas (por ejemplo, int8 o int4) para reducir memoria.
-- Dependencia de macOS y Apple Silicon; no funciona en Linux, Windows ni en GPU NVIDIA con este port.
-- La exactitud se validó contra el decodificado CPU oficial, no contra transcripción manual; el WER real en dominios ruidosos o con acentos no está medido.
-- Riesgo de errores en nombres propios, siglas y términos técnicos inherente a los modelos ASR; no se documentan evaluaciones específicas de sesgo.
-- Licencia MIT permite uso comercial, pero se debe respetar la atribución de los componentes (Zapformer bajo Apache-2.0, código GigaAM bajo MIT) según `NOTICE.md`.
-- El rendimiento medido corresponde a un único equipo (M4 Pro, 24 GiB); puede variar en otros chips Apple.
+- Es un port no oficial: el autor no es el desarrollador original del modelo (Sber / GigaChat Team).
+- Solo soporta ruso e inglés; no hay información sobre otros idiomas.
+- Requiere hardware Apple Silicon y macOS 14 o superior; no funciona en otras plataformas.
+- La precisión frente a transcripciones manuales no se ha medido en la información disponible; las pruebas comparan contra la salida de la versión oficial, no contra verdad de referencia humana.
+- No se dispone de datos sobre sesgos, riesgo de alucinación en audio ruidoso ni comportamiento con acentos o dominios específicos.
+- La licencia MIT permite uso comercial, pero al ser un port de un modelo base conviene verificar las condiciones del modelo original (ai-sage/GigaAM-v4), cuya licencia no se detalla en la información proporcionada.
+- El ejemplo público incluido (FLEURS) está bajo licencia CC BY 4.0 y requiere atribución según el archivo NOTICE.md del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zvasil/GigaAM-v4-e2e-rnnt-mlx
+- Repositorio Hugging Face: https://huggingface.co/zvasil/GigaAM-v4-e2e-rnnt-mlx
+- Instrucciones y benchmarks en inglés: https://huggingface.co/zvasil/GigaAM-v4-e2e-rnnt-mlx/blob/main/README.en.md
 - Modelo base original: https://huggingface.co/ai-sage/GigaAM-v4
-- Código oficial de GigaAM (revisión fijada): https://github.com/salute-developers/GigaAM/tree/fc30525741be9c11e4d014814a2df3113730da19
-- Código del decodificador oficial: https://github.com/salute-developers/GigaAM/blob/fc30525741be9c11e4d014814a2df3113730da19/gigaam/model.py
-- Checkpoint original Sber `v4_rnnt.ckpt`: https://cdn.chatwm.opensmodel.sberdevices.ru/GigaAM/v4_rnnt.ckpt
-- Licencia MIT del port: https://huggingface.co/zvasil/GigaAM-v4-e2e-rnnt-mlx/blob/main/LICENSE
-- Atribución y licencias de componentes: https://huggingface.co/zvasil/GigaAM-v4-e2e-rnnt-mlx/blob/main/NOTICE.md
-- Ejemplo de audio público (FLEURS, CC BY 4.0): https://huggingface.co/zvasil/GigaAM-v4-e2e-rnnt-mlx/blob/main/NOTICE.md#public-audio-example
+- Código oficial del decodificador (GitHub): https://github.com/salute-developers/GigaAM/blob/fc30525741be9c11e4d014814a2df3113730da19/gigaam/model.py
+- Versión del port en el benchmark: https://huggingface.co/zvasil/GigaAM-v4-e2e-rnnt-mlx/tree/48eff7d90b3289ae8beb0ff78528f117e83e7edf

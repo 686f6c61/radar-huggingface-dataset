@@ -49,31 +49,5 @@
   "renamed_to": "TDAsistani/TDA-Nova-3B",
   "renamed_at": "2026-12-06T05:26:51.335Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Grevisse - Magnard",
-      "url": "https://www.magnard.fr/collection/grevisse",
-      "snippet": "La collection Grevisse rassemble des cahiers d'exercices à utiliser en classe (à l'école, au collège et au lycée), des ouvrages de …"
-    },
-    {
-      "title": "Grevisse.fr | Pour l'amour de la langue française",
-      "url": "https://www.grevisse.fr/",
-      "snippet": "Une nouvelle édition de la Grammaire de référence de Jean-Christophe Pellat et Stéphanie Fonvielle, à jour de la terminologie …"
-    },
-    {
-      "title": "Cahier Grevisse 1re (2025) | Magnard",
-      "url": "https://www.magnard.fr/livre/9782210120426-cahier-grevisse-1re-2025",
-      "snippet": "Une nouvelle édition actualisée des dernières œuvres littéraires au programme du Bac français. Et toujours, tous les outils pour se …"
-    },
-    {
-      "title": "Cahier d'exercices Grevisse 6e | PDF - Scribd",
-      "url": "https://www.scribd.com/document/850112006/grevisse-6e-chahier-d-exercices-corriges-enseignant",
-      "snippet": "Ce document est un cahier d'exercices de langue française, conforme aux programmes scolaires de 2018-2020, contenant plus de …"
-    },
-    {
-      "title": "Cahier Grevisse 2de / 1re (2025) | Grevisse.fr",
-      "url": "https://www.grevisse.fr/enseignants/ouvrage/9782210120419-cahier-grevisse-2de-1re-2025",
-      "snippet": "Une nouvelle édition actualisée des dernières œuvres littéraires au programme du Bac français. Et toujours, tous les outils pour se …"
-    }
-  ]
+  "sources": []
 }

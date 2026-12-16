@@ -5,7 +5,7 @@
   "author": "prithivMLmods",
   "url": "https://huggingface.co/prithivMLmods/Xiaomi-OCR-0-GGUF",
   "created_at": "2026-10-07T18:22:41.000Z",
-  "updated_at": "2026-10-30T16:03:17.000Z",
+  "updated_at": "2026-12-16T13:59:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -16,8 +16,11 @@
   "tags": [
     "transformers",
     "gguf",
+    "mtp",
     "text-generation-inference",
+    "imatrix",
     "llama-cpp",
+    "llama-cli",
     "ocr",
     "document-parsing",
     "document-understanding",
@@ -27,8 +30,17 @@
     "multimodal",
     "xiaomi",
     "seerray",
+    "calibration",
+    "importance-matrix",
+    "imatrix-calibration",
+    "multi-token-prediction",
+    "mtp-repacking",
+    "speculative-decoding",
     "image-text-to-text",
     "en",
+    "zh",
+    "dataset:custom-ocr-centric-corpus",
+    "arxiv:2609.36136",
     "base_model:xiaomi-research/Xiaomi-OCR-0",
     "base_model:quantized:xiaomi-research/Xiaomi-OCR-0",
     "license:apache-2.0",
@@ -36,13 +48,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 24,
-  "downloads_30d": 23004,
+  "likes": 25,
+  "downloads_30d": 23248,
   "trending_score": 11,
-  "parameters": 752393024,
-  "parameters_human": "752.4M",
-  "storage_bytes": 5487587776,
-  "storage_human": "5.5 GB",
+  "parameters": 772845888,
+  "parameters_human": "772.8M",
+  "storage_bytes": 17110977856,
+  "storage_human": "17.1 GB",
   "context_length": 262144,
   "base_model": "xiaomi-research/Xiaomi-OCR-0",
   "formats": [
@@ -57,16 +69,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "README.md · prithivMLmods/Xiaomi-OCR-0-GGUF at main",
-      "url": "https://huggingface.co/prithivMLmods/Xiaomi-OCR-0-GGUF/blob/main/README.md",
-      "snippet": "prithivMLmods / Xiaomi-OCR-0-GGUF Like 2 Image-Text-to-Text Transformers GGUF English text-generation-inference llama-cpp ocr document-parsing document-understanding visual-question-answering key-information-extraction vision-language-model multimodal xiaomi seerray conversational License:apache-2.0 Model card FilesFiles and versions xet ..."
-    },
-    {
-      "title": "Xiaomi-OCR-0 GGUF - GitHub",
-      "url": "https://github.com/xzl01/Xiaomi-OCR-0-GGUF",
-      "snippet": "Xiaomi-OCR-0 GGUF GGUF quantizations of Xiaomi-OCR-0 for llama.cpp, with reproducible conversion scripts and measured accuracy/speed/memory results. Xiaomi-OCR-0 is a 0.8B vision-language model for unified document parsing and OCR-centric understanding."
-    }
-  ]
+  "sources": []
 }

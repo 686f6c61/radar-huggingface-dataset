@@ -2,54 +2,51 @@
 
 ## Resumen
 
-Qwen3.5-4B-TurboRUA-SFT es un modelo vision-lenguaje de 4B parámetros desarrollado por 336labs como checkpoint de arranque (cold-start) del proyecto TurboRUA, un agente robótico "tool-free" que controla un brazo robótico directamente a partir de imágenes de cámara, sin pila de percepción externa ni primitivas de movimiento. El modelo se ha afinado por supervisión (SFT) sobre Qwen/Qwen3.5-4B y es el punto de partida del RL online de TurboRUA; el agente final es Qwen3.5-4B-TurboRUA-RL.
+Qwen3.5-4B-TurboRUA-SFT es el checkpoint de ajuste fino supervisado (cold start) de TurboRUA, un agente robotico de 4B parametros desarrollado por 336labs que controla un brazo robotico directamente a partir de imagenes de camara, sin pila de percepcion externa ni primitivas de movimiento. El modelo es un vision-language model derivado de Qwen/Qwen3.5-4B que, en cada turno, lee el estado del robot (posicion, orientacion y apertura de pinza en JSON) junto con dos imagenes de camara (`agentview` y `wrist`), razona y emite una unica accion en un bloque JSON vallado.
 
-Cada turno de una episodio es un paso de conversación: el modelo recibe el estado del robot en JSON (posición del brazo en cm, orientación en rad, apertura de pinza en cm) y dos imágenes de cámara (`[agentview]` y `[wrist]`), razona y emite exactamente un bloque JSON con el cambio de cada magnitud. Resuelve el problema de operar un manipulador con un VLM de tamaño reducido, sin herramientas externas, manteniendo latencias de un solo dígito por acción.
-
-Es relevante porque demuestra que un modelo de 4B puede competir con agentes robóticos mucho mayores (PEAR de 27B) en benchmarks LIBERO, con una latencia media de 11,79 s por acción en una RTX 5090 y licencia Apache 2.0 para uso comercial.
+Su relevancia radica en que demuestra que un modelo de 4B parametros puede competir con agentes de 27B en tareas de manipulacion del benchmark LIBERO, con una latencia media de 11,79 s por accion en una RTX 5090, casi tres veces inferior a la de PEAR (27B, 31,02 s). Este checkpoint es el punto de partida del RL online de TurboRUA; el agente final es Qwen3.5-4B-TurboRUA-RL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (Qwen3.5) con encoder de imagen; MTP deshabilitado en configuracion |
-| Parametros totales | 5.174.964.736 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Vision-language model basado en Qwen3.5 (transformer multimodal image-text-to-text); MTP deshabilitado en la configuracion |
+| Parametros totales | 5.174.964.736 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 10,4 GB con config, chat template, tokenizer y processor) |
+| Formato de pesos | safetensors (repo de 10,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer vision-lenguaje que procesa entradas image-text-to-text. El checkpoint TurboRUA-SFT se ha afinado por supervisión sobre las configuraciones `teacher_sampling`, `student_sampling`, `expert_libero_official` y `expert_extra` del dataset 336labs/TurboRUA-Data, y corresponde al final de la época 4. Los pesos MTP (multi-token prediction) y el estado del optimizador se han excluido del repositorio, y MTP está desactivado en la configuración de inferencia.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal de tipo image-text-to-text, y se ajusta mediante supervisado sobre las configuraciones `teacher_sampling`, `student_sampling`, `expert_libero_official` y `expert_extra` del dataset 336labs/TurboRUA-Data. El checkpoint publicado corresponde al final de la epoca 4. La configuracion desactiva MTP (multi-token prediction) y excluye los pesos MTP y el estado del optimizador del repositorio de inferencia.
 
-La innovación central es el diseño de agente "tool-free": el modelo no invoca herramientas ni APIs de percepción o planificación de movimiento; en su lugar, cada turno consume el estado proprioceptivo del robot y dos vistas de cámara y produce directamente un delta de acción en JSON. El chat template incluido (`chat_template.jinja`) conserva el razonamiento de todos los turnos previos del asistente en contexto, replicando el formato de entrenamiento. La evaluación se realiza con temperatura 1.0 y top-p 0.95.
+La innovacion principal es el formato de interaccion "tool-free": cada episodio es una conversacion multi-turno en la que el sistema define la interfaz del robot y la instruccion de tarea; cada turno de usuario aporta el estado del robot en JSON y las dos imagenes de camara; cada turno del asistente contiene razonamiento seguido de exactamente un bloque `json` con el cambio de cada magnitud (por ejemplo `{"arm": {"x": 18, "y": -1, "z": -8, "roll": 0.0, "pitch": 0.0, "yaw": 0.0}, "gripper": {"width": 1}}`). La plantilla `chat_template.jinja` incluida mantiene el razonamiento de todos los turnos previos del asistente en contexto, tal como durante el entrenamiento. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni si hubo RLHF o DPO en esta fase (el RL se aplica en el checkpoint posterior TurboRUA-RL).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: interpreta imágenes de cámara junto con estado numérico del robot.
-- Control de brazo robótico: emite acciones como deltas de posición (x, y, z), orientación (roll, pitch, yaw) y apertura de pinza en un bloque `json`.
-- Razonamiento multi-turno: cada episodio es una conversación donde el modelo mantiene el historial de razonamiento previo.
-- Comprensión de instrucciones de tarea en lenguaje natural incluidas en el system prompt.
-- Capacidad de seguir un formato estricto de respuesta (bloque JSON cercado) con una sola acción por turno.
-- Soporte de tool calling / function calling: no disponible; el diseño es explícitamente "tool-free".
-- Capacidades multilingües: solo inglés (`en`).
-- Capacidades especiales: agente de uso robótico (robot-use agent) orientado a manipulación en simulador LIBERO; no se documentan modos thinking explícitos ni visión más allá de las cámaras del robot.
+- Generacion de texto y razonamiento multimodal a partir de imagenes de camara y estado numerico del robot.
+- Control de un brazo robotico emitiendo acciones incrementales en JSON (posicion x/y/z en cm, roll/pitch/yaw en rad, apertura de pinza en cm).
+- Razonamiento multi-turno con memoria del razonamiento de turnos anteriores del asistente.
+- Agente sin herramientas externas: no depende de pila de percepcion ni de primitivas de movimiento.
+- Capacidad de generalizacion a perturbaciones no vistas (evaluado en LIBERO-Plus) y a parafraseo de objetos (LIBERO-Para).
+- Soporte de conversacion en ingles unicamente.
+- No se documentan capacidades de tool calling, function calling, audio, thinking mode explicito ni otros idiomas.
 
 ## Casos de uso
 
-- Manipulación robótica en simulador LIBERO: el modelo actúa como política de control directa en las suites Spatial, Object, Goal y Long, leyendo estado y cámaras y emitiendo deltas de acción; es adecuado por su tasa de éxito de 72,3 % en LIBERO con un solo modelo de 4B.
-- Investigación en agentes robóticos tool-free: sirve como checkpoint de partida para RL online, tal como lo usa el propio proyecto TurboRUA para producir su versión RL.
-- Prototipado de control de brazos de bajo coste: al requerir solo una RTX 5090 y ~11,79 s por acción, permite iterar en laboratorios con hardware consumer antes de escalar.
-- Evaluación de robustez ante perturbaciones: su rendimiento en LIBERO-Plus (66,4 %) y LIBERO-Para (58,3 %) lo hace útil para estudiar generalización a escenas y paráfrasis no vistas.
-- Generación de datos de imitación: al producir trayectorias de acción en formato JSON estructurado, puede emplearse para generar demostraciones sintéticas en pipelines de aprendizaje por imitación.
-- Benchmarking de VLMs en robótica: como línea base de 4B frente a modelos de 27B como PEAR, permite comparar coste computacional frente a tasa de éxito en entornos reproducibles.
+- Manipulacion robotica en simulacion LIBERO: el modelo se integra en el bucle de agente del repositorio TurboRUA y genera una accion por turno a partir de las observaciones, alcanzando un 72,3 % de exito en LIBERO con 11,79 s por accion en una RTX 5090.
+- Control de brazo robotico sin pila de percepcion: al emitir directamente cambios en posicion, orientacion y pinza, elimina la necesidad de modulos externos de deteccion de objetos o planificacion de movimiento.
+- Investigacion en agentes roboticos de bajo coste: sirve como punto de partida para RL online (es el checkpoint previo a TurboRUA-RL) y para estudiar el escalado hacia abajo de agentes de 27B a 4B.
+- Evaluacion de robustez ante perturbaciones: el modelo puede ejecutarse sobre el subconjunto LIBERO-Plus (280 episodios con perturbaciones no vistas) para medir generalizacion con un 66,4 % de exito.
+- Generacion de datos sinteticos de interaccion robotica: su formato de conversacion multi-turno con razonamiento y accion JSON permite reutilizarlo como generador de trayectorias etiquetadas para entrenar otros agentes.
+- Prototipado en estaciones de trabajo con una sola GPU consumer: al caber en una RTX 5090 con latencia de 11,79 s por accion, es adecuado para experimentos iterativos de investigacion sin infraestructura de centro de datos.
 
 ## Benchmarks y rendimiento
 
-Tasa de éxito (%) sin herramientas externas. Latencia media por acción en una RTX 5090.
+Los resultados publicados en la model card corresponden al benchmark LIBERO (2.000 episodios), LIBERO-Plus (280 episodios con perturbaciones no vistas) y LIBERO-Para (parafraseo de objetos). La latencia es el tiempo medio por accion en una RTX 5090.
 
 | Modelo | Spatial | Object | Goal | Long | LIBERO | LIBERO-Plus | LIBERO-Para | Latencia (s) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -59,35 +56,41 @@ Tasa de éxito (%) sin herramientas externas. Latencia media por acción en una 
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo de pesos ocupa 10,4 GB en safetensors, por lo que en precisión completa se requiere al menos ese orden de magnitud más overhead de activaciones.
-- GPU recomendadas: RTX 5090 es la GPU de referencia documentada para las latencias publicadas; no se especifican A100 ni H100.
-- Cabe en GPU consumer: sí, según la latencia medida en una RTX 5090; no se detallan otros modelos consumer.
-- Opciones de despliegue: Transformers (validado con la versión 5.10.4) mediante `AutoModelForImageTextToText` y `AutoProcessor`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 11,79 s de media por acción en RTX 5090 con el agente completo; no se publica throughput en tokens/s.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo de pesos ocupa 10,4 GB en safetensors (5,17B parametros), lo que sugiere del orden de 11-12 GB en precision completa y menos con cuantizacion, aunque el autor no publica cifras.
+- GPU recomendadas: el autor reporta evaluacion en una RTX 5090 con 11,79 s por accion; no se documentan pruebas en A100, H100 ni otras GPU.
+- Cabe en GPU consumer: si, segun la evaluacion publicada en RTX 5090; no se confirma compatibilidad con GPUs de menor VRAM.
+- Opciones de despliegue: Transformers (validado con la version 5.10.4) mediante `AutoModelForImageTextToText` y `AutoProcessor`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 11,79 s por accion en una RTX 5090 (dato del autor); no se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | LIBERO | LIBERO-Plus | LIBERO-Para | Latencia (s) | Licencia |
-|---|---|---|---|---|---|---|---|
-| TurboRUA-SFT (este modelo) | 4B (5,17B en metadatos) | no disponible | 72,3 | 66,4 | 58,3 | 11,79 | apache-2.0 |
-| TurboRUA-RL | 4B (misma base) | no disponible | 74,7 | 68,9 | 63,3 | 8,62 | apache-2.0 (segun coleccion) |
-| PEAR | 27B | no disponible | 74,4 | 63,9 | 60,2 | 31,02 | no disponible |
+| Modelo | Parametros | LIBERO | LIBERO-Plus | LIBERO-Para | Latencia (s) | Licencia |
+|---|---:|---:|---:|---:|---:|---|
+| PEAR | 27B | 74,4 | 63,9 | 60,2 | 31,02 | no disponible |
+| TurboRUA-SFT | ~5,17B | 72,3 | 66,4 | 58,3 | 11,79 | apache-2.0 |
+| TurboRUA-RL | ~5,17B | 74,7 | 68,9 | 63,3 | 8,62 | no disponible en la informacion disponible |
+
+La comparativa se limita a los modelos incluidos en la model card; no se dispone de datos de otros agentes roboticos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse solo en inglés y en entornos LIBERO, puede no generalizar a otros idiomas ni a dominios robóticos distintos.
-- Riesgo de alucinación: el modelo emite acciones en JSON; una acción mal formada o incoherente puede traducirse directamente en movimientos erróneos del brazo, sin capa de validación documentada.
-- Limitaciones de contexto o idioma: solo inglés; longitud de contexto no disponible; el rendimiento cae en la suite Long (43,0 % frente a 51,2 % de TurboRUA-RL y 53,2 % de PEAR).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones de Qwen/Qwen3.5-4B; conviene revisar la licencia del modelo base.
-- Caveats para producción: es un checkpoint intermedio de SFT, no el agente final; el autor recomienda usar TurboRUA-RL para el agente definitivo. La latencia de 11,79 s por acción limita aplicaciones de control en tiempo real. El modelo se ha validado en simulador LIBERO; no hay evidencia de despliegue en robot físico. Los pesos MTP están excluidos y desactivados.
+- El modelo esta especializado en control de un brazo robotico en el entorno LIBERO; su uso fuera de ese dominio no esta validado.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- El checkpoint es la fase de cold start SFT, no el agente final: el autor recomienda usar TurboRUA-RL para el rendimiento definitivo (LIBERO 74,7 frente a 72,3).
+- El rendimiento en la tarea Long de LIBERO es el mas bajo del conjunto (43,0), por debajo de PEAR (53,2) y de TurboRUA-RL (51,2).
+- Riesgo de alucinacion en las acciones JSON: al emitir cambios numericos de posicion y orientacion, errores en el formato o en los valores pueden provocar movimientos invalidos del robot; no se documentan mecanismos de validacion en la model card.
+- La evaluacion se realiza con temperatura 1,0 y top-p 0,95; no se publican resultados con decodificacion greedy.
+- No se documentan sesgos conocidos ni restricciones adicionales de licencia: el modelo se distribuye bajo Apache 2.0, igual que el modelo base.
+- La longitud de contexto no esta publicada, lo que dificulta planificar episodios largos.
+- El repositorio excluye pesos MTP y estado del optimizador; MTP esta deshabilitado en la configuracion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/336labs/Qwen3.5-4B-TurboRUA-SFT
-- Modelo RL final: https://huggingface.co/336labs/Qwen3.5-4B-TurboRUA-RL
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Checkpoint RL: https://huggingface.co/336labs/Qwen3.5-4B-TurboRUA-RL
 - Dataset: https://huggingface.co/datasets/336labs/TurboRUA-Data
-- Colección TurboRUA: https://huggingface.co/collections/336labs/turborua
+- Coleccion TurboRUA: https://huggingface.co/collections/336labs/turborua
 - Repositorio GitHub: https://github.com/Littleor/TurboRUA
-- Página del proyecto: https://littleor.github.io/TurboRUA/
-- Paper (PDF): https://github.com/Littleor/TurboRUA/blob/main/assets/turborua-paper.pdf
+- Pagina del proyecto: https://littleor.github.io/TurboRUA/
+- Paper arXiv: https://arxiv.org/abs/2612.21840

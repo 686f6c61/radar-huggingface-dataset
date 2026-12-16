@@ -2,86 +2,84 @@
 
 ## Resumen
 
-Qwen3.5-2B-MNN-en es un conjunto de ficheros complementarios (add-on) para el modelo taobao-mnn/Qwen3.5-2B-MNN, una adaptacion al runtime MNN del modelo Qwen3.5-2B del equipo Qwen. No se trata de un modelo entrenado desde cero ni de un fine-tuning completo, sino de un parche del cabezal de salida (output head) que reduce el vocabulario efectivo de decodificacion a 115.456 tokens para acelerar la inferencia en dispositivos Android. Lo publica el usuario wozymandias como parte del proyecto VIdim, una aplicacion Android offline de asistencia visual para personas ciegas o con baja vision.
+Qwen3.5-2B-MNN-en es un conjunto de ficheros complementarios (add-on) para el modelo taobao-mnn/Qwen3.5-2B-MNN, publicado por el usuario wozymandias. No es un modelo entrenado desde cero, sino una modificación de la cabeza de salida (output head) del modelo base Qwen/Qwen3.5-2B, recortada al vocabulario inglés (115.456 tokens de un vocabulario total no especificado) mediante la técnica VocabTrim (arXiv 2506.22694). El objetivo es acelerar la decodificación en dispositivos móviles Android dentro de la aplicación VIdim, una app offline que describe el entorno a personas ciegas o con baja visión.
 
-La innovacion tecnica se basa en la tecnica VocabTrim descrita en el paper arXiv 2506.22694: en lugar de calcular logits sobre el vocabulario completo, se restringe la capa de salida a los tokens que cubren texto en ingles, lo que produce, segun el autor, una mejora del 7-15% en velocidad de decodificacion en telefonos moviles manteniendo una salida identica para descripciones en ingles. El repositorio ocupa 0,2 GB e incluye tres ficheros: `llm.mnn` (grafo parcheado), `lmhead_en.bin` (pesos del cabezal recortado) y `vocab_map.bin` (mapeo de indices de logit a ids de token).
+La relevancia de este repositorio es práctica y muy específica: demuestra que recortar la capa de logits a un subconjunto de tokens reduce el coste computacional en hardware móvil de gama baja. Según el autor, en un Galaxy Note 8 (GPU Mali-G71, MNN 3.6.2 con parches de VIdim) la velocidad de decodificación pasó de 11,0 a 12,6 tokens por segundo y el proceso consumió 140 MB menos de RAM, manteniendo una salida greedy idéntica a la del modelo completo en sus pruebas.
 
-Es relevante ahora porque demuestra una via practica de optimizacion de modelos de vision-lenguaje de 2B parametros para inferencia totalmente offline en hardware movil, un escenario con restricciones severas de memoria y latencia donde tecnicas de recorte de vocabulario pueden marcar la diferencia entre un producto usable y uno que no lo es. El modelo base es Qwen3.5-2B, con licencia Apache 2.0, y estos ficheros derivados mantienen la misma licencia.
+El repositorio ocupa 0,3 GB e incluye tres ficheros: el grafo `llm.mnn`, la cabeza recortada `lmhead_en.bin` (cuantizada a 4 bits con HQQ, grupo 64 y escalas fp16) y el mapa de vocabulario `vocab_map.bin`. La licencia es Apache 2.0, heredada del modelo base de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-2B; el add-on modifica el cabezal de salida para MNN) |
-| Parametros totales | no disponible (el modelo base se denomina 2B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los ficheros se distribuyen como pesos MNN; el autor no detalla cuantizacion) |
-| Idiomas soportados | ingles (el cabezal recortado cubre 115.456 tokens de texto en ingles; el modelo base puede soportar mas idiomas, pero este add-on esta optimizado para ingles) |
+| Arquitectura | Transformer (modelo base Qwen3.5-2B); este repositorio solo aporta la cabeza de salida recortada y el grafo MNN |
+| Parametros totales | 2B (modelo base Qwen3.5-2B); parametros de la cabeza recortada: no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cabeza de salida en 4 bits (HQQ, group 64, escalas fp16); cuantizacion del resto del modelo: no disponible |
+| Idiomas soportados | Ingles (vocabulario recortado a 115.456 tokens de texto en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MNN (`llm.mnn`, `lmhead_en.bin`, `vocab_map.bin`); requiere `llm.mnn.weight` del repo taobao-mnn/Qwen3.5-2B-MNN en revision `35781816d7b6a9dcb273a6765ac9563401951c3c` |
+| Formato de pesos | MNN (`llm.mnn`, `llm.mnn.weight`, `lmhead_en.bin`, `vocab_map.bin`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-2B es un modelo de vision-lenguaje del equipo Qwen, pero la informacion disponible no detalla su arquitectura interna (tipo de transformer, atencion, capas, dimensiones). Lo que si se describe con precision es la modificacion aportada por este repositorio: se ha parcheado el grafo MNN (`llm.mnn`) para que la capa de salida lea un cabezal recortado (`lmhead_en.bin`) que calcula logits unicamente sobre 115.456 tokens que cubren texto en ingles, en lugar del vocabulario completo. El fichero `vocab_map.bin` proporciona el id de token correspondiente a cada logit recortado, en orden, y el sampler necesita los parches de MNN de VIdim para funcionar.
+El modelo subyacente es Qwen3.5-2B, un transformer de 2.000 millones de parámetros desarrollado por el equipo Qwen. Este repositorio no reentrena el modelo: sustituye la proyección final a vocabulario por una cabeza recortada que calcula logits únicamente para los 115.456 tokens que cubren texto en inglés, siguiendo el método VocabTrim descrito en arXiv 2506.22694. La cabeza recortada está cuantizada a 4 bits con HQQ (grupo 64, escalas en fp16) y se concatena al fichero de pesos del modelo base mediante `cat lmhead_en.bin >> llm.mnn.weight`.
 
-No se trata de un modelo entrenado ni ajustado con RLHF/DPO en este repositorio: es un artefacto de inferencia derivado del modelo base. La tecnica aplicada es VocabTrim (arXiv 2506.22694), que segun el autor acelera la decodificacion entre un 7% y un 15% en telefonos moviles y produce salidas identicas para descripciones en ingles. No se proporcionan datos sobre el numero de tokens de entrenamiento, composicion del dataset ni proceso de alineacion del modelo base.
+El grafo `llm.mnn` está adaptado para leer esa cabeza recortada y el fichero `vocab_map.bin` contiene el identificador int32 de cada token recortado en orden, de modo que el muestreador pueda mapear los logits reducidos a tokens reales. El autor advierte que los ficheros solo encajan con la revisión concreta del modelo base indicada en la tabla de compatibilidad (commit `77cc78a9ec864f0a7067a4458c181a9c7c0f0378` de taobao-mnn/Qwen3.5-2B-MNN, repack de noviembre de 2026 con `tokenizer.mtok`, sobre MNN 3.6.2 `b0239771` con parches de VIdim). El muestreador basado en `vocab_map` requiere esos parches de MNN de VIdim. No se dispone de información sobre datos de entrenamiento, RLHF o DPO adicionales, ya que este repositorio no realiza entrenamiento.
 
 ## Capacidades
 
-- Generacion de descripciones visuales del entorno: el modelo base es de vision-lenguaje y el add-on esta disenado para la app VIdim, que describe el mundo a personas ciegas o con baja vision.
-- Inferencia offline en Android: los ficheros estan pensados para ejecutarse en el runtime MNN en telefonos, sin conexion a red.
-- Decodificacion acelerada en ingles: el recorte de vocabulario reduce el coste de la capa de salida en un 7-15% segun el autor.
-- Salida equivalente en ingles: el autor afirma que el resultado es identico para descripciones en ingles respecto al modelo sin recortar.
-- Capacidades del modelo base (razonamiento, codigo, matematicas, tool calling, agentes, multilingue): no disponibles en la informacion proporcionada para este add-on; el recorte de vocabulario a tokens ingleses limita de facto la generacion a ese idioma.
+- Generación de texto en inglés mediante el modelo base Qwen3.5-2B, con decodificación greedy idéntica al modelo completo según las pruebas del autor.
+- Descripción de escenas y del entorno para personas ciegas o con baja visión, a través de la aplicación VIdim (etiqueta vision-language en el repositorio).
+- Inferencia offline en dispositivos Android mediante el runtime MNN.
+- Decodificación acelerada en hardware móvil de gama baja gracias al recorte de vocabulario y a la cabeza cuantizada a 4 bits.
+- Capacidades de tool calling, agentes, razonamiento multi-paso o multilingüismo: no disponibles en la información proporcionada (el recorte de vocabulario limita la salida a inglés).
+- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia visual para personas ciegas o con baja vision: es el caso de uso original de VIdim; el modelo procesa la imagen de la camara del telefono y genera una descripcion hablada del entorno, con la ventaja de funcionar completamente offline y con una decodificacion mas rapida gracias al cabezal recortado.
-- Aplicaciones de accesibilidad en dispositivos de gama media: el recorte de vocabulario reduce el coste computacional por token generado, lo que permite desplegar un VLM de 2B en telefonos con recursos limitados sin sacrificar la calidad de las descripciones en ingles.
-- Lectura asistida de documentos y carteles: un usuario puede apuntar la camara a un texto o etiqueta y obtener una descripcion o lectura en ingles; la latencia reducida mejora la experiencia en tiempo real.
-- Navegacion asistida en interiores: descripcion de obstaculos, senaletica y distribucion de espacios en tiempo real, donde cada milisegundo de latencia cuenta para la seguridad del usuario.
-- Prototipado de aplicaciones MNN de vision-lenguaje: sirve como referencia tecnica para desarrolladores que quieran aplicar VocabTrim a otros modelos en el runtime MNN y medir el ahorro en decodificacion.
-- Investigacion en optimizacion de inferencia movil: permite reproducir y evaluar la tecnica VocabTrim sobre un VLM de 2B en hardware Android real, comparando latencias con y sin recorte de vocabulario.
+- Descripción de escenas para accesibilidad: la aplicación VIdim usa este modelo para convertir la salida de la cámara en descripciones habladas para personas ciegas o con baja visión, funcionando completamente offline en Android.
+- Inferencia en dispositivos móviles de gama baja: el recorte de vocabulario y la cuantización 4-bit de la cabeza permiten ejecutar un modelo de 2B en un Galaxy Note 8 (Mali-G71) a 12,6 tokens por segundo con 140 MB menos de RAM que el modelo completo.
+- Asistentes de voz offline en inglés: integración en apps Android que necesiten generación de texto sin conexión y con presupuesto de memoria reducido.
+- Prototipado de optimizaciones de vocabulario: el repositorio sirve como referencia reproducible (el script `tools/vocab_trim.py` del autor reproduce los ficheros de marzo byte a byte) para investigar técnicas de recorte de vocabulario en modelos pequeños.
+- Evaluación de runtimes móviles: útil para comparar el rendimiento de MNN 3.6.2 con parches frente a otras configuraciones en tareas de decodificación de texto.
+- Aplicaciones de lectura de texto en inglés en tiempo real: el modelo puede transcribir y describir texto visible en el entorno dentro de la misma app de accesibilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento aportado por el autor es una mejora del 7-15% en velocidad de decodificacion en telefonos moviles, sin cifras absolutas de latencia ni throughput.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento proporcionado por el autor es la velocidad de decodificación en un Galaxy Note 8 (Mali-G71, MNN 3.6.2 con parches de VIdim): 11,0 tokens por segundo con el modelo completo frente a 12,6 tokens por segundo con la cabeza recortada, con 140 MB menos de RAM y salida greedy idéntica en sus pruebas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo esta orientado a memoria unificada de telefonos Android, no a GPU de escritorio.
-- GPU recomendadas: no aplica en el caso de uso principal (Android con MNN); para el modelo base en servidor no se proporcionan recomendaciones.
-- Compatibilidad con GPU de consumo: no disponible; el despliegue previsto es en SoC moviles con aceleracion (CPU/GPU/NPU) a traves de MNN.
-- Opciones de despliegue: runtime MNN con los parches de VIdim; requiere `llm.mnn.weight` del repositorio taobao-mnn/Qwen3.5-2B-MNN en la revision exacta `35781816d7b6a9dcb273a6765ac9563401951c3c` (sha256 `c93f71a2dbecf9328782bd38861656d8faa82e95e7f99607350074768a482054`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se indica una mejora relativa del 7-15% en decodificacion en telefonos; no hay cifras absolutas.
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,3 GB y el autor reporta un ahorro de 140 MB de RAM respecto al modelo completo en un Galaxy Note 8.
+- GPU recomendadas: el caso de uso principal es hardware móvil Android con GPU Mali-G71 (Galaxy Note 8); no se especifican GPU de escritorio.
+- Compatibilidad con GPU de consumo: el modelo está empaquetado para MNN (móvil), no para CUDA; no hay datos sobre ejecución en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: runtime MNN 3.6.2 (commit `b0239771`) con parches de VIdim; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 12,6 tokens por segundo en Galaxy Note 8 con la cabeza recortada (11,0 tok/s con el modelo completo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| wozymandias/Qwen3.5-2B-MNN-en | no disponible (base 2B) | no disponible | ingles (cabezal recortado) | Apache 2.0 | MNN | Add-on de VocabTrim para VIdim; 7-15% mas rapido en movil |
-| taobao-mnn/Qwen3.5-2B-MNN | no disponible (base 2B) | no disponible | no disponible | no disponible en la informacion | MNN | Version MNN del modelo base sin recorte de vocabulario |
-| Qwen/Qwen3.5-2B | 2B (segun denominacion) | no disponible | no disponible | Apache 2.0 (segun el autor) | no disponible | Modelo base original del equipo Qwen |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-2B-MNN-en (este repo) | 2B (base) | No disponible | 12,6 tok/s en Galaxy Note 8; salida greedy identica al completo | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| taobao-mnn/Qwen3.5-2B-MNN | 2B | No disponible | 11,0 tok/s en Galaxy Note 8 | No disponible en la informacion | Hugging Face (modelo base de este repo) |
+| Qwen/Qwen3.5-2B | 2B | No disponible | No disponible | Apache 2.0 | Hugging Face (modelo original de Qwen) |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El cabezal recortado solo cubre 115.456 tokens de texto en ingles; la generacion en otros idiomas puede degradarse o fallar, aunque el modelo base sea multilingue.
-- Dependencia estricta de una revision concreta del repositorio taobao-mnn/Qwen3.5-2B-MNN: revisiones posteriores tienen pesos distintos y no funcionaran con estos ficheros.
-- El sampler de `vocab_map.bin` requiere los parches de MNN de VIdim, que no forman parte de este repositorio; sin ellos el add-on no es utilizable.
-- No es un modelo autonomo: necesita los pesos base (`llm.mnn.weight`) y el procedimiento de concatenacion `cat lmhead_en.bin >> llm.mnn.weight`.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en un caso de uso de accesibilidad para personas ciegas, una descripcion erronea puede tener consecuencias de seguridad.
-- Sesgos conocidos: no documentados; al ser un derivado del modelo base, hereda los sesgos de este, que no se detallan.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no aporta garantias ni soporte; conviene verificar la licencia del modelo base y de los pesos MNN de taobao-mnn de forma independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad sobre su funcionamiento.
-- No hay informacion sobre cuantizacion, contexto maximo ni consumo de memoria exacto en dispositivos concretos.
+- El vocabulario está recortado a inglés (115.456 tokens): la salida en otros idiomas no está soportada y puede degradarse o fallar.
+- Los ficheros solo son compatibles con la revisión concreta del modelo base indicada (commit `77cc78a9ec864f0a7067a4458c181a9c7c0f0378` de taobao-mnn/Qwen3.5-2B-MNN); usar otra revisión puede producir resultados incorrectos.
+- El muestreador basado en `vocab_map.bin` requiere los parches de MNN de VIdim; sin ellos no funciona.
+- Repositorio con 0 descargas y 0 likes: no hay validación comunitaria ni mantenimiento demostrado.
+- Riesgo de alucinación inherente al modelo base Qwen3.5-2B; no se han publicado evaluaciones de sesgo ni de seguridad para este repositorio.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los parches de MNN de VIdim deben verificarse por separado antes de producción.
+- No hay información sobre longitud de contexto, datos de entrenamiento ni cuantizaciones alternativas del modelo completo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wozymandias/Qwen3.5-2B-MNN-en
+- Repositorio en Hugging Face: https://huggingface.co/wozymandias/Qwen3.5-2B-MNN-en
 - Modelo base MNN: https://huggingface.co/taobao-mnn/Qwen3.5-2B-MNN
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-2B
-- Paper de VocabTrim: arXiv 2506.22694 (https://arxiv.org/abs/2506.22694)
-- Proyecto VIdim: no disponible en la informacion proporcionada
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.5-2B
+- Paper VocabTrim: arXiv 2506.22694

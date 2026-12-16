@@ -2,104 +2,104 @@
 
 ## Resumen
 
-LogitPulse-DrugSafety-2.5B es un modelo de lenguaje decoder-only de 2.463B parametros entrenado desde cero (sin modelo base) por el autor Velandris. Su proposito es recibir el nombre de un farmaco (por ejemplo `ibuprofen` o `Advil`) o una formula quimica (por ejemplo `H2O` o `C6H6`) y devolver un resumen estructurado de usos, advertencias, contraindicaciones, interacciones y datos de peligrosidad GHS. La arquitectura es de estilo Llama (RMSNorm, SwiGLU, RoPE) con 30 capas, hidden de 2560 y FFN de 6912, y se carga mediante `LlamaForCausalLM` de `transformers`.
+LogitPulse-DrugSafety-2.5B es un modelo de lenguaje decoder-only de 2.463B parametros entrenado desde cero (sin modelo base) por Velandris sobre la pila LogitPulse de Han Muyang. Su proposito es recibir el nombre de un farmaco (por ejemplo `ibuprofen` o `Advil`) o una formula quimica (`H2O`, `C6H6`) y devolver un resumen estructurado con usos, advertencias, contraindicaciones, interacciones y datos de peligrosidad GHS.
 
-El modelo se presenta explicitamente como un prototipo de investigacion. El propio autor advierte que fue entrenado con un presupuesto de computo de unos 20 dolares y solo 0.540B tokens, muy por debajo de lo que requiere un modelo de este tamano, y que frecuentemente produce hechos incorrectos: clases farmacologicas erroneas, advertencias inventadas y codigos de peligro equivocados. No debe usarse para dosificacion, prescripcion, toxicologia clinica ni decisiones de seguridad quimica.
+Arquitectura estilo Llama (RMSNorm, SwiGLU, RoPE) con 30 capas, dimension oculta de 2560, FFN de 6912 y 20 cabezas de atencion (20 KV heads), con una ventana de contexto de 2048 tokens y tokenizer BPE byte-level de 32.768 tokens. El checkpoint es un merge que anade 167.8M parametros de modulos R-Build v4.2 (panel critico, memoria fast-weight delta-rule y cabeza de accion CUA) que estan inicializados pero sin entrenar y no alteran la salida de texto.
 
-La relevancia de esta ficha es fundamentalmente metodologica: documenta un experimento de entrenamiento desde cero con un pipeline reproducible (R-Build v4.2), un dataset propio y una licencia restrictiva con limitaciones territoriales. Es util como referencia de ingenieria de entrenamiento a bajo coste, no como herramienta de produccion.
+Es relevante como ejemplo de prototipo de investigacion de bajo coste (~16,89 USD en 8x H100 SXM5 durante unos 37 minutos, 0.540B tokens) y por su licencia restrictiva territorial, pero el propio autor advierte de que el modelo produce con frecuencia hechos incorrectos y no debe usarse para decisiones de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Llama-style decoder-only (RMSNorm, SwiGLU, RoPE), carga como `LlamaForCausalLM` |
-| Parametros totales | 2.462.999.040 (2.463B base entrenados) + 167,8M de modulos R-Build (no entrenados) |
+| Parametros totales | 2.463B base (entrenados) + 167.8M modulos R-Build (sin entrenar) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; el autor no documenta cuantizaciones oficiales) |
-| Idiomas soportados | ingles (en) |
-| Licencia | LogitPulse License 1.1 (license_name: logitpulse, license: other) con restricciones territoriales |
+| Tipos de cuantizacion | no disponible (pesos en bf16) |
+| Idiomas soportados | en (ingles) |
+| Licencia | logitpulse (LogitPulse License 1.1, `other`) |
 | Formato de pesos | safetensors (shards `model-0000N-of-0000M.safetensors` + `model-rbuild.safetensors`) |
 
-Detalles adicionales de arquitectura: 30 capas, hidden size 2560, FFN 6912, 20 cabezas de atencion con 20 KV heads, tokenizer BPE byte-level de 32.768 tokens con separacion de digitos, precision bf16.
+Datos adicionales de arquitectura: 30 capas, hidden 2560, FFN 6912, 20 cabezas de atencion y 20 KV heads. Tokenizer byte-level BPE de 32.768 tokens entrenado sobre la mezcla de datos, con separacion de digitos. Precision bf16.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de estilo Llama con normalizacion RMSNorm, activacion SwiGLU y embeddings posicionales rotatorios (RoPE). Sobre el checkpoint base se anaden los modulos R-Build v4.2 (panel critico, memoria de pesos rapidos con regla delta y una cabeza de accion CUA), que suman 167,8M parametros en 19 tensores almacenados bajo el prefijo `rbuild.`. Estos modulos estan inicializados de forma fresca y no entrenados, por lo que no alteran la salida de texto; `transformers` los reporta como claves inesperadas al cargar, lo cual es esperado y benigno segun el autor. Las comprobaciones de conversion indican que los logits base y los del modelo envuelto con R-Build son identicos bit a bit.
+El modelo es un transformer decoder-only estilo Llama entrenado desde cero, sin partir de un modelo base. Sobre el checkpoint base se anaden los modulos R-Build v4.2 (`RBuildAdaptedModel`, ruta no destructiva V4.1): un panel critico, memoria fast-weight con regla delta y una cabeza de accion CUA, con 167.8M parametros en 19 tensores almacenados bajo el prefijo `rbuild.` en `model-rbuild.safetensors`. Segun la model card, estos modulos estan recien inicializados y sin entrenar, no modifican la salida de texto y `transformers` los reporta como claves inesperadas al cargar (comportamiento esperado). El informe de conversion indica que la puerta de release paso (logits del base y del envuelto R-Build son bit-identicos).
 
-El entrenamiento se realizo desde cero en 8 GPU NVIDIA H100 SXM5 (spot, Spheron), en una unica ejecucion de unos 37 minutos y un coste aproximado de 16,89 dolares. Se procesaron 0.540B tokens en 1030 pasos con 524.288 tokens por paso y secuencia de 2048. Se uso AdamW con LR pico de 3e-4, 100 pasos de warmup, programacion WSD (constante y luego decaimiento lineal en el ultimo 20% del tiempo), FSDP2, autocast en bf16 y `torch.compile`. La mezcla de datos pasa de una fase estable a una de decaimiento: FineWeb-Edu del 35% al 15%, abstracts de farmacologia y toxicologia de PubMed del 20% al 10%, texto de etiquetas openFDA del 15% al 15%, Q&A de analisis de farmacos del 10% al 25% y Q&A quimico (GHS de PubChem) del 20% al 35%. La perdida de entrenamiento bajo de 10.927 en el paso 1 a 0.866 en el paso 1030.
+El entrenamiento se realizo en 8x NVIDIA H100 SXM5 (spot, Spheron), una unica ejecucion de ~37 minutos y ~16,89 USD, con 0.540B tokens en 1030 pasos, 524.288 tokens por paso y secuencia de 2048. Optimizador AdamW con pico de LR 3e-4, 100 pasos de warmup, fase constante y decaimiento lineal en el ultimo 20% del tiempo (WSD), usando FSDP2, autocast bf16 y `torch.compile`. La mezcla de datos pasa de fase estable a fase de decaimiento: FineWeb-Edu 35% a 15%, abstracts de farmacologia/toxicologia de PubMed 20% a 10%, texto de etiquetas openFDA 15% a 15%, Q&A de analisis de farmacos 10% a 25% y Q&A quimica (PubChem GHS) 20% a 35%. La perdida de entrenamiento baja de 10.927 en el paso 1 (1M tokens) a 0.866 en el paso 1030 (540M tokens), pasando por 4.708 en el paso 100, 2.693 en el 250, 2.342 en el 510, 1.703 en el 770 y 0.982 en el 930.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat con plantilla `<|user|> ... <|assistant|> ... <|end|>`.
-- Analisis de farmacos por nombre generico o de marca, devolviendo resumenes estilo etiqueta FDA (usos, advertencias, contraindicaciones, interacciones).
-- Analisis de compuestos quimicos por formula o nombre, con datos de peligrosidad GHS cuando acierta.
-- Capacidad de seguir un formato estructurado de salida en las respuestas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Modo thinking, vision o audio: no disponible.
-- Los modulos R-Build (panel critico, memoria de pesos rapidos, cabeza de accion CUA) estan presentes pero sin entrenar, por lo que no aportan capacidades funcionales.
+- Generacion de texto en ingles con formato estructurado tipo etiqueta de farmaco (usos, advertencias, contraindicaciones, interacciones, peligrosidad GHS).
+- Analisis de farmacos por nombre generico o de marca (por ejemplo `ibuprofen`, `Advil`).
+- Analisis de compuestos quimicos por formula (por ejemplo `H2O`, `C6H6`), aunque con fiabilidad baja segun el autor.
+- Conversacion multi-turno mediante plantilla de chat con roles `user` y `assistant` y token de fin `<|end|>`.
+- No dispone de tool calling, function calling, modo thinking, vision, audio ni capacidades de agente. Los modulos R-Build (panel critico, memoria fast-weight, cabeza CUA) existen en el checkpoint pero estan sin entrenar y no aportan capacidades funcionales.
+- Multilingue: solo ingles (`en`).
 
 ## Casos de uso
 
-- Investigacion sobre entrenamiento desde cero a bajo coste: el modelo sirve como caso de estudio reproducible de un pipeline completo (tokenizer, mezcla de datos, FSDP2, WSD) con presupuesto minimo, util para comparar decisiones de ingenieria.
-- Docencia sobre limitaciones de modelos pequeños: sus fallos documentados (H2O devolviendo una etiqueta de insulina, metanol devolviendo etanol) son un ejemplo didactico de por que el volumen de tokens importa.
-- Pruebas de pipelines de inferencia: al cargarse con `transformers` y ser compatible con endpoints, permite validar integraciones de serving con contexto de 2048 tokens.
-- Generacion de borradores de resumenes de farmacos para revision humana posterior, siempre que un farmaceutico verifique cada afirmacion contra la etiqueta oficial.
-- Evaluacion de formatos de salida estructurada: sirve para probar parsers y validadores que consumen respuestas con secciones fijas.
-- Benchmarking de alineacion y factualidad en dominios de alto riesgo: util para medir tasas de alucinacion en modelos pequeños entrenados con datos especializados.
-- Prototipado de asistentes de quimica en entornos de investigacion cerrados, nunca para manipulacion real de sustancias.
+- Prototipo de investigacion sobre modelos farmaco-toxicos de bajo coste: util para estudiar el efecto de mezclas de datos (openFDA, PubMed, PubChem GHS) en un modelo entrenado desde cero con presupuesto minimo, y para reproducir el pipeline de entrenamiento.
+- Generacion de borradores de resumen de etiqueta para farmacos comunes en entornos de evaluacion interna: el modelo devuelve un texto con la estructura correcta (usos, advertencias, interacciones) que un revisor humano debe contrastar con DailyMed o FDA; no sirve como fuente de verdad.
+- Pruebas de formato y plantilla de chat en pipelines de inferencia: permite validar integraciones con `transformers` y TGI usando el prompt `<|user|>\nAnalyze: <farmaco o formula>\n<|assistant|>\n` y el token `<|end|>`.
+- Experimentos academicos sobre evaluacion de alucinacion en dominios regulados: el modelo es un caso claro de sistema que imita el formato de una etiqueta oficial pero falla en hechos (el autor documenta fallos como `H2O` devolviendo una etiqueta de insulina o `ethanol` devolviendo oleato de etanolamina).
+- Banco de pruebas para comparar estrategias de cuantizacion o despliegue en GPU consumer: con 2.463B parametros en bf16 (~4,9 GB de pesos, coherente con un repo de 5,6 GB) cabe en tarjetas de gama alta.
+- Estudio de licencias restrictivas y cumplimiento: sirve como caso practico para analizar restricciones territoriales de la LogitPulse License 1.1 en despliegues comerciales o de investigacion.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion sobre filas de validacion reservadas de los conjuntos de analisis, con decodificacion greedy y maximo de 256 tokens nuevos, usando Token F1 (solapamiento de palabras con el resumen de referencia). El propio autor advierte que estas cifras sobrestiman la calidad porque muchos farmacos y compuestos aparecen en entrenamiento bajo otras formulaciones, por lo que miden principalmente recall y no generalizacion.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta una evaluacion interna sobre filas de validacion reservadas de los conjuntos de analisis, con decodificacion greedy y maximo de 256 tokens nuevos, usando Token F1 (solapamiento de palabras con el resumen de referencia). El autor no incluye la cifra concreta de Token F1 y advierte explicitamente de que esas metricas sobrestiman la calidad porque muchos farmacos y compuestos aparecen en entrenamiento con otras formulaciones (nombre generico, marca, formula), por lo que miden sobre todo recall de los datos de entrenamiento y no generalizacion.
 
-| Metrica | Valor |
-|---|---|
-| Token F1 (validacion, greedy, max 256 tokens) | no disponible en cifras numericas en la informacion proporcionada |
-| Perdida de entrenamiento final (paso 1030) | 0.866 |
-| Perdida de entrenamiento (paso 770) | 1.703 |
-| Perdida de entrenamiento (paso 510) | 2.342 |
+Perdida de entrenamiento reportada:
 
-Cualitativamente, el autor documenta que farmacos comunes (ibuprofeno, warfarina, metformina, lisinopril, aspirina) producen resumenes plausibles copiados de una etiqueta FDA, mientras que compuestos simples fallan con frecuencia: `H2O` devuelve una etiqueta de insulina, `ethanol` devuelve oleato de etanolamina, `methanol` devuelve etanol con formula incorrecta y el hidroxido de sodio obtiene el codigo de peligro correcto.
+| Paso | Tokens | Perdida |
+|---:|---:|---:|
+| 1 | 1M | 10.927 |
+| 100 | 52M | 4.708 |
+| 250 | 131M | 2.693 |
+| 510 | 267M | 2.342 |
+| 770 | 404M | 1.703 |
+| 930 | 488M | 0.982 |
+| 1030 | 540M | 0.866 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 5 GB para los pesos base (2.463B parametros) mas overhead de activaciones y cache KV; el repositorio completo ocupa 5,6 GB.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 2,5-3 GB; en 4 bits, alrededor de 1,5-2 GB (estimaciones teoricas, no documentadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM en bf16; A100, H100 y RTX 4090 son sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores en bf16; en GPUs de 8 GB requiere cuantizacion.
-- Opciones de despliegue: `transformers` de forma nativa; para vLLM el autor indica servir una vista sin `model-rbuild.safetensors` y con las entradas `rbuild.*` eliminadas del `weight_map` del indice. Soporte de llama.cpp, Ollama o TGI no documentado en la informacion disponible.
+- VRAM estimada para inferencia: aproximadamente 4,9 GB en bf16 solo para los pesos base (2.463B parametros), mas KV cache y overhead; en cuantizacion de 8 bits o 4 bits (no documentada por el autor) el peso baja a ~2,5 GB y ~1,3 GB respectivamente, aunque el modelo no publica ficheros GGUF.
+- GPU recomendadas: cualquier GPU con al menos ~6-8 GB de VRAM en bf16/fp16; para entrenamiento el autor uso 8x NVIDIA H100 SXM5.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090) en bf16 o fp16; en 4 GB solo con cuantizacion no oficial.
+- Opciones de despliegue: `transformers` (carga directa), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`). Para vLLM la model card indica que hay que servir una vista sin `model-rbuild.safetensors` y con las entradas `rbuild.*` eliminadas del `weight_map` del indice. No se documenta soporte en llama.cpp u Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| LogitPulse-DrugSafety-2.5B | 2.463B | 2048 | LogitPulse 1.1 con restricciones territoriales | Farmacos y quimica, entrenado desde cero |
-| Modelos medicos de ~2-3B basados en Llama o Qwen | ~2-3B | 4096-8192 tipicamente | variable (Llama, Apache 2.0, etc.) | Ajuste sobre base preentrenado |
-| Modelos generalistas de ~3B (p. ej. familia Llama 3.2) | ~3B | 8192-128K | licencia comunitaria | Proposito general con contexto mayor |
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales frente a alternativas de tamano parecido orientadas a texto y dominio biomedico.
 
-La comparacion cuantitativa con alternativas concretas no esta disponible en la informacion proporcionada. La diferencia estructural clave frente a modelos medicos habituales es que este se entrena desde cero con 0.540B tokens, frente a los billones de tokens de preentrenamiento de las bases sobre las que se ajustan los competidores, lo que explica su menor factualidad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LogitPulse-DrugSafety-2.5B | 2.463B base + 167.8M R-Build | 2048 | LogitPulse 1.1 (restriccion territorial) | Hugging Face, safetensors | Entrenado desde cero, 0.540B tokens, dominio farmaco/quimica, ingles |
+| Llama 3.2 3B | 3.2B | 128K | Llama 3.2 Community License | Hugging Face, safetensors/GGUF | Modelo generalista, multilingue, ampliamente desplegable |
+| Qwen2.5 3B | 3.09B | 32K | Apache 2.0 | Hugging Face, safetensors/GGUF | Generalista, multilingue, tool calling |
+| Gemma 2 2B | 2.6B | 8K | Gemma Terms of Use | Hugging Face, safetensors/GGUF | Generalista, ingles y otros idiomas |
+
+La comparativa de rendimiento con estos modelos no esta disponible porque LogitPulse-DrugSafety-2.5B no publica resultados de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente que el modelo afirma hechos incorrectos con frecuencia: clase farmacologica erronea, advertencias inventadas y codigos de peligro equivocados.
-- Prohibido su uso para dosificacion, prescripcion, control de intoxicaciones, manipulacion de sustancias quimicas o cualquier decision de seguridad; debe consultarse la etiqueta oficial (DailyMed / FDA) o la ficha de datos de seguridad.
-- Entrenado con solo 0.540B tokens, muy por debajo de lo necesario para su tamano; la perdida final de 0.866 refleja infraentrenamiento.
-- Contexto limitado a 2048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Solo soporta ingles.
-- Riesgo elevado de alucinacion en compuestos quimicos simples, con casos documentados de respuestas completamente erroneas.
-- Licencia LogitPulse 1.1 con restriccion territorial (seccion 3): no se conceden derechos ni se permite el uso, despliegue o disponibilidad en Estados Unidos y sus territorios, Centroamerica, Sudamerica ni la Federacion Rusa.
-- Los modulos R-Build estan sin entrenar y generan claves inesperadas al cargar con `transformers`; para vLLM hay que servir una vista sin esos tensores.
-- El autor lo clasifica como prototipo de investigacion y no como producto; las cifras de evaluacion sobrestiman la calidad por solapamiento con entrenamiento.
+- El autor declara explicitamente que es un prototipo de investigacion y no consejo medico: el modelo afirma con frecuencia hechos incorrectos (clase farmacologica equivocada, advertencias inventadas, codigos de peligro erroneos). No debe usarse para dosificacion, prescripcion, control de intoxicaciones, manipulacion de productos quimicos ni ninguna decision de seguridad.
+- Entrenado con un presupuesto de computo de ~20 USD y 0.540B tokens, muy por debajo de lo que un modelo de este tamano necesita; la perdida final de 0.866 refleja sobreajuste a la mezcla de datos mas que generalizacion.
+- Los modulos R-Build (167.8M parametros) estan sin entrenar y no aportan capacidades; `transformers` los reporta como claves inesperadas al cargar.
+- Sesgos conocidos: no documentados por el autor; el modelo solo habla ingles y su cobertura se limita a farmacos y compuestos presentes en openFDA, PubMed y PubChem.
+- Riesgo de alucinacion alto y documentado: fallos como `H2O` devolviendo una etiqueta de insulina, `ethanol` devolviendo oleato de etanolamina, `methanol` devolviendo etanol con formula incorrecta y resultados erroneos en hidroxido de sodio.
+- Restriccion de licencia: la LogitPulse License 1.1 (seccion 3) no concede derechos ni permite el uso, despliegue o disponibilidad del modelo en o para personas de Estados Unidos y sus territorios, America Central, America del Sur o la Federacion Rusa. Revisar el texto completo de la licencia antes de cualquier uso comercial.
+- Contexto limitado a 2048 tokens, insuficiente para documentos largos o historiales extensos.
+- Requiere eliminar los tensores `rbuild.*` del indice para servir en vLLM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Velandris/LogitPulse-DrugSafety-2.5B
-- Dataset de entrenamiento: https://huggingface.co/datasets/Velandris/LogitPulse-DrugSafety-Data
-- Licencia LogitPulse: https://huggingface.co/Velandris/logitpulse-license/blob/main/LICENSE.md
-- Repositorio R-Build Engine v4: https://github.com/hanmuyang1-collab/rbuild-engine/tree/v4
-- Dataset MedRAG/pubmed: https://huggingface.co/datasets/MedRAG/pubmed
+- Hugging Face: https://huggingface.co/Velandris/LogitPulse-DrugSafety-2.5B
+- Licencia: https://huggingface.co/Logitpulse/logitpulse-license/blob/main/LICENSE.md
+- Repositorio R-Build engine: https://github.com/hanmuyang1-collab/rbuild-engine/tree/v4
+- Dataset: https://huggingface.co/datasets/Logitpulse/LogitPulse-DrugSafety-Data
+- Dataset PubMed: https://huggingface.co/datasets/MedRAG/pubmed
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

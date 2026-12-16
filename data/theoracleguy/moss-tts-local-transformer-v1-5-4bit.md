@@ -2,79 +2,99 @@
 
 ## Resumen
 
-MOSS-TTS-Local-Transformer-v1.5-4bit es una conversión a MLX (Apple Silicon) del modelo de síntesis de voz MOSS-TTS-Local-Transformer-v1.5, desarrollado por el equipo OpenMOSS y MOSI.AI. Se trata de un modelo de texto a voz (TTS) de código abierto con licencia Apache-2.0, diseñado para generar habla de alta fidelidad, con soporte de clonación de voz zero-shot, síntesis en streaming y salida estéreo a 48 kHz. Esta versión concreta está cuantizada a 4 bits (int4, grupo de 64, afín) y ocupa 2,4 GB, lo que la hace adecuada para ejecutarse en dispositivos Apple con memoria unificada.
+MOSS-TTS-Local-Transformer-v1.5-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo de síntesis de voz OpenMOSS-Team/MOSS-TTS-Local-Transformer-v1.5, publicada por el usuario theoracleguy. Se trata de un sistema text-to-speech orientado a generación de voz de alta fidelidad, clonación de voz zero-shot, narración de formato largo y síntesis en streaming, pensado para ejecutarse en local sobre Apple Silicon (macOS) mediante la librería `mlx` y el ecosistema `mlx-audio`.
 
-El modelo combina un backbone basado en Qwen3 con un transformer local que emite 12 codebooks RVQ por trama, junto con el tokenizador de audio MOSS-Audio-Tokenizer-v2. Aunque el README del autor menciona "4B", los pesos reales en safetensors suman 737.740.064 parámetros, por lo que se trata de un modelo compacto. Soporta 10 idiomas (chino, inglés, japonés, coreano, alemán, francés, español, italiano, ruso y portugués) y está pensado para ejecutarse localmente con la librería mlx-audio, sin necesidad de GPU dedicada.
+El modelo original se apoya en un backbone Qwen3 combinado con una arquitectura de transformer local y el tokenizador de audio MOSS Audio Tokenizer v2, y genera audio estéreo nativo a 48 kHz. La versión 4-bit reduce el espacio de almacenamiento y la memoria de pesos (el repositorio ocupa 2,6 GB) para hacer viable la inferencia en equipos Apple Silicon compatibles, sin depender de servicios en la nube.
+
+Su relevancia actual radica en que ofrece una alternativa offline y privada a plataformas comerciales de generación de voz, con soporte declarado de 31 idiomas en el modelo base y licencia Apache 2.0, lo que facilita su integración en productos y flujos de producción de audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone Qwen3 + transformer local que emite 12 codebooks RVQ por trama |
-| Parametros totales | 737.740.064 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer local con backbone Qwen3 y MOSS Audio Tokenizer v2 (etiqueta `moss_tts_local`) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (grupo 64, afín); también existen versiones bf16 y 8-bit del mismo modelo |
-| Idiomas soportados | zh, en, ja, ko, de, fr, es, it, ru, pt |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Tipos de cuantizacion | 4-bit (MLX); el modelo base admite otras cuantizaciones no detalladas |
+| Idiomas soportados | 31 idiomas en el modelo base: ar, yue, zh, cs, da, nl, en, fi, fr, de, el, he, hi, hu, it, ja, ko, mk, ms, fa, pl, pt, ro, ru, es, sw, sv, tl, th, tr, vi |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un backbone de tipo Qwen3 (transformer decoder) con un transformer local adicional que genera 12 codebooks RVQ (Residual Vector Quantization) por cada trama de audio. El modelo utiliza el tokenizador de audio MOSS-Audio-Tokenizer-v2 para convertir el audio en tokens discretos y reconstruirlo a 48 kHz en estéreo. La conversión a MLX elimina los archivos de código remoto del modelo original, por lo que la inferencia se realiza íntegramente con la librería mlx-audio.
+La model card describe el modelo original como un sistema de síntesis de voz construido sobre un backbone Qwen3 y una arquitectura de transformer local, acoplado al MOSS Audio Tokenizer v2 para la representación y decodificación del audio. La salida es audio estéreo nativo a 48 kHz, lo que sitúa al modelo en el segmento de alta fidelidad frente a generadores a 16 o 24 kHz. El checkpoint publicado es una conversión cuantizada a 4 bits en formato MLX del modelo base de OpenMOSS-Team, con el objetivo explícito de reducir el almacenamiento y la memoria de pesos para inferencia local en Apple Silicon.
 
-No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas como RLHF o DPO. El modelo original (OpenMOSS-Team/MOSS-TTS-Local-Transformer-v1.5) está documentado en un artículo (arXiv:2603.18090) que no se ha podido consultar en detalle. La conversión a 4 bits mantiene la funcionalidad completa, incluido el streaming con intervalos configurables.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de alineamiento como RLHF o DPO. Tampoco se detallan innovaciones concretas de decodificación (por ejemplo, decodificación especulativa) más allá del soporte de generación en streaming mencionado en la model card. La model card asocia el modelo a un artículo con identificador arXiv 2603.18090, que no se ha podido consultar en la información proporcionada.
 
 ## Capacidades
 
-- Síntesis de voz de alta fidelidad a 48 kHz en estéreo.
-- Clonación de voz zero-shot: a partir de un audio de referencia (por ejemplo, `speaker.wav`) puede imitar la voz del hablante.
-- Generación en streaming: soporta `stream=True` con intervalo de streaming configurable (por ejemplo, 2.0 segundos).
-- Multilingüe: 10 idiomas (chino, inglés, japonés, coreano, alemán, francés, español, italiano, ruso y portugués).
-- Salida de audio en formato WAV a 48 kHz con dos canales.
-- Integración con mlx-audio: carga perezosa (`lazy=True`) y generación mediante un simple bucle de Python.
-- No soporta tool calling ni razonamiento multi-paso, al ser un modelo exclusivamente de TTS.
+- Generación de voz de alta fidelidad a 48 kHz en estéreo.
+- Clonación de voz zero-shot a partir de grabaciones de referencia autorizadas.
+- Síntesis multilingüe con 31 idiomas en el modelo base (entre ellos español, inglés, chino, japonés, coreano, alemán, francés, italiano, ruso y portugués).
+- Generación en streaming, adecuada para reproducción en tiempo real o por fragmentos.
+- Narración de formato largo para audiolibros, documentales y guiones extensos.
+- Generación de diálogos con múltiples hablantes (podcasts, entrevistas, conversaciones entre personajes).
+- Doblaje multilingüe mediante flujos basados en subtítulos.
+- Ejecución completamente offline en el dispositivo, sin servicios en la nube.
+- Integración con la aplicación OpenVox AI (Mac y Windows) para uso sin programación.
+- No se menciona soporte de tool calling, function calling ni razonamiento multi-paso; el modelo es exclusivamente de síntesis de voz.
 
 ## Casos de uso
 
-- Audiolibros y narración: el modelo puede generar voz natural para libros completos, manteniendo coherencia en largas secuencias gracias a su capacidad de streaming y a la salida de 48 kHz.
-- Doblaje de vídeo y localización: con la clonación zero-shot, se puede replicar la voz de un actor para doblar contenido en varios de los 10 idiomas soportados.
-- Asistentes de voz locales: al ejecutarse en Apple Silicon, permite construir asistentes de voz privados sin depender de servicios en la nube, con baja latencia gracias al streaming.
-- Accesibilidad: conversión de texto a voz para personas con discapacidad visual o dificultades de lectura, con soporte multilingüe.
-- Generación de contenido para podcasts: creación de episodios de audio con voces sintéticas personalizadas, usando la clonación para mantener una voz consistente.
-- Prototipado rápido de aplicaciones de voz: los desarrolladores pueden integrar el modelo en entornos de desarrollo con mlx-audio para probar interacciones de voz sin necesidad de hardware especializado.
+- Audiolibros y narración de formato largo: el modelo está diseñado para generar audio de guiones extensos con consistencia de voz, y su salida a 48 kHz estéreo reduce la necesidad de posprocesado para publicaciones comerciales.
+- Doblaje multilingüe de vídeo: combinando el modelo con un flujo de subtítulos se pueden generar pistas de voz en los 31 idiomas soportados por el modelo base, manteniendo la voz clonada del hablante original.
+- Producción de podcasts y diálogos: la generación de conversaciones multi-hablante permite construir entrevistas o ficciones sonoras con varias voces clonadas en una misma sesión local.
+- Asistentes de voz offline y privados: al ejecutarse íntegramente en Apple Silicon sin conexión, es adecuado para aplicaciones donde los guiones y las grabaciones de referencia no deben salir del dispositivo.
+- Accesibilidad y lectura de contenido: conversión de artículos, documentación o correos a voz mediante síntesis en streaming, con latencia baja al generar por fragmentos.
+- Prototipado de voces para videojuegos y animación: la clonación zero-shot permite iterar sobre personajes con grabaciones de referencia cortas antes de contratar locución final.
+- Integración en pipelines de audio en macOS: la librería `mlx` y el formato MLX permiten invocar el modelo desde scripts de Python en flujos de generación por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni métricas específicas de TTS (como MOS, WER, etc.) para esta conversión ni para el modelo original en las fuentes consultadas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Al ser una conversión MLX, requiere un dispositivo Apple Silicon (M1, M2, M3, M4 o superior) con macOS.
-- Los pesos cuantizados a 4 bits ocupan 2,4 GB, por lo que caben en la memoria unificada de cualquier Mac con al menos 8 GB de RAM (recomendable 16 GB para margen).
-- No requiere GPU dedicada; la inferencia se ejecuta en la Neural Engine o en los núcleos de GPU integrados del chip Apple.
-- Despliegue mediante la librería `mlx-audio` (instalable con pip) y el cargador `mlx_audio.tts.load`.
-- No se dispone de datos de latencia o throughput específicos para esta cuantización, pero al ser un modelo de 737M parámetros, se espera una generación en tiempo real o superior en hardware Apple moderno.
+- El repositorio ocupa 2,6 GB en disco, lo que da una cota superior del espacio de pesos en formato 4-bit; la VRAM/memoria unificada necesaria para inferencia es mayor por el estado del tokenizador de audio y los búferes de generación.
+- Plataforma objetivo: Apple Silicon (macOS). La model card indica explícitamente que este checkpoint MLX está pensado para Macs con Apple Silicon.
+- No se especifican modelos concretos de chip (M1, M2, M3, M4) ni cantidades mínimas de memoria unificada.
+- No se indica compatibilidad con GPU NVIDIA ni con CUDA; el formato MLX no es directamente portable a ese entorno.
+- Opciones de despliegue: librería `mlx` / `mlx-audio` en Python, y la aplicación de escritorio OpenVox AI (Mac y Windows, esta última con backends compatibles con la plataforma).
+- No se proporcionan datos de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos cuantitativos con otros modelos TTS de código abierto (como XTTS-v2, Bark o Coqui TTS) en las fuentes consultadas. A modo cualitativo, MOSS-TTS-Local-Transformer-v1.5-4bit se diferencia por su salida estéreo a 48 kHz, su soporte de 10 idiomas y su integración nativa con MLX para Apple Silicon, mientras que alternativas como XTTS-v2 (de Coqui) ofrecen clonación de voz pero con menor resolución de salida (24 kHz) y requieren GPU NVIDIA para un rendimiento óptimo. No se puede establecer una comparación numérica fiable sin benchmarks publicados.
+| Modelo | Parametros | Contexto | Audio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MOSS-TTS-Local-Transformer-v1.5-4bit (este) | no disponible | no disponible | 48 kHz estéreo | Apache 2.0 | MLX, Apple Silicon |
+| OpenMOSS-Team/MOSS-TTS-Local-Transformer-v1.5 | no disponible | no disponible | 48 kHz estéreo | Apache 2.0 | Checkpoint original, sin cuantizar |
+| Alternativas comerciales de TTS en la nube (p. ej. ElevenLabs) | no disponible | no disponible | no disponible | Propietaria | Servicio en la nube |
+
+La comparativa con otros modelos open source de TTS no está disponible en la información proporcionada; no se han encontrado datos de parámetros, contexto ni benchmarks de alternativas en la búsqueda realizada.
 
 ## Limitaciones y advertencias
 
-- La información sobre el entrenamiento (dataset, tokens, técnicas de alineación) no está disponible, lo que dificulta evaluar posibles sesgos o comportamientos no deseados.
-- Al ser un modelo de TTS, puede generar audio con errores de pronunciación o entonación en idiomas poco representados en el entrenamiento, especialmente en los 10 idiomas soportados.
-- La clonación de voz zero-shot puede producir imitaciones inexactas si el audio de referencia es de baja calidad o contiene ruido.
-- La licencia Apache-2.0 permite uso comercial, pero se debe atribuir el crédito a OpenMOSS por el modelo original.
-- Esta conversión concreta está limitada a Apple Silicon; no se puede ejecutar en GPUs NVIDIA o AMD sin convertir los pesos a otro formato (por ejemplo, GGUF o PyTorch).
-- El streaming está fijado a 12 codebooks RVQ; no se debe modificar el parámetro `n_vq_for_inference` porque rompería la generación.
+- No se han publicado datos de sesgos del modelo; al ser un sistema de clonación de voz, existe riesgo de uso indebido para suplantación de identidad si no se aplican controles sobre las grabaciones de referencia.
+- Riesgo de alucinación no evaluado: no hay información sobre errores de pronunciación, omisiones de texto o artefactos en pasajes largos.
+- La longitud de contexto no está documentada, por lo que el comportamiento en guiones muy extensos debe validarse empíricamente.
+- La model card está orientada a promocionar la aplicación OpenVox AI; parte del contenido tiene carácter comercial y debe contrastarse con la documentación del modelo base.
+- El checkpoint está limitado a Apple Silicon; no es directamente utilizable en entornos Linux con GPU NVIDIA sin una conversión adicional.
+- Aunque la licencia es Apache 2.0, la clonación de voz puede estar sujeta a normativa sobre derechos de imagen y voz en distintas jurisdicciones; el uso comercial de voces clonadas requiere consentimiento del hablante original.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño del modelo a partir del tamaño del repositorio.
+- Los datos de benchmarks y de rendimiento no están disponibles, por lo que no se puede comparar objetivamente con alternativas.
 
 ## Enlaces
 
-- Repositorio de Hugging Face de esta conversión: https://huggingface.co/theoracleguy/MOSS-TTS-Local-Transformer-v1.5-4bit
-- Modelo original: https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Local-Transformer-v1.5
-- Tokenizador de audio: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-v2
-- Conversión del tokenizador a MLX: https://huggingface.co/mlx-community/MOSS-Audio-Tokenizer-v2-bf16
-- Repositorio GitHub de MOSS-TTS: https://github.com/OpenMOSS/MOSS-TTS
-- Artículo de referencia (arXiv): https://arxiv.org/abs/2603.18090
-- Tutorial de instalación (AI Indigo): https://aiindigo.com/tutorials/getting-started-with-moss-tts-local-transformer-v1-5-private-high-fidelity-voice
+- Hugging Face: https://huggingface.co/theoracleguy/MOSS-TTS-Local-Transformer-v1.5-4bit
+- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Local-Transformer-v1.5
+- Artículo asociado (arXiv): https://arxiv.org/abs/2603.18090
+- OpenVox AI: https://openvoxai.com/
+- OpenVox AI para Mac: https://openvoxai.com/text-to-speech-for-mac
+- OpenVox AI para Windows: https://openvoxai.com/offline-tts-for-windows
+- Guía del modelo en OpenVox: https://openvoxai.com/models/moss-tts-1-5
+- Tutorial de ejecución local: https://openvoxai.com/blog/moss-tts-1-5-local-voice-cloning
+- Catálogo de modelos de OpenVox: https://openvoxai.com/models
+- Precios de OpenVox: https://openvoxai.com/pricing
+- Repositorio MLX: https://github.com/ml-explore/mlx
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

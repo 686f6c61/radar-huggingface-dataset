@@ -2,48 +2,48 @@
 
 ## Resumen
 
-`joshcarter-eisen/hebrew-handwriting-ocr` es un repositorio de modelos ONNX orientado a OCR de escritura manuscrita en hebreo, publicado por el usuario joshcarter-eisen bajo licencia MIT. No se trata de un modelo entrenado desde cero, sino de un paquete de artefactos de inferencia reempaquetados: un modelo de reconocimiento de linea (`line_int8.onnx`) junto con su juego de caracteres (`charset.json`), y un modelo de deteccion de texto (`det_mobile.onnx`). El autor declara explicitamente que ambos proceden de fuentes publicas con licencias permisivas y se distribuyen sin modificaciones.
+`joshcarter-eisen/hebrew-handwriting-ocr` es un repositorio de modelos ONNX orientado a OCR de escritura manual en hebreo, empaquetado para su uso en una página privada de OCR que se ejecuta íntegramente en el navegador. No es un modelo entrenado por el autor: se trata de una colección de pesos de terceros redistribuidos sin modificar, con licencias MIT y Apache-2.0, que combina un detector de líneas de texto, un reconocedor de caracteres hebreos con un modelo de lenguaje de caracteres y un par encoder/decoder para texto manuscrito en inglés.
 
-El interes practico del repositorio reside en su naturaleza de "bundle" listo para ejecucion en navegador: combina deteccion y reconocimiento en un pipeline OCR completo, en formato ONNX cuantizado a INT8, lo que permite despliegue en entornos sin GPU y con requisitos de memoria reducidos. El tamano total del repositorio es de aproximadamente 0,1 GB, coherente con modelos moviles de deteccion y reconocimiento.
+El paquete reúne `line_int8.onnx` y `charset.json` (procedentes de `cyttic/hebrew-ocr-android`), el modelo de lenguaje de caracteres `heb_char6_kn.bin.gz`, el detector `det_mobile.onnx` de PP-OCRv5 y el par `en_encoder_q.onnx`/`en_decoder_q.onnx` de TrOCR small cuantizado, junto con su vocabulario. El repositorio ocupa 0,2 GB y se distribuye bajo licencia MIT.
 
-La informacion disponible es muy limitada: el repositorio no incluye pipeline declarado, no especifica idiomas en los metadatos, no documenta parametros, contexto ni datos de entrenamiento, y no registra descargas ni interacciones. La ficha se elabora, por tanto, con los datos verificables del repositorio y de las fuentes originales citadas por el autor.
+Su relevancia es práctica: permite desplegar un pipeline de OCR manuscrito multilingüe (hebreo e inglés) en el cliente, sin servidor ni envío de imágenes a la nube, algo útil para documentos sensibles o aplicaciones offline. No obstante, no hay documentación de entrenamiento, benchmarks ni métricas publicadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR de dos etapas: deteccion de texto (PP-OCRv5 mobile det, PaddlePaddle) + reconocimiento de linea (modelo no documentado, empaquetado como `line_int8.onnx`) |
+| Arquitectura | Pipeline ONNX: detector de texto PP-OCRv5 mobile + reconocedor de líneas hebreo (ONNX int8) + LM de caracteres + encoder/decoder TrOCR small cuantizado para inglés |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la entrada es una imagen de linea de texto) |
-| Tipos de cuantizacion | INT8 (el fichero de reconocimiento se distribuye como `line_int8.onnx`); el modelo de deteccion se distribuye en el formato original de PP-OCRv5 mobile |
-| Idiomas soportados | hebreo (escritura manuscrita, segun el nombre y la procedencia del modelo de reconocimiento); no se documentan otros idiomas |
-| Licencia | MIT (repositorio); componentes: MIT (`cyttic/hebrew-ocr-android`) y Apache-2.0 (`PaddlePaddle/PP-OCRv5_mobile_det_onnx`) |
-| Formato de pesos | ONNX (`line_int8.onnx`, `det_mobile.onnx`) + `charset.json` |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (`line_int8.onnx`), cuantización de los modelos TrOCR (`*_q.onnx`) |
+| Idiomas soportados | hebreo (reconocimiento) e inglés (TrOCR); no se documentan más idiomas |
+| Licencia | MIT (repositorio); componentes Apache-2.0 (PP-OCRv5) y MIT (resto) |
+| Formato de pesos | ONNX (`.onnx`), LM binario comprimido (`.bin.gz`), vocabulario JSON |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo unico entrenado por el autor, sino un ensamblaje de dos componentes de inferencia. La etapa de deteccion utiliza `det_mobile.onnx`, que corresponde al fichero `inference.onnx` del modelo `PaddlePaddle/PP-OCRv5_mobile_det_onnx`, es decir, la variante movil del detector de texto de la familia PP-OCRv5 de PaddleOCR, distribuida bajo Apache-2.0 y sin modificaciones. Esta etapa localiza regiones de texto en la imagen de entrada.
+El repositorio no define una arquitectura propia, sino que ensambla componentes de terceros. El detector `det_mobile.onnx` corresponde a la variante mobile de PP-OCRv5 de PaddlePaddle, empleada para localizar líneas de texto. El reconocimiento de hebreo se apoya en `line_int8.onnx` con su `charset.json` y en un modelo de lenguaje de caracteres (`heb_char6_kn.bin`, comprimido con gzip) que actúa como corrección o decodificación léxica. Para inglés se incluye TrOCR small (`microsoft/trocr-small-handwritten`) exportado a ONNX y cuantizado en encoder y decoder, con su vocabulario `en_vocab.json`.
 
-La etapa de reconocimiento utiliza `line_int8.onnx` junto con `charset.json`, procedentes del repositorio `cyttic/hebrew-ocr-android` bajo licencia MIT, tambien sin cambios. El autor no documenta la arquitectura interna de este reconocedor, el numero de parametros, el volumen de datos de entrenamiento, la composicion del corpus ni si hubo aumentos de datos o tecnicas de regularizacion. La cuantizacion a INT8 del reconocedor es el unico detalle de optimizacion declarado. No se mencionan innovaciones tecnicas adicionales, decodificacion especulativa ni mecanismos de atencion particulares.
+No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset, procesos de ajuste (RLHF, DPO) ni innovaciones técnicas propias. Todos los pesos se redistribuyen sin cambios respecto a sus fuentes originales, según indica la model card.
 
 ## Capacidades
 
-- Deteccion de regiones de texto en imagenes mediante un detector movil derivado de PP-OCRv5.
-- Reconocimiento de texto manuscrito en hebreo a partir de recortes de linea, con salida de caracteres guiada por `charset.json`.
-- Ejecucion en navegador mediante ONNX Runtime Web (el autor indica que los ficheros se usan en una pagina privada de OCR en el navegador).
-- Inferencia en CPU sin necesidad de GPU, gracias a la cuantizacion INT8 del reconocedor y al diseno movil del detector.
-- Pipeline completo de OCR en dos etapas (deteccion + reconocimiento) empaquetado en un unico repositorio.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision general, audio ni modo de pensamiento; no es un modelo de lenguaje.
+- Detección de líneas de texto en imágenes mediante PP-OCRv5 mobile.
+- Reconocimiento de escritura manual en hebreo con modelo de lenguaje de caracteres para desambiguación.
+- Reconocimiento de escritura manual en inglés mediante TrOCR small cuantizado.
+- Ejecución en navegador mediante ONNX Runtime Web (el autor indica que se usa en una página privada de OCR in-browser).
+- Procesamiento local sin envío de imágenes a servidores externos.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión general ni modo de pensamiento.
 
 ## Casos de uso
 
-- Digitalizacion de documentos manuscritos en hebreo: el pipeline permite convertir imagenes de manuscritos en texto editable combinando la deteccion de lineas de PP-OCRv5 mobile con el reconocedor hebreo, adecuado para archivos historicos o formularios escaneados.
-- OCR en el navegador sin backend: al estar en ONNX, puede cargarse con ONNX Runtime Web y ejecutarse en el cliente, lo que resulta util para aplicaciones que deben procesar documentos sensibles sin enviarlos a un servidor.
-- Aplicaciones moviles y de escritorio con recursos limitados: el tamano reducido del repositorio (0,1 GB) y la cuantizacion INT8 permiten integrar el pipeline en dispositivos sin GPU dedicada.
-- Preprocesado para pipelines de busqueda documental: el texto extraido de manuscritos hebreos puede indexarse en motores de busqueda o sistemas RAG una vez convertido a texto plano.
-- Digitalizacion de formularios y registros administrativos: la deteccion de lineas seguida de reconocimiento encaja en flujos de extraccion de campos de documentos estructurados manuscritos.
-- Prototipado e investigacion en OCR de escrituras semiticas: al ser un paquete MIT con componentes de origen identificado, sirve como linea base reproducible para comparar con otros reconocedores hebreos.
+- Digitalización de documentos hebreos manuscritos en el navegador: el pipeline detecta líneas con PP-OCRv5 y las reconoce con el modelo hebreo, sin salida de datos del cliente, adecuado para formularios o notas personales.
+- Procesamiento de documentos sensibles con requisito de privacidad: al ejecutarse en ONNX Runtime Web, las imágenes no abandonan el dispositivo, lo que encaja en entornos sanitarios, legales o administrativos.
+- Aplicaciones offline o de baja conectividad: los pesos (0,2 GB) pueden cachearse en el navegador y usarse sin red, útil en kioscos o dispositivos de campo.
+- Digitalización de notas y formularios en inglés manuscrito: el par TrOCR small cuantizado reconoce texto manuscrito en inglés para extracción posterior.
+- Preprocesado en pipelines de OCR documental: el detector `det_mobile.onnx` puede reutilizarse para segmentar líneas antes de pasar a otros reconocedores.
+- Prototipado rápido de OCR multilingüe: al estar todo en ONNX, se integra en demos web o extensiones sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el caso de ejecucion en CPU; para ejecucion en GPU mediante ONNX Runtime, la memoria necesaria es reducida (modelos moviles de deteccion y reconocimiento cuantizados), aunque no se dispone de cifras exactas.
-- GPU recomendadas: no se documentan; el diseno (modelo movil de deteccion + reconocedor INT8) apunta a CPU y a GPU de gama baja.
-- GPU de consumo: previsiblemente cabe en cualquier GPU de consumo con soporte ONNX Runtime (GTX 1050 o superior), aunque no hay datos publicados que lo confirmen.
-- Despliegue: ONNX Runtime (incluida la variante Web para navegador); compatible con otros runtimes que acepten ONNX, como ONNX Runtime Server u OpenVINO, aunque no se documentan integraciones probadas.
+- VRAM estimada: no disponible. El repositorio pesa 0,2 GB en disco y los modelos están cuantizados (INT8 en el reconocedor hebreo y en TrOCR), por lo que la huella en memoria es reducida, pero no se publican cifras.
+- GPU recomendadas: no disponible. Al estar pensado para ONNX Runtime Web, el objetivo principal es CPU o aceleración WebGPU/WASM en el navegador.
+- Cabe en GPU de consumo: previsiblemente sí por el tamaño reducido de los modelos, aunque no se documenta.
+- Opciones de despliegue: ONNX Runtime (web, WASM/WebGPU) y, en servidor, ONNX Runtime, vLLM no aplica (no es un LLM), llama.cpp no aplica. Ollama y TGI no son compatibles con este formato.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| `joshcarter-eisen/hebrew-handwriting-ocr` | Pipeline OCR (det + rec) | Hebreo manuscrito | MIT (componentes MIT y Apache-2.0) | ONNX | Repositorio de 0,1 GB, sin benchmarks publicados |
-| `cyttic/hebrew-ocr-android` | Reconocedor OCR | Hebreo | MIT | No disponible en la informacion | Fuente original del reconocedor `line_int8.onnx` |
-| `PaddlePaddle/PP-OCRv5_mobile_det_onnx` | Detector de texto | Multilingue (generico) | Apache-2.0 | ONNX | Fuente original de `det_mobile.onnx`; solo deteccion, no reconocimiento |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `joshcarter-eisen/hebrew-handwriting-ocr` | Pipeline ONNX (PP-OCRv5 + hebreo + TrOCR) | hebreo, inglés | MIT (componentes Apache-2.0/MIT) | Hugging Face, 0 descargas |
+| `cyttic/hebrew-ocr-android` | OCR hebreo para Android (fuente de `line_int8.onnx` y LM) | hebreo | MIT | Hugging Face |
+| `Xenova/trocr-small-handwritten` | TrOCR small ONNX cuantizado | inglés | MIT | Hugging Face |
+| `PaddlePaddle/PP-OCRv5_mobile_det_onnx` | Detector de texto PP-OCRv5 mobile | multilingüe (detección) | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento de ninguno de los tres modelos en la informacion proporcionada, por lo que la comparativa se limita a procedencia, licencia y formato.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no documenta el modelo de reconocimiento: se desconoce su arquitectura, tamano, datos de entrenamiento y metricas, lo que dificulta evaluar su calidad antes de desplegarlo.
-- No hay benchmarks ni evaluaciones publicadas; el rendimiento real sobre manuscritos hebreos es desconocido.
-- El reconocedor esta pensado para lineas de texto recortadas; errores en la etapa de deteccion se propagan directamente al reconocimiento.
-- Solo se declara hebreo; no hay evidencia de soporte para otros idiomas ni para texto impreso.
-- Riesgo de alucinacion y sustituciones de caracteres inherente a los sistemas OCR, especialmente con escritura manuscrita y con `charset.json` limitado al juego de caracteres entrenado.
-- Posibles sesgos derivados de la distribucion de los datos de entrenamiento originales de `cyttic/hebrew-ocr-android`, no documentada.
-- La licencia MIT del repositorio no elimina las obligaciones de la licencia Apache-2.0 del componente de deteccion de PaddlePaddle; conviene conservar avisos de atribucion en uso comercial.
-- El autor indica que los ficheros se usan en una pagina privada; no hay garantia de mantenimiento, soporte ni actualizaciones.
-- El repositorio no declara pipeline en Hugging Face, por lo que no puede cargarse directamente con `pipeline()` sin gestion manual de los ficheros ONNX.
+- No es un modelo entrenado por el autor: es un empaquetado de pesos de terceros; los problemas de calidad heredan de las fuentes originales.
+- No hay benchmarks, métricas de precisión ni evaluación publicada; el rendimiento real en hebreo manuscrito es desconocido.
+- La model card es mínima y no documenta limitaciones, sesgos ni condiciones de uso.
+- El reconocimiento se limita a hebreo e inglés; no se documentan otros idiomas.
+- La licencia MIT del repositorio convive con componentes Apache-2.0 (PP-OCRv5); conviene revisar las obligaciones de atribución de cada componente.
+- El repositorio tiene 0 descargas y 0 likes, sin señales de mantenimiento ni soporte comunitario.
+- El uso en producción requeriría validación propia de precisión, latencia y robustez ante distintos estilos de escritura.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/joshcarter-eisen/hebrew-handwriting-ocr
-- Fuente del reconocedor: https://huggingface.co/cyttic/hebrew-ocr-android
+- Hugging Face: https://huggingface.co/joshcarter-eisen/hebrew-handwriting-ocr
+- Fuente del reconocedor hebreo y LM: https://huggingface.co/cyttic/hebrew-ocr-android
 - Fuente del detector: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx
+- Fuente de TrOCR ONNX: https://huggingface.co/Xenova/trocr-small-handwritten
+- Modelo original TrOCR: https://huggingface.co/microsoft/trocr-small-handwritten

@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Cosmos-Embed1-448p-Apple-Silicon-CoreAI es una conversión optimizada para Apple Silicon del modelo de embeddings multimodales nvidia/Cosmos-Embed1-448p-anomaly-detection, publicada por el desarrollador independiente alexpospekhov. El modelo original de NVIDIA es un codificador de visión de 1,20B parámetros basado en EvaViTG con un módulo QFormer y una torre de texto, diseñado para recuperación visual de anomalías en entornos industriales. Esta versión portada divide el modelo en dos grafos estáticos de Core AI: la torre de texto se ejecuta íntegramente en la Neural Engine (ANE) de Apple y la torre de visión en la GPU Metal.
+Cosmos-Embed1-448p-Apple-Silicon-CoreAI es una conversión híbrida para Apple Silicon del modelo nvidia/Cosmos-Embed1-448p-anomaly-detection, publicado por el usuario alexpospekhov. Se trata de un encoder multimodal de 1,20B de parámetros (EvaViTG a 448p con QFormer y torre de texto) orientado a recuperación visual de anomalías industriales, es decir, generar embeddings de imagen y de texto en un mismo espacio de 768 dimensiones para tareas de feature extraction y detección de anomalías.
 
-La relevancia de esta conversión reside en que demuestra la viabilidad de ejecutar un encoder multimodal de más de mil millones de parámetros en hardware de consumo Apple, con la torre de texto a 3,01 ms de latencia mediana y la torre de visión 448p a 376 ms en un M3 Max. El modelo no genera texto: produce embeddings de 768 dimensiones para texto e imágenes, lo que lo hace adecuado para tareas de búsqueda, detección de anomalías y clasificación por similitud.
+La relevancia de esta conversión radica en que separa las dos ramas en grafos estáticos de Core AI: la torre de texto se ejecuta íntegramente en la Apple Neural Engine (ANE) de 16 núcleos con una latencia mediana de 3,01 ms y 0 % de uso de GPU, mientras que la rama de visión de 1,0B se ejecuta en la GPU Metal de Apple Silicon. El paquete ocupa 2,4 GB e incluye bundles compilados .h15c.aimodelc, tokenizer JSON y vocab.txt con verificación SHA256SUMS.
 
-El repositorio incluye únicamente paquetes compilados `.h15c.aimodelc`, tokenizer JSON y `vocab.txt`, sin ficheros pickle. La licencia subyacente es la NVIDIA Open Model License, que impone condiciones específicas para uso comercial.
+El modelo está pensado para despliegue on-device en equipos Apple Silicon (probado en M3 Max con 48 GB de memoria unificada, macOS 27.3 y coreai-core 1.0.0), lo que permite realizar búsqueda y clasificación de anomalías visuales sin conexión a servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EvaViTG (vision transformer) + QFormer + torre de texto; dos grafos Core AI estáticos |
-| Parametros totales | 1,20B (1,0B en la rama de visión) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 64 tokens de texto (inputs_embeds [1, 64, 768]) |
-| Tipos de cuantizacion | FP16 (ANE y GPU); sin cuantización de menor precisión documentada |
-| Idiomas soportados | inglés (en) |
-| Licencia | NVIDIA Open Model License |
-| Formato de pesos | `.h15c.aimodelc` (Core AI compilado), tokenizer JSON, `vocab.txt`; sin safetensors ni GGUF |
-| Dimensión de embedding | 768 |
-| Resolución de entrada | 448x448 estática |
-| Tamaño del repositorio | 2,4 GB |
-| Librería | coreai |
+| Arquitectura | EvaViTG (vision encoder) + QFormer + text encoder, multimodal embedding |
+| Parametros totales | 1,20B (1,0B rama de vision + torre de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de texto fija [1, 64, 768] inputs_embeds; imagen fija 448x448) |
+| Tipos de cuantizacion | FP16 (ANE y GPU), grafos estaticos Core AI |
+| Idiomas soportados | en |
+| Licencia | nvidia-open-model-license (other) |
+| Formato de pesos | .h15c.aimodelc (Core AI), tokenizer JSON, vocab.txt |
+| Dimension de embedding | 768 |
+| Tamano del repo | 2,4 GB |
+| Libreria | coreai |
 
 ## Arquitectura y entrenamiento
 
-El modelo original de NVIDIA combina un codificador de visión EvaViTG de 1,0B parámetros con un módulo QFormer que proyecta las características visuales a un espacio compartido de 768 dimensiones, junto con una torre de texto que produce embeddings alineados. La conversión de alexpospekhov separa ambas ramas en grafos estáticos independientes: el grafo de texto (171,8 MB, FP16) acepta `inputs_embeds` de forma [1, 64, 768] y `attention_mask` [1, 64], mientras que el grafo de visión (2.186,1 MB, FP16) acepta `frame_rgb` [1, 3, 448, 448]. Ambos emiten proyecciones de 768 dimensiones.
+El modelo base es un encoder de visión EvaViTG a resolución 448p con un módulo QFormer y una torre de texto, que proyecta imagen y texto a un espacio común de embeddings de 768 dimensiones. La conversión mantiene las dos ramas como grafos estáticos independientes de Core AI: la torre de texto (171,8 MB en FP16) se compila para ANE y la rama de visión con QFormer (2.186,1 MB en FP16) se compila para GPU Metal. La entrada de texto son `inputs_embeds` de forma [1, 64, 768] con `attention_mask` [1, 64]; la entrada de imagen es `frame_rgb` de forma [1, 3, 448, 448] en FP16.
 
-Durante el portado se corrigió un fallo silencioso de NaN provocado por la meta-inicialización de transformers 5.27.0 sobre buffers `persistent=False`, que ponía a cero `normalization_mean` y `normalization_std`; restaurar las constantes de normalización ImageNet recuperó una paridad coseno de 0,999975 frente a un oráculo FP64. También se sustituyeron llamadas a einops y se eliminaron importaciones obsoletas de pruning de transformers antes de la exportación con coreai-torch 0.4.4. No se documentan en la información disponible los datos de entrenamiento originales (número de tokens, composición del dataset, RLHF/DPO).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en la información proporcionada. Durante el porting se corrigió un bug silencioso de NaN provocado por la meta-inicialización de transformers 5.27.0 sobre buffers `persistent=False`, que ponía a cero `normalization_mean` y `normalization_std`; restaurar las constantes estándar de normalización ImageNet recuperó una paridad coseno de 0,999975. También se sustituyeron llamadas a einops y se eliminaron imports obsoletos de pruning de transformers antes de exportar con coreai-torch 0.4.4.
 
 ## Capacidades
 
-- Extracción de características multimodales: genera embeddings de 768 dimensiones para texto e imágenes en un espacio compartido.
-- Recuperación visual de anomalías: diseñado específicamente para búsqueda y detección de anomalías en contextos industriales.
-- Similitud texto-imagen: permite consultas en lenguaje natural sobre imágenes mediante comparación de embeddings.
-- Ejecución híbrida en Apple Silicon: torre de texto en Neural Engine (0% de uso de GPU) y torre de visión en Metal GPU.
-- Inferencia on-device: no requiere conexión a servicios en la nube.
-- No genera texto: es un modelo de embeddings, no un modelo generativo.
-- Sin soporte documentado de tool calling, agentes ni razonamiento multi-paso.
+- Generación de embeddings multimodales de imagen y texto en un espacio común de 768 dimensiones.
+- Feature extraction para recuperación visual (image-text retrieval) y detección de anomalías industriales.
+- Procesamiento de imagen a resolución fija 448x448 y texto con longitud fija de 64 tokens de embedding.
+- Ejecución híbrida on-device: torre de texto en ANE (3,01 ms mediana) y rama de visión en GPU Metal (376,00 ms mediana en M3 Max).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (es un modelo de embeddings, no generativo).
+- Capacidades multilingües: limitado a inglés (`en`).
+- Capacidad especial: verificación de paridad numérica frente a un oráculo FP64 (coseno 0,999994 en texto y 0,999975 en visión).
 
 ## Casos de uso
 
-- Detección de anomalías en líneas de producción: el modelo compara embeddings de imágenes de productos con un banco de referencia para identificar defectos visuales, aprovechando su entrenamiento específico en anomalías industriales.
-- Búsqueda visual por texto en catálogos: un operario describe un componente en lenguaje natural y el sistema recupera las imágenes más similares mediante similitud coseno en el espacio de 768 dimensiones.
-- Control de calidad on-device en Mac: al ejecutarse íntegramente en Apple Silicon, permite inspección visual en estaciones de trabajo sin enviar imágenes a la nube, reduciendo latencia y cumpliendo requisitos de privacidad.
-- Indexación y clasificación de imágenes industriales: generación de embeddings por lotes para organizar grandes archivos de imágenes de mantenimiento o inspección.
-- Sistemas de alerta temprana en fabricación: integración de la torre de visión (376 ms por imagen en M3 Max) en pipelines que comparan cada frame 448p contra patrones normales.
-- Prototipado de investigación en recuperación multimodal: uso de los embeddings compartidos para experimentar con técnicas de retrieval sin necesidad de GPUs dedicadas.
-- Aplicaciones de realidad aumentada industrial: consultas de texto rápidas (3,01 ms en ANE) para etiquetar objetos vistos por la cámara en tiempo real.
+- Detección de anomalías en líneas de fabricación: el modelo genera embeddings de imágenes de producto y los compara contra embeddings de referencia para identificar desviaciones; su ejecución on-device en Apple Silicon permite inspección en planta sin enviar imágenes a la nube.
+- Recuperación visual por consulta textual: dado un texto descriptivo en inglés, se codifica con la torre ANE (3,01 ms) y se busca la imagen más cercana en un índice de embeddings de 768 dimensiones, útil para catálogos industriales o archivos de inspección.
+- Clasificación zero-shot de defectos: comparando el embedding de una imagen 448p con embeddings de texto de clases de defecto, se obtiene una clasificación sin entrenamiento adicional.
+- Indexación y búsqueda de vídeo/fotograma en archivos de vigilancia industrial: la rama de visión a 376 ms por fotograma en M3 Max permite procesar lotes de imágenes en local para construir índices de recuperación.
+- Control de calidad en dispositivos móviles o portátiles Apple: al ejecutarse con Core AI y la ANE, se puede integrar en aplicaciones macOS/iOS para inspección asistida en campo sin conectividad.
+- Filtrado previo en pipelines de visión por computador: usar los embeddings como representación compacta de 768 dimensiones para alimentar clasificadores ligeros o sistemas de clustering de anomalías en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC) con coreai-build 3610.5.4 y verificados contra un oráculo FP64 IEEE-754:
+Datos medidos en Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC) con coreai-build 3610.5.4 y verificados contra un oráculo FP64 independiente:
 
 | Rama | Destino | Tamano (MB) | Mediana (ms) | Coseno FP64 |
-|---|---|---:|---:|---:|
-| Encoder de texto | ANE FP16 | 171,8 | 3,01 | 0,999994 |
+|---|---|---|---|---|
+| Text encoder | ANE FP16 | 171,8 | 3,01 | 0,999994 |
 | Vision 448p + QFormer | GPU FP16 | 2.186,1 | 376,00 | 0,999975 |
 
-Latencia p10 en el mejor caso: 2,62 ms para texto en ANE (1 región ANE fusionada, 49,04 dB SNR) y 345,51 ms para visión 448p en GPU (43,01 dB SNR, 46 MB de IOAccelerator, 0 B de swap). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, dado que el modelo no es generativo.
+Latencia p10 en el mejor caso: 2,62 ms para Text ANE (1 región ANE fusionada, 49,04 dB SNR) y 345,51 ms para Vision 448p GPU (43,01 dB SNR, 46 MB IOAccelerator, 0 B swap).
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo es un encoder de embeddings y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: aproximadamente 2,4 GB para los dos grafos FP16 (171,8 MB texto + 2.186,1 MB visión), más overhead del runtime.
-- GPU recomendadas: Apple Silicon con Neural Engine de 16 núcleos y GPU Metal; medido en M3 Max con 48 GB de memoria unificada.
-- Cabe en hardware de consumo Apple: sí, en chips de la familia M3 y posteriores con macOS 27.3 o superior y coreai-core 1.0.0.
-- No está diseñado para GPUs NVIDIA ni CUDA; el formato `.h15c.aimodelc` es específico de Core AI.
-- Opciones de despliegue: runtime coreai con `AIModel.load` y `SpecializationOptions`; variable de entorno `USE_OS_COREAI=1`. No compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia medida: 3,01 ms (texto, ANE) y 376 ms (visión 448p, GPU) en M3 Max.
+- VRAM/memoria unificada estimada: el repo ocupa 2,4 GB; la rama de visión en FP16 pesa 2.186,1 MB y la de texto 171,8 MB, por lo que se recomienda al menos 8 GB de memoria unificada para cargar ambos grafos con margen.
+- GPU recomendadas: Apple Silicon con GPU Metal y ANE de 16 núcleos; probado en Apple M3 Max (48 GB). No hay soporte para GPU NVIDIA/AMD en esta conversión (depende de Core AI y Metal).
+- Cabe en GPU consumer: sí, en equipos Apple Silicon (M-series); no está pensado para GPUs consumer NVIDIA.
+- Opciones de despliegue: runtime Core AI (`coreai.runtime.AIModel`, `coreai-core 1.0.0`), con `USE_OS_COREAI=1` en M3 Max h15c y macOS 27.3+. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: texto 3,01 ms mediana (ANE), visión 376,00 ms mediana por imagen 448p (GPU Metal) en M3 Max; throughput de visión aproximado de 2,6 imágenes/s en ese equipo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Hardware |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cosmos-Embed1-448p-Apple-Silicon-CoreAI | 1,20B | 64 tokens texto; imagen 448x448 | Texto + imagen (embeddings) | NVIDIA Open Model License | Apple Silicon (ANE + Metal) |
-| nvidia/Cosmos-Embed1-448p-anomaly-detection | 1,20B | no disponible | Texto + imagen (embeddings) | NVIDIA Open Model License | GPU NVIDIA (CUDA) |
-| CLIP ViT-L/14 | ~0,43B | 77 tokens | Texto + imagen (embeddings) | MIT | GPU/CPU genérica |
-| SigLIP So400m | ~0,88B | 64 tokens | Texto + imagen (embeddings) | Apache 2.0 | GPU/CPU genérica |
+| Cosmos-Embed1-448p-Apple-Silicon-CoreAI | 1,20B | Texto 64 tokens, imagen 448x448 | Texto 3,01 ms ANE, visión 376 ms GPU (M3 Max) | nvidia-open-model-license | Hugging Face (coreai) |
+| nvidia/Cosmos-Embed1-448p-anomaly-detection | 1,20B | Texto e imagen 448p | no disponible en esta ficha | nvidia-open-model-license | Hugging Face (modelo base) |
+| Otros encoders multimodales (p. ej. CLIP/SigLIP) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con CLIP y SigLIP es orientativa por categoría (encoders multimodales de recuperación); no se dispone de resultados de benchmarks comparativos directos en la información proporcionada.
+La comparativa con alternativas de la misma categoría (encoders multimodales para recuperación y anomalías) no está disponible en la información proporcionada más allá del modelo base NVIDIA.
 
 ## Limitaciones y advertencias
 
-- La resolución de entrada es estática en 448x448; no admite imágenes de otras dimensiones sin preprocesado.
-- La torre de texto espera `inputs_embeds` FP16 de forma [1, 64, 768] calculados en el host; para codificar cadenas de texto sin procesar es necesario aportar la tabla de embeddings del modelo base de NVIDIA.
-- La compilación de la torre de visión de 1,0B para la Neural Engine falló por límites del compilador ANE; la rama de visión depende de la GPU Metal.
-- Solo soporta inglés según la model card; el rendimiento en otros idiomas no está documentado.
-- Es un modelo de embeddings, no generativo: no produce texto ni respuestas, por lo que no es apto para tareas de generación.
-- Riesgo de alucinación no aplica en el sentido generativo, pero la similitud de embeddings puede producir recuperaciones irrelevantes en dominios alejados del entrenamiento (anomalías industriales).
-- La licencia NVIDIA Open Model License impone condiciones para uso comercial; es necesario revisar sus términos antes de desplegar en producción.
-- El formato `.h15c.aimodelc` es propietario de Core AI y limita la portabilidad a otros ecosistemas.
-- Dependencia de versiones concretas: macOS 27.3+, coreai-core 1.0.0 y coreai-torch 0.4.4; versiones distintas pueden romper la carga.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente.
+- La compilación de la torre de visión EvaViTG de 1,0B para la Apple Neural Engine falló en compilación offline (ANECCompileOffline superó los límites del compilador); por eso la visión se ejecuta en GPU Metal y no en ANE.
+- La resolución de entrada es estática en 448x448; no admite otras resoluciones sin recompilar.
+- `text_fp16_ane.h15c.aimodelc` espera `inputs_embeds` FP16 de forma [1, 64, 768] generados en host; para codificar texto crudo hay que aportar la tabla de embeddings del tokenizer del modelo base NVIDIA.
+- El modelo está orientado a feature extraction y recuperación, no a generación de texto; no soporta tool calling ni razonamiento multi-paso.
+- Idioma limitado a inglés (`en`); el rendimiento en otros idiomas no está documentado.
+- Licencia NVIDIA Open Model License: revisar las condiciones de uso comercial y redistribución antes de desplegar en producción.
+- Sesgos conocidos y riesgo de alucinación: no disponible en la información proporcionada (es un modelo de embeddings, no generativo).
+- Dependencia de versiones concretas: coreai-core 1.0.0, macOS 27.3+, coreai-build 3610.5.4 y M3 Max h15c; otras configuraciones pueden requerir fallback a GPU.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alexpospekhov/Cosmos-Embed1-448p-Apple-Silicon-CoreAI
+- Hugging Face: https://huggingface.co/alexpospekhov/Cosmos-Embed1-448p-Apple-Silicon-CoreAI
 - Modelo base: https://huggingface.co/nvidia/Cosmos-Embed1-448p-anomaly-detection
-- Repositorio GitHub con código y scripts: https://github.com/alexpospekhov/cosmos-egm-apple-silicon
-- Colección de Hugging Face: https://huggingface.co/collections/alexpospekhov/nvidia-cosmos-and-egm-on-apple-silicon-6b1e414471bfb89b06eb88f0
-- Paper (arXiv:2301.12597): https://huggingface.co/papers/2301.12597
+- Repositorio GitHub: https://github.com/alexpospekhov/cosmos-egm-apple-silicon
+- Colección NVIDIA Cosmos y EGM en Apple Silicon: https://huggingface.co/collections/alexpospekhov/nvidia-cosmos-and-egm-on-apple-silicon-6b1e414471bfb89b06eb88f0
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+- DOI: doi:10.57967/hf/12401

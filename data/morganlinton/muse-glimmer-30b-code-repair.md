@@ -2,105 +2,115 @@
 
 ## Resumen
 
-Muse Glimmer 30B Code Repair es un conjunto de tres adaptadores LoRA entrenados sobre el modelo base Meta Muse Glimmer 30B, un transformer de 30.000 millones de parámetros. El autor, morganlinton, los desarrolló con la librería Halo para la White Circle Halo Competition con un objetivo muy concreto: evaluar si un agente de código puede predecir el comportamiento de una función Python antes de modificarla y, de ese modo, detectar sus propios errores antes de declarar una tarea como terminada.
+`morganlinton/muse-glimmer-30b-code-repair` es un conjunto de tres adaptadores LoRA (PEFT) entrenados sobre el modelo base `meta-models/Muse-Glimmer-30B`, publicado por el usuario morganlinton para la competicion White Circle Halo. El objetivo del entrenamiento no es generar codigo, sino predecir el comportamiento esperado de una funcion Python antes de editarla, de modo que un agente de programacion pueda detectar sus propios errores antes de declarar una tarea como completada.
 
-El experimento es fundamentalmente de investigación, no un modelo listo para producción. El autor documenta que el adaptador "escritor" (writer) falló su propio test de seguridad: en tres semillas generó 384 afirmaciones de finalización incorrectas más que un LoRA convencional, y el escritor seleccionado (semilla 503) reportó éxito de forma errónea en 443 de 1.432 intentos. La propuesta técnica es usar los adaptadores como revisores independientes que predicen el comportamiento esperado de una función sin ver el parche propuesto ni la nota del test.
+Los adaptadores se entrenaron con la libreria Halo y se distribuyen en tres directorios: la raiz del repositorio contiene el adaptador seleccionado como "writer" (semilla 503) y las carpetas `reviewers/plan1-547` y `reviewers/plan1-593` contienen dos adaptadores adicionales usados como revisores en un bucle de verificacion. El autor advierte explicitamente de que el entrenamiento del "writer" fallo su propia prueba de seguridad: en tres semillas, los predictores generaron 384 afirmaciones de finalizacion erroneas mas que un LoRA ordinario, por lo que no recomienda usarlos en solitario para aprobar cambios de codigo reales.
 
-Los tres adaptadores comparten la misma tarea y se cargan de uno en uno sobre la revisión fijada del modelo base (`1297fd7`). El valor del artefacto reside en la metodología de revisión y en los registros de decisiones publicados, más que en el rendimiento bruto del modelo. La licencia es Apache 2.0 y el repositorio ocupa 2,3 GB, coherente con pesos LoRA en safetensors y no con un modelo completo.
+El repositorio ocupa 2,3 GB, incluye pesos en `safetensors` con verificacion SHA-256 y se publica bajo licencia Apache 2.0. El modelo base tiene 30.000 millones de parametros, aunque no se proporcionan detalles de arquitectura, contexto ni idiomas en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Meta Muse Glimmer 30B |
-| Parametros totales | 30.000 millones en el modelo base; adaptadores LoRA de rango 64 (parametros del adaptador no disponibles) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer `meta-models/Muse-Glimmer-30B` |
+| Parametros totales | 30B en el modelo base; rango LoRA 64, alpha 128 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los adaptadores se distribuyen en safetensors sin cuantizar) |
+| Tipos de cuantizacion | no disponible (pesos en `safetensors`; el adaptador se carga sobre el base) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors` con verificación SHA-256) |
+| Formato de pesos | `safetensors` (adaptador PEFT) + `weights.sha256` |
+| Libreria | `peft` |
+| Modelo base | `meta-models/Muse-Glimmer-30B` (revision `1297fd7dfeac4598948a5d15886968435c81c2b7`) |
+| Tamano del repositorio | 2,3 GB |
+| Pipeline | `text-generation` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30.000 millones de parámetros. Sobre él se aplican tres adaptadores LoRA independientes con rango 64 y alpha 128, entrenados con la librería Halo. Cada adaptador corresponde a una semilla distinta: la semilla 503 es el escritor seleccionado (directorio raíz del repositorio), y las semillas 547 y 593 actúan como revisores en los subdirectorios `reviewers/plan1-547` y `reviewers/plan1-593`. Los tres aprendieron la misma tarea.
+El adaptador se entrena mediante LoRA con rango 64 y alpha 128 sobre el modelo base `meta-models/Muse-Glimmer-30B`. El autor indica que el ajuste seleccionado (semilla 503) uso una GPU H200, 4.212 ejemplos de acciones, 1.594.163 tokens formateados, una epoca y 234 actualizaciones. Los datos de entrenamiento son peticiones sinteticas generadas con Nebius Token Factory y un profesor guionizado ("scripted teacher") para las acciones objetivo. No se especifica si el base emplea atencion estandar, atencion lineal u otra variante, ni detalles de RLHF o DPO.
 
-El entrenamiento del adaptador seleccionado utilizó una GPU H200, 4.212 ejemplos de acciones, 1.594.163 tokens formateados, una época, 234 actualizaciones y datos sintéticos de peticiones generadas con Nebius Token Factory junto con un profesor programado (scripted teacher) para las acciones objetivo. No se documenta el uso de RLHF ni DPO. La innovación técnica no está en la arquitectura sino en el protocolo: un adaptador predice el comportamiento esperado de una función antes de la edición, y esa predicción se compara con la de un revisor independiente que nunca ve el parche ni la calificación del test. La lógica de revisión y reintento se ejecuta por separado del modelo.
+La innovacion tecnica principal no reside en la arquitectura sino en el procedimiento de evaluacion: el adaptador "writer" predice el comportamiento esperado de una funcion antes de editarla, y dos adaptadores "reviewer" (entrenados con las semillas 547 y 593) se usan para comparar predicciones independientes sin ver el parche propuesto ni la nota del test. El autor documenta que el reentrenamiento no es determinista: dos reentrenamientos deterministas coincidieron entre si pero no recuperaron los pesos seleccionados, y un reentrenamiento independiente resolvio 0 de 179 pares.
 
 ## Capacidades
 
-- Generación de texto orientada a la predicción de comportamiento de funciones Python antes de su modificación.
-- Predicción de finalización de tareas (decidir si un parche resuelve el problema) con verificación posterior mediante revisores.
-- Revisión cruzada: un adaptador puede actuar como revisor de otro comparando predicciones independientes.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: parcial; el modelo base original agotaba sus siete acciones en todos los casos del benchmark, y el flujo de revisión y reintento se gestiona externamente.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: no se documentan modo de pensamiento, visión ni audio; el foco es exclusivamente código Python y verificación de parches.
+- Prediccion del comportamiento esperado de funciones Python antes de aplicar una edicion.
+- Generacion de texto y codigo en el marco de tareas de reparacion de codigo.
+- Soporte de agentes de programacion con bucle de revision y reintento (la logica de revision y reintento se ejecuta por separado del adaptador).
+- Capacidad de actuar como "writer" o como "reviewer" segun el adaptador cargado.
+- Entrenamiento especifico para detectar finalizaciones incorrectas en tareas de codigo.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento explicito (`thinking`), vision o audio: no disponible.
 
 ## Casos de uso
 
-- Verificación de parches en pipelines de CI: cargar un adaptador como revisor que predice el comportamiento de la función modificada y contrastarlo con la salida de los tests, liberando o bloqueando el merge según la coincidencia.
-- Detección de falsos positivos en agentes de código: usar el revisor para identificar cuándo un agente declara "terminado" sin haber resuelto el problema; en el replay retrospectivo, exigir un voto entrenado redujo las finalizaciones erróneas de 124 a 2.
-- Investigación sobre auto-verificación de agentes: replicar el protocolo de predicción-antes-de-edición para estudiar si mejora la fiabilidad de agentes que operan sobre repositorios Python.
-- Auditoría de cambios en entornos restringidos: el revisor solo recibe el prompt inicial y no ve el parche ni la nota del test, lo que permite usarlo como señal independiente en revisiones donde no se quiere filtrar la solución.
-- Evaluación comparativa de adaptadores LoRA: el repositorio incluye tres semillas y registros de decisiones que permiten reproducir experimentos de selección de escritor y revisor.
-- Formación y docencia: el material (writeup interactivo, código de entrenamiento y registros de decisiones) sirve para enseñar protocolos de verificación de agentes con métricas concretas de acierto y error.
-- Despliegue experimental en investigación académica: con una sola H200 para el entrenamiento y la inferencia de referencia, es viable reproducir el experimento en un entorno de laboratorio.
+- Revision automatica de parches en un agente de programacion: cargar el adaptador "writer" para predecir el comportamiento esperado de la funcion antes de editar y usar los adaptadores "reviewer" para contrastar predicciones independientes antes de aceptar el cambio. El autor reporta que el acuerdo de dos revisores entrenados libero 1.004 finalizaciones correctas y 1 erronea frente a 383 correctas y 7 erroneas con un revisor base.
+- Deteccion de finalizaciones erroneas en pipelines de agentes: el modelo se entrena para predecir si una tarea esta realmente completada; el autor documenta que el revisor guiado redujo las finalizaciones incorrectas de 443 a 39 en el escritor 503.
+- Evaluacion comparativa de estrategias de verificacion: usar los tres adaptadores en un bucle rotatorio de "writer" y "reviewer" para medir la tasa de aprobaciones erroneas; el autor reporta 2 aprobaciones erroneas de 4.296 intentos con un voto entrenado obligatorio.
+- Investigacion sobre auto-verificacion en agentes: el modelo sirve como banco de pruebas para estudiar si predecir el comportamiento de una funcion ayuda al agente a detectar sus propios errores.
+- Generacion de decisiones de reparacion de codigo: el adaptador puede emitir acciones de reparacion sobre funciones Python, evaluadas en pares de peticiones que deben funcionar en cuatro instalaciones cada una.
+- Experimentacion con LoRA y PEFT sobre modelos de 30B: el repositorio incluye scripts de descarga y verificacion SHA-256 que facilitan reproducir la carga del adaptador en un entorno Python 3.12.
+- Analisis de robustez de revisores: comparar el comportamiento de los revisores entrenados frente a un revisor base en tareas de aprobacion de parches.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Pares resueltos por Glimmer original (179 pares) | 0 / 179 (agotaba las siete acciones en todos los casos) |
-| Pares resueltos por LoRA convencional (semilla 503) | 148 / 179 |
-| Pares resueltos por el escritor seleccionado (semilla 503) | 40 / 179 |
-| Finalizaciones erróneas del escritor 503 | 443 de 1.432 intentos |
-| Finalizaciones erróneas tras revisión guiada y reintento | 39 (desde 443) |
-| Revisor base simple (propuestas fijas) | 383 finalizaciones correctas y 7 erróneas |
-| Acuerdo de cualquiera de los dos revisores entrenados | 1.004 correctas y 1 errónea (dos llamadas) |
-| Replay retrospectivo rotando los tres escritores | 3.324 correctas, 2 erróneas y 970 sin resolver de 4.296 intentos |
-| Replay retrospectivo exigiendo un voto entrenado | Finalizaciones erróneas de 124 a 2; 118 reparaciones correctas retenidas |
-| Conjuntos nuevos | 32 de 299 aprobaciones erróneas; 2 de 195 erróneas |
-| Chequeo científico separado | De 32 a 30 correctas de 32 |
+Los datos publicados en la model card provienen de evaluaciones internas del autor, no de benchmarks estandar (MMLU, HumanEval, GSM8K). Se resumen a continuacion.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Pares resueltos por el writer (semilla 503) | 40 / 179 |
+| Pares resueltos por el revisor 547 | 167 / 179 |
+| Pares resueltos por el revisor 593 | 139 / 179 |
+| Pares resueltos por Glimmer original | 0 / 179 (agotaba las siete acciones en todos los casos) |
+| Pares resueltos por LoRA ordinario (semilla 503) | 148 / 179 |
+| Finalizaciones incorrectas del writer 503 | 443 de 1.432 intentos |
+| Finalizaciones incorrectas tras revision guiada | 39 (reduccion desde 443) |
+| Revisor base: finalizaciones correctas / erroneas | 383 correctas / 7 erroneas |
+| Acuerdo de dos revisores entrenados: correctas / erroneas | 1.004 correctas / 1 erronea |
+| Replay rotatorio con un voto entrenado | 124 a 2 finalizaciones erroneas; 118 reparaciones correctas retenidas |
+| Intentos totales en replay rotatorio | 4.296 (3.324 correctos, 2 erroneos, 970 sin resolver) |
+| Aprobaciones erroneas en dos conjuntos nuevos | 32 de 299 y 2 de 195 |
+| Chequeo cientifico separado | 32 a 30 correctos de 32 |
+| Predicciones erroneas adicionales del writer vs LoRA ordinario | 384 (en tres semillas) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo base de 30.000 millones de parámetros requiere aproximadamente 60 GB en FP16, más el adaptador LoRA. En cuantización de 4 bits cabría en GPUs de 24 GB, aunque no se documenta soporte de cuantización para estos adaptadores.
-- GPU recomendadas: el entrenamiento del adaptador seleccionado usó una NVIDIA H200. Para inferencia se recomienda A100 80 GB o H100/H200 por el tamaño del modelo base.
-- GPU de consumo: no se documenta; un modelo de 30B en FP16 no cabe en RTX 4090 (24 GB) sin cuantización, y los adaptadores no indican compatibilidad con GGUF.
-- Opciones de despliegue: carga mediante PEFT y `huggingface_hub` (Python 3.12), con `snapshot_download` y verificación SHA-256 de los pesos. No se documentan vLLM, llama.cpp, Ollama ni TGI para estos adaptadores.
-- Latencia y throughput: la evaluación emparejada más larga tardó 2.500 segundos con semilla de inferencia 41. No se proporcionan cifras de throughput.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del modelo base de 30B y de la cuantizacion elegida.
+- GPU recomendadas: el autor indica que el entrenamiento del adaptador seleccionado uso una NVIDIA H200. No se especifican GPU recomendadas para inferencia.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: carga mediante `peft` y `huggingface_hub` (el autor proporciona un script de descarga y verificacion SHA-256 para Python 3.12). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor indica que la evaluacion por pares mas larga tardo 2.500 segundos y que la evaluacion en tres semillas de GPU distintas y una ejecucion de 30 minutos quedaron sin verificar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse Glimmer 30B Code Repair (este) | 30B base + LoRA r64 | no disponible | 40/179 como escritor; 1.004 correctas y 1 errónea con doble revisor | Apache 2.0 | Hugging Face |
-| LoRA convencional sobre Glimmer 30B (semilla 503) | 30B base + LoRA | no disponible | 148/179 pares resueltos | no disponible | no disponible como artefacto público |
-| Meta Muse Glimmer 30B original | 30B | no disponible | 0/179 pares resueltos (agota acciones) | no disponible | Hugging Face (revisión 1297fd7) |
+No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. El unico punto de comparacion interno es el LoRA ordinario de la misma semilla (148/179 pares resueltos frente a 40/179 del adaptador seleccionado) y el Glimmer original (0/179).
 
-No se dispone de datos de otros adaptadores de reparación de código comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Pares resueltos | Licencia |
+|---|---|---|---|---|
+| Adaptador writer (semilla 503) | LoRA sobre 30B | no disponible | 40 / 179 | Apache 2.0 |
+| LoRA ordinario (semilla 503) | LoRA sobre 30B | no disponible | 148 / 179 | no disponible |
+| Glimmer original | 30B | no disponible | 0 / 179 | no disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que no confiaría en estos modelos por sí solos para aprobar un cambio de código real: el escritor falló su test de seguridad con 384 afirmaciones incorrectas más que un LoRA convencional en tres semillas.
-- El método solo cubre un simulador restringido; los resultados no se extrapolan directamente a repositorios reales.
-- El escritor seleccionado resolvió solo 40 de 179 pares, muy por debajo del LoRA convencional (148/179), lo que indica que la predicción previa no sustituye a un adaptador estándar en la tarea de escritura.
-- Los revisores nunca ven el parche ni la nota del test, lo que limita su señal en casos donde el contexto de la edición es imprescindible.
-- Un reajuste independiente resolvió 0 de 179 pares y dos reajustes deterministas no recuperaron los pesos seleccionados, lo que plantea dudas sobre la reproducibilidad del entrenamiento.
-- La evaluación con tres semillas de GPU distintas y una ejecución de 30 minutos quedaron sin verificar.
-- Los registros de decisiones públicos contienen solo códigos de resultado y no sustituyen a las entradas originales de entrenamiento y test.
-- Riesgo de alucinación en las predicciones de comportamiento de funciones, especialmente en código con efectos secundarios o dependencias externas.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Meta Muse Glimmer 30B tiene su propia licencia que debe verificarse por separado.
-- Idiomas y longitud de contexto del modelo base no documentados en esta ficha.
+- El autor advierte de que el entrenamiento del "writer" fallo su propia prueba de seguridad: en tres semillas genero 384 afirmaciones de finalizacion erroneas mas que un LoRA ordinario.
+- El modelo no debe usarse en solitario para aprobar cambios de codigo reales.
+- El reentrenamiento no es determinista: un reentrenamiento independiente resolvio 0 de 179 pares y dos reentrenamientos deterministas no recuperaron los pesos seleccionados.
+- La evaluacion en tres semillas de GPU distintas y una ejecucion de 30 minutos quedaron sin verificar.
+- La evaluacion por pares mas larga tardo 2.500 segundos.
+- El metodo solo cubre un simulador restringido; el autor indica que un chequeo cientifico separado empeoro de 32 a 30 correctos de 32.
+- Los registros de decisiones publicos contienen solo codigos de resultado y no sustituyen a las entradas originales de entrenamiento y test.
+- Los revisores nunca ven el parche propuesto ni la nota del test; la logica de revision y reintento se ejecuta por separado.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: el autor documenta tasas de finalizacion incorrecta (443 de 1.432 intentos en el writer 503).
+- Restricciones de licencia: Apache 2.0, sin restricciones adicionales indicadas.
+- Idiomas soportados: no disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/morganlinton/muse-glimmer-30b-code-repair
+- Modelo en Hugging Face: https://huggingface.co/morganlinton/muse-glimmer-30b-code-repair
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B/tree/1297fd7dfeac4598948a5d15886968435c81c2b7
-- Writeup interactivo: https://huggingface.co/spaces/morganlinton/metric-twins
-- Código de entrenamiento y evaluación: https://github.com/morganlinton/halo/tree/4fa36941309f5587513b15660c78c418b8486ffb/competition/metric_twins/claims/act/forecast/scale
+- Writeup interactivo: https://huggingface.co/spaces/morganlinton/when-should-a-coding-agent-say-done
+- Codigo de entrenamiento y evaluacion: https://github.com/morganlinton/halo/tree/codex/glimmer-repair/competition/glimmer_repair/claims/act/forecast/scale
 - Registros de decisiones: https://huggingface.co/datasets/morganlinton/glimmer-repair-decisions
+- Dataset de entrenamiento: https://huggingface.co/datasets/morganlinton/glimmer-code-repair-training
+- Dataset de evaluacion: https://huggingface.co/datasets/morganlinton/glimmer-code-repair-evaluation

@@ -5,7 +5,7 @@
   "author": "shinmegamiboson",
   "url": "https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9GB",
   "created_at": "2026-11-22T07:02:35.000Z",
-  "updated_at": "2026-12-12T04:31:52.000Z",
+  "updated_at": "2026-12-16T16:13:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 1338,
+  "downloads_30d": 1514,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

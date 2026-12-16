@@ -2,49 +2,50 @@
 
 ## Resumen
 
-DNA-175M es un modelo de generacion de texto publicado en Hugging Face por el usuario reaperdoesntknow, vinculado al portfolio de Convergent Intelligence LLC (Research Division). Segun las etiquetas del repositorio, emplea una arquitectura denominada "liquid-former" y esta orientado a generacion de texto conversacional. El nombre sugiere un modelo de aproximadamente 175 millones de parametros, aunque este dato no se confirma de forma explicita en la informacion disponible.
+DNA-175M es un modelo de generacion de texto de tipo transformer publicado en Hugging Face por el usuario reaperdoesntknow, asociado al marco de trabajo "Discrepancy Calculus" (DISC) de Convergent Intelligence LLC. El identificador del modelo sugiere un tamano de aproximadamente 175 millones de parametros, lo que lo situa en la categoria de modelos ligeros aptos para inferencia en hardware de consumo. El repositorio ocupa 0,7 GB y esta etiquetado con la arquitectura "liquid-former", una variante de transformer con dinamicas de estado continuo inspiradas en redes neuronales liquidas.
 
-La relevancia del modelo radica mas en el marco teorico que lo acompania que en sus especificaciones tecnicas: el autor lo enmarca dentro del llamado "Discrepancy Calculus (DISC)", un enfoque de teoria de la medida para analizar la brecha entre la salida esperada y la observada de un modelo. Conceptos como el operador de discrepancia, los conjuntos de salto y el "ghost imprinting" se presentan como innovaciones metodologicas del portfolio.
+El modelo se distribuye bajo la libreria transformers de Hugging Face con soporte para PyTorch y la pipeline de text-generation, e incluye la etiqueta "endpoints_compatible", lo que indica compatibilidad con los endpoints de inferencia gestionados de Hugging Face. La model card esta generada automaticamente y no contiene informacion sustantiva sobre datos de entrenamiento, licencia, idiomas o resultados de evaluacion, por lo que la mayor parte de las especificaciones tecnicas no estan disponibles.
 
-La model card esta practicamente vacia en cuanto a datos tecnicos verificables: no incluye informacion sobre datos de entrenamiento, hiperparametros, evaluacion, licencia ni idiomas. El repositorio tiene un tamano de 0,7 GB, lo que es coherente con un modelo de ese orden de parametros en precision de 16 bits, pero el resto de especificaciones debe considerarse no disponible.
+La relevancia de este modelo radica en su vinculacion con el marco teorico DISC, que propone tratar las singularidades del entrenamiento (plateaus de perdida, colapso de modos, olvido catastrofico) como senales estructurales en lugar de fallos a suavizar. El modelo acumula 1254 descargas en el momento de la consulta, aunque no cuenta con likes ni documentacion tecnica detallada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | liquid-former (segun tag del repositorio); transformer no especificado |
-| Parametros totales | no disponible (el nombre sugiere ~175M, sin confirmar) |
-| Parametros activos | no disponible |
+| Arquitectura | liquid-former (transformer con dinamicas de estado continuo) |
+| Parametros totales | ~175M (inferido del nombre del modelo; no confirmado en la model card) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en el Hub presumiblemente en safetensors/pytorch, sin confirmar) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 0,7 GB, libreria transformers/pytorch) |
+| Formato de pesos | safetensors / PyTorch (libreria transformers; tamano del repo 0,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-La unica referencia arquitectonica es la etiqueta "liquid-former", que apunta a una variante de redes neuronales con dinamica continua inspirada en los "liquid neural networks" (redes con estado dependiente de la entrada y ecuaciones diferenciales). No se dispone de detalle sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni objetivo de entrenamiento.
+La arquitectura declarada en los tags es "liquid-former", una familia de modelos que combina mecanismos de atencion con dinamicas de estado continuo inspiradas en las redes neuronales liquidas (Liquid Neural Networks). Este tipo de arquitectura busca adaptar la dinamica interna de la red en funcion de la entrada, lo que en teoria permite mejor generalizacion con menos parametros y cierta capacidad de adaptacion temporal. No se dispone de informacion sobre el numero de capas, dimensiones de atencion, mecanismo de posicionamiento ni detalles del tokenizador.
 
-No hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. La model card incluye secciones genericas de plantilla con el marcador "[More Information Needed]" en todos los apartados tecnicos, incluidos hiperparametros y regimen de entrenamiento. El unico contenido sustantivo es la seccion sobre el marco DISC, que describe conceptos teoricos (operador de discrepancia, conjuntos de salto, ghost imprinting) sin aportar detalles reproducibles sobre el entrenamiento concreto de este modelo.
+En cuanto al entrenamiento, la model card no proporciona informacion sobre el volumen de tokens, la composicion del dataset, el uso de RLHF o DPO, ni los hiperparametros empleados. El unico contexto tecnico disponible proviene de la seccion "Discrepancy Calculus Foundation", que describe el marco DISC como un enfoque de teoria de la medida para controlar la brecha entre la salida esperada y la observada de un modelo. Conceptos mencionados incluyen el operador de discrepancia (D), los conjuntos de salto (jump sets) y el "ghost imprinting", que describe la transferencia de conocimiento entre modelos profesor y estudiante a traves de la topologia del espacio de pesos. No hay evidencia en la informacion disponible de que estas tecnicas se hayan aplicado efectivamente al entrenamiento de DNA-175M.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation, por lo que el modelo esta pensado para continuar o generar texto.
-- Conversacion: la etiqueta "conversational" sugiere uso en dialogos multi-turno, aunque no se documenta el formato de prompt ni las plantillas de chat.
-- Razonamiento y codigo: no disponible; no hay evidencia de capacidades especificas mas alla de la generacion generica.
-- Tool calling / function calling: no disponible.
+- Generacion de texto autoregresiva mediante la pipeline text-generation de transformers.
+- Conversacion multi-turno, segun la etiqueta "conversational" del repositorio.
+- Compatibilidad con endpoints de inferencia gestionados de Hugging Face ("endpoints_compatible").
+- Capacidad de razonamiento, codigo, matematicas o vision: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado de chatbots ligeros: con ~175M parametros (segun el nombre) el modelo puede ejecutarse en CPU o GPU de gama baja para experimentar con dialogos conversacionales en entornos de desarrollo, siempre que se valide su calidad previamente.
-- Generacion de texto en entornos con recursos limitados: su tamano reducido permitiria desplegarlo en dispositivos edge o contenedores pequenos, util para demos y pruebas de concepto.
-- Investigacion sobre arquitecturas liquid-former: el modelo puede servir como referencia practica para estudiar variantes de redes con dinamica continua frente a transformers clasicos.
-- Experimentos academicos sobre el marco DISC: util para quienes quieran reproducir o analizar los conceptos de discrepancia descritos en el portfolio del autor.
-- Filtrado y clasificacion de texto auxiliar: tareas simples de continuacion o etiquetado donde no se requiera alta precision y se priorice el coste computacional.
-- Base para fine-tuning ligero: al ser un modelo pequeno, puede ajustarse en una unica GPU consumer para tareas de dominio especifico, aunque sin garantias documentadas de calidad base.
+- Prototipado rapido de chatbots conversacionales: con ~175M de parametros y 0,7 GB de pesos, el modelo puede cargarse en una GPU de consumo para experimentar con conversaciones multi-turno antes de escalar a modelos mayores.
+- Investigacion sobre arquitecturas liquid-former: el modelo sirve como referencia empirica para estudiar el comportamiento de transformers con dinamicas de estado continuo en tareas de generacion de texto.
+- Experimentos de destilacion y analisis de pesos: dado su marco teorico DISC, puede emplearse como sujeto de estudio para investigar transferencia de conocimiento entre modelos y analisis de singularidades en el entrenamiento.
+- Inferencia en entornos con recursos limitados: su tamano permite desplegarlo en CPU o en GPUs con poca VRAM para tareas de generacion de texto de baja latencia y proposito general.
+- Integracion en pipelines de Hugging Face Endpoints: la etiqueta endpoints_compatible facilita su despliegue como servicio gestionado para pruebas de concepto.
+- Evaluacion comparativa de marcos teoricos: investigadores interesados en el marco DISC pueden reproducir experimentos y comparar el comportamiento del modelo frente a transformers estandar del mismo tamano.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de ~175M parametros en fp16 ocuparia en torno a 350 MB de pesos; en fp32, unos 700 MB (coincidente con el tamano del repositorio).
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabria en cualquier GPU consumer moderna (RTX 3060, RTX 4090) e incluso en CPU.
-- Cabe en GPU consumer: presumiblemente si, dado el tamano, aunque no esta confirmado por el autor.
-- Opciones de despliegue: al ser un modelo de transformers, podria servirse con vLLM, TGI o llama.cpp si se generan pesos GGUF, pero no hay confirmacion de compatibilidad.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en precision completa (fp32) segun el tamano del repositorio; en fp16/bf16 alrededor de 0,35-0,4 GB; en cuantizacion de 8 bits o 4 bits, por debajo de 0,3 GB (estimaciones basadas en el tamano del modelo, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; tambien cabe en GPUs de datacenter como A100 o H100, aunque no las aprovecha.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con al menos 1 GB de VRAM; tambien es viable en CPU.
+- Opciones de despliegue: transformers (libreria declarada), Hugging Face Endpoints (etiqueta endpoints_compatible). No se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de rendimiento del modelo ni de especificaciones verificadas que permitan una comparacion rigurosa con alternativas de tamano similar (por ejemplo, modelos de ~150-200M parametros de la familia GPT-2 small o variantes ligeras de generacion de texto). Cualquier comparacion seria especulativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DNA-175M | ~175M (inferido) | no disponible | no disponible | Hugging Face (transformers) |
+| GPT-2 (124M) | 124M | 1024 tokens | MIT | Hugging Face (transformers) |
+| GPT-2 Medium (355M) | 355M | 1024 tokens | MIT | Hugging Face (transformers) |
+| SmolLM-135M | 135M | 2048 tokens | Apache 2.0 | Hugging Face (transformers) |
+
+La comparativa se ofrece a titulo orientativo: DNA-175M se situa en la misma categoria de tamano que GPT-2 y SmolLM-135M, pero carece de documentacion publica sobre contexto, licencia y rendimiento, lo que impide una comparacion rigurosa en terminos de calidad o capacidades.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre sesgos, datos de entrenamiento ni evaluacion, lo que impide auditar el modelo.
-- Riesgo de alucinacion: desconocido, pero esperable en modelos pequenos sin ajuste documentado.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; tratarlo como no apto para produccion hasta aclararlo.
-- Idiomas y contexto no documentados: no se puede garantizar soporte multilingue ni una ventana de contexto concreta.
-- Marco teorico sin validacion publica: las afirmaciones sobre Discrepancy Calculus y ghost imprinting no vienen acompanadas de resultados reproducibles en la informacion disponible.
-- Procedencia y mantenimiento: autor individual sin historial verificable en la ficha; el modelo se actualizo en 2026 pero sin changelog.
-- Uso en produccion desaconsejado sin evaluacion propia previa.
+- Sesgos conocidos: no disponible; no hay documentacion sobre sesgos ni sobre la composicion del dataset de entrenamiento.
+- Riesgo de alucinacion: no evaluado; al tratarse de un modelo de ~175M de parametros sin datos de evaluacion, es esperable una tasa alta de alucinacion en tareas de conocimiento factual.
+- Limitaciones de contexto o idioma: no disponible; no se declara longitud de contexto ni idiomas soportados.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no se puede asumir permiso de uso comercial sin consultar al autor.
+- La model card esta generada automaticamente y contiene marcadores "[More Information Needed]" en todas las secciones, lo que indica ausencia de documentacion tecnica verificable.
+- El marco teorico DISC y las referencias asociadas (DOI 10.57967/hf/8194, DOI 10.57967/hf/8165) no han sido verificados de forma independiente en la informacion disponible; se recomienda cautela antes de usar el modelo en produccion.
+- No se confirma que el modelo haya sido evaluado en tareas estandar (MMLU, HumanEval, GSM8K) ni que sus pesos correspondan realmente a la arquitectura liquid-former declarada.
+- El modelo no cuenta con likes ni con documentacion de la comunidad, lo que sugiere un uso muy limitado y poca validacion externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/DNA-175M
+- Hugging Face: https://huggingface.co/reaperdoesntknow/DNA-175M
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Documento del marco DISC: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
-- "Structure Over Scale": https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
-- "Three Teachers to Dual Cognition": https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy
-- Paper de referencia sobre impacto ambiental citado en la card: https://arxiv.org/abs/1910.09700
+- Documento DISC: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- Documento "Structure Over Scale": https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
+- Documento "Three Teachers to Dual Cognition": https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy
+- Paper de referencia sobre impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact

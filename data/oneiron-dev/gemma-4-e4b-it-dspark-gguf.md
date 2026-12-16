@@ -2,73 +2,76 @@
 
 ## Resumen
 
-Gemma-4-E4B-it DSpark es un modelo borrador (draft model) para decodificacion especulativa, publicado por oneiron-dev en formato GGUF y derivado de `rasyosef/gemma-4-E4B-it-dspark`, que a su vez parte de `google/gemma-4-E4B-it`. No es un modelo generativo autonomo: se carga junto al modelo objetivo en `llama.cpp` mediante `-md` y `--spec-type draft-dspark` para acelerar la inferencia proponiendo tokens que el modelo grande verifica en paralelo. Su utilidad practica es reducir la latencia de generacion del Gemma-4-E4B-it sin cambiar el motor ni el cliente.
+`oneiron-dev/gemma-4-E4B-it-DSpark-GGUF` es un modelo borrador (draft model) cuantizado en formato GGUF para decodificacion especulativa sobre `google/gemma-4-E4B-it`. Lo publica el usuario `oneiron-dev` y deriva directamente de `rasyosef/gemma-4-E4B-it-dspark` (variante F16), aplicando cuantizacion selectiva para reducir el consumo de VRAM sin penalizar la tasa de aceptacion. No es un modelo generativo autonomo: es un drafter que propone tokens que el modelo objetivo Gemma-4-E4B-it verifica en una sola pasada.
 
-La arquitectura es un transformer compacto de 4 capas con `block_size=8`, un vocabulario borrador nativo de 32.000 tokens (`d2t`), una cabeza Markov de rango 256 y una cabeza de confianza. Los pesos completos suman 546.566.145 parametros en el repositorio del Hub, aunque el cuerpo efectivo es mucho menor; el repo ocupa 4,0 GB e incluye varias variantes de cuantizacion del cuerpo y de la cabeza de salida.
+Tecnicamente implementa el esquema DSpark con `block_size=8`, 4 capas transformer, un vocabulario borrador `d2t` nativo de 32.000 tokens, una cabeza Markov de rango 256 y una cabeza de confianza. Los pesos ocupan 546.566.145 parametros (unos 4,0 GB de repositorio) y se ofrecen en varias combinaciones de cuantizacion (`Q4_0`, `Q4_K`, `Q3_K`, `Q6_K`, `Q8_0`). Su relevancia actual radica en que, segun las mediciones del autor en una RTX 4090 con `llama.cpp` upstream, eleva el rendimiento de decodificacion de 180,00 tok/s a 310,04 tok/s (1,722x) con una longitud de aceptacion media de 2,55 tokens y 5.056 MiB de VRAM pico.
 
-El interes actual esta en el rendimiento medido: sobre 80 prompts de MT-Bench en una RTX 4090 con `llama.cpp` upstream, la variante `Q4_K_S_MW1Q8-hq4` alcanza 310,04 tok/s frente a los 180,00 tok/s del objetivo sin borrador (1,722x), con 2,55 tokens aceptados por paso y cero divergencias greedy de margen amplio. La licencia es Apache-2.0 y el idioma declarado es unicamente ingles.
+La licencia es Apache 2.0 y el idioma declarado es ingles. El modelo esta pensado para integrarse en `llama-server` mediante los flags `-md` y `--spec-type draft-dspark`, sin necesidad de parches en el motor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer borrador para decodificacion especulativa (4 capas, `block_size=8`, cabeza Markov rango 256, cabeza de confianza, vocabulario borrador `d2t` de 32.000 tokens) |
-| Parametros totales | 546.566.145 (metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el borrador; el ejemplo de despliegue usa `-c 4096` en el servidor |
-| Tipos de cuantizacion | Cuerpo: `Q4_0_DS2`, `Q4_K_S_DS2`, `Q4_K_M_DS2`, `Q3_K_M_DS2`, `Q4_K_S`, `Q8_0_DS2`; cabeza `output.weight`: `Q4_0`, `Q4_K`, `Q6_K`, `Q8_0`; `markov_w1` y `conf_proj` en `F16` (con variante `Q8_0` de `markov_w1`) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`llama.cpp`) |
+| Arquitectura | Transformer (draft model DSpark para decodificacion especulativa), 4 capas, `block_size=8`, cabeza Markov de rango 256 y cabeza de confianza |
+| Parametros totales | 546.566.145 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma explicita; el vocabulario borrador `d2t` cubre 32.000 tokens y el modelo objetivo Gemma-4-E4B-it maneja 262.144 tokens |
+| Tipos de cuantizacion | Cuerpo: `Q4_0`, `Q4_K`, `Q3_K`; cabeza `d2t` de 32K: `Q4_0`, `Q4_K`, `Q6_K`; `markov_w1.weight`: `F16` o `Q8_0`; `output.weight` (32.000 filas): `Q4_0`, `Q4_K`, `Q6_K`, `Q8_0` |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador DSpark pensado para decodificacion especulativa en `llama.cpp`. Consta de 4 capas transformer, un `block_size` de 8, un vocabulario borrador nativo `d2t` de 32.000 tokens y un `output.weight` embebido de 32.000 filas. Incorpora una cabeza Markov de rango 256 (`markov_w1.weight` como lookup de entrada y `markov_w2.weight`) y una cabeza de confianza (`conf_proj.weight`) que estima la probabilidad de aceptacion de cada token propuesto. El borrador se deriva directamente del GGUF `F16` de `rasyosef/gemma-4-E4B-it-dspark`.
+El modelo es un draft model especializado para decodificacion especulativa DSpark sobre `google/gemma-4-E4B-it`. Consta de 4 capas transformer con `block_size=8`, un vocabulario borrador nativo `d2t` de 32.000 tokens, un `output.weight` embebido de 32.000 filas, una cabeza Markov de rango 256 (`markov_w1.weight`, `markov_w2.weight`) y una proyeccion de confianza (`conf_proj.weight`). Durante la decodificacion, el drafter propone hasta 5 tokens por paso desde el vocabulario `d2t` de 32.000 tokens y el modelo objetivo verifica esas propuestas contra su vocabulario completo de 262.144 tokens en una sola pasada.
 
-La publicacion no detalla el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esa informacion no esta disponible. Lo que si se documenta es el proceso de cuantizacion: se mantienen `markov_w1.weight` y `conf_proj.weight` en `F16` (con una variante compacta `Q8_0` del lookup) mientras se cuantizan las 4 capas transformer, `fc.weight`, `markov_w2.weight` y el `output.weight` embebido. La innovacion destacable es la combinacion de decodificacion especulativa con una cabeza Markov y una cabeza de confianza, que permite seleccionar dinamicamente cuantos tokens borrador proponer (`--spec-draft-n-max 5`, `--spec-draft-p-min 0`).
+La cuantizacion se aplica de forma selectiva: las 4 capas transformer, `fc.weight`, `markov_w2.weight` y el `output.weight` de 32.000 filas se cuantizan, mientras que `markov_w1.weight` (lookup de entrada) y `conf_proj.weight` se mantienen en `F16`, con una variante compacta `Q8_0` para el primero. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo RLHF o DPO; el modelo deriva de `rasyosef/gemma-4-E4B-it-dspark` en F16, que a su vez parte de `google/gemma-4-E4B-it`.
 
 ## Capacidades
 
-- Aceleracion de inferencia: actua como modelo borrador para `google/gemma-4-E4B-it` en `llama.cpp`, proponiendo tokens que el modelo objetivo verifica.
-- Integracion sin parches: se carga con `-md` y `--spec-type draft-dspark` en `llama.cpp` upstream, sin cambios en el motor ni en el cliente.
-- Compatibilidad con endpoints: etiquetado `endpoints_compatible`, pensado para servir via `llama-server`.
-- Decodificacion greedy y muestreo: validado tanto en greedy como en muestreo no greedy (`T=1.0`, `top_p=0.95`, `top_k=64`).
-- Rendimiento dependiente de la categoria: mayores aceleraciones en math (2,834x), extraction (2,305x) y coding (2,176x); menores en roleplay (1,309x) y writing (1,398x).
-- No es un modelo conversacional autonomo: no genera respuestas por si mismo, solo propone tokens para el modelo objetivo.
-- Capacidades multilingues: limitadas al ingles segun la model card.
+- Generacion de texto como draft model: propone tokens candidatos que el modelo objetivo Gemma-4-E4B-it verifica, acelerando la decodificacion.
+- Decodificacion especulativa con `block_size=8` y hasta 5 tokens propuestos por paso (`--spec-draft-n-max 5`).
+- Cabeza de confianza (`conf_proj.weight`) para filtrar propuestas de baja probabilidad (`--spec-draft-p-min`).
+- Cabeza Markov de rango 256 para modelar dependencias entre tokens propuestos.
+- Integracion nativa con `llama.cpp` upstream mediante `--spec-type draft-dspark` y `-md`.
+- Soporte de KV cache cuantizada (`q8_0`) en el motor, no en el modelo.
+- No es un modelo conversacional autonomo: no genera respuestas finales por si mismo, solo borradores para el modelo objetivo.
+- Capacidades multilingues: solo ingles declarado.
+- No dispone de tool calling, vision, audio ni modo de razonamiento propios; esas capacidades dependen del modelo objetivo Gemma-4-E4B-it.
 
 ## Casos de uso
 
-- Servicio de chat de baja latencia: desplegar `llama-server` con el objetivo `gemma-4-E4B-it-Q4_K_M.gguf` y este borrador para reducir el tiempo por token en atencion al cliente; la aceleracion de 1,722x sobre MT-Bench se traduce en respuestas perceptiblemente mas rapidas con el mismo hardware.
-- Generacion de codigo en produccion: con 390,86 tok/s en la categoria coding (2,176x), resulta adecuado para asistentes de autocompletado o pipelines de CI/CD que necesiten throughput alto en un solo flujo.
-- Procesamiento por lotes de extraccion de datos: la categoria extraction alcanza 414,00 tok/s (2,305x), util para tareas de parsing y estructuracion de documentos en serie.
-- Razonamiento matematico interactivo: con 510,05 tok/s en math (2,834x) y 4,34 tokens aceptados por paso, es la categoria donde mas se aprovecha el borrador para tutoring o resolucion de problemas paso a paso.
-- Despliegue en una sola GPU consumer: el pico de VRAM medido con objetivo `Q4_K_M`, borrador ganador y cache KV `q8_0` es de 5.056 MiB, por lo que cabe en una RTX 4090 y en GPUs de 8 GB o mas.
-- Evaluacion comparativa de tecnicas de aceleracion: sirve como referencia reproducible (run `NE-481-gemma4-e4b-dspark-eval-r2`) para medir el impacto de la decodificacion especulativa frente a `ngram-mod` o al MTP de Unsloth.
-- Prototipado con muestreo no greedy: con 287,80 tok/s a `T=1.0` (1,603x), es valido para aplicaciones creativas que requieran temperatura alta sin renunciar a la aceleracion.
+- Aceleracion de inferencia local de Gemma-4-E4B-it en una RTX 4090: cargar el drafter junto al objetivo con `-md` y `--spec-type draft-dspark` para pasar de 180,00 a 310,04 tok/s en decodificacion greedy, segun las mediciones del autor.
+- Servidores de chat de baja latencia con `llama-server`: usar el drafter en produccion para reducir el tiempo por token en conversaciones multi-turno, con un coste adicional de 1.482 MiB de VRAM pico sobre el objetivo solo.
+- Pipelines de generacion de codigo: el autor reporta 390,86 tok/s (2,176x) en la categoria `coding` de MT-Bench con el drafter `Q4_K_S_MW1Q8-hq4`, lo que resulta adecuado para autocompletado y generacion de codigo en IDE.
+- Extraccion estructurada de datos: 414,00 tok/s (2,305x) en la categoria `extraction`, util para pipelines de parseo y normalizacion de documentos con salidas repetitivas.
+- Razonamiento matematico y problemas STEM: 510,05 tok/s (2,834x) en `math` y 291,00 tok/s (1,616x) en `stem`, escenarios donde la decodificacion especulativa gana mas por la predictibilidad de los tokens.
+- Despliegue en entornos con VRAM limitada: las variantes `Q3_K_M` y `Q4_K_S` reducen el pico a 5.082-5.056 MiB frente a 5.784 MiB de la variante F16 oficial, manteniendo tasas de aceptacion de 2,49-2,55 tokens.
+- Evaluacion comparativa de tecnicas de aceleracion: usar las distintas combinaciones de cuantizacion del cuerpo y de la cabeza `d2t` para medir el impacto de la cuantizacion en la tasa de aceptacion y en el throughput.
+- Integracion en entornos de investigacion con `llama.cpp`: el modelo no requiere parches en el motor ni cambios en el cliente, lo que facilita su uso en scripts de evaluacion existentes.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en `llama.cpp` upstream sobre RTX 4090, `question.jsonl` (80 prompts MT-Bench, 8 categorias, greedy, `q8_0` KV cache), run `NE-481-gemma4-e4b-dspark-eval-r2`:
+Mediciones del autor en `llama.cpp` upstream sobre RTX 4090, `question.jsonl` (80 prompts MT-Bench, decoding greedy, KV cache `q8_0`), run `NE-481-gemma4-e4b-dspark-eval-r2`:
 
 | Arm | Weighted tok/s | vs Plain | Live acc. len | Peak VRAM (MiB) | Large-margin div |
 |---|---:|---:|---:|---:|---:|
 | Plain target (dos runs en frio) | 180,00 | baseline | — | — | — |
 | `ngram-mod` | 180,96 | 1,005x | — | — | — |
-| Unsloth MTP `Q8_0` | 325,23 | 1,807x | 2,68 | 3694 | — |
-| Official DSpark `F16` (rasyosef) | 288,22 | 1,601x | 2,56 | 5784 | — |
-| Official DSpark `Q8_0` (rasyosef) | 303,06 | 1,684x | 2,56 | 5282 | — |
-| DSpark Q4_0_DS2 + Q4_0 32K head | 309,13 | 1,717x | 2,53 | 5114 | 0 |
-| DSpark Q4_K_S_DS2 + Q4_0 32K head | 309,94 | 1,722x | 2,55 | 5116 | 0 |
-| DSpark Q4_K_M_DS2 + Q4_0 32K head | 309,61 | 1,720x | 2,55 | 5124 | 0 |
-| DSpark Q3_K_M_DS2 + Q4_0 32K head | 302,94 | 1,683x | 2,49 | 5082 | 0 |
-| **DSpark Q4_K_S + Q8_0 markov_w1 + Q4_0 32K head** | **310,04** | **1,722x** | **2,55** | **5056** | **0** |
-| DSpark Q4_K_S_DS2 + Q4_K 32K head | 309,24 | 1,718x | 2,55 | 5116 | 0 |
-| DSpark Q4_K_S_DS2 (Q6_K 32K head) | 309,05 | 1,717x | 2,55 | 5136 | 0 |
-| DSpark Q4_K_M_DS2 (Q6_K 32K head) | 308,57 | 1,714x | 2,55 | 5144 | 0 |
-| DSpark Q8_0_DS2 (Q8_0 32K head, F16 markov_w1) | 302,99 | 1,683x | 2,56 | 5342 | 0 |
+| Unsloth MTP `Q8_0` | 325,23 | 1,807x | 2,68 | 3.694 | — |
+| DSpark `F16` oficial (`rasyosef`) | 288,22 | 1,601x | 2,56 | 5.784 | — |
+| DSpark `Q8_0` oficial (`rasyosef`) | 303,06 | 1,684x | 2,56 | 5.282 | — |
+| DSpark `Q4_0_DS2` + cabeza `Q4_0` 32K | 309,13 | 1,717x | 2,53 | 5.114 | 0 |
+| DSpark `Q4_K_S_DS2` + cabeza `Q4_0` 32K | 309,94 | 1,722x | 2,55 | 5.116 | 0 |
+| DSpark `Q4_K_M_DS2` + cabeza `Q4_0` 32K | 309,61 | 1,720x | 2,55 | 5.124 | 0 |
+| DSpark `Q3_K_M_DS2` + cabeza `Q4_0` 32K | 302,94 | 1,683x | 2,49 | 5.082 | 0 |
+| **DSpark `Q4_K_S` + `Q8_0` `markov_w1` + cabeza `Q4_0` 32K** | **310,04** | **1,722x** | **2,55** | **5.056** | **0** |
+| DSpark `Q4_K_S_DS2` + cabeza `Q4_K` 32K | 309,24 | 1,718x | 2,55 | 5.116 | 0 |
+| DSpark `Q4_K_S_DS2` + cabeza `Q6_K` 32K | 309,05 | 1,717x | 2,55 | 5.136 | 0 |
+| DSpark `Q4_K_M_DS2` + cabeza `Q6_K` 32K | 308,57 | 1,714x | 2,55 | 5.144 | 0 |
+| DSpark `Q8_0_DS2` + cabeza `Q8_0` 32K + `markov_w1` F16 | 302,99 | 1,683x | 2,56 | 5.342 | 0 |
 
-Desglose por categoria para la variante ganadora:
+Desglose por categoria para el ganador `DSpark Q4_K_S + Q8_0 markov_w1 + Q4_0 32K head`:
 
 | Categoria | Weighted tok/s | vs Plain | Live acc. len |
 |---|---:|---:|---:|
@@ -81,42 +84,44 @@ Desglose por categoria para la variante ganadora:
 | stem | 291,00 | 1,616x | 2,39 |
 | writing | 251,92 | 1,398x | 2,04 |
 
-Muestreo no greedy (`T=1.0`, `top_p=0.95`, `top_k=64`, 16 prompts): objetivo sin borrador 179,48 tok/s; borrador ganador 287,80 tok/s (1,603x, 2,37 tokens aceptados).
+Muestreo no greedy (`T=1.0`, `top_p=0.95`, `top_k=64`, 16 prompts): objetivo solo 179,48 tok/s; drafter ganador 287,80 tok/s (1,603x, 2,37 de aceptacion media). VRAM pico con objetivo `gemma-4-E4B-it-Q4_K_M`, drafter ganador y KV cache `q8_0`: 5.056 MiB (objetivo solo: 3.574 MiB; sobrecoste del drafter: 1.482 MiB).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5.056 MiB de pico con objetivo `gemma-4-E4B-it-Q4_K_M`, borrador ganador y cache KV `q8_0`; el objetivo solo consume 3.574 MiB y el borrador anade 1.482 MiB.
-- GPU recomendadas: RTX 4090 (medida en los benchmarks); cualquier GPU con al menos 6 GB de VRAM libre para el conjunto objetivo + borrador.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB o mas (RTX 3060 Ti, 3070, 4060 Ti, 4070, 4080, 4090).
-- Opciones de despliegue: `llama.cpp` upstream con soporte `gemma4` y `--spec-type draft-dspark`; ejemplo con `llama-server -m ... -md ... -ngl 99 -ngld 99 -c 4096 -np 1 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --jinja --spec-type draft-dspark --spec-draft-n-max 5 --spec-draft-p-min 0`.
-- Throughput: 310,04 tok/s en greedy (MT-Bench 80) y 287,80 tok/s en muestreo no greedy con la variante `Q4_K_S_MW1Q8-hq4`.
-- Latencia: no se publican cifras de latencia por token; se infiere de la aceleracion de 1,722x sobre el objetivo.
+- VRAM pico con objetivo `gemma-4-E4B-it-Q4_K_M`, drafter `Q4_K_S_MW1Q8-hq4` y KV cache `q8_0`: 5.056 MiB (unos 4,94 GiB).
+- VRAM del objetivo solo: 3.574 MiB; sobrecoste del drafter: 1.482 MiB.
+- GPU de referencia en las mediciones: una RTX 4090 (24 GB); cabe holgadamente en GPU consumer de 8 GB o superiores siempre que el objetivo y el drafter se carguen con cuantizacion `Q4_K` y KV cache `q8_0`.
+- GPU recomendadas: RTX 4090 para las cifras publicadas; cualquier GPU con al menos 6 GB de VRAM libre para la combinacion objetivo `Q4_K_M` + drafter `Q4_K_S`.
+- Opciones de despliegue: `llama.cpp` upstream con soporte `gemma4` y `--spec-type draft-dspark`, y `llama-server` con los flags `-md`, `-ngl 99`, `-ngld 99`, `-c 4096`, `-np 1`, `-fa on`, `--cache-type-k q8_0`, `--cache-type-v q8_0`, `--jinja`, `--spec-type draft-dspark`, `--spec-draft-n-max 5`, `--spec-draft-p-min 0`.
+- Throughput medido: 310,04 tok/s en greedy y 287,80 tok/s con muestreo `T=1.0` sobre RTX 4090 con el objetivo `Q4_K_M`.
+- No se dispone de datos de latencia por token ni de throughput en otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Aceleracion medida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (tok/s en RTX 4090) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-it DSpark (este) | Borrador especulativo | 546.566.145 (repo) | 1,722x (Q4_K_S_MW1Q8-hq4) | Apache-2.0 | GGUF en Hugging Face |
-| rasyosef/gemma-4-E4B-it-dspark | Borrador especulativo | No disponible | 1,684x (`Q8_0`) | No disponible en la informacion | GGUF en Hugging Face |
-| Unsloth MTP `Q8_0` | Borrador especulativo (MTP) | No disponible | 1,807x | No disponible en la informacion | GGUF en Hugging Face |
-| `ngram-mod` | Borrador basado en n-gramas | No aplica | 1,005x | Integrado en `llama.cpp` | `llama.cpp` |
+| `oneiron-dev/gemma-4-E4B-it-DSpark-GGUF` (Q4_K_S_MW1Q8-hq4) | 546.566.145 | no disponible | 310,04 (1,722x vs plain) | apache-2.0 | Hugging Face, GGUF |
+| `rasyosef/gemma-4-E4B-it-dspark` (Q8_0) | no disponible | no disponible | 303,06 (1,684x vs plain) | no disponible | Hugging Face, GGUF |
+| `rasyosef/gemma-4-E4B-it-dspark` (F16) | no disponible | no disponible | 288,22 (1,601x vs plain) | no disponible | Hugging Face, GGUF |
+| Unsloth MTP `Q8_0` | no disponible | no disponible | 325,23 (1,807x vs plain) | no disponible | Hugging Face, GGUF |
+| `ngram-mod` (baseline en llama.cpp) | no aplica | no aplica | 180,96 (1,005x vs plain) | no disponible | incluido en llama.cpp |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: solo funciona como borrador junto a un GGUF de `google/gemma-4-E4B-it`; no genera respuestas por si mismo.
-- Dependencia de version: requiere `llama.cpp` upstream con soporte `gemma4` y `--spec-type draft-dspark`; versiones antiguas no lo cargaran.
-- Idioma: la model card declara unicamente ingles, por lo que la aceleracion en otros idiomas no esta validada.
-- Aceleracion variable por dominio: el rango medido va de 1,309x en roleplay a 2,834x en math; en tareas creativas o de escritura el beneficio es mucho menor.
-- Riesgo de alucinacion: el borrador no verifica sus propias propuestas; la calidad final depende del modelo objetivo, que si verifica, pero los benchmarks no cubren calidad de salida mas alla de las divergencias greedy (0 en margen amplio).
-- Sin datos de sesgo: no se publica informacion sobre sesgos del borrador ni del objetivo; las limitaciones del objetivo `gemma-4-E4B-it` aplican al resultado final.
-- Sin datos de entrenamiento: no se especifican dataset, numero de tokens ni proceso de alineacion, lo que impide evaluar riesgos de contaminacion.
-- Uso comercial: la licencia Apache-2.0 del borrador es permisiva, pero el modelo objetivo `google/gemma-4-E4B-it` tiene su propia licencia que debe revisarse por separado.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa por parte de la comunidad.
+- No es un modelo generativo autonomo: solo produce borradores para `google/gemma-4-E4B-it`; sin el modelo objetivo no genera respuestas utiles.
+- Requiere `llama.cpp` upstream con soporte `gemma4` y `--spec-type draft-dspark`; versiones antiguas o forks sin ese soporte no podran cargarlo.
+- Los benchmarks publicados corresponden a una unica GPU (RTX 4090), un unico conjunto de 80 prompts MT-Bench y decoding greedy; el rendimiento en otras GPU, contextos mas largos o lotes mayores no esta medido.
+- El sobrecoste de VRAM del drafter es de 1.482 MiB sobre el objetivo solo; en GPU con menos de 6 GB libres la combinacion puede no caber.
+- El idioma declarado es solo ingles; no hay evaluacion multilingue publicada.
+- La tasa de aceptacion cae en categorias como `roleplay` (1,309x) y `writing` (1,398x), por lo que la ganancia es menor en texto creativo y conversacional.
+- La licencia Apache 2.0 se aplica a este repositorio, pero el modelo base `google/gemma-4-E4B-it` tiene su propia licencia (no detallada en la informacion disponible); conviene verificar los terminos del modelo base antes de uso comercial.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad del drafter; al no generar texto final, esos riesgos dependen del modelo objetivo.
+- El autor reporta 0 divergencias greedy de gran margen en las pruebas, pero no se han publicado evaluaciones independientes que lo confirmen.
+- El repositorio tiene 0 likes y 1.969 descargas en el momento de la consulta; es un proyecto de un autor individual sin validacion de terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oneiron-dev/gemma-4-E4B-it-DSpark-GGUF
+- Hugging Face: https://huggingface.co/oneiron-dev/gemma-4-E4B-it-DSpark-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Borrador de origen: https://huggingface.co/rasyosef/gemma-4-E4B-it-dspark
-- GGUF del objetivo usados en el ejemplo: https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF
-- Repositorio de `llama.cpp`: https://github.com/ggml-org/llama.cpp
+- Modelo DSpark de origen: https://huggingface.co/rasyosef/gemma-4-E4B-it-dspark
+- GGUF del objetivo citado en el ejemplo: https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF

@@ -2,95 +2,89 @@
 
 ## Resumen
 
-Veil OTP es un clasificador binario de muy pequeno tamano desarrollado por pinaltech para la aplicacion de correo Picacho. Su unica funcion es decidir si un numero o cadena alfanumerica que aparece en un correo electronico constituye un codigo de inicio de sesion, verificacion o un codigo de un solo uso (OTP), de modo que la aplicacion pueda ocultarlo como `••••••` en el asunto, el cuerpo del mensaje y las notificaciones. No es un modelo generativo ni un asistente: es un componente de privacidad embebido en un cliente de correo.
+Veil OTP es un clasificador binario de código de un solo uso (OTP) desarrollado por pinaltech para la aplicación de correo Picacho. Su función es decidir si un número o cadena alfanumérica presente en un correo electrónico es un código de inicio de sesión, verificación o un solo uso, de modo que la aplicación pueda ocultarlo como `••••••` en el asunto, el cuerpo del mensaje y las notificaciones. No es un modelo generativo: es un clasificador ligero de bolsa de características (estilo fastText) que puntúa candidatos extraídos del texto.
 
-Tecnicamente se trata de una red de tipo bag-of-features al estilo fastText, con una capa oculta de 16 unidades y una salida logistica, que suma aproximadamente 260.000 pesos (alrededor de 1 MB). El modelo no procesa lenguaje de forma general: extrae caracteristicas deterministas (palabras vecinas, formas del candidato, conceptos lexicos multilingues) y las proyecta en 16.384 cubos mediante hashing. Se distribuye en dos formatos equivalentes: `otp-v1.mlmodel` para Core ML en macOS y `otp-v1.bin` para el runtime propio de Picacho en Windows y Linux.
-
-Su relevancia es acotada pero clara: demuestra como resolver una tarea de clasificacion linguistica sensible a la privacidad con un modelo de 1 MB que corre en local, sin enviar correo a servidores externos, y con cobertura de mas de 35 idiomas y multiples sistemas de digitos (ASCII, fullwidth, arabigo-indico, persa, devanagari, bengali y thai). La licencia MIT y la publicacion del codigo de entrenamiento en el repositorio de Picacho facilitan su auditoria y reutilizacion.
+Técnicamente es una red de una capa oculta de 32 unidades y salida logística, con aproximadamente 1.050.000 pesos almacenados como enteros de 8 bits con una escala por fila (formato `PICAOTP2`, 1,18 MB). El modelo se ejecuta en el runtime nativo de Picacho (`NativeModel`), no en un framework de inferencia estándar, y se descarga bajo demanda desde Hugging Face con verificación de tamaño y SHA-256. Su relevancia radica en que resuelve un problema muy concreto de privacidad en clientes de correo con un modelo de ~1 MB que cabe en cualquier dispositivo, incluidos móviles, y que cubre más de 35 idiomas y varios sistemas de dígitos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red bag-of-features estilo fastText: embedding disperso con hashing (16.384 cubos), una capa oculta de 16 unidades y salida logistica |
-| Parametros totales | Aproximadamente 260.000 pesos (1 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como ventana de transformer; analiza cada candidato con 200 caracteres a cada lado y el asunto del mensaje |
-| Tipos de cuantizacion | No disponible; el modelo se distribuye en precision de entrenamiento (formato binario propio y Core ML) |
-| Idiomas soportados | Ingles, espanol, aleman, frances, portugues, italiano, neerlandes, sueco, polaco, japones, chino simplificado y tradicional, coreano, ruso, ucraniano, turco, arabe, persa, hebreo, hindi, bengali, indonesio, malayo, vietnamita, thai, griego, checo, eslovaco, danes, noruego, finlandes, rumano, hungaro, catalan, croata, búlgaro, tagalo y suajili |
+| Arquitectura | Red de bolsa de características (fastText): una capa oculta de 32 unidades y salida logística |
+| Parametros totales | ~1.050.000 pesos (enteros de 8 bits con escala por fila) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (clasificador por candidato, no generativo) |
+| Tipos de cuantizacion | Pesos de 8 bits con escala por fila (formato `PICAOTP2`, 1,18 MB) |
+| Idiomas soportados | Inglés, español, alemán, francés, portugués, italiano, neerlandés, sueco, polaco, japonés, chino (simplificado y tradicional), coreano, ruso, ucraniano, turco, árabe, persa, hebreo, hindi, bengalí, indonesio, malayo, vietnamita, tailandés, griego, checo, eslovaco, danés, noruego, finés, rumano, húngaro, catalán, croata, búlgaro, tagalo y suajili |
 | Licencia | MIT |
-| Formato de pesos | `otp-v1.mlmodel` (Core ML, macOS) y `otp-v1.bin` (runtime propio de Picacho, Windows y Linux) |
+| Formato de pesos | `otp-v2.bin` (formato propio `PICAOTP2`); no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red de clasificacion binaria con estructura de bolsa de caracteristicas. Para cada candidato detectado por un patron previo (grupos alfanumericos de 4 a 10 caracteres, secuencias de digitos de 4 a 10 en cualquier escritura, grupos con guiones o espacios, opcionalmente con prefijo corto) se construye un vector disperso con: las palabras anteriores y posteriores y sus cuatro primeras letras, las palabras y pares de palabras mas cercanos, los caracteres adyacentes, la forma del candidato (`999999`, `A-999999`), si esta en linea propia o en el asunto, las palabras del asunto y los conceptos lexicos que activan las palabras cercanas. Los conceptos se definen en `lexicon.json` (code, verify, sign in, one-time, expiry, don't share, order, money, shipping, contact, promotion, reference) con raices en todos los idiomas soportados, de modo que "код", "コード" y "kód" activan el mismo concepto. Todas las caracteristicas se proyectan en 16.384 cubos mediante hashing.
+El modelo no es un transformer ni un modelo de lenguaje: es un clasificador de bolsa de características al estilo fastText con una capa oculta de 32 unidades y una salida logística. El pipeline de inferencia consta de tres etapas: un buscador en dos pasadas que localiza candidatos numéricos (grupos con guiones, dígitos en cualquier script, caracteres separados por espacios o saltos de línea, etc.), una tokenización en palabras y bigramas de caracteres para scripts sin espacios (chino, japonés, tailandés, lao, jemer, birmano) y la extracción de características que se hash en 32.768 posiciones. Las características incluyen palabras vecinas, forma normalizada del candidato, indicadores estructurales (posición en el documento, línea propia, asunto) y conceptos de un léxico (`lexicon_v2.json`) como código, verificar, inicio de sesión, caducidad, no compartir, pedido, dinero, envío, promoción, etc. Un candidato con puntuación igual o superior a 0,5 se clasifica como código.
 
-La red tiene una capa oculta de 16 unidades y una salida logistica; un candidato con puntuacion igual o superior a 0,3 se clasifica como codigo. El entrenamiento es determinista y utiliza correo sintetico generado por `data.py`: mensajes de inicio de sesion en los idiomas listados, correos llenos de numeros que no son codigos (pedidos, facturas, seguimiento, reservas, telefonos, direcciones, terminaciones de cuenta, cupones, claves de licencia, identificadores de reunion) y mensajes de inicio de sesion con otro numero junto al codigo. El codigo de entrenamiento (`train.py`, `features.py`, `lexicon.json`, `parity.json`) vive en el directorio `models/otp/` del repositorio de Picacho y `parity.json` se verifica con la prueba `cargo test matches_the_training_code`.
+El entrenamiento es determinista y se realiza con NumPy (`train.py`) sobre correo sintético generado por `data.py` y `data_neg.py`: 400.000 mensajes y aproximadamente 1,68 millones de candidatos, con dropout léxico y ponderación de ejemplos difíciles en dos etapas. Los datos incluyen correos de inicio de sesión en los idiomas listados (también con códigos partidos en caracteres) y correos llenos de números que no son códigos (resúmenes de Quora y boletines, códigos postales de EE. UU. e internacionales, correos de enlace mágico sin código, pedidos, facturas, referencias de seguimiento, códigos de error de CI, teléfonos, direcciones, cupones, claves de licencia, etc.). El léxico se compiló en la aplicación (`src/manage/local_ai/otp.rs`), por lo que cualquier cambio en el léxico exige actualizar tanto la app como el modelo.
 
 ## Capacidades
 
-- Clasificacion binaria de candidatos a codigo de inicio de sesion, verificacion u OTP en el cuerpo, el asunto y las notificaciones de un correo electronico.
-- Deteccion de candidatos en multiples formatos: grupos con guiones (`BAJ6K-654XM`), pares de grupos de 3 a 4 digitos (`482 913`, `482-913`), cadenas alfanumericas de 4 a 10 caracteres (`AB12CD`, `482913`) y secuencias de 4 a 10 digitos en cualquier escritura (`４８２９１３`, `٤٨٢٩١٣`), opcionalmente con prefijo corto (`G-482913`).
-- Exclusion explicita de fragmentos de numeros de telefono, fechas e importes.
-- Soporte de digitos ASCII, fullwidth, arabigo-indicos, persas, devanagari, bengali y thai.
-- Cobertura multilingue de mas de 35 idiomas, con segmentacion especifica para escrituras sin espacios (chino, kana japones, thai, lao, jemer, birmano) mediante pares de caracteres solapados.
-- Uso de conceptos lexicos multilingues para reconocer vocabulario de codigo aunque el numero este lejos de las palabras que lo nombran.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas ni vision.
+- Clasificación binaria de candidatos numéricos o alfanuméricos como código OTP o no OTP.
+- Detección de códigos en múltiples formatos: grupos con guiones (`BAJ6K-654XM`), grupos de dos dígitos (`48 29 13`), grupos de 3-4 dígitos o alfanuméricos (`482 913`, `A1B 2C3`), cadenas de 4-10 caracteres alfanuméricos, dígitos en cualquier script (ASCII, ancho completo, árabe-índico, persa, devanagari, bengalí, tailandés) y caracteres individuales separados por espacios, guiones o saltos de línea.
+- Soporte multilingüe en más de 35 idiomas, con segmentación específica para scripts sin espacios.
+- Uso de características contextuales: palabras vecinas, asunto, posición en el documento, número de candidatos y conceptos léxicos en ventanas de 200 caracteres, misma línea, misma frase y línea de etiqueta previa.
+- Señales estructurales suaves para descartar falsos positivos: pares `ST ZIP` de EE. UU., frases `"X code"` no OTP, URL, líneas de copyright, monedas y cabeceras de resumen.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de pensamiento: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Ocultacion de codigos en clientes de correo: integrado en Picacho, el modelo decide que numeros enmascarar como `••••••` en el asunto, el cuerpo y las notificaciones, protegiendo al usuario de filtraciones visuales en pantallas compartidas o bloqueadas.
-- Filtrado de privacidad en capturas y previsualizaciones: un cliente de correo puede aplicar el clasificador antes de renderizar notificaciones del sistema o vistas previas, evitando que un OTP aparezca en la pantalla de bloqueo.
-- Extension para otros clientes de correo de escritorio: dado su tamano (1 MB) y su licencia MIT, puede integrarse como dependencia en aplicaciones de correo en Rust o en otros lenguajes que repliquen la extraccion de caracteristicas descrita en `features.py`.
-- Procesamiento local en dispositivos con recursos limitados: el modelo corre sin GPU y sin conexion, lo que lo hace apto para portatiles, equipos de sobremesa modestos y entornos donde el correo no puede salir del dispositivo.
-- Clasificacion previa en pipelines de seguridad: puede actuar como primer filtro para etiquetar mensajes que contienen codigos de acceso y aplicarles politicas de retencion, cifrado o cuarentena antes de un analisis mas costoso.
-- Investigacion en extraccion de entidades sobre correo multilingue: sirve como referencia reproducible (entrenamiento determinista, `parity.json` y lexico publico) para estudiar la deteccion de codigos OTP en 35 idiomas sin depender de modelos generativos grandes.
-- Generacion de datos de prueba y evaluacion: el codigo de entrenamiento y el generador sintetico permiten crear corpus etiquetados de correos con y sin codigos para validar otros sistemas.
+- Ocultación de códigos en clientes de correo: Picacho integra el modelo en la ruta `Settings → Local AI → Hide sign-in codes` para enmascarar como `••••••` el código en el asunto, el cuerpo y las notificaciones, evitando que quede visible en pantallas o capturas.
+- Filtrado de notificaciones push: al clasificar el candidato antes de mostrar la notificación, se puede sustituir el código por máscara y reducir la exposición en pantallas de bloqueo.
+- Detección de códigos en correos multilingües: el soporte de más de 35 idiomas y de dígitos en varios scripts permite procesar bandejas con correos de servicios internacionales sin reglas específicas por idioma.
+- Extracción previa a la copia automática: la función "Copy Code" de Picacho puede usar la puntuación del modelo para elegir el candidato correcto y copiarlo en dígitos ASCII.
+- Reducción de falsos positivos en correos con muchos números: al descartar códigos postales, importes, referencias de pedido, cupones o claves de licencia, el modelo evita enmascarar números que el usuario necesita ver.
+- Procesamiento local en dispositivos con recursos limitados: con 1,18 MB de pesos y un runtime nativo, el modelo se ejecuta en móviles y equipos de escritorio sin GPU ni dependencias de frameworks de inferencia.
+- Auditoría de privacidad en pipelines de correo: puede integrarse como paso de clasificación en un servidor de correo para marcar mensajes que contienen códigos OTP antes de almacenarlos o reenviarlos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son las metricas sobre mensajes construidos a partir de plantillas excluidas del entrenamiento:
-
-| Plantillas retenidas | Precision | Recall | Mensajes exactamente correctos |
+| Evaluación | Precisión | Recuperación | Mensajes exactamente correctos |
 |---|---|---|---|
-| Ingles (y otras plantillas en escritura latina) | 95% | 100% | 97% |
-| Plantillas en los idiomas mas recientes | 97% | 96% | 96% |
+| Plantillas inglesas (y de script latino) reservadas | 100,0% | 98,6% | 99,5% |
+| Plantillas reservadas en los demás idiomas | 100,0% | 98,2% | 99,3% |
+| Suite del mundo real (Quora, ZIP, enlaces de autenticación, códigos partidos) | 100,0% | 100,0% | 100,0% (86/86) |
 
-El autor advierte que el lexico se escribio conociendo todas las plantillas, por lo que la segunda fila es optimista para un idioma no visto. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible, y no serian aplicables a un clasificador de esta naturaleza.
+Las evaluaciones se realizaron sobre 6.000 mensajes por conjunto construidos con plantillas excluidas del entrenamiento y sobre una suite independiente de 86 casos reales (`eval_real.py`). El autor advierte que el léxico se escribió conociendo todas las plantillas, por lo que la fila de otros idiomas es optimista para lenguas no vistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB; el modelo es de 1 MB y esta pensado para ejecucion en CPU.
-- GPU recomendadas: ninguna; no requiere aceleracion grafica. En macOS se ejecuta mediante Core ML, que puede usar la Neural Engine o la GPU del sistema de forma opcional.
-- Cabe en cualquier GPU de consumo y en cualquier CPU moderna; el requisito practico es despreciable frente al resto de la aplicacion.
-- Opciones de despliegue: Core ML en macOS (`otp-v1.mlmodel`) y el runtime propio de Picacho en Windows y Linux (`otp-v1.bin`, implementado en `src/manage/local_ai/runtime.rs`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta arquitectura.
-- Latencia y throughput: no disponibles de forma explicita; por el tamano del modelo y la naturaleza de bolsa de caracteristicas, la inferencia es del orden de microsegundos a milisegundos por candidato en CPU.
+- VRAM estimada para inferencia: inferior a 10 MB; el archivo de pesos ocupa 1,18 MB y el modelo se ejecuta en CPU.
+- GPU recomendadas: no requiere GPU; funciona en CPU en dispositivos móviles y de escritorio.
+- Cabe en cualquier GPU consumer y en dispositivos sin GPU.
+- Opciones de despliegue: runtime nativo de Picacho (`NativeModel` en `src/manage/local_ai/runtime.rs`); no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (clasificadores ligeros de deteccion de codigos OTP en correo electronico) en la documentacion proporcionada. La comparativa con modelos de lenguaje generativos no seria significativa por diferencia de tarea, tamano y requisitos.
+No se dispone de modelos comparables publicados en la información proporcionada. Veil OTP es un clasificador específico de OTP integrado en una aplicación concreta, sin alternativas equivalentes documentadas en la ficha.
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Veil OTP | ~260.000 (1 MB) | 200 caracteres por lado del candidato | Clasificacion de codigos OTP | MIT | Hugging Face y repositorio de Picacho |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Veil OTP (pinaltech) | ~1,05 M | no aplica (clasificador) | MIT | Hugging Face, formato `PICAOTP2` |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo clasifica candidatos previamente detectados por un patron; si el patron no captura un formato de codigo, el modelo nunca lo evaluara.
-- El entrenamiento es sintetico y basado en plantillas; el propio autor reconoce que el correo real contendra formulaciones no cubiertas y que mas ejemplos variados mejorarian el rendimiento.
-- Las metricas para idiomas incorporados tarde son optimistas porque el lexico se construyo conociendo todas las plantillas.
-- Riesgo de falsos positivos y negativos en mensajes con muchos numeros (facturas, reservas, seguimiento) o con codigos junto a otros numeros.
-- La segmentacion de escrituras sin espacios se hace por pares de caracteres solapados, lo que puede introducir ruido en chino, japones o thai.
-- Un cambio en el lexico requiere actualizar tanto el modelo como la aplicacion, ya que el lexico esta compilado dentro de Picacho.
-- La licencia MIT permite uso comercial y modificacion, pero no se ofrece garantia alguna sobre el modelo.
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta herramientas ni agentes, y no debe evaluarse con benchmarks de LLM.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano reportado es de 0,0 GB, por lo que la adopcion externa es practicamente inexistente.
+- El léxico se construyó conociendo todas las plantillas de entrenamiento, por lo que el rendimiento en idiomas o formulaciones no vistas puede ser inferior al reportado.
+- El modelo está diseñado para correo de inicio de sesión; su comportamiento en otros dominios (mensajes de chat, SMS, documentos) no está evaluado.
+- No es un modelo generativo ni un LLM: no puede razonar, resumir ni responder preguntas.
+- El formato de pesos es propietario (`PICAOTP2`) y el runtime es el nativo de Picacho; no hay herramientas estándar de inferencia publicadas.
+- Cualquier cambio en el léxico requiere actualizar la aplicación además del modelo, lo que limita su reutilización independiente.
+- La licencia MIT permite uso comercial, pero el modelo depende de la aplicación Picacho para su despliegue práctico.
+- Riesgo de alucinación no aplica como tal, pero sí existe riesgo de falsos positivos y falsos negativos en candidatos ambiguos (por ejemplo, números que coinciden con códigos postales o referencias).
+- La información disponible no detalla sesgos por idioma ni comportamiento en correos con codificaciones mixtas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pinaltech/veil-otp
-- Repositorio de Picacho: https://github.com/pinaltech/Picacho
-- Codigo de entrenamiento y datos: directorio `models/otp/` del repositorio de Picacho (`train.py`, `data.py`, `features.py`, `lexicon.json`, `parity.json`)
-- Runtime de Picacho: `src/manage/local_ai/runtime.rs`
-- Integracion en la aplicacion: `src/manage/local_ai/mod.rs` y `src/manage/local_ai/otp.rs`
+- Hugging Face: https://huggingface.co/pinaltech/veil-otp
+- Repositorio de Picacho (referenciado en la model card): `src/manage/local_ai/mod.rs`, `src/manage/local_ai/runtime.rs`, `src/manage/local_ai/otp.rs`
+- Archivos de entrenamiento y evaluación mencionados: `train.py`, `data.py`, `data_neg.py`, `features.py`, `lexicon_v2.json`, `parity.json`, `eval_real.py`
+- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

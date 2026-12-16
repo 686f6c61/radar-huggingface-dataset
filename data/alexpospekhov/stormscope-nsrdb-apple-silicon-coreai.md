@@ -2,59 +2,54 @@
 
 ## Resumen
 
-StormScope-NSRDB-Apple-Silicon-CoreAI es una conversión nativa al runtime Core AI de Apple del modelo nvidia/StormScope-NSRDB, un regresor determinista de irradiancia solar desarrollado por el equipo NVIDIA Earth-2. El modelo original es una U-Net de tipo StormCastUNet con 6,65 millones de parámetros que predice irradiancia global horizontal (GHI) a 3 km de resolución sobre una rejilla de 1024x1792 píxeles que cubre los Estados Unidos continentales (CONUS). Esta conversión, obra del desarrollador independiente alexpospekhov, empaqueta el modelo para ejecutarse en la GPU Metal de los chips Apple Silicon mediante compilación ahead-of-time, sin dependencia de PyTorch en tiempo de inferencia.
+StormScope-NSRDB-Apple-Silicon-CoreAI es una conversión nativa a Apple Core AI del modelo nvidia/StormScope-NSRDB, un regresor determinista de irradiancia solar de 6,65 millones de parámetros basado en StormCastUNet. El modelo original, desarrollado por el equipo NVIDIA Earth-2, predice irradiancia solar global (GHI) sobre una rejilla de 1024x1792 píxeles que cubre los Estados Unidos continentales (CONUS) a 3 km de resolución espacial, usando 15 canales de entrada procedentes de observaciones GOES.
 
-La relevancia de esta ficha radica en que demuestra la viabilidad de llevar modelos científicos de predicción meteorológica y solar a hardware de consumo. El paquete incluye tres variantes compiladas (FP16 full-CONUS, FP32 full-CONUS y FP16 por teselas de 256x256) con paridad numérica verificada frente a un oráculo FP64 independiente, y benchmarks medidos en un M3 Max. Es un caso práctico de despliegue on-device para aplicaciones de energía solar, agroindustria o investigación climática que necesiten inferencia local sin GPU de datacenter.
+La conversión, realizada por alexpospekhov, compila el grafo por adelantado para la GPU Metal de Apple Silicon en tres variantes: CONUS completo en FP16, CONUS completo en FP32 y un mosaico de 256x256 en FP16. Es relevante porque permite ejecutar inferencia meteorológica de alta resolución completamente en local sobre hardware Apple, sin depender de GPU de centro de datos, con paridad numérica verificada frente a un oráculo FP64 independiente y frente a la referencia PyTorch FP32.
 
-El modelo no es un LLM: no genera texto ni razona, sino que produce mapas de irradiancia a partir de un tensor de entrada de 15 canales (observaciones GOES). Su licencia es OpenMDW-1.1, heredada del modelo base de NVIDIA.
+El modelo no es un modelo de lenguaje: es un modelo de visión/regresión espacial con etiqueta de pipeline "other", orientado a predicción de irradiancia solar y aplicaciones de energía solar y meteorología.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StormCastUNet (U-Net con bloques residuales SongUNet, skip_scale = sqrt(0.5)) |
-| Parametros totales | 6,65 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision/regresion espacial, no secuencial) |
-| Tipos de cuantizacion | FP16 y FP32 compilados; no se distribuyen pesos en otros formatos |
-| Idiomas soportados | en (etiqueta del repo; el modelo no procesa lenguaje) |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | paquetes compilados Core AI `.h15c.aimodelc` (sin pickles) |
-| Resolucion de salida | 1024x1792 px (full-CONUS) o 256x256 px (tesela) |
-| Canales de entrada | 15 (`goes_cond`) |
-| Salida | `ghi_pred` (irradiancia global horizontal, W/m2) |
-| Tamano del repo | 0,1 GB |
+| Arquitectura | StormCastUNet (U-Net con bloques residuales SongUNet, factor de escala de skip `sqrt(0.5)`) |
+| Parametros totales | 6,65 millones (6.65M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen/regresión espacial; entrada 15x1024x1792) |
+| Tipos de cuantizacion | FP16 y FP32 (variantes compiladas; no se documentan cuantizaciones INT8/INT4) |
+| Idiomas soportados | en (etiqueta de la model card; el modelo no procesa texto) |
+| Licencia | OpenMDW-1.1 (heredada del modelo base NVIDIA) |
+| Formato de pesos | Paquetes compilados Core AI `.h15c.aimodelc` (con `SHA256SUMS`); repo de 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una U-Net determinista de tipo StormCastUNet con 6,65 M de parámetros, diseñada para regresión de irradiancia solar a 3 km sobre CONUS. La conversión preserva el factor de escalado residual `skip_scale = sqrt(0.5)` en cada bloque SongUNet; según el autor, omitirlo degrada la paridad por debajo de 15 dB de SNR. Los grafos estáticos (1024x1792 completo y tesela 256x256) se exportaron con coreai-torch 0.4.4 y se compilaron ahead-of-time con coreai-build 3610.5.4 para macOS 27.3, con especialización en GPU Metal.
+La arquitectura es StormCastUNet, una U-Net determinista con bloques residuales SongUNet. La entrada es un tensor de 15 canales de observaciones GOES con forma (1, 15, 1024, 1792) y la salida es una predicción de irradiancia solar global (`ghi_pred`) sobre la misma rejilla de 1024x1792 píxeles, equivalente a 1.835.008 píxeles de salida en la rejilla completa. Durante el port se preservó explícitamente el factor de escala de los saltos residuales `skip_scale = sqrt(0.5)` dentro de cada bloque residual SongUNet; según la model card, omitir esta escala reduce la paridad por debajo de 15 dB SNR.
 
-No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición de datos ni si hubo ajuste por RLHF/DPO en la información proporcionada; el modelo original es de NVIDIA Earth-2 y esta conversión no altera los pesos entrenados, solo su representación y empaquetado. La innovación técnica destacable es la verificación de paridad numérica sobre los 1.835.008 píxeles de salida de la rejilla completa contra un oráculo IEEE-754 de doble precisión (FP64) independiente, con similitud coseno de 0,9999999 en FP16 y 1,0000000 en FP32.
+Los pesos originales fueron entrenados por NVIDIA Corporation y publicados en nvidia/StormScope-NSRDB. La model card de esta conversión no detalla el número de tokens, la composición del dataset ni si hubo RLHF/DPO (no aplica a un regresor). La información disponible sobre el proceso de conversión indica que los grafos estáticos se exportaron con coreai-torch 0.4.4 y se compilaron ahead-of-time con coreai-build 3610.5.4 para macOS 27.3, verificando la paridad numérica de los 1.835.008 píxeles de salida frente a un oráculo IEEE-754 FP64 independiente.
 
 ## Capacidades
 
-- Predicción determinista de irradiancia solar global horizontal (GHI) a 3 km de resolución sobre CONUS.
-- Entrada de 15 canales de observaciones GOES (`goes_cond`) y salida de mapa de irradiancia `ghi_pred`.
-- Inferencia full-frame de 1024x1792 píxeles o por teselas de 256x256 píxeles.
-- Ejecución on-device en GPU Metal de Apple Silicon (especialización GPU compilada en menos de 2 s).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- No tiene capacidades multilingües ni de generación de texto.
-- No incluye modo thinking, visión general, audio ni otras modalidades fuera de la regresión espacial.
-- Empaquetado sin archivos pickle, solo paquetes compilados `.aimodelc`.
+- Predicción determinista de irradiancia solar global (GHI) sobre CONUS a 3 km de resolución (rejilla 1024x1792).
+- Regresión espacial a partir de 15 canales de entrada GOES (`goes_cond`).
+- Ejecución on-device en Apple Silicon mediante Core AI sobre GPU Metal.
+- Tres variantes compiladas: CONUS completo FP16, CONUS completo FP32 y mosaico 256x256 FP16.
+- No soporta generación de texto, tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidades multilingües: no aplica; el modelo no procesa lenguaje natural.
+- No dispone de modo de razonamiento (thinking), visión general ni audio; su única modalidad es la regresión sobre datos satelitales GOES.
 
 ## Casos de uso
 
-- Predicción solar local para instalaciones fotovoltaicas: el modelo genera mapas de GHI a 3 km sobre CONUS, útiles para estimar generación en plantas solares y planificar despacho energético con resolución espacial alta.
-- Investigación climática y meteorológica on-device: un investigador puede ejecutar la predicción full-CONUS en un Mac con M3 Max sin acceso a GPU de datacenter, facilitando reproducibilidad y experimentación local.
-- Aplicaciones agroindustriales: estimación de radiación incidente sobre cultivos para modelos de evapotranspiración y planificación de riego, con inferencia local en portátiles Apple.
-- Validación y benchmarking de portes: el paquete sirve como referencia de paridad numérica (SNR hasta 129,46 dB en FP32) para verificar conversiones de modelos científicos a Core AI.
-- Prototipado de productos energéticos en el borde: desarrolladores pueden integrar la inferencia en apps macOS que necesiten estimaciones solares sin enviar datos a la nube, usando la variante por teselas en equipos de 16-24 GB.
-- Análisis de eventos extremos: el ejemplo del huracán Milton (Categoría 5) muestra cómo el modelo captura la atenuación de irradiancia bajo el escudo nuboso (809,0 W/m2 en Austin frente a 322,1 W/m2 en Tampa), útil para estudios de impacto en redes eléctricas.
-- Educación y demostraciones: ejecutar un modelo Earth-2 real en hardware de consumo para docencia o divulgación sobre predicción solar y meteorología computacional.
+- Predicción de irradiancia solar para plantas fotovoltaicas: el modelo genera mapas GHI de 3 km sobre CONUS, útiles para estimar producción solar a corto plazo en ubicaciones concretas a partir de observaciones GOES.
+- Aplicaciones meteorológicas on-device en Mac: al ejecutarse en GPU Metal con el paquete Core AI, permite prototipar y validar modelos Earth-2 en un portátil Apple sin acceso a GPU de centro de datos.
+- Análisis de eventos extremos: la model card muestra el uso del modelo sobre imágenes GOES-16 del huracán Milton de categoría 5, comparando irradiancia en Austin (809,0 W/m2 a mediodía despejado) frente a Tampa (322,1 W/m2 bajo el escudo nuboso), lo que ilustra su uso en estudios de impacto de nubosidad.
+- Investigación en energía renovable: integración en pipelines de análisis que necesiten mapas de irradiancia de alta resolución sobre CONUS sin depender de servicios en la nube.
+- Desarrollo de apps de monitorización solar en macOS: usando el mosaico 256x256 FP16 (mediana de 53,9 ms) para actualizaciones interactivas en Macs de 16 a 24 GB.
+- Validación de portes y paridad numérica: el paquete incluye `SHA256SUMS` y benchmarks de paridad (SNR, similitud coseno) que permiten verificar la fidelidad de la conversión frente a la referencia PyTorch FP32.
+- Evaluación comparativa de backends: útil para comparar el rendimiento de Core AI GPU frente a PyTorch en hardware Apple en tareas de regresión espacial.
 
 ## Benchmarks y rendimiento
 
-Medidos de forma síncrona en Apple M3 Max (GPU de 40 núcleos, 48 GB de memoria unificada, macOS 27.3 RC):
+Resultados medidos en Apple M3 Max (GPU de 40 núcleos, 48 GB de memoria unificada, macOS 27.3 RC), según la model card:
 
 | Variante | Tamano (MB) | p10 (ms) | Mediana (ms) | SNR (dB) |
 |---|---:|---:|---:|---:|
@@ -62,43 +57,48 @@ Medidos de forma síncrona en Apple M3 Max (GPU de 40 núcleos, 48 GB de memoria
 | Full 1024x1792 GPU FP32 | 24,38 | 968,5 | 1.020,5 | 129,46 |
 | Tile 256x256 GPU FP16 | 12,27 | 24,0 | 53,9 | 63,23 |
 
-Similitud coseno frente a la referencia PyTorch FP32: 0,9999999 en full FP16 y tile FP16, y 1,0000000 en full FP32. Sobre imagen real GOES-16 del huracán Milton (Categoría 5) en 1.045.682 píxeles válidos de tierra CONUS a 3 km, la GPU Core AI FP16 completa una pasada N=1 en 808,9 ms con coseno 0,999998, SNR de 37,89 dB en unidades físicas W/m2 y RMSE de 8,77 W/m2 frente a PyTorch FP32. No se han publicado resultados de benchmarks en la información disponible para métricas estándar de ML (MMLU, HumanEval, GSM8K), que no aplican a este tipo de modelo.
+Datos adicionales de la model card:
+
+- Similitud coseno frente a la referencia PyTorch FP32: 0,9999999 para FP16 completo y FP16 en mosaico; 1,0000000 para FP32 completo.
+- Sobre imágenes reales GOES-16 del huracán Milton (1.045.682 píxeles terrestres válidos de CONUS a 3 km), Core AI GPU FP16 completa una pasada en vivo N=1 en 808,9 ms con similitud coseno 0,999998, SNR de 37,89 dB en unidades físicas W/m2 y RMSE de 8,77 W/m2 frente a PyTorch FP32.
+
+No se han publicado resultados de benchmarks de precisión meteorológica (por ejemplo, métricas de error frente a observaciones de referencia) en la información disponible; los datos anteriores son de paridad numérica y latencia.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: la inferencia full-frame 1024x1792 en GPU Core AI alcanza un pico de `phys_footprint` de 17 a 22 GB (con 13 GB de swap bajo carga concurrente), pese a que el bundle ocupa solo 12,3 MB.
-- GPU recomendadas: Apple M3 Max (40 núcleos de GPU, 48 GB) es la plataforma de referencia medida; para Macs de 16-24 GB se recomienda la variante por teselas de 256x256.
-- Cabe en consumer GPU de Apple Silicon: sí, en M3 Max y presumiblemente en otros chips con memoria unificada suficiente; en equipos de 16-24 GB usar el build por teselas.
-- Apple Neural Engine: no viable. La compilación full 1024x1792 excede el presupuesto de teselado de 32 MB de SRAM del ANE y falla por timeout de compilación; el bundle ANE de 256x256 falla en carga en tiempo de ejecución (`AIModelError 1`).
-- Opciones de despliegue: runtime Core AI (`coreai.runtime`, `coreai-core` 1.0.0) con `USE_OS_COREAI=1` en macOS 27.3 o superior; runners y scripts en el repositorio earth2-apple-silicon. No se distribuyen pesos GGUF ni safetensors, por lo que no aplican llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: mediana de 747,9 ms para full FP16 y 53,9 ms para tesela FP16 en M3 Max; FP32 full en 1.020,5 ms.
+- VRAM/memoria: el paquete pesa 12,27 MB (FP16) o 24,38 MB (FP32), pero la inferencia a marco completo 1024x1792 en Core AI GPU alcanza un pico de 17 a 22 GB de `phys_footprint`, con 13 GB de swap bajo carga concurrente.
+- GPU recomendadas: Apple Silicon con GPU Metal; los benchmarks se midieron en Apple M3 Max (GPU de 40 núcleos, 48 GB de memoria unificada). En Macs de 16 a 24 GB se recomienda el build en mosaico 256x256.
+- Cabe en GPU de consumo: sí, en Apple Silicon; no se documenta soporte para GPU NVIDIA/AMD en esta conversión.
+- Apple Neural Engine: no viable. La compilación completa 1024x1792 excede el presupuesto de tiling de 32 MB de SRAM del ANE y falla por timeout; el bundle 256x256 falla en carga en tiempo de ejecución (`AIModelError 1`).
+- Opciones de despliegue: Core AI (`coreai.runtime`, `AIModel.load`, `coreai-core` 1.0.0, `USE_OS_COREAI=1` en macOS 27.3+); runners y benchmarks en el repositorio earth2-apple-silicon. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: véase la tabla de benchmarks; el mosaico 256x256 FP16 ofrece mediana de 53,9 ms y p10 de 24,0 ms; el marco completo FP16, mediana de 747,9 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/resolucion | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| StormScope-NSRDB (NVIDIA, original) | 6,65 M | 1024x1792 px, 3 km CONUS | Referencia PyTorch FP32 | OpenMDW-1.1 | Hugging Face (nvidia) |
-| StormScope-NSRDB-Apple-Silicon-CoreAI (este) | 6,65 M | 1024x1792 px o 256x256 px | SNR hasta 129,46 dB vs FP64; 747,9 ms mediana en M3 Max | OpenMDW-1.1 | Hugging Face (alexpospekhov) |
-| Otros portes de la colección Earth-2 en Apple Silicon | no disponible | no disponible | no disponible | no disponible | Colección HF del autor |
+| StormScope-NSRDB-Apple-Silicon-CoreAI | 6,65M | 15x1024x1792 (GOES) | Paridad verificada; 747,9 ms mediana FP16 en M3 Max | OpenMDW-1.1 | Hugging Face (Core AI, Apple Silicon) |
+| nvidia/StormScope-NSRDB (base) | 6,65M | 15x1024x1792 (GOES) | Referencia PyTorch FP32 | OpenMDW-1.1 | Hugging Face (pesos originales) |
+| Otras variantes Earth-2 en Apple Silicon | no disponible | no disponible | no disponible | no disponible | Colección en Hugging Face del autor |
 
-No se dispone de datos de modelos alternativos de irradiancia solar comparables en la información proporcionada; la comparación principal es frente al modelo base original de NVIDIA.
+No se dispone de datos de otros modelos comparables de regresión de irradiancia solar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es determinista y específico de dominio: solo predice GHI sobre CONUS a partir de 15 canales GOES; no generaliza a otras regiones ni tareas sin reentrenamiento.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe error de predicción física: RMSE medido de 8,77 W/m2 frente a PyTorch FP32 en el caso del huracán Milton.
-- La variante full-frame requiere 17-22 GB de memoria unificada y puede provocar swap (13 GB observados) bajo carga concurrente; en Macs de 16-24 GB debe usarse el build por teselas.
-- El Apple Neural Engine no es una opción de despliegue: falla la compilación full-frame y la carga del bundle 256x256.
-- Solo se distribuyen paquetes compilados `.h15c.aimodelc`; no hay pesos en safetensors ni GGUF, lo que limita la portabilidad a otros runtimes y la inspección del modelo.
-- Dependencia de versiones concretas: macOS 27.3 o superior, `coreai-core` 1.0.0 y `USE_OS_COREAI=1`; fuera de ese entorno no se garantiza el funcionamiento.
-- Licencia OpenMDW-1.1: debe revisarse el texto completo en openmdw.ai para confirmar condiciones de uso comercial, ya que el campo `license: other` remite a dicha licencia.
-- Idioma declarado en inglés, aunque el modelo no procesa lenguaje natural; la etiqueta es meramente administrativa.
-- No se han publicado datos de entrenamiento, sesgos ni evaluación independiente del modelo base en la información disponible.
+- El modelo es un regresor determinista de irradiancia; no genera texto ni mantiene conversaciones, por lo que no debe evaluarse con benchmarks de lenguaje.
+- La compilación para Apple Neural Engine falla (timeout en 1024x1792 por exceder el presupuesto de 32 MB de SRAM; error en tiempo de ejecución en 256x256), por lo que solo la GPU Metal es una ruta viable.
+- El consumo de memoria en marco completo (17-22 GB de `phys_footprint`, con swap) es muy superior al tamaño del paquete (12,3 MB); en Macs de 16 a 24 GB es necesario usar el build en mosaico 256x256.
+- La omisión del factor `skip_scale = sqrt(0.5)` en los bloques residuales degrada la paridad por debajo de 15 dB SNR; cualquier reexportación debe preservarlo.
+- La licencia OpenMDW-1.1 es heredada del modelo base NVIDIA; deben revisarse sus términos para uso comercial.
+- No se documentan sesgos, tasas de alucinación ni cobertura geográfica fuera de CONUS; la rejilla está definida para los Estados Unidos continentales.
+- La información de entrenamiento (datos, número de tokens, ajuste) no está disponible en la model card de esta conversión; debe consultarse la del modelo base.
+- El modelo está etiquetado con idioma "en", pero no procesa texto; la etiqueta es administrativa.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/alexpospekhov/StormScope-NSRDB-Apple-Silicon-CoreAI
-- Modelo base NVIDIA: https://huggingface.co/nvidia/StormScope-NSRDB
-- Repositorio de código y scripts: https://github.com/alexpospekhov/earth2-apple-silicon
-- Colección HF Earth-2 en Apple Silicon: https://huggingface.co/collections/alexpospekhov/nvidia-earth-2-on-apple-silicon-6b1e413ca5fe652cbde2c5aa
+- Hugging Face: https://huggingface.co/alexpospekhov/StormScope-NSRDB-Apple-Silicon-CoreAI
+- Modelo base: https://huggingface.co/nvidia/StormScope-NSRDB
+- Repositorio GitHub: https://github.com/alexpospekhov/earth2-apple-silicon
+- Colección Earth-2 en Apple Silicon: https://huggingface.co/collections/alexpospekhov/nvidia-earth-2-on-apple-silicon-6b1e413ca5fe652cbde2c5aa
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- DOI: 10.57967/hf/12395

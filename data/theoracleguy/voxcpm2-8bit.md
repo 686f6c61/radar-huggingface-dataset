@@ -1,98 +1,81 @@
 # theoracleguy/VoxCPM2-8bit
 
 ## Resumen
+VoxCPM2-8bit es una versión cuantizada a 8 bits del modelo de síntesis de voz VoxCPM2 de OpenBMB (2.000 millones de parámetros), convertida al formato MLX para su ejecución local en Apple Silicon. El repositorio, publicado por theoracleguy y distribuido bajo el ecosistema OpenVox AI, ofrece inferencia offline de text-to-speech con salida de audio a 48 kHz, clonación de voz zero-shot y diseño de voz mediante instrucciones en lenguaje natural.
 
-VoxCPM2-8bit es una conversión cuantizada a 8 bits del modelo de síntesis de voz openbmb/VoxCPM2, realizada por el usuario theoracleguy para el ecosistema MLX de Apple Silicon. Se trata de un modelo TTS (text-to-speech) de 2.383.791.940 parámetros que genera audio a 48 kHz y que combina clonación de voz, diseño de voz a partir de descripciones textuales y síntesis multilingüe en hasta 30 idiomas. La cuantización se aplica únicamente a las capas del modelo de lenguaje (LM), mientras que el VAE y el DiT se mantienen en precisión completa, lo que busca preservar la calidad del audio generado.
+El modelo cubre 30 idiomas y está orientado a creadores y desarrolladores que necesitan generar voz de calidad de estudio sin depender de servicios en la nube. La cuantización 8-bit reduce el tamaño del modelo aproximadamente un 35 % respecto a BF16 (hasta 3,23 GB) y, según el autor, acelera la generación unas 1,77 veces. La licencia Apache 2.0 facilita su integración en productos comerciales.
 
-El modelo resuelve el problema de desplegar un TTS de alta fidelidad en hardware de consumo Apple Silicon, donde el modelo original en bf16 ocupa 4,96 GB y no siempre es viable en equipos con memoria unificada limitada. Esta variante reduce el tamaño a 3,23 GB y acelera la inferencia hasta un factor RTF de 0,85x con 7 timesteps, frente al 0,48x del modelo en bf16. La relevancia actual radica en la disponibilidad de un pipeline TTS completo y licenciado Apache 2.0 que puede ejecutarse localmente en Macs sin depender de servicios en la nube.
-
-La ficha se centra en la variante 8-bit publicada en Hugging Face, con 367 descargas y actualizada el 31 de octubre de 2026. Al ser una conversión del modelo base openbmb/VoxCPM2, muchas especificaciones del modelo original (arquitectura interna, datos de entrenamiento, benchmarks) no están documentadas en la información disponible y se indican como tales.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS con LM, VAE y DiT; la cuantización 8-bit aplica solo a las capas LM) |
-| Parametros totales | 2.383.791.940 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo TTS basado en red neuronal; framework MLX / MLX Audio) |
+| Parametros totales | 2.000 millones (2B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (capas LM); VAE y DiT en precisión completa; existe también variante 4-bit y bf16 |
-| Idiomas soportados | en, zh, id, ja, ko, multilingual; la model card menciona 30 idiomas |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería mlx-audio) |
+| Tipos de cuantizacion | 8-bit (MLX) |
+| Idiomas soportados | 30 idiomas: ar, my, zh, da, nl, en, fi, fr, de, el, he, hi, id, it, ja, km, ko, lo, ms, no, pl, pt, ru, es, sw, sv, tl, th, tr, vi |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
+No se dispone de información detallada sobre la arquitectura interna del modelo (tipo de red, mecanismo de atención, codec de audio) ni sobre el proceso de entrenamiento del modelo base openbmb/VoxCPM2: número de tokens, composición del dataset o uso de RLHF/DPO no están documentados en la información disponible.
 
-La información disponible no detalla la arquitectura interna del modelo base openbmb/VoxCPM2 más allá de que combina un modelo de lenguaje (LM), un VAE y un DiT (Diffusion Transformer). La conversión a 8 bits cuantiza exclusivamente las capas del LM, manteniendo el VAE y el DiT en precisión completa, una decisión de diseño que sugiere que la calidad del audio depende críticamente de estos dos componentes y que cuantizarlos degradaría la salida.
-
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La model card de esta variante tampoco documenta innovaciones técnicas adicionales más allá de la propia conversión a MLX y la cuantización selectiva. El modelo soporta cuatro modos de generación (zero-shot, continuación, clonación por referencia y combinado) y permite controlar el número de timesteps de inferencia y el valor de CFG (classifier-free guidance), con valores de referencia de 7 timesteps y cfg_value=2.0.
+Lo que sí se documenta es el proceso de conversión: se trata de un fine-tune/cuantización del modelo base openbmb/VoxCPM2 a 8 bits en formato MLX, optimizado para Apple Silicon. La cuantización reduce el tamaño de 6,2 GB (repositorio) a unos 3,23 GB de pesos y reporta una mejora de velocidad de aproximadamente 1,77x frente a la variante BF16. El modelo produce audio a 48 kHz y soporta clonación de voz zero-shot y control de estilo mediante texto.
 
 ## Capacidades
-
-- Generación de voz a 48 kHz con calidad de estudio a partir de texto.
-- Clonación de voz a partir de una referencia de audio corta y su texto correspondiente.
-- Diseño de voz mediante descripciones textuales (voice design), sin necesidad de audio de referencia.
-- Cuatro modos de generación: zero-shot, continuación, clonación por referencia y combinado.
-- Soporte multilingüe: inglés, chino, indonesio, japonés, coreano y hasta 30 idiomas según la model card.
-- Control de la inferencia mediante parámetros como inference_timesteps y cfg_value.
-- Integración con el ecosistema MLX de Apple Silicon a través de la librería mlx-audio.
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia para clonación.
+- Síntesis de voz multilingüe en 30 idiomas con salida de audio a 48 kHz.
+- Clonación de voz zero-shot a partir de una grabación de referencia corta y autorizada, sin entrenamiento adicional.
+- Diseño de voz (voice design): creación de voces sintéticas nuevas mediante descripciones en lenguaje natural.
+- Control de estilo y expresión: ajuste de tono, estilo de habla y entrega emocional mediante instrucciones de texto.
+- Inferencia totalmente offline y local, sin envío de datos a la nube.
+- Optimización para Apple Silicon mediante MLX / MLX Audio.
+- Compatibilidad con la aplicación de escritorio OpenVox AI (Mac y Windows mediante backend compatible).
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada (ASR).
 
 ## Casos de uso
-
-- Audiolibros y narración automatizada: el modelo genera voz a 48 kHz con calidad de estudio, adecuada para producción de contenido narrado largo, con control de timesteps para ajustar latencia y calidad.
-- Clonación de voz para doblaje: usando una muestra corta de un locutor y su transcripción, se puede replicar su timbre en nuevos textos, útil para doblaje de vídeos o podcasts multilingües.
-- Asistentes de voz locales en macOS: al ejecutarse sobre MLX en Apple Silicon, permite integrar TTS en aplicaciones de escritorio sin enviar texto a servicios externos.
-- Diseño de personajes para videojuegos: la función de voice design permite crear voces nuevas a partir de descripciones ("mujer joven, voz suave y dulce") sin disponer de grabaciones previas.
-- Accesibilidad: conversión de texto a voz para lectores de pantalla y aplicaciones de accesibilidad en varios idiomas (en, zh, id, ja, ko) con inferencia local.
-- Prototipado rápido de interfaces de voz: el modo zero-shot y la API de Python permiten generar muestras en segundos para validar experiencias de usuario antes de invertir en grabaciones profesionales.
-- Contenido multilingüe: generación de locuciones en inglés, chino, indonesio, japonés y coreano desde un único modelo, simplificando pipelines de localización.
+- Locución profesional para vídeo y presentaciones: generar narración a 48 kHz con control de estilo mediante instrucciones de texto, adecuado para contenido corporativo y educativo.
+- Audiolibros y narración de textos largos: convertir libros y guiones en audio narrado de forma local, evitando costes por carácter de servicios cloud.
+- Doblaje multilingüe: producir voces en varios de los 30 idiomas soportados a partir de flujos de trabajo basados en subtítulos, manteniendo coherencia de voz mediante clonación.
+- Podcasts y diálogos multi-locutor: combinar varias voces (clonadas o diseñadas) para generar conversaciones, entrevistas y ficción sonora.
+- Clonación de voz para accesibilidad: reproducir la voz de un usuario autorizado en lectores de pantalla o asistentes personales, con procesamiento 100 % local por privacidad.
+- Integración en aplicaciones de escritorio: usar los pesos MLX dentro de apps macOS nativas (o vía OpenVox AI) para funciones de lectura en voz alta sin conexión.
+- Prototipado de asistentes de voz: generar clips de prueba con distintas voces y estilos antes de contratar locuciones reales.
 
 ## Benchmarks y rendimiento
-
-La model card proporciona datos de rendimiento en Apple Silicon medidos como RTF (Real-Time Factor), donde valores superiores a 1,0 indican inferencia más rápida que el tiempo real.
-
-| Variante | Tamano | RTF (7 timesteps) |
-|---|---|---|
-| bf16 | 4,96 GB | 0,48x |
-| 8-bit | 3,23 GB | 0,85x |
-| 4-bit | 2,30 GB | 0,90x |
-
-No se han publicado resultados de benchmarks de calidad de audio (MOS, WER, similitud de voz) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento documentado es la mejora de velocidad de aproximadamente 1,77x de la variante 8-bit frente a BF16, junto con una reducción de tamaño de aproximadamente el 35 %.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: 3,23 GB para la variante 8-bit; 2,30 GB para la 4-bit; 4,96 GB para bf16.
-- Hardware objetivo: Apple Silicon (MLX); no se documenta soporte para GPU NVIDIA o AMD en esta variante.
-- Cabe en equipos Mac con memoria unificada de 8 GB o superior, aunque se recomienda 16 GB para margen con el sistema operativo y otras aplicaciones.
-- Despliegue: librería mlx-audio (pip install mlx-audio), con CLI (`python -m mlx_audio.tts.generate`) y API de Python (`mlx_audio.tts.load_model`).
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para esta variante MLX.
-- Throughput: RTF de 0,85x con 7 timesteps en la variante 8-bit, lo que implica una velocidad ligeramente inferior al tiempo real; el modelo bf16 alcanza 0,48x (más lento que tiempo real).
+- VRAM/unified memory estimada: no disponible de forma oficial; el repositorio ocupa 6,2 GB y los pesos 8-bit unos 3,23 GB, por lo que se requiere memoria unificada suficiente para cargar los pesos más el overhead de inferencia (orientativamente 4-6 GB en Apple Silicon).
+- GPU recomendadas: Apple Silicon (M-series) con MLX; no se documenta soporte nativo para GPU NVIDIA/AMD en este repositorio.
+- Cabe en equipos consumer Apple Silicon con memoria unificada de 8 GB o superior (estimación basada en el tamaño de pesos; no confirmada por el autor).
+- Opciones de despliegue: MLX / MLX Audio (librería principal), aplicación OpenVox AI (Mac App Store); en Windows, OpenVox mediante backend compatible. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se indica la mejora relativa de 1,77x frente a BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VoxCPM2-8bit (esta ficha) | 2,38 B | no disponible | 30 (en, zh, id, ja, ko, ...) | Apache 2.0 | safetensors (MLX) |
-| openbmb/VoxCPM2 (bf16) | 2,38 B | no disponible | 30 | Apache 2.0 | safetensors |
-| VoxCPM2-4bit (misma familia) | 2,38 B | no disponible | 30 | Apache 2.0 | safetensors (MLX) |
+| VoxCPM2-8bit (este) | 2B | no disponible | 30 | Apache 2.0 | Hugging Face, MLX, OpenVox AI |
+| openbmb/VoxCPM2 (BF16) | 2B | no disponible | 30 | Apache 2.0 | Hugging Face |
+| Otros modelos TTS open source | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos TTS comparables (por ejemplo, XTTS, Bark o Fish Speech) en la documentación proporcionada, por lo que no se incluyen datos de rendimiento comparativo.
+La única comparación documentada es frente al modelo base openbmb/VoxCPM2 en BF16: misma arquitectura y capacidades, pero la variante 8-bit ocupa aproximadamente un 35 % menos y reporta 1,77x más velocidad. No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Al ser una cuantización 8-bit de las capas LM, puede existir una degradación sutil de la calidad o naturalidad respecto al modelo bf16, no cuantificada en la información disponible.
-- La clonación de voz plantea riesgos de suplantación de identidad y uso fraudulento; es responsabilidad del usuario cumplir la normativa aplicable y obtener consentimiento.
-- No se documentan sesgos específicos del modelo ni del dataset de entrenamiento original.
-- Riesgo de alucinación en la pronunciación o en la prosodia ante textos ambiguos, siglas o nombres propios poco frecuentes; no cuantificado.
-- La longitud máxima de texto por generación y el contexto del LM no están documentados.
-- Compatibilidad limitada al ecosistema MLX/Apple Silicon; no apto para despliegue en GPU NVIDIA sin conversión adicional.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base openbmb/VoxCPM2 y las obligaciones de atribución.
-- El repositorio tiene pocas descargas (367) y ningún "like", lo que sugiere una validación comunitaria limitada.
+- No se han publicado benchmarks objetivos (MOS, WER, latencia) que permitan verificar la calidad subjetiva del audio.
+- La cuantización 8-bit puede introducir degradación en la calidad de voz frente a BF16; no se cuantifica.
+- La clonación de voz exige grabaciones de referencia autorizadas; el uso indebido puede vulnerar derechos de imagen y voz, y existen riesgos de suplantación (deepfakes).
+- El repositorio está optimizado específicamente para Apple Silicon (MLX); en otras plataformas el soporte es indirecto (OpenVox en Windows).
+- No se documentan sesgos por idioma ni el rendimiento relativo entre los 30 idiomas soportados.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe cumplir la normativa aplicable sobre síntesis de voz y consentimiento.
+- El alcance del recuento de parámetros no está verificado según la propia ficha de Hugging Face.
 
 ## Enlaces
-
-- Hugging Face (esta variante): https://huggingface.co/theoracleguy/VoxCPM2-8bit
+- Hugging Face: https://huggingface.co/theoracleguy/VoxCPM2-8bit
 - Modelo base: https://huggingface.co/openbmb/VoxCPM2
-- Librería mlx-audio: https://github.com/Blaizzy/mlx-audio
-- Variante de referencia en la model card: https://huggingface.co/mlx-community/VoxCPM2-8bit
+- OpenVox AI: https://openvoxai.com/
+- Guía de VoxCPM2 en OpenVox: https://openvoxai.com/models/voxcpm2
+- Mac App Store: https://apps.apple.com/us/app/openvox-ai-text-to-speech/id6758789314
+- MLX (Apple): https://github.com/ml-explore/mlx
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

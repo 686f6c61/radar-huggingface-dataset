@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "globalise/globalise_NER_token_classification",
+  "slug": "globalise-globalise_ner_token_classification",
+  "author": "globalise",
+  "url": "https://huggingface.co/globalise/globalise_NER_token_classification",
+  "created_at": "2025-10-13T14:01:25.000Z",
+  "updated_at": "2026-12-16T14:19:25.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "nl"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "DigitalHumanities",
+    "EarlyModernDutch",
+    "token-classification",
+    "nl",
+    "dataset:globalise/globalise_NER_token_classification_dataset",
+    "base_model:globalise/GloBERTise",
+    "base_model:finetune:globalise/GloBERTise",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 40,
+  "trending_score": 0,
+  "parameters": 125411359,
+  "parameters_human": "125.4M",
+  "storage_bytes": 501669372,
+  "storage_human": "502 MB",
+  "context_length": null,
+  "base_model": "globalise/GloBERTise",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

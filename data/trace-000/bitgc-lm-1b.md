@@ -2,104 +2,110 @@
 
 ## Resumen
 
-bitgc-lm-1b es un modelo de lenguaje en coreano de 1.092.923.440 parámetros (1,09B) desarrollado por trace-000, publicado en Hugging Face con licencia MIT. Se trata de la versión afinada para diálogo e instrucciones del modelo de investigación E1d-G, construido sobre una arquitectura híbrida poco habitual: pesos ternarios (BitNet b1.58, valores {-γ, 0, +γ}) en todas las capas lineales, activaciones de 8 bits (BitLinear) y una combinación de atención y convolución con puerta (gated convolution) en lugar de atención completa en todas las capas.
+bitgc-lm-1b es un modelo de lenguaje en coreano de 1.092.923.440 parámetros (aproximadamente 1,09B) desarrollado por el usuario trace-000 como parte de una tesis de graduación sobre modelos de lenguaje con pesos ternarios (1,58 bits). Emplea una arquitectura híbrida poco convencional que combina capas de atención con capas de convolución con compuerta (gated convolution), y cuantiza todos los pesos lineales a valores ternarios {−γ, 0, +γ} con activaciones de 8 bits (BitLinear, esquema BitNet b1.58).
 
-El modelo resuelve un problema de eficiencia: al usar pesos ternarios, la inferencia puede ejecutarse en CPU en fp32 (4,4 GB de pesos) o mediante un motor entero propio (ternario × int8, sin multiplicaciones) que ocupa 411 MB y genera a unos 7 ms/token con 16 hilos. La ventana de contexto es de solo 512 tokens, lo que lo sitúa en el segmento de asistentes conversacionales ligeros y de bajo coste, no en el de modelos de propósito general.
+El modelo está especializado en coreano y se distribuye como un ajuste fino conversacional e instructivo sobre un modelo base preentrenado con apenas 2,375B de tokens (unos 2,2 tokens por parámetro), un presupuesto de entrenamiento muy reducido. Su interés no radica en el rendimiento competitivo en benchmarks, sino en servir como plataforma de estudio de la cuantización ternaria a escala 1B y del comportamiento de arquitecturas híbridas convolución-atención. Incluye una innovación destacable: una "compuerta de capa de recuerdo" que bloquea la salida de la capa 11 en la posición del primer token de respuesta.
 
-Es relevante ahora porque ejemplifica la línea de investigación de BitNet b1.58 aplicada a una arquitectura híbrida conv/attention con una innovación concreta: una "puerta de capa de recuerdo" que bloquea la salida de una capa concreta (bloque 11) en la posición del primer token de respuesta. El autor reporta que esta puerta mejora notablemente el seguimiento de instrucciones en su evaluación interna (de 22 a 64 sobre 126 preguntas sin reglas de decodificación). No obstante, se trata de un modelo de investigación con evaluación exclusivamente propia, sin benchmarks externos.
+La relevancia actual reside en que demuestra que un modelo ternario de 1B puede ejecutarse en CPU con fp32 (4,4 GB de pesos) o mediante un motor entero sin multiplicaciones (411 MB, ~7 ms/token con 16 hilos), lo que lo convierte en una referencia práctica para investigar inferencia de bajo coste en hardware convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 24 capas, 6 con atención (bloques 3, 7, 11, 15, 19, 23) y 18 con convolución con puerta (kernel 9); capas lineales BitLinear ternarias |
+| Arquitectura | Híbrida transformer: 24 capas, de las cuales 6 son de atención (capas 3, 7, 11, 15, 19, 23) y 18 son de convolución con compuerta (kernel 9); FFN con ReLU², pesos ternarios BitLinear y escalares de residuo |
 | Parametros totales | 1.092.923.440 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | Pesos ternarios {-γ, 0, +γ} nativos (BitNet b1.58) con activaciones de 8 bits; motor entero propio (ternario × int8); ejecución en CPU fp32 |
+| Tipos de cuantizacion | Pesos ternarios 1,58 bits {−γ, 0, +γ} con activaciones de 8 bits (BitLinear); además, motor entero ternario × int8 sin multiplicaciones |
 | Idiomas soportados | Coreano (ko) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería pytorch); motor empaquetado en .npz (411 MB) |
+| Formato de pesos | safetensors (librería PyTorch); motor entero en NPZ (411 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de 24 capas en el que solo 6 capas usan atención (bloques 3, 7, 11, 15, 19 y 23); las otras 18 emplean una convolución con puerta de kernel 9. Todas las capas lineales de los bloques son BitLinear con pesos ternarios y activaciones de 8 bits, la FFN usa ReLU² y hay escalares de residual. La innovación destacada es la "puerta de capa de recuerdo": durante el preentrenamiento se identifica automáticamente una capa de recuerdo (el bloque 11) y su salida se bloquea en la posición del primer token de respuesta (`<|bot|>`). El `config.json` registra este ajuste en el campo `recall` y el código lo aplica automáticamente al cargar el modelo; el SFT conversacional se entrenó ya con la puerta activa.
+La arquitectura es un transformer híbrido de 24 bloques donde solo 6 capas emplean atención y las 18 restantes usan convolución con compuerta de kernel 9. Todas las capas lineales del bloque son BitLinear con pesos ternarios {−γ, 0, +γ} y activaciones de 8 bits, siguiendo el esquema BitNet b1.58. El FFN utiliza activación ReLU² y el modelo incorpora escalares de residuo. Una característica técnica distintiva es la compuerta de capa de recuerdo: durante el preentrenamiento se identificó automáticamente la capa 11 como capa de recuerdo y se bloquea su salida en la posición del primer token de respuesta (`<|bot|>`); esta compuerta queda registrada en `config.json` (campo `recall`) y el código la aplica automáticamente al cargar el modelo.
 
-El preentrenamiento (etapa E1d) usó 2.375B tokens de una mezcla de corpus de AI Hub y Wikipedia en coreano, durante 289.418 pasos con batch 16×512, learning rate 1.5e-4 con decaimiento coseno, precisión bf16 y aproximadamente 33 horas en una A100. Después se aplicaron tres fases de SFT: diálogo (0,5 época, lr 3e-5, con replay del corpus de preentrenamiento en proporción 4/8), lectura de textos (preguntas con documento de Wikipedia adjunto y respuesta extraída del texto, 1 época) e instrucciones (preguntas de formato generadas automáticamente, 1 época). El tokenizador es SentencePiece BPE con vocabulario de 16.384, entrenado sobre los datos de AI Hub.
+El entrenamiento se realizó en cuatro fases. El preentrenamiento (E1d) usó 2,375B de tokens mezclando textos de AI Hub y Wikipedia en coreano, con 289.418 pasos, batch 16×512, learning rate 1,5e-4 con decaimiento coseno, bf16 y aproximadamente 33 horas en una A100. Después se aplicaron tres fases de SFT: diálogo (0,5 épocas, lr 3e-5, replay 4/8 del corpus de preentrenamiento), lectura de textos (1 época, preguntas con documento de Wikipedia adjunto) e instrucciones (1 época, preguntas de formato generadas automáticamente). Todas las fases de SFT se entrenaron con la compuerta de la capa 11 activa. El tokenizador es SentencePiece BPE de 16.384 tokens, entrenado con los datos de AI Hub.
 
 ## Capacidades
 
-- Generación de texto y diálogo multi-turno en coreano.
-- Seguimiento de instrucciones de formato (el autor reporta 75,0 sobre 126 preguntas con reglas de decodificación).
-- Lectura comprensiva de documentos: respuesta a preguntas cuyo contenido está en un texto adjunto (entrenado específicamente para ello con documentos de Wikipedia).
-- Conversación sobre dominios técnico-científicos y de ciencias sociales (datos AI Hub 009 y 010).
-- Búsqueda de conocimiento conversacional (datos AI Hub 045).
-- Generación de texto de sentido común (datos AI Hub 048 y 049).
+- Generación de texto en coreano con contexto de 512 tokens.
+- Conversación multi-turno mediante la interfaz `chat.py` incluida en el repositorio.
+- Seguimiento de instrucciones en formato, con una tasa de acierto del 75,0% en la evaluación interna de 126 preguntas con reglas de decodificación.
+- Lectura de documentos: responde preguntas cuyo texto fuente se adjunta en el prompt (SFT de lectura de textos de Wikipedia).
+- Razonamiento básico y respuesta a preguntas de conocimiento general, con rendimiento limitado (ver limitaciones).
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No dispone de visión, audio ni modo de razonamiento explícito (thinking).
-- Capacidad multilingüe: no disponible; el modelo está entrenado únicamente en coreano.
+- No se documenta modo de pensamiento (thinking), visión ni audio.
+- Ejecución en CPU mediante fp32 o mediante motor entero ternario × int8 sin multiplicaciones (~7 ms/token con 16 hilos).
 
 ## Casos de uso
 
-- Asistente conversacional ligero en coreano: el modelo gestiona diálogos multi-turno dentro de su ventana de 512 tokens, adecuado para chatbots de soporte básico donde el coste de inferencia en CPU es determinante.
-- Despliegue en dispositivos sin GPU: gracias al motor entero de 411 MB y a los ~7 ms/token con 16 hilos, puede ejecutarse en servidores modestos o equipos de escritorio para tareas de generación de texto en coreano.
-- Respuesta a preguntas sobre documentos cortos: su SFT de lectura de textos le permite responder preguntas cuya respuesta está contenida en un documento adjunto de hasta 512 tokens, útil para resúmenes de fichas o extracción de datos de textos breves.
-- Prototipado e investigación en cuantización ternaria: sirve como banco de pruebas reproducible para estudiar arquitecturas híbridas conv/attention con pesos de 1,58 bits y técnicas como la puerta de capa de recuerdo.
-- Generación de texto de dominio técnico y científico en coreano: los datos de preentrenamiento y SFT incluyen corpus de tecnología, ciencia y ciencias sociales, por lo que puede redactar borradores en esos registros.
-- Filtrado y clasificación de conversaciones: como generador de texto pequeño y barato, puede emplearse para tareas auxiliares de reescritura, normalización o generación de variantes de una frase en pipelines de datos en coreano.
-- Educación y experimentación docente: su licencia MIT y su ejecución en CPU facilitan su uso en cursos sobre modelos de lenguaje y eficiencia energética.
+- Investigación sobre cuantización ternaria: el modelo sirve como banco de pruebas reproducible para estudiar de dónde proviene el coste de la cuantización a escala 1B, comparando su diseño híbrido con el diseño anterior E1c (convolución dilatada, sin escalares de residuo ni compuerta) bajo el mismo presupuesto de datos.
+- Inferencia en CPU de bajo coste: con el motor entero (411 MB, ~7 ms/token en 16 hilos) puede desplegarse en servidores sin GPU o en equipos de escritorio para tareas de generación de texto en coreano con requisitos de latencia moderados.
+- Chatbot experimental en coreano: el ajuste conversacional permite gestionar diálogos multi-turno dentro de la ventana de 512 tokens, adecuado para prototipos y demostraciones académicas más que para producción.
+- Preguntas sobre documentos cortos: la fase de SFT de lectura de textos permite adjuntar un fragmento de Wikipedia o un texto breve y pedir respuestas extraídas de él, útil en pipelines de evaluación de comprensión lectora.
+- Educación e investigación académica: al ser un modelo pequeño con licencia MIT y código abierto, es adecuado para trabajos de fin de grado, prácticas de cuantización y experimentos de arquitecturas híbridas convolución-atención.
+- Estudio de mecanismos de compuerta en capas intermedias: la compuerta de la capa 11 permite analizar experimentalmente el papel de las capas de recuerdo en modelos ternarios, comparando con la compuerta activada y desactivada (`--compare-gate`).
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son la evaluación interna del autor, que no constituye un benchmark externo. Se comparan con E1c, la versión anterior de la misma arquitectura (convolución dilatada, sin escalares de residual y sin puerta).
+Evaluación interna del autor (no son benchmarks externos):
 
-| Metrica | bitgc-lm-1b | E1c |
+| Metrica | Este modelo | E1c (diseño anterior) |
 |---|---|---|
-| Perplejidad de validación en preentrenamiento (misma validación) | 9,02 | 9,25 |
-| Seguimiento de instrucciones, 126 preguntas (reglas de decodificación, media de 3 semillas) | 75,0 | 55,7 |
-| Mismas preguntas sin reglas de decodificación, semilla 0, con puerta | 64 | 52 |
-| Mismas preguntas sin reglas de decodificación, semilla 0, sin puerta | 22 | no disponible |
+| Perplejidad de validación (preentrenamiento) | 9,02 | 9,25 |
+| Seguimiento de instrucciones, 126 preguntas con reglas de decodificación (media de 3 semillas) | 75,0 | 55,7 |
+| Mismas preguntas sin reglas de decodificación, semilla 0: compuerta activada → desactivada | 64 → 22 | 52 |
 
-No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+KoBEST zero-shot (medido sobre el modelo base preentrenado, no sobre este ajuste conversacional; `skt/kobest_v1`, test, 4.561 preguntas, plantilla `kobest` de lm-evaluation-harness, argmax por log-likelihood, dentro de 512 tokens):
+
+| Tarea | Preguntas | acc | macro F1 | Azar |
+|---|---|---|---|---|
+| BoolQ | 1.404 | 49,1 | 41,8 | 50 |
+| COPA | 1.000 | 57,3 | 57,2 | 50 |
+| HellaSwag | 500 | 33,0 (acc_norm 41,4) | 32,7 | 25 |
+| SentiNeg | 397 | 51,9 | 50,5 | 50 |
+| WiC | 1.260 | 48,8 | 32,8 | 50 |
+| Media acc | | 48,0 | | 45 |
+
+El propio autor advierte que estos resultados están cerca del azar para este tamaño y presupuesto de entrenamiento, y que otros modelos comparables de 1B (incluidos transformers estándar en coma flotante) obtienen 47-49 en las mismas condiciones, sin diferencias distinguibles.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU fp32: pesos de 4,4 GB, generación incremental, sin necesidad de GPU.
-- Motor entero propio: artefacto de 411 MB, generación sin multiplicaciones en CPU, aproximadamente 7 ms/token con 16 hilos.
-- VRAM estimada para GPU: no disponible; el autor solo documenta ejecución en CPU.
-- GPU recomendadas: no disponible. El entrenamiento se realizó en A100 (unas 33 horas para el preentrenamiento), pero no se especifican requisitos de inferencia en GPU.
-- ¿Cabe en GPU de consumo? No disponible como dato oficial; por tamaño (1,09B parámetros), en fp16 ocuparía del orden de 2,2 GB, pero no se confirma compatibilidad ni rendimiento.
-- Opciones de despliegue: repositorio propio (https://github.com/Trace-0/bitgc-lm) con `chat.py`; carga directa desde Hugging Face mediante `--ckpt hf:trace-000/bitgc-lm-1b`; motor entero mediante `python -m bitgc.engine.build`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 7 ms/token en CPU con el motor entero y 16 hilos; no se proporcionan datos de throughput en GPU.
+- VRAM para inferencia: no se proporcionan cifras de VRAM. Los pesos en fp32 ocupan 4,4 GB y pueden ejecutarse en CPU; el motor entero ocupa 411 MB.
+- GPU recomendadas: no disponible. El preentrenamiento se realizó en una A100 durante ~33 horas, pero no se documentan requisitos de inferencia en GPU.
+- Cabe en GPU de consumo: no se documenta; por tamaño de pesos (4,4 GB en fp32) sería compatible con GPUs de 8 GB o más, aunque no está verificado en la información disponible.
+- Opciones de despliegue: script `chat.py` del repositorio (CPU fp32 o motor entero); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~7 ms/token en CPU con el motor entero y 16 hilos; no se documentan cifras para fp32 ni para GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks externos ni de comparaciones oficiales con otros modelos. A continuación se comparan características técnicas con alternativas de tamaño y planteamiento similares, usando solo datos verificables de sus especificaciones públicas cuando se conocen; en caso contrario se indica "no disponible".
-
-| Modelo | Parametros | Contexto | Cuantizacion nativa | Idiomas | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bitgc-lm-1b | 1,09B | 512 | Ternaria (BitNet b1.58) | Coreano | MIT |
-| BitNet b1.58 2B4T (Microsoft) | 2B | 4.096 | Ternaria (1,58 bits) | Inglés y multilingüe | MIT |
-| Modelos coreanos de ~1B (p. ej. familia Polyglot-Ko o similares) | ~1B | no disponible | No nativa (fp16/bf16) | Coreano | no disponible |
+| bitgc-lm-1b | 1,09B | 512 | KoBEST media acc 48,0 (modelo base); 75,0 en evaluación interna de instrucciones | MIT | Hugging Face y GitHub |
+| E1c (diseño anterior del mismo autor) | ~1B | no disponible | KoBEST no disponible; 55,7 en evaluación interna de instrucciones; ppl val 9,25 | no disponible | no disponible |
+| Otros modelos de 1B comparables (sin especificar) | ~1B | no disponible | 47-49 en KoBEST según el autor | no disponible | no disponible |
 
-La comparación de rendimiento con estos modelos no está disponible: el autor no publica evaluaciones frente a terceros y bitgc-lm-1b solo cuenta con evaluación interna propia.
+No se dispone de comparativas con modelos ternarios de referencia como BitNet b1.58 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluación exclusivamente interna: los resultados de la tabla de benchmarks los ha producido el propio autor con preguntas de su diseño; no hay validación externa ni comparación con estándares como MMLU o HumanEval.
-- Conocimiento factual débil: el autor advierte explícitamente de que el conocimiento de hechos, el contexto largo y la conversación libre son puntos flojos del modelo.
-- Riesgo de alucinación: la model card indica que el modelo puede inventar contenido incorrecto; no debe usarse como fuente de verdad sin verificación.
-- Contexto muy limitado: 512 tokens restringen su uso a documentos y conversaciones cortas; no es apto para tareas de contexto largo.
-- Monolingüe: solo coreano; no se garantiza un comportamiento correcto en otros idiomas.
-- Dependencia de una innovación no replicada externamente: la puerta de capa de recuerdo está implementada en el código del autor y registrada en `config.json`; su efecto solo está documentado en la evaluación interna, y sin la puerta el rendimiento cae de 64 a 22 en la métrica del autor.
-- Licencia MIT: permite uso comercial, pero al tratarse de un modelo de investigación con evaluación limitada, el autor no ofrece garantías de calidad en producción.
-- Datos de entrenamiento con atribución: parte del corpus proviene de AI Hub y de Wikipedia en coreano (CC BY-SA 4.0); conviene revisar las condiciones de atribución de esas fuentes si se redistribuye el modelo o derivados.
-- Madurez del ecosistema: solo 49 descargas y 0 likes en el momento de la ficha, sin integraciones documentadas con frameworks de despliegue estándar (vLLM, llama.cpp, TGI).
+- Modelo de investigación: el autor indica explícitamente que no está destinado a competir como LLM de propósito general y que no fue ajustado para leaderboards.
+- Conocimiento factual débil: el propio autor señala que el conocimiento de hechos, el contexto largo y la conversación libre son puntos flojos y que el modelo puede inventar contenido incorrecto.
+- Contexto muy limitado: solo 512 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Monolingüe: solo coreano; no se documenta capacidad en otros idiomas.
+- Rendimiento cercano al azar en KoBEST (media acc 48,0 frente a 45 de azar), lo que limita su uso en tareas de comprensión o clasificación.
+- Presupuesto de entrenamiento muy reducido (2,375B tokens, ~2,2 tokens por parámetro), lo que explica en parte sus limitaciones.
+- La compuerta de la capa 11 es crítica para el seguimiento de instrucciones: sin ella, la puntuación cae de 64 a 22 en la evaluación interna sin reglas de decodificación; cualquier reimplementación debe respetar el campo `recall` de `config.json`.
+- Licencia MIT: permite uso comercial, pero el modelo no está validado para producción.
+- El autor rechaza explícitamente evaluaciones de terceros y envíos a leaderboards; no hay garantía de soporte ni mantenimiento.
+- Los datos de entrenamiento provienen de AI Hub y Wikipedia en coreano; pueden existir sesgos propios de esas fuentes, no analizados en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/trace-000/bitgc-lm-1b
+- Hugging Face: https://huggingface.co/trace-000/bitgc-lm-1b
 - Repositorio de código: https://github.com/Trace-0/bitgc-lm
-- AI Hub (datos de entrenamiento): https://www.aihub.or.kr
-- Wikipedia en coreano (datos de entrenamiento): https://ko.wikipedia.org
+- Modelo base preentrenado: https://huggingface.co/trace-000/bitgc-lm-1b-base
+- AI Hub (fuente de datos de entrenamiento): https://www.aihub.or.kr
+- Wikipedia en coreano (fuente de datos, CC BY-SA 4.0): https://ko.wikipedia.org

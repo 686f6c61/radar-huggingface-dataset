@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Hieu18012005/CogEmbedding-v2",
+  "slug": "hieu18012005-cogembedding-v2",
+  "author": "Hieu18012005",
+  "url": "https://huggingface.co/Hieu18012005/CogEmbedding-v2",
+  "created_at": "2026-12-16T14:46:31.000Z",
+  "updated_at": "2026-12-16T14:54:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "bert",
+    "masked-language-modeling",
+    "psychology",
+    "feature-extraction",
+    "en",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:finetune:google-bert/bert-base-uncased",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 108891648,
+  "parameters_human": "108.9M",
+  "storage_bytes": 436857940,
+  "storage_human": "437 MB",
+  "context_length": null,
+  "base_model": "google-bert/bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,93 +2,86 @@
 
 ## Resumen
 
-El modelo `elrashid/sae-qwen2.5-7b-instruct-topk-l14` no es un modelo de lenguaje, sino un autoencoder disperso (sparse autoencoder, SAE) de tipo TopK entrenado sobre las activaciones del flujo residual de la capa 14 de `Qwen/Qwen2.5-7B-Instruct`. Lo desarrolla M. Elrashid (BUiD) como parte del trabajo "The Refusal Slope: A Mechanistic Taxonomy of Feature Fate in Quantized Edge Intelligence". Su función es descomponer las activaciones internas del modelo base en un diccionario de 57.344 características dispersas, de las cuales se activan como máximo 64 por token, lo que permite interpretar y manipular las representaciones internas del LLM.
+`elrashid/sae-qwen2.5-7b-instruct-topk-l14` es un autoencoder disperso (sparse autoencoder, SAE) de tipo TopK entrenado sobre la capa 14 del modelo Qwen2.5-7B-Instruct. No es un modelo generativo: es una herramienta de interpretabilidad mecanicista que descompone las activaciones internas del modelo base en características dispersas y monitorizables, útiles para auditar el comportamiento del LLM.
 
-El SAE opera sobre un vector de entrada de dimensión 3.584 (la dimensión del flujo residual de Qwen2.5-7B en la capa 14) y proyecta hacia un espacio latente de 57.344 dimensiones con `k=64`. Se entrenó con una receta v2 que incorpora eliminación del token BOS y estandarización por dimensión, y reporta un FVU (fraction of variance unexplained) de 0,4287. El repositorio ocupa 1,6 GB en formato PyTorch.
+Lo desarrolla el usuario elrashid y se distribuye en Hugging Face bajo un acuerdo de acceso para uso en investigación (research-use-access-agreement), con el repositorio restringido (gated). El conjunto de datos empleado para el entrenamiento es `monology/pile-uncopyrighted`, según las etiquetas del repositorio.
 
-La relevancia de esta pieza es doble: por un lado, es una herramienta de interpretabilidad mecanicista para auditar el modelo base; por otro, forma parte de un ecosistema junto con `elrashid/gate-qwen2.5-7b-instruct-l14`, una puerta de seguridad basada en regresión logística sobre las características del SAE que puntúa P(harmful) a partir del prompt antes de generar el primer token. El acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+Su relevancia radica en que los SAE TopK permiten extraer características interpretables de modelos de 7B parámetros sin necesidad de reentrenar el modelo base, lo que facilita tareas de seguridad, depuración y análisis de sesgos en pipelines de IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder disperso TopK (sparse autoencoder) sobre flujo residual de Qwen2.5-7B-Instruct, capa 14 |
-| Parametros totales | no disponible (dimensiones: d_in=3584, d_sae=57344) |
-| Parametros activos | k=64 caracteristicas activas por token (no es MoE) |
-| Longitud de contexto | no aplica (opera por token/activacion); depende del modelo base Qwen2.5-7B-Instruct |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch; el estudio trata cuantizacion del modelo base) |
-| Idiomas soportados | no disponible (heredados del modelo base Qwen2.5-7B-Instruct) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (repositorio de 1,6 GB) |
+| Arquitectura | Sparse autoencoder (TopK SAE) sobre capa 14 de Qwen2.5-7B-Instruct |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | research-use-access-agreement (acceso restringido) |
+| Formato de pesos | pesos PyTorch (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un autoencoder disperso TopK: una capa de codificacion que proyecta el vector residual de 3.584 dimensiones a un espacio latente de 57.344 dimensiones, reteniendo únicamente las `k=64` activaciones de mayor magnitud por token, y una capa de decodificacion que reconstruye el vector original. La dispersión se impone por construcción mediante la selección TopK, evitando penalizaciones L1 y permitiendo controlar directamente el número de características activas.
+El artefacto es un SAE de tipo TopK entrenado sobre las activaciones de la capa 14 del modelo Qwen2.5-7B-Instruct. Los SAE TopK fuerzan una activación dispersa seleccionando las k características más relevantes por token, lo que produce representaciones más limpias y estables que los SAE con penalización L1 clásica. El objetivo es aproximar las activaciones del modelo base mediante una combinación dispersa de características interpretables.
 
-El entrenamiento emplea la "receta v2", que incluye eliminación del token BOS (BOS-drop) y estandarización por dimensión de las activaciones, lo que estabiliza el aprendizaje de características con escalas muy dispares. El conjunto de datos indicado en las etiquetas es `monology/pile-uncopyrighted`. El modelo reporta un FVU de 0,4287, métrica que cuantifica la fracción de varianza de las activaciones no explicada por la reconstrucción del SAE. No se dispone de más detalles sobre hiperparámetros, número de tokens de entrenamiento ni cronograma en la información proporcionada.
+El entrenamiento se realizó sobre `monology/pile-uncopyrighted`, un subconjunto del dataset The Pile sin material con derechos de autor, según las etiquetas del repositorio. No se han publicado en la información disponible detalles sobre número de tokens de entrenamiento, tamaño del diccionario de características, valor de k, función de pérdida ni hiperparámetros concretos.
 
 ## Capacidades
 
-- Descomposición interpretable de activaciones internas de Qwen2.5-7B-Instruct en la capa 14 en 57.344 características dispersas.
-- Extracción de características activas por token para análisis de interpretabilidad mecanicista.
-- Reconstrucción aproximada del flujo residual a partir de las características dispersas (FVU=0,4287).
-- Base para clasificadores de seguridad: el SAE complementario `gate-qwen2.5-7b-instruct-l14` usa estas características para puntuar P(harmful) desde el prompt.
-- Soporte para estudiar el efecto de la cuantización sobre la "suerte" de las características (feature fate), según el marco del paper asociado.
-- No es un modelo generativo: no produce texto, código ni respuestas; su función es analítica.
+- Extracción de características interpretables de las activaciones de la capa 14 de Qwen2.5-7B-Instruct.
+- Análisis de mecanismos internos del modelo base (features activas por token).
+- Soporte para tareas de interpretabilidad mecanicista y auditoría de seguridad.
+- Compatible con el ecosistema PyTorch (librería declarada en el repositorio).
+- No es un modelo generativo: no produce texto, código ni razonamiento por sí mismo.
+- No dispone de tool calling, agentes ni capacidades multilingües propias.
 
 ## Casos de uso
 
-- Auditoría de seguridad pre-generación: integrar el SAE con la puerta logística del repositorio hermano para clasificar prompts como dañinos antes de que el LLM emita el primer token, reduciendo coste y latencia frente a filtros post-hoc.
-- Interpretabilidad mecanicista en investigación: analizar qué características del flujo residual de la capa 14 se activan ante entradas concretas para estudiar circuitos y representaciones internas de Qwen2.5-7B-Instruct.
-- Estudio del impacto de la cuantización: comparar la activación de características entre el modelo en precisión completa y versiones cuantizadas para identificar qué rasgos se degradan o desaparecen, en línea con el marco del paper "The Refusal Slope".
-- Monitorización en producción: desplegar el SAE como sonda que registra la activación de características relevantes para seguridad y detectar deriva o comportamientos anómalos en el modelo base.
-- Investigación en alineamiento: usar las características dispersas como variables para estudiar mecanismos de rechazo (refusal) y su relación con la cuantización en despliegues de borde.
-- Docencia y reproducción: servir como ejemplo reproducible de entrenamiento de SAE TopK sobre un LLM de 7B para cursos de interpretabilidad.
+- Auditoría de seguridad de Qwen2.5-7B-Instruct: analizar qué características se activan ante prompts sensibles para detectar comportamientos no deseados antes de desplegar el modelo en producción.
+- Investigación en interpretabilidad mecanicista: estudiar la representación interna de la capa 14 y correlacionar características concretas con conceptos o dominios del corpus.
+- Depuración de alucinaciones: inspeccionar las características activas en respuestas incorrectas para identificar patrones que preceden a errores factuales.
+- Monitorización en tiempo de ejecución: integrar el SAE como sonda que señale activaciones anómalas durante la inferencia del modelo base.
+- Análisis de sesgos: medir la activación de características asociadas a estereotipos o grupos demográficos en distintos prompts.
+- Investigación académica reproducible: servir de base para experimentos comparativos entre SAE TopK y otras variantes (L1, JumpReLU) sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| FVU (fraction of variance unexplained) | 0,4287 |
-| k (caracteristicas activas) | 64 |
-| d_in | 3584 |
-| d_sae | 57344 |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el artefacto no es un modelo generativo evaluable con esas pruebas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el SAE: el repositorio pesa 1,6 GB, por lo que la inferencia del autoencoder cabe holgadamente en GPUs de consumo con 4-8 GB de VRAM.
-- Requiere cargar simultáneamente el modelo base Qwen2.5-7B-Instruct para extraer activaciones de la capa 14: en FP16 son ~14-15 GB de VRAM; en cuantización de 4 bits, ~5-6 GB.
-- GPU recomendadas: RTX 3090/4090 (24 GB) o superiores para el modelo base en FP16; A100/H100 para procesamiento por lotes a gran escala. El SAE por sí solo cabe en cualquier GPU moderna.
-- Cabe en GPU de consumo: sí, siempre que el modelo base se cuantice (por ejemplo, 8 bits o 4 bits) o se ejecute en CPU para extracción de activaciones.
-- Opciones de despliegue: PyTorch nativo (librería declarada); no se indica soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a un SAE.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Tamaño del repositorio: 1,6 GB, lo que sugiere pesos en precisión completa o media precisión del SAE.
+- VRAM estimada para inferencia del SAE: aproximadamente 2-4 GB, dependiendo de la precisión de carga y del tamaño del diccionario de características (no disponible en detalle).
+- Para usar el SAE es necesario cargar también Qwen2.5-7B-Instruct y extraer activaciones de la capa 14, lo que requiere VRAM adicional: en torno a 15-16 GB en fp16/bf16 o 8-10 GB en cuantización de 8 bits.
+- GPU recomendadas: A100, H100 o RTX 4090 para ejecutar el modelo base junto con el SAE; en GPUs consumer de 24 GB (RTX 3090/4090) es viable con cuantización del modelo base.
+- Opciones de despliegue: PyTorch nativo (librería declarada); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimension latente | k | Licencia | Disponibilidad |
+| Modelo | Tipo | Modelo base | Capa | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| elrashid/sae-qwen2.5-7b-instruct-topk-l14 | SAE TopK sobre Qwen2.5-7B capa 14 | 57344 | 64 | MIT | Gated en HF |
-| elrashid/gate-qwen2.5-7b-instruct-l14 | Clasificador logistico sobre features del SAE | no aplica | no aplica | no disponible | HF |
-| Otros SAE publicos (p. ej. sobre Llama/Gemma) | SAE TopK/ReLU | variable | variable | variable | variable |
+| elrashid/sae-qwen2.5-7b-instruct-topk-l14 | SAE TopK | Qwen2.5-7B-Instruct | 14 | research-use-access-agreement | Gated |
+| SAE de Qwen2.5-7B-Instruct de otras fuentes públicas | SAE (varias variantes) | Qwen2.5-7B-Instruct | Variable | Variable | no disponible |
+| SAE de Llama-3-8B (p. ej. releases de interpretabilidad) | SAE TopK / L1 | Llama-3-8B | Variable | Variable | no disponible |
 
-No se dispone de datos comparativos de rendimiento (FVU, downstream) frente a otros SAE en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada para establecer una comparación cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde prompts; usarlo como tal es un error de categoría.
-- El FVU de 0,4287 implica que una fracción sustancial de la varianza no se reconstruye; las interpretaciones deben considerar ese margen de error.
-- Específico de la capa 14 y del modelo Qwen2.5-7B-Instruct: no es transferible a otras capas, otros modelos ni a variantes cuantizadas sin reentrenamiento o validación.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Riesgo de sobreinterpretación de características: las features de un SAE no son necesariamente unidades semánticas limpias ni causales.
-- Licencia MIT, lo que permite uso comercial del artefacto, pero el modelo base Qwen2.5-7B-Instruct tiene su propia licencia que debe respetarse por separado.
-- No hay información sobre sesgos, idiomas o robustez del SAE; cualquier despliegue en producción debe validarse empíricamente.
+- Licencia `research-use-access-agreement`: el uso comercial no está permitido sin autorización expresa; el acceso es restringido (gated).
+- Solo cubre la capa 14 de Qwen2.5-7B-Instruct; no representa el comportamiento completo del modelo base en otras capas.
+- No es un modelo generativo: no debe usarse para tareas de texto, código o razonamiento.
+- No se han publicado métricas de calidad de reconstrucción ni de interpretabilidad (p. ej. pérdida de reconstrucción, fracción de varianza explicada, número de características muertas).
+- El entrenamiento sobre `monology/pile-uncopyrighted` puede heredar sesgos del corpus; no hay análisis de sesgo publicado.
+- No se especifican hiperparámetros (k, tamaño del diccionario, learning rate), lo que limita la reproducibilidad.
+- No se indican idiomas soportados; el SAE opera sobre activaciones, no sobre texto, pero su utilidad depende del idioma del modelo base.
+- Riesgo de alucinación no aplica directamente al SAE, pero sí al modelo base que se audita con él.
 
 ## Enlaces
 
-- Hugging Face del SAE: https://huggingface.co/elrashid/sae-qwen2.5-7b-instruct-topk-l14
-- Puerta de seguridad complementaria: https://huggingface.co/elrashid/gate-qwen2.5-7b-instruct-l14
+- Hugging Face: https://huggingface.co/elrashid/sae-qwen2.5-7b-instruct-topk-l14
+- DOI: 10.57967/hf/9450
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- DOI asociado: 10.57967/hf/9450
 - Dataset de entrenamiento: https://huggingface.co/datasets/monology/pile-uncopyrighted

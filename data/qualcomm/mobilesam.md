@@ -2,109 +2,101 @@
 
 ## Resumen
 
-MobileSam es un modelo de segmentación de imágenes basado en prompts, publicado por Qualcomm en su organización de Hugging Face. Se trata de una adaptación del MobileSAM original (una versión ligera de Segment Anything de Meta) exportada y optimizada para ejecutarse en dispositivos con chipsets Qualcomm Snapdragon y Dragonwing, incluyendo teléfonos móviles, plataformas de cómputo y sistemas embebidos. El modelo resuelve el problema de la segmentación interactiva de imágenes sin necesidad de reentrenamiento: el usuario proporciona puntos o máscaras como prompt y el modelo devuelve la máscara de segmentación correspondiente.
+MobileSam es una versión optimizada del modelo Segment Anything (SAM) para dispositivos Qualcomm, publicada por Qualcomm en su repositorio de Hugging Face. Se trata de un modelo de segmentación de imágenes basado en una arquitectura transformer encoder-decoder en la que un encoder ViT-Tiny genera embeddings de la imagen y un decoder ligero opera sobre esos embeddings para producir máscaras a partir de indicaciones (prompts) de puntos o cajas. Permite segmentar objetos sin entrenamiento adicional, lo que lo convierte en una herramienta de segmentación zero-shot.
 
-Arquitectónicamente es un transformer encoder-decoder: un encoder de imagen (checkpoint vit_t) genera embeddings y un decoder ligero opera sobre ellos para producir las máscaras. La suma de parámetros es muy reducida (6,95M en el encoder y 6,16M en el decoder), lo que lo hace apto para inferencia en el NPU de dispositivos móviles con latencias de pocos milisegundos.
-
-La relevancia actual radica en que permite llevar segmentación tipo SAM a producción en el borde (edge computing) sin depender de GPUs de servidor, con artefactos pre-exportados en ONNX, QNN_DLC y TFLITE listos para desplegar en hardware Qualcomm.
+La relevancia de esta ficha radica en que no es el modelo original de Meta, sino una exportación precompilada y optimizada por Qualcomm para ejecutarse en sus chips (Snapdragon, Dragonwing, SA/QCS), con formatos ONNX, QNN_DLC y TFLITE y ejecución en NPU. El encoder tiene 6,95 M de parámetros y el decoder 6,16 M, con una resolución de entrada de 720p (720x1280) y un tamaño total de pesos de aproximadamente 50 MB en precisión float. Es un modelo pensado para despliegue en el borde (edge), no para servidores de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (ViT-Tiny + decoder ligero, basado en MobileSAM) |
-| Parametros totales | 13,11M (6,95M encoder + 6,16M decoder) |
+| Arquitectura | Transformer encoder-decoder (ViT-Tiny en el encoder, decoder ligero basado en prompts) |
+| Parametros totales | 13,11 M (6,95 M encoder + 6,16 M decoder) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | Float (los artefactos publicados son float; exportación con configuraciones personalizadas disponible vía AI Hub Models) |
-| Idiomas soportados | No disponible (modelo de segmentación de imágenes, sin capacidades lingüísticas) |
+| Longitud de contexto | No aplica; resolución de entrada 720p (720x1280) |
+| Tipos de cuantizacion | Float (los assets publicados son float; se puede exportar con configuraciones personalizadas) |
+| Idiomas soportados | No disponible (modelo de visión, sin componente de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (repo), ONNX, QNN_DLC, TFLITE (artefactos pre-exportados) |
+| Formato de pesos | PyTorch (repo), ONNX, QNN_DLC, TFLITE |
 
 ## Arquitectura y entrenamiento
 
-MobileSam sigue el paradigma de Segment Anything: un encoder de imagen basado en Vision Transformer (checkpoint vit_t, 6,95M de parámetros) que procesa la imagen de entrada a resolución 720p (720x1280) y genera embeddings; y un decoder ligero (6,16M de parámetros) que recibe esos embeddings junto con los prompts (puntos o máscaras) y produce la segmentación. El tamaño en disco de los pesos en float es de 26,6 MB para el encoder y 23,7 MB para el decoder.
+MobileSam sigue el esquema de Segment Anything: un encoder de imagen (ViT-Tiny, 6,95 M de parámetros) que produce embeddings de la imagen y un decoder (6,16 M de parámetros) que recibe indicaciones de punto o máscara y genera la segmentación. El checkpoint indicado en la model card es `vit_t`. La resolución de entrada es 720p (720x1280). El modelo base proviene de la implementación de MobileSam referenciada en el repositorio de Segment Anything de Facebook Research.
 
-El modelo deriva de la implementación de MobileSAM disponible en el repositorio de Segment Anything de Meta (referencia arXiv:2306.14289). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o ajuste fino adicional; esa información no está disponible en la documentación proporcionada. La innovación principal de esta publicación de Qualcomm no es el entrenamiento, sino la exportación y optimización para el stack de inferencia de Qualcomm (QNN, ONNX Runtime, TFLite) con ejecución en NPU.
+No se dispone en la información proporcionada de datos sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF/DPO (no aplicables a un modelo de segmentación). Tampoco se documentan innovaciones técnicas adicionales más allá de la optimización para NPU de Qualcomm y la exportación a formatos ONNX, QNN_DLC y TFLITE mediante Qualcomm AI Hub Models.
 
 ## Capacidades
 
-- Segmentación de imágenes guiada por prompts: puntos y máscaras como entrada para delimitar el objeto a segmentar.
-- Segmentación sin entrenamiento adicional (zero-shot) sobre nuevas imágenes.
-- Generación de embeddings de imagen reutilizables para múltiples consultas de segmentación.
-- Inferencia en NPU de dispositivos Qualcomm con latencias de milisegundos.
-- Exportación a múltiples runtimes: ONNX, QNN_DLC y TFLITE.
-- Soporte de compilación con pesos personalizados (checkpoints ajustados) y formas de entrada personalizadas mediante la librería AI Hub Models.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de lenguaje; es exclusivamente un modelo de visión.
+- Segmentación de imágenes zero-shot mediante indicaciones de puntos o cajas, sin entrenamiento adicional.
+- Generación de embeddings de imagen con el encoder y segmentación basada en máscaras con el decoder.
+- Ejecución optimizada en NPU de chips Qualcomm (Snapdragon, Dragonwing, SA/QCS).
+- Exportación a ONNX, QNN_DLC y TFLITE para despliegue en el borde.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión descriptiva, tool calling, agentes ni multilingüismo.
+- No dispone de modo de razonamiento (thinking mode), audio ni otras modalidades.
 
 ## Casos de uso
 
-- Edición fotográfica en móvil: el modelo permite seleccionar objetos con un toque (prompt de punto) y generar máscaras precisas en tiempo real en el propio teléfono, con latencias de 2-6 ms en NPU según el chipset.
-- Eliminación de fondos en aplicaciones de cámara: el encoder genera el embedding una vez y el decoder produce máscaras sucesivas para distintos prompts, lo que abarata el procesamiento interactivo.
-- Anotación asistida de datasets: integrado en herramientas de etiquetado, acelera la creación de máscaras de segmentación para entrenar otros modelos de visión.
-- Visión por computador en automoción: los chipsets SA8650P, SA8255P y SA8295P de Qualcomm aparecen en la tabla de rendimiento, lo que indica viabilidad para segmentación en sistemas de asistencia a la conducción (detección de peatones, carriles u obstáculos).
-- Realidad aumentada: segmentación de personas u objetos para efectos de sustitución de fondo o superposición de elementos en tiempo real en gafas y móviles con Snapdragon.
-- Robótica y drones con plataformas Dragonwing (IQ-8275, IQ-9075, IQ-X7181): segmentación a bordo para tareas de manipulación o navegación sin conexión a la nube.
-- Procesamiento por lotes en el borde: dado el bajo consumo de memoria (decenas a pocos cientos de MB en NPU), se puede ejecutar junto a otros modelos en un mismo dispositivo.
+- Segmentación interactiva en aplicaciones móviles: el usuario toca un punto sobre una foto y el modelo devuelve la máscara del objeto; el decoder tarda entre 2 y 9 ms en NPU según el chipset, lo que permite respuesta en tiempo real en el dispositivo.
+- Edición de fotos en smartphones: recorte automático de sujetos u objetos para fondos, filtros o composiciones, aprovechando la ejecución en NPU sin enviar imágenes a la nube.
+- Realidad aumentada: segmentación de objetos en el flujo de cámara para superponer elementos virtuales, con latencia de milisegundos en chips Snapdragon 8 Elite y X Elite.
+- Automatización de inspección visual en el borde: segmentación de defectos o piezas en cámaras industriales conectadas a dispositivos Dragonwing o SA/QCS, con el modelo ejecutándose localmente.
+- Segmentación en vehículos: separación de objetos en imágenes de cámara para sistemas de asistencia, aprovechando chips SA8295P o SA8650P con NPU.
+- Prototipado de pipelines de visión en Python: uso de los assets ONNX o TFLITE para integrar segmentación por prompts en aplicaciones de escritorio o servidor ligero sin GPU dedicada.
+- Investigación en segmentación zero-shot: comparación de resultados con SAM original usando el checkpoint `vit_t` y la resolución 720p como referencia reproducible.
 
 ## Benchmarks y rendimiento
 
-La model card publica tiempos de inferencia del decoder por chipset y runtime. Se muestran los valores representativos (float, ONNX y QNN_DLC):
+No se han publicado resultados de benchmarks de calidad (mIoU, Dice, etc.) en la información disponible. La model card solo incluye métricas de rendimiento de inferencia por chipset y runtime. Se muestran a continuación algunos valores representativos del decoder:
 
-| Chipset | Runtime | Inferencia decoder (ms) | Memoria pico (MB) |
-|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 | QNN_DLC | 2,047 | 0 - 87 |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | 2,542 | 0 - 213 |
-| Snapdragon 8 Elite Gen 5 For Galaxy | QNN_DLC | 2,526 | 0 - 204 |
-| Snapdragon 8 Elite For Galaxy | ONNX | 2,961 | 0 - 211 |
-| Snapdragon 8 Elite Gen 6 | QNN_DLC | 3,121 | 0 - 197 |
-| Snapdragon 8 Gen 3 | QNN_DLC | 3,702 | 4 - 221 |
-| Snapdragon X2 Elite | ONNX | 2,62 | 4 - 4 |
-| Snapdragon X Elite | ONNX | 5,913 | 11 - 11 |
-| Dragonwing IQ-8275 | QNN_DLC | 5,712 | 0 - 3 |
-| Dragonwing IQ-9075 | QNN_DLC | 6,346 | 2 - 5 |
-| SA8295P | QNN_DLC | 8,406 | 0 - 185 |
-| Snapdragon 8 Gen 1 | QNN_DLC | 8,938 | 0 - 210 |
+| Modelo | Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad |
+|---|---|---|---|---|---|---|
+| decoder | ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy | 2,542 | 0 - 213 | NPU |
+| decoder | ONNX | float | Snapdragon X2 Elite | 2,62 | 4 - 4 | NPU |
+| decoder | ONNX | float | Snapdragon X Elite | 5,913 | 11 - 11 | NPU |
+| decoder | QNN_DLC | float | Snapdragon 8 Elite Gen 5 For Galaxy | 2,526 | 0 - 204 | NPU |
+| decoder | QNN_DLC | float | Snapdragon 8 Gen 3 Mobile | 3,702 | 4 - 221 | NPU |
+| decoder | QNN_DLC | float | Snapdragon 8 Gen 1 Mobile | 8,938 | 0 - 210 | NPU |
+| decoder | TFLITE | float | Snapdragon 8 Elite Gen 5 For Galaxy | 2,147 | 0 - 184 | NPU |
 
-No se han publicado resultados de benchmarks de calidad de segmentación (mIoU, Dice) en la información disponible; solo se reportan métricas de latencia y memoria.
+No se proporcionan métricas de rendimiento del encoder en el extracto disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el modelo está pensado para NPU. El decoder ocupa entre 0 y ~243 MB de memoria pico según chipset y runtime; el encoder es de 26,6 MB en float.
-- GPU recomendadas: no se documentan requisitos de GPU de escritorio; el objetivo son NPU integradas en SoC Qualcomm.
-- Cabe en hardware de consumo: sí, en teléfonos con Snapdragon 8 Gen 1 en adelante, Snapdragon X Elite/X2 Elite (portátiles) y plataformas Dragonwing.
-- Opciones de despliegue: ONNX Runtime 1.28.0, QAIRT 2.51 (QNN_DLC) y TFLite; exportación personalizada con la librería AI Hub Models.
-- Latencia: entre ~2 ms y ~9 ms por inferencia del decoder en NPU, según chipset; no se proporcionan datos de throughput del encoder ni de pipelines completos.
-- Memoria pico: desde 0 MB hasta ~243 MB en los casos reportados.
+- VRAM estimada para inferencia: no aplica en el sentido tradicional; los pesos en float ocupan aproximadamente 50 MB (23,7 MB decoder + 26,6 MB encoder), por lo que cabe en memoria de dispositivos móviles y sistemas embebidos.
+- GPU recomendadas: no se documentan GPU de escritorio; el modelo está optimizado para NPU de chips Qualcomm (Snapdragon 8 Elite, 8 Gen 3, 8 Gen 1, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, SA8650P, SA8255P, SA8295P, QCS8450, QCS8550).
+- Cabe en GPU consumer: no se especifica; al ser un modelo de ~50 MB en float, podría ejecutarse en cualquier GPU consumer vía ONNX Runtime, aunque no es el objetivo declarado.
+- Opciones de despliegue: ONNX Runtime 1.28.0, QAIRT 2.51 (QNN_DLC y TFLITE), Qualcomm AI Hub Models para exportación personalizada.
+- Latencia y throughput estimados: decoder entre 2,047 ms y 8,938 ms según chipset y runtime (datos de la tabla de rendimiento); no se proporcionan cifras del encoder ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MobileSam (Qualcomm) | 13,11M | Imagen 720p + prompts | Apache 2.0 | Hugging Face, artefactos ONNX/QNN/TFLITE |
-| MobileSAM (original, Meta) | ~10M (ViT-T) | Imagen + prompts | Apache 2.0 | GitHub facebookresearch/segment-anything |
-| Segment Anything (SAM ViT-B) | 91M (solo encoder) | Imagen + prompts | Apache 2.0 | Repositorio oficial de Meta |
-| SAM 2 | No disponible en la información | Imagen/vídeo + prompts | Apache 2.0 (versión base) | Repositorio oficial de Meta |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MobileSam (Qualcomm) | 13,11 M (6,95 M + 6,16 M) | 720p (720x1280) | Inferencia decoder 2-9 ms en NPU Qualcomm | Apache 2.0 | Hugging Face, Qualcomm AI Hub |
+| Segment Anything (SAM) original | No disponible en la información | No disponible | No disponible | No disponible | No disponible |
+| MobileSam base (Facebook Research) | No disponible en la información | No disponible | No disponible | No disponible | GitHub facebookresearch/segment-anything |
 
-La comparativa se limita a datos de arquitectura y licencia; no se dispone de métricas de calidad comparadas en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para comparar parámetros, contexto, rendimiento o licencia de las alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo exclusivamente de segmentación de imágenes: no genera texto, no razona y no soporta tool calling ni agentes.
-- No se documentan sesgos concretos, pero al derivar de SAM hereda las limitaciones de dominio del dataset de entrenamiento original (posible peor rendimiento en imágenes médicas, aéreas o de baja calidad).
-- Riesgo de segmentaciones imprecisas en objetos ambiguos, ocluidos o de bajo contraste; la calidad depende en gran medida de la calidad del prompt.
-- Los artefactos publicados están en float; no se ofrecen versiones cuantizadas listas para usar, lo que puede limitar el despliegue en hardware con restricciones de memoria.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los artefactos pre-exportados y del SDK de Qualcomm (QAIRT) que se requieren para ejecutarlos.
-- El rendimiento reportado es específico de hardware Qualcomm; en otras plataformas el comportamiento puede diferir y no está documentado.
-- No hay información sobre idiomas ni sobre el encoder completo en la tabla de rendimiento (solo se reportan latencias del decoder).
-- La fecha de actualización del repositorio (2026-12-02) es posterior a la de creación; verificar la versión de los artefactos antes de integrarlos en producción.
+- Modelo de segmentación de imágenes; no procesa texto, audio ni otras modalidades.
+- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
+- La resolución de entrada está fijada en 720p (720x1280); no se especifican otras resoluciones soportadas por defecto.
+- Los assets publicados están en precisión float; no se ofrecen variantes cuantizadas en el repositorio, aunque se permite exportar con configuraciones personalizadas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base MobileSam y de Segment Anything de Facebook Research, ya que la model card no detalla la cadena de licencias.
+- El modelo está optimizado para NPU de Qualcomm; el rendimiento en otras plataformas (GPU NVIDIA, CPU) no está documentado.
+- No se proporcionan métricas de calidad de segmentación (mIoU, Dice) en la información disponible, por lo que no se puede evaluar su precisión frente a SAM original sin pruebas propias.
+- El tamaño del repositorio (2,3 GB) es mucho mayor que los pesos float (~50 MB), probablemente por incluir assets adicionales; conviene revisar el contenido antes de descargarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qualcomm/MobileSam
-- Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/mobilesam
-- Repositorio AI Hub Models (Qualcomm): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/mobilesam
-- Implementación original de Segment Anything (Meta): https://github.com/facebookresearch/segment-anything
-- Paper de MobileSAM: https://arxiv.org/abs/2306.14289
-- Workbench de Qualcomm AI Hub: https://workbench.aihub.qualcomm.com
-- Web de Qualcomm: https://www.qualcomm.com/
+- Hugging Face: https://huggingface.co/qualcomm/MobileSam
+- Qualcomm AI Hub (MobileSam): https://aihub.qualcomm.com/models/mobilesam
+- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/mobilesam
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Implementación base de Segment Anything (Facebook Research): https://github.com/facebookresearch/segment-anything
+- Paper MobileSam (arXiv:2306.14289): https://arxiv.org/abs/2306.14289
+- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobilesam/releases/v0.69.0/mobilesam-onnx-float.zip
+- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobilesam/releases/v0.69.0/mobilesam-qnn_dlc-float.zip
+- Descarga TFLITE float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobilesam/releases/v0.69.0/mobilesam-tflite-float.zip

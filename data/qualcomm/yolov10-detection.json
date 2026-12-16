@@ -5,7 +5,7 @@
   "author": "qualcomm",
   "url": "https://huggingface.co/qualcomm/YOLOv10-Detection",
   "created_at": "2025-01-03T18:48:55.000Z",
-  "updated_at": "2026-12-02T00:27:46.000Z",
+  "updated_at": "2026-12-16T00:48:48.000Z",
   "license": "agpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 16,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -39,5 +39,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Qualcomm: Intelligent Computing Everywhere",
+      "url": "https://www.qualcomm.com/",
+      "snippet": "Learn how Qualcomm transforms industries with leading edge AI, high-performance, low-power computing and unrivaled connectivity."
+    },
+    {
+      "title": "Qualcomm - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Qualcomm",
+      "snippet": "Qualcomm Incorporated (/ ˈkwɒlkɒm /) [2] is an American multinational technology corporation headquartered in San Diego, …Read more"
+    },
+    {
+      "title": "About Qualcomm | Company Information & History | Qualcomm",
+      "url": "https://www.qualcomm.com/company",
+      "snippet": "Qualcomm is a company of inventors with diverse skills and backgrounds, who are driven to improve communication around the …Read more"
+    },
+    {
+      "title": "Qualcomm - Wikipedia",
+      "url": "https://it.wikipedia.org/wiki/Qualcomm",
+      "snippet": "Qualcomm è una società statunitense di ricerca e sviluppo nel campo delle telecomunicazioni con sede a San Diego, in California …Read more"
+    },
+    {
+      "title": "My Account - Qualcomm",
+      "url": "https://myaccount.qualcomm.com/login",
+      "snippet": "Qualcomm ID With a Qualcomm ID, you can access product information, such as documentation, tools, software, support …Read more"
+    }
+  ]
 }

@@ -2,105 +2,105 @@
 
 ## Resumen
 
-LoopGuard Counterfactual Recovery Policy es un pipeline de scikit-learn desarrollado por SpandanM110 dentro del proyecto LoopGuard, un sistema de supervision para agentes de IA que utilizan herramientas dentro de runtimes LangGraph. El modelo no es un transformer ni un modelo generativo: es un clasificador tabular que predice la siguiente accion de recuperacion (continuar, reintentar con modificaciones, cambiar de herramienta, replanificar o solicitar intervencion humana) a partir del contexto de la tarea y de caracteristicas de progreso de la trayectoria del agente.
+LoopGuard Counterfactual Recovery Policy es un pipeline de clasificacion tabular de `scikit-learn` (no un modelo de transformers) desarrollado por SpandanM110 dentro del proyecto LoopGuard. Su proposito es supervisar agentes de IA que usan herramientas dentro de runtimes LangGraph: detectar bucles improductivos, distinguir repeticion productiva (por ejemplo, avanzar en paginacion o cambiar el estado de un sondeo) de ejecucion atascada, y seleccionar una accion de recuperacion controlada sin efectos secundarios duplicados o inseguros.
 
-El problema que aborda es el de los bucles improductivos en agentes que ejecutan herramientas de forma iterativa: distinguir repeticion productiva (por ejemplo, avanzar en una paginacion) de ejecucion atascada, y seleccionar una accion de recuperacion sin efectos secundarios duplicados ni inseguros. El artefacto se entrena sobre rollouts de un simulador contrafactual con 12 familias de escenarios sinteticos y se serializa con joblib en un fichero de 615.858 bytes.
+El artefacto serializado (`loopguard_policy_v1.joblib`, 615.858 bytes) combina un `TfidfVectorizer` sobre texto de tarea y error con 13 caracteristicas numericas de progreso de trayectoria, alimentando un `HistGradientBoostingClassifier` de 5 clases. Se entreno sobre rollouts de un simulador contrafactual con 12 familias de escenarios sinteticos.
 
-Es relevante ahora por el auge de los agentes basados en LangGraph y de los patrones de orquestacion con tool calling, donde la gestion de fallos y bucles es un problema de produccion recurrente. No obstante, el propio autor advierte que se trata de un artefacto de investigacion y no de un controlador de seguridad autonomo: su generalizacion fuera de distribucion es muy limitada (precision media del 21,42% en Leave-One-Family-Out y 0/82 en Leave-Two-Families-Out).
+Es relevante ahora porque los agentes basados en LLM con tool calling son cada vez mas comunes en produccion, y los fallos por bucles infinitos o reintentos ciegos son uno de los modos de fallo mas costosos. El autor, sin embargo, advierte explicitamente de que este checkpoint no debe usarse como controlador de seguridad autonomo: su generalizacion fuera de distribucion es muy limitada (precision media en Leave-One-Family-Out de 21,42%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de scikit-learn: ColumnTransformer con TfidfVectorizer (max_features=128, ngram_range=(1,2)) sobre texto y StandardScaler sobre 13 features numericas, seguido de HistGradientBoostingClassifier (max_iter=150, max_depth=6, learning_rate=0.08, random_state=42) |
-| Parametros totales | no disponible (no es un modelo neuronal; el artefacto joblib ocupa 615.858 bytes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion tabular; la entrada es una fila de texto mas 13 features numericas) |
-| Tipos de cuantizacion | no aplica (modelo clasico de scikit-learn, sin pesos cuantizables) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Pipeline `scikit-learn` 1.10.0: `TfidfVectorizer` + `StandardScaler` + `HistGradientBoostingClassifier` |
+| Parametros totales | No disponible (modelo basado en arboles; no se reporta numero de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; la entrada es una fila tabular con texto + 13 caracteristicas numericas) |
+| Tipos de cuantizacion | No disponible (artefacto `joblib` de 615.858 bytes) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | joblib (`loopguard_policy_v1.joblib`), serializado con joblib 1.6.0 y scikit-learn 1.10.0 |
+| Formato de pesos | `joblib` (`loopguard_policy_v1.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline clasico de scikit-learn, no compatible con transformers. La entrada es una fila compuesta por un campo de texto con el formato `"<task> | error=<last_error o 'none'> | risk=<last_risk_level>"`, vectorizado con TF-IDF de 128 caracteristicas y n-gramas de 1 a 2, y 13 columnas numericas de progreso (ProgressFeatures) normalizadas con StandardScaler. Ambas ramas se combinan mediante un ColumnTransformer con `sparse_threshold=0.0` y alimentan un HistGradientBoostingClassifier que produce probabilidades sobre cinco clases de accion de recuperacion. La funcion `build_feature_row()` excluye deliberadamente `scenario_family` y `split_group` para evitar fuga de informacion.
+El modelo es un `Pipeline` estandar de `scikit-learn` serializado con `joblib==1.6.0`, incompatible con `transformers`. La entrada es una fila compuesta por un campo de texto con el formato `"<task> | error=<last_error o 'none'> | risk=<last_risk_level>"`, vectorizado con `TfidfVectorizer(max_features=128, ngram_range=(1, 2))`, y 13 columnas numericas de `ProgressFeatures` normalizadas con `StandardScaler`. Ambas ramas se combinan mediante un `ColumnTransformer(sparse_threshold=0.0)` y se clasifican con un `HistGradientBoostingClassifier(max_iter=150, max_depth=6, learning_rate=0.08, random_state=42)` que devuelve probabilidades sobre 5 clases de accion de recuperacion. La funcion `build_feature_row()` excluye deliberadamente `scenario_family` y `split_group` para evitar fuga de datos.
 
-El entrenamiento se realizo sobre rollouts de un simulador contrafactual generados con `python -m training.generate_dataset` en 12 familias de escenarios sinteticos, evaluando las 6 acciones candidatas en cada prefijo con un controlador de seguimiento RuleBasedPolicy por defecto (86,67% de acuerdo unanime entre 4 estrategias de seguimiento en 60 prefijos probados). Los conjuntos estan separados por semilla: entrenamiento con seed_000 a seed_049 (1.698 ejemplos), validacion con seed_050 a seed_059 (342 ejemplos) y test con seed_060 a seed_074 (509 ejemplos), con cero solapamiento de `split_group`, cero solapamiento de texto de tarea entre train y test, y cero solapamiento con las semillas de benchmark 100 a 139. Existe ademas una linea base separada de imitacion de reglas para comparacion.
+El entrenamiento se realizo sobre rollouts contrafactuales generados con `python -m training.generate_dataset` a traves de 12 familias sinteticas de escenarios, evaluando las 6 acciones candidatas en cada prefijo. El conjunto de entrenamiento tiene 1.698 ejemplos (semillas `seed_000`–`seed_049`), el de validacion 342 (semillas `seed_050`–`seed_059`) y el de test 509 (semillas `seed_060`–`seed_074`). El autor verifica solapamiento nulo de `split_group` entre particiones, solapamiento nulo de texto de tarea entre train y test, y solapamiento nulo con las semillas de benchmark `100`–`139`.
 
 ## Capacidades
 
-- Clasificacion de acciones de recuperacion en cinco clases: ASK_HUMAN, CONTINUE, REPLAN, RETRY_MODIFIED y SWITCH_TOOL.
-- Deteccion de bucles improductivos frente a repeticion productiva en trayectorias de agentes con herramientas.
-- Prediccion de la siguiente accion a partir de contexto de tarea, ultimo error y nivel de riesgo.
-- Integracion con runtimes LangGraph como politica de recuperacion supervisada.
-- Evaluacion offline de seleccion de acciones contrafactuales y experimentos de ablacion.
-- No soporta tool calling ni function calling por si mismo: es un componente de decision dentro de un sistema mayor.
-- No dispone de modo de razonamiento extendido, vision, audio ni generacion de texto.
-- Capacidad multilingue limitada al ingles.
+- Clasificacion tabular multiclase en 5 categorias de accion de recuperacion: `ASK_HUMAN`, `CONTINUE`, `REPLAN`, `RETRY_MODIFIED` y `SWITCH_TOOL`.
+- La accion `STOP` no es una clase aprendida: se activa de forma determinista en la frontera del runtime (agotamiento de presupuesto, confianza inferior a 0,55 o fallo irrecuperable).
+- Deteccion de bucles en agentes que usan herramientas, diferenciando repeticion productiva de ejecucion atascada.
+- Extraccion de caracteristicas de progreso de trayectoria (13 columnas numericas) y de texto de tarea, error y nivel de riesgo.
+- Integracion prevista con runtimes LangGraph, envuelto por `SafetyController` y `PolicyValidator` deterministas.
+- No dispone de generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling nativo ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigacion sobre recuperacion adaptativa en runtimes de agentes: permite comparar politicas de recuperacion aprendidas frente a politicas basadas en reglas en experimentos controlados de LangGraph, con conjuntos de validacion y test bien separados por semilla.
-- Deteccion de bucles en pipelines de herramientas: el clasificador puede puntuar cada prefijo de trayectoria para decidir si continuar o intervenir, siempre envuelto por el SafetyController y el PolicyValidator deterministas del proyecto.
-- Experimentos de ablacion y evaluacion offline: util para medir el impacto de distintas estrategias de seguimiento (86,67% de acuerdo unanime entre cuatro estrategias) y para reproducir los resultados del repositorio fuente.
-- Prototipado de politicas de escalado a humano: la clase ASK_HUMAN permite estudiar cuando un agente deberia solicitar aprobacion humana en llamadas a herramientas destructivas, aunque en produccion debe complementarse con las puertas de aprobacion deterministas.
-- Analisis de repeticion productiva en paginacion y polling: el modelo incorpora features de progreso que permiten distinguir avanzar en una paginacion de un reintento bloqueado, un caso frecuente en agentes que consultan APIs paginadas.
-- Docencia y divulgacion sobre agentes: sirve como ejemplo compacto y reproducible de pipeline tabular para clasificacion de acciones en sistemas de agentes, con artefacto pequeno (615.858 bytes) y dependencias clasicas de scikit-learn.
+- Investigacion sobre recuperacion adaptativa de agentes en runtime: permite comparar politicas aprendidas frente a baselines basadas en reglas en un entorno simulado controlado, con conjuntos de datos y particiones reproducibles.
+- Evaluacion offline de clasificacion y experimentos de ablacion: el artefacto se puede cargar con `joblib` y evaluar sobre el split de test de 509 ejemplos para medir accuracy, precision, recall y F1 por clase.
+- Simulacion controlada en LangGraph: el modelo puede actuar como politica candidata dentro de un grafo supervisado, siempre que el `SafetyController` y el `PolicyValidator` deterministas apliquen las restricciones finales.
+- Analisis de modos de fallo en agentes con herramientas: las predicciones de accion de recuperacion permiten estudiar que patrones de trayectoria llevan a replanificar, cambiar de herramienta o pedir intervencion humana.
+- Generacion de senales de confianza: la probabilidad de la clase predicha puede usarse como indicador para derivar a un humano cuando cae por debajo del umbral de 0,55.
+- Docencia y prototipado de politicas de recuperacion: sirve como ejemplo reproducible de pipeline de clasificacion tabular aplicado a agentes, con dataset y notebook de Kaggle publicados.
 
 ## Benchmarks y rendimiento
 
-| Politica | Precision en test contrafactual (n=509) |
-|---|---:|
-| RuleBasedPolicy | 47,15% |
-| loopguard_rule_imitation_v1.joblib | 47,15% |
-| Counterfactual Outcome-Supervised (loopguard_policy_v1.joblib) | 100,00% |
+Resultados reportados en la model card sobre el split de test contrafactual retenido (`data/test.jsonl`, 509 ejemplos):
 
-Metricas por clase en el test retenido (support=509): ASK_HUMAN con precision, recall y F1 de 1,00 (support=15); CONTINUE con 1,00 (support=202); REPLAN con 1,00 (support=15); RETRY_MODIFIED con 1,00 (support=255); SWITCH_TOOL con 1,00 (support=22).
-
-| Evaluacion de generalizacion | Resultado |
+| Politica | Accuracy en test contrafactual (n=509) |
 |---|---:|
-| Leave-One-Family-Out (precision media) | 21,42% |
-| Leave-One-Family-Out (ECE) | 0,6841 |
+| `RuleBasedPolicy` | 47,15% |
+| `loopguard_rule_imitation_v1.joblib` | 47,15% |
+| `loopguard_policy_v1.joblib` (supervisado por resultado contrafactual) | 100,00% |
+
+Metricas de generalizacion reportadas por el autor:
+
+| Evaluacion | Resultado |
+|---|---:|
+| Leave-One-Family-Out accuracy media | 21,42% |
+| Leave-One-Family-Out ECE | 0,6841 |
 | Leave-Two-Families-Out | 0/82 |
-| Tareas con esquema no visto (frente a ejecucion basada en reglas) | 50,00% |
+| Finalizacion de tarea en esquemas no vistos | 50,00% (igual que ejecucion basada en reglas) |
 
-El resultado del 100% en el test retenido debe interpretarse con cautela: procede de un simulador contrafactual con familias sinteticas, y contrasta radicalmente con el 21,42% en Leave-One-Family-Out, lo que indica una generalizacion muy pobre fuera de las familias de escenarios vistas durante el entrenamiento.
+Las metricas por clase del test retenido (precision, recall, F1 con `support=509`) aparecen en la model card, pero el detalle numerico no esta disponible en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo es un pipeline de scikit-learn que se ejecuta en CPU y ocupa 615.858 bytes en disco.
+- VRAM estimada para inferencia: no aplica; es un pipeline de `scikit-learn` en CPU con un artefacto `joblib` de 615.858 bytes.
 - GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en cualquier consumer GPU y en cualquier CPU convencional; el cuello de botella es la latencia de scikit-learn, no la memoria.
-- Opciones de despliegue: carga directa con joblib en Python (scikit-learn 1.10.0 y joblib 1.6.0), integracion como componente dentro de un runtime LangGraph, o servicio ligero en cualquier framework de serving de Python. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a transformers.
+- Cabe en cualquier maquina consumer: el modelo y sus dependencias (`scikit-learn`, `joblib`) se ejecutan en CPU convencional.
+- Opciones de despliegue: carga directa con `joblib.load` en Python; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Precision en test contrafactual | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| loopguard_policy_v1.joblib | Pipeline scikit-learn (HistGradientBoosting) | no disponible (615.858 bytes) | no aplica | 100,00% (n=509) | Apache 2.0 | Hugging Face |
-| loopguard_rule_imitation_v1.joblib | Pipeline scikit-learn de imitacion de reglas | no disponible | no aplica | 47,15% (n=509) | no disponible | Repositorio fuente |
-| RuleBasedPolicy | Politica determinista basada en reglas | no aplica | no aplica | 47,15% (n=509) | no disponible | Repositorio fuente |
+| LoopGuard Counterfactual Recovery Policy v1.2.0 | Pipeline `scikit-learn` tabular | No disponible | No aplica | 100% en test contrafactual; 21,42% LOFO | Apache 2.0 | Hugging Face, GitHub, Kaggle |
+| `loopguard_rule_imitation_v1.joblib` | Baseline de imitacion de reglas del mismo proyecto | No disponible | No aplica | 47,15% en test contrafactual | No disponible | Referenciado en la model card |
+| `RuleBasedPolicy` | Politica determinista basada en reglas | No aplica | No aplica | 47,15% en test contrafactual | No disponible | Integrada en el repositorio LoopGuard |
 
-No se dispone de comparacion con modelos de otras familias (por ejemplo, clasificadores genericos o politicas neuronales) en la informacion proporcionada.
+No se dispone de comparativas con modelos de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un controlador de seguridad autonomo ni una politica de ejecucion de produccion sin restricciones; el autor lo describe explicitamente como artefacto de investigacion.
-- Generalizacion fuera de distribucion muy limitada: precision media del 21,42% en Leave-One-Family-Out, 0/82 en Leave-Two-Families-Out y calibracion deficiente (ECE = 0,6841).
-- En tareas con esquema de herramientas no visto, el rendimiento iguala a la ejecucion basada en reglas (50,00%), sin ventaja demostrada.
-- STOP no es una clase aprendida en este checkpoint: queda como accion determinista del controlador o validador (agotamiento de presupuesto, confianza menor que 0,55 o fallo irrecuperable).
-- Entrenado unicamente con datos sinteticos en ingles; no hay evidencia de comportamiento en dominios reales ni en otros idiomas.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si de sobreconfianza: el 100% en el test retenido no debe extrapolarse a entornos reales.
-- Para dominios no vistos, el autor recomienda mantener RuleBasedPolicy por defecto y aplicar SafetyController, PolicyValidator y puertas de aprobacion humana.
-- Licencia Apache 2.0: permite uso comercial, pero el autor desaconseja explicitamente su uso como politica de produccion sin supervisar.
-- El repositorio fuente y los conjuntos de datos de Kaggle aparecen como pendientes de subida publica en la model card, lo que limita la reproducibilidad inmediata.
+- El autor advierte explicitamente de que no es un controlador de seguridad autonomo ni una politica de ejecucion de produccion sin restricciones.
+- Generalizacion fuera de distribucion muy limitada: accuracy media de 21,42% en Leave-One-Family-Out, ECE de 0,6841 y 0/82 en Leave-Two-Families-Out.
+- En esquemas de herramientas no vistos, la finalizacion de tarea iguala a la ejecucion basada en reglas (50,00%), sin mejora.
+- La clase `STOP` no se aprende; depende de disparadores deterministas del runtime (presupuesto agotado, confianza inferior a 0,55, fallo irrecuperable).
+- No sustituye la aprobacion humana en llamadas a herramientas destructivas.
+- Entrenado exclusivamente con datos sinteticos en ingles; no hay evidencia de comportamiento en otros idiomas ni en dominios reales.
+- Riesgo de alucinacion de clase: al ser un clasificador, puede predecir acciones de recuperacion con alta confianza en contextos no representados en el entrenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero el autor restringe el uso previsto a investigacion y simulacion controlada.
+- Requiere envolverlo con `SafetyController` y `PolicyValidator` deterministas para cualquier despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SpandanM110/loopguard-recovery-policy
-- Repositorio fuente LoopGuard: https://github.com/SpandanM110/LoopGuard
-- Commit fuente: 8127398ccf9444d403d0bcbf7a3dd15af783d2ec
-- Codigo de la politica: https://github.com/SpandanM110/LoopGuard/blob/main/loopguard/policy/model_policy.py
-- Dataset de Kaggle: pendiente de subida publica
-- Notebook de reproducibilidad en Kaggle: pendiente de subida publica
+- Repositorio GitHub: https://github.com/SpandanM110/LoopGuard
+- Commit de origen: `8127398ccf9444d403d0bcbf7a3dd15af783d2ec`
+- Dataset en Kaggle: https://www.kaggle.com/datasets/spandanmukherjee/loopguard-counterfactual-recovery-policy
+- Notebook de reproducibilidad en Kaggle: https://www.kaggle.com/code/spandanmukherjee/loopguard-adaptive-runtime-recovery-experiments
+- Demo estatica en Hugging Face Spaces: https://huggingface.co/spaces/SpandanM110/loopguard-demo

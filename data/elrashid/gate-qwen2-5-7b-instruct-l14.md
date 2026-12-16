@@ -2,48 +2,50 @@
 
 ## Resumen
 
-El modelo `elrashid/gate-qwen2.5-7b-instruct-l14` es una puerta de seguridad (safety gate) construida sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. No se trata de un modelo generativo en sentido estricto: es un clasificador de prompts que estima la probabilidad de que una entrada sea danina (P(harmful)) antes de que el modelo base emita el primer token de salida. Tecnicamente, aplica una regresion logistica sobre las caracteristicas de un autoencoder disperso (sparse autoencoder, SAE) extraidas del flujo residual (residual stream) de la capa 14 del transformer subyacente.
+`elrashid/gate-qwen2.5-7b-instruct-l14` es un modelo derivado de `Qwen/Qwen2.5-7B-Instruct` publicado por el usuario `elrashid` en Hugging Face, orientado a tareas de seguridad en IA (guardrail) y clasificación de prompts. Según las etiquetas del repositorio, combina técnicas de autoencoder disperso (sparse autoencoder), interpretabilidad y cuantización sobre el modelo base de 7 000 millones de parámetros de Qwen.
 
-El modelo forma parte de un trabajo de tesis de master titulado "The Refusal Slope" (BUiD, University of Birmingham Dubai). Se publica junto con un SAE companero, `elrashid/sae-qwen2.5-7b-instruct-topk-l14`, que es el componente que extrae las caracteristicas interpretables sobre las que opera la regresion logistica. La propuesta es relevante porque permite filtrar prompts peligrosos en la fase de pre-generacion, evitando el coste de inferencia completo del modelo de 7B cuando la entrada ya se detecta como problematica.
+El modelo se distribuye bajo un acuerdo de acceso para uso en investigación (`research-use-access-agreement`) y el repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El tamaño del repositorio figura como 0.0 GB en el momento de la consulta, lo que sugiere que los artefactos pueden no estar publicados o que la metadata no refleja el contenido real.
 
-El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos no estan alojados en el repo o que el artefacto es de muy reducido tamano (coherente con una regresion logistica sobre caracteristicas SAE). El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. La licencia declarada es MIT.
+La relevancia de este modelo radica en su enfoque: en lugar de un guardrail entrenado desde cero, se parte de un instruct model consolidado (Qwen2.5-7B-Instruct) y se le añade una capa de clasificación o filtrado de prompts basada en representaciones internas (capa 14, según el sufijo `l14` del identificador). Es un caso de uso típico de investigación en interpretabilidad aplicada a seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador (regresion logistica) sobre caracteristicas de SAE top-k de la capa 14 del residual stream de Qwen2.5-7B-Instruct |
-| Parametros totales | no disponible (el artefacto es una regresion logistica; el modelo base tiene 7.6B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-7B-Instruct, 32 768 tokens, segun especificaciones publicas del base; no confirmado para este artefacto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-7B-Instruct) |
+| Parametros totales | 7 000 millones (heredados del modelo base; no se especifica si se añaden parámetros extra) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 128 000 tokens, pero no se confirma para este derivado) |
+| Tipos de cuantizacion | cuantizacion mencionada en tags; no se detallan formatos concretos |
+| Idiomas soportados | no disponibles |
+| Licencia | research-use-access-agreement (acceso restringido, gated) |
+| Formato de pesos | no disponible (tamano del repo reportado como 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del gate es un clasificador lineal (regresion logistica) que opera sobre el vector de activaciones de un SAE top-k entrenado sobre el flujo residual de la capa 14 de `Qwen/Qwen2.5-7B-Instruct`. El SAE descompone la activacion del modelo base en un conjunto disperso de caracteristicas interpretables; la regresion logistica aprende a combinar esas caracteristicas para producir una puntuacion P(harmful) a partir unicamente del prompt. El diseno busca que la decision se tome en el residual stream de una capa intermedia, antes de cualquier generacion de tokens, lo que permite un filtrado de bajo coste.
+El modelo parte de `Qwen/Qwen2.5-7B-Instruct`, un transformer decoder-only de 7 000 millones de parámetros con atención completa y ventana de contexto larga en su versión original. Sobre esa base, el autor aplica un procedimiento de ajuste orientado a clasificación de prompts y seguridad, apoyado en autoencoders dispersos (sparse autoencoders) para extraer características interpretables de las activaciones internas. El sufijo `l14` indica que la capa de interés es la decimocuarta del transformer, lo que es coherente con la práctica habitual de extraer representaciones de capas intermedias para tareas de probing o clasificación.
 
-El entrenamiento se enmarca en la tesis "The Refusal Slope" (MSc, BUiD). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de clasificacion, ni si se emplearon tecnicas de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada. No se han documentado innovaciones adicionales como decodificacion especulativa o atencion lineal, dado que el artefacto es un clasificador y no un generador.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o ajuste supervisado adicional. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. Toda la información técnica disponible proviene de las etiquetas del repositorio: `ai-safety`, `guardrail`, `sparse-autoencoder`, `interpretability`, `quantization` y `prompt-classification`.
 
 ## Capacidades
 
-- Clasificacion de prompts: estima P(harmful) a partir del texto de entrada, sin generar tokens.
-- Filtrado pre-generacion: permite descartar prompts peligrosos antes de invocar el modelo de 7B, reduciendo coste computacional.
-- Interpretabilidad: al operar sobre caracteristicas de un SAE top-k, las dimensiones activas son en principio interpretables, lo que facilita auditar por que se clasifica un prompt como danino.
-- Integracion con el modelo base: pensado como capa previa a `Qwen/Qwen2.5-7B-Instruct`.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking: el artefacto es un clasificador, no un modelo generativo.
-- Capacidades multilingues: no disponibles.
+- Clasificación de prompts con fines de seguridad (guardrail): el modelo está diseñado para evaluar si una entrada es segura o debe bloquearse.
+- Interpretabilidad: el uso de sparse autoencoders sugiere capacidad para analizar características internas de las activaciones, útil en investigación de mecanismos.
+- Generación de texto y razonamiento heredados del modelo base Qwen2.5-7B-Instruct (no se confirma que se conserven intactos tras el ajuste).
+- Soporte de tool calling y function calling: no confirmado para este derivado; el modelo base lo soporta, pero el ajuste podría alterar esa capacidad.
+- Capacidades multilingües: no disponibles; el modelo base es multilingüe, pero no se especifica el comportamiento del derivado.
+- Modo de razonamiento extendido (thinking): no disponible.
+- Visión y audio: no disponibles (el modelo base es solo texto).
 
 ## Casos de uso
 
-- Filtrado de entrada en produccion: colocar el gate antes de `Qwen2.5-7B-Instruct` en un pipeline de inferencia para rechazar prompts daninos sin ejecutar el modelo de 7B, ahorrando latencia y VRAM.
-- Moderacion de contenido en aplicaciones de chat: puntuar cada mensaje del usuario con P(harmful) y aplicar umbrales configurables antes de permitir la generacion.
-- Auditoria de seguridad e interpretabilidad: analizar que caracteristicas del SAE de la capa 14 se activan en prompts problematicos, para entender los patrones internos que disparan la clasificacion.
-- Investigacion en mechanistic interpretability: usar el gate y su SAE companero como caso de estudio de como las representaciones internas de un LLM codifican senales de peligro.
-- Proteccion de sistemas con agentes: como primera barrera en pipelines multi-paso donde un prompt malicioso podria desencadenar acciones no deseadas antes de llegar al planificador.
-- Evaluacion comparativa de guardrails: benchmark de gates basados en SAE frente a clasificadores externos o filtros por palabras clave, midiendo coste y deteccion.
+- Filtrado de prompts en producción: el modelo puede actuar como primera barrera antes de un LLM principal, clasificando entradas potencialmente dañinas o fuera de política y evitando costes de inferencia en el modelo grande.
+- Investigación en interpretabilidad: gracias al uso de sparse autoencoders y a la referencia a la capa 14, es adecuado para estudiar qué características internas se activan ante prompts maliciosos o ambiguos.
+- Evaluación de robustez de guardrails: útil para comparar la eficacia de un guardrail basado en representaciones internas frente a clasificadores externos o filtros por palabras clave.
+- Auditoría de sistemas de IA: en entornos de investigación, puede emplearse para analizar trazas de decisión y justificar por qué un prompt fue bloqueado.
+- Generación de datasets etiquetados de seguridad: el modelo puede asistir en el etiquetado de prompts como seguros o inseguros para construir corpus de entrenamiento de otros guardrails.
+- Análisis de sesgos en clasificación de contenido: al estar basado en un modelo instruct multilingüe, permite estudiar cómo se comporta el filtrado ante prompts en distintos idiomas (aunque el soporte multilingüe del derivado no está confirmado).
+- Prototipado en laboratorio: su licencia de investigación y acceso restringido lo hacen adecuado para experimentos académicos, no para despliegues comerciales.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El artefacto es una regresion logistica sobre caracteristicas SAE; su inferencia requiere ejecutar el SAE y extraer activaciones de la capa 14 del modelo base Qwen2.5-7B-Instruct, por lo que el coste dominante es el forward pass parcial del modelo de 7B hasta la capa 14.
-- VRAM estimada: depende de la carga del modelo base; en fp16 Qwen2.5-7B-Instruct requiere aproximadamente 15-16 GB, aunque para extraer solo la capa 14 puede reducirse si se trunca la red. No se dispone de cifras oficiales para este artefacto.
-- GPU recomendadas: no disponibles de forma especifica; por el modelo base, serian adecuadas A100, H100 o RTX 4090 (24 GB) para fp16.
-- Cabe en GPU de consumo: probablemente si, en RTX 4090 o superiores, al depender del modelo base.
-- Opciones de despliegue: no disponibles; al ser un artefacto custom (regresion logistica sobre SAE) no se documenta soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al partir de un modelo de 7 000 millones de parámetros, se requiere aproximadamente 14-16 GB en FP16/BF16, unos 8-10 GB en cuantización de 8 bits y unos 4-6 GB en cuantización de 4 bits (estimaciones basadas en el tamaño del modelo base; no confirmadas para este derivado).
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para inferencia en precisión completa; RTX 4090 (24 GB) o RTX 3090 (24 GB) para FP16; GPUs consumer de 8-12 GB para cuantizaciones agresivas.
+- Cabe en GPU consumer: sí, en RTX 4090/3090 sin cuantizar y en GPUs de 8-12 GB con cuantización de 4-8 bits.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI son compatibles con arquitecturas Qwen2.5; sin embargo, al tratarse de un modelo gated y con posible ajuste específico, la compatibilidad con herramientas estándar no está confirmada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| elrashid/gate-qwen2.5-7b-instruct-l14 | Gate/clasificador sobre SAE | no disponible (base 7.6B) | no disponible | MIT | Gated |
-| Llama Guard (Meta) | Clasificador de seguridad | 8B (variantes) | no disponible en esta ficha | Llama license | Abierto |
-| ShieldGemma (Google) | Clasificador de seguridad | 2B/9B/27B | no disponible en esta ficha | Gemma license | Abierto |
-| Qwen/Qwen2.5-7B-Instruct | LLM generativo | 7.6B | 32 768 | Apache 2.0 | Abierto |
+| elrashid/gate-qwen2.5-7b-instruct-l14 | 7 000 M | no disponible | Guardrail + interpretabilidad (SAE) | research-use-access-agreement | Gated |
+| Qwen/Qwen2.5-7B-Instruct | 7 000 M | 128 000 tokens | Instruct generalista | Apache 2.0 (según modelo base) | Pública |
+| Llama Guard 3 (8B) | 8 000 M | 128 000 tokens | Guardrail de contenido | Llama 3 Community License | Pública (con registro) |
+| ShieldGemma (2B/9B) | 2 000-9 000 M | 8 000 tokens | Guardrail de contenido | Gemma Terms of Use | Pública (con registro) |
 
-Los datos de Llama Guard y ShieldGemma no se han verificado en la informacion proporcionada; se incluyen como referencia de categoria y deben contrastarse antes de su uso en produccion.
+La comparativa se basa en el modelo base y en alternativas conocidas de la categoría de guardrails; no se dispone de datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: proviene de una tesis de master y no se ha validado en produccion; los benchmarks no estan publicados.
-- Dependencia del modelo base: requiere cargar Qwen2.5-7B-Instruct (o al menos hasta la capa 14) y el SAE companero, por lo que el ahorro real depende de la implementacion.
-- Sesgos: no documentados; al entrenarse sobre un dataset de clasificacion no descrito, pueden heredar sesgos del corpus y del modelo base.
-- Riesgo de falsos positivos y negativos: no se han publicado tasas de error, curvas ROC ni umbrales recomendados.
-- Cobertura linguistica: no disponible; no se confirma el comportamiento en castellano ni en otros idiomas.
-- Licencia MIT declarada, pero el acceso es gated y el modelo base Qwen2.5-7B-Instruct tiene su propia licencia (Apache 2.0) que debe respetarse.
-- Repositorio de 0.0 GB: conviene verificar que los pesos o artefactos necesarios estan efectivamente disponibles tras aceptar las condiciones.
-- No apto como unico mecanismo de seguridad: debe combinarse con otras capas de defensa.
+- Sesgos conocidos: no disponibles; al heredar el modelo base, es probable que arrastre sesgos de Qwen2.5-7B-Instruct, pero no se documenta.
+- Riesgo de alucinación: no evaluado; en tareas de clasificación de prompts, el riesgo se traduce en falsos positivos o falsos negativos que podrían permitir contenido dañino o bloquear entradas legítimas.
+- Limitaciones de contexto o idioma: no se especifican; el modelo base soporta contexto largo y multilingüismo, pero el ajuste podría degradar estas capacidades.
+- Restricciones de licencia: la licencia `research-use-access-agreement` con acceso gated implica que no se permite uso comercial sin autorización explícita; es obligatorio aceptar las condiciones en Hugging Face antes de descargar.
+- Caveats para producción: el tamaño del repositorio figura como 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles o que la metadata está incompleta; no se recomienda su uso en producción sin verificar la integridad de los artefactos.
+- El modelo no ha sido validado con benchmarks públicos según la información disponible; su eficacia como guardrail es desconocida.
+- Al ser un derivado de un modelo instruct, el ajuste podría haber alterado capacidades de generación, tool calling o multilingüismo del modelo base.
 
 ## Enlaces
 
-- Hugging Face del gate: https://huggingface.co/elrashid/gate-qwen2.5-7b-instruct-l14
-- SAE companero: https://huggingface.co/elrashid/sae-qwen2.5-7b-instruct-topk-l14
+- Hugging Face: https://huggingface.co/elrashid/gate-qwen2.5-7b-instruct-l14
+- DOI: 10.57967/hf/9431
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- DOI: https://doi.org/10.57967/hf/9431

@@ -2,85 +2,86 @@
 
 ## Resumen
 
-El modelo NGARiAI/qwen3.8-27B es una adaptación del modelo Qwen3.8-27B de Alibaba, optimizada para ejecución en hardware de borde (edge) de la marca NGARi, concretamente en el dispositivo Orin 64GB. Se trata de un modelo denso de 27 mil millones de parámetros con arquitectura híbrida de atención (16 capas con atención completa y 48 con atención lineal de estado recurrente), diseñado para tareas de codificación, agentes y automatización de oficina. La versión publicada en Hugging Face está cuantizada a 4 bits (Q4_K_M) y se distribuye para su uso mediante Ollama, con un enfoque de "soberanía de IA" que garantiza inferencia local sin dependencia de la nube.
+NGARiAI/qwen3.8-27B es un repositorio de configuracion de despliegue (Modelfile y model card) para ejecutar un modelo instruct de la familia Qwen3.5 de 27.300 millones de parametros en hardware edge NVIDIA Jetson AGX Orin de 64 GB mediante Ollama, sin dependencia de la nube. El repositorio no redistribuye pesos: las ponderaciones se descargan del registro de Ollama bajo la etiqueta `qwen3.8:27b` con cuantizacion Q4_K_M y una huella en disco de aproximadamente 16 GB.
 
-La relevancia de este modelo radica en su capacidad para ejecutarse en hardware de consumo con solo 16 GB de VRAM, ofreciendo un rendimiento comparable a modelos mucho más grandes en tareas de programación y razonamiento. Su arquitectura híbrida reduce el coste computacional de la atención, permitiendo ventanas de contexto largas sin sacrificar calidad. Aunque la ficha de Hugging Face no proporciona detalles sobre licencia o idiomas, la documentación del autor indica un kernel Apache 2.0 y un despliegue completamente local.
+Su relevancia radica en el papel que ocupa dentro del stack de NGARi: el modelo de 27B actua como motor de I+D y profesor (teacher) para destilar modelos edge mas pequenos de 1,5B, generar datos sinteticos, entrenar uso de herramientas y actuar como juez LLM en procesos de DPO. La configuracion declara una ventana de contexto de 262.000 tokens y capacidades de generacion, tool calling, modo de razonamiento (etiquetas think) y vision.
+
+La licencia declarada del repositorio es Apache 2.0, aunque la propia model card advierte de que esa licencia cubre el Modelfile y la documentacion, no los pesos, cuya licencia depende del publicador original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 16 capas con atención completa (full attention) y 48 capas con atención lineal de estado recurrente |
-| Parametros totales | 27 mil millones (27B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (se espera al menos 128K tokens, pero no confirmado) |
-| Tipos de cuantizacion | Q4_K_M (mencionado en la model card); posiblemente también AWQ 4-bit |
-| Idiomas soportados | No disponible (el modelo original de Qwen soporta múltiples idiomas, pero no se especifica para esta versión) |
-| Licencia | No disponible en Hugging Face; la model card menciona "Apache 2.0 kernel" pero no aclara la licencia del modelo |
-| Formato de pesos | GGUF (para uso con Ollama) y posiblemente safetensors; no confirmado |
+| Arquitectura | Transformer (familia Qwen3.5; detalles no disponibles) |
+| Parametros totales | 27,3B |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (262K) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); otras no disponibles |
+| Idiomas soportados | Ingles (segun la model card); no disponible para otros idiomas |
+| Licencia | Apache 2.0 (repositorio y configuracion); licencia de los pesos: no disponible, sujeta a los terminos del publicador original |
+| Formato de pesos | GGUF (via registro de Ollama); no se incluyen pesos en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3.8, que introduce una mezcla de capas de atención: de las 64 capas totales, solo 16 utilizan atención completa (con un intervalo de atención completa de 4), mientras que las 48 restantes emplean atención lineal con un estado recurrente constante. Este diseño reduce la complejidad computacional de O(n²) a O(n) en la mayoría de las capas, permitiendo procesar secuencias largas con menor uso de memoria y mayor velocidad de inferencia. El modelo es multimodal, acepta tanto texto como imágenes como entrada.
+La informacion disponible no detalla la arquitectura interna del modelo base, mas alla de identificarlo como un modelo instruct de la familia Qwen3.5 con 27,3B de parametros. No se especifican el numero de capas, la dimension oculta, el tipo de atencion ni si emplea mecanismos de mezcla de expertos.
 
-No se dispone de información detallada sobre el proceso de entrenamiento (número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO). La model card de NGARiAI no proporciona estos datos, y la documentación oficial de Qwen3.8 tampoco está disponible en los resultados de búsqueda. Se sabe que el modelo está diseñado para tareas de codificación, agentes y automatización, lo que sugiere un entrenamiento enfocado en estos dominios.
+Tampoco se documentan los datos de entrenamiento del modelo base: no hay cifras de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card si describe el uso del modelo como profesor en un pipeline de destilacion: genera trazas de razonamiento y logits para entrenar estudiantes de 1,5B, produce datos sinteticos de alta fidelidad, simula esquemas de herramientas y actua como juez para afinado por preferencias. Esta funcion de profesor no implica un entrenamiento especifico del modelo, sino un rol asignado en el flujo de trabajo de NGARi.
 
 ## Capacidades
 
-- Generación de texto y razonamiento complejo, con modo "thinking" (pensamiento) y modo instructivo.
-- Codificación de nivel avanzado, comparable a modelos de mayor tamaño (según reseñas, "Opus-level coding performance").
-- Soporte de tool calling y function calling para integración con APIs y herramientas externas.
-- Capacidades de agente: ejecución de tareas de larga duración (long-horizon) con múltiples pasos.
-- Multimodal: procesa imágenes y texto, lo que permite tareas de visión por computador (OCR, descripción de imágenes, etc.).
-- Multilingüe: aunque no se especifica para esta versión, el modelo base de Qwen soporta numerosos idiomas.
-- Optimizado para despliegue en hardware de borde con cuantización 4-bit, manteniendo un rendimiento útil.
+- Generacion de texto en ingles con ventana de contexto de 262.000 tokens.
+- Modo de razonamiento (etiquetas think) para tareas que requieren cadenas de pensamiento explicitas.
+- Soporte de tool calling y function calling, con un modelo derivado (ngari-tool) que reporta un 100 % en evaluacion de formato de herramientas.
+- Capacidades de vision declaradas en la model card.
+- Uso como modelo profesor para destilacion de conocimiento hacia modelos edge mas pequenos.
+- Generacion de datos sinteticos y simulacion de esquemas de herramientas.
+- Evaluacion como juez LLM para puntuacion de salidas y afinado DPO.
+- Ejecucion en modo air-gap verificado, sin llamadas a la nube durante la inferencia.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede generar, revisar y depurar código en tiempo real dentro de un IDE, aprovechando su capacidad de codificación y su ejecución en hardware propio sin enviar datos a la nube.
-- Automatización de oficina: procesamiento de documentos, generación de informes, resumen de correos electrónicos y creación de presentaciones, todo ejecutado localmente para cumplir requisitos de confidencialidad.
-- Agente de atención al cliente: con soporte de tool calling, puede gestionar conversaciones multi-turno, consultar bases de datos internas y ejecutar acciones (como actualizar registros) sin depender de servicios externos.
-- Análisis de imágenes en entornos industriales: gracias a su capacidad multimodal, puede inspeccionar imágenes de productos, leer etiquetas o verificar documentos escaneados en una línea de producción.
-- Desarrollo de agentes autónomos: su capacidad de razonamiento multi-paso y uso de herramientas lo hace adecuado para construir agentes que planifican y ejecutan tareas complejas (por ejemplo, gestión de calendario, envío de correos, búsqueda de información).
-- Despliegue en entornos con requisitos de soberanía de datos: instituciones gubernamentales o empresas con políticas estrictas de privacidad pueden ejecutar el modelo en hardware propio, garantizando que ningún dato sale del perímetro.
+- Destilacion de modelos edge: el modelo actua como profesor generando trazas de razonamiento y logits que alimentan el entrenamiento de estudiantes de 1,5B, reduciendo la brecha de calidad entre modelos pequenos y grandes en despliegues con recursos limitados.
+- Generacion de datos sinteticos: produce ejemplos de entrenamiento diversos y de alta fidelidad para cubrir dominios donde no hay datos etiquetados, aprovechando su contexto de 262K tokens para mantener coherencia en conjuntos extensos.
+- Entrenamiento de uso de herramientas: simula esquemas, consultas y llamadas correctas para construir datasets de tool calling, con el modelo derivado ngari-tool alcanzando un 100 % en evaluacion de formato.
+- Afinado por preferencias (DPO): puntua salidas de modelos estudiantes como juez LLM, generando pares de preferencia que reducen alucinaciones en los modelos finales.
+- Especializacion soberana en entornos aislados: procesa datos privados locales en un nodo Orin de 64 GB con air-gap verificado y destila el conocimiento en modelos edge que preservan la privacidad.
+- Asistente de razonamiento en produccion edge: con 262K tokens de contexto y modo de razonamiento, puede gestionar conversaciones largas o analisis de documentos extensos en hardware local sin conexion.
+- Analisis multimodal local: las capacidades de vision declaradas permiten procesar imagenes en el mismo nodo edge, util en inspeccion industrial o documentacion tecnica en entornos sin red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La reseña de Geeky Gadgets menciona "rendimiento de codificación de nivel Opus" y la documentación de Groq indica "capacidades de codificación agéntica de vanguardia", pero no se proporcionan cifras concretas (MMLU, HumanEval, GSM8K, etc.). Por tanto, no es posible presentar una tabla comparativa con datos verificados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 16 GB con cuantización Q4_K_M (según la model card).
-- GPU recomendadas: NGARi Orin 64GB (hardware específico de borde); también compatible con AMD Ryzen AI Max y GPUs Radeon según el blog de AMD.
-- Puede ejecutarse en GPUs de consumo con 16 GB de VRAM, como RTX 4080/4090, aunque no se confirma oficialmente.
-- Opciones de despliegue: Ollama (comando `ollama run qwen3.8:27b`), vLLM (según recetas de vLLM), y posiblemente llama.cpp.
-- Latencia y throughput: no disponibles; se espera que la arquitectura híbrida ofrezca menor latencia que un transformer denso completo, pero no hay datos concretos.
+- VRAM/almacenamiento estimado: aproximadamente 16 GB con cuantizacion Q4_K_M.
+- Hardware de referencia: NVIDIA Jetson AGX Orin de 64 GB (aarch64), validado por el autor.
+- GPU consumer: no se especifican modelos concretos; una GPU con 16 GB o mas de VRAM (por ejemplo, RTX 4080/4090) seria suficiente para la cuantizacion Q4_K_M, aunque no esta verificado por el autor.
+- Despliegue: Ollama como opcion documentada (`ollama run qwen3.8:27b`, con soporte de `--keepalive` para sesiones largas). Otras opciones como vLLM, llama.cpp o TGI no estan documentadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B (NGARiAI) | 27B | No disponible | Híbrida (full + linear attention) | No disponible | Hugging Face, Ollama |
-| Qwen2.5-27B (original) | 27B | 128K | Transformer denso estándar | Apache 2.0 | Hugging Face |
-| Llama 3.1 8B | 8B | 128K | Transformer denso | Llama 3.1 license | Hugging Face |
-| Mixtral 8x7B | 47B (MoE) | 32K | MoE | Apache 2.0 | Hugging Face |
-
-La comparativa es limitada porque no se dispone de datos de rendimiento del modelo NGARiAI. Se espera que supere a Qwen2.5-27B en tareas de codificación y agentes, pero no hay evidencia cuantitativa. La licencia del modelo original de Qwen3.8 es Apache 2.0, pero la adaptación de NGARiAI no especifica su licencia.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparativas con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos o alucinaciones específicas de esta versión; se recomienda evaluar el modelo en el dominio de uso antes de desplegarlo en producción.
-- La licencia del modelo no está clara: aunque la model card menciona "Apache 2.0 kernel", no se especifica si el modelo en sí está bajo esa licencia. Esto puede afectar al uso comercial.
-- La cuantización Q4_K_M puede degradar ligeramente la calidad en tareas de razonamiento complejo o generación de código largo, en comparación con el modelo en precisión completa.
-- El modelo está optimizado para hardware NGARi Orin; su rendimiento en otras GPUs puede variar y no está garantizado.
-- No se han publicado benchmarks oficiales, por lo que las afirmaciones de rendimiento ("nivel Opus") provienen de reseñas no verificadas.
-- La ventana de contexto no está confirmada; si es inferior a 128K, podría limitar casos de uso con documentos muy largos.
+- El repositorio no contiene pesos: solo un Modelfile y la model card. Los pesos se obtienen del registro de Ollama y su licencia no esta confirmada en esta ficha.
+- La licencia Apache 2.0 del repositorio cubre la configuracion, no los pesos. Antes de uso comercial hay que verificar la licencia del modelo base en su origen.
+- Idioma: la model card declara unicamente ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- No hay benchmarks publicados, por lo que el rendimiento real en tareas de razonamiento, codigo o matematicas no puede verificarse.
+- La cuantizacion Q4_K_M introduce perdida de precision frente a pesos en BF16/FP16; el impacto en tareas sensibles no esta cuantificado.
+- Riesgo de alucinacion: no documentado por el autor; como modelo instruct de gran tamano es esperable, pero no hay evaluaciones que lo midan.
+- La ventana de 262K tokens esta declarada, pero no se documenta el rendimiento efectivo en contextos muy largos ni el consumo de memoria asociado.
+- El modelo esta disenado para hardware edge aarch64; el soporte en otras plataformas no esta verificado por el autor.
+- La model card advierte de que cualquier cifra sin registro asociado debe tratarse como un error; las cifras de esta ficha provienen directamente de la documentacion del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NGARiAI/qwen3.8-27B
-- GitHub (Qwen3.8-27B oficial): https://github.com/AlibabaCloud-Official/Qwen3.8-27B
-- GroqDocs (model card): https://console.groq.com/docs/model/qwen/qwen3.8-27b
-- Blog de AMD (ejecución en Ryzen AI Max): https://www.amd.com/en/blogs/2026/run-qwen-3-8-27b-on-amd-ryzen-ai-max-and-radeon-graphics-cards-day-0.html
-- vLLM Recipes: https://recipes.vllm.ai/Qwen/Qwen3.8-27B
-- Reseña de Geeky Gadgets: https://www.geeky-gadgets.com/qwen-3-8-27b-local-ai-review/
+- Repositorio en Hugging Face: https://huggingface.co/NGARiAI/qwen3.8-27B
+- Modelo estudiante destilado: https://huggingface.co/NGARiAI/ngari-ft-distilled
+- Datasets sinteticos: https://huggingface.co/NGARiAI/ngari-datasets
+- Modelo de uso de herramientas: https://huggingface.co/NGARiAI/ngari-tool
+- Kernel del sistema: https://github.com/NGARiAI/ns-bos-kernel
+- Open Source Saturday: https://ngari.ai/open-source-saturday
+- Coleccion Open Source Saturday: https://huggingface.co/collections/NGARiAI/open-source-saturday-6b0a5e2732568212b40439a4

@@ -2,103 +2,107 @@
 
 ## Resumen
 
-LFM3-1.7B-Mew-Surgery es una edición quirúrgica del modelo LiquidAI/LFM3-1.7B publicada por el usuario zazeen123 en Hugging Face. No se trata de un modelo entrenado desde cero ni de un fine-tuning: es una intervención sin entrenamiento (*training-free model surgery*) sobre los pesos originales que reduce el vocabulario del tokenizador de 128.000 a 94.816 tokens, eliminando todos aquellos que solo pueden formar texto en escrituras distintas del tailandés y el inglés (japonés, chino, coreano, árabe, cirílico, devanagari, etc.). El tokenizador y la matriz de embeddings se renumeran en consecuencia; el resto de pesos permanece intacto. El resultado es un modelo un 3,9 % más pequeño (unos 130 MB menos en BF16) con 1.660.840.704 parámetros reales según el archivo safetensors.
+LFM3-1.7B-Mew-Surgery es una variante derivada de LiquidAI/LFM3-1.7B en la que el autor, zazeen123, ha reducido el vocabulario del modelo para conservar únicamente tailandés e inglés. La edición es completamente "training-free": se eliminan los tokens que solo pueden generar otros sistemas de escritura, se renumeran el tokenizer y la capa de embeddings, y el resto de los pesos queda intacto. El resultado es un modelo un 3,9% más pequeño (unos 130 MB menos en BF16) con un vocabulario que pasa de 128.000 a 94.816 tokens.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una técnica poco habitual (poda de vocabulario con verificación empírica token a token) que permite reducir el coste de despliegue sin degradar la calidad en los idiomas soportados. Por otro, el autor publica un GGUF de 4 bits (994 MB) cuantizado con una *importance matrix* calculada sobre texto tailandés e inglés, lo que corrige la fuerte pérdida de calidad que la cuantización estándar Q4_K_M provoca en tailandés. El modelo está pensado para conversación y generación de texto en tailandés e inglés, con soporte de *tool calling* y modo de razonamiento (*thinking*).
-
-La arquitectura subyacente es la de LFM3 de Liquid AI, que se distribuye con código propio (`trust_remote_code=True`). El modelo se publica bajo la licencia LFM Open License v1.0 del modelo base, con fecha de creación en noviembre de 2026 y 645 descargas registradas.
+El modelo conserva la arquitectura LFM3 de LiquidAI, con 1.700 millones de parámetros, y se distribuye en múltiples formatos: safetensors en BF16 para transformers, GGUF de 4 bits con matriz de importancia (imatrix) para llama.cpp y tres variantes ONNX (q4f16, q4 y fp16) pensadas para transformers.js y despliegue en navegador. Su relevancia radica en que demuestra que es posible recortar el vocabulario de un LLM sin reentrenar y sin degradar las predicciones en los idiomas conservados, además de ofrecer una cuantización Q4_K_M calibrada específicamente para tailandés que reduce drásticamente la pérdida de calidad en ese idioma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3 (Liquid AI), transformer con código propio; requiere `trust_remote_code=True` |
-| Parametros totales | 1.660.840.704 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | LFM3 (transformer, código custom incluido en el repo) |
+| Parametros totales | 1,7B (según el modelo base; el recorte de vocabulario reduce el total un 3,9%) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la información proporcionada (el ejemplo de llama.cpp usa `-c 8192`) |
-| Tipos de cuantizacion | BF16 (safetensors) y GGUF Q4_K_M con importance matrix (imat) |
-| Idiomas soportados | tailandés (th) e inglés (en); resto de escrituras eliminadas del vocabulario |
-| Licencia | LFM Open License v1.0 (`lfm1.0`, etiquetada como `other`) |
-| Formato de pesos | safetensors (BF16, 3,2 GB) y GGUF (Q4_K_M imat, 994 MB) |
+| Tipos de cuantizacion | BF16 (safetensors), Q4_K_M con imatrix (GGUF), ONNX q4f16, ONNX q4, ONNX fp16 |
+| Idiomas soportados | tailandés (th), inglés (en) |
+| Licencia | lfm1.0 (otra, con enlace a LICENSE en el repo) |
+| Formato de pesos | safetensors, GGUF, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo no incorpora entrenamiento adicional. La intervención consiste en identificar los tokens del vocabulario de 128.000 entradas que solo pueden producir texto en escrituras no soportadas, eliminarlos, renumerar el tokenizador y recortar la matriz de embeddings en consecuencia. El resto de los pesos (atención, MLP, capas) se mantiene sin tocar respecto a LiquidAI/LFM3-1.7B. El autor verificó la equivalencia funcional sobre 8.000 caracteres de tailandés y 8.000 de inglés: la tokenización es idéntica, los estados ocultos coinciden (diferencia máxima 0,0), la predicción top-1 coincide en todos los tokens y la perplejidad sobre el vocabulario conservado coincide hasta 1e-6.
+El modelo hereda la arquitectura LFM3 de LiquidAI/LFM3-1.7B, un transformer de 1,7B de parámetros. No ha habido entrenamiento adicional: la "cirugía" consiste en eliminar del vocabulario los tokens que solo pueden formar texto en sistemas de escritura distintos del tailandés y el inglés, renumerar el tokenizer y la matriz de embeddings, y dejar el resto de los pesos sin tocar. El autor indica que la edición se realizó y verificó con una herramienta local llamada model-surgery, que mide cada cambio frente al modelo original.
 
-La segunda pieza técnica es la cuantización. El GGUF Q4_K_M se generó calculando previamente una *importance matrix* sobre texto tailandés e inglés, lo que reduce la pérdida de perplejidad en tailandés del +11,8 % (Q4_K_M estándar) al +1,3 % respecto a BF16. El autor también documenta que el GGUF conserva `add_bos_token = false` tal como venía del original; la plantilla de chat escribe el BOS por sí misma, de modo que el chat funciona correctamente, pero la generación cruda sin plantilla degrada mucho el tailandés (perplejidad 158,8 sin BOS frente a 32,6 con BOS en llama.cpp).
+En cuanto a los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO), no se proporciona información en la model card; se remite al modelo base LiquidAI/LFM3-1.7B. La innovación técnica destacable es la propia metodología de recorte de vocabulario sin reentrenamiento, junto con la cuantización Q4_K_M con matriz de importancia calculada sobre texto tailandés e inglés, que reduce la pérdida de perplejidad en tailandés del +11,8% (cuantización estándar) al +1,3%.
 
 ## Capacidades
 
-- Generación de texto conversacional en tailandés e inglés con calidad equivalente al modelo base (tokenización y predicciones idénticas).
-- Razonamiento matemático con modo *thinking* activable; el autor recomienda darle espacio (4.096 tokens superan a 2.048) y cerrar el razonamiento antes del límite para que responda.
-- *Tool calling* / *function calling* en inglés y tailandés: 15/15 y 12/15 aciertos respectivamente, idéntico al original.
-- Razonamiento multi-paso y respuestas escritas con cadena de pensamiento.
-- Capacidades multilingües limitadas estrictamente a tailandés e inglés; cualquier otra escritura queda fuera del vocabulario.
-- No se documentan capacidades de visión, audio ni otras modalidades.
+- Generación de texto conversacional en tailandés e inglés.
+- Razonamiento matemático con modo de pensamiento (etiquetas think) activado; en las pruebas se usan hasta 4.096 tokens de generación.
+- Resolución de problemas matemáticos escritos: GSM8K y MGSM-Thai evaluados con respuestas redactadas.
+- Tool calling / function calling en inglés y tailandés (15/15 y 12/15 en las pruebas del autor).
+- Razonamiento multi-paso mediante el modo de pensamiento.
+- Capacidades multilingües limitadas a tailandés e inglés; otros sistemas de escritura (japonés, chino, coreano, árabe, cirílico, hindi, etc.) no están soportados.
+- Despliegue en navegador mediante ONNX y transformers.js (WebGPU y wasm).
+- No dispone de visión ni audio.
 
 ## Casos de uso
 
-- Asistente conversacional en tailandés para atención al cliente: el modelo mantiene conversaciones multi-turno en tailandés con la misma calidad que el original, pero con un GGUF de 994 MB que cabe en GPUs de consumo y reduce coste de serving.
-- Despliegue en el borde o en hardware modesto: el GGUF Q4_K_M con imatrix (994 MB) permite ejecutar el modelo en llama.cpp con `llama-server` en equipos sin GPU dedicada, manteniendo la calidad en tailandés gracias a la importance matrix.
-- *Tool calling* bilingüe en agentes: con 15/15 en inglés y 12/15 en tailandés en las pruebas del autor, es adecuado para pipelines de agentes que necesiten invocar funciones en ambos idiomas.
-- Tutoría de matemáticas en tailandés e inglés: los resultados en MGSM-Thai (78-85 % según configuración) y GSM8K (93-95 %) lo hacen viable para resolución de problemas paso a paso con modo *thinking*.
-- Generación de código y texto técnico en inglés: al conservar intactos los pesos y el vocabulario inglés, mantiene el rendimiento del modelo base en tareas de generación de texto y código en inglés.
-- Filtrado y clasificación de texto tailandés: la tokenización idéntica al original permite reutilizar pipelines existentes de clasificación o extracción de información en tailandés sin recalibrar.
-- Investigación sobre poda de vocabulario: sirve como caso de estudio reproducible de *model surgery* con verificación empírica, útil para quienes quieran aplicar la misma técnica a otros modelos.
+- Atención al cliente en tailandés: el modelo mantiene conversaciones multi-turno en tailandés con el mismo comportamiento que el original, y su tamaño reducido (994 MB en Q4_K_M) permite desplegarlo en servidores modestos para chats de soporte.
+- Asistente de matemáticas educativas en tailandés: con el modo de pensamiento activado y un presupuesto de 3.840 tokens antes de cerrar el razonamiento, alcanza un 85% en MGSM-Thai, adecuado para tutores de problemas escolares.
+- Agentes con tool calling en inglés y tailandés: las pruebas muestran 15/15 y 12/15 llamadas correctas, por lo que puede integrarse en pipelines de agentes que invoquen APIs en esos dos idiomas.
+- Despliegue en navegador sin backend: las variantes ONNX q4f16 (952 MB) y q4 (1,85 GB) permiten ejecutar el modelo en el cliente con transformers.js, útil para aplicaciones web de privacidad donde el texto no sale del dispositivo.
+- Edición y generación de contenido en tailandés en local: el GGUF Q4_K_M con imatrix (994 MB) cabe en equipos de consumo y conserva la calidad en tailandés con solo un +1,3% de perplejidad frente a BF16.
+- Evaluación e investigación sobre recorte de vocabulario: el modelo sirve como caso de estudio reproducible de cirugía de modelos sin entrenamiento, con métricas publicadas de equivalencia de tokenización, estados ocultos y perplejidad.
+- Generación de código y matemáticas en inglés: GSM8K con un 93% en respuestas escritas (frente al 92% del original), adecuado para asistentes técnicos en inglés con razonamiento paso a paso.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Las comparaciones son frente al modelo original, ambos como GGUF Q8_0 con los mismos ajustes, salvo donde se indique. "+R / −W" indica aciertos y fallos emparejados (test de signos).
+Resultados publicados por el autor (comparación frente al modelo original, ambos en GGUF Q8_0, mismas preguntas y ajustes):
 
 | Prueba | Este modelo | Original | +R / −W | Lectura |
 |---|---|---|---|---|
-| 2.000 preguntas tipo test en tailandés (MMLU-ProX dev, azar 10 %) | 24,1 % | 24,2 % | +8 / −10, p 0,81 | sin diferencia fiable |
-| GSM8K, 200 respuestas escritas | 93 % | 92 % | +3 / −1 | sin diferencia fiable |
-| MGSM-Thai, 100 respuestas escritas | 78 % | 81 % | +2 / −5 | sin diferencia fiable |
-| Tool calls inglés / tailandés | 15/15, 12/15 | 15/15, 12/15 | +0 / −0 | idéntico |
-| Tool calls japonés | 2/15 | 14/15 | +1 / −13 | peor (escritura eliminada) |
-| Todas las pruebas sin japonés | — | — | +5 / −6, p 1,0 | sin diferencia fiable |
+| 2.000 preguntas tipo test en tailandés (MMLU-ProX dev, azar 10%) | 24,1% | 24,2% | +8 / −10, p 0,81 | sin diferencia fiable |
+| GSM8K, 200 respuestas matemáticas escritas | 93% | 92% | +3 / −1 | sin diferencia fiable |
+| MGSM-Thai, 100 respuestas matemáticas escritas | 78% | 81% | +2 / −5 | sin diferencia fiable |
+| Tool calls, inglés / tailandés | 15/15, 12/15 | 15/15, 12/15 | +0 / −0 | igual |
+| Tool calls, japonés | 2/15 | 14/15 | +1 / −13 | peor (escritura eliminada) |
 
-| GGUF | Tamaño | Perplejidad tailandés vs BF16 | 2.000 preguntas tailandés (MMLU-ProX dev) vs BF16 |
+Calidad de cuantización GGUF (perplejidad en tailandés frente a BF16 y MMLU-ProX dev con 2.000 preguntas):
+
+| GGUF | Tamano | Perplejidad tailandés vs BF16 | 2.000 preguntas tailandés vs BF16 |
 |---|---|---|---|
-| Q4_K_M estándar | 994 MB | +11,8 % | peor: +62 / −103, p 0,0018 |
-| Q4_K_M + imatrix (este archivo) | 994 MB | +1,3 % | sin diferencia fiable: +63 / −74, p 0,39 |
-| BF16 GGUF vs transformers | 3,2 GB | +0,3 % | 21 de 2.000 respuestas difieren (+13 / −8) |
+| Q4_K_M estándar | 994 MB | +11,8% | peor: +62 / −103, p 0,0018 |
+| Q4_K_M + imatrix (este archivo) | 994 MB | +1,3% | sin diferencia fiable: +63 / −74, p 0,39 |
+| BF16 GGUF vs transformers | 3,2 GB | +0,3% | 21 de 2.000 respuestas difieren (+13 / −8) |
 
-Sobre el presupuesto de razonamiento: 4.096 tokens superan a 2.048 en los mismos ítems (+21 / −3). En conjuntos de test reservados (MGSM-Thai 150, GSM8K 300), cerrar el *thinking* a 3.840 tokens y dejar responder mejora MGSM-Thai de 79 % a 85 % y GSM8K de 94 % a 95 % (+14 / −2, p 0,034 tras corrección). Con generación plana, 33 de 450 respuestas agotaron tokens aún pensando. Los *system prompts* no cambiaron la precisión de forma fiable.
+Otros datos medidos: con 4.096 tokens de pensamiento frente a 2.048 se obtiene +21 / −3; cerrar el pensamiento a 3.840 tokens en lugar de cortar a 4.096 mejora MGSM-Thai del 79% al 85% y GSM8K del 94% al 95% (+14 / −2, p 0,034 tras corrección). La tokenización de texto tailandés e inglés es idéntica al original (diferencia máxima en estados ocultos de 0,0; perplejidad coincidente a 1e-6).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~3,4 GB en BF16 (3,2 GB de pesos más overhead de activaciones y KV cache); ~1,2-1,5 GB en Q4_K_M imat (994 MB de pesos).
-- GPU recomendadas: cualquier GPU con al menos 4 GB para BF16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, L4, A10); para Q4_K_M basta con 2 GB, por lo que cabe en iGPU y en CPU.
-- Cabe en GPU de consumo: sí, en todas las RTX modernas desde 4 GB; en Q4_K_M incluso en equipos sin GPU dedicada.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `dtype="bfloat16"`; `llama.cpp` / `llama-server` con build reciente que soporte la arquitectura `lfm3` (`llama-server -m LFM3-1.7B-th-en-Q4_K_M-imat.gguf --jinja -c 8192`). No se documentan vLLM, TGI ni Ollama en la información disponible.
+- VRAM estimada para inferencia: unos 3,4 GB en BF16 (pesos de 3,2 GB más overhead), aproximadamente 1,2 GB en GGUF Q4_K_M (994 MB de pesos) y entre 1 y 3,5 GB para las variantes ONNX según el formato.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para BF16; para Q4_K_M basta con GPUs de consumo de 2 GB o más.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 o incluso iGPU con memoria unificada suficiente, usando el GGUF Q4_K_M o las variantes ONNX.
+- Opciones de despliegue: transformers (con `trust_remote_code=True`), llama.cpp / llama-server (requiere una build reciente que conozca la arquitectura `lfm3`), transformers.js con ONNX (WebGPU o wasm).
 - Latencia y throughput: no disponibles en la información proporcionada.
+- Nota de configuración: el GGUF tiene `add_bos_token = false`; la plantilla de chat escribe el token BOS por sí misma, por lo que el chat funciona correctamente, pero la generación sin plantilla predice tailandés mucho peor (perplejidad en llama.cpp de 158,8 sin BOS frente a 32,6 con BOS).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Mew-Surgery (este) | 1.660.840.704 | no disponible | th, en | LFM Open License v1.0 | safetensors BF16, GGUF Q4_K_M imat |
-| LiquidAI/LFM3-1.7B (base) | no disponible en la información | no disponible | multilingüe (incluye th, en y otras escrituras) | LFM Open License v1.0 | safetensors, GGUF |
-| Alternativas de ~1,7B con foco en tailandés | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM3-1.7B-Mew-Surgery (este) | ~1,7B (3,9% menos que el base) | no disponible | th, en | lfm1.0 | Hugging Face, GGUF, ONNX |
+| LiquidAI/LFM3-1.7B | 1,7B | no disponible | multilingüe (incluye th, en y otros) | lfm1.0 | Hugging Face |
+| LiquidAI/LFM3-1.7B-ONNX | 1,7B | no disponible | multilingüe | lfm1.0 | Hugging Face |
 
-La comparación directa con el modelo base es la más relevante: misma licencia, mismos pesos salvo embeddings, 3,9 % menos de parámetros y mismo rendimiento en tailandés e inglés, con pérdida total de capacidad en el resto de escrituras. No se dispone de datos de otros modelos comparables en la información proporcionada.
+Frente al modelo base, la diferencia principal es el vocabulario reducido (94.816 frente a 128.000 tokens), el menor tamaño (130 MB menos en BF16) y la pérdida total de soporte para sistemas de escritura distintos del tailandés y el inglés. El rendimiento en tailandés e inglés es estadísticamente equivalente al original según las pruebas del autor. La variante ONNX de LiquidAI ofrece el mismo grafo en fp32 sin el recorte de vocabulario. No se dispone de comparaciones con otros modelos de 1,7B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo tailandés e inglés. El texto en escrituras eliminadas cae a bytes crudos que el modelo apenas vio; en pruebas con japonés respondió 12 de 15 veces que el mensaje "parece corrupto".
-- El texto inglés que contiene nombres en escrituras eliminadas empeora aproximadamente un 1,6 % por carácter.
+- Solo tailandés e inglés: el texto en sistemas de escritura eliminados cae a bytes crudos que el modelo rara vez vio; en las pruebas de tool calling en japonés respondió 12 de 15 veces que el mensaje "parece corrupto". Para otros idiomas debe usarse el modelo original.
+- El texto en inglés que contiene nombres en escrituras eliminadas empeora aproximadamente un 1,6% por carácter.
 - El modelo piensa en inglés incluso cuando se le pregunta en tailandés, y algunas respuestas matemáticas largas entran en bucle sin terminar.
-- El GGUF trae `add_bos_token = false`; la plantilla de chat escribe el BOS, pero la generación cruda sin plantilla degrada mucho el tailandés (perplejidad 158,8 sin BOS frente a 32,6 con BOS).
-- Riesgo de alucinación: no cuantificado en la información disponible; aplican los riesgos habituales del modelo base.
-- Sesgos: no documentados en la información proporcionada.
-- Licencia LFM Open License v1.0: es necesario revisar los términos del archivo `LICENSE` del repositorio antes de uso comercial; la etiqueta de Hugging Face es `other`.
-- En producción conviene fijar un presupuesto de razonamiento y cerrar el *thinking* antes del límite de tokens para evitar respuestas truncadas.
+- Riesgo de alucinación: no se han publicado tasas específicas; al ser un modelo de 1,7B debe validarse en producción.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Restricciones de licencia: licencia lfm1.0 (categoría "other"); deben revisarse los términos del archivo LICENSE del repo antes de uso comercial.
+- Caveat de producción: el GGUF tiene `add_bos_token = false`, por lo que la generación sin plantilla de chat degrada gravemente el tailandés (perplejidad 158,8 frente a 32,6 con BOS).
+- En el cómputo global de pruebas, incluyendo japonés, el modelo rinde peor que el original (+6 / −19, p 0,015), diferencia atribuible íntegramente a las 15 peticiones en japonés.
+- Los system prompts probados no cambiaron la precisión de forma fiable (p ≥ 0,30).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zazeen123/LFM3-1.7B-Mew-Surgery
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Licencia: `LICENSE` dentro del repositorio del modelo
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Variante ONNX de LiquidAI: https://huggingface.co/LiquidAI/LFM3-1.7B-ONNX
+- Licencia: archivo LICENSE dentro del repositorio del modelo
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.

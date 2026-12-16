@@ -46,5 +46,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Mango France | Mode en ligne",
+      "url": "https://shop.mango.com/fr/fr?msockid=320aa8b904e2602e2859b08805e861fd",
+      "snippet": "Découvrez les dernières tendances en matière de mode, de chaussures et d'accessoires chez Mango. Magasinez les meilleurs …Read more"
+    },
+    {
+      "title": "Mode en ligne jusqu'à -85 % | Mango Outlet France 2026",
+      "url": "https://www.mangooutlet.com/fr/fr",
+      "snippet": "Découvrez les meilleures offres sur la mode, les chaussures et les accessoires chez Mango Outlet. Faites vos achats à prix réduit …Read more"
+    },
+    {
+      "title": "Mango - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Mango",
+      "snippet": "Mango Mango fruit – whole and halved A mango is an edible stone fruit produced by the tropical tree Mangifera indica. It originated …Read more"
+    }
+  ]
 }

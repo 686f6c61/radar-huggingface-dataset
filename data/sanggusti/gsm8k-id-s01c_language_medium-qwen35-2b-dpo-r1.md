@@ -1,87 +1,93 @@
 # sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-dpo-r1
 
 ## Resumen
-El modelo `sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-dpo-r1` es un ajuste fino publicado en Hugging Face por el usuario sanggusti. Segun el identificador y las etiquetas del repositorio, parte de una base de la familia Qwen (arquitectura `qwen3_5_text`) de aproximadamente 2.000 millones de parametros y ha sido entrenado con DPO (Direct Preference Optimization) mediante la libreria TRL. El nombre sugiere un experimento de alineacion sobre el dataset GSM8K en indonesio, con una variante de configuracion denominada "language_medium".
 
-El dato objetivo disponible es el recuento de parametros del safetensors: 1.881.825.088 parametros (unos 1,88 mil millones), con un repositorio de 3,9 GB. La model card es la plantilla autogenerada de Hugging Face y no aporta informacion sustantiva sobre datos de entrenamiento, licencia, idiomas ni evaluacion. Por tanto, esta ficha se limita a los datos verificables del repositorio y marca como "no disponible" todo lo que el autor no ha documentado.
+Checkpoint de ajuste fino por preferencias (DPO con funcion de perdida sigmoide) sobre el modelo base Qwen/Qwen3.5-2B, publicado por el usuario sanggusti dentro de un estudio de ajuste de preferencias nativo denominado s01c_language_medium. El entrenamiento se ha realizado en indonesio (codigo de idioma `id`) con LoRA sobre todos los modulos lineales, usando el conjunto de datos sanggusti/gsm8k-id-rft-pairs (388 filas) y semilla 11.
 
-Su relevancia es limitada y de caracter experimental: se trata de un checkpoint de investigacion con cero descargas y cero likes en el momento de la consulta, sin model card completada. Resulta util como referencia para quienes exploran tecnicas de DPO sobre modelos pequenos y tareas de razonamiento matematico, pero no es un modelo recomendable para produccion sin una evaluacion propia previa.
+El objetivo del checkpoint es mejorar el razonamiento aritmetico en indonesio (tarea GSM8K traducida) sin degradar el rendimiento en ingles. Segun la evaluacion del autor, el modelo alcanza 0,6876 de exactitud en indonesio (frente a 0,6619 del modelo base, +2,58 puntos) y 0,7991 en ingles (frente a 0,7908 del base, +0,83 puntos), medido con el scorer `numeric_match_locale` a temperatura 0,0.
+
+Se trata de un artefacto de investigacion de bajo perfil (68 descargas, 0 likes) orientado a estudiar tecnicas de preference tuning en lenguas de bajos recursos. El repositorio ocupa 3,9 GB y se distribuye en formato safetensors para la libreria transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer de la familia Qwen (`qwen3_5_text` segun tags) |
-| Parametros totales | 1.881.825.088 (~1,88 mil millones) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cabe cuantizacion externa a GGUF/AWQ, no documentada por el autor) |
-| Idiomas soportados | no disponible (el identificador sugiere indonesio, sin confirmacion) |
-| Licencia | no disponible |
+| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5_text`); detalles internos no disponibles |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado; el nombre del checkpoint indica base Qwen/Qwen3.5-2B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (el entrenamiento uso `max_length` de 3072 tokens) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se publican variantes GGUF ni cuantizadas) |
+| Idiomas soportados | Indonesio (`id`) segun la model card; capacidad multilingue heredada del base no detallada |
+| Licencia | MIT (segun frontmatter de la model card) |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 3,9 GB |
-| Etiquetas | trl, dpo, conversational, endpoints_compatible, region:us |
 
 ## Arquitectura y entrenamiento
-La arquitectura es un transformer decoder-only de la familia Qwen, identificado en los tags como `qwen3_5_text`. El recuento real de parametros (1.881.825.088) confirma un modelo de aproximadamente 1,9 mil millones de parametros, coherente con una variante pequena de la serie Qwen. No hay informacion publicada sobre el numero de capas, dimensiones ocultas, cabezas de atencion ni longitud de contexto nativa.
 
-El entrenamiento se realizo con TRL aplicando DPO (Direct Preference Optimization), una tecnica de alineacion que optimiza directamente sobre pares de preferencia sin necesidad de un modelo de recompensa separado. El identificador del repositorio apunta a un ajuste sobre GSM8K en indonesio ("gsm8k-id") con una configuracion de entrenamiento concreta ("s01c", "language_medium"). No se han publicado detalles sobre el dataset de preferencias, hiperparametros, numero de pasos, tasas de aprendizaje ni si hubo una fase previa de SFT. Tampoco consta el modelo base exacto del que se parte.
+El checkpoint parte de Qwen/Qwen3.5-2B y se ajusta mediante DPO (Direct Preference Optimization) con perdida sigmoide. El entrenamiento emplea LoRA con rango 16, alpha 32, dropout 0,05 y modulos objetivo que cubren todas las proyecciones lineales del transformer (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `out_proj` y las proyecciones internas `in_proj_qkv`, `in_proj_z`, `in_proj_b`, `in_proj_a`). El hiperparametro beta de DPO es 0,1.
+
+Los datos de entrenamiento provienen de sanggusti/gsm8k-id-rft-pairs (revision 8452b953), con 388 filas y cobertura 0,388. Se entrenaron 3 epocas con batch efectivo de 16 (batch_size 4, gradient_accumulation_steps 4, per_device_batch_size 1), learning rate 5e-06, scheduler coseno con warmup del 3 %, `max_grad_norm` 1,0, weight_decay 0,0 y `train_on_inputs` activado. La truncacion usa `keep_end` con longitud maxima de 3072 tokens.
 
 ## Capacidades
-- Generacion de texto conversacional, segun la etiqueta `conversational`.
-- Razonamiento matematico orientado a problemas tipo GSM8K, a tenor del nombre del experimento (sin datos de evaluacion que lo confirmen).
-- Alineacion por preferencias mediante DPO, lo que en teoria reduce respuestas no deseadas respecto al modelo base.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (posible enfoque en indonesio, sin confirmar).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+
+- Generacion de texto y razonamiento aritmetico en indonesio, orientado a problemas de tipo GSM8K.
+- Razonamiento matematico de varios pasos (herencia del base Qwen3.5-2B).
+- Capacidad multilingue parcial: el ajuste se centra en indonesio, con evaluacion de regresion en ingles.
+- No se documenta soporte de tool calling, function calling ni modo thinking en la informacion disponible.
+- No se documenta soporte de vision, audio ni agentes multi-paso.
+- No se documentan capacidades de generacion de codigo especificas del checkpoint.
 
 ## Casos de uso
-- Investigacion en alineacion con DPO: el checkpoint sirve como punto de partida para reproducir o comparar experimentos de DPO sobre modelos de ~2B en tareas de razonamiento matematico.
-- Evaluacion de tecnicas de ajuste en indonesio: si se confirma el enfoque del identificador, puede emplearse para estudiar como afecta el DPO al rendimiento en GSM8K traducido a indonesio.
-- Prototipado de asistentes conversacionales ligeros: al ser un modelo de ~1,9B, puede desplegarse en entornos con recursos limitados para pruebas de concepto de dialogo.
-- Fine-tuning posterior (SFT): util como base para experimentos adicionales de instruccion o dominio especifico antes de escalar a modelos mayores.
-- Benchmarking interno de modelos pequenos: comparar su comportamiento frente a otros checkpoints de ~2B en tareas de matematicas y conversacion.
-- Educacion e investigacion academica: material para estudiar el efecto de la alineacion por preferencias en modelos de baja capacidad, siempre con evaluacion propia.
+
+- Evaluacion de tecnicas de preference tuning en lenguas de bajos recursos: el checkpoint sirve como punto de comparacion en estudios sobre DPO sigmoide aplicado a indonesio, con metricas de exactitud y deltas frente al base ya publicadas.
+- Razonamiento aritmetico en indonesio: resolucion de problemas verbales de matematicas (estilo GSM8K) en entornos educativos o de investigacion, aprovechando la mejora de +2,58 puntos sobre el base.
+- Linea base para experimentos de ajuste: util como referencia reproducible (semilla 11, hiperparametros documentados) en comparaciones de metodos de alineacion.
+- Analisis de regresion multilingue: permite medir si el ajuste en indonesio degrada el rendimiento en ingles, con datos de evaluacion publicados para ambos idiomas.
+- Prototipado de pipelines de evaluacion: el scorer `numeric_match_locale` y los conjuntos de evaluacion fijados por revision permiten reproducir la comparativa checkpoint frente a base.
+- Investigacion sobre LoRA en modelos de 2B: los modulos objetivo y la configuracion LoRA documentados sirven de plantilla para replicar el ajuste en otros idiomas o dominios.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+Evaluacion del autor con el scorer `numeric_match_locale`, temperatura de decodificacion 0,0, maximo de 2048 tokens e intervalos de confianza Wilson al 95 %. La referencia base es el modelo base fijado, evaluado en el mismo split; delta en puntos de exactitud.
+
+| Evaluacion | Condicion | Exactitud | n | Base | Delta | Datos de evaluacion |
+|---|---|---|---|---|---|---|
+| en | Regresion en ingles, checkpoint DPO | 0,7991 [0,777; 0,820] | 1319 | 0,7908 | +0,83 | sanggusti/gsm8k-en@7b1298ef |
+| id | Checkpoint DPO-sigmoide nativo | 0,6876 [0,662; 0,712] | 1319 | 0,6619 | +2,58 | sanggusti/gsm8k-id@4123fdb5 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp16/bf16: en torno a 4 GB solo para pesos (1,88B x 2 bytes), mas overhead de activaciones y cache KV; en la practica, 6-8 GB para contextos moderados.
-- Cuantizacion a 8 bits: aproximadamente 2 GB de pesos; a 4 bits: aproximadamente 1 GB de pesos.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090) es suficiente en fp16; en 4 bits cabe en GPUs de 4-6 GB. Para lotes grandes o contextos largos, A100 o H100 aportan margen.
-- Cabe en GPU consumer: si, practicamente en todas las GPU modernas con 6 GB o mas, y en CPU mediante llama.cpp/Ollama tras conversion a GGUF.
-- Opciones de despliegue: transformers (nativo), vLLM, TGI, llama.cpp y Ollama previa conversion a GGUF; tambien endpoints compatibles de Hugging Face.
-- Latencia y throughput estimados: no disponible (no hay mediciones publicadas).
+
+- VRAM estimada para inferencia: no disponible de forma verificada; el recuento de parametros no esta confirmado y el autor advierte de no inferir tamano de pesos ni VRAM a partir de el. El nombre del checkpoint apunta a un base de 2B, pero no se ofrece cifra oficial.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: libreria transformers (unica indicada en la model card); no se publican variantes GGUF, ni configuraciones para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-dpo-r1 | ~1,88B | no disponible | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-3B-Instruct | ~3B | 32.768 tokens | Qwen Research / Apache 2.0 segun variante | Hugging Face |
-| SmolLM2-1.7B-Instruct | ~1,7B | 8.192 tokens | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento GSM8K-id | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-dpo-r1 | No disponible (base 2B) | No disponible | 0,6876 (id), 0,7991 (en) | MIT | Hugging Face (68 descargas) |
+| Qwen/Qwen3.5-2B (base) | 2B (segun nombre) | No disponible | 0,6619 (id), 0,7908 (en) | No disponible en esta ficha | Hugging Face |
+| Otros checkpoints del estudio s01c_language_medium | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se ofrece como referencia de categoria (modelos pequenos ~1,5-3B); no se dispone de datos de rendimiento del modelo evaluado para contrastar resultados. Los datos de los modelos alternativos corresponden a sus especificaciones publicas conocidas.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Model card autogenerada y sin completar: no hay informacion sobre datos de entrenamiento, sesgos ni evaluacion.
-- Licencia no declarada: no se puede garantizar el uso comercial; es imprescindible contactar con el autor o asumir riesgo legal.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Riesgo de alucinacion elevado por el tamano reducido del modelo (~1,9B) y la falta de evaluacion publicada.
-- Idiomas y contexto no documentados: no se puede confirmar el soporte multilingue ni la ventana maxima.
-- Posible sobreajuste al dataset GSM8K en indonesio, con degradacion en tareas generales fuera de ese dominio.
-- No hay garantias de soporte de tool calling ni de comportamiento estable en produccion.
-- El identificador sugiere un experimento academico; no debe tratarse como un modelo listo para despliegue sin evaluacion propia.
+
+- Artefacto de investigacion: la propia model card lo declara como tal y remite a los informes del estudio para conocer su alcance.
+- Sesgos conocidos: no documentados; al estar ajustado sobre un conjunto pequeno (388 filas) de GSM8K en indonesio, el sesgo de dominio es probable pero no se cuantifica.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; la evaluacion se limita a coincidencia numerica exacta.
+- Limitaciones de contexto e idioma: el ajuste se centra en indonesio con regresion en ingles; el comportamiento en otros idiomas no esta medido.
+- Restricciones de licencia: la model card declara MIT, pero la ficha de Hugging Face no muestra licencia; conviene verificar antes de uso comercial.
+- Caveat de produccion: no hay datos de cuantizacion, latencia, throughput ni despliegue en servidores de inferencia; el checkpoint no esta pensado para produccion.
+- El recuento de parametros no esta verificado y no debe usarse para estimar VRAM.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-dpo-r1
-- Paper de referencia DPO (TRL): no disponible en la informacion proporcionada
-- Paper citado en los tags (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
-- Repositorio TRL: no disponible en la informacion proporcionada
-- Demo: no disponible
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-id-rft-pairs
+- Conjunto de evaluacion en indonesio: https://huggingface.co/datasets/sanggusti/gsm8k-id
+- Conjunto de evaluacion en ingles: https://huggingface.co/datasets/sanggusti/gsm8k-en

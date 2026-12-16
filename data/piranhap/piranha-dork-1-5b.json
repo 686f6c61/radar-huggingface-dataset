@@ -5,7 +5,7 @@
   "author": "piranhap",
   "url": "https://huggingface.co/piranhap/piranha-dork-1.5b",
   "created_at": "2026-12-14T21:34:44.000Z",
-  "updated_at": "2026-12-14T21:35:28.000Z",
+  "updated_at": "2026-12-16T00:10:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

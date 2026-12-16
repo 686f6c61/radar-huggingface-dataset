@@ -5,7 +5,7 @@
   "author": "san-digital",
   "url": "https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2",
   "created_at": "2026-11-15T15:05:39.000Z",
-  "updated_at": "2026-12-14T11:18:09.000Z",
+  "updated_at": "2026-12-16T02:27:34.000Z",
   "license": "qwen-community-license-1.0-and-apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 1261,
+  "downloads_30d": 1141,
   "trending_score": 0,
   "parameters": 603065600,
   "parameters_human": "603.1M",
@@ -49,5 +49,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "SANOFI Cours Action SAN, Cotation Bourse Euronext Paris",
+      "url": "https://www.boursorama.com/cours/1rPSAN/",
+      "snippet": "13 hours ago · Le cours de l'action SANOFI SAN en temps réel sur Boursorama : historique de la cotation sur Euronext Paris, …Read more"
+    }
+  ]
 }

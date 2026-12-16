@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "dev16/whisper-small-sw",
+  "slug": "dev16-whisper-small-sw",
+  "author": "dev16",
+  "url": "https://huggingface.co/dev16/whisper-small-sw",
+  "created_at": "2026-12-14T13:41:50.000Z",
+  "updated_at": "2026-12-16T15:15:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "sw"
+  ],
+  "tags": [
+    "transformers",
+    "tensorboard",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "generated_from_trainer",
+    "sw",
+    "dataset:google/fleurs",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 42,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 4835165789,
+  "storage_human": "4.8 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS",
+      "metric": "Wer",
+      "value": 15.420114576702737
+    }
+  ],
+  "sources": []
+}

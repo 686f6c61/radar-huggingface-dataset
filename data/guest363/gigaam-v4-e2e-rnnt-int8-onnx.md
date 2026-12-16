@@ -2,92 +2,97 @@
 
 ## Resumen
 
-GigaAM-v4 e2e RNNT INT8 ONNX es una conversion optimizada del modelo de reconocimiento automatico del habla `ai-sage/GigaAM-v4`, publicado por el usuario `guest363` en Hugging Face. Se trata de una build ONNX pensada para inferencia local en CPU, con el encoder cuantizado a INT8 y el decodificador RNN-T mantenido en FP32. La arquitectura subyacente es Zapformer con decodificador RNN-T y una cabeza `e2e` que produce texto con puntuacion, mayusculas y normalizacion.
+GigaAM-v4 e2e RNNT (ONNX INT8) es una conversión optimizada del modelo de reconocimiento automático del habla `ai-sage/GigaAM-v4`, publicada por el usuario `guest363`. Mantiene la arquitectura Zapformer con decodificador RNN-T y la cabeza `e2e` (que ya incluye puntuación, mayúsculas y normalización de texto) y la empaqueta en formato ONNX con cuantización dinámica QInt8 en el codificador, pensada para inferencia local en CPU.
 
-El modelo original lo desarrolla ai-sage y esta orientado principalmente al ruso, con soporte declarado tambien para ingles. Esta build concreta reduce el peso total de 921,3 MB (FP32) a 235,4 MB, manteniendo practicamente intacta la calidad medida en WER/CER sobre los conjuntos fleurs-ru, golos-farfield y golos-crowd, y alcanzando un RTF de 0,0204 (unas 49 veces mas rapido que tiempo real) en CPU con 8 hilos.
+La conversión aplica tres optimizaciones principales: exportación de una sola cabeza (`e2e`, eliminando la cabeza `raw`), cuantización simétrica QInt8 con `per_channel=False` solo en capas lineales del codificador y preoptimización del grafo con `ORT_ENABLE_ALL`. El resultado reduce el tamaño de 921,3 MB a 235,4 MB y acelera la carga de sesiones de 2,51 s a 0,64 s, manteniendo el WER prácticamente idéntico al modelo FP32 original.
 
-Es relevante para desarrolladores que necesiten transcripcion de audio en ruso en entornos sin GPU, con despliegue sencillo via ONNX Runtime y licencia MIT. La build fue preparada para la aplicacion Podtekst y es compatible con el runtime estandar de ONNX.
+Es relevante porque permite ejecutar un ASR de calidad para ruso (y con soporte declarado para inglés) en máquinas sin GPU, con un factor de tiempo real de aproximadamente 0,0204 (unas 49 veces más rápido que tiempo real en CPU de 8 hilos), lo que lo hace apto para transcripción local, aplicaciones de escritorio o pipelines sin acceso a aceleradores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zapformer (encoder) + decodificador RNN-T, cabeza `e2e` |
+| Arquitectura | Zapformer (encoder) + decodificador RNN-T, exportación ONNX de una sola cabeza (`e2e`) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR; procesa audio por ventanas) |
-| Tipos de cuantizacion | QInt8 simetrico (`per_channel=False`) en encoder; decodificador en FP32 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo ASR; ventana dependiente de la longitud del audio de entrada) |
+| Tipos de cuantizacion | QInt8 dinamico simetrico (`per_channel=False`) en capas lineales del encoder; decoder en FP32 |
 | Idiomas soportados | ru, en |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`rnnt_encoder.onnx`, `rnnt_advance.onnx`) + tokenizador SentencePiece |
+| Formato de pesos | ONNX (`rnnt_encoder.onnx`, `rnnt_advance.onnx`) + tokenizer SentencePiece (`rnnt_e2e_tokenizer.model`) y vocabulario (`gigaam_vocab.txt`) |
 
 ## Arquitectura y entrenamiento
 
-La build se basa en `ai-sage/GigaAM-v4`, un modelo ASR con encoder Zapformer y decodificador RNN-T. La exportacion a ONNX conserva unicamente la cabeza `e2e` (single-head export), eliminando la cabeza `raw` que el modelo original mantiene en paralelo. Esto reduce el decodificador `rnnt_advance.onnx` de 12,2 MB a 6,1 MB y acelera el decodificado aproximadamente un 31% sin alterar la salida de la cabeza `e2e`.
+El modelo deriva de `ai-sage/GigaAM-v4`, que emplea la arquitectura Zapformer como codificador acústico y un decodificador RNN-T para la transcripción. La exportación conserva únicamente la cabeza `e2e`, que produce texto con puntuación, mayúsculas y normalización, y descarta la cabeza `raw` para evitar calcular dos ramas en cada paso de decodificación. El decodificador `rnnt_advance.onnx` implementa el ciclo de decodificación voraz RNN-T.
 
-El encoder paso por `onnxruntime.quantization.shape_inference.quant_pre_process` y cuantizacion dinamica QInt8 solo en capas lineales (`MatMul`, `Gemm`), reduciendo su tamano de 909,1 MB a 229,4 MB. El autor indica que QInt8 con `per_channel=False` preservo la precision respecto a FP32, mientras que `per_channel=True` y QUInt8 mostraban degradacion en habla ruidosa y menor velocidad en x86_64. El decodificador se dejo en FP32 porque la cuantizacion de matrices pequenas (dimension 320) dentro del bucle de decodificado anadia sobrecarga. El grafo se preoptimizo con `ORT_ENABLE_ALL`, lo que reduce el tiempo de carga en frio a aproximadamente la mitad. No se dispone de informacion sobre el dataset de entrenamiento original, numero de tokens ni proceso de RLHF/DPO en la informacion proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. Las innovaciones documentadas corresponden al proceso de conversión: cuantización dinámica QInt8 únicamente en operaciones `MatMul` y `Gemm` del codificador (con `per_channel=False`, que según el autor preserva mejor la precisión en habla ruidosa que `per_channel=True` o QUInt8), preprocesado de formas con `quant_pre_process` y fusión de grafos preaplicada con `ORT_ENABLE_ALL`. El decodificador se mantiene en FP32 (6,1 MB) porque cuantizar matrices de dimensión 320 dentro del bucle de decodificación añadía sobrecoste.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en ruso, con soporte declarado de ingles.
-- Salida con puntuacion, mayusculas y normalizacion de texto gracias a la cabeza `e2e`.
-- Decodificacion RNN-T greedy integrada en el grafo ONNX (`rnnt_advance.onnx`).
-- Ejecucion en CPU sin GPU mediante ONNX Runtime (`CPUExecutionProvider`).
-- Tokenizacion SentencePiece con vocabulario de 1024 tokens; se incluye tambien un vocabulario de texto plano para runtimes sin SentencePiece.
-- No se documenta soporte de tool calling, agentes, vision ni audio mas alla del propio ASR.
+- Reconocimiento automático del habla (ASR) en ruso e inglés.
+- Transcripción con puntuación, mayúsculas y normalización de texto mediante la cabeza `e2e`.
+- Decodificación RNN-T voraz integrada en el grafo ONNX (`rnnt_advance.onnx`).
+- Inferencia en CPU mediante ONNX Runtime con `CPUExecutionProvider`.
+- Tokenización con SentencePiece (vocabulario de 1024 tokens) o mediante el vocabulario textual `gigaam_vocab.txt` para runtimes sin SentencePiece.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz en ruso: el modelo procesa audio de 16 kHz con features Mel de 64 bandas y devuelve texto puntuado y con mayusculas, adecuado para generar actas o resumenes posteriores.
-- Subtitulado offline de contenido en ruso: con un RTF de 0,0204 en CPU, puede transcribir grandes volumenes de audio en servidores sin GPU, integrable en pipelines de postproduccion.
-- Asistentes de voz locales: al ejecutarse en CPU con ONNX Runtime y ocupar 235,4 MB, encaja en aplicaciones de escritorio o edge donde no hay acelerador dedicado.
-- Indexacion y busqueda de archivos de audio: transcripcion masiva de archivos para construir indices de texto searchable en rusoparlantes.
-- Atencion al cliente con analisis de llamadas: transcripcion de grabaciones telefonicas para control de calidad y analitica, con la ventaja de no requerir infraestructura GPU.
-- Investigacion en ASR y evaluacion de cuantizacion: la build sirve como referencia reproducible para comparar WER/CER entre FP32 e INT8 sobre fleurs-ru y golos.
-- Aplicaciones de accesibilidad: conversion de voz a texto en tiempo casi real en equipos de sobremesa sin tarjeta grafica.
+- Transcripción local de audio en aplicaciones de escritorio: el modelo se ejecuta en CPU con ONNX Runtime y un RTF de 0,0204, por lo que puede transcribir grabaciones largas sin GPU ni servicios en la nube.
+- Generación de subtítulos y actas de reuniones en ruso: la cabeza `e2e` entrega puntuación y mayúsculas directamente, reduciendo el postprocesado necesario.
+- Aplicaciones de podcast o dictado (como el proyecto Podtekst para el que se preparó la conversión): el tamaño de 235,4 MB y la carga de sesiones en 0,64 s permiten arranques rápidos en equipos de usuario final.
+- Pipelines de procesamiento por lotes en servidores sin acelerador: con 8 hilos de CPU y decodificación voraz, es adecuado para transcribir grandes volúmenes de audio en entornos donde no hay GPU disponible.
+- Integración en dispositivos de borde o entornos con restricciones de memoria: la cuantización QInt8 reduce el codificador de 909,1 MB a 229,4 MB, facilitando el despliegue en máquinas con poca RAM.
+- Evaluación y prototipado de ASR en investigación: al mantener un WER cercano al FP32 original y ser compatible con ONNX Runtime estándar, sirve como referencia reproducible en CPU para comparar técnicas de cuantización.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparando la build INT8 (235,4 MB) con la original FP32 (921,3 MB) en CPU (`CPUExecutionProvider`, 8 hilos):
+Datos publicados por el autor de la conversión, comparando la versión FP32 original (921,3 MB) con esta build (235,4 MB) en CPU (`CPUExecutionProvider`, 8 hilos):
 
-| Conjunto | Archivos | FP32 WER / CER | INT8 WER / CER |
+| Conjunto | Archivos | FP32 WER / CER | Esta build WER / CER |
 |---|---:|---:|---:|
-| fleurs-ru/test | 50 | 0,0397 / 0,0174 | 0,0386 / 0,0172 |
-| golos-farfield/farfield | 100 | 0,0430 / 0,0102 | 0,0430 / 0,0111 |
-| golos-crowd/crowd | 300 | 0,1095 / 0,0753 | 0,1137 / 0,0746 |
+| `fleurs-ru/test` | 50 | 0,0397 / 0,0174 | 0,0386 / 0,0172 |
+| `golos-farfield/farfield` | 100 | 0,0430 / 0,0102 | 0,0430 / 0,0111 |
+| `golos-crowd/crowd` | 300 | 0,1095 / 0,0753 | 0,1137 / 0,0746 |
 
-Rendimiento: RTF de 0,0204 (unas 49 veces mas rapido que tiempo real) sobre 150 archivos y 813,4 segundos de audio; carga de sesiones en 0,64 s frente a 2,51 s en FP32.
+Rendimiento adicional: RTF de 0,0204 (aproximadamente 49 veces más rápido que tiempo real) sobre un corte de 150 archivos y 813,4 s de audio de `fleurs-ru` + `golos-farfield`; carga de sesiones de 0,64 s frente a 2,51 s en FP32. El decodificador se redujo de 12,2 MB a 6,1 MB y el autor reporta una aceleración de decodificación de aproximadamente el 31 %. No se han publicado resultados de benchmarks frente a otros modelos ASR en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU en esta build; no se documenta soporte GPU.
-- Memoria RAM estimada: el encoder INT8 ocupa 229,4 MB y el decodificador 6,1 MB, por lo que el modelo cabe holgadamente en menos de 1 GB de RAM en ejecucion.
-- CPU recomendada: x86_64 con al menos 8 hilos para alcanzar el RTF medido de 0,0204; el autor reporta mejor comportamiento de QInt8 frente a QUInt8 en x86_64.
-- Cabe en cualquier equipo de consumo actual; no requiere GPU dedicada.
-- Despliegue via ONNX Runtime (`CPUExecutionProvider`). Se recomienda `ORT_DISABLE_ALL` al cargar, ya que el grafo viene preoptimizado con `ORT_ENABLE_ALL`.
-- Latencia y throughput: aproximadamente 49x tiempo real con 8 hilos; carga de sesion en 0,64 s.
+- Inferencia en CPU: el modelo está optimizado para `CPUExecutionProvider`; el autor utiliza 8 hilos (`intra_op_num_threads = 8`).
+- VRAM estimada: no aplica en el modo documentado (CPU); no se proporcionan datos de ejecución en GPU.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible (no se documenta ejecución con CUDA/TensorRT).
+- Tamaño en disco/RAM: 235,4 MB de pesos (codificador QInt8 de 229,4 MB + decodificador FP32 de 6,1 MB) más el tokenizer.
+- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider` y `ORT_DISABLE_ALL` al cargar (los grafos ya están preoptimizados con `ORT_ENABLE_ALL`); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo ASR ONNX.
+- Latencia y throughput: RTF de 0,0204 en CPU de 8 hilos; carga de sesiones de 0,64 s.
+- Preprocesado requerido: `center=False`, `n_mels=64`, `n_fft=320`, `hop_length=160`, `mel_scale="htk"`, sin preemphasis, audio a 16 kHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+| Modelo | Tipo | Tamano | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| GigaAM-v4 e2e RNNT INT8 ONNX (esta build) | no disponible | no disponible | ru, en | MIT | ONNX INT8/FP32 | 235,4 MB, RTF 0,0204 en CPU |
-| ai-sage/GigaAM-v4 (original FP32) | no disponible | no disponible | ru, en | MIT | PyTorch | 921,3 MB, dos cabezas (`e2e` y `raw`) |
-| Whisper (variantes de OpenAI) | variable (39M-1,55B) | 30 s de audio | multilingue | MIT | PyTorch, GGUF, ONNX | Referencia generalista; no disponible comparacion directa de WER en ruso en esta informacion |
+| GigaAM-v4 e2e RNNT ONNX INT8 (este) | ASR Zapformer + RNN-T | 235,4 MB | ru, en | MIT | ONNX | Optimizado para CPU; WER 0,0386 en fleurs-ru/test |
+| ai-sage/GigaAM-v4 (FP32) | ASR Zapformer + RNN-T | 921,3 MB | ru, en | MIT | original | Modelo base; misma precisión, más lento y pesado |
+| Otros modelos ASR rusos (p. ej. Whisper, Vosk) | ASR | no disponible | ru (Whisper multilingüe) | variable | variable | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de benchmarks comparativos directos con otros modelos ASR en la informacion proporcionada.
+La comparación con alternativas externas no está respaldada por datos en la información disponible; solo se dispone de la comparación directa frente a la versión FP32 del propio modelo base.
 
 ## Limitaciones y advertencias
 
-- Modelo orientado principalmente al ruso; el soporte de ingles esta declarado pero no se aportan metricas de calidad en ese idioma.
-- WER notablemente superior en audio ruidoso o de multitud: 0,1137 en golos-crowd frente a 0,0386 en fleurs-ru.
-- Riesgo de errores de transcripcion en nombres propios, terminos tecnicos y acentos no cubiertos por el entrenamiento original.
-- No se documentan sesgos especificos, pero al ser un modelo entrenado sobre corpus rusos puede reflejar sesgos de esos datos.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base `ai-sage/GigaAM-v4` y de los datasets de evaluacion empleados.
-- La build esta pensada para CPU; no se garantiza rendimiento en GPU ni en otros backends distintos de ONNX Runtime.
-- Requiere respetar exactamente los parametros de features (`center=False`, `n_mels=64`, `n_fft=320`, `hop_length=160`, `mel_scale="htk"`, sin preemphasis) para obtener resultados correctos.
+- El modelo está orientado principalmente al ruso; el soporte de inglés aparece en los metadatos, pero no se aportan métricas de calidad en inglés.
+- El WER empeora ligeramente en audio de multitud (`golos-crowd`: 0,1137 frente a 0,1095 en FP32), aunque la diferencia es pequeña.
+- La cuantización QInt8 puede degradar la precisión en condiciones de ruido no representadas en los conjuntos de evaluación publicados.
+- No se documentan sesgos específicos del modelo; al ser un ASR entrenado sobre corpus rusos, es previsible un sesgo hacia variantes y acentos presentes en esos datos.
+- Riesgo de alucinación en ASR: no se documenta comportamiento en silencios, ruido extremo o audio fuera de dominio.
+- La licencia MIT permite uso comercial, pero se hereda del modelo base `ai-sage/GigaAM-v4`; conviene verificar las condiciones del modelo original.
+- El uso requiere respetar exactamente los parámetros de extracción de características (ventana 320, hop 160, 64 mel, `center=False`); desviaciones degradan la transcripción.
+- Al cargar con `ORT_DISABLE_ALL` se evita reoptimizar el grafo; usar otra configuración puede aumentar el tiempo de carga o alterar el rendimiento esperado.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es una conversión de terceros, no oficial de ai-sage.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/guest363/gigaam-v4-e2e-rnnt-int8-onnx
+- Modelo en Hugging Face: https://huggingface.co/guest363/gigaam-v4-e2e-rnnt-int8-onnx
 - Modelo base: https://huggingface.co/ai-sage/GigaAM-v4
+- Aplicación Podtekst: https://guest363.github.io/Podtekst/
+- Repositorio GitHub de Podtekst: https://github.com/guest363/Podtekst

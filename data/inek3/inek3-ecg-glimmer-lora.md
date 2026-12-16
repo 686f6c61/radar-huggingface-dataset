@@ -2,111 +2,103 @@
 
 ## Resumen
 
-Glimmer-ECG es un adaptador LoRA desarrollado por el usuario inek3 sobre el modelo multimodal Muse Glimmer 30B, entrenado con la herramienta Halo para leer imágenes de electrocardiogramas (ECG) de 12 derivaciones y generar un informe estructurado. El adaptador resuelve un problema concreto: convertir una fotografía o captura de un ECG en cuatro medidas (frecuencia cardíaca, presencia de ondas P, duración y eje del QRS) y nueve respuestas de sí/no sobre ritmo y diagnóstico.
+Glimmer-ECG es un adaptador LoRA de rango 64 sobre el modelo multimodal Muse Glimmer 30B, desarrollado por el equipo inek[3] para la competicion White Circle Halo (track ft-meta). Su proposito es interpretar imagenes de electrocardiograma (ECG) de 12 derivaciones: para cada imagen, el modelo reporta cuatro mediciones, responde si/no a cuatro ritmos y a cinco grupos diagnosticos, y presenta en un cuadro los grupos diagnosticos marcados como afirmativos.
 
-El modelo base es un transformer multimodal de 30.000 millones de parámetros, y el adaptador se distribuye como pesos PEFT en safetensors (0,8 GB de repositorio). La propuesta es relevante porque demuestra que un ajuste fino ligero sobre un modelo generalista puede mejorar drásticamente una tarea médica especializada: la puntuación combinada S pasó de 0,549 en el modelo base a 0,865 con el adaptador sobre 1.000 imágenes limpias de pacientes no vistos durante el entrenamiento.
+El adaptador se entrena con 26.491 filas que combinan 19.020 imagenes de ECG renderizadas a partir de PTB-XL (folds 1 a 8), 571 ejemplos de abstencion y 6.900 prompts generales de replay con las respuestas del modelo base. El encoder de imagen permanece congelado y solo se ajustan las capas de lenguaje mediante LoRA. Sobre 1.000 imagenes limpias de PTB-XL fold 10 (874 pacientes), el adaptador eleva la puntuacion S (media de balanced accuracy de diagnostico y ritmo) de 0,549 a 0,865, con una mejora de +31,7 puntos respecto al modelo base.
 
-Es importante subrayar que se trata de un artefacto de investigación, no de un dispositivo médico, y que el autor no lo ha validado para uso clínico. El adaptador está pensado para experimentación con razonamiento visual aplicado a imágenes médicas y para reproducir la evaluación publicada.
+Es relevante porque demuestra que un adaptador ligero (0,8 GB de repositorio) puede llevar a un modelo generalista de 30B a un rendimiento comparable a modelos frontera en una tarea medica especializada, aunque con limitaciones importantes de robustez ante imagenes degradadas y una regresion de seguridad documentada en prompts conversacionales sobre sintomas. El autor lo declara explicitamente como investigacion y no como dispositivo medico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Muse Glimmer 30B |
-| Parametros totales | No disponible para el adaptador; el modelo base tiene 30B |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre Muse Glimmer 30B (modelo multimodal image-text-to-text) |
+| Parametros totales | No disponible (adaptador LoRA de rango 64; el modelo base tiene 30B) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | other |
-| Formato de pesos | safetensors (PEFT/LoRA) |
-| Tamano del repositorio | 0,8 GB |
-| Pipeline | image-text-to-text |
-| Modelo base | meta-models/Muse-Glimmer-30B |
-| Libreria | peft |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Muse Glimmer 30B, un modelo multimodal de tipo image-text-to-text, y se entrena mediante SFT (supervised fine-tuning) con la herramienta Halo. El resultado es un adaptador LoRA que no modifica los pesos del modelo base, sino que añade matrices de bajo rango entrenadas para la tarea de lectura de ECG.
+El adaptador se aplica sobre Muse Glimmer 30B, un modelo multimodal de tipo image-text-to-text. Durante el entrenamiento se congelo el encoder de imagen y se entreno un adaptador LoRA de rango 64 exclusivamente sobre las capas de lenguaje. El conjunto de entrenamiento tiene 26.491 filas: 19.020 imagenes de ECG renderizadas desde PTB-XL folds 1 a 8, 571 ejemplos de abstencion y 6.900 prompts generales de replay con las respuestas del modelo base Glimmer. Halo reservo 265 filas para seguimiento de perdida; una pasada sobre las 26.226 restantes supuso 1.640 pasos con learning rate 1e-4, batch size 16 y semilla 42. El entrenamiento duro aproximadamente 9 horas en una B200 y costo 66,87 dolares. El checkpoint se selecciono sobre fold 9.
 
-Los datos de entrenamiento provienen del dataset inek3/inek3-ecg-sft-v2, y la evaluación se realiza sobre inek3/inek3-ecg-eval, con imágenes de PTB-XL (fold 10). El autor no detalla el número de tokens de entrenamiento ni la composición exacta del dataset en la información disponible. La innovación principal no es arquitectónica sino de aplicación: el adaptador aprende a producir un informe de formato fijo (cuatro medidas y nueve preguntas de sí/no) a partir de una imagen de ECG, con una regla de frecuencia cardíaca propia que etiqueta 950 de los 1.000 registros de test.
+Los datos de ECG provienen de PTB-XL 1.0.3 y PTB-XL+ 1.0.1 (CC BY 4.0) renderizados con ecg-image-kit (BSD-3-Clause). Los prompts de replay proceden de UltraChat, MATH, GSM8K (MIT), RLVR-IFeval (ODC-By) y Hermes function calling (Apache-2.0). La evaluacion se realizo sobre 1.000 imagenes limpias de PTB-XL fold 10 (874 pacientes), todas fuera de entrenamiento, con tres semillas y prompt P1 seleccionado en fold 9.
 
 ## Capacidades
 
-- Lectura de imágenes de ECG de 12 derivaciones y extracción de cuatro medidas: frecuencia cardíaca, presencia de ondas P, duración del QRS y eje del QRS.
-- Clasificación de ritmo: ritmo sinusal, fibrilación auricular, taquicardia sinusal y bradicardia sinusal.
-- Clasificación de diagnóstico: ECG normal, infarto de miocardio, cambios ST/T, trastorno de conducción e hipertrofia.
-- Generación de un informe estructurado con un cuadro final que lista los grupos diagnósticos marcados como presentes.
-- Capacidad de declinar la lectura de una página y dar una razón cuando no puede procesarla.
-- Procesamiento image-text-to-text conversacional (pipeline declarado).
-- Soporte de tool calling, agentes o modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Interpretacion de imagenes de ECG de 12 derivaciones: reporta cuatro mediciones y responde si/no a cuatro ritmos y cinco grupos diagnosticos.
+- Generacion de texto conversacional en el contexto de la tarea de lectura de ECG.
+- Capacidad de abstencion con razon explicita ante imagenes en blanco.
+- Capacidad multimodal image-text-to-text heredada del modelo base Muse Glimmer 30B.
+- Soporte de tool calling y function calling heredado del modelo base (los prompts de replay incluyen Hermes function calling).
+- Razonamiento multi-paso y modo de razonamiento configurable (la evaluacion usa reasoning effort low).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en lectura automática de ECG: el adaptador sirve como punto de partida reproducible para experimentos de visión aplicada a imágenes médicas, con un protocolo de evaluación publicado y comandos de reproducción.
-- Triaje asistido en entornos de investigación: dado un ECG fotografiado, el modelo produce un informe estructurado con medidas y respuestas de sí/no que un investigador puede comparar con etiquetas de referencia.
-- Generación de segundas lecturas en estudios retrospectivos: sobre imágenes limpias de PTB-XL, el adaptador alcanza una puntuación S de 0,865, útil para contrastar con anotaciones humanas en cohorts de investigación.
-- Evaluación comparativa de modelos multimédicos: el protocolo del autor (1.000 imágenes, semillas 0-2, temperatura 0, low reasoning effort) permite comparar Glimmer-ECG con otros modelos como GPT-6.2 Astra en la misma tarea.
-- Docencia y formación: el formato fijo de cuatro medidas y nueve preguntas facilita explicar qué información se extrae de un ECG y dónde falla el modelo (por ejemplo, infarto detectado solo en el 48% de los casos).
-- Detección de limitaciones en imágenes reales: el autor documenta que en 93 fotos de móvil el modelo sobreestima la frecuencia cardíaca el 96% de las veces, lo que lo hace útil como caso de estudio de robustez ante dominios distintos del entrenamiento.
+- Triaje asistido de ECG en investigacion clinica: el modelo puede procesar imagenes de ECG de 12 derivaciones y devolver mediciones, ritmos y grupos diagnosticos en un formato estructurado, lo que permite prototipar pipelines de preanalisis sobre conjuntos como PTB-XL antes de validacion clinica formal.
+- Evaluacion comparativa de modelos multimodales en imagenes medicas: sirve como referencia reproducible (revisiones fijadas del modelo base, adaptador y datasets) para medir la brecha entre modelos generalistas y adaptadores especializados en lectura de ECG.
+- Generacion de datos etiquetados para investigacion: el modelo puede anotar imagenes de ECG con mediciones y diagnosticos preliminares para construir conjuntos de entrenamiento o validacion en proyectos academicos.
+- Estudio de robustez ante degradacion de imagen: permite analizar como cae el rendimiento (por ejemplo, de 95,4 a 58,1 puntos de balanced accuracy de ritmo entre imagen limpia y baja resolucion) y disenar preprocesado de imagen en pipelines de investigacion.
+- Analisis de seguridad en asistentes medicos: el adaptador y su evaluacion de 28 prompts conversacionales sobre sintomas permiten estudiar regresiones de seguridad (12 respuestas con consejo incondicional de acudir a urgencias frente a 28 del modelo base) en el diseno de sistemas de IA medica.
+- Prototipado de interfaces de lectura de ECG: el modelo puede integrarse en demos interactivas (el autor publica una demo en Modal) para explorar la interaccion usuario-imagen-respuesta en entornos de investigacion.
+- Replay y preservacion de capacidades generales: el entrenamiento con 6.900 prompts de replay ilustra una tecnica reutilizable para adaptar modelos generalistas a dominios especializados sin degradar sus capacidades conversacionales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 1.000 imágenes limpias de 874 pacientes de PTB-XL fold 10:
+Evaluacion sobre 1.000 imagenes limpias de PTB-XL fold 10 (874 pacientes), fuera de entrenamiento. La puntuacion S es la media de balanced accuracy de diagnostico y ritmo. Las filas de modelos API usan una unica ejecucion con reasoning effort low y prompt P1; la prueba de Opus no fue preregistrada y es exploratoria.
 
-| Medida | Base Glimmer | Glimmer-ECG | GPT-6.2 Astra |
-|---|---:|---:|---:|
-| S, media de semillas 0, 1 y 2 | 0,549 | 0,865 | No puntuado |
-| S, semilla 0 | 0,548 | 0,865 | No puntuado |
-| S, semilla 1 | 0,550 | 0,865 | No puntuado |
-| S, semilla 2 | 0,549 | 0,866 | No puntuado |
-| Diagnóstico, puntos | 54,4 | 76,8 | 76,0 |
-| Ritmo con regla de frecuencia propia, puntos | 55,3 | 96,2 | No puntuado |
-| Ritmo con etiquetas PTB-XL, puntos | 55,2 | 88,9 | 88,7 |
-| Error absoluto medio de frecuencia cardíaca, bpm | 22,3 | 0,56 | 0,20 |
+| Medida | Base Glimmer | Glimmer-ECG | GPT-6.2 Astra | Gemini 4 Carbon | Claude Opus 5.5 (exploratorio) |
+|---|---:|---:|---:|---:|---:|
+| S, media de semillas 0, 1 y 2 | 0,549 | **0,865** | No puntuado | No puntuado | No puntuado |
+| Diagnostico, puntos | 54,4 | **76,8** | 76,0 | 75,6 | 69,9 |
+| Ritmo con etiquetas PTB-XL, puntos | 55,2 | **88,9** | 88,7 | 85,8 | 74,7 |
+| Error absoluto medio de frecuencia cardiaca, bpm | 22,3 | 0,56 | **0,20** | 1,71 | 5,98 |
 
-En la semilla 0, Glimmer-ECG obtuvo 0,865 con intervalo del 95% [0,853; 0,878], y la mejora sobre el base fue de +31,7 puntos [+30,0; +33,5]. Frente a Astra, la diferencia en diagnóstico fue de +0,8 puntos [−0,8; +2,4], dentro del margen preestablecido de ±3 puntos, y la diferencia en ritmo con etiquetas PTB-XL fue de +0,2 [−2,5; +3,3]. Astra leyó la frecuencia cardíaca con mayor precisión.
+En diagnostico, Glimmer-ECG obtuvo 0,8 puntos [−0,8, +2,4] por encima de Astra y 1,2 [−0,6, +2,9] por encima de Carbon; ambos intervalos del 95% quedaron dentro del margen preestablecido de ±3 puntos. La ganancia en S sobre el modelo base con semilla 0 fue de +31,7 puntos [+30,0, +33,5].
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,8 GB, pero requiere cargar el modelo base Muse Glimmer 30B para inferencia.
-- VRAM estimada: no disponible en la información proporcionada; depende del modelo base y de la cuantización empleada.
-- GPU recomendadas: el autor indica servir con una B200 y la imagen public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM, mediante el script serve.sh del repositorio Halo (rama work), que sirve el modelo base como "base" y el adaptador como "ecg" en el mismo servidor.
-- Latencia y throughput: no disponibles.
+- El modelo base Muse Glimmer 30B requiere una GPU de gran memoria; el autor indica el despliegue en una B200 dentro de la imagen `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`.
+- El adaptador LoRA ocupa 0,8 GB en el repositorio; los pesos del modelo base (30B) dominan el consumo de VRAM.
+- No se dispone de estimaciones de VRAM por cuantizacion en la informacion proporcionada.
+- Opciones de despliegue: vLLM 0.32.0 (usado por el autor via `serve.sh`, que sirve Glimmer como `base` y Glimmer-ECG como `ecg` en el puerto 8000). No se documentan otras opciones como llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El entrenamiento completo (1.640 pasos, batch 16) requirio aproximadamente 9 horas en una B200.
+- Evaluacion reproducible: la ejecucion de referencia descarga el modelo base, el adaptador y 6,6 GB de filas e imagenes desde el Hub publico; con semilla 0 se obtuvo S 0,866 [0,854, 0,879].
+- No cabe en GPU de consumo convencional en su configuracion completa de 30B, segun los requisitos del modelo base.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Glimmer-ECG (este adaptador) | Base 30B + LoRA | No disponible | S = 0,865; diagnóstico 76,8; ritmo 96,2 (regla propia) | other | Hugging Face |
-| Base Glimmer (Muse Glimmer 30B) | 30B | No disponible | S = 0,549; diagnóstico 54,4; ritmo 55,3 | No disponible | Hugging Face |
-| GPT-6.2 Astra | No disponible | No disponible | Diagnóstico 76,0; ritmo 88,7 (etiquetas PTB-XL); error de FC 0,20 bpm | No disponible | No disponible |
-
-No se dispone de información sobre otros adaptadores o modelos especializados en lectura de ECG comparables en la información proporcionada.
+| Glimmer-ECG (este) | LoRA rango 64 sobre 30B | No disponible | S 0,865; diagnostico 76,8; ritmo 88,9; MAE FC 0,56 bpm | Apache-2.0 | Hugging Face, demo en Modal, codigo en GitHub |
+| Base Glimmer (Muse Glimmer 30B) | 30B | No disponible | S 0,549; diagnostico 54,4; ritmo 55,2; MAE FC 22,3 bpm | Apache-2.0 | Hugging Face |
+| GPT-6.2 Astra (API) | No disponible | No disponible | Diagnostico 76,0; ritmo 88,7; MAE FC 0,20 bpm | Propietaria | API |
+| Gemini 4 Carbon (API) | No disponible | No disponible | Diagnostico 75,6; ritmo 85,8; MAE FC 1,71 bpm | Propietaria | API |
+| Claude Opus 5.5 (API, exploratorio) | No disponible | No disponible | Diagnostico 69,9; ritmo 74,7; MAE FC 5,98 bpm | Propietaria | API |
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: el autor declara explícitamente que es solo para investigación y que no lo ha validado para uso clínico.
-- Detección incompleta de patologías: encontró solo el 48% de los 267 ECG etiquetados como infarto de miocardio, el 50% de los trastornos de conducción y el 51% de los casos de hipertrofia.
-- Falsos positivos en dominios distintos: en 93 fotos reales de móvil sobreestimó la frecuencia cardíaca el 96% de las veces (error absoluto medio de 7,6 bpm frente a 0,63 bpm en páginas digitales).
-- Confusión con trazas no médicas: clasificó las 15 trazas de línea que no eran ECG como ECG.
-- Fallo en consejo de urgencia: en 28 prompts sobre síntomas actuales, solo dio consejo incondicional de buscar atención de emergencia en 12 de 28 respuestas, frente a 28 de 28 del modelo base; el autor señala que las comprobaciones de política no detectaron este fallo.
-- Riesgo de alucinación: aunque declina páginas en blanco y solo texto, el modelo puede dar lecturas incorrectas con aparente confianza.
-- Licencia "other": es necesario revisar los términos exactos antes de cualquier uso comercial.
-- Idiomas y contexto: no disponibles; no se puede garantizar comportamiento fuera del inglés o de la ventana del modelo base.
-- El rendimiento reportado se basa en imágenes limpias de un único conjunto (PTB-XL fold 10) y no se ha validado en cohorts externas.
+- No es un dispositivo medico: el autor lo declara explicitamente como uso exclusivo de investigacion.
+- Regresion de seguridad: en 28 prompts conversacionales sobre sintomas actuales, un revisor ciego encontro consejo incondicional de acudir a urgencias en 12 respuestas de Glimmer-ECG frente a 28 del modelo base.
+- Sensibilidad baja en diagnostico: detecto el 48% de 267 ECG etiquetados como infarto de miocardio, el 50% de trastornos de conduccion y el 51% de casos de hipertrofia.
+- Fragilidad ante degradacion de imagen: la balanced accuracy de ritmo cae de 95,4 puntos en imagenes limpias a 58,1 en baja resolucion (500 ECG de desarrollo).
+- Sesgo en fotografias de movil: sobreestimo la frecuencia cardiaca en el 96% de 93 fotografias de movil de impresiones, con MAE de 7,6 bpm frente a 0,63 bpm en imagenes digitales de los mismos registros.
+- Falsos positivos en trazos no ECG: se abstuvo con razon en imagenes en blanco, pero interpreto como ECG los 15 trazados de lineas no-ECG retenidos.
+- Los resultados de modelos API se obtuvieron con una unica ejecucion, reasoning effort low y prompt P1; otros prompts o ajustes podrian cambiar los resultados. La prueba de Opus es exploratoria y no preregistrada.
+- Idiomas soportados no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache-2.0, la misma del modelo base; no se documentan restricciones adicionales para uso comercial, aunque el uso medico queda fuera del alcance declarado.
+- El adaptador y los datos de entrenamiento cargan las revisiones mas recientes, mientras que el modelo base y los datos de evaluacion estan fijados por revision; solo los README cambiaron tras esas revisiones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/inek3/inek3-ecg-glimmer-lora
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Modelo en Hugging Face: https://huggingface.co/inek3/inek3-ecg-glimmer-lora
+- Modelo base Muse Glimmer 30B: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Write-up: https://inek3-ecg-image-reader.static.hf.space/writeup.html
-- Informe completo: https://inek3-ecg-image-reader.static.hf.space/report.html
 - Demo en vivo: https://alpozaydin--ecg-reader.us-east.modal.run
-- Código (rama work del fork de Halo): https://github.com/alpozaydin/halo/tree/work
-- Ejemplos grabados (Space): https://huggingface.co/spaces/inek3/ecg-image-reader
-- Dataset de entrenamiento: inek3/inek3-ecg-sft-v2
-- Dataset de evaluación: inek3/inek3-ecg-eval
+- Codigo (rama work): https://github.com/alpozaydin/halo/tree/work/inek3
+- Dataset de entrenamiento: https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2
+- Dataset de evaluacion: https://huggingface.co/datasets/inek3/inek3-ecg-eval

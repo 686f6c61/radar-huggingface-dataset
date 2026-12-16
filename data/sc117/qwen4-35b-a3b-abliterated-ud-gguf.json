@@ -38,9 +38,9 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1352,
-  "downloads_30d": 6740275,
-  "trending_score": 254.79999999999998,
+  "likes": 1387,
+  "downloads_30d": 7272867,
+  "trending_score": 260.4,
   "parameters": 34531328,
   "parameters_human": "34.5M",
   "storage_bytes": 488588068568,
@@ -59,5 +59,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "SC117 (Scorpio117) - Hugging Face",
+      "url": "https://huggingface.co/SC117",
+      "snippet": "SC117/Inkling-2-Mini-abliterated-Strata ... SC117/Inkling-2-Mini-abliterated-FIT-GGUF ... SC117/Ornith-1.5-35B-A3B-Heretic-MTP …Read more"
+    },
+    {
+      "title": "SC117 — 本地模型、量化与推理工具",
+      "url": "https://sc117.org/zh/",
+      "snippet": "SC117 打磨开源模型的本地推理：51 个公开量化模型、BenchLocal-Results 评测数据库、Windows 推理台 Plinth。"
+    },
+    {
+      "title": "README.zh-CN.md · SC117/Qwen3.8-Flash-Next-abliterated-UD …",
+      "url": "https://huggingface.co/SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF/blob/main/README.zh-CN.md",
+      "snippet": "Nov 14, 2026 · Instructions to use SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF with libraries, inference providers, notebooks, …Read more"
+    },
+    {
+      "title": "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF — Downloads, Growth …",
+      "url": "https://openmodelstats.com/models/sc117/qwen4-35b-a3b-abliterated-ud-gguf",
+      "snippet": "Dec 4, 2026 · Qwen4-35B-A3B-abliterated-UD-GGUF is a image text to text model published by SC117. OpenModelStats has …Read more"
+    },
+    {
+      "title": "Support SC117 — More VRAM · More Models",
+      "url": "https://sc117.org/support/",
+      "snippet": "Two ways to support SC117: Ko-fi (PayPal or card, no account needed) and Afdian (WeChat Pay or Alipay). Everything stays free; …Read more"
+    }
+  ]
 }

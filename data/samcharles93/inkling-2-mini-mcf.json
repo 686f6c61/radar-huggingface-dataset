@@ -5,11 +5,11 @@
   "author": "samcharles93",
   "url": "https://huggingface.co/samcharles93/Inkling-2-Mini-MCF",
   "created_at": "2026-12-08T19:11:05.000Z",
-  "updated_at": "2026-12-09T04:24:17.000Z",
+  "updated_at": "2026-12-16T01:10:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "mantle",
   "languages": [],
   "tags": [
     "mantle",

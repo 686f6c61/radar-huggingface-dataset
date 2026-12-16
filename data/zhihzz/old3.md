@@ -2,90 +2,87 @@
 
 ## Resumen
 
-`zhihzz/old3` es un adaptador LoRA para el modelo de difusion de texto a imagen Stable Diffusion XL Base 1.0 (SDXL), desarrollado por el usuario `zhihzz`. No se trata de un modelo fundacional propio, sino de un conjunto de pesos de ajuste fino de bajo rango (LoRA) entrenados sobre el dataset `zhihzz/nanowires12`, presumiblemente para incorporar un estilo visual o concepto concreto (el nombre "nanowires12" sugiere imagenes de nanohilos o microestructuras). El repositorio pesa 2,0 GB y se distribuye en formato diffusers.
+`zhihzz/old3` es un adaptador LoRA de generación de texto a imagen entrenado sobre `stabilityai/stable-diffusion-xl-base-1.0` (SDXL 1.0). Lo publica el usuario `zhihzz` en Hugging Face y deriva de un ajuste fino realizado con el script de entrenamiento de `diffusers` sobre el dataset `zhihzz/nanowires12`. El repositorio ocupa 4,3 GB, lo que corresponde a los pesos del adaptador más los ficheros auxiliares y ejemplos de imagen.
 
-El modelo hereda la arquitectura UNet + doble text encoder de SDXL, con un VAE sustituido durante el entrenamiento por `madebyollin/sdxl-vae-fp16-fix` para evitar problemas de desbordamiento en precision fp16. El LoRA no incluye adaptacion del text encoder (el campo `LoRA for the text encoder was enabled: False`), por lo que solo modula las capas de la UNet.
+El modelo no es un modelo de lenguaje ni un transformer autoregresivo, sino un adaptador de difusión latente que modifica el comportamiento del UNet de SDXL para especializarlo en el dominio visual representado por el dataset de entrenamiento (nanohilos). Su relevancia es acotada: se trata de una publicación personal con 18 descargas y 0 likes, sin model card completada, por lo que debe considerarse un artefacto experimental más que un modelo listo para producción.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de entrenamiento personal con cero descargas y cero likes en el momento de la consulta, una model card autogenerada sin completar (secciones "TODO" sin rellenar) y sin documentacion sobre el dataset, hiperparametros o resultados. Es util unicamente como ejemplo de LoRA SDXL para quien quiera reproducir el flujo de entrenamiento o evaluar el adaptador, no como modelo de produccion.
+La información disponible es escasa: la model card fue generada automáticamente por el script de entrenamiento e incluye secciones marcadas como `TODO` sin completar, y no se han publicado métricas de evaluación ni detalles del dataset más allá de su nombre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre UNet de Stable Diffusion XL Base 1.0 (difusion latente, text-to-image) |
-| Parametros totales | no disponible (el LoRA es un adaptador de bajo rango; el modelo base SDXL ronda los 3.500 M de parametros en la UNet) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de difusion; la "entrada" es un prompt de texto, sin ventana de contexto definida) |
-| Tipos de cuantizacion | no disponible (no se documentan variantes GGUF, fp8 ni int8 en el repo) |
-| Idiomas soportados | no disponible (SDXL base esta entrenado principalmente en ingles; el adaptador no declara idiomas) |
+| Arquitectura | Difusión latente (adaptador LoRA sobre UNet de SDXL 1.0) |
+| Parametros totales | no disponible (el repositorio ocupa 4,3 GB; no se detalla el rango del LoRA) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a modelos de difusión; el condicionamiento es por prompt de texto) |
+| Tipos de cuantizacion | no disponible (pesos LoRA en precisión de entrenamiento; el VAE de referencia usa fp16) |
+| Idiomas soportados | no disponible (el prompt de texto depende del codificador de texto de SDXL, basado en CLIP) |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors (formato diffusers, segun la libreria declarada) |
+| Formato de pesos | safetensors (formato estándar de `diffusers` para LoRA) |
+
+Otros datos relevantes: modelo base `stabilityai/stable-diffusion-xl-base-1.0`, VAE especial utilizado durante el entrenamiento `madebyollin/sdxl-vae-fp16-fix`, LoRA para el codificador de texto desactivado (`False`), librería `diffusers`, pipeline `text-to-image`, creado el 2026-12-02 y actualizado el 2026-12-14.
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Stable Diffusion XL Base 1.0, un modelo de difusion latente con una UNet de aproximadamente 2.600 M de parametros, dos text encoders (CLIP ViT-L y OpenCLIP ViT-bigG) y un VAE. El LoRA inyecta matrices de bajo rango en las capas de atencion y convolucion de la UNet, dejando congelados tanto los text encoders como el VAE. Segun la model card, el LoRA del text encoder no se activo, de modo que la adaptacion afecta solo a la generacion de imagen condicionada por el prompt original de SDXL.
+El adaptador se aplica sobre SDXL 1.0, un modelo de difusión latente compuesto por un codificador de texto dual (CLIP ViT-L y OpenCLIP ViT-bigG), un UNet con bloques de atención y un VAE. El LoRA introduce matrices de bajo rango en las capas del UNet, dejando congelados los pesos base; según la model card, el LoRA del codificador de texto no se activó durante el entrenamiento, de modo que el condicionamiento textual permanece en el estado original de SDXL.
 
-El entrenamiento se realizo sobre el dataset `zhihzz/nanowires12`, del que no se publica tamano, numero de imagenes, resolucion ni composicion. Se empleo el VAE `madebyollin/sdxl-vae-fp16-fix`, una variante del VAE de SDXL reescalada para operar en fp16 sin producir NaN, lo que indica un pipeline de entrenamiento en precision mixta sobre GPU consumer o de gama media. No se documentan hiperparametros (rango del LoRA, alpha, learning rate, pasos, batch size), ni si hubo regularizacion, captions automaticas o aumento de datos. Tampoco se especifica si se aplico algun tipo de filtrado o curaduria del dataset. La model card es la plantilla autogenerada por el script de entrenamiento de diffusers y conserva los marcadores "TODO" sin completar.
+El entrenamiento se realizó con el script de ajuste fino de `diffusers` sobre el dataset `zhihzz/nanowires12`, usando el VAE `madebyollin/sdxl-vae-fp16-fix` para evitar problemas de precisión en fp16. No se especifican en la información disponible el número de pasos, la tasa de aprendizaje, el rango del LoRA, el tamaño del dataset ni si hubo aumento de datos. Tampoco se documenta el uso de técnicas de regularización o de evaluación cuantitativa.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto, heredada de SDXL Base 1.0.
-- Aplicacion de un estilo o concepto especifico aprendido del dataset `nanowires12` (presumiblemente imagenes de nanohilos o micrografias), aunque no se documenta que concepto concreto captura el adaptador.
-- Compatible con el pipeline `StableDiffusionXLPipeline` de diffusers y con herramientas que cargan LoRA SDXL (por ejemplo, la API de adaptadores de diffusers o nodos de ComfyUI).
-- No incluye tool calling, function calling, razonamiento multi-paso ni capacidades de agente: es un modelo de difusion, no un LLM.
-- No soporta vision de entrada ni audio; solo texto a imagen.
-- Capacidades multilingues: no documentadas; se asume el comportamiento del modelo base (mejor rendimiento en ingles).
+- Generación de imágenes a partir de prompts de texto (pipeline `text-to-image`).
+- Especialización en el dominio visual del dataset `nanowires12` (imágenes de nanohilos), aunque no se detalla el alcance exacto de la especialización.
+- Compatibilidad con el ecosistema `diffusers`: el adaptador se carga sobre el pipeline de SDXL 1.0.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modos de pensamiento (no es un modelo de lenguaje).
+- Capacidad multilingüe no documentada; el comportamiento con prompts en distintos idiomas depende del codificador de texto de SDXL.
+- No dispone de capacidades de visión de entrada, audio ni vídeo.
 
 ## Casos de uso
 
-- Generacion de imagenes de divulgacion cientifica: el adaptador puede producir ilustraciones de nanohilos o microestructuras para articulos, blogs o presentaciones, aprovechando el estilo aprendido del dataset de entrenamiento.
-- Prototipado de conceptos visuales en investigacion de materiales: generar variaciones de morfologias (nanohilos, redes, superficies) para explorar hipotesis antes de sintetizar muestras reales.
-- Creacion de datasets sinteticos de aumento: usar el LoRA para generar imagenes adicionales con la estetica del dataset original y ampliar un corpus de entrenamiento para otro modelo de vision.
-- Pruebas de pipelines de difusion: servir como adaptador de ejemplo para validar la carga de LoRA SDXL en diffusers, ComfyUI o Automatic1111 antes de desplegar adaptadores propios.
-- Ilustracion editorial tecnica: generar imagenes de portada o figuras para publicaciones de nanotecnologia con un estilo coherente y reproducible.
-- Experimentacion artistica: explorar la estetica de micrografias como recurso visual en diseno grafico o arte generativo, combinando el LoRA con otros adaptadores de estilo.
-- Docencia: demostrar el flujo completo de fine-tuning LoRA sobre SDXL (dataset, VAE fp16-fix, entrenamiento, inferencia) en cursos de IA generativa.
+- Generación de imágenes de nanohilos para ilustración científica: el adaptador se cargaría sobre el pipeline de SDXL 1.0 y se usaría con prompts descriptivos del material, aprovechando el ajuste fino para obtener texturas y morfologías más cercanas al dominio.
+- Exploración de variaciones morfológicas en prototipado de materiales: útil para generar bocetos visuales de distintas configuraciones de nanohilos antes de fabricar muestras reales, siempre que se valide cualitativamente la fidelidad.
+- Creación de material divulgativo: ilustraciones para artículos, presentaciones o blogs sobre nanotecnología, con la ventaja de que el LoRA está entrenado en un dominio concreto y reduce la necesidad de prompts muy largos.
+- Pruebas de concepto de ajuste fino con LoRA en SDXL: el repositorio sirve como ejemplo reproducible de un pipeline de entrenamiento con `diffusers` y el VAE fp16-fix, útil para quien quiera replicar el flujo con su propio dataset.
+- Generación de datasets sintéticos de apoyo: imágenes de nanohilos para aumento de datos en tareas de visión por computador, con la advertencia de que la calidad y la diversidad no están evaluadas.
+- Integración en flujos creativos con ControlNet o img2img: al ser un LoRA sobre SDXL, puede combinarse con otros adaptadores y pipelines de la misma familia para controlar composición y estilo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, similitud con el dataset) ni comparaciones con otros adaptadores. Tampoco se aportan ejemplos de inferencia mas alla de cuatro imagenes de muestra referenciadas en el README.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, evaluación humana) ni comparaciones con otros adaptadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA anade un coste marginal sobre SDXL Base 1.0. SDXL en fp16 requiere aproximadamente 8-10 GB de VRAM para generar a 1024x1024; con el LoRA cargado, el incremento es de unos cientos de MB.
-- GPU recomendadas: NVIDIA RTX 3090, RTX 4090, A100 o H100 para inferencia comoda a 1024x1024; RTX 3060 12 GB o RTX 4070 pueden funcionar con optimizaciones.
-- Cabe en GPU consumer: si, en tarjetas con 8-12 GB de VRAM usando `enable_model_cpu_offload`, `enable_vae_slicing` o cuantizacion del modelo base.
-- Opciones de despliegue: diffusers (`StableDiffusionXLPipeline` + `load_lora_weights`), ComfyUI, Automatic1111/Forge, InvokeAI; no se documentan variantes GGUF ni soporte en llama.cpp/Ollama (no aplica a difusion).
-- Latencia y throughput: no disponibles. Dependen del hardware y del scheduler; en una RTX 4090 se suele obtener una imagen de 1024x1024 en 2-5 segundos con 20-30 pasos, pero no hay mediciones publicadas para este adaptador concreto.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia general de SDXL 1.0 en fp16, la inferencia completa suele requerir del orden de 8-12 GB de VRAM, pero este dato no procede de la ficha del modelo.
+- GPU recomendadas: no disponible. No se indica hardware de entrenamiento ni de inferencia.
+- Cabe en GPU de consumo: no confirmado en la información disponible; depende de la implementación y de la cuantización del modelo base.
+- Opciones de despliegue: `diffusers` (librería declarada en la model card). No se mencionan `vLLM`, `llama.cpp`, `Ollama` ni `TGI`, que no aplican a modelos de difusión.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `zhihzz/old3` | LoRA sobre SDXL Base 1.0 | adaptador de bajo rango (base ~3.500 M) | 1024x1024 | creativeml-openrail-m | Hugging Face, 0 descargas |
-| `stabilityai/stable-diffusion-xl-base-1.0` | Modelo base difusion | ~3.500 M | 1024x1024 | creativeml-openrail-m | Hugging Face, ampliamente usado |
-| `madebyollin/sdxl-vae-fp16-fix` | VAE auxiliar | ~84 M | no aplica | MIT (segun su repo) | Hugging Face |
-| Adaptadores LoRA SDXL publicos (p. ej. de la comunidad) | LoRA | variable | 1024x1024 | variable (muchos creativeml-openrail-m) | Hugging Face, miles de repos |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| zhihzz/old3 | LoRA sobre SDXL 1.0 | no disponible (repo 4,3 GB) | no aplica | no disponible | creativeml-openrail-m | Hugging Face, 18 descargas |
+| stabilityai/stable-diffusion-xl-base-1.0 | Modelo base de difusión | no disponible en la información | no aplica | referencia del ecosistema SDXL | creativeml-openrail-m | Hugging Face, ampliamente usado |
+| Adaptadores LoRA de la comunidad sobre SDXL | LoRA sobre SDXL 1.0 | variable | no aplica | no disponible | habitualmente creativeml-openrail-m | Hugging Face, miles de repositorios |
 
-La comparativa directa con otros LoRA no es posible sin conocer el dataset y los hiperparametros; el unico punto objetivo es que este adaptador tiene cero adopcion frente a alternativas de la comunidad con miles de descargas y model cards completas.
+No se dispone de datos de rendimiento ni de parámetros detallados para establecer una comparación cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: las secciones de uso, limitaciones y detalles de entrenamiento siguen marcadas como "TODO", por lo que no hay garantia de reproducibilidad ni de comportamiento esperado.
-- Dataset no documentado: se desconoce el numero de imagenes, su procedencia, licencia y posibles sesgos; esto impide evaluar la calidad y la legalidad del adaptador para uso comercial.
-- Riesgo de sobreajuste: al ser un LoRA entrenado sobre un dataset pequeno y no descrito, es probable que el modelo reproduzca patrones concretos del conjunto de entrenamiento y generalize mal a prompts fuera de dominio.
-- Sesgos heredados: SDXL Base 1.0 presenta sesgos conocidos de genero, etnia y estetica; el LoRA no los corrige y puede amplificarlos si el dataset de entrenamiento es homogeneo.
-- Licencia CreativeML OpenRAIL-M: permite uso comercial con restricciones (prohibicion de usos daninos descritos en el anexo de la licencia); es necesario revisar las clausulas de uso aceptable antes de desplegar en produccion.
-- Idiomas: no se declara soporte multilingue; los prompts en castellano pueden funcionar peor que en ingles, como en SDXL base.
-- Cero adopcion: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones; no hay evidencia de la comunidad sobre su calidad.
-- Sin garantias de soporte: el autor no ofrece documentacion adicional, ejemplos de codigo funcionales ni mantenimiento.
+- La model card está incompleta: las secciones de uso, limitaciones y detalles de entrenamiento contienen marcadores `TODO` sin desarrollar.
+- No hay evaluación cuantitativa ni cualitativa publicada; se desconoce la fidelidad del adaptador al dominio de nanohilos.
+- Riesgo de sesgo y de alucinación visual: como todo modelo de difusión, puede generar imágenes plausibles pero incorrectas desde el punto de vista científico.
+- El dataset de entrenamiento (`zhihzz/nanowires12`) no está documentado en la información disponible: se desconocen su tamaño, procedencia y licencia, lo que afecta a la trazabilidad del modelo.
+- La licencia `creativeml-openrail-m` impone restricciones de uso comercial y obligaciones de atribución; conviene revisar sus términos antes de cualquier despliegue productivo.
+- El LoRA del codificador de texto está desactivado, por lo que la especialización se limita al UNet y el control mediante prompts puede ser menos preciso.
+- El repositorio tiene un uso muy bajo (18 descargas, 0 likes) y no hay evidencia de mantenimiento ni de soporte.
+- No se especifican los idiomas soportados; el comportamiento con prompts en castellano no está verificado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zhihzz/old3
+- Hugging Face: https://huggingface.co/zhihzz/old3
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
 - VAE utilizado en entrenamiento: https://huggingface.co/madebyollin/sdxl-vae-fp16-fix
 - Dataset de entrenamiento (referenciado en la model card): https://huggingface.co/datasets/zhihzz/nanowires12
-- Documentacion de diffusers para LoRA: https://huggingface.co/docs/diffusers/using-diffusers/loading_adapters
-- Paper de SDXL: https://arxiv.org/abs/2307.01952
-- Licencia CreativeML OpenRAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license

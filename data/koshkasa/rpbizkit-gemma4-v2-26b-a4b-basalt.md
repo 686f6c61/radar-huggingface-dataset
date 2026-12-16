@@ -2,94 +2,93 @@
 
 ## Resumen
 
-RPBizkit-Gemma4-v2-26B-A4B-basalt es un paquete de pesos en formato Basalt para el modelo RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B, un merge de tipo MoE (26B totales, 4B activos) construido sobre la familia Gemma 4 de Google. Lo publica el usuario Koshkasa en Hugging Face y su unica aportacion es el empaquetado de los pesos para inferencia con Basalt, no el merge ni los finetunes subyacentes. El modelo base hereda la arquitectura de Google Gemma 4 26B-A4B-it, con decodificacion especulativa mediante el drafter oficial de Google (gemma-4-26B-A4B-it-assistant) incluido en el paquete.
+RPBizkit-Gemma4-v2-26B-A4B-basalt es un paquete de inferencia en formato `.basalt` que empaqueta los pesos fusionados de RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B junto con el modelo drafter asistente de Google (gemma-4-26B-A4B-it-assistant) para decodificacion especulativa. Lo publica el usuario Koshkasa y su unica aportacion declarada es el empaquetado de pesos para el runtime Basalt; la fusion, los finetunes y las ablaciones proceden de terceros.
 
-El interes practico del artefacto es que demuestra un flujo de despliegue alternativo: el formato .basalt permite cargar el modelo con el runtime Basalt (jesdga95/basalt) y aprovechar el drafter para decodificacion especulativa, con velocidades reportadas de 80-118 tokens/s en generacion en una RTX 5060 Ti de 16 GB y 2500-4500 tokens/s en prefill. No es un modelo nuevo en cuanto a capacidad, sino un empaquetado que facilita la inferencia local con aceleracion.
+El modelo subyacente es un Gemma 4 de 26.000 millones de parametros totales con 4.000 millones activos (arquitectura MoE, segun la nomenclatura A4B), afinado para generacion de texto y marcado con la etiqueta `not-for-all-audiences`, lo que indica que se trata de una variante sin censura orientada a roleplay y narrativa. El paquete ocupa 18,4 GB e incorpora el drafter para acelerar la generacion mediante decodificacion especulativa.
 
-La relevancia es limitada y muy especifica: cero descargas y cero likes en el momento de la consulta, licencia no declarada de forma explicita (derivada de los modelos base), etiqueta not-for-all-audiences y dependencia de un runtime no estandar que no es compatible con llama.cpp ni sus derivados. Es un artefacto para usuarios que ya trabajan con Basalt y quieren probar variantes de merge de Gemma 4 MoE.
+Su relevancia es practica: permite ejecutar un MoE de 26B con 4B activos en una GPU de consumo de 16 GB (probado en RTX 5060 Ti 16 GB) con velocidades de generacion de 80 a 118 tokens por segundo y un prefill de 2500 a 4500 tokens por segundo. No es un modelo cargable en llama.cpp ni en sus derivados: requiere el runtime Basalt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de Google Gemma 4 26B-A4B-it) |
-| Parametros totales | 26B (segun nombre del modelo y modelo base) |
-| Parametros activos | 4B (segun nombre del modelo y modelo base) |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun nomenclatura A4B del modelo base |
+| Parametros totales | 26B (26.000 millones) |
+| Parametros activos | 4B (4.000 millones) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el paquete ocupa 18,4 GB; el autor reporta 10,7 GiB en GPU y 5,3 GiB en RAM en su prueba) |
+| Tipos de cuantizacion | no disponible (formato `.basalt` empaquetado; tamano de repo 18,4 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible de forma explicita; el autor deriva apache-2.0 de los modelos base (Naphula/Goetia-26B-A4B-v1.7, SubMaroon/Kitchoon-V3.1-26B-A4B, llmfan46/G4-MeroMero-26B-A4B-it-uncensored-heretic, google/gemma-4-26B-A4B-it) |
-| Formato de pesos | .basalt (runtime Basalt); no compatible con llama.cpp ni derivados |
+| Licencia | no disponible explicitamente; derivada como apache-2.0 por los modelos fusionados segun el autor |
+| Formato de pesos | `.basalt` (runtime Basalt); incompatible con llama.cpp y derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un merge de tipo MoE con 26B parametros totales y 4B activos por token, construido sobre Google Gemma 4 26B-A4B-it. El merge combina finetunes y abliterations de la comunidad, segun la model card, aunque no se detalla la receta de merge (metodo, capas afectadas, pesos). No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en las etapas de finetune.
+El modelo base es un Gemma 4 de 26B con 4B parametros activos, es decir, un transformer con capas de mezcla de expertos dispersas que activan aproximadamente una septima parte de los parametros por token. Sobre esa base, RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B aplica una fusion (merge) realizada con ht-mergekit, y el paquete aqui descrito anade el drafter asistente de Google para decodificacion especulativa.
 
-La innovacion tecnica del paquete es la integracion del drafter oficial de Google (gemma-4-26B-A4B-it-assistant) para decodificacion especulativa dentro del runtime Basalt. El autor reporta tasas de aceptacion del draft del 60-94% segun el prompt, lo que explica las velocidades de generacion observadas. El drafter no esta afinado para este merge concreto, lo que reduce algo las velocidades de generacion (TG) respecto a lo que se obtendria con un drafter ajustado, pero sigue aportando aceleracion significativa.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La model card indica que el modelo deriva de fusiones previas (Naphula/Goetia-26B-A4B-v1.7, SubMaroon/Kitchoon-V3.1-26B-A4B, llmfan46/G4-MeroMero-26B-A4B-it-uncensored-heretic y google/gemma-4-26B-A4B-it) y que incorpora ablaciones para eliminar rechazos. La innovacion tecnica destacable del paquete es precisamente la decodificacion especulativa con el drafter de Google, que alcanza tasas de aceptacion de entre el 60 % y el 94 % segun el prompt.
 
 ## Capacidades
 
-- Generacion de texto en ingles (idiomas adicionales no documentados).
-- Razonamiento y conversacion multi-turno heredados de Gemma 4 26B-A4B-it.
-- Capacidades de codigo y matematicas propias de la familia Gemma 4 (no verificadas en este merge).
-- Decodificacion especulativa integrada mediante el drafter de Google.
-- Inferencia acelerada con Basalt, con prefill reportado de 2500-4500 tokens/s.
-- Contenido no apto para todas las audiencias (etiqueta not-for-all-audiences), asociado a los finetunes y abliterations del merge.
-- Soporte de tool calling, agentes y vision: no disponible en la informacion proporcionada.
+- Generacion de texto en modo conversacional y narrativo, orientada a roleplay y ficcion.
+- Razonamiento y generacion de codigo heredados del modelo base Gemma 4, aunque no documentados en la model card.
+- Decodificacion especulativa integrada mediante el drafter gemma-4-26B-A4B-it-assistant.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de pensamiento (etiquetas think): no disponible en la informacion proporcionada.
+- Variante sin censura (abliterated) con la etiqueta `not-for-all-audiences`.
 
 ## Casos de uso
 
-- Pruebas de inferencia local acelerada: usar el paquete con el runtime Basalt en una GPU consumer de 16 GB para medir throughput y tasa de aceptacion del drafter en distintos tipos de prompt, aprovechando la decodificacion especulativa integrada.
-- Evaluacion de merges de la comunidad: comparar este merge de Gemma 4 MoE con el modelo base y con otros merges de la misma familia para decidir cual desplegar en un entorno de investigacion.
-- Generacion de texto creativo sin restricciones: el caracter abliterated y la etiqueta not-for-all-audiences lo orientan a experimentacion con contenido que los modelos alineados rechazan, siempre en entornos controlados.
-- Prototipado de asistentes conversacionales: su naturaleza MoE con 4B activos permite conversaciones multi-turno con coste computacional contenido en hardware de gama media.
-- Benchmarking de runtimes: servir de referencia para comparar Basalt frente a vLLM, llama.cpp u otros motores en la misma GPU, midiendo prefill y generacion.
-- Investigacion sobre decodificacion especulativa: analizar como varia la aceptacion del draft (60-94%) segun la longitud y el dominio del prompt con un drafter no afinado.
+- Roleplay y narrativa interactiva: el modelo esta afinado para conversacion de personajes y ficcion, con una variante sin censura que permite contenido adulto; el autor recomienda los presets de SillyTavern de nohurry para modelos Gemma 4.
+- Generacion de historias largas en local: con 4B parametros activos y decodificacion especulativa, puede generar entre 80 y 118 tokens por segundo en una RTX 5060 Ti 16 GB, lo que lo hace viable para sesiones narrativas extensas sin depender de la nube.
+- Prototipado de asistentes conversacionales en hardware de consumo: al caber en 16 GB de VRAM (10,7 GiB en CUDA0 y 5,3 GiB en RAM en las pruebas del autor), sirve para desarrollar y evaluar chatbots localmente antes de pasar a produccion.
+- Procesamiento por lotes de prompts largos: el prefill de 2500 a 4500 tokens por segundo permite procesar documentos o contextos extensos con latencia de arranque reducida.
+- Investigacion sobre fusiones de modelos y ablaciones: el paquete permite reproducir y evaluar el efecto de las fusiones ht-mergekit y de las ablaciones sobre el comportamiento del modelo.
+- Evaluacion de decodificacion especulativa: al incluir el drafter de Google, es un banco de pruebas para medir tasas de aceptacion y ganancias de throughput en distintos tipos de prompt.
+- Generacion creativa asistida en entornos sin conexion: al ejecutarse en local con el runtime Basalt, es adecuado para flujos de escritura creativa con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los unicos datos de rendimiento son mediciones del autor en una RTX 5060 Ti de 16 GB: 80-118 tokens/s en generacion, 2500-4500 tokens/s en prefill, 10,7 GiB en GPU y 5,3 GiB en RAM, con aceptacion del draft del 60-94%.
+Los unicos datos de rendimiento aportados por el autor son de inferencia en una RTX 5060 Ti de 16 GB: 80-118 tokens por segundo en generacion, 2500-4500 tokens por segundo en prefill, tasa de aceptacion del drafter del 60-94 % segun el prompt y un reparto de memoria de 10,7 GiB en CUDA0 y 5,3 GiB en RAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 10,7 GiB en GPU mas 5,3 GiB en RAM en la configuracion probada por el autor (RTX 5060 Ti 16 GB).
-- GPU recomendadas: RTX 5060 Ti 16 GB verificada por el autor; se espera que funcione en cualquier GPU con al menos 16 GB de VRAM. Para mayor margen, A100, H100 o RTX 4090.
-- Cabe en GPU consumer: si, al menos en RTX 5060 Ti 16 GB con offload parcial a RAM.
-- Opciones de despliegue: exclusivamente el runtime Basalt (github.com/jesdga95/basalt). No es compatible con llama.cpp ni derivados (Ollama, LM Studio, etc.).
-- Latencia y throughput: 80-118 tokens/s en generacion y 2500-4500 tokens/s en prefill segun el autor, con variacion segun la longitud del prompt.
+- VRAM estimada: alrededor de 10,7 GiB en GPU mas 5,3 GiB en RAM del sistema, segun las pruebas del autor con el paquete completo de 18,4 GB.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probada por el autor); cualquier GPU con 12-16 GB de VRAM deberia ser suficiente para el paquete empaquetado.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB como la RTX 5060 Ti; en tarjetas de 12 GB probablemente requiera descargar parte de los pesos a RAM.
+- Opciones de despliegue: exclusivamente el runtime Basalt (https://github.com/jesdga95/basalt). No es compatible con llama.cpp ni con sus derivados, lo que excluye Ollama, LM Studio y similares.
+- Latencia y throughput: 80-118 tokens por segundo en generacion y 2500-4500 tokens por segundo en prefill en RTX 5060 Ti 16 GB, con el drafter sin ajustar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Koshkasa/RPBizkit-Gemma4-v2-26B-A4B-basalt | 26B | 4B | no disponible | no disponible (derivada apache-2.0) | .basalt | Hugging Face, runtime Basalt |
-| RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B | 26B | 4B | no disponible | no disponible | safetensors (presumible) | Hugging Face |
-| google/gemma-4-26B-A4B-it | 26B | 4B | no disponible | Gemma (terminos de Google) | safetensors | Hugging Face, amplio ecosistema |
-| llmfan46/G4-MeroMero-26B-A4B-it-uncensored-heretic | 26B | 4B | no disponible | apache-2.0 (segun el autor) | safetensors (presumible) | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| RPBizkit-Gemma4-v2-26B-A4B-basalt | 26B totales / 4B activos | no disponible | no disponible (derivada apache-2.0) | `.basalt` | Hugging Face, runtime Basalt |
+| RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B | 26B totales / 4B activos | no disponible | no disponible | no disponible | Hugging Face |
+| google/gemma-4-26B-A4B-it | 26B totales / 4B activos | no disponible | apache-2.0 (segun el autor) | no disponible | Hugging Face |
+| llmfan46/G4-MeroMero-26B-A4B-it-uncensored-heretic | 26B totales / 4B activos | no disponible | apache-2.0 (segun el autor) | no disponible | Hugging Face |
 
-La ventaja del paquete Basalt es la decodificacion especulativa integrada y el rendimiento en hardware consumer; la desventaja es la dependencia de un runtime no estandar y la ausencia de licencia explicita.
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada de forma explicita: el autor deriva apache-2.0 de los modelos base, pero la cadena de licencias incluye modelos con acuerdos de uso no comercial y restricciones de edad (ReadyArt/Wicked-Stuff-26B-A4B-v3.0-Final). Verificar antes de cualquier uso comercial.
-- Etiqueta not-for-all-audiences: el merge incorpora abliterations y finetunes orientados a contenido sin filtros; no apto para produccion orientada al publico general.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje y probablemente acentuado por el merge de multiples finetunes sin evaluacion publicada.
-- Sin benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni similares para este merge, por lo que su calidad real es desconocida.
-- Compatibilidad restringida: solo funciona con el runtime Basalt; no se puede cargar en llama.cpp, Ollama, LM Studio ni en la mayoria de herramientas estandar.
-- Contexto e idiomas no documentados: no se puede planificar un despliegue multilingue o de contexto largo sin verificacion previa.
-- Cero adopcion: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- El drafter no esta afinado para este merge, lo que limita la ganancia de la decodificacion especulativa.
+- Incompatibilidad total con llama.cpp y derivados: solo funciona con el runtime Basalt, lo que reduce las opciones de despliegue y la portabilidad.
+- Licencia no explicitada: el autor deriva apache-2.0 de los modelos fusionados, pero ReadyArt/Wicked-Stuff-26B-A4B-v3.0-Final incluye un acuerdo legal que restringe el uso a fines no comerciales y con restriccion de edad, sin fichero de licencia explicito. Antes de un uso comercial conviene verificar la cadena de licencias.
+- Contenido no apto para todos los publicos: la etiqueta `not-for-all-audiences` y las ablaciones indican que el modelo puede generar contenido adulto o sensible sin filtros.
+- Riesgo de alucinacion: no hay datos publicados sobre benchmarks de fidelidad; como modelo de roleplay sin censura, la tendencia a inventar detalles narrativos es esperable.
+- Drafter sin ajustar: el autor senala que el drafter de Google no esta ajustado al modelo fusionado, lo que reduce ligeramente la velocidad de generacion.
+- Idiomas y contexto no documentados: no se especifican la longitud de contexto ni los idiomas soportados, lo que dificulta planificar su uso en produccion.
+- Contribucion minima del publicador: el autor declara que solo empaqueta pesos; no hay garantia de soporte ni mantenimiento.
+- Memoria repartida: en GPUs de 16 GB parte de los pesos queda en RAM (5,3 GiB en las pruebas), lo que puede degradar el rendimiento si el ancho de banda del sistema es limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Koshkasa/RPBizkit-Gemma4-v2-26B-A4B-basalt
 - Modelo base: https://huggingface.co/RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B
-- Drafter de Google: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
+- Drafter asistente de Google: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
 - Runtime Basalt: https://github.com/jesdga95/basalt
-- Modelo base de Google: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Merge de referencia (licencia apache-2.0): https://huggingface.co/Naphula/Goetia-26B-A4B-v1.7
-- Merge de referencia (licencia apache-2.0): https://huggingface.co/SubMaroon/Kitchoon-V3.1-26B-A4B
-- Merge de referencia (licencia apache-2.0): https://huggingface.co/llmfan46/G4-MeroMero-26B-A4B-it-uncensored-heretic
-- Merge con acuerdo legal restrictivo: https://huggingface.co/ReadyArt/Wicked-Stuff-26B-A4B-v3.0-Final
+- Presets de SillyTavern recomendados por el autor: https://huggingface.co/nohurry/sillytavern
+- Modelos fusionados citados: https://huggingface.co/Naphula/Goetia-26B-A4B-v1.7, https://huggingface.co/SubMaroon/Kitchoon-V3.1-26B-A4B, https://huggingface.co/llmfan46/G4-MeroMero-26B-A4B-it-uncensored-heretic, https://huggingface.co/google/gemma-4-26B-A4B-it, https://huggingface.co/ReadyArt/Wicked-Stuff-26B-A4B-v3.0-Final

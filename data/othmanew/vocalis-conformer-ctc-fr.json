@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "OthmaneW/vocalis-conformer-ctc-fr",
+  "slug": "othmanew-vocalis-conformer-ctc-fr",
+  "author": "OthmaneW",
+  "url": "https://huggingface.co/OthmaneW/vocalis-conformer-ctc-fr",
+  "created_at": "2026-11-28T19:10:24.000Z",
+  "updated_at": "2026-12-16T20:38:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "automatic-speech-recognition",
+    "conformer",
+    "ctc",
+    "from-scratch",
+    "pytorch",
+    "fr",
+    "dataset:facebook/multilingual_librispeech",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 111346248,
+  "storage_human": "111 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Multilingual LibriSpeech (français), extrait de 2 h du jeu de test",
+      "metric": null,
+      "value": 22.5
+    },
+    {
+      "task": null,
+      "dataset": "Multilingual LibriSpeech (français), extrait de 2 h du jeu de test",
+      "metric": null,
+      "value": 10.6
+    }
+  ],
+  "sources": []
+}

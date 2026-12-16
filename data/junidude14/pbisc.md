@@ -2,48 +2,52 @@
 
 ## Resumen
 
-PBISC (identificador `junidude14/PBISC`) es un modelo publicado en Hugging Face por el usuario junidude14, orientado a tareas de difusión aplicadas a datos biomédicos de secuenciación de ARN. Según las etiquetas del repositorio, el modelo trabaja con `bulk-rna-seq` y `single-cell-rna-seq`, lo que lo sitúa en el ámbito de la biología computacional generativa más que en el del procesamiento de lenguaje natural. El repositorio está etiquetado con `diffusion` y `pytorch`, y almacena pesos en formato `safetensors`.
+PBISC es un modelo de difusión publicado por el usuario junidude14 en Hugging Face, orientado a datos de biología computacional: concretamente a secuencias de ARN de célula única (single-cell RNA-seq) y de ARN masivo (bulk RNA-seq). Se distribuye en formato safetensors con pesos de PyTorch y su repositorio ocupa 365,1 GB, lo que indica un modelo de gran tamaño o un conjunto de múltiples checkpoints.
 
-La información pública disponible es muy limitada: no se especifican arquitectura concreta, número de parámetros, longitud de contexto, licencia ni idiomas soportados. El repositorio tiene un tamaño de 365,1 GB, lo que sugiere un modelo de gran escala o un conjunto de pesos con múltiples variantes, aunque no es posible confirmar la cifra de parámetros a partir de los datos proporcionados. El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos.
+El modelo se acompaña de un dataset propio, `junidude14/PBISC-data`, y se publica bajo licencia Polyform Noncommercial 1.0.0, que restringe el uso comercial. El acceso está restringido (gated): es necesario aceptar las condiciones en la página de Hugging Face antes de descargar los pesos. El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que sugiere un proyecto reciente o de nicho.
 
-El modelo es relevante por su enfoque en datos de expresión génica, un área donde los modelos generativos basados en difusión están ganando terreno para tareas de imputación, generación condicionada y modelado de distribuciones celulares. No obstante, la ausencia de documentación técnica, benchmarks y licencia clara limita seriamente su evaluación y su uso en producción.
+La relevancia de este tipo de modelos radica en el uso de difusión generativa aplicada a perfiles de expresión génica, una línea de trabajo que busca modelar distribuciones de datos transcriptómicos de alta dimensión para tareas como imputación, generación sintética o análisis de perturbaciones. No obstante, la información pública disponible sobre arquitectura, entrenamiento y rendimiento es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | difusión (según tag `diffusion`); detalles específicos no disponibles |
+| Arquitectura | Difusión (diffusion), segun los tags del repositorio; detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de difusión, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo orientado a datos de secuenciación, no a texto) |
-| Licencia | no disponible |
+| Idiomas soportados | no disponible (dominio biologico, no linguistico) |
+| Licencia | Polyform Noncommercial 1.0.0 |
 | Formato de pesos | safetensors (PyTorch) |
+| Tamano del repositorio | 365,1 GB |
+| Dominio de aplicacion | bulk RNA-seq, single-cell RNA-seq |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-La única información disponible indica que se trata de un modelo de difusión implementado en PyTorch y empaquetado en `safetensors`. El dominio de aplicación declarado son datos de secuenciación de ARN, tanto `bulk-rna-seq` como `single-cell-rna-seq`, y el dataset asociado es `junidude14/PBISC-data`. No se han publicado detalles sobre el tipo de proceso de difusión (DDPM, score-based, flow matching, etc.), la dimensionalidad de la entrada, el número de pasos de muestreo ni la composición o tamaño del conjunto de entrenamiento.
+Los tags del repositorio indican que se trata de un modelo de difusión (`diffusion`) implementado en PyTorch y almacenado en safetensors. No se dispone de informacion publica sobre el tipo concreto de red (por ejemplo, si emplea un U-Net, un transformer de difusion o un modelo de flujo), el numero de parametros, el esquema de ruido, el numero de pasos de muestreo ni la funcion objetivo utilizada.
 
-Tampoco hay información sobre si el entrenamiento incluyó ajuste fino supervisado, RLHF, DPO u otras etapas de alineación, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. El tamaño del repositorio (365,1 GB) es el único indicador cuantitativo disponible y sugiere pesos de gran volumen, pero sin confirmación de la arquitectura subyacente.
+El modelo esta vinculado al dataset `junidude14/PBISC-data`, que presumiblemente constituye los datos de entrenamiento, pero no se han publicado detalles sobre el numero de muestras, la composicion del dataset, el preprocesamiento aplicado a los datos de RNA-seq ni si se emplearon tecnicas de condicionamiento (por ejemplo, condicionamiento por tipo celular, por gen o por lote experimental). Tampoco hay informacion sobre validacion, metricas de evaluacion ni comparaciones con lineas base.
 
 ## Capacidades
 
-- Modelado generativo de datos de expresión génica mediante difusión, según los tags del repositorio.
-- Aplicación declarada a datos de `bulk-rna-seq` y `single-cell-rna-seq`.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- No hay información sobre capacidades multilingües (el modelo no parece orientado a texto).
-- No se documentan capacidades especiales como modo de pensamiento, visión o audio.
+- Generacion de datos sinteticos en el dominio de expresion genica, segun la naturaleza de difusion del modelo.
+- Aplicacion declarada a datos de single-cell RNA-seq y bulk RNA-seq.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso; estas capacidades no aplican a un modelo de difusion biologico.
+- No se dispone de informacion sobre capacidades multilingues, vision, audio ni modos de pensamiento.
+- No se dispone de informacion sobre API de inferencia, pipeline de Hugging Face ni demos interactivas.
 
 ## Casos de uso
 
-- Generación sintética de perfiles de expresión génica: el modelo podría emplearse para muestrear distribuciones de expresión condicionadas a etiquetas biológicas, útil para aumentar datasets pequeños en estudios de single-cell.
-- Imputación de datos de secuenciación: en escenarios de dropout frecuente en single-cell RNA-seq, un modelo de difusión puede reconstruir valores faltantes, aunque la falta de documentación impide confirmar esta funcionalidad.
-- Aumento de datos para entrenamiento de clasificadores celulares: generar muestras sintéticas que amplíen la variabilidad de tipos celulares en pipelines de anotación automática.
-- Simulación de perturbaciones génicas in silico: explorar respuestas transcripcionales hipotéticas antes de validación experimental, si el modelo admite condicionamiento.
-- Análisis exploratorio de cohorts bulk RNA-seq: modelar la distribución conjunta de genes para detectar muestras atípicas o estados transcripcionales raros.
-- Investigación metodológica en difusión aplicada a biología: servir como referencia reproducible para comparar arquitecturas de difusión en datos ómicos, dado que los pesos están en `safetensors`.
+- Generacion de perfiles de expresion sinteticos para single-cell RNA-seq: el modelo podria muestrear perfiles de expresion plausibles para aumentar datasets escasos en estudios con pocas celulas, siempre que la calidad de las muestras generadas se valide biologicamente.
+- Imputacion de valores ausentes en matrices de expresion: en datos de single-cell con alta tasa de ceros (dropout tecnico), un modelo de difusion entrenado sobre la distribucion de expresion podria estimar valores faltantes condicionados al resto del perfil.
+- Aumento de datos para entrenamiento de clasificadores celulares: generar celulas sinteticas de tipos poco representados para equilibrar conjuntos de datos de anotacion de tipos celulares.
+- Simulacion de perturbaciones in silico: si el modelo admite condicionamiento, podria explorar respuestas transcriptionales a perturbaciones geneticas o farmacologicas antes de validacion experimental.
+- Analisis exploratorio de distribuciones de expresion: usar el modelo como referencia generativa para detectar muestras atipicas o lotes anomalos comparando datos reales con la distribucion aprendida.
+- Investigacion metodologica en modelos generativos para biologia: servir como base para estudiar tecnicas de difusion aplicadas a datos de alta dimension y evaluar metricas de fidelidad biologica.
+
+En todos los casos, el uso comercial esta prohibido por la licencia Polyform Noncommercial 1.0.0, por lo que estos escenarios quedan restringidos a investigacion y uso no comercial.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +55,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (365,1 GB) impide alojarlo íntegramente en GPUs de consumo sin cuantización o selección de subconjuntos de pesos.
-- GPU recomendadas: no disponibles; por volumen de pesos, un despliegue completo requeriría GPUs de centro de datos (A100 80 GB, H100 80 GB) o múltiples unidades, pero no hay confirmación oficial.
-- Viabilidad en GPU de consumo: no confirmada; probablemente inviable en RTX 4090 (24 GB) sin técnicas de reducción de memoria no documentadas.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de difusión para datos ómicos, requeriría un runtime específico de PyTorch.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 365,1 GB, lo que sugiere que los pesos completos requieren hardware de gran capacidad (multiples GPU de 80 GB o almacenamiento en disco con carga por capas), pero no se especifica el tamano de un unico checkpoint.
+- GPU recomendadas: no disponible. Por el tamano del repositorio, es probable que se necesiten GPU de datacenter (A100, H100) o configuraciones multi-GPU, aunque no hay confirmacion.
+- Compatibilidad con GPU de consumo: no disponible; el tamano del repositorio hace poco probable que quepa en una GPU consumer sin cuantizacion o carga parcial.
+- Opciones de despliegue: no se documentan. Al ser un modelo de difusion en PyTorch/safetensors, el despliegue requeriria un script de inferencia propio; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de difusión para datos de RNA-seq con los que establecer una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
+No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos de difusion para datos de RNA-seq. Como referencia de categoria, existen trabajos academicos de modelos generativos para single-cell (por ejemplo, enfoques basados en VAE o difusion publicados en literatura), pero no se dispone de datos verificables en la informacion proporcionada para comparar parametros, contexto, rendimiento o licencia.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PBISC (junidude14) | no disponible | no aplica | no disponible | Polyform Noncommercial 1.0.0 | Gated en Hugging Face |
+| Alternativas de difusion para single-cell | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay model card con arquitectura, datos de entrenamiento ni métricas, lo que impide evaluar su validez científica.
-- Licencia no especificada: no es posible determinar si se permite uso comercial, modificación o redistribución.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para reproducibilidad.
-- Riesgo de sesgo en los datos biológicos subyacentes: sin información sobre la composición del dataset `junidude14/PBISC-data`, no puede descartarse un sesgo hacia tejidos, poblaciones o plataformas de secuenciación concretas.
-- Riesgo de alucinación biológica: en modelos generativos de expresión, las muestras sintéticas pueden no corresponder a estados biológicos válidos; se requiere validación experimental.
-- Tamaño del repositorio (365,1 GB) y ausencia de cuantizaciones documentadas: dificulta el despliegue en infraestructuras modestas.
-- Sin benchmarks ni validación por pares: no recomendable para producción ni para decisiones biomédicas sin evaluación independiente.
+- Informacion publica muy escasa: no hay model card detallada, paper, ni documentacion de arquitectura o entrenamiento, lo que impide evaluar la calidad del modelo.
+- Licencia Polyform Noncommercial 1.0.0: prohibido el uso comercial sin licencia adicional del autor.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para su uso en pipelines automatizados.
+- Riesgo de sesgo en los datos: al entrenarse presumiblemente sobre un dataset biologico concreto (`PBISC-data`), el modelo puede reflejar sesgos de composicion celular, tejido, plataforma de secuenciacion o lote del dataset original.
+- Riesgo de generar perfiles de expresion biologicamente no validos: cualquier uso en investigacion requiere validacion experimental o estadistica independiente.
+- Sin garantias de soporte ni mantenimiento: 0 descargas y 2 likes indican un proyecto sin comunidad establecida.
+- Tamano del repositorio (365,1 GB) muy elevado: implica costes significativos de almacenamiento y descarga.
+- No se dispone de informacion sobre limitaciones de contexto o idioma porque el modelo no es linguistico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/junidude14/PBISC
-- Dataset asociado: https://huggingface.co/datasets/junidude14/PBISC-data (referenciado en los tags; disponibilidad no verificada)
+- Repositorio Hugging Face: https://huggingface.co/junidude14/PBISC
+- Dataset asociado: https://huggingface.co/datasets/junidude14/PBISC-data
+- Licencia Polyform Noncommercial 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0/

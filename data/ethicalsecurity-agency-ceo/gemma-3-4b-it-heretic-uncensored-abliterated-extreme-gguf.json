@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "EthicalSecurity-Agency-ceo/gemma-3-4b-it-heretic-uncensored-abliterated-Extreme-GGUF",
+  "slug": "ethicalsecurity-agency-ceo-gemma-3-4b-it-heretic-uncensored-abliterated-extreme-gguf",
+  "author": "EthicalSecurity-Agency-ceo",
+  "url": "https://huggingface.co/EthicalSecurity-Agency-ceo/gemma-3-4b-it-heretic-uncensored-abliterated-Extreme-GGUF",
+  "created_at": "2026-12-16T17:35:32.000Z",
+  "updated_at": "2026-12-16T17:35:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "heretic",
+    "uncensored",
+    "decensored",
+    "abliterated",
+    "finetune",
+    "en",
+    "base_model:DavidAU/gemma-3-4b-it-heretic-uncensored-abliterated-Extreme",
+    "base_model:quantized:DavidAU/gemma-3-4b-it-heretic-uncensored-abliterated-Extreme",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3880263168,
+  "parameters_human": "3.88B",
+  "storage_bytes": 37274396032,
+  "storage_human": "37.3 GB",
+  "context_length": 131072,
+  "base_model": "DavidAU/gemma-3-4b-it-heretic-uncensored-abliterated-Extreme",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

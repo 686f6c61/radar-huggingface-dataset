@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "lerobot/ora",
+  "slug": "lerobot-ora",
+  "author": "lerobot",
+  "url": "https://huggingface.co/lerobot/ora",
+  "created_at": "2026-12-16T17:30:38.000Z",
+  "updated_at": "2026-12-16T17:33:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "qwen3_5",
+    "ora",
+    "vla",
+    "base_model:Amazon-FAR/Ora-BF16",
+    "base_model:finetune:Amazon-FAR/Ora-BF16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9466650960,
+  "parameters_human": "9.47B",
+  "storage_bytes": 19004711981,
+  "storage_human": "19.0 GB",
+  "context_length": null,
+  "base_model": "Amazon-FAR/Ora-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "LeRobot - Hugging Face",
+      "url": "https://huggingface.co/docs/lerobot/index",
+      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+    },
+    {
+      "title": "LeRobot - SO-101 · Hugging Face",
+      "url": "https://huggingface.co/docs/lerobot/so101",
+      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+    },
+    {
+      "title": "GitHub - huggingface/lerobot: LeRobot: Making AI for Robotics more ...",
+      "url": "https://github.com/huggingface/lerobot",
+      "snippet": "LeRobot provides a unified Robot class interface that decouples control logic from hardware specifics. It supports a wide range of …"
+    },
+    {
+      "title": "GitHub - ai-completed/LeRobot: LeRobot: State-of-the-art Machine ...",
+      "url": "https://github.com/ai-completed/LeRobot",
+      "snippet": "State-of-the-art Machine Learning for real-world robotics 🤗 LeRobot aims to provide models, datasets, and tools for real-world robotics …"
+    },
+    {
+      "title": "LeRobot Tutorials - YouTube",
+      "url": "https://www.youtube.com/playlist?list=PLo2EIpI_JMQu5zrDHe4NchRyumF2ynaUN",
+      "snippet": "Tutorials for LeRobot: End-to-end Learning for Real-World Robotics in Pytorch LeRobot is developed by HuggingFace. Its goal is …"
+    }
+  ]
+}

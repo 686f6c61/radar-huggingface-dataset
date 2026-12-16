@@ -2,87 +2,84 @@
 
 ## Resumen
 
-`porte-fidelite` no es un modelo de lenguaje ni una red neuronal entrenada por el autor: es un repositorio de herramientas de control de calidad (un "gate" o puerta de validación) publicado por el usuario `iamonyx` bajo licencia MIT. Contiene dos instrumentos independientes que verifican la fidelidad de material generado respecto a una referencia canónica de un personaje virtual llamado Onyx, una peluche naranja ficticia. El primero, `qa-gate/`, evalúa imágenes mediante tres controles (paleta de color, proporciones y similitud perceptual); el segundo, `verificateur-voix/`, valida la frecuencia fundamental de grabaciones de voz.
+`porte-fidelite` es un repositorio de herramientas de control de calidad publicado por el usuario `iamonyx`, no un modelo de lenguaje en sentido estricto. Contiene dos utilidades orientadas a verificar la coherencia visual y auditiva de un personaje virtual llamado Onyx: una "puerta" de control de imagenes (`qa-gate/`) y un verificador de voz (`verificateur-voix/`). El objetivo es filtrar automaticamente imagenes y grabaciones que no coincidan con la referencia canonica del personaje antes de que lleguen a revision humana o publicacion.
 
-El problema que resuelve es concreto: en flujos de generación de contenido asistida por IA (ComfyUI, LTX, Blender, según cita la propia model card), se producen decenas de imágenes o tomas de las que solo unas pocas respetan la identidad visual y sonora del personaje. En lugar de revisar manualmente todas, la puerta filtra automáticamente y deja pasar únicamente las candidatas que cumplen umbrales medibles, reduciendo la carga de revisión humana al último eslabón de la cadena.
+Tecnicamente, la puerta de imagenes combina tres comprobaciones: comparacion de paleta en espacio Lab con distancia CIEDE2000, una heuristica de proporciones cabeza/siluatura y un pre-filtro de similitud coseno con DINOv2-small en ONNX ejecutado en CPU. El verificador de voz mide la frecuencia fundamental mediana de un audio y comprueba que caiga dentro de la banda de referencia (123-151 Hz). Todo funciona en local y sin servicios externos.
 
-Es relevante ahora como ejemplo de patrón de "QA determinista" aplicado a pipelines generativos: combina métricas reproducibles (ΔE CIEDE2000 en espacio Lab D65, ratios de proporciones, coseno de embeddings DINOv2-small vía ONNX en CPU) con veredictos legibles por máquina (códigos de salida 0/1/2 y reporte JSON). No hay pesos de modelo propios en el repositorio; el único componente de aprendizaje automático es DINOv2-small, que se descarga de terceros (`onnx-community/dinov2-small`).
+Su relevancia es acotada: se trata de una herramienta de nicho para un flujo de produccion concreto (generacion de imagenes y voz de un personaje con apariencia y timbre bloqueados), no de un modelo fundacional reutilizable por la comunidad. La licencia MIT cubre el codigo, pero la referencia canonica del personaje no se distribuye.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: conjunto de scripts de validación (Python) con un pre-filtro de similitud basado en DINOv2-small (ONNX, CPU) |
-| Parametros totales | No disponible (el repositorio no incluye pesos propios; DINOv2-small es un componente externo) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No es un modelo neuronal propio; pipeline de scripts Python con un modelo auxiliar DINOv2-small (ONNX, CPU) para similitud visual |
+| Parametros totales | No disponible (DINOv2-small es un modelo de terceros usado como pre-filtro) |
+| Parametros activos | No aplica |
 | Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Frances (documentacion y mensajes del repositorio); el codigo no procesa lenguaje natural |
-| Licencia | MIT (codigo); el personaje Onyx y su referencia canonica quedan fuera del repositorio y son propiedad del taller |
-| Formato de pesos | No aplica; el pre-filtro usa un modelo ONNX de terceros (`onnx-community/dinov2-small`) |
+| Tipos de cuantizacion | No disponible (DINOv2-small se distribuye en ONNX para CPU) |
+| Idiomas soportados | Frances (documentacion y mensajes de la herramienta) |
+| Licencia | MIT (codigo); la referencia canonica del personaje queda fuera del repositorio |
+| Formato de pesos | No aplica al repositorio; DINOv2-small se obtiene como ONNX desde `onnx-community/dinov2-small` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo. `qa-gate/` implementa tres controles secuenciales sobre cada imagen: (1) comparación de colores dominantes contra la carta gráfica en ΔE CIEDE2000 (espacio Lab, iluminante D65), con veredicto PASS si el ΔE mediano es ≤ 6,5 y la cobertura conforme ≥ 85 %; (2) heurística de proporciones que compara la relación anchura de cabeza / altura de silueta con los encuadres canónicos (busto ≈ 0,70; cuerpo entero ≈ 0,47); y (3) pre-filtro de similitud por coseno con DINOv2-small ejecutado en ONNX sobre CPU, que la propia documentación califica explícitamente como pre-filtro, no como criterio final. Los veredictos por imagen son PASS / À SURVEILLER / REJET, con resumen en texto y reporte JSON completo, y códigos de salida diseñados para scripting: `0` si todo PASS, `1` si al menos un À SURVEILLER, `2` si al menos un REJET.
+No hay un modelo entrenado por el autor. El repositorio orquesta tres comprobaciones deterministas o heuristicas sobre imagenes y una sobre audio. La comprobacion de paleta compara colores dominantes frente a la carta grafica en espacio Lab (iluminante D65) usando ΔE CIEDE2000, con umbral de PASS si el ΔE mediano es ≤ 6,5 y la cobertura conforme es ≥ 85 %. La comprobacion de proporciones estima la relacion anchura de cabeza / altura de silueta y la contrasta con valores canonicos (busto ≈ 0,70; cuerpo entero ≈ 0,47). La similitud visual usa coseno sobre embeddings de DINOv2-small en ONNX, ejecutado en CPU, y actua solo como pre-filtro.
 
-`verificateur-voix/` mide la frecuencia fundamental mediana de un archivo WAV y comprueba que se mantenga en la banda de referencia de la voz maestra (123–151 Hz, referencia 137 Hz); fuera de banda, la toma se descarta. La model card documenta además pruebas negativas de calibración: un desplazamiento de tono de +18° hace caer la cobertura al 7 %, lo que produce REJET. Deliberadamente no se incluyen en el repositorio la referencia canónica del personaje, el modelo ONNX de DINOv2 (se retélécharge desde `onnx-community/dinov2-small`) ni las imágenes de prueba; el usuario debe aportar su propia referencia con `--ref`.
+La puerta de voz calcula la frecuencia fundamental mediana de un WAV y la valida contra una banda de 123-151 Hz (referencia 137 Hz). El diseno es deliberadamente local y sin dependencias de servicios externos una vez instaladas las dependencias. El autor documenta calibracion de umbrales y pruebas negativas (por ejemplo, un desplazamiento de tono de +18° reduce la cobertura al 7 % y produce REJET).
 
 ## Capacidades
 
-- Validación de imágenes contra una referencia canónica mediante métrica de color perceptual (ΔE CIEDE2000) con umbrales configurables.
-- Comprobación heurística de proporciones de encuadre (busto y cuerpo entero).
-- Pre-filtro de similitud visual mediante embeddings DINOv2-small en ONNX, ejecutable en CPU sin GPU.
-- Emisión de veredictos por imagen (PASS / À SURVEILLER / REJET) en texto y en JSON estructurado.
-- Códigos de salida para integración en scripts y pipelines de CI.
-- Validación de voz por frecuencia fundamental mediana con banda de referencia definida.
-- Funcionamiento completamente local y offline tras la instalación, sin servicios externos.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es una herramienta de verificación, no un modelo generativo.
+- Clasificacion automatica de imagenes en tres veredictos: PASS, A SURVEILLER y REJET, con resumen de texto y reporte JSON.
+- Codigos de salida para integracion en scripts: `0` si todo es PASS, `1` si hay al menos un A SURVEILLER, `2` si hay al menos un REJET.
+- Comparacion de paleta en espacio Lab con metrica CIEDE2000 y umbral configurable.
+- Estimacion heuristica de proporciones cabeza/silueta frente a valores canonicos de la carta grafica.
+- Pre-filtro de similitud visual mediante embeddings DINOv2-small en ONNX sobre CPU.
+- Verificacion de frecuencia fundamental mediana en audio para validar la voz master.
+- Ejecucion completamente local y offline tras la instalacion de dependencias.
+- No dispone de generacion de texto, codigo, razonamiento, tool calling, agentes ni capacidades multilingues mas alla del frances.
 
 ## Casos de uso
 
-- Filtrado previo a publicación de imágenes generadas: en un flujo ComfyUI o LTX que produce lotes de 50 imágenes, `qa-gate` descarta automáticamente las que no respetan la paleta o las proporciones, de modo que el revisor humano solo examina las que pasan.
-- Control de consistencia de personaje en series de contenido: al fijar la referencia canónica con `--ref`, cualquier variación de tono o encuadre que se desvíe de la carta gráfica se marca como À SURVEILLER o REJET antes del montaje.
-- Integración en CI/CD de un estudio de animación: los códigos de salida 0/1/2 permiten que un job de integración continua bloquee la publicación de assets que no cumplan los umbrales, sin intervención manual.
-- Validación de tomas de voz en doblaje o animación: `verifier-voix.py` comprueba que cada grabación mantiene la banda 123–151 Hz de la voz maestra y descarta tomas de otra voz antes de llegar al montaje.
-- Auditoría reproducible de assets: el reporte JSON con métricas por imagen (ΔE mediano, cobertura, ratios de proporciones, coseno) sirve como registro verificable de qué se aceptó y por qué.
-- Prototipado de pipelines de QA para otros personajes: los umbrales y la estructura de tres controles son reutilizables como plantilla para cualquier proyecto con una carta gráfica y una referencia canónica propias.
+- Control de calidad en pipelines de generacion de imagenes: antes de publicar un lote generado con ComfyUI, LTX o Blender, la puerta filtra las imagenes que no respetan la paleta y las proporciones del personaje, reduciendo la revision manual de 50 imagenes a solo las que pasan.
+- Integracion en CI/CD de un estudio de animacion: los codigos de salida `0`, `1` y `2` permiten abortar o marcar builds cuando un lote de assets no cumple los umbrales de fidelidad.
+- Validacion de coherencia de personaje entre episodios: al fijar una referencia canonica con `--ref`, se comprueba que nuevas ilustraciones mantengan la misma gama cromatica y encuadre que la biblia de estilo.
+- Revision de doblaje o locucion: el verificador de voz descarta tomas cuya frecuencia fundamental mediana cae fuera de 123-151 Hz, evitando que una voz no autorizada entre en montaje.
+- Auditoria reproducible de assets: el reporte JSON completo permite archivar veredictos por imagen y reconstruir decisiones de aprobado o rechazado.
+- Pre-filtrado rapido en CPU: al usar DINOv2-small en ONNX sin GPU, se puede ejecutar en estaciones de trabajo modestas o en servidores sin acelerador para descartar candidatos antes de una revision humana.
+- Control de derivas en produccion 3D: el autor menciona que el repositorio hermano `gabarits-porte-3d` aplica el mismo principio al modelo 3D con umbrales propios (proporciones ≤ 3 %, rasgos ≤ 2 %).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta una prueba negativa de calibración: con un desplazamiento de tono de +18°, la cobertura conforme cae al 7 % y el veredicto resultante es REJET.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el pre-filtro DINOv2-small se ejecuta en ONNX sobre CPU y el resto de controles son cálculos deterministas (color, proporciones, FFT para la frecuencia fundamental).
-- Entorno de ejecución: Python 3 con entorno virtual (`python3 -m venv .venv`) e instalación de dependencias vía `requirements.txt`.
-- Almacenamiento: el modelo ONNX de DINOv2-small se descarga de terceros (`onnx-community/dinov2-small`); el tamaño exacto no está indicado en la información disponible.
-- Despliegue: ejecución directa como script de línea de comandos (`qa_gate.py` y `verifier-voix.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de herramienta.
-- Latencia y throughput: no disponibles.
+- No requiere GPU: el pre-filtro DINOv2-small se ejecuta en ONNX sobre CPU.
+- VRAM estimada: no aplica (inferencia en CPU).
+- GPU recomendadas: no disponibles ni necesarias para el flujo descrito.
+- Cabe en cualquier equipo consumer con Python 3 y dependencias instaladas en un entorno virtual (`python3 -m venv .venv`).
+- Despliegue: scripts Python invocados directamente (`qa_gate.py`, `verifier-voix.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Enfoque | Componente ML | Licencia | Ejecución local |
-|---|---|---|---|---|
-| porte-fidelite (este repositorio) | QA de fidelidad de personaje (imagen y voz) con umbrales deterministas | DINOv2-small como pre-filtro | MIT | Sí, offline |
-| Similitud por embeddings (p. ej. CLIP/DINOv2 a secas) | Comparación de similitud visual genérica | Modelo de embeddings | Según modelo | Sí |
-| Herramientas de QA perceptual de imagen (SSIM/LPIPS) | Métricas de diferencia perceptual entre imágenes | Ninguno o mínimo | Variable | Sí |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada; la comparación es cualitativa y basada en el enfoque técnico descrito en la model card.
+No disponible. El repositorio no es un modelo de lenguaje ni un modelo generativo, por lo que no existen alternativas directamente comparables en la misma categoria dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, imágenes ni audio; es un conjunto de scripts de validación. Cualquier expectativa de inferencia generativa es incorrecta.
-- La referencia canónica del personaje no se incluye en el repositorio; sin aportar una referencia propia con `--ref`, la puerta de imagen no puede operar.
-- El control de proporciones es explícitamente heurístico y el de similitud es solo un pre-filtro; la documentación reconoce que "la palette et les proportions font foi pour les écarts fins, et l'humain tranche au final".
-- La validación de voz se limita a la frecuencia fundamental mediana; no evalúa timbre, prosodia ni inteligibilidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y una fecha de creación futura (2026-11-23), lo que impide verificar su madurez o uso real en producción.
-- El personaje Onyx y su referencia canónica son propiedad del taller y no están cubiertos por la licencia MIT, que se aplica únicamente al código.
-- La documentación está en francés; no se indica soporte de otros idiomas en mensajes o informes.
-- No se documentan sesgos de modelo porque no hay modelo entrenado por el autor; el único componente de aprendizaje (DINOv2-small) es de terceros y sus sesgos no se analizan en la model card.
+- No es un modelo de IA generativa ni de lenguaje: no debe evaluarse como tal ni usarse para tareas de texto, codigo o razonamiento.
+- La referencia canonica del personaje no se incluye en el repositorio; el usuario debe aportar su propia imagen de referencia con `--ref`, lo que condiciona la utilidad real de la herramienta.
+- El pre-filtro de similitud DINOv2-small es solo orientativo; el autor indica que la paleta y las proporciones son las que deciden en diferencias finas y que la ultima palabra es humana.
+- La comprobacion de proporciones es heuristica, no un ajuste geometrico robusto; puede fallar en encuadres atipicos.
+- La puerta de voz asume una unica voz master con banda 123-151 Hz; no cubre variaciones intencionales de registro ni otros personajes.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni mantenimiento comunitario.
+- La licencia MIT cubre el codigo, pero el personaje Onyx y su referencia canonica siguen siendo propiedad del taller; no se concede derecho de uso sobre ellos.
+- La documentacion y los mensajes estan en frances; no hay version en castellano ni en otros idiomas.
+- No se proporcionan benchmarks, pruebas de rendimiento ni metricas de latencia.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/iamonyx/porte-fidelite
-- Modelo ONNX de terceros para el pre-filtro: https://huggingface.co/onnx-community/dinov2-small
-- Referencia a herramientas de generación citadas en la model card: ComfyUI, LTX, Blender (sin enlaces directos proporcionados)
-- Repositorio de gabaritos 3D citado: `gabarits-porte-3d` (sin URL proporcionada)
+- Modelo auxiliar DINOv2-small en ONNX: `onnx-community/dinov2-small` (referenciado en la model card, sin URL directa proporcionada)
+- Repositorio hermano mencionado: `gabarits-porte-3d` (sin URL directa proporcionada)
+- No se han encontrado papers, blogs, demos ni otros enlaces en la informacion disponible.

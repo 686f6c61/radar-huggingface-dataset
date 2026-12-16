@@ -2,81 +2,85 @@
 
 ## Resumen
 
-`AI-KSK/minimax-h3-refmod-workflows-327` no es un modelo de IA, sino una coleccion de seis flujos de trabajo JSON para ComfyUI orientados a MiniMax H3, un sistema de generacion de video y audio. El repositorio, publicado por el usuario AI-KSK, contiene los grafos originales y seis imagenes de portada en formato 3:4 (1086 × 1448 PNG) que ilustran el proposito de cada flujo. Los cuatro primeros grafos construyen activos reutilizables de tipo RefMod (identidad de personaje, movimiento, voz y escena); los dos ultimos emplean esos activos guardados para generar video y audio con H3.
+AI-KSK/minimax-h3-refmod-workflows-327 no es un modelo de IA, sino una coleccion de seis flujos de trabajo (workflows) en formato JSON para ComfyUI, publicada por el usuario AI-KSK como episodio 327 de su serie de videos tecnicos. La coleccion implementa un pipeline de generacion de video con referencia (reference-to-video) basado en MiniMax H3, un modelo de terceros que el repositorio no entrena ni redistribuye: los grafos simplemente referencian los pesos por nombre de fichero.
 
-El paquete se presenta como un episodio unico de una serie de tutoriales en video, no como seis repositorios independientes. No incluye pesos de modelo, fuentes de medios, archivos `.safetensors` de RefMod ya generados, salidas de video ni concesiones de licencia de terceros. El tamano del repositorio es de 0,0 GB, lo que confirma que solo se distribuyen los JSON y las portadas.
+El repositorio incluye seis grafos originales sin modificar (56 nodos en total) y seis imagenes de portada en formato 3:4 extraidas de ejecuciones reales. Los cuatro primeros grafos construyen activos reutilizables de tipo RefMod (personaje, accion, audio y escena de dojo en doble vista) y los dos ultimos aplican esos activos guardados para generar video H3.
 
-La relevancia de esta publicacion es practica: ofrece una ruta concreta y reproducible para preparar referencias multimodales (personaje, movimiento, voz y escena) en ComfyUI y reutilizarlas en la generacion de video con MiniMax H3. No obstante, el propio autor advierte que el README describe los ajustes de los JSON y la transcripcion del episodio, y no constituye una afirmacion de que estos archivos exactos se hayan ejecutado o evaluado de forma independiente.
+Su relevancia es practica: documenta el cableado, los ajustes y los fallos observados de un pipeline de video generativo con MiniMax H3 en ComfyUI, incluyendo los nombres exactos de los ficheros de pesos (VAE de audio, VAE de video, modelo ref2v turbo de 4 pasos y un codificador Qwen3-VL de 32B cuantizado). Es material de referencia para quien quiera reproducir el flujo, no un modelo entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es una coleccion de flujos de trabajo JSON para ComfyUI sobre MiniMax H3) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene JSON de flujos de trabajo y PNG de portada; no incluye pesos) |
+| Arquitectura | No aplica (repositorio de workflows ComfyUI, no un modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian pesos en bf16, fp32, int8 y nvfp4/awq de terceros) |
+| Idiomas soportados | Ingles y chino (segun etiquetas del repositorio) |
+| Licencia | Apache-2.0 (contenido del repositorio; los pesos referenciados son de terceros) |
+| Formato de pesos | No aplica (los grafos son JSON; los pesos referenciados son safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: el repositorio no contiene un modelo entrenado. Se trata de una coleccion de seis grafos JSON para ComfyUI que orquestan nodos de MiniMax H3 y de extensiones asociadas. Los flujos 01 a 04 emplean los nodos `MiniMaxH3RefModExtract` y `MiniMaxH3RefModAudioExtract` para extraer y guardar referencias en subcarpetas especificas (`character`, `motion`, `voice`, `scene`) bajo `ComfyUI/models/refmods/`. Los flujos 05 y 06 cargan esas referencias guardadas y las inyectan en la generacion mediante los nodos Apply y TextEncode.
+El repositorio no contiene ningun modelo entrenado. Su contenido son seis grafos JSON de ComfyUI que orquestan nodos de terceros. La composicion de nodos de los grafos analizados es: `VAELoader` x8, `MiniMaxH3RefModInspect` x5, `MiniMaxH3RefModExtract` x3, `PreviewImage` x3, `MiniMaxH3RefModsLoader` x3 y `LoadImage` x2, ademas de dos nodos de carga de LoRA y el nodo `VHS_VideoCombine` de VideoHelperSuite para ensamblar MP4.
 
-Los ajustes de extraccion documentados incluyen: para personaje, modo Full Reference a 768 de resolucion con `latent_frames=16` y `pool_h=pool_w=16`; para movimiento, Full Reference a 512 con limite de 121 fotogramas en la carga de video y 56 fotogramas latentes en el extractor; para audio, maximo de 8 segundos con `max_tokens=0` y `truncate`, usando `minimax_h3_audio_vae_fp32.safetensors`; para escena, Full Reference a 1024 con dos imagenes y 16 fotogramas latentes. El extractor de personaje usa `MiniMaxH3RefModFolderLoader` con 32 elementos, 240 fotogramas maximos y borde maximo de 1024. No se documenta ningun proceso de entrenamiento, ajuste fino ni evaluacion de rendimiento.
+Los grafos referencian cinco ficheros de pesos de MiniMax H3 por nombre exacto: `minimax_h3_audio_vae_fp32.safetensors`, `minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors`, `minimax_h3_ref2va_pruned_int8_convrot.safetensors`, `minimax_h3_video_vae_int8_convrot.safetensors` y `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`. No se proporciona informacion sobre la arquitectura interna de MiniMax H3, sus datos de entrenamiento ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Creacion de referencias de identidad de personaje a partir de una carpeta de imagenes, con nombre y subcarpeta configurables.
-- Creacion de referencias de movimiento a partir de un video, con limite de fotogramas y extraccion de pose/movimiento.
-- Creacion de referencias de voz a partir de un archivo de audio, con duracion maxima de 8 segundos y uso del VAE de audio de H3.
-- Creacion de referencias de escena a partir de dos imagenes coherentes de un mismo lugar.
-- Generacion de video y audio con MiniMax H3 a partir de referencias guardadas, mediante inyeccion (Apply) y codificacion de texto (TextEncode) con mapeo numerado de referencias.
-- Soporte de etiquetas `<Video n>` y `<Picture n>` para referenciar activos en el prompt.
-- Integracion con Video Helper Suite para nodos `VHS_` en la carga de video.
-- No se documentan capacidades de razonamiento, codigo, matematicas, tool calling ni agentes, al no tratarse de un modelo de lenguaje.
+- Generacion de video a partir de referencias (reference-to-video) mediante MiniMax H3, con activos RefMod reutilizables.
+- Creacion de activos RefMod de personaje a partir de una imagen o de una carpeta en lote (grafo 01).
+- Creacion de activos RefMod de accion a partir de un video o de una carpeta en lote (grafo 02).
+- Creacion de activos RefMod de audio a partir de un material fuente (grafo 03).
+- Creacion de activos RefMod de escena (dojo) en doble vista por lotes (grafo 04).
+- Generacion multi-referencia combinando activos guardados (grafos 05 y 06).
+- Ensamblado de video MP4 mediante VideoHelperSuite (`VHS_VideoCombine`).
+- Carga de adaptadores LoRA sin recablear el grafo (dos nodos de carga de LoRA).
+- Inspeccion y extraccion de activos RefMod mediante nodos dedicados (`MiniMaxH3RefModInspect`, `MiniMaxH3RefModExtract`).
+- Soporte de prompts de texto, imagenes fijas, video fuente y pistas de audio como entradas.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento.
 
 ## Casos de uso
 
-- Produccion de video con personaje consistente: ejecutar el flujo 01 para extraer la identidad de un personaje desde una carpeta de imagenes y reutilizarla en los flujos 05 o 06 para mantener la coherencia visual entre tomas.
-- Transferencia de movimiento entre clips: usar el flujo 02 para extraer una referencia de accion desde un video de referencia y aplicarla en la generacion de nuevas secuencias con la misma coreografia.
-- Clonacion de voz para narracion: extraer una referencia de voz de 8 segundos con el flujo 03 y emplearla en la generacion de audio sincronizado con el video resultante.
-- Consistencia de localizacion: crear una referencia de escena a partir de dos vistas de un mismo decorado con el flujo 04 y reutilizarla para generar multiples planos del mismo entorno.
-- Prototipado de escenas multi-referencia: combinar las cuatro referencias (personaje, movimiento, voz y escena) en el flujo 05 para generar un clip completo con identidad, accion, voz y entorno controlados.
-- Control fino mediante prompt: usar el flujo 06 con mapeo numerado de referencias para dirigir que activo corresponde a cada etiqueta `<Video n>` o `<Picture n>` en el texto, util en produccion con multiples personajes.
-- Formacion y tutoriales: emplear los JSON como material didactico reproducible en talleres de ComfyUI, dado que el autor los publica como parte de un episodio de video tutorial.
+- Generacion de video con personaje consistente: usar el grafo 01 para construir un activo RefMod de personaje a partir de una imagen y despues los grafos 05 y 06 para generar video manteniendo la identidad del personaje entre tomas.
+- Transferencia de accion desde video: el grafo 02 extrae un activo de accion desde un video fuente y lo reutiliza como referencia en generaciones posteriores, util para replicar coreografias o movimientos de camara.
+- Sincronizacion con audio: el grafo 03 crea un activo de audio que los grafos de generacion usan como referencia, adecuado para videos musicales o doblaje donde el movimiento debe acompanar a la pista.
+- Produccion de escenas por lotes: el grafo 04 genera activos de escena en doble vista por lotes, pensado para fondos recurrentes como un dojo en una serie de episodios.
+- Prototipado rapido de video generativo en ComfyUI: los grafos estan pensados para ejecutar una pasada, inspeccionar los nodos de previsualizacion intermedios y reejecutar solo la etapa que falla, lo que reduce el coste de iteracion.
+- Documentacion y reproduccion de pipelines: el repositorio conserva los grafos tal como se ejecutaron, con los ajustes incomodos incluidos, lo que sirve como registro de referencia para depurar fallos de carga de pesos o incompatibilidades entre versiones de ComfyUI.
+- Integracion de LoRA en flujos de video: los dos nodos de carga de LoRA permiten intercambiar adaptadores sin recablear el grafo, util para experimentar con estilos o dominios concretos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el README no constituye una afirmacion de que los archivos se hayan ejecutado o evaluado de forma independiente, y que las portadas no son una galeria de salidas de modelo verificadas.
+No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio indica que no publica ninguna medicion de tiempo de reloj (wall-clock) y que el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende de los modelos, VAE, text encoder y LoRA de MiniMax H3 que el usuario aporte, no del repositorio en si.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con soporte para MiniMax H3, la extension `ComfyUI-MiniMaxH3Mod` y Video Helper Suite para los nodos `VHS_`. El autor ofrece ademas una imagen en la nube preparada en 优云智算 (compshare.cn) mediante enlace de referido.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. Los grafos referencian un codificador Qwen3-VL de 32B en nvfp4/awq, un modelo ref2v turbo en bf16 y VAE en fp32 e int8, lo que implica requisitos elevados, pero no se publica una cifra concreta.
+- GPU recomendadas: no disponible. El repositorio no especifica GPU de referencia.
+- Compatibilidad con GPU de consumo: no disponible; no se confirma que quepa en ninguna GPU de consumo concreta.
+- Opciones de despliegue: ComfyUI (build reciente) con la extension ComfyUI-VideoHelperSuite. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el repositorio declara explicitamente que no publica mediciones de tiempo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables ni de rendimiento que permitan una comparacion significativa. Se trata de una coleccion de flujos de trabajo, no de un modelo con parametros o metricas comparables.
+No disponible. El repositorio no incluye comparativas con otros modelos ni con otras colecciones de workflows, y no se dispone de datos de rendimiento para establecer una comparacion.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo, VAE, text encoder ni LoRA; el usuario debe aportar sus propios modelos compatibles con MiniMax H3.
-- No se incluyen las fuentes de medios originales; es necesario aportar material propio con derechos claros (imagenes de personaje, video de movimiento, archivo de voz y dos vistas de escena).
-- El flujo 06 requiere anadir un segundo activo de personaje que falta y rellenar un prompt vacio antes de usarlo.
-- El autor advierte que los archivos no han sido verificados como ejecutados ni evaluados de forma independiente; las portadas son ilustrativas y no salidas de modelo comprobadas.
-- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial ni la redistribucion.
-- El enlace de despliegue en la nube es un enlace de referido del creador, lo que puede suponer una compensacion; deben verificarse tarifas y disponibilidad en la pagina del proveedor.
-- El repositorio tiene 0 descargas y 2 likes, lo que indica una validacion comunitaria practicamente nula.
-- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de idioma del sistema H3 subyacente en la informacion proporcionada.
+- Los grafos resuelven los pesos por nombre exacto de fichero; si los ficheros se renombran o se colocan en otra subcarpeta, los cargadores fallan (de forma silenciosa o ruidosa segun el nodo). Es la causa mas comun de fallo segun el propio repositorio.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en una build puede fallar en otra sin cambios en el JSON.
+- El repositorio no redistribuye los pesos de MiniMax H3 ni de Qwen3-VL; cada usuario debe obtenerlos por su cuenta y cumplir sus terminos, que son independientes de la licencia Apache-2.0 del repositorio.
+- La licencia Apache-2.0 cubre los grafos y las notas de AI-KSK, no los modelos de terceros referenciados.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma del modelo subyacente, porque el repositorio no entrena ni evalua el modelo.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, y un tamano de 0.0 GB, lo que indica que solo contiene JSON e imagenes, sin pesos.
+- El README incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; no es material tecnico del pipeline.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-refmod-workflows-327
-- Video tutorial en YouTube: https://youtu.be/H5L5sO7dRu8
-- Imagen preparada en 优云智算: https://www.compshare.cn/images/323moGjpvfeM?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-refmod-workflows-327
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/minimax-h3-refmod-workflows-327
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1F2nZ6SEA7/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=H5L5sO7dRu8
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

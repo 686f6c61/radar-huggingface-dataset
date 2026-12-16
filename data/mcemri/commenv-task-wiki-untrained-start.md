@@ -2,94 +2,102 @@
 
 ## Resumen
 
-`mcemri/commenv-task-wiki-untrained-start` es un checkpoint de investigacion publicado por el usuario mcemri en Hugging Face. No se trata de un modelo de proposito general, sino de un artefacto experimental: Qwen3-4B afinado con aprendizaje por refuerzo (GRPO) durante 30 pasos para que tres copias del modelo colaboren entre si resolviendo preguntas de HotpotQA mediante busquedas repartidas sobre un corpus de parrafos de Wikipedia.
+`mcemri/commenv-task-wiki-untrained-start` es un conjunto de checkpoints de investigación publicados por el usuario mcemri, consistentes en Qwen3-4B ajustado mediante aprendizaje por refuerzo (GRPO) para una tarea de búsqueda colaborativa sobre Wikipedia. Tres copias del modelo responden conjuntamente una pregunta de HotpotQA, cada una con acceso a una tercera parte distinta de una colección de párrafos, comunicándose a través de un tablero compartido durante hasta seis turnos.
 
-El escenario de entrenamiento es un entorno multiagente de comunicacion: cada uno de los tres agentes solo puede buscar en un tercio distinto de la coleccion de parrafos, y los dos parrafos necesarios para responder una pregunta estan en partes diferentes. Los agentes conversan a traves de un tablero compartido durante un maximo de seis turnos y cada uno debe emitir una respuesta final. El objetivo es estudiar si el RL mejora la coordinacion y la comunicacion entre agentes, no ofrecer un asistente listo para produccion.
+El modelo parte de Qwen3-4B sin entrenamiento previo en la tarea ("untrained-start") y se entrena durante 30 pasos (ampliado después hasta 60) con 32 preguntas por paso reproducidas 8 veces cada una, lo que supone 960 preguntas de entrenamiento de las 9.000 disponibles en el split de entrenamiento de HotpotQA. La relevancia es metodológica: sirve como banco de pruebas para estudiar comunicación emergente entre agentes y el efecto del RL en tareas multiagente con información distribuida.
 
-El modelo parte de Qwen3-4B (licencia Apache-2.0) y se distribuye como checkpoint de investigacion. El autor lo describe explicitamente como "research checkpoints, not a product". Su relevancia es acotada: sirve como referencia reproducible para quien investigue comunicacion emergente, busqueda multiagente o entrenamiento con GRPO sobre modelos de 4 mil millones de parametros.
+El repositorio ocupa 101,2 GB e incluye pesos exportados en formato Transformers (8,8 GB por checkpoint) y checkpoints del entrenador con estado del optimizador (22,5 GB en 4 shards). No es un producto final sino material de investigación reproducible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3-4B) |
-| Parametros totales | 4 mil millones (modelo base Qwen3-4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base Qwen3-4B) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen3-4B) |
+| Parámetros totales | 4B (heredados del modelo base Qwen3-4B) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | No disponible (solo safetensors en fp/bf16) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (carpeta `export/global_step_30/policy`, 8,8 GB); checkpoint del entrenador en 4 shards (22,5 GB) |
+| Formato de pesos | safetensors (Transformers) y checkpoints del entrenador en 4 shards |
+| Modelo base | Qwen/Qwen3-4B |
+| Pipeline | reinforcement-learning |
+| Tamaño del repo | 101,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen3-4B, un transformer decoder-only de 4 mil millones de parametros. El autor no documenta cambios arquitectonicos sobre el modelo base; el interes esta en el procedimiento de entrenamiento. Se aplica GRPO (Group Relative Policy Optimization) durante 30 pasos, con 256 rondas por paso, lo que supone 7.680 preguntas de entrenamiento extraidas del split de entrenamiento de HotpotQA (9.000 preguntas sobre 102.301 parrafos).
+El modelo es un fine-tune de Qwen3-4B, un transformer decoder-only de 4.000 millones de parámetros. El entrenamiento se realiza con GRPO (Group Relative Policy Optimization) sobre una tarea multiagente: tres instancias del modelo cooperan para responder preguntas de HotpotQA, cada una con acceso restringido a un tercio de la colección de párrafos de Wikipedia (tres búsquedas de tres coincidencias cada una). Las dos evidencias necesarias para responder están siempre en particiones distintas, lo que obliga a la comunicación. Los agentes intercambian mensajes en un tablero compartido durante hasta seis turnos y cada uno debe emitir la respuesta final.
 
-El entorno es multiagente: tres instancias del modelo comparten un tablero de comunicacion, cada una con acceso a un tercio disjunto del corpus de parrafos y con tres busquedas de tres coincidencias cada una. La recompensa se define por la correccion de las respuestas individuales y, presumiblemente, por la coordinacion del equipo. El checkpoint publicado corresponde al paso 30; el autor no detalla hiperparametros adicionales (learning rate, tamano de grupo, funcion de recompensa exacta) en la informacion disponible.
+El entrenamiento usa 9.000 preguntas del split de entrenamiento de HotpotQA sobre 102.301 párrafos; cada paso consume 32 preguntas jugadas 8 veces, de modo que 30 pasos emplean 960 preguntas. La evaluación se realiza sobre 600 preguntas reservadas con 66.581 párrafos. La ampliación a 60 pasos se hizo sobre los mismos datos de entrenamiento. No se menciona RLHF, DPO ni datos adicionales fuera de HotpotQA.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas extractivas sobre parrafos de Wikipedia (HotpotQA).
-- Busqueda simulada en un corpus particionado: cada agente emite consultas y recibe coincidencias de su tercio asignado.
-- Comunicacion multiagente a traves de un tablero compartido durante hasta seis turnos.
-- Razonamiento multi-hop limitado: las preguntas de HotpotQA requieren combinar dos parrafos situados en particiones distintas.
-- Emision de una respuesta final obligatoria por parte de cada uno de los tres agentes.
-- Soporte de tool calling / function calling: no disponible como capacidad general; la "busqueda" es una accion del entorno de entrenamiento, no una API documentada.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no disponibles.
+- Generación de texto y razonamiento sobre preguntas de HotpotQA (multi-hop QA).
+- Búsqueda restringida sobre un subconjunto de párrafos de Wikipedia (tres búsquedas, tres coincidencias por búsqueda).
+- Comunicación multiagente mediante un tablero compartido con hasta seis turnos.
+- Emisión de respuesta final individual por parte de cada uno de los tres agentes.
+- Coordinación para cubrir evidencias repartidas entre particiones distintas del corpus.
+- Capacidades generales heredadas de Qwen3-4B (no documentadas en la model card).
+- No se documenta soporte de tool calling, agentes genéricos, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigacion en comunicacion emergente: reproducir el experimento de GRPO con tres agentes y analizar que protocolos de comunicacion surgen en el tablero compartido tras 30 pasos.
-- Estudio de coordinacion multiagente: comparar el rendimiento del equipo (43% de agentes correctos) frente a un agente unico sin restricciones de particion (43%), para medir el coste de la division de informacion.
-- Base para ablaciones de GRPO: partir de este checkpoint y variar el numero de pasos, el tamano del grupo o la estructura de recompensa para estudiar la estabilidad del entrenamiento.
-- Evaluacion de generalizacion fuera de dominio: usar las preguntas de LitSearch (28% de acierto antes y despues del entrenamiento) como test de transferencia y detectar sobreajuste al entorno de HotpotQA.
-- Docencia y divulgacion: ilustrar un pipeline completo de RL multiagente con un modelo de 4B que cabe en una GPU consumer en cuantizacion, usando los checkpoints como material didactico.
-- Reproduccion de resultados: cargar `export/global_step_30/policy` en Transformers y verificar las cifras reportadas (36% a 43% de agentes correctos; 28% a 37% de equipos con los tres agentes correctos) sobre las 600 preguntas reservadas.
+- Investigación en comunicación emergente entre agentes: el checkpoint permite reproducir experimentos de RL multiagente donde tres políticas aprenden a compartir información parcialmente observable a través de un canal limitado.
+- Estudio de escalado de pasos de RL: el repositorio incluye checkpoints en los pasos 30, 40, 50 y 60, lo que permite analizar curvas de aprendizaje y saturación del entrenamiento.
+- Benchmark de QA multi-hop distribuido: sirve para comparar estrategias de reparto de corpus (particiones) frente a un agente único con acceso completo (43% frente a 36% antes del entrenamiento, 50,2% frente a 45,7% tras 60 pasos).
+- Evaluación de generalización fuera de dominio: los resultados sobre LitSearch (28% antes y después) permiten estudiar si el RL sobre HotpotQA transfiere a otros dominios de búsqueda académica.
+- Línea base para ablaciones de arquitectura de comunicación: al partir de un modelo "untrained-start", se puede comparar con variantes entrenadas con otros canales, número de turnos o tamaños de partición.
+- Reproducción de experimentos de GRPO: los checkpoints del entrenador (22,5 GB con estado del optimizador) permiten continuar el entrenamiento y validar resultados de forma independiente.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Antes del run (paso 0) | Despues de 30 pasos | Delta |
-|---|---|---|---|
-| Agentes correctos (600 preguntas reservadas, 66.581 parrafos) | 36% | 43% | +7,3 puntos (IC 95%: 4,6 a 10,1) |
-| Equipos con los tres agentes correctos | 28% | 37% | +9 puntos |
-| Equipos en los que aparecen los dos parrafos necesarios en alguna busqueda | 52% | 70% | +18 puntos |
-| Agente unico sin restriccion de particion (referencia) | 43% | no aplica | no aplica |
-| LitSearch (fuera de distribucion), agentes correctos | 28% | 28% | 0 puntos |
+Datos publicados en la model card sobre 600 preguntas reservadas de HotpotQA (66.581 párrafos):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Métrica | Antes del entrenamiento | Paso 30 | Paso 60 |
+|---|---|---|---|
+| Agentes correctos (equipo) | 36% | 43% (+7,3 pp; IC 95%: 4,6-10,1) | 45,7% (+2,4 pp frente a paso 30; IC 95%: -0,2 a 5,1) |
+| Equipos con los tres agentes correctos | 28% | 37% | 40,3% (36,5% en paso 30) |
+| Ambas evidencias recuperadas en búsqueda | 52% | 70% | No disponible |
+| Agente único con corpus completo | 43% | 48,3% | 50,2% |
+| LitSearch (fuera de dominio) | 28% | 28% | No disponible |
+
+Promedio sobre tres semillas: los 30 pasos adicionales aportan 2,2 puntos como equipo (IC 95%: 0,5-3,9); el equipo se mantiene unos 4 puntos por debajo del agente único con acceso completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8,8 GB en precision de los pesos publicados (safetensors); en cuantizacion de 8 bits, en torno a 4-5 GB; en 4 bits, en torno a 2,5-3 GB (estimaciones a partir del tamano del checkpoint, no confirmadas por el autor).
-- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y evaluacion a gran escala; RTX 4090 (24 GB) o RTX 3090 (24 GB) suficientes para inferencia en fp16.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en fp16 y en tarjetas con 4-6 GB en cuantizacion de 4 bits.
-- Opciones de despliegue: Transformers (metodo documentado por el autor con `AutoModelForCausalLM.from_pretrained` y subcarpeta `export/global_step_30/policy`); vLLM, llama.cpp, Ollama o TGI no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles. El checkpoint del entrenador ocupa 22,5 GB en 4 shards y solo es necesario para reanudar el entrenamiento.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 8-9 GB para un checkpoint de 4B (los pesos exportados ocupan 8,8 GB).
+- VRAM estimada en cuantización de 8 bits: unos 4-5 GB; en 4 bits: unos 2,5-3 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 para entrenamiento o inferencia cómoda; RTX 3090/4080 suficiente para inferencia en bf16.
+- Cabe en GPU de consumo: sí, en RTX 3090, 4080, 4090 y tarjetas con 12 GB o más en bf16; con cuantización 4 bits cabe en GPUs de 8 GB.
+- Despliegue: Transformers (`AutoModelForCausalLM`) con `subfolder` apuntando a `export/global_step_30/policy` (o 40/50/60); compatible con vLLM y TGI al ser un modelo Qwen3 estándar; llama.cpp/Ollama requerirían conversión a GGUF, no incluida en el repo.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repo completo ocupa 101,2 GB; solo el checkpoint de inferencia de un paso son 8,8 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mcemri/commenv-task-wiki-untrained-start | 4B | no disponible | RL multiagente (GRPO) sobre Qwen3-4B | Apache-2.0 | Hugging Face (checkpoint de investigacion) |
-| Qwen/Qwen3-4B | 4B | no disponible en esta ficha | LLM generalista base | Apache-2.0 | Hugging Face |
-| Agente unico sin particion (referencia del propio autor) | 4B | no disponible | Busqueda sobre la coleccion completa | Apache-2.0 | No distribuido como modelo separado |
+| mcemri/commenv-task-wiki-untrained-start | 4B | No disponible | QA multi-hop multiagente con RL | Apache-2.0 | Hugging Face (0 descargas) |
+| Qwen/Qwen3-4B | 4B | No disponible | Modelo base generalista | Apache-2.0 | Hugging Face (ampliamente usado) |
+| Qwen3-4B con acceso completo al corpus (mismo repo) | 4B | No disponible | Agente único de búsqueda | Apache-2.0 | Incluido en el mismo experimento |
 
-No se dispone de comparaciones con otros modelos multiagente de la misma categoria en la informacion proporcionada.
+No se han identificado en la información proporcionada otros modelos comparables de RL multiagente sobre HotpotQA con partición del corpus.
 
 ## Limitaciones y advertencias
 
-- El autor lo define explicitamente como checkpoint de investigacion, no como producto; no debe usarse en produccion.
-- Entrenado solo 30 pasos de GRPO sobre 7.680 preguntas de HotpotQA: el ajuste es minimo y el modelo conserva los sesgos y limitaciones de Qwen3-4B.
-- No generaliza fuera del entorno: en LitSearch el rendimiento no cambia (28% antes y despues), lo que indica dependencia del formato y del corpus de entrenamiento.
-- El escenario requiere un entorno especifico (corpus particionado en tercios, tablero compartido, seis turnos maximos) que no se distribuye con el modelo; sin ese entorno las capacidades multiagente no son reproducibles.
-- Riesgo de alucinacion inherente a un modelo de 4B en tareas de respuesta extractiva multi-hop.
-- Idiomas soportados no documentados; el entrenamiento se realiza sobre HotpotQA, en ingles.
-- Sesgos conocidos del modelo base Qwen3-4B no evaluados en esta ficha.
-- Licencia Apache-2.0 permite uso comercial del artefacto, pero su naturaleza experimental hace desaconsejable cualquier despliegue real.
-- El repositorio ocupa 33 GB e incluye el estado del optimizador; descargar solo la subcarpeta `export/global_step_30/policy` (8,8 GB) para inferencia.
+- Checkpoints de investigación, no un producto: el propio autor indica explícitamente que no están pensados para uso en producción.
+- Rendimiento modesto: 45,7% de agentes correctos en equipo tras 60 pasos frente a 50,2% de un agente único con acceso completo; el equipo queda unos 4 puntos por debajo.
+- Sin generalización fuera de dominio: en LitSearch el resultado es 28% antes y después del entrenamiento, sin mejora.
+- Sesgos heredados de Qwen3-4B y del corpus de HotpotQA/Wikipedia, no cuantificados en la información disponible.
+- Riesgo de alucinación no evaluado específicamente; la tarea exige recuperar evidencias, pero no se reportan tasas de respuestas incorrectas con evidencia válida.
+- Idiomas soportados no documentados; el entrenamiento se realiza sobre HotpotQA, predominantemente en inglés.
+- Contexto máximo no documentado en la model card.
+- El repo incluye checkpoints del entrenador (22,5 GB por paso) que no son necesarios para inferencia; descargar el repo completo supone 101,2 GB.
+- No se incluye `trainer_state.pt` en el repositorio, lo que puede dificultar la reanudación exacta del entrenamiento.
+- Licencia Apache-2.0 permite uso comercial del modelo base, pero el autor no garantiza idoneidad para aplicaciones reales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mcemri/commenv-task-wiki-untrained-start
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Repositorio en Hugging Face: https://huggingface.co/mcemri/commenv-task-wiki-untrained-start
+- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.

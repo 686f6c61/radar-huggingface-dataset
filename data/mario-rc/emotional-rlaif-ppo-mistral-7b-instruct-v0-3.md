@@ -2,92 +2,87 @@
 
 ## Resumen
 
-`emotional-rlaif-ppo-mistral-7b-instruct-v0.3` es un adaptador LoRA/PEFT publicado por el usuario mario-rc sobre el modelo base `mistralai/Mistral-7B-Instruct-v0.3`. El adaptador se ha entrenado con LLaMA-Factory aplicando Proximal Policy Optimization (PPO) dentro de un pipeline de RLAIF (Reinforcement Learning from AI Feedback) orientado a la alineacion emocional de respuestas conversacionales. Forma parte de una familia mas amplia de adaptadores emocionales publicados por el mismo autor sobre distintos modelos base (Gemma 2, GLM-4, Llama 3, Llama 3.2 y Mistral).
+`emotional-rlaif-ppo-mistral-7b-instruct-v0.3` es un adaptador LoRA/PEFT entrenado por el usuario mario-rc sobre el modelo base `mistralai/Mistral-7B-Instruct-v0.3`. El adaptador se ha ajustado mediante Proximal Policy Optimization (PPO) dentro de un pipeline de RLAIF (Reinforcement Learning from AI Feedback) orientado a la alineación emocional de respuestas conversacionales. El entrenamiento se realizó con LLaMA-Factory y la plantilla de prompt `mistral`.
 
-El objetivo del adaptador no es mejorar capacidades cognitivas ni de codigo, sino modular el tono y la adecuacion emocional de las respuestas en dialogos. Para ello se apoya en el dataset `mario-rc/aif-emotional-generation`, con un split de dialogos empleado para SFT y PPO y un split de preferencias (`aif_annotations`) usado para alinear el reward model. El resultado es un adaptador de aproximadamente 0,2 GB que debe cargarse sobre el modelo base de 7B parametros.
+El repositorio contiene únicamente los pesos del adaptador (0,2 GB), no el modelo completo, por lo que debe cargarse sobre el modelo base mediante PEFT. El dataset empleado es `mario-rc/aif-emotional-generation`, con la partición `dialogues` usada para SFT y PPO y la partición `aif_annotations` de preferencias usada para alinear el modelo de recompensa (RM).
 
-Es relevante ahora porque ejemplifica una linea de trabajo creciente: la alineacion emocional mediante feedback generado por IA en lugar de anotacion humana, aplicada sobre modelos abiertos de tamano medio. Su licencia Apache 2.0 y su integracion con el ecosistema PEFT lo hacen facil de reproducir y de evaluar, aunque se trata de un artefacto de investigacion sin benchmarks publicados.
+Su relevancia radica en que forma parte de una familia de adaptadores publicados por el mismo autor que cubren múltiples bases (Gemma 2, GLM-4, Llama 3, Mistral) y dos métodos de alineación (PPO y DPO), lo que permite comparar experimentalmente el efecto de la alineación emocional sobre distintos modelos de 1B a 9B parámetros. Está pensado para investigación y experimentación, no para producción directa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Mistral-7B-Instruct-v0.3) con adaptador LoRA/PEFT |
-| Parametros totales | 7B en el modelo base; el adaptador LoRA ocupa aproximadamente 0,2 GB |
+| Parametros totales | 7B (modelo base); tamano del adaptador: no disponible (repo de 0,2 GB) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | no disponible en la ficha; el modelo base Mistral-7B-Instruct-v0.3 soporta 32K tokens |
+| Tipos de cuantizacion | no disponible (el adaptador es safetensors; la cuantizacion se aplica al modelo base) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Mistral-7B-Instruct-v0.3, un transformer decoder-only de 7B parametros. El entrenamiento se realizo con LLaMA-Factory empleando PPO como metodo de alineacion, con plantilla de prompt `mistral`. El pipeline RLAIF combina dos fases: un ajuste supervisado (SFT) sobre el split de dialogos del dataset `mario-rc/aif-emotional-generation` y una fase de optimizacion con PPO guiada por un reward model alineado con el split de preferencias `aif_annotations`. El feedback utilizado para el reward model es generado por IA, no por anotadores humanos, lo que constituye la caracteristica diferencial del enfoque.
+El adaptador se aplica sobre Mistral-7B-Instruct-v0.3, un transformer decoder-only con atención de ventana deslizante y RoPE. El ajuste se realizó con LoRA/PEFT mediante LLaMA-Factory, usando la plantilla de prompt `mistral`. La alineación se llevó a cabo con PPO sobre el dataset `mario-rc/aif-emotional-generation`, donde la partición `dialogues` se empleó para SFT y PPO, y la partición `aif_annotations` (preferencias) se usó para alinear el modelo de recompensa del pipeline RLAIF.
 
-No se especifican en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset, hiperparametros de PPO (clipping, coeficiente KL, numero de pasos) ni el rango y alpha del adaptador LoRA. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El repositorio incluye unicamente los pesos del adaptador, no una fusion con el modelo base.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición exacta del dataset, el rango de LoRA, la tasa de aprendizaje ni la configuración de PPO (clipping, KL, pasos). El repositorio indica que el adaptador fue generado con `generated_from_trainer` y forma parte de un proyecto más amplio en el repositorio GitHub `Mario-RC/aif-emotional-model`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con modulacion emocional del tono.
-- Alineacion de respuestas hacia un registro mas empatico y adecuado emocionalmente, segun el pipeline RLAIF descrito.
-- Dialogo multi-turno heredado del modelo base Mistral-7B-Instruct-v0.3.
-- Capacidades generales del modelo base (razonamiento, codigo basico, matematicas) potencialmente conservadas, aunque no evaluadas en la informacion disponible.
-- No se documenta soporte explicito de tool calling, function calling ni modo agente.
-- No se documenta vision, audio ni modo de razonamiento extendido.
-- Capacidades multilingues limitadas al ingles segun el campo `language: en`.
+- Generación de texto conversacional en inglés con alineación emocional (respuestas socialmente y emocionalmente adecuadas).
+- Razonamiento y generación de código heredados del modelo base Mistral-7B-Instruct-v0.3.
+- Soporte de conversaciones multi-turno con la plantilla de prompt `mistral`.
+- Capacidad de seguir instrucciones (instruction following) del modelo base.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Capacidades multilingües limitadas al inglés según el campo `language: en`.
 
 ## Casos de uso
 
-- Investigacion en alineacion emocional: el adaptador sirve como referencia reproducible para comparar PPO frente a DPO en la misma familia de modelos, ya que el autor publica ambas variantes sobre el mismo base.
-- Prototipado de asistentes conversacionales con tono empatico: cargando el adaptador sobre Mistral-7B-Instruct-v0.3 se obtiene un asistente orientado a dialogos donde la adecuacion emocional prima sobre la precision tecnica.
-- Evaluacion de pipelines RLAIF: util para estudiar como el feedback generado por IA afecta al comportamiento conversacional frente a la anotacion humana.
-- Experimentos academicos de comparacion entre modelos base: al existir adaptadores equivalentes sobre Gemma 2, GLM-4, Llama 3 y Llama 3.2, permite analisis cruzados de la misma tecnica en distintos tamanos.
-- Generacion de respuestas en entornos de simulacion de dialogo: escenarios de prueba donde se necesita un interlocutor con respuestas emocionalmente coherentes y no necesariamente factuales.
-- Base para fine-tuning adicional: al ser un adaptador PEFT ligero, puede combinarse o continuar entrenandose en tareas especificas de analisis de sentimiento o generacion de respuestas afectivas.
+- Investigación en alineación emocional: comparar el efecto de PPO frente a DPO sobre el mismo modelo base y dataset para estudiar cómo cambia el estilo y la adecuación emocional de las respuestas.
+- Evaluación de RLAIF en diálogo: usar el adaptador como punto de comparación en experimentos que midan métricas de empatía, cordialidad y seguridad conversacional frente al modelo base sin adaptar.
+- Generación de respuestas de apoyo en prototipos de chat: el adaptador puede integrarse en un pipeline PEFT para generar respuestas conversacionales con tono emocionalmente alineado en inglés.
+- Reproducción de experimentos: al estar publicado el dataset y el repositorio del proyecto, permite reproducir el pipeline SFT + RM + PPO con LLaMA-Factory.
+- Estudio de sesgos y deriva de alineación: analizar si el ajuste emocional introduce sesgos de estilo, verbosidad o complacencia frente al modelo base.
+- Base para fine-tuning posterior: el adaptador puede servir como punto de partida para ajustes adicionales en dominios concretos de diálogo emocional en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card declara el modelo `ppo-mistral-7b-instruct-v0.3` con una lista de resultados vacia.
+No se han publicado resultados de benchmarks en la información disponible. El campo `model-index` de la model card declara `results: []` (lista vacía), por lo que no hay métricas oficiales reportadas por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador requiere cargar el modelo base de 7B. En FP16 se estiman aproximadamente 14-16 GB de VRAM; en cuantizacion de 8 bits, alrededor de 8-9 GB; en 4 bits, alrededor de 5-6 GB. Estas cifras son estimaciones para el modelo base y no estan confirmadas en la informacion proporcionada.
-- GPU recomendadas: A100 40GB o H100 para FP16 sin cuantizar; RTX 4090 (24 GB) para FP16 o 8 bits; RTX 3090, RTX 4080 y GPUs con 12-16 GB para cuantizacion de 8 o 4 bits.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y GPUs con al menos 8 GB si se aplica cuantizacion agresiva.
-- Opciones de despliegue: el adaptador es PEFT, por lo que puede cargarse con la libreria `peft` sobre el modelo base. Para servir en produccion puede fusionarse con el base y desplegarse con vLLM, TGI o llama.cpp tras conversion a GGUF. Ollama es viable una vez fusionado y convertido.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia del modelo base en FP16: aproximadamente 14-16 GB; en cuantización de 8 bits, unos 8 GB; en 4 bits, unos 4-5 GB. El adaptador LoRA añade una sobrecarga mínima (repo de 0,2 GB).
+- GPU recomendadas: A100 40GB, H100, L40S para FP16; RTX 4090 (24 GB) para FP16 con margen; RTX 3090/4080 para cuantización 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 en FP16 y en GPUs de 8-12 GB con cuantización 4/8 bits.
+- Opciones de despliegue: carga con PEFT sobre el modelo base; el modelo base puede servirse con vLLM, TGI, llama.cpp u Ollama (aplicando el adaptador según el soporte de cada herramienta); LLaMA-Factory para inferencia y evaluación.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Metodo de alineacion | Licencia | Disponibilidad |
+| Modelo | Base | Tamano | Metodo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| emotional-rlaif-ppo-mistral-7b-instruct-v0.3 | 7B | no disponible | PPO (RLAIF) | apache-2.0 | Hugging Face |
-| emotional-rlaif-dpo-mistral-7b-instruct-v0.3 | 7B | no disponible | DPO (RLAIF) | no disponible en la informacion | Hugging Face |
-| emotional-rlaif-ppo-gemma-2-9b-it | 9B | no disponible | PPO (RLAIF) | no disponible en la informacion | Hugging Face |
-| emotional-rlaif-ppo-meta-llama-3-8b-instruct | 8B | no disponible | PPO (RLAIF) | no disponible en la informacion | Hugging Face |
+| emotional-rlaif-ppo-mistral-7b-instruct-v0.3 (este) | Mistral-7B-Instruct-v0.3 | 7B | PPO | apache-2.0 | Hugging Face (adaptador PEFT) |
+| emotional-rlaif-dpo-mistral-7b-instruct-v0.3 | Mistral-7B-Instruct-v0.3 | 7B | DPO | apache-2.0 | Hugging Face (adaptador PEFT) |
+| emotional-rlaif-ppo-gemma-2-9b-it | Gemma-2-9B-it | 9B | PPO | no disponible en la ficha | Hugging Face (adaptador PEFT) |
+| emotional-rlaif-ppo-glm-4-9b-chat-1m | GLM-4-9B-Chat-1M | 9B | PPO | no disponible en la ficha | Hugging Face (adaptador PEFT) |
 
-Los tres modelos comparables pertenecen a la misma familia publicada por el autor, lo que permite comparar el efecto del metodo de alineacion (PPO frente a DPO) y del modelo base (Mistral, Gemma 2, Llama 3) manteniendo constante el pipeline RLAIF. No se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
+No se dispone de datos de rendimiento comparativo entre estos adaptadores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks ni evaluaciones cuantitativas; el rendimiento real del adaptador es desconocido.
-- El adaptador esta disenado exclusivamente para ingles; su comportamiento en castellano u otros idiomas no esta documentado.
-- Riesgo de alucinacion inherente al modelo base de 7B, no mitigado por el entrenamiento emocional.
-- La alineacion emocional puede sesgar las respuestas hacia un tono empatico en detrimento de la precision factual o la concision.
-- El reward model se basa en feedback generado por IA, lo que puede introducir sesgos sistematicos del modelo evaluador no auditados.
-- No se documentan sesgos demograficos, culturales ni de genero del adaptador ni del dataset utilizado.
-- Uso previsto declarado por el autor: investigacion y experimentacion; no se recomienda su despliegue en produccion sin evaluacion adicional.
-- Debe cargarse junto con el modelo base `mistralai/Mistral-7B-Instruct-v0.3`; no es un modelo autonomo.
-- Aunque la licencia del adaptador es Apache 2.0, deben respetarse los terminos del modelo base subyacente.
-- El repositorio tiene un numero muy bajo de descargas (20) y ningun like, lo que sugiere escasa validacion por parte de la comunidad.
+- Es un adaptador LoRA, no un modelo completo: requiere cargar el modelo base `mistralai/Mistral-7B-Instruct-v0.3` y aplicar el adaptador con PEFT; no funciona de forma autónoma.
+- Solo soporta inglés (`language: en`); no hay evidencia de capacidades multilingües.
+- No se han publicado benchmarks ni evaluaciones cuantitativas de calidad, seguridad o alucinación.
+- El ajuste con PPO sobre un modelo de recompensa puede introducir sesgos de complacencia, verbosidad o deriva de estilo; no se documentan análisis de seguridad ni de toxicidad.
+- Riesgo de alucinación heredado del modelo base Mistral-7B-Instruct-v0.3, no mitigado específicamente en el adaptador.
+- Uso previsto declarado por el autor: investigación y experimentación; no se recomienda su uso en producción sin evaluación adicional.
+- La licencia apache-2.0 del adaptador debe verificarse frente a los términos del modelo base y del dataset utilizados.
+- No se documentan restricciones de contexto específicas del adaptador; el límite práctico depende del modelo base.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/mario-rc/emotional-rlaif-ppo-mistral-7b-instruct-v0.3
+- Modelo en Hugging Face: https://huggingface.co/mario-rc/emotional-rlaif-ppo-mistral-7b-instruct-v0.3
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
 - Dataset: https://huggingface.co/datasets/mario-rc/aif-emotional-generation
 - Repositorio del proyecto: https://github.com/Mario-RC/aif-emotional-model/tree/main
-- Variante DPO sobre el mismo base: https://huggingface.co/mario-rc/emotional-rlaif-dpo-mistral-7b-instruct-v0.3
-- Variante PPO sobre Gemma 2 9B: https://huggingface.co/mario-rc/emotional-rlaif-ppo-gemma-2-9b-it
-- Variante PPO sobre Llama 3 8B: https://huggingface.co/mario-rc/emotional-rlaif-ppo-meta-llama-3-8b-instruct
+- Adaptador DPO equivalente: https://huggingface.co/mario-rc/emotional-rlaif-dpo-mistral-7b-instruct-v0.3

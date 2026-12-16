@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Slayer1B-1.10-checkpoints es un repositorio de puntos de control intermedios (checkpoints) del modelo de lenguaje Slayer1B 1.10, desarrollado por SlayerLab. No se trata de un modelo final, sino de un conjunto de pesos guardados durante el entrenamiento del modelo base Slayer1B 1.10, organizados en carpetas por número de actualización. El modelo es de tipo base (completado de texto), no un modelo de chat, con aproximadamente 1.074 millones de parámetros en precisión float32.
+Slayer1B-1.10-checkpoints es un repositorio de puntos de control intermedios del modelo base Slayer1B 1.10, desarrollado por SlayerLab. No es un modelo final ni un modelo de chat: se trata de pesos de preentrenamiento (text completion) exportados durante el entrenamiento, uno por cada slot de datos, con el objetivo de permitir la evaluacion reproducible de la evolucion del modelo a lo largo del entrenamiento.
 
-El repositorio recoge la primera fase del entrenamiento de la versión 1.10, que continúa desde Slayer1B 1.09 en la actualización 95.000. Esta fase entrena sobre unos 10.000 millones de tokens en polaco e inglés, distribuidos en diez franjas de datos iguales de 953 actualizaciones cada una, con 1.048.576 tokens por actualización. El autor indica que una segunda fase de entrenamiento continuará desde la actualización 9.530 con nuevos datos, y que sus checkpoints se añadirán al mismo repositorio.
+El modelo tiene 1.073.912.851 parametros (aproximadamente 1,07 mil millones) en precision float32, un tokenizador de 32.768 tokens y una arquitectura de tipo transformer autoregresivo definida por el codigo `train_gpt_ref_r23.py` incluido en cada paquete. El entrenamiento de la version 1.10 continua desde Slayer1B 1.09 en el update 95.000, con 1.048.576 tokens por update, y se divide en dos partes: la parte 1 (finalizada el 28 de noviembre de 2026) cubre los updates 1 a 9.530 con unos 10.000 millones de tokens en polaco e ingles, y la parte 2 (en entrenamiento) cubre los updates 9.531 a 21.450 con unos 12.500 millones de tokens (70% ingles, 30% polaco, incluyendo matematicas, codigo y texto web nuevo).
 
-La relevancia de este repositorio es fundamentalmente práctica para investigación: permite analizar la evolución del modelo checkpoint a checkpoint, reproducir evaluaciones intermedias y estudiar la dinámica de entrenamiento. Al estar publicado bajo licencia Apache-2.0 y con pesos en safetensors, es directamente utilizable para experimentación. No obstante, al tratarse de pesos intermedios de un modelo base en entrenamiento, no está pensado para despliegue en producción ni para tareas conversacionales.
+Su relevancia es principalmente de investigacion: permite analizar curvas de aprendizaje, comparar checkpoints intermedios frente a la version 1.09 y auditar el proceso de entrenamiento con pesos byte-identicos a los evaluados por el panel de evaluacion del autor. La licencia es Apache-2.0 y los datos de entrenamiento se declaran libres de material no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el config.json contiene la arquitectura, pero no se detalla en la informacion proporcionada) |
+| Arquitectura | Transformer autoregresivo (definida en `train_gpt_ref_r23.py`); detalles internos de capas y atencion no disponibles |
 | Parametros totales | 1.073.912.851 (float32) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | polaco (pl), ingles (en) |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32; no se mencionan versiones cuantizadas) |
+| Idiomas soportados | Polaco (pl) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (float32), con tokenizer.json, config.json y scripts de carga en Python |
+| Formato de pesos | safetensors (float32), mas `config.json`, `tokenizer.json`, `load_slayer.py`, `train_gpt_ref_r23.py` y `SHA256SUMS` por checkpoint |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo (tipo de transformer, mecanismos de atencion, etc.); el config.json de cada checkpoint contiene la arquitectura, pero su contenido no se especifica en la model card. Lo que si se documenta es el proceso de entrenamiento: la versión 1.10 continúa desde Slayer1B 1.09 en la actualización 95.000 y entrena sobre aproximadamente 10.000 millones de tokens en polaco e inglés, en diez franjas de datos iguales de 953 actualizaciones, con un tamano de lote de 1.048.576 tokens por actualización.
+La arquitectura es un transformer autoregresivo de aproximadamente 1,07 mil millones de parametros, con tokenizador de 32.768 tokens (id 0 reservado para end-of-text). El codigo de modelo y carga (`load_slayer.py`, `train_gpt_ref_r23.py`) es el mismo que en los paquetes 1.06-1.08, lo que sugiere continuidad arquitectonica entre versiones. No se proporcionan detalles sobre numero de capas, dimensiones de atencion, uso de atencion lineal o mecanismos de decodificacion especulativa.
 
-El tokenizador tiene 32.768 tokens, con el id 0 reservado para fin de texto. Los pesos se exportan en float32 y cada checkpoint incluye el código del modelo (load_slayer.py) y el script de entrenamiento de referencia (train_gpt_ref_r23.py), los mismos que en las versiones 1.06-1.08. El autor afirma que los datos de entrenamiento no contienen material no comercial, y que los pesos de cada carpeta son byte a byte idénticos a los evaluados por su panel de evaluación para ese checkpoint. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación; se trata de un modelo base.
+El entrenamiento de 1.10 parte de los pesos de Slayer1B 1.09 en el update 95.000. Cada update consume 1.048.576 tokens. La parte 1 (updates 1-9.530) uso unos 10.000 millones de tokens en polaco e ingles; la parte 2 (updates 9.531-21.450) usa unos 12.500 millones de tokens con un 70% de ingles y un 30% de polaco, incluyendo matematicas, codigo y texto web nuevo en ambos idiomas. En la parte 2 ningun documento de entrenamiento se usa mas de dos veces en todo el historial. No se menciona RLHF, DPO ni ajuste por instrucciones: son pesos de modelo base para completar texto.
 
 ## Capacidades
 
-- Generacion de texto por completado (modelo base, no instruido ni conversacional).
+- Generacion de texto por completado (modelo base, no chat ni instrucciones).
 - Capacidades multilingues limitadas a polaco e ingles.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo de razonamiento (thinking mode), vision ni audio.
-- El modelo incluye un tokenizador propio y scripts de carga para inferencia en CPU con PyTorch.
-- Al ser checkpoints intermedios, las capacidades varían y mejoran progresivamente a lo largo del entrenamiento.
+- Razonamiento y matematicas: la parte 2 del entrenamiento incluye datos de matematicas, aunque no hay benchmarks publicados en esta ficha.
+- Generacion de codigo: la parte 2 incluye datos de codigo, sin resultados de evaluacion disponibles aqui.
+- Soporte de tool calling / function calling: no disponible (modelo base sin ajuste de instrucciones).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de pensamiento (thinking), vision o audio: no disponible.
+- Evaluacion reproducible por checkpoint: cada carpeta contiene pesos byte-identicos a los puntuados por el panel de evaluacion del autor.
 
 ## Casos de uso
 
-- Investigacion de dinamica de entrenamiento: comparar el rendimiento y la perdida entre checkpoints consecutivos (step-00953, step-01906, etc.) para estudiar como evoluciona el modelo con cada franja de datos, usando la tabla de benchmarks publicada en el Space de SlayerLab.
-- Reproducibilidad de evaluaciones: al ser los pesos byte a byte idénticos a los evaluados por el panel del autor, permiten verificar y replicar los resultados intermedios publicados.
-- Desarrollo de modelos en polaco: servir como base de partida o referencia para experimentos de continuacion de preentrenamiento o ajuste fino en tareas de procesamiento del lenguaje natural en polaco.
-- Estudio de mezcla de datos bilingue: analizar el efecto de las diez franjas de datos iguales sobre el comportamiento del modelo en polaco e inglés.
-- Educacion y docencia: usar los checkpoints y los scripts de carga (load_slayer.py) como material didactico para explicar el ciclo de vida del preentrenamiento de un transformer de aproximadamente 1.000 millones de parametros.
-- Pruebas de infraestructura de inferencia: validar pipelines de carga de safetensors, tokenizacion y ejecucion en CPU o GPU con un modelo de tamano moderado y licencia permisiva.
-- Base para ajuste fino supervisado: partir de un checkpoint intermedio o final de la primera fase para tareas especificas, aunque con la cautela de que el modelo sigue en entrenamiento.
+- Investigacion de curvas de aprendizaje: cargar checkpoints sucesivos (`step-00953`, `step-01906`, ...) y medir la evolucion de la perdida y de tareas de evaluacion en un mismo eje de updates, usando el codigo `load_slayer.py` incluido.
+- Auditoria de entrenamiento: verificar con `SHA256SUMS` y el SHA-256 registrado en `config.json` que los pesos corresponden al checkpoint de entrenamiento exportado, para reproducir resultados del panel de evaluacion.
+- Estudio de mezcla de datos: comparar checkpoints de la parte 1 (polaco e ingles) con los de la parte 2 (70% ingles, 30% polaco con matematicas y codigo) para analizar el efecto de la composicion del dataset.
+- Analisis de contaminacion y repeticion: aprovechar la garantia de que en la parte 2 ningun documento se usa mas de dos veces para estudiar memorizacion y sobreajuste en checkpoints intermedios.
+- Experimentos de continuacion de preentrenamiento: partir de un checkpoint intermedio (por ejemplo `step-09530`) como inicializacion para fine-tuning o entrenamiento adicional en dominios concretos.
+- Evaluacion de tokenizador y modelos pequenos: usar el tokenizador de 32.768 tokens y el modelo de 1,07B en float32 como referencia en estudios comparativos de modelos pequenos multilingues.
+- Completado de texto en polaco e ingles en entornos de investigacion: tareas de text completion con el modelo base, sin expectativas de seguir instrucciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la tabla de benchmarks por checkpoint en el Space de SlayerLab (seccion "1.10 checkpoint by checkpoint") y a las curvas de perdida y evaluacion en Track, pero los valores numericos no se incluyen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la tabla de resultados por checkpoint en el Space de Slayer1B (seccion "1.10 checkpoint by checkpoint") y a las curvas de perdida y evaluacion en Track, pero los valores numericos no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 4,3 GB solo para los pesos (1.073.912.851 parametros x 4 bytes), mas memoria para activaciones, cache de atencion y el tokenizador; en la practica se recomienda al menos 6-8 GB de VRAM en GPU o suficiente RAM en CPU.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM, como RTX 3060/4060, RTX 4070, RTX 4090, A100 o H100; el modelo es pequeno para su categoria.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 8 GB o mas; tambien puede ejecutarse en CPU, como muestra el ejemplo de la model card (float32, modo eval, CPU).
-- Opciones de despliegue: el repositorio proporciona carga directa con PyTorch mediante load_slayer.py y el tokenizador de la libreria tokenizers; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y al no publicarse pesos GGUF, la cuantizacion requeriria conversion propia.
+- VRAM estimada para inferencia en float32: aproximadamente 4,3 GB solo para pesos (1,07B x 4 bytes), mas overhead de activaciones y KV cache; en la practica, entre 5 y 6 GB en float32.
+- Si se convirtiera a cuantizaciones de 16 bits o 8 bits, el peso bajaria a unos 2,1 GB o 1,1 GB respectivamente, pero no se publican versiones cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para float32 (RTX 3060 8 GB, RTX 4060 Ti 16 GB, RTX 4090, A100, H100). El modelo cabe en GPU de consumo.
+- El ejemplo de la model card carga el modelo en CPU en modo eval, lo que indica que la inferencia en CPU es viable para pruebas.
+- Opciones de despliegue: el paquete incluye `load_slayer.py` para PyTorch; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, ni formatos GGUF.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Estado |
-|---|---|---|---|---|---|
-| Slayer1B 1.10 (checkpoints) | 1.073.912.851 | no disponible | pl, en | Apache-2.0 | Checkpoints intermedios de un modelo base en entrenamiento |
-| Slayer1B 1.10 (modelo base) | no disponible en la informacion | no disponible | pl, en | Apache-2.0 | Modelo base de referencia del que proceden estos checkpoints |
-| Slayer1B 1.09 | no disponible en la informacion | no disponible | pl, en | no disponible en la informacion | Version anterior, punto de partida en la actualizacion 95.000 |
+No se han proporcionado datos de benchmarks ni comparativas directas en la informacion disponible. Como referencia estructural, el propio autor compara cada checkpoint con Slayer1B 1.09 en el update 95.000 sobre las mismas preguntas (tabla en el Space de Slayer1B), pero los valores no estan en esta ficha.
 
-No se dispone de datos de benchmarks ni de especificaciones completas de alternativas externas en la informacion proporcionada, por lo que no es posible una comparativa cuantitativa con modelos de otros desarrolladores.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Slayer1B 1.10 (checkpoints) | 1,07B | no disponible | Apache-2.0 | Hugging Face (repo de checkpoints) |
+| Slayer1B 1.09 | no disponible | no disponible | no disponible | Hugging Face (referencia del autor) |
+| Slayer1B 1.10 (modelo final) | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Son checkpoints intermedios de un modelo en entrenamiento activo: el rendimiento es inferior al del modelo final y puede variar entre actualizaciones.
-- Es un modelo base de completado de texto, no un modelo de chat ni instruido; no sigue instrucciones de forma fiable.
-- Idiomas limitados a polaco e ingles; no se documenta soporte de castellano ni de otros idiomas.
-- No se dispone de informacion sobre longitud de contexto, sesgos conocidos ni tasas de alucinacion; al ser un modelo base, el riesgo de generacion de contenido incorrecto o incoherente es inherente.
-- La licencia Apache-2.0 permite uso comercial de los pesos, pero el autor senala que los datos de entrenamiento no contienen material no comercial; conviene revisar las fuentes y licencias de datos en Slayer1B-Dataset antes de un uso comercial.
-- No se documentan tecnicas de alineacion (RLHF/DPO), por lo que no hay garantias de comportamiento seguro o alineado.
-- No se ofrecen pesos cuantizados ni integracion con frameworks de servido de alto rendimiento; el despliegue en produccion requeriria trabajo adicional.
-- La fecha de creacion del repositorio (2026-11-28) y el estado "training in progress" implican que el contenido puede cambiar con nuevos checkpoints.
+- Son pesos de modelo base para completar texto: no siguen instrucciones ni mantienen conversaciones de chat.
+- El entrenamiento esta en progreso: la parte 2 se estaba entrenando en el momento de la publicacion (objetivo update 21.450) y los checkpoints se anaden de forma incremental.
+- Cobertura linguistica limitada a polaco e ingles; no hay soporte declarado para castellano ni otros idiomas.
+- Longitud de contexto no documentada en la informacion disponible, lo que impide planificar tareas de contexto largo.
+- Riesgo de alucinacion propio de un modelo base de 1,07B sin ajuste por instrucciones ni RLHF.
+- Sesgos desconocidos: no se documentan analisis de sesgo en la informacion proporcionada.
+- La licencia Apache-2.0 permite uso comercial de los pesos, pero el autor declara que los datos de entrenamiento no contienen material no comercial; conviene revisar las fuentes y licencias en Slayer1B-Dataset antes de usos comerciales.
+- Los checkpoints de la parte 2 registran en `config.json` el update contado desde el inicio de la parte 2 (por ejemplo `step-10722` tiene `"step": 1192`), lo que puede inducir a confusion si no se tiene en cuenta.
+- El repositorio ocupa 85,9 GB por acumulacion de checkpoints en float32; descargar el repo completo no es necesario si solo se quiere un checkpoint.
 
 ## Enlaces
 
-- Repositorio de checkpoints en Hugging Face: https://huggingface.co/SlayerLab/Slayer1B-1.10-checkpoints
-- Modelo base Slayer1B 1.10: https://huggingface.co/SlayerLab/Slayer1B-1.10
-- Dataset Slayer1B-Dataset: https://huggingface.co/datasets/SlayerLab/Slayer1B-Dataset
-- Space con benchmarks por checkpoint: https://huggingface.co/spaces/SlayerLab/Slayer1B
-- Curvas de entrenamiento en Track: https://track.fabryka.ai/run/8f40100b-93b7-588b-9cdc-12ee6f1e0a70
+- Repositorio de checkpoints: https://huggingface.co/SlayerLab/Slayer1B-1.10-checkpoints
+- Modelo Slayer1B 1.10: https://huggingface.co/SlayerLab/Slayer1B-1.10
+- Dataset: https://huggingface.co/datasets/SlayerLab/Slayer1B-Dataset
+- Space con resultados por checkpoint: https://huggingface.co/spaces/SlayerLab/Slayer1B
+- Run de entrenamiento en Track: https://track.fabryka.ai/run/8f40100b-93b7-588b-9cdc-12ee6f1e0a70

@@ -5,7 +5,7 @@
   "author": "yasono-enpitsu",
   "url": "https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-GGUF",
   "created_at": "2026-12-08T06:19:31.000Z",
-  "updated_at": "2026-12-10T08:15:20.000Z",
+  "updated_at": "2026-12-16T11:32:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 39,
-  "downloads_30d": 52247,
+  "downloads_30d": 53912,
   "trending_score": 12.6,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

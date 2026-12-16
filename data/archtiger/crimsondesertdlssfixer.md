@@ -2,91 +2,94 @@
 
 ## Resumen
 
-CrimsonDesertDlssFixer no es un modelo de inteligencia artificial, sino una utilidad de escritorio para Windows x64 publicada por el usuario Archtiger en Hugging Face bajo licencia MIT. Su funcion es diagnosticar y reparar problemas de DLSS, Frame Generation, Multi-Frame Generation (MFG) y del sistema RHI en el videojuego Crimson Desert, especialmente cuando una reinstalacion limpia del juego en Steam no resuelve la incidencia. El repositorio tiene un tamano de 0,1 GB y contiene un ejecutable autocontenido de 61,93 MB junto con el codigo fuente.
+CrimsonDesertDlssFixer no es un modelo de inteligencia artificial, sino una utilidad de escritorio para Windows x64 publicada en Hugging Face bajo el identificador `Archtiger/CrimsonDesertDlssFixer`. Su proposito es diagnosticar y reparar problemas de DLSS, Frame Generation, Multi-Frame Generation (MFG), comportamiento invertido del FG y parpadeos de pantalla en el videojuego Crimson Desert de Pearl Abyss, especialmente cuando una reinstalacion limpia en Steam no resuelve el fallo tras usar RHI (`RankFTW/RHI`), mods de override de DLSS/MFG o ajustes globales de la aplicacion de NVIDIA.
 
-La herramienta actua sobre los perfiles DRS de los controladores NVIDIA (tanto el perfil global Base Profile como el perfil especifico de Crimson Desert), sobre los ficheros XML de configuracion de Pearl Abyss en `%LOCALAPPDATA%\Pearl Abyss\CD\`, sobre los DLL del directorio `bin64` del juego y sobre las caches de RHI y de shaders. Su relevancia actual radica en que aborda fallos documentados de interaccion entre NVIDIA Smooth Motion, RTX HDR, el preset global de DLSS y las DLL de Streamline que una reinstalacion de Steam no revierte.
+La herramienta actua sobre perfiles DRS del controlador NVIDIA (mediante `nvapi64.dll`, NVAPI v2 e inspeccion directa de `nvdrsdb0/1.bin`), ficheros XML de configuracion en `%LOCALAPPDATA%\Pearl Abyss\CD\`, el directorio `bin64` del juego (cuarentena de DLLs proxy de mods) y caches de RHI y shaders. Incluye copia de seguridad con marca de tiempo y rollback completo mediante `Restore Last Backup` o el flag `--restore`.
 
-Al tratarse de una utilidad y no de un modelo fundacional, carece de parametros, contexto, capacidades linguisticas o benchmarks de razonamiento. Esta ficha documenta sus especificaciones tecnicas reales, su logica de funcionamiento y sus limitaciones como software de reparacion.
+Su relevancia es acotada: se distribuye como ejecutable independiente de 61,93 MB sin requerir .NET, con licencia MIT, y resulta util para usuarios afectados por conflictos entre Streamline, Smooth Motion, RTX HDR y hooks de mods. No debe evaluarse como modelo generativo: no tiene parametros, contexto, idiomas ni pesos en el sentido habitual de una ficha de IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (utilidad de escritorio, no es un modelo de IA) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No aplica (utilidad nativa de Windows x64; no es un modelo neuronal) |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (distribucion como ejecutable Windows x64 autocontenido y codigo fuente .NET) |
+| Formato de pesos | No aplica; se distribuye como ejecutable `.exe` (61,93 MB) y codigo fuente compilable con .NET 10 SDK |
+
+Datos adicionales del repositorio: tamano de 0,1 GB, 0 descargas, 0 likes, creado el 2026-11-22 y actualizado el 2026-11-28. Pipeline no disponible. SHA-256 del ejecutable: `C7246827835DD9090A04CA7FFA5BBBE38D996FE4DB7A6DE452F41940407ACCBD`.
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: no hay arquitectura de red neuronal ni proceso de entrenamiento. La utilidad esta escrita en .NET (requiere .NET 10 SDK para compilar desde fuente) y se distribuye como ejecutable single-file autocontenido para Windows x64, de modo que no necesita instalacion del runtime .NET en el equipo destino. El binario principal ocupa 61,93 MB y su hash SHA-256 es `5761E2F5982ED6D4FEF91236DF56A51F40A07EB20BF1F5F58845139ADD14055E`.
+No aplica en el sentido de un modelo de IA: no hay arquitectura transformer, MoE ni SSM, ni datos de entrenamiento, RLHF o DPO. Tecnicamente, la utilidad es un programa .NET para Windows x64 que combina varias tecnicas de inspeccion y reparacion del entorno grafico:
 
-Tecnicamente, la herramienta interactua con `nvapi64.dll` mediante NVAPI v2 e inspecciona directamente los ficheros `nvdrsdb0.bin` y `nvdrsdb1.bin` para manipular los perfiles DRS. Elimina overrides obsoletos de DLSS, DLSS-RR, DLSS-FG, MFG y Streamline mediante `NvAPI_DRS_DeleteProfileSetting`, y desactiva de forma explicita NVIDIA Smooth Motion (`0xB0D384C0 = 0`), el override de baja latencia (`0x0005F543 = 0`), RTX HDR (`0x00DD48FB = 0`), el preset global de DLSS (`0x00634291 = 0`) y el V-Sync forzado (`0x00A879CF`), limitando estos cambios al perfil de Crimson Desert para no alterar la configuracion global del resto de juegos. Ademas, verifica la firma Authenticode de las nueve DLL oficiales `nvngx_dlss*` y `sl.*`, pone en cuarentena (mueve, no borra) DLL proxy de mods como RHI, OptiScaler, ReShade o RenoDX, y analiza el log `Launcher_*.log` en busca de desajustes de version de Streamline y errores `proxyBuffer is NULL`.
+- Acceso a los perfiles DRS de NVIDIA a traves de `nvapi64.dll`, NVAPI v2 e inspeccion directa de los ficheros `nvdrsdb0.bin` y `nvdrsdb1.bin`, con borrado de ajustes mediante `NvAPI_DRS_DeleteProfileSetting`.
+- Analisis y validacion de XML de configuracion de Pearl Abyss, deteccion de bloqueos de solo lectura, XML malformado y cadenas no nativas de DLSS 5 u OptiScaler.
+- Cuarentena (movimiento, no borrado permanente) de DLLs proxy y carpetas de respaldo en `bin64`, y verificacion de firma Authenticode de las nueve DLLs oficiales `nvngx_dlss*` y `sl.*`.
+- Limpieza de entradas obsoletas en `dlss_trusted_paths.json`, `game_library.json` y `settings.json` bajo `%LOCALAPPDATA%\RHI`.
+- Analisis del log `Launcher_*.log` para detectar desajustes de version de Streamline y errores `proxyBuffer is NULL`, con limpieza opcional de cache de shaders de las ultimas 72 horas.
+
+Toda modificacion queda registrada en `backup_manifest.json` dentro de `%LOCALAPPDATA%\CrimsonDesertDlssFixer\Backups\backup_<timestamp>\`.
 
 ## Capacidades
 
-- Diagnostico de solo lectura mediante `--scan`, con salida en texto o JSON (`--scan --json`).
-- Reparacion automatizada con `--fix`, aplicando todos los arreglos recomendados con copia de seguridad automatica.
-- Restauracion desde la ultima copia mediante `--restore`.
-- Deteccion y cuarentena de DLL proxy y carpetas de backup de mods en `bin64` (`_BACKUPNV`, `dxgi.dll`, `version.dll`, `winmm.dll`, `nvngx_dlssnr.dll`, `*.addon64`, entre otras).
-- Verificacion de firma Authenticode de las DLL oficiales de NVIDIA.
-- Limpieza de entradas obsoletas en las caches de RHI (`dlss_trusted_paths.json`, `game_library.json`, `settings.json`).
-- Limpieza selectiva de cache de shaders de las ultimas 72 horas cuando detecta overrides rotos, preservando caches de otros juegos.
-- Creacion de copia de seguridad con marca temporal en `%LOCALAPPDATA%\CrimsonDesertDlssFixer\Backups\backup_<timestamp>\` y registro de cada cambio en `backup_manifest.json`.
-- No modifica las partidas guardadas (`CD\save\<steamid>\slot*`).
+- Diagnostico de solo lectura mediante `--scan` y salida estructurada con `--scan --json`.
+- Reparacion automatica con `--fix`, aplicando copia de seguridad previa.
+- Restauracion del ultimo backup con `--restore` o desde la interfaz.
+- Eliminacion de overrides obsoletos o forzados de DLSS, DLSS-RR, DLSS-FG, MFG y Streamline en los perfiles DRS (claves como `0x10E41E06`, `0x10308298`, `0x104D6667`, `0x10AFB768`, `0x10BD9423`, `0x10E41E01-03`, `0x10E41DF*`).
+- Desactivacion explicita, solo en el perfil de Crimson Desert, de NVIDIA Smooth Motion (`0xB0D384C0`), Low Latency override (`0x0005F543`), RTX HDR (`0x00DD48FB`), preset global de modelo DLSS (`0x00634291`), RTX Dynamic Vibrance / DeepDVC (`0x00980880`), Driver Sharpening (`0x00598928`), Transparency Supersampling (`0x10D48A85`) y Forced V-Sync (`0x00A879CF`), preservando los ajustes globales para otros juegos.
+- Deteccion de problemas en configuraciones XML de Pearl Abyss sin tocar las ranuras de guardado (`CD\save\<steamid>\slot*`).
+- Cuarentena de DLLs de mods (RHI, DLSS 5, Neural Rendering, MFG unlocker, OptiScaler, ReShade, RenoDX) y verificacion de DLLs oficiales firmadas por NVIDIA.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades multilingues.
 
 ## Casos de uso
 
-- Reparacion tras reinstalacion limpia en Steam: el usuario reinstala Crimson Desert y sigue sin funcionar DLSS o Frame Generation; la herramienta restablece los perfiles DRS y limpia configuraciones persistentes que Steam no elimina.
-- Correccion de Frame Generation invertido: cuando FG o MFG parece activarse al desactivarlo y viceversa, la utilidad desactiva NVIDIA Smooth Motion en el perfil del juego para eliminar la colision con el hook de swapchain de Streamline.
-- Eliminacion de parpadeos y flashing en pantalla: desactiva RTX HDR global, el preset global de DLSS y el V-Sync forzado en el perfil de Crimson Desert, evitando conflictos con el HDR nativo del juego.
-- Limpieza de errores masivos de Streamline: detecta el override global `0x10E41E06 = 1` que inyecta DLL OTA incompatibles sobre las `sl.*.dll` del juego y lo revierte.
-- Cuarentena de mods problematicos: si el usuario ha instalado RHI, OptiScaler, ReShade o desbloqueadores de MFG, la herramienta mueve esos archivos a cuarentena en lugar de borrarlos, permitiendo restaurarlos.
-- Diagnostico previo a soporte tecnico: el modo `--scan --json` genera un informe estructurado que un usuario puede adjuntar a un reporte de incidencia sin aplicar cambios.
-- Integracion en scripts de soporte: las opciones de linea de comandos permiten automatizar el diagnostico y la reparacion en equipos de pruebas o en flujos de asistencia remota.
+- Reparacion de DLSS y Frame Generation tras reinstalacion limpia en Steam: el perfil DRS del controlador NVIDIA, los overrides globales de Streamline y las caches de RHI no se reinician con la reinstalacion del juego; la herramienta detecta y borra esos restos.
+- Correccion del comportamiento invertido de Frame Generation/MFG: cuando Smooth Motion global (`0xB0D384C0`) colisiona con el hook de swapchain de `sl.dlss_g.dll` y provoca `slHookGetBuffer: proxyBuffer is NULL`, la herramienta desactiva Smooth Motion en el perfil del juego.
+- Eliminacion de parpadeos y pulsos de iluminacion: desactiva en el perfil de Crimson Desert los overrides globales de RTX HDR, DeepDVC, Driver Sharpening, preset DLSS y V-Sync forzado que interfieren con el HDR nativo del juego.
+- Resolucion de errores masivos de Streamline (`kBufferTypeDepth`, `kBufferTypeMotionVectors`): elimina el override global `Enable Streamline override` (`0x10E41E06 = 1`) que inyecta DLLs OTA incompatibles sobre `bin64\sl.*.dll`.
+- Limpieza de mods residuales en `bin64`: pone en cuarentena `dxgi.dll`, `version.dll`, `winmm.dll`, `nvngx_dlssnr.dll`, `*.addon64` y carpetas `_BACKUPNV` dejadas por RHI u otros mods, sin borrarlas definitivamente.
+- Integracion en flujos de soporte tecnico: `--scan --json` permite generar informes de diagnostico automatizados para adjuntar en tickets, y `--fix` aplica la reparacion con backup verificable.
+- Recuperacion tras pruebas fallidas: `--restore` revierte todos los cambios DRS, XML, JSON de RHI y ficheros en cuarentena a partir del manifiesto de backup.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de IA, no procede comparar MMLU, HumanEval, GSM8K ni metricas equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
 - Sistema operativo: Windows x64.
-- Runtime: no requiere instalacion de .NET en el equipo destino (build autocontenido single-file).
-- Para compilar desde fuente: .NET 10 SDK en Windows x64.
-- GPU: no se especifica un modelo concreto; la utilidad actua sobre configuracion de controladores NVIDIA, por lo que el contexto de uso son equipos con GPU NVIDIA y el juego Crimson Desert instalado.
-- VRAM estimada: no disponible.
-- Opciones de despliegue: ejecutable standalone descargable o compilacion propia con `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish`.
-- Latencia y throughput: no disponibles; el tiempo de ejecucion depende del numero de ficheros y perfiles a inspeccionar.
+- Requisitos de ejecucion: ninguno adicional para el ejecutable independiente (no requiere instalacion de .NET).
+- Compilacion desde codigo fuente: .NET 10 SDK en Windows x64 (`dotnet build -c Release`).
+- VRAM: no aplica; la utilidad no ejecuta inferencia.
+- GPU: no requiere GPU propia, aunque su funcion depende de un controlador NVIDIA instalado con perfiles DRS y de las DLLs de Streamline/DLSS del juego.
+- Almacenamiento: ejecutable de 61,93 MB; los backups se almacenan en `%LOCALAPPDATA%\CrimsonDesertDlssFixer\Backups\`.
+- Despliegue: ejecucion directa del `.exe` o uso por linea de comandos (`--scan`, `--scan --json`, `--fix`, `--restore`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| CrimsonDesertDlssFixer | Utilidad Windows | Reparacion de DLSS, FG, MFG y RHI en Crimson Desert | MIT | Hugging Face y GitHub |
-| RHI (RankFTW/RHI) | Mod / capa de renderizado | Override de DLSS y FG en juegos | no disponible | no disponible |
-| OptiScaler | Capa de escalado | Sustitucion de DLSS por otros escaladores | no disponible | no disponible |
-| NVIDIA App | Panel de control | Configuracion global de DLSS, HDR y latencia | propietaria | Distribucion oficial de NVIDIA |
-
-La comparativa es funcional, no de rendimiento: las alternativas no resuelven el mismo problema de forma automatica y con rollback, y de hecho varias de ellas son la causa de los fallos que esta herramienta corrige.
+No disponible. No se han identificado en la informacion proporcionada utilidades comparables de la misma categoria (reparacion de DLSS/MFG/Streamline para Crimson Desert).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo ni realiza razonamiento; cualquier evaluacion como modelo fundacional carece de sentido.
-- El ejecutable es open source pero no esta firmado digitalmente, por lo que Windows SmartScreen puede mostrar una advertencia; el autor recomienda comprobar el hash SHA-256 o compilar desde fuente.
-- Actua exclusivamente sobre Crimson Desert y sobre configuracion de NVIDIA; no corrige problemas de otros juegos ni de hardware no NVIDIA.
-- Depende de la estructura interna de los perfiles DRS y de las rutas de Pearl Abyss; actualizaciones del juego, del controlador o de RHI pueden invalidar total o parcialmente su logica.
-- La cuarentena mueve archivos en lugar de borrarlos, pero un uso incorrecto de la restauracion podria dejar el directorio del juego en un estado mixto si el usuario modifica archivos entre la copia y la restauracion.
-- No se documentan sesgos, riesgo de alucinacion ni limitaciones linguisticas porque no aplican a esta categoria de software.
-- La licencia MIT permite uso comercial y modificacion, pero no ofrece garantias; el usuario asume el riesgo de ejecutar una herramienta que altera perfiles de controladores y archivos del juego.
+- No es un modelo de IA: no debe evaluarse ni desplegarse como tal.
+- El ejecutable es de codigo abierto pero no esta firmado, por lo que Windows SmartScreen puede mostrar una advertencia; el autor indica comprobar el SHA-256 o compilar desde fuente.
+- Requiere cerrar Crimson Desert y RHI antes de aplicar cambios.
+- La herramienta modifica perfiles del controlador NVIDIA y ficheros de configuracion del juego; aunque crea backup y permite rollback, un fallo durante el proceso podria dejar el entorno en estado inconsistente.
+- Las claves DRS y los identificadores de override son especificos de versiones concretas de controlador y juego; cambios futuros podrian invalidar parte de las reparaciones.
+- La limpieza de cache de shaders se limita a las ultimas 72 horas, pero sigue siendo una operacion con impacto en el primer arranque de otros juegos si comparten cache.
+- No toca las ranuras de guardado, pero si ficheros XML de configuracion de Pearl Abyss; conviene revisar el manifiesto de backup.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia.
+- No se dispone de datos de idiomas soportados en la interfaz ni de resultados de pruebas independientes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Archtiger/CrimsonDesertDlssFixer
+- Hugging Face: https://huggingface.co/Archtiger/CrimsonDesertDlssFixer
 - Descarga directa del ejecutable: https://huggingface.co/Archtiger/CrimsonDesertDlssFixer/resolve/main/CrimsonDesertDlssFixer.exe
-- Mirror en GitHub y releases: https://github.com/CosmicFungi/CrimsonDesertDlssFixer
-- .NET 10 SDK: https://dotnet.microsoft.com/
+- GitHub (mirror y releases): https://github.com/CosmicFungi/CrimsonDesertDlssFixer
+- .NET SDK: https://dotnet.microsoft.com/

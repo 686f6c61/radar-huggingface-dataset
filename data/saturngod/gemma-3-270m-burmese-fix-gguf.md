@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Gemma 3 270M Burmese dictation cleanup es un ajuste fino del modelo instructivo Gemma 3 270M de Google, publicado por el desarrollador saturngod (autor de la aplicacion de dictado para macOS SagarTan). El modelo no es un asistente conversacional generalista: es un componente especializado que toma una transcripcion de voz en birmano (o birmano con incrustaciones en ingles) y la "limpia" antes de que se escriba en el campo de texto, aplicando correcciones dictadas por el propio hablante, eliminando muletillas y tartamudeos, convirtiendo listas habladas en lineas numeradas y anadiendo puntuacion.
+`saturngod/gemma-3-270m-burmese-fix-GGUF` es un ajuste fino del modelo instructivo `google/gemma-3-270m-it` de Google, publicado por el desarrollador saturngod. Su proposito es limpiar transcripciones de dictado en birmano antes de que se escriban en pantalla: aplica correcciones habladas del usuario, elimina muletillas, tartamudeos y ordenes de borrado, convierte listas dictadas en lineas numeradas, normaliza nombres de marcas y aplicaciones en ingles y restituye espacios y puntuacion en texto birmano sin segmentar.
 
-La relevancia practica reside en el caso de uso: dictado offline en escritorio con llama.cpp, para un idioma de bajos recursos como el birmano, donde los modelos ASR suelen producir texto sin puntuar y con errores de espaciado. Un modelo de 268 millones de parametros es barato de ejecutar en local y rapido en CPU, lo que encaja con un flujo de dictado en tiempo real.
+El modelo se distribuye en formato GGUF para ejecutarse en local con llama.cpp, y es el componente de limpieza de SagarTan, una aplicacion de dictado para macOS. Con 268 millones de parametros, esta pensado para inferencia en CPU o GPU de gama baja, con una huella de memoria muy reducida y sin dependencia de red.
 
-Arquitectura transformer decoder-only de la familia Gemma 3, con 268.098.176 parametros totales y pesos distribuidos en formato GGUF. El repositorio ocupa 0,3 GB. El modelo se distribuye bajo los terminos de uso de Gemma y esta pensado exclusivamente para la tarea de limpieza de transcripciones, no como modelo de proposito general.
+Su relevancia radica en que resuelve un problema muy concreto de los sistemas de reconocimiento de voz en birmano: la salida del ASR llega sin espacios entre palabras y con ruido conversacional, y este modelo la transforma en texto limpio y legible mediante un ajuste fino supervisado sobre 100.000 pares sinteticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3) |
+| Arquitectura | Transformer decoder-only (heredada de Gemma 3 270M) |
 | Parametros totales | 268.098.176 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
-| Idiomas soportados | birmano (my), ingles (en) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones no detalladas en la informacion disponible) |
+| Idiomas soportados | Birmano (my), ingles (en) |
 | Licencia | Gemma Terms of Use |
-| Formato de pesos | GGUF (derivado de safetensors via mlx-lm) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-3-270m-it` y se ajusta integramente (todos los pesos) con mlx-lm, tomando como punto de partida `mlx-community/gemma-3-270m-it-bf16`. El entrenamiento usa 100.000 pares generados de texto "oido" y texto "escrito", mayoritariamente en birmano con algo de ingles, con enmascaramiento de los tokens del prompt para que la perdida se calcule solo sobre la respuesta. Aproximadamente la mitad de las frases birmanas son reales: proceden de Google FLEURS (CC BY 4.0) y se reescribieron en estilo hablado con Gemini. El generador de datos esta en la carpeta `Gemma/` del repositorio SagarTan.
+El modelo parte de `google/gemma-3-270m-it`, un transformer decoder-only denso de 268 millones de parametros. El ajuste fino se realizo con `mlx-lm` partiendo de los pesos en bf16 de `mlx-community/gemma-3-270m-it-bf16`, con enmascaramiento de los tokens del prompt para entrenar solo sobre la respuesta.
 
-La innovacion no esta en la arquitectura sino en el diseno de la tarea y del conjunto de datos: se modela explicitamente el par (transcripcion cruda, texto final corregido) con reglas de negocio concretas (correcciones del hablante, eliminacion de "borra eso", listas numeradas, nombres de marca en ingles como KBZPay, puntuacion sin alterar espaciado ni digitos). El prompt de inferencia usa el formato de turnos de Gemma (`<start_of_turn>user` / `<start_of_turn>model`) y recomienda decodificacion greedy.
+El conjunto de entrenamiento consta de 100.000 pares generados de texto escuchado y texto escrito, mayoritariamente en birmano con algo de ingles. La mitad de las frases birmanas son reales, procedentes del dataset FLEURS de Google (licencia CC BY 4.0) y reescritas en estilo hablado con Gemini. El generador de datos esta disponible en la carpeta `Gemma/` del repositorio SagarTan. No se indica en la informacion disponible si se aplico RLHF, DPO u otra fase de alineamiento adicional.
+
+El formato de prompt esperado es el de turnos de Gemma (`start_of_turn` con rol `user` y rol `model`), con el texto escuchado como unico turno de usuario. Se recomienda decodificacion greedy.
 
 ## Capacidades
 
-- Limpieza de transcripciones de dictado en birmano: aplica correcciones del hablante ("5 horas no, 6 horas" pasa a "6 horas").
-- Eliminacion de muletillas, tartamudeos y ordenes de borrado ("borra lo que acabo de decir").
+- Limpieza de transcripciones de dictado en birmano: aplica correcciones habladas del tipo "no son las 5, son las 6" y sustituye el texto previo por el corregido.
+- Eliminacion de muletillas, tartamudeos y ordenes de borrado dictadas en voz alta.
 - Conversion de listas habladas en lineas numeradas.
-- Normalizacion de nombres de aplicaciones y marcas conocidas al ingles (por ejemplo, la marca de pago KBZPay).
-- Insercion de puntuacion sin modificar el espaciado ni los digitos.
-- Manejo de mezcla birmano-ingles dentro de la misma frase.
-- Inferencia offline con llama.cpp, compatible con endpoints.
-- No documentado: tool calling, function calling, razonamiento multi-paso, vision, audio, modo thinking. El modelo no esta disenado para ello.
+- Normalizacion de nombres de aplicaciones y marcas conocidas escribiendolos en ingles (por ejemplo, la marca KBZPay).
+- Restitucion de espacios en texto birmano sin segmentar y anadicion de puntuacion.
+- No modifica digitos: los numeros se conservan tal como se dictaron.
+- Procesamiento de texto en birmano e ingles dentro de la misma frase.
+- Inferencia local y offline mediante llama.cpp.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Dictado en escritorio macOS: SagarTan usa el modelo para limpiar lo escuchado antes de escribirlo, de modo que el usuario obtiene texto puntuado y sin muletillas en lugar de una transcripcion cruda.
-- Correccion de notas de voz transcritas: se pasa la salida del ASR como unico turno de usuario y se obtiene una version corregida con las enmiendas que el hablante hizo en voz alta.
-- Generacion de listas a partir de dictado: el hablante enumera elementos y el modelo los devuelve como lineas numeradas, util para listas de tareas o inventarios.
-- Normalizacion de entidades en birmano: convierte menciones habladas de marcas y aplicaciones a su forma escrita en ingles, lo que facilita busquedas y registro posterior.
-- Preprocesado en pipelines de subtitulado o actas: limpieza de transcripciones antes de almacenarlas en un sistema de gestion documental, con inferencia local y sin envio de datos a la nube.
-- Prototipado de asistentes de voz de bajo coste: al ser un modelo de 270M en GGUF, sirve para validar flujos de dictado en hardware modesto antes de escalar a modelos mayores.
-- Filtro de calidad en la interfaz: la app solo pega la respuesta si cada silaba birmana y cada palabra aparecen en lo escuchado y no mas a menudo; en caso contrario, pega la transcripcion original, lo que permite usar el modelo como capa de mejora con red de seguridad.
+- Dictado en macOS con SagarTan: el modelo actua como paso de postprocesado entre el reconocimiento de voz y la escritura en el campo de texto, limpiando la transcripcion antes de pegarla.
+- Aplicaciones de notas por voz en birmano: permite convertir una nota hablada desordenada en texto con puntuacion y espacios correctos, sin requerir conexion a internet.
+- Limpieza de listas dictadas: el modelo transforma enumeraciones habladas en listas numeradas, util para tareas, compras o apuntes.
+- Normalizacion de entidades y marcas: al dictar nombres de aplicaciones o servicios de pago, el modelo los escribe en su forma en ingles reconocible.
+- Correccion interactiva por voz: cuando el usuario dice una correccion inmediatamente despues de un termino, el modelo sustituye el texto erroneo por el corregido en la misma pasada.
+- Integracion en pipelines de ASR: puede encadenarse detras de cualquier reconocedor que emita birmano sin segmentar, como paso ligero de formateo en CPU.
+- Prototipado y evaluacion de tecnicas de ajuste fino de modelos pequenos: el repositorio documenta el generador de datos y el esquema de entrenamiento con mlx-lm, lo que sirve de referencia reproducible.
 
 ## Benchmarks y rendimiento
 
+El autor publica dos conjuntos de evaluacion propios sobre la tarea de limpieza de dictado:
+
 | Conjunto | Exacto | Mismas palabras |
 |---|---|---|
-| 36 comprobaciones escritas a mano | 92-94% | 92-94% |
-| 300 frases de test no vistas | 64-72% | 79-85% |
+| 51 comprobaciones escritas a mano | 70–75% | 82–86% |
+| 300 frases de test no vistas | 55–58% | 78–83% |
 
-"Same words" ignora espacios y puntuacion; la mayoria de los fallos restantes son una coma birmana (၁) colocada en otro lugar. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La metrica "exacto" exige que todos los espacios y la puntuacion coincidan, lo cual es exigente porque la entrada suele llegar sin espacios. La metrica "mismas palabras" ignora espacios y puntuacion; la mayoria de los fallos restantes son una coma birmana (၊) o un espacio colocado en otra posicion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 268M de parametros, las cuantizaciones GGUF habituales ocupan del orden de cientos de MB, y el repositorio completo pesa 0,3 GB.
-- GPU recomendadas: no disponible. Por tamano, cabe en GPUs consumer modestas e incluso en CPU.
-- Cabe en GPU consumer: si, por el tamano del modelo; no se especifican modelos concretos.
-- Opciones de despliegue: llama.cpp (mencionado explicitamente), inferencia offline; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo TGI/vLLM, aunque no se detalla.
-- Latencia y throughput: no disponibles. El autor recomienda decodificacion greedy.
+- VRAM estimada: muy baja por el tamano del modelo (268 millones de parametros); en GGUF cuantizado cabe holgadamente en menos de 1 GB de memoria, aunque no se detallan las cuantizaciones concretas publicadas.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo esta pensado para ejecutarse incluso en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer, y tambien en CPU.
+- Opciones de despliegue: llama.cpp (motor principal documentado), y por el formato GGUF es compatible con servidores basados en llama.cpp; no se documentan otras opciones como vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Decodificacion recomendada: greedy, segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| saturngod/gemma-3-270m-burmese-fix-GGUF | 268M | no disponible | my, en | Gemma Terms of Use | GGUF |
-| google/gemma-3-270m-it | 270M | no disponible | multilingue | Gemma Terms of Use | safetensors |
-| mlx-community/gemma-3-270m-it-bf16 | 270M | no disponible | multilingue | Gemma Terms of Use | safetensors (bf16) |
+| saturngod/gemma-3-270m-burmese-fix-GGUF | 268 M | No disponible | Limpieza de dictado en birmano | Gemma Terms of Use | GGUF en Hugging Face |
+| google/gemma-3-270m-it | 270 M | No disponible | Instrucciones generales multilingues | Gemma Terms of Use | Pesos originales en Hugging Face |
+| Modelos de limpieza de dictado en otros idiomas | No disponible | No disponible | Postprocesado de ASR | No disponible | No disponible |
 
-La comparativa se limita a los modelos de los que se dispone de datos en la informacion proporcionada; no se dispone de resultados de benchmarks comparativos frente a alternativas especializadas en limpieza de dictado en birmano.
+La comparativa mas directa es con el modelo base `google/gemma-3-270m-it`, del que este ajuste hereda arquitectura, tamano y licencia, pero especializa el comportamiento en la limpieza de dictado birmano. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es pequeno y "a veces repite un elemento de una lista o entra en bucle"; el autor recomienda usar decodificacion greedy y una comprobacion de fidelidad antes de aceptar la salida.
-- Solo cubre birmano e ingles; no es un modelo multilingue general.
-- No esta pensado para conversacion general, razonamiento, codigo ni tool calling.
-- Riesgo de alucinacion: puede introducir palabras o variar el contenido; el propio autor mitiga esto exigiendo que cada silaba y palabra hayan sido oidas.
-- No modifica espaciado ni digitos por diseno; cualquier necesidad de normalizacion numerica queda fuera del alcance.
-- Licencia Gemma Terms of Use y Gemma Prohibited Use Policy: el uso comercial esta sujeto a dichos terminos y a la politica de usos prohibidos de Google.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto muy reciente y sin validacion externa.
-- No se documentan sesgos especificos ni evaluaciones de seguridad.
+- El modelo es pequeno y, segun la model card, a veces repite un elemento de lista o entra en bucles; SagarTan solo pega la respuesta si todas las silabas birmanas y cada palabra fueron escuchadas y no se repiten mas de lo escuchado, y en caso contrario pega la transcripcion original.
+- La tasa de acierto exacto en frases no vistas es del 55–58%, por lo que no es fiable como unico mecanismo de formateo sin validacion posterior.
+- Esta especializado en birmano con algo de ingles; su comportamiento fuera de esos idiomas no esta documentado.
+- No modifica digitos por diseno, lo que puede ser una limitacion si se espera normalizacion numerica.
+- La licencia Gemma Terms of Use y la Gemma Prohibited Use Policy restringen ciertos usos; es necesario revisarlas antes de un despliegue comercial.
+- El modelo base es instructivo y conversacional, pero este ajuste espera un formato de prompt concreto de un solo turno de usuario; usarlo con otros formatos puede degradar el resultado.
+- No se documenta la longitud de contexto soportada, lo que limita la planificacion de entradas largas.
+- Riesgo de alucinacion y de alterar contenido no presente en la transcripcion: la model card advierte que solo se debe aceptar la salida si cada palabra emitida fue efectivamente escuchada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saturngod/gemma-3-270m-burmese-fix-GGUF
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Punto de partida del ajuste: https://huggingface.co/mlx-community/gemma-3-270m-it-bf16
-- Aplicacion SagarTan: https://github.com/saturngod/SagarTan
+- Repositorio SagarTan: https://github.com/saturngod/SagarTan
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Politica de usos prohibidos de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

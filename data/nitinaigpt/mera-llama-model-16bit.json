@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Llama (language model) - Wikipedia",
-      "url": "http://go/v1/AVMSDR5Qkn39ax7UsAH6rV46FT-tvL4v2t68pzz5gP7rJQybHJ1mdm7go3uf78hTZ4Rsmigkm5WCPYpLV9I_wpTbjmkoqNtnboln1OKuKZEaCRZaaYKCVxIVEnmbglhOkxGqj0pXctyTYioR0cpSrg5hYVIrQGVlFrE2KXw8M9WSKw1Vaa8YXFPL6YB2B-U0ITtL_OaOpsGVHAXzN2ISVJiQ-bFxVQU",
-      "snippet": "Llama models come in different sizes, ranging from 1 billion to 2 trillion parameters."
-    }
-  ]
+  "sources": []
 }

@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Rihai-479 es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario abhi-0404. Está especializado en la extracción de hechos y la clasificación de notas de caso relativas a la Sección 479 del BNSS (Bharatiya Nagarik Suraksha Sanhita), el código procesal penal indio que regula la elegibilidad para libertad bajo fianza de personas en prisión preventiva (undertrial). El modelo no decide por sí mismo: extrae los hechos estructurados de la nota y un motor de reglas externo emite la decisión final, de modo que el adaptador actúa como una ayuda de cribado (screening-aid) para operadores jurídicos.
+rihai-479-qwen3.5-4b es un adaptador LoRA (PEFT) publicado por abhi-0404 sobre el modelo base Qwen/Qwen3.5-4B, orientado a la extraccion de hechos juridicos y a la evaluacion de elegibilidad de libertad bajo fianza para presos preventivos en India, en el marco de la Seccion 479 del Bharatiya Nagarik Suraksha Sanhita (BNSS). El adaptador se entrena sobre el conjunto de datos abhi-0404/rihaibench-479 y esta disenado para alimentar un motor de reglas que toma la decision final, de modo que el modelo actua como extractor de hechos estructurados mas que como decisor autonomo.
 
-El modelo tiene 4.205.751.296 parámetros totales (heredados del base Qwen3.5-4B) y se distribuye como adaptador PEFT en safetensors, además de una versión GGUF. Soporta inglés, hindi y maratí, e incluye entrenamiento específico para hindi romanizado. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales más allá de las del modelo base.
+El modelo cubre ingles, hindi y marati, e incluye soporte para hindi romanizado segun las etiquetas del repositorio. Su relevancia practica radica en que reduce el coste de revision de expedientes penales en contextos de saturación judicial: el autor reporta mejoras sustanciales frente al modelo base sin entrenar en tareas de extraccion de hechos, con precisiones medias de hasta el 98,4 % en el conjunto de desarrollo y del 100 % en notas en marati.
 
-Su relevancia radica en el dominio tan concreto: la saturación de causas pendientes en la India hace que herramientas de cribado automático para evaluar elegibilidad bajo la Sección 479 BNSS tengan un valor práctico inmediato. El autor reporta mejoras sustanciales frente al Qwen3.5-4B sin entrenar, con un 98,4 % de decisiones correctas en el conjunto de test congelado frente al 82,9 % del base.
+El repositorio combina pesos PEFT en safetensors y una exportacion en GGUF, con licencia Apache 2.0 y un tamano total de 7,4 GB. No se dispone de informacion detallada sobre la arquitectura interna del modelo base ni sobre la longitud de contexto en la documentacion proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-4B) con adaptador LoRA (PEFT) |
-| Parámetros totales | 4.205.751.296 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (versión publicada); cuantizaciones específicas no disponibles |
-| Idiomas soportados | en, hi, mr (incluye hindi romanizado) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-4B; arquitectura del base no disponible |
+| Parametros totales | No disponible (el recuento de parametros del repositorio no esta verificado y no debe inferirse del tamano de pesos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles); pesos PEFT en safetensors |
+| Idiomas soportados | Ingles (en), hindi (hi), marati (mr); hindi romanizado segun etiquetas del repositorio |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), GGUF |
+| Formato de pesos | Safetensors (adaptador PEFT) y GGUF |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Libreria | peft |
+| Pipeline | text-generation |
+| Tamano del repositorio | 7,4 GB |
+| Dataset de entrenamiento/evaluacion | abhi-0404/rihaibench-479 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre Qwen/Qwen3.5-4B, un transformer decoder-only de 4.200 millones de parámetros. El adaptador se distribuye en formato PEFT y se carga sobre el modelo base; el repositorio incluye también una conversión a GGUF para inferencia con llama.cpp y similares. No se detalla en la información disponible la configuración exacta del LoRA (rango, alpha, capas objetivo) ni el número de tokens de entrenamiento.
+El modelo es un adaptador LoRA entrenado mediante PEFT sobre Qwen/Qwen3.5-4B. No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Las etiquetas del repositorio sugieren un enfoque de "adaptive data" y "adaption" orientado a extraccion de informacion juridica, pero no se detalla la metodologia.
 
-El entrenamiento se orienta a una tarea de extracción de información: dado un texto de nota de caso (en inglés, hindi o maratí, con variantes en hindi romanizado y ruidosas), el modelo extrae los hechos relevantes para la Sección 479 BNSS y un motor de reglas externo emite la decisión de elegibilidad. El autor reporta evaluación sobre el conjunto RihaiBench-479, con subconjuntos "dev", "messy" y tests congelados ("core", "Track B", "Marathi"). No se especifica si hubo RLHF o DPO; el pipeline declarado es text-generation con etiquetas de adaptación y cribado.
+La tarea principal es la extraccion de hechos relevantes para la Seccion 479 del BNSS, que regula la libertad bajo fianza de presos preventivos que han cumplido al menos la mitad de la pena maxima prevista para su delito. El adaptador produce una representacion de hechos que un motor de reglas externo utiliza para emitir la decision final ("Right decision"), lo que separa la extraccion semantica de la logica juridica determinista. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Extracción de hechos estructurados de notas de caso jurídicas relativas a la Sección 479 BNSS.
-- Clasificación de elegibilidad para libertad bajo fianza en el marco del BNSS indio, en conjunción con un motor de reglas externo.
-- Generación de texto conversacional en inglés, hindi y maratí.
-- Manejo de hindi romanizado y de entradas ruidosas ("messy").
-- Soporte multilingüe limitado a los tres idiomas declarados.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Extraccion de hechos juridicos estructurados a partir de notas de caso en el marco de la Seccion 479 del BNSS.
+- Generacion de texto conversacional en ingles, hindi y marati.
+- Procesamiento de hindi romanizado segun las etiquetas del repositorio.
+- Soporte multilingue limitado a los tres idiomas declarados (en, hi, mr).
+- Integracion con un motor de reglas externo para la decision de elegibilidad de fianza.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
+- No se documenta capacidad de razonamiento general, codigo o matematicas mas alla de lo que herede del modelo base Qwen/Qwen3.5-4B, del que no se aportan detalles.
 
 ## Casos de uso
 
-- Cribado de elegibilidad bajo la Sección 479 BNSS: el modelo extrae los hechos de la nota de caso y el motor de reglas decide si el recluso es elegible para libertad bajo fianza, reduciendo el trabajo manual de revisión inicial.
-- Asistencia a defensores públicos: procesamiento por lotes de notas de caso en hindi, maratí o hindi romanizado para priorizar qué expedientes revisar primero.
-- Digitalización de registros penitenciarios: conversión de notas en texto libre a hechos estructurados para su incorporación a bases de datos.
-- Control de calidad de expedientes: detección de notas con datos incompletos o inconsistentes antes de la revisión humana.
-- Investigación empírica sobre el sistema de justicia penal indio: extracción masiva de hechos para análisis estadístico de la aplicación de la Sección 479.
-- Soporte en juzgados de primera instancia: generación de resúmenes de hechos para que el juez o el secretario judicial revisen la elegibilidad con mayor rapidez.
-- Evaluación comparativa de herramientas jurídicas: referencia para medir la precisión de extracción en un dominio legal acotado frente al modelo base.
+- Triaje de expedientes de presos preventivos: el modelo extrae los hechos clave (delito imputado, pena maxima, tiempo en prision preventiva) de notas de caso en hindi, marati o ingles, y el motor de reglas decide si procede aplicar la Seccion 479 del BNSS. Es adecuado porque el autor reporta precisiones superiores al 93 % en conjuntos con ruido y del 100 % en notas en marati.
+- Asistencia a defensores publicos: revision rapida de notas de caso para identificar presos que podrian cumplir los requisitos de fianza, reduciendo el tiempo de lectura manual en entornos con alta carga de expedientes.
+- Extraccion de informacion en entornos con ruido: el adaptador mantiene precisiones del 94,9 % en el conjunto "messy" y del 93,9 % en "messy2", lo que lo hace util para notas redactadas de forma irregular o con abreviaturas.
+- Procesamiento multilingue en juzgados indios: al cubrir hindi, marati e hindi romanizado, permite procesar notas redactadas en distintos idiomas sin cambiar de modelo.
+- Filtrado previo en pipelines de analisis juridico: el modelo actua como primer extractor de hechos antes de pasar la informacion a un sistema de reglas o a un revisor humano, lo que reduce el volumen de casos que requieren atencion manual.
+- Evaluacion comparativa de modelos juridicos: el conjunto RihaiBench-479 permite medir el impacto del ajuste fino frente al modelo base (98,4 % frente a 83,3 % en el conjunto de desarrollo), lo que lo convierte en una referencia para experimentos de adaptacion de dominio.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados), sobre RihaiBench-479. Métrica: porcentaje de decisiones correctas emitidas por el motor de reglas a partir de los hechos extraídos.
+Los resultados declarados por el autor (no verificados) corresponden a la tarea "Section 479 BNSS fact extraction, decided by a rule engine" sobre el conjunto abhi-0404/rihaibench-479. La metrica es el porcentaje de decisiones correctas emitidas por el motor de reglas tras la extraccion.
 
-| Conjunto | Notas | Rihai-479 (run 1) | Rihai-479 (media de 3) | Qwen3.5-4B sin entrenar |
+| Conjunto | Notas | Rihai-479 run 1 (%) | Rihai-479 media de 3 runs (%) | Qwen3.5-4B sin entrenar (%) |
 |---|---|---|---|---|
 | dev | 300 | 98,3 | 98,4 | 83,3 |
 | messy | 240 | 94,2 | 94,9 | 80,0 |
 | messy2 | 240 | 93,3 | 93,9 | 85,8 |
 | messy3 | 114 | 80,7 | 81,3 | 66,7 |
-| core (test congelado) | 700 | 98,9 | 98,4 | 82,9 |
-| Track B, todos (test congelado) | 200 | 93,0 | 94,3 | 86,5 |
-| Track B, limpios (test congelado) | 163 | 91,4 | 93,0 | 86,5 |
-| Maratí, todos (test congelado) | 200 | 100,0 | 100,0 | 87,5 |
-| Maratí, sin etiquetar (test congelado) | 177 | 100,0 | 100,0 | 87,6 |
+| core (frozen test) | 700 | 98,9 | 98,4 | 82,9 |
+| Track B, all items (frozen test) | 200 | 93,0 | 94,3 | 86,5 |
+| Track B, clean items (frozen test) | 163 | 91,4 | 93,0 | 86,5 |
+| Marathi, all notes (frozen test) | 200 | 100,0 | 100,0 | 87,5 |
+| Marathi, untagged notes (frozen test) | 177 | 100,0 | 100,0 | 87,6 |
+
+No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA es pequeño (repo de 7,4 GB incluye base y GGUF); el modelo base de 4.200 millones de parámetros en FP16 requiere aproximadamente 8-9 GB de VRAM.
-- En cuantización GGUF de 4 bits, el modelo puede caber en GPUs consumer de 6-8 GB (RTX 3060, RTX 4060, RTX 2070).
-- GPU recomendadas: RTX 4090, A100, H100 para despliegues de mayor volumen; RTX 3090/4090 suficientes para FP16.
-- Cabe en GPU consumer: sí, en cuantizaciones GGUF de 4-5 bits.
-- Opciones de despliegue: llama.cpp y Ollama (vía GGUF), vLLM y TGI (vía PEFT sobre el base), transformers con PEFT.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El recuento de parametros del repositorio no esta verificado y no debe inferirse del tamano de pesos (7,4 GB). Al tratarse de un adaptador LoRA sobre un modelo base de 4B, el consumo real dependera del modelo base y de la cuantizacion elegida.
+- GPU recomendadas: no disponible en la documentacion proporcionada. Al estar disponible en GGUF, es previsible que pueda ejecutarse en GPU de consumo, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible.
+- Opciones de despliegue: el repositorio incluye pesos PEFT (safetensors) y GGUF, lo que permite despliegue con llama.cpp y Ollama en el caso de GGUF; para PEFT se requiere cargar el modelo base Qwen/Qwen3.5-4B junto con el adaptador. No se documenta compatibilidad con vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| Rihai-479 (este) | 4,2 B (LoRA sobre Qwen3.5-4B) | no disponible | Extracción jurídica BNSS Sección 479 | Apache 2.0 |
-| Qwen3.5-4B (base) | 4,2 B | no disponible | Propósito general | Apache 2.0 |
-| Alternativas de extracción jurídica en hindi/maratí | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables en la misma categoria (adaptadores LoRA juridicos para el BNSS indio) en la documentacion proporcionada. La unica comparacion disponible es frente al modelo base sin entrenar, Qwen/Qwen3.5-4B, cuyos resultados se incluyen en la tabla de benchmarks: el adaptador mejora la precision entre 15 y 12,5 puntos porcentuales en los conjuntos evaluados (por ejemplo, 98,4 % frente a 83,3 % en dev, y 100 % frente a 87,5 % en marati).
 
-No se dispone de información sobre otros adaptadores o modelos especializados comparables en este dominio concreto.
+| Modelo | Parametros | Contexto | Rendimiento (dev, media 3 runs) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rihai-479-qwen3.5-4b | No disponible | No disponible | 98,4 % | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | No disponible | No disponible | 83,3 % | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo no decide por sí mismo: requiere un motor de reglas externo que emita la decisión final; su salida son hechos extraídos.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente.
-- El rendimiento cae de forma notable en entradas ruidosas: 81,3 % en messy3 frente al 98,4 % en el test core.
-- Riesgo de alucinación en la extracción de hechos: una extracción incorrecta puede propagarse a una decisión errónea del motor de reglas.
-- Cobertura lingüística limitada a inglés, hindi y maratí; no se documenta soporte de otras lenguas indias.
-- Uso previsto como ayuda de cribado, no como sustituto de la revisión jurídica humana.
-- Licencia Apache 2.0, pero sujeta a las condiciones del modelo base Qwen3.5-4B.
-- No se documentan sesgos específicos, pero al operar sobre datos jurídicos indios puede heredar sesgos del corpus de entrenamiento.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados; deben interpretarse con cautela.
+- El modelo esta especializado en una unica tarea (extraccion de hechos para la Seccion 479 del BNSS) y no se documenta su comportamiento en otras tareas juridicas o generales.
+- El rendimiento cae de forma notable en el conjunto messy3 (81,3 % de media frente al 98,4 % en dev), lo que indica sensibilidad a la calidad y formato de las notas de entrada.
+- No se documentan sesgos conocidos, pero el entrenamiento en un dominio juridico indio concreto puede limitar la generalizacion a otros marcos legales o paises.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al tratarse de un modelo de lenguaje de 4B ajustado con LoRA, existe riesgo de extraer hechos inexistentes en notas ambiguas.
+- La longitud de contexto no esta documentada, lo que impide garantizar el procesamiento de expedientes largos.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen3.5-4B, que no se detalla en la informacion proporcionada.
+- El modelo no emite la decision final por si mismo: depende de un motor de reglas externo, por lo que su uso en produccion exige implementar y validar dicho motor.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su integracion en pipelines complejos sin capas adicionales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abhi-0404/rihai-479-qwen3.5-4b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset: https://huggingface.co/datasets/abhi-0404/rihaibench-479
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/abhi-0404/rihai-479-qwen3.5-4b
+- Dataset RihaiBench-479: https://huggingface.co/datasets/abhi-0404/rihaibench-479
+- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

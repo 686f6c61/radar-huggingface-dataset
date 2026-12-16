@@ -5,10 +5,10 @@
   "author": "wesjos",
   "url": "https://huggingface.co/wesjos/Qwen3.5-4B-gpt4o",
   "created_at": "2026-12-14T13:59:29.000Z",
-  "updated_at": "2026-12-14T15:23:42.000Z",
+  "updated_at": "2026-12-16T14:29:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "text-generation",
+  "pipeline_tag": "image-text-to-text",
   "library": "transformers",
   "languages": [
     "en"
@@ -23,7 +23,6 @@
     "conversational",
     "assistant",
     "structured-output",
-    "text-generation",
     "en",
     "zh",
     "base_model:Qwen/Qwen3.5-4B",
@@ -33,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 86,
+  "downloads_30d": 110,
   "trending_score": 0,
   "parameters": 4659865088,
   "parameters_human": "4.66B",

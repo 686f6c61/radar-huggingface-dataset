@@ -2,95 +2,90 @@
 
 ## Resumen
 
-Whisper large-v3 fine-tuneado para reconocimiento automático de habla (ASR) en putonghua (mandarín estándar). Lo desarrolla el usuario JifenA en el contexto de un trabajo académico (asignaturas IERG4320 / IEMS5726A) y parte de los pesos de `Systran/faster-whisper-large-v3`, que son los mismos que `openai/whisper-large-v3` pero convertidos a CTranslate2. El ajuste es de parámetros completos sobre las 1,54 mil millones de parámetros del modelo, sin adaptadores, usando el corpus AISHELL-1 en su espejo `knoveleng/aishell1-mandarin`.
+`JifenA/whisper-large-v3-zh-aishell-finetune` es un ajuste fino completo (full fine-tune, sin adaptadores) del modelo OpenAI Whisper large-v3, partiendo de los pesos ya convertidos a CTranslate2 publicados como `Systran/faster-whisper-large-v3`. El modelo resultante está especializado en reconocimiento automático del habla (ASR) en mandarín (putonghua) y se distribuye directamente en formato CTranslate2 para cargarse con la librería `faster-whisper`. Lo firma el usuario JifenA y lleva las etiquetas de un trabajo académico (IERG4320 / IEMS5726A).
 
-El problema que aborda es concreto: mejorar la tasa de error de caracteres (CER) del Whisper large-v3 original en mandarín sobre un dominio acotado de habla de laboratorio (lectura de frases, audio limpio). El resultado publicado es una reducción del CER de corpus del 8,77 % al 8,20 % y del CER medio por utterance del 10,02 % al 8,59 % sobre un shard de test retenido de AISHELL-1. El modelo se distribuye directamente en formato CTranslate2, de modo que se carga con `faster-whisper` sin conversión previa.
+El ajuste se realizó sobre el espejo de AISHELL-1 (`knoveleng/aishell1-mandarin`), con 3432 enunciados de entrenamiento (4,3 horas de audio) y 100 enunciados reservados para evaluación. Sobre ese conjunto de test, el modelo reduce el CER del corpus del 8,77 % al 8,20 % y el CER medio del 10,02 % al 8,59 % respecto al modelo base.
 
-Es relevante ahora por su perfil de despliegue: 3,1 GB de repositorio, inferencia en fp16 sobre GPU de consumo y un pipeline estándar de `faster-whisper` con `language="zh"`. No obstante, el alcance del ajuste es limitado (4,3 horas de audio de entrenamiento, 100 utterances de evaluación), por lo que debe tratarse como un experimento reproducible más que como un modelo de producción general.
+Su relevancia práctica es limitada pero concreta: es un ejemplo reproducible de fine-tune de bajo coste (21,7 minutos en una RTX 4070 de 12 GB, 6,83 GB de VRAM pico) que mejora ligeramente el reconocimiento de mandarín sin cambiar la interfaz de despliegue de `faster-whisper`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3), pesos en formato CTranslate2 |
-| Parametros totales | 1,54 mil millones (1.54 B), ajuste completo de todos los parámetros |
+| Arquitectura | Whisper large-v3 (transformer encoder-decoder con entrada de espectrograma mel) |
+| Parametros totales | 1,54 B (todos entrenados en el fine-tune) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (Whisper procesa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | el repo se publica en CTranslate2; la model card usa `compute_type="float16"`; no se detallan otras variantes (int8, int8_float16) en la información disponible |
-| Idiomas soportados | zh (mandarín, putonghua); el modelo base soporta multilingüe pero el fine-tune está orientado a chino |
-| Licencia | apache-2.0 |
-| Formato de pesos | CTranslate2 (cargable con `faster-whisper`); no se indica disponibilidad de safetensors ni GGUF |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
+| Tipos de cuantizacion | CTranslate2: float16 (indicado en el ejemplo de uso); otras precisiones soportadas por CTranslate2 no documentadas en la ficha |
+| Idiomas soportados | zh (mandarín); el modelo base soporta multilingüe, pero el fine-tune está orientado a chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | CTranslate2 (modelo convertido para `faster-whisper`) |
 | Tamano del repositorio | 3,1 GB |
-| Modelo base | Systran/faster-whisper-large-v3 |
-| Dataset de entrenamiento | knoveleng/aishell1-mandarin (espejo de AISHELL-1) |
-| Métrica declarada | CER |
+| Modelo base | `Systran/faster-whisper-large-v3` |
+| Dataset de entrenamiento | `knoveleng/aishell1-mandarin` (espejo de AISHELL-1) |
+| Libreria | ctranslate2 / faster-whisper |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper large-v3: un transformer encoder-decoder con entrada de espectrograma mel y salida de tokens de texto, con 1,54 B de parámetros. El fine-tune es de parámetros completos (no LoRA ni adaptadores) sobre los pesos ya convertidos a CTranslate2 de `Systran/faster-whisper-large-v3`. El entrenamiento se realizó con 3.432 utterances (4,3 horas de audio) del corpus AISHELL-1 y se reservaron 100 utterances para evaluación.
+El modelo mantiene la arquitectura estándar de Whisper large-v3: un encoder-decoder transformer que recibe características mel-filterbank del audio y genera tokens de transcripción. El fine-tune es de parámetros completos (los 1,54 B), sin LoRA ni adaptadores, partiendo de los pesos de `Systran/faster-whisper-large-v3`.
 
-Detalles del recetario: hardware NVIDIA GeForce RTX 4070 de 12 GB, precisión bf16, gradient checkpointing y optimizador Adafactor, con batch 2 y acumulación de gradiente 8, learning rate 1e-5 y 429 pasos de optimizador en 21,7 minutos de reloj. El pico de VRAM fue de 6,83 GB. La pérdida en los 4 canales de mel-filterbank está enmascarada, y el decoder se entrena con el prompt `<|zh|><|transcribe|><|notimestamps|>` para conservar el comportamiento sin timestamps usado por la aplicación desplegada. No se menciona RLHF, DPO ni decodificación especulativa.
+El entrenamiento usó 3432 enunciados (4,3 horas de audio) del espejo de AISHELL-1, con 100 enunciados reservados para evaluación. Se ejecutó en una NVIDIA GeForce RTX 4070 de 12 GB en bf16 con gradient checkpointing y el optimizador Adafactor, a batch 4 × acumulación 2, learning rate 1e-5 y 429 pasos de optimizador en 21,7 minutos (3,04 s por paso, 6,83 GB de VRAM pico). La pérdida en los 4 canales mel-filterbank está enmascarada y el decoder se entrena con el prompt `<|zh|><|transcribe|><|notimestamps|>` para conservar el comportamiento sin timestamps usado en la aplicación desplegada. No se documenta uso de RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Transcripción de voz a texto en mandarín (putonghua) sobre audio de entrada.
-- Salida sin timestamps por diseño (prompt `notimestamps`), orientada a texto plano concatenado.
+- Reconocimiento automático del habla en mandarín (putonghua) a partir de audio.
+- Transcripción sin timestamps por defecto, forzada mediante el prompt de decoder `<|zh|><|transcribe|><|notimestamps|>`.
 - Decodificación con beam search (el ejemplo de uso emplea `beam_size=5`).
-- Carga directa en `faster-whisper` con `compute_type="float16"` sobre CUDA.
-- Soporte de selección explícita de idioma mediante `language="zh"`.
-- No se documentan tool calling, function calling, capacidades de agente, visión, audio de salida ni modo de razonamiento extendido.
-- Capacidad multilingüe heredada del modelo base no validada en este fine-tune; el autor declara únicamente `zh`.
+- Ejecución acelerada en GPU mediante CTranslate2 (`compute_type="float16"`).
+- No se documentan capacidades de traducción, diarización, tool calling, agentes ni visión; el alcance es ASR en chino.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en mandarín: el modelo procesa audio en ventanas de 30 s y devuelve texto concatenado sin timestamps, adecuado para generar actas o resúmenes posteriores en un pipeline ASR + LLM.
-- Subtitulado interno de material audiovisual en chino: al conservar el comportamiento sin timestamps, encaja en flujos donde los subtítulos se alinean después con otra herramienta o donde solo se necesita el texto.
-- Indexación y búsqueda de archivos de audio: transcripción masiva con `faster-whisper` en GPU de consumo para alimentar un índice de texto sobre grabaciones en mandarín.
-- Prototipado académico y reproducción de experimentos: el recetario de entrenamiento es explícito (comando `finetune.py`, hiperparámetros y hardware), lo que permite replicar el ajuste sobre AISHELL-1 u otros corpus.
-- Evaluación comparativa de ASR en chino: sirve como punto de referencia fine-tuneado frente al large-v3 base con la misma métrica CER sobre el mismo shard de test.
-- Asistencia a la transcripción en entornos con GPU de 12 GB: el pico de VRAM en entrenamiento (6,83 GB) y la inferencia en fp16 permiten desplegarlo en estaciones de trabajo con RTX 4070 o similares.
-- Preprocesado para sistemas de diálogo por voz en mandarín: la salida de texto puede alimentar un motor de intenciones o un LLM, siempre que el dominio de audio se parezca al de AISHELL-1 (habla leída, limpia).
+- Transcripción de audio en mandarín en aplicaciones de voz: el modelo se carga con `faster-whisper` y transcribe ficheros WAV con `language="zh"`, manteniendo el formato sin timestamps que espera la aplicación desplegada.
+- Subtitulado o dictado en chino en entornos con GPU modesta: al ser CTranslate2 en float16, se puede servir en GPUs de consumo con latencia baja y sin necesidad de convertir pesos.
+- Evaluación académica de fine-tuning de ASR: sirve como referencia reproducible de un ajuste completo de Whisper large-v3 sobre AISHELL-1 con receta y métricas publicadas (CER de corpus y CER medio/mediana).
+- Prototipado de pipelines de voz a texto en mandarín con `faster-whisper`, aprovechando la compatibilidad directa con la API de la librería (`WhisperModel`, `transcribe`).
+- Benchmarking de cuantización y precisión: permite comparar float16 frente a otras precisiones de CTranslate2 sobre el mismo conjunto de evaluación en chino.
+- Integración en servicios de transcripción de dominio acotado (por ejemplo, audio de laboratorio o docencia) donde el vocabulario y las condiciones acústicas se parecen a las de AISHELL-1.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un shard de test retenido de AISHELL-1 (100 utterances):
+Resultados publicados por el autor sobre el shard de test reservado de AISHELL-1 (100 enunciados):
 
-| Modelo | CER de corpus | CER medio |
-|---|---:|---:|
-| Systran/faster-whisper-large-v3 (base) | 8,77 % | 10,02 % |
-| Este fine-tune | 8,20 % | 8,59 % |
+| Modelo | CER de corpus | CER medio | CER mediana |
+|---|---:|---:|---:|
+| `Systran/faster-whisper-large-v3` (base) | 8,77 % | 10,02 % | 0,00 % |
+| Este fine-tune | 8,20 % | 8,59 % | 5,56 % |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el autor reporta 6,83 GB de pico durante el entrenamiento en bf16 con gradient checkpointing, por lo que la inferencia en fp16 debería quedar por debajo de esa cifra.
-- GPU recomendadas: NVIDIA GeForce RTX 4070 (12 GB) es el hardware usado en el entrenamiento; cualquier GPU con al menos ~7 GB de VRAM y soporte CUDA es candidata para fp16.
-- Cabe en GPU de consumo: sí, según el hardware de entrenamiento reportado; no se confirma en tarjetas de 8 GB ni en GPUs sin CUDA.
-- Opciones de despliegue: `faster-whisper` con backend CTranslate2 (`WhisperModel("REPO_ID", device="cuda", compute_type="float16")`); no se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 3,1 GB y el ejemplo usa float16 en GPU. Como referencia, el fine-tune completo requirió 6,83 GB de VRAM pico en entrenamiento con gradient checkpointing.
+- GPU recomendadas: no documentadas. El entrenamiento se realizó en una NVIDIA GeForce RTX 4070 de 12 GB.
+- GPU de consumo: cabe en GPUs de consumo de gama media-alta con al menos 12 GB para el ajuste; para inferencia en float16 el requisito es menor, aunque el autor no lo especifica.
+- Opciones de despliegue: `faster-whisper` sobre CTranslate2 (formato nativo del repo). No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles para inferencia; en entrenamiento se midieron 3,04 s por paso de optimizador y 21,7 minutos totales para 429 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / audio | CER en AISHELL-1 (test retenido) | Licencia | Formato |
+| Modelo | Parametros | Contexto de audio | CER en AISHELL-1 test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este fine-tune (JifenA) | 1,54 B | ventanas de 30 s | 8,20 % corpus / 8,59 % medio | apache-2.0 | CTranslate2 |
-| Systran/faster-whisper-large-v3 | 1,54 B | ventanas de 30 s | 8,77 % corpus / 10,02 % medio | apache-2.0 | CTranslate2 |
-| openai/whisper-large-v3 | 1,54 B | ventanas de 30 s | no disponible en la información proporcionada | apache-2.0 | safetensors / PyTorch |
+| Este fine-tune | 1,54 B | 30 s (Whisper) | 8,20 % (corpus), 8,59 % medio | Apache 2.0 | Hugging Face, formato CTranslate2 |
+| `Systran/faster-whisper-large-v3` | 1,54 B | 30 s (Whisper) | 8,77 % (corpus), 10,02 % medio | Apache 2.0 | Hugging Face, formato CTranslate2 |
+| `openai/whisper-large-v3` | 1,54 B | 30 s (Whisper) | no disponible en la información | Apache 2.0 | Hugging Face, safetensors |
 
-La comparación se limita al modelo base del que deriva, ya que no se aportan datos de otros sistemas ASR en chino (por ejemplo, modelos especializados en mandarín) en la información disponible.
+La comparación se limita al modelo base y a la versión original de OpenAI; no se dispone de datos de otros modelos ASR en chino en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Corpus de entrenamiento muy pequeño: 4,3 horas de audio y 3.432 utterances, lo que limita la generalización fuera del dominio de AISHELL-1 (habla leída, audio limpio, sin ruido de fondo ni solapamientos).
-- Evaluación sobre solo 100 utterances: la mejora de CER (0,57 puntos de corpus, 1,43 puntos de media) tiene un margen de error amplio y no se reportan intervalos de confianza ni múltiples semillas.
-- Sin timestamps por diseño: el prompt `notimestamps` impide obtener marcas temporales, lo que descarta su uso directo en subtitulado sincronizado.
-- Idioma restringido a `zh`: no se valida el comportamiento multilingüe heredado del base; usarlo con otros idiomas puede degradar la calidad sin aviso.
-- Riesgo de alucinación: como todo modelo Whisper, puede generar texto plausible en segmentos de silencio o ruido; no se documentan mecanismos de mitigación.
-- Sesgos: no se documentan análisis de sesgo por acento, género o variedad dialectal; el corpus AISHELL-1 está sesgado hacia hablantes de mandarín estándar.
-- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene verificar las condiciones del corpus AISHELL-1 para usos derivados.
-- Madurez: 0 descargas y 0 likes en el momento de la ficha, sin revisión comunitaria; tratarlo como artefacto experimental.
-- Formato único CTranslate2: no hay safetensors ni GGUF publicados, lo que limita su uso fuera de `faster-whisper` sin conversión adicional.
+- El fine-tune se entrenó con solo 4,3 horas de audio (3432 enunciados), por lo que la mejora observada es pequeña (0,57 puntos de CER de corpus) y puede no generalizar a dominios, acentos o condiciones acústicas distintas de AISHELL-1.
+- La evaluación se hizo sobre 100 enunciados reservados, una muestra reducida que limita la fiabilidad estadística de las métricas.
+- El modelo está orientado a mandarín; no se documenta el comportamiento en otros idiomas ni en variedades dialectales.
+- Riesgo de alucinación en ASR: como cualquier Whisper, puede generar texto plausible en segmentos con ruido o silencio; no se documentan mecanismos de mitigación.
+- El prompt de decoder fuerza `<|zh|><|transcribe|><|notimestamps|>`; usarlo con otras opciones (timestamps, traducción) puede degradar el rendimiento respecto al modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset AISHELL-1 y del modelo base para despliegues en producción.
+- No se documentan sesgos específicos del fine-tune; los sesgos heredados de Whisper large-v3 no están evaluados en la ficha.
 
 ## Enlaces
 
@@ -99,4 +94,3 @@ La comparación se limita al modelo base del que deriva, ya que no se aportan da
 - Dataset: https://huggingface.co/datasets/knoveleng/aishell1-mandarin
 - Repositorio de `faster-whisper`: no disponible en la información proporcionada
 - Paper de Whisper: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada

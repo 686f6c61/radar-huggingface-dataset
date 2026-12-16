@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Laavanjan/youtube-comment-sentiment-roberta-onnx",
+  "slug": "laavanjan-youtube-comment-sentiment-roberta-onnx",
+  "author": "Laavanjan",
+  "url": "https://huggingface.co/Laavanjan/youtube-comment-sentiment-roberta-onnx",
+  "created_at": "2026-12-16T12:39:27.000Z",
+  "updated_at": "2026-12-16T12:39:57.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "sentiment-analysis",
+    "youtube",
+    "int8",
+    "text-classification",
+    "en",
+    "dataset:AmaanP314/youtube-comment-sentiment",
+    "base_model:cardiffnlp/twitter-roberta-base-sentiment-latest",
+    "base_model:quantized:cardiffnlp/twitter-roberta-base-sentiment-latest",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 125405048,
+  "storage_human": "125 MB",
+  "context_length": null,
+  "base_model": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

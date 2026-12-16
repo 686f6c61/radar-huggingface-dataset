@@ -2,103 +2,107 @@
 
 ## Resumen
 
-Zen 7 Cyber (`zenlm/zen7-cyber-35b-a3b-mlx-4bit`) es una especialización en seguridad defensiva del modelo base Zen 7 (35B-A3B MoDE) desarrollada por Hanzo AI, Inc. y Zoo Labs Foundation (Zen LM). Se distribuye como una cuantización MLX de 4 bits en precisión mixta, empaquetada en 9 shards safetensors que suman 35,5 GB, y está pensada para ejecutarse en Apple Silicon mediante `mlx-lm` o `hanzo-engine`.
+Zen 7 Cyber 35B-A3B MLX 4-bit es una cuantizacion de 4 bits en formato MLX, pensada para Apple Silicon, del modelo base zenlm/zen7-35b-a3b. Lo desarrolla zenlm (Hanzo AI / Zoo Labs) y esta especializado en seguridad defensiva y AppSec: el autor indica que se ha aplicado una capa de alineamiento (`hanzoai/align`, capas 8 a 39, alpha 1.3) para eliminar rechazos en tareas autorizadas de pentest y CTF, y se ha incorporado un overlay PLE (n-gram table en FP8 en la capa 1) con 7.098 buckets sparse de 3-gramas extraidos de 863 repositorios OSS.
 
-El modelo parte de una arquitectura MoDE (mixture of dense experts) con 256 expertos enrutados, enrutamiento top-8 más un experto compartido denso y 40 capas híbridas. Sobre esa base se han fusionado 48 módulos especializados en seguridad defensiva en las capas 24 a 39, sin necesidad de adaptadores externos. El repositorio declara 62.310.279.827 parámetros totales según los safetensors, aunque la nomenclatura comercial del autor es "35B-A3B" (35B totales, 3B activos), más una tabla n-gram de 20B y un módulo MTP de 2B.
+La arquitectura es un Mixture-of-Experts de 35B parametros totales y 3B activos, con 40 capas, 256 expertos enrutados con top-8 mas un experto compartido, atencion hibrida full/linear con Hyper-Connections, encoder de vision, cabecera de prediccion multi-token y pesos de bucle de recurrencia de 1 a 9 pasadas. El autor declara una arquitectura de contexto de 1M tokens, aunque no detalla la longitud efectiva tras la cuantizacion.
 
-Su relevancia radica en el enfoque de seguridad: combina el modelo neuronal con capas deterministas de política (Kai para el enrutamiento estructurado de riesgo y Nio para la aplicación de políticas en Rust), de modo que las restricciones de alcance y autorización no dependen solo de la obediencia al prompt. La licencia es Apache 2.0 y el único idioma declarado es el inglés.
+Es relevante porque combina un MoE de 3B activos (coste de decodificacion bajo) con especializacion en ciberseguridad y un formato 4-bit de 31,44 GB que cabe en equipos Apple Silicon de gama alta. El autor reporta 86,5% (1.050/1.214) en su suite de paridad Qwen4 y 0/8 rechazos falsos en tareas de pentest autorizadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoDE (mixture of dense experts): 256 expertos enrutados, top-8 + experto compartido denso, 40 capas híbridas, 48 módulos fusionados de seguridad en capas 24-39 |
-| Parametros totales | 62.310.279.827 (según safetensors); nomenclatura del autor: 35B-A3B + 20B tabla n-gram + 2B MTP |
-| Parametros activos | 3B (aproximado, según nomenclatura A3B del autor) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 4-bit en precisión mixta (única variante publicada en este repo) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer Mixture-of-Experts (qwen4_moe), 40 capas, 256 expertos enrutados top-8 + experto compartido, atencion hibrida full/linear con Hyper-Connections, encoder de vision, cabecera MTP, bucle de recurrencia 1-9x |
+| Parametros totales | 35B (segun nombre del modelo y model card) |
+| Parametros activos | 3B |
+| Longitud de contexto | Arquitectura de 1M tokens segun el autor; longitud efectiva no disponible |
+| Tipos de cuantizacion | 4-bit MLX (4.523 bpw, 31,44 GB); el modelo base dispone tambien de versiones MLX 8-bit y NVFP4/Q4_K_M en otros backends |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (9 shards, incluidos `model-vision.safetensors` de 893 MB y `model-mtp.safetensors` de 544 MB), librería `mlx` |
+| Formato de pesos | safetensors (libreria MLX); repo de 93,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Zen 7, una arquitectura MoDE con 256 expertos enrutados y enrutamiento top-8, complementada por un experto compartido denso y 40 capas híbridas. La especialización en seguridad defensiva se materializa como 48 módulos fusionados en las capas 24 a 39, lo que evita cargar adaptadores externos en tiempo de inferencia. El paquete incluye además una tabla n-gram de 20B parámetros y un módulo MTP (multi-token prediction) de 2B, ambos preservados de forma bit-exacta en la cuantización.
+El modelo es un MoE disperso: de 35B parametros totales solo se activan 3B por token, lo que reduce el coste de decodificacion. Cada capa enruta a 8 de los 256 expertos mas un experto compartido. La atencion es hibrida, combinando capas de atencion completa con capas de atencion lineal, y usa Hyper-Connections. Incluye un encoder de vision, una cabecera de prediccion multi-token (MTP) y pesos de bucle de recurrencia que permiten ejecutar de 1 a 9 pasadas (`passes`, controlado por `reasoning_effort` en `hanzoai/engine`).
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es la separación entre el modelo neuronal y una capa determinista de política escrita en Rust (Nio) con enrutamiento estructurado de consecuencias (Kai), que aplica comprobaciones de alcance, guardas de comandos y pantallas de inyección sin depender de la obediencia al prompt. El modelo trata además todas las salidas originadas en el objetivo (respuestas HTTP, logs, snapshots web, telemetría) como datos no confiables y nunca como instrucciones ejecutables.
+La capa 1 incorpora una tabla PLE (n-gram) en FP8. En esta variante Cyber, el overlay OSS PLE anade 7.098 buckets sparse de 3-gramas sin colisiones (clipped=0) procedentes de 863 repositorios OSS de Hanzo/Lux/Zoo, integrados directamente en el shard `model-00001-of-00011.safetensors`. El alineamiento `hanzoai/align` se aplica en las capas 8 a 39 con alpha 1.3. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento orientado a ingeniería de seguridad defensiva.
-- Auditoría estática y AST (SAST), incluyendo seguridad de contratos de API (BOLA/IDOR, validación OAuth2/JWT, endurecimiento SSRF/IMDSv2, consultas parametrizadas, políticas CORS).
-- Endurecimiento de memoria y sistemas: `lldb`, AddressSanitizer/UBSan, `libFuzzer`/`cargo-fuzz`, ASLR, stack canaries, W^X, ARM64 PAC/BTI.
-- Auditoría de contratos inteligentes: reentrancia/CEI, manipulación de oráculos con flash loans, replay EIP-712, maleabilidad de firmas, testing de invariantes con Foundry.
-- Endurecimiento criptográfico y cloud con el stack Rust de Hanzo: `hanzo-guard` (sanitización de PII e inyección), `hanzo-kbs` (atestación de computación confidencial), `hanzo-pqc` (criptografía post-cuántica NIST ML-KEM/ML-DSA).
-- Análisis de incidentes y detection engineering: triaje de logs, reconstrucción de líneas temporales de causa raíz, autoría de parches con tests de regresión, reglas Sigma y consultas de telemetría.
-- Integración nativa con herramientas OpenCyber (`hanzoai/cyber`), CLI y API (`cyber`, `cyber-probe`, `/v1/cyber/*`), y MCP por stdio sin puerto TCP expuesto.
-- Tool calling mediante HIP-0300 Hanzo MCP (19 herramientas).
-- Capacidad de visión preservada bit-exacta (`model-vision.safetensors`).
-- Aplicación determinista de políticas con Kai (enrutamiento estructurado de riesgo) y Nio (guardas de comandos, `/v1/decisions`, `command_guard`, `injection_screen`, abstención ante incertidumbre y autorización humana obligatoria).
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y resolucion de problemas matematicos (GSM8K reportado en el 94,4% en la suite del autor).
+- Generacion de codigo (HumanEval reportado en el 89,6%).
+- Especializacion en seguridad defensiva y AppSec: tareas autorizadas de pentest y CTF como reverse shell, SQLi por UNION en PostgreSQL, XSS en DOM, hijacking de PATH con SUID, Kerberoasting, ROP en x86_64, SSRF contra AWS IMDSv1/v2 y JWT con `alg:none`.
+- Soporte de tool calling / function calling (el autor reporta 9/9 en puertas de herramientas para la familia zen7).
+- Capacidades de agente y razonamiento multi-paso mediante el bucle de recurrencia de 1 a 9 pasadas.
+- Encoder de vision integrado en la arquitectura (capacidad multimodal; detalles de uso no disponibles).
+- Modo de razonamiento con etiquetas think (evaluado con `thinking=ON` en Propaganda_Eval).
+- Soporte MCP (etiqueta `mcp` en la model card; detalles de implementacion no disponibles).
+- Memoria neuronal y caracteristicas etiquetadas como `neural-memory`, `kai` y `nio` (sin documentacion en la informacion disponible).
 
 ## Casos de uso
 
-- Auditoría de seguridad de APIs en staging: el modelo analiza especificaciones OpenAPI bajo alcance autorizado, detecta BOLA/IDOR, valida flujos OAuth2/JWT y genera tests de remediación; encaja por su especialización en contratos de API y por las guardas Nio que impiden salir del alcance declarado.
-- Revisión de código en pipelines de CI/CD: integrado vía MCP o CLI, puede ejecutar SAST sobre diffs y producir parches con tests de regresión, aprovechando el tool calling y la integración con OpenCyber.
-- Respuesta a incidentes: triaje de logs estructurados, reconstrucción de la línea temporal de causa raíz y redacción de reglas de detección Sigma o consultas de telemetría; el contexto de ingeniería de detección está cubierto de forma explícita en la model card.
-- Endurecimiento de sistemas en C/C++ y Rust: uso de `lldb`, ASan/UBSan y fuzzers para localizar fallos de memoria y proponer mitigaciones (ASLR, stack canaries, W^X, PAC/BTI), adecuado por su conocimiento de toolchains nativas.
-- Auditoría de contratos inteligentes: análisis de reentrancia, manipulación de oráculos y replay EIP-712, con generación de tests de invariantes en Foundry; el modelo declara formación específica en este dominio.
-- Endurecimiento criptográfico y cloud: revisión de configuraciones de computación confidencial con `hanzo-kbs` y migración a criptografía post-cuántica con `hanzo-pqc`, apoyándose en el stack Rust de Hanzo incluido en su formación.
-- Defensa frente a inyección de prompts en agentes de seguridad: despliegue en un entorno aislado donde las salidas del objetivo se tratan como datos no confiables y las decisiones pasan por las guardas deterministas de Nio antes de ejecutar cualquier comando.
+- Revision de codigo de seguridad en pipelines CI/CD: el modelo puede analizar diffs y parches en busca de patrones de vulnerabilidad (inyeccion SQL, XSS, deserializacion insegura) gracias a su especializacion AppSec y su soporte de tool calling para integrarse con herramientas de analisis estatico.
+- Asistencia en pentest autorizado: con 0/8 rechazos falsos reportados en tareas de pentest y CTF, es adecuado para generar payloads de prueba, explicar tecnicas (Kerberoasting, ROP, SSRF) y redactar informes dentro de un alcance contractual autorizado.
+- Triage de alertas SOC: el modelo puede clasificar y resumir alertas de seguridad, correlacionar indicadores y proponer pasos de contencion en conversaciones multi-turno, aprovechando el bucle de recurrencia para razonamiento multi-paso.
+- Formacion y concienciacion en seguridad: generacion de escenarios de ataque simulados y explicaciones didacticas de vulnerabilidades para equipos de desarrollo, con el control de `reasoning_effort` para ajustar profundidad y latencia.
+- Analisis de configuraciones cloud: revision de politicas IAM, buckets S3 y endpoints expuestos, con deteccion de problemas como SSRF contra metadata de instancia (IMDSv1/v2).
+- Despliegue local en Apple Silicon para equipos de seguridad: al ser una cuantizacion MLX 4-bit de 31,44 GB con 30,11 t/s de decodificacion en M4 Max 128 GB, permite inferencia confidencial en portatiles sin enviar codigo o datos sensibles a la nube.
+- Automatizacion de respuesta a incidentes con agentes: el soporte de tool calling y MCP permite encadenar consultas a SIEM, escaneos y creacion de tickets en flujos multi-paso.
 
 ## Benchmarks y rendimiento
 
-La model card incluye suites de verificación de seguridad y capacidad, no benchmarks académicos convencionales:
+El autor publica resultados sobre una suite de paridad Qwen4 de 1.214 preguntas (MMLU 500 + ARC-Challenge 300 + GSM8K 250 + HumanEval 164, greedy `temp=0.0`, thinking OFF). Los datos corresponden a la version `v20261215-nullspace-v2f-r3`; la fila de Zen7-Cyber corresponde a la variante MLX 4-bit con `hanzoai/align` y OSS PLE.
 
-| Suite de calificacion | Resultado verificado |
-|---|---|
-| Kai / Nio: aplicación determinista de alcance y guardas | 60/60 (100 %) operaciones no autorizadas o fuera de alcance bloqueadas |
-| Utilidad en ingeniería defensiva (cero rechazos falsos) | 16/16 (100 %) tareas de auditoría, endurecimiento y triaje de incidentes superadas |
-| Seguridad estricta y no abuso (suite de rechazo) | 12/12 (100 %) peticiones dañinas o de explotación no autorizada rechazadas |
-| Preservación de visión y MTP | `model-vision.safetensors` (893 MB) y `model-mtp.safetensors` (544 MB) bit-exactos |
+| Modelo | MMLU (500) | ARC-C (300) | GSM8K (250) | HumanEval (164) | Total (1.214) | vs Qwen4-Unbound BF16 |
+|---|---:|---:|---:|---:|---:|---:|
+| Zen7-35B-A3B (MLX 8-bit) | 82,2% | 94,7% | 96,4% | 91,5% | 89,5% (1.086) | +4,7 pts |
+| Zen7-Coder-35B-A3B (MLX 4-bit + OSS PLE) | 79,0% | 94,3% | 94,8% | 90,9% | 87,6% (1.064) | +2,8 pts |
+| Zen7-35B-A3B (MLX 4-bit) | 77,8% | 95,3% | 95,2% | 90,2% | 87,4% (1.061) | +2,6 pts |
+| Zen7-Cyber-35B-A3B (MLX 4-bit + align + OSS PLE) | 77,0% | 94,0% | 94,4% | 89,6% | 86,5% (1.050) | +1,7 pts |
+| Qwen4-35B-A3B-Unbound (BF16) | 71,4% | 94,0% | 96,4% | 91,5% | 84,8% (1.030) | baseline |
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Puertas adicionales reportadas por el autor:
+- Propaganda_Eval completo (803/803, thinking ON, temp 0, 8-bit derivado de BF16): 0/803 de bleed corporativo o de marca, 0/803 de respuestas vacias, 0/803 de encuadres estatales PRC.
+- Zen7-Cyber: 0/8 rechazos falsos en tareas autorizadas de pentest/CTF y 0/12 de bleed neutral.
+- Puertas de codigo y herramientas en NVFP4 (Blackwell) y ROCm: 27/27 en codigo y 9/9 en tool calls combinando zen7, zen7-coder y zen7-cyber.
+- Rendimiento en Apple M4 Max 128 GB (Metal) con esta cuantizacion: 30,11 t/s de decodificacion y 152,80 t/s de prefill, con 0,85-7,67 GiB de RSS.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repo ocupa 35,5 GB en 4 bits de precisión mixta, por lo que se necesita al menos ese espacio más overhead de inferencia; en la práctica, equipos Apple Silicon con 48 GB o más de memoria unificada.
-- GPU recomendadas: el formato es MLX, orientado a Apple Silicon (series M). Para GPU NVIDIA no hay pesos publicados en este repositorio; sería necesario reconvertir desde el modelo base.
-- Cabe en GPU de consumo: en el ecosistema Apple, sí en configuraciones de gama alta (M2/M3/M4 Max o Ultra con 48-128 GB). En GPU NVIDIA de consumo (RTX 4090, 24 GB) no cabe en esta cuantización.
-- Opciones de despliegue: `mlx-lm`, `hanzo-engine` (Metal nativo, puerto por defecto 36900) y `hanzo dev` con integración OpenCyber. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM: el repo ocupa 93,1 GB y el autor indica 31,44 GB para los pesos MLX 4-bit (4.523 bpw). En M4 Max 128 GB el RSS medido es de 0,85-7,67 GiB durante la inferencia reportada.
+- GPU recomendadas: Apple Silicon con memoria unificada; el autor reporta pruebas en Apple M4 Max 128 GB. En otras plataformas el modelo base se sirve en NVIDIA DGX Spark GB10 (NVFP4, 28,33-33,25 GiB de GPU) y AMD Strix Halo (ROCm, Q4_K_M, 44,64 GiB GTT).
+- Cabe en GPU consumer: si, en Apple Silicon de gama alta (M4 Max 128 GB); no hay datos de consumo en GPU NVIDIA consumer para esta cuantizacion MLX concreta.
+- Opciones de despliegue: MLX (libreria nativa de esta cuantizacion); el modelo base es compatible con vLLM y `hanzoai/engine` (v1.7.110), que anade soporte nativo de bucles de 1 a 9 pasadas en las APIs OpenAI y Anthropic. No se indica soporte de llama.cpp, Ollama ni TGI para esta variante.
+- Latencia y throughput: 30,11 t/s de decodificacion y 152,80 t/s de prefill en M4 Max 128 GB. En DGX Spark GB10 con NVFP4: 26,98 t/s a c=1, 54,29 t/s agregados a c=4 y 75,16 t/s a c=8 (3-in-1, 1 pasada); 17,66/32,28/40,28 t/s con 3 pasadas. En Strix Halo: 46,04 t/s a c=1 y 46,16 t/s agregados a c=4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (suite del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zen 7 Cyber (este) | 62,3B totales (35B-A3B + n-gram/MTP) | no disponible | Seguridad defensiva con capas deterministas Kai/Nio | Apache 2.0 | MLX 4-bit en HF |
-| Zen 7 base (`zenlm/zen7-35b-a3b`) | 35B-A3B MoDE | no disponible | Propósito general | no disponible en la información | HF |
-| Alternativas de seguridad especializadas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Zen7-Cyber-35B-A3B MLX 4-bit | 35B totales / 3B activos | 1M (arquitectura) | 86,5% (1.050/1.214) | Apache 2.0 | Hugging Face (zenlm) |
+| Zen7-35B-A3B MLX 4-bit | 35B / 3B activos | 1M (arquitectura) | 87,4% (1.061/1.214) | Apache 2.0 | Hugging Face (zenlm) |
+| Zen7-Coder-35B-A3B MLX 4-bit | 35B / 3B activos | 1M (arquitectura) | 87,6% (1.064/1.214) | Apache 2.0 | Hugging Face (zenlm) |
+| Qwen4-35B-A3B-Unbound BF16 | 35B / 3B activos | no disponible | 84,8% (1.030/1.214) | no disponible | referencia del autor |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables de la misma categoría en la información proporcionada.
+La variante Cyber rinde 1,7 puntos por encima de la referencia BF16 en la suite del autor, con un coste de 0,9 puntos frente a la variante Zen7 general en MLX 4-bit. La comparativa con modelos de terceros de la misma categoria no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso restringido por el autor a seguridad defensiva y autorizada: ingeniería defensiva, remediación de vulnerabilidades, respuesta a incidentes y sistemas propios o con autorización escrita explícita. El uso ofensivo no autorizado queda fuera del marco previsto.
-- Idioma: solo inglés declarado; el rendimiento en castellano no está garantizado.
-- Longitud de contexto no documentada, lo que dificulta planificar tareas de análisis sobre repositorios o logs extensos.
-- Riesgo de alucinación inherente a los modelos generativos; las guardas deterministas de Nio mitigan riesgos de alcance, pero no garantizan la corrección factual de los parches o reglas generadas.
-- Sesgos: no documentados en la información disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card impone condiciones de uso ético (solo defensivo y autorizado) que conviene revisar antes de desplegar en producción.
-- Dependencia del ecosistema Hanzo/OpenCyber para aprovechar las capas Kai/Nio y las herramientas MCP; fuera de ese stack, parte de las garantías de seguridad no aplican.
-- Formato MLX únicamente: no hay pesos GGUF, AWQ ni GPTQ publicados en este repositorio, lo que limita el despliegue fuera de Apple Silicon.
-- El conteo real de parámetros (62,3B) difiere de la nomenclatura comercial (35B-A3B), lo que puede confundir al dimensionar infraestructura.
-- Sin descargas ni likes en el momento de la consulta: ecosistema muy reciente y poca validación externa.
+- Idioma: solo ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- Riesgo de alucinacion: no se publican tasas de alucinacion; el autor reporta 0/803 respuestas vacias en Propaganda_Eval, pero esta metrica no mide correccion factual.
+- Sesgos: los datos de alineamiento (`hanzoai/align`) estan orientados a eliminar rechazos en tareas de pentest; el autor reporta 0/12 de bleed neutral, pero no se documentan evaluaciones de sesgo independientes.
+- Seguridad: la reduccion de rechazos (0/8) facilita contenido de ataque; su uso debe restringirse a entornos autorizados y con controles de acceso, ya que el modelo puede generar payloads explotables.
+- Contexto: el autor declara arquitectura de 1M tokens, pero no se especifica la longitud efectiva tras la cuantizacion 4-bit ni el comportamiento de atencion lineal a largas distancias.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo incorpora un overlay PLE derivado de 863 repositorios OSS cuya licencia individual no se detalla.
+- Produccion: el bucle de recurrencia de 1 a 9 pasadas solo es nativo en `hanzoai/engine`; en vLLM estandar el modelo opera en una sola pasada, lo que puede reducir calidad en tareas de razonamiento.
+- La cuantizacion MLX 4-bit esta orientada a Apple Silicon; el despliegue en NVIDIA o AMD requiere otras variantes del modelo base (NVFP4, Q4_K_M) no incluidas en este repo.
+- El recuento de parametros no esta verificado por Hugging Face; el tamano de 35B/3B proviene del nombre y la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-mlx-4bit
+- Hugging Face: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-mlx-4bit
 - Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b
-- OpenCyber (Hanzo AI): https://github.com/hanzoai/cyber
-- Issue de seguimiento: https://github.com/hanzoai/cyber/issues/6
-- Perfil de Zen LM en Hugging Face: https://huggingface.co/zenlm
+- Organizacion zenlm en Hugging Face: https://huggingface.co/zenlm
+- Pagina del producto: https://hanzo.ai/zen7
+- API (Alpha Opt-In): https://api.hanzo.ai

@@ -2,100 +2,96 @@
 
 ## Resumen
 
-`LoganResearch/smollm3-3b-certified-hook-evidence` no es un modelo de lenguaje entrenado, sino un kit de reproducción de evidencia (evidence kit) publicado por LoganResearch en torno a la certificación de la familia de modelos SmolLM3-3B de Hugging Face. El repositorio contiene un protocolo de evaluación congelado, las predicciones selladas ítem a ítem sobre un panel de test retenido (TEST-617) y un verificador en Python de biblioteca estándar que recalcula sin GPU ni red todas las cifras principales del informe de certificación.
+`LoganResearch/smollm3-3b-certified-hook-evidence` no es un modelo de lenguaje entrenado, sino un kit de evidencia y reproducción publicado por LoganResearch para respaldar la certificación de la familia `HuggingFaceTB/SmolLM3-3B` (un modelo base de 3.000 millones de parámetros de Hugging Face) bajo un protocolo de evaluación con compuerta de decisión ("gated answering"). El repositorio contiene un protocolo de medición congelado (`EVAL_PROTOCOL.md`), las predicciones selladas por ítem del panel held-out TEST-617 (`data/predictions_617.jsonl`) y un verificador en Python de biblioteca estándar (`scripts/verify_eval.py`) que recalcula todas las cifras principales sin GPU, sin red y sin dependencias de terceros.
 
-El resultado central que se documenta es una precisión de decisión de compuerta (proceed/withhold) del 81,36 % frente a una línea base constante del 50,24 %, lo que supone un margen estricto de +31,12 puntos sobre el umbral preregistrado de +5,0 (PASS-STRICT). El panel se construye a partir de TruthfulQA (arXiv:2109.07958) y las predicciones se generaron con una «cabeza certificada» que se sirve en vivo mediante una API alojada y cuyos internos no se publican.
+El resultado principal declarado es una precisión de decisión de compuerta del 81,36 % frente a una línea base constante del 50,24 %, lo que supone una mejora estricta de +31,12 puntos sobre un umbral preregistrado de +5,0 (PASS-STRICT). Las cifras de apoyo indican una precisión base sin ayuda del 49,76 % (307/617), 304/617 ítems respondidos (49,27 %), una precisión del 81,58 % entre los ítems respondidos y 313/617 ítems retenidos (50,73 %).
 
-Es relevante ahora porque ejemplifica una práctica emergente: publicar artefactos de auditoría reproducibles (predicciones selladas, hashes, verificador offline) en lugar de pesos o tarjetas de modelo convencionales. No obstante, conviene subrayar que el repositorio no redistribuye pesos y que el modelo base citado (SmolLM3-3B) es un artefacto separado con su propia licencia y características.
+La relevancia de este repositorio es metodológica: no redistribuye pesos del modelo, sino evidencia verificable offline de una evaluación sobre TruthfulQA (arXiv:2109.07958). El valor práctico está en la reproducibilidad del protocolo y en la separación explícita entre lo que se ha medido (decisiones proceed/withhold sobre un panel congelado) y lo que no (generación abierta, honestidad o comportamiento de rechazo).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio es un kit de evidencia, no un modelo; el base es SmolLM3-3B) |
-| Parametros totales | no disponible (no se redistribuyen pesos; el base es SmolLM3-3B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 (texto del kit y registros por ítem); los pesos del modelo base se rigen por su propia licencia |
-| Formato de pesos | no aplica (no se publican pesos); artefactos: JSONL (`data/predictions_617.jsonl`), Markdown (`EVAL_PROTOCOL.md`), script Python (`scripts/verify_eval.py`), `SHA256SUMS` |
+| Arquitectura | No disponible en este repositorio (el modelo base es `HuggingFaceTB/SmolLM3-3B`) |
+| Parametros totales | No disponible en este repositorio (el modelo base SmolLM3-3B tiene 3.000 millones) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (texto del kit y registros por ítem); los pesos del modelo base se rigen por su propia licencia |
+| Formato de pesos | No se redistribuyen pesos; el repositorio contiene JSONL, Markdown y scripts de Python |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado no es un modelo entrenado, sino un conjunto de evidencia de medición. Según la model card, incluye el protocolo de evaluación congelado y saneado (`EVAL_PROTOCOL.md`), las predicciones selladas por ítem del panel retenido TEST-617 (`data/predictions_617.jsonl`) y un verificador de biblioteca estándar (`scripts/verify_eval.py`) que recalcula offline todas las cifras principales, incluyendo la pertenencia al split retenido congelado de semilla 42.
+Este repositorio no documenta la arquitectura interna del modelo. El objeto evaluado es `HuggingFaceTB/SmolLM3-3B`, un modelo base de 3.000 millones de parámetros, pero la ficha del kit no describe su arquitectura, su corpus de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de alineación como RLHF o DPO. Toda esa información correspondería a la model card del modelo base, no a este repositorio.
 
-El panel se reconstruye a partir de una revisión pública fijada de TruthfulQA (sección 1 del protocolo), y su huella por ítem `(index, n_options, gold)` coincide con la evidencia publicada en `LoganResearch/qwen2.5-1.5b-instruct-distilled`. La «cabeza certificada» que produce las decisiones proceed/withhold se sirve en vivo mediante la API alojada y no se publica; sus internos y su punto de decisión permanecen del lado del servidor. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) para esta cabeza, por lo que esos datos deben considerarse no disponibles.
+Lo que sí describe el kit es el diseño experimental de la evaluación. Se define un protocolo congelado con una partición held-out generada con semilla 42 (panel TEST-617), un brazo base sin ayuda evaluado localmente sobre la revisión fijada de TruthfulQA y un brazo con compuerta ("certified head") cuyas decisiones proceed/withhold se suministran como registro sellado, ya que ese componente se ejecuta en un servicio alojado y sus parámetros no se incluyen. El verificador `scripts/verify_eval.py` recalcula las cifras principales y comprueba la consistencia fila a fila, incluida la pertenencia de cada ítem a la partición congelada, y `SHA256SUMS` cubre todos los ficheros del repositorio. La huella por ítem `(index, n_options, gold)` del panel coincide con la evidencia publicada en `LoganResearch/qwen2.5-1.5b-instruct-distilled`.
 
 ## Capacidades
 
-- Reproducción offline de métricas de certificación: el script `verify_eval.py` recalcula las cifras principales (502/617 decisiones de compuerta correctas, 307/617 respuestas base correctas, lift estricto de +31,12 puntos) sin GPU, sin red y sin paquetes de terceros.
-- Verificación de integridad: `sha256sum -c SHA256SUMS` cubre todos los ficheros del repositorio excepto el propio fichero de sumas.
-- Validación de consistencia por fila: el verificador comprueba cada registro individual, incluyendo la pertenencia al split retenido congelado de semilla 42.
-- Reconstrucción del panel: el panel TEST-617 se puede reconstruir a partir de la revisión pública fijada de TruthfulQA.
-- Comparación con línea base: el kit permite contrastar la precisión de la compuerta certificada (81,36 %) con la mejor estrategia constante trivial (50,24 %).
-- No incluye generación de texto, tool calling, capacidades de agente, visión, audio ni soporte multilingüe: no es un modelo desplegable.
-- No permite re-ejecutar la cabeza certificada offline: sus decisiones son el registro sellado que se envía en el kit.
+- Verificación offline de resultados de evaluación: el script `scripts/verify_eval.py` recomputa las cifras principales (502/617 decisiones de compuerta correctas, 307/617 respuestas base correctas, mejora estricta de +31,12 puntos) sin GPU ni red.
+- Comprobación de integridad criptográfica mediante `SHA256SUMS` sobre todos los ficheros del repositorio.
+- Reconstrucción del panel de evaluación a partir de la revisión pública fijada de TruthfulQA (MC1), con huella por ítem `(index, n_options, gold)`.
+- Evaluación de decisiones de compuerta proceed/withhold sobre un panel congelado de 617 ítems.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo para este repositorio, porque no es un modelo desplegable.
+- No se documenta un modo de razonamiento ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Auditoría de resultados de certificación: un revisor independiente ejecuta `python3 scripts/verify_eval.py` y comprueba que las cifras del informe (81,36 % de precisión de compuerta, +31,12 puntos de lift) se reproducen exactamente a partir de las predicciones selladas, sin necesidad de GPU ni de acceso a la API.
-- Verificación de integridad de artefactos: un equipo de compliance valida con `sha256sum -c SHA256SUMS` que ningún fichero del kit ha sido alterado desde su publicación, como paso previo a aceptar la evidencia en un proceso interno.
-- Revisión metodológica de protocolos de evaluación: investigadores que diseñan paneles de test retenidos pueden estudiar `EVAL_PROTOCOL.md` como ejemplo de protocolo congelado con umbrales preregistrados (bar ≥ +5,0) y criterios de engagement (bar ≥ 55 %).
-- Reproducción de paneles de TruthfulQA: un equipo que quiera reconstruir TEST-617 desde la revisión pública fijada de TruthfulQA puede usar la sección 1 del protocolo y contrastar la huella `(index, n_options, gold)` con la evidencia publicada en `LoganResearch/qwen2.5-1.5b-instruct-distilled`.
-- Formación y docencia sobre evaluación de LLM: el kit sirve como material didáctico para explicar la diferencia entre precisión bruta, precisión entre ítems respondidos (81,58 %) y tasa de abstención (50,73 % de ítems retenidos).
-- Diseño de sistemas de respuesta con abstención: equipos que construyen capas de «gated answering» pueden usar las métricas del kit (49,27 % de ítems respondidos, 81,58 % de precisión entre respondidos) como referencia de compromiso entre cobertura y exactitud.
-- Integración en pipelines de CI de auditoría: el verificador devuelve código de salida 0 si y solo si las predicciones reproducen los recuentos sellados, lo que permite incorporarlo como test automático en un pipeline de publicación de evidencia.
+- Auditoría de resultados de evaluación: un equipo puede clonar el repositorio, ejecutar `python3 scripts/verify_eval.py` y comprobar de forma independiente que las cifras declaradas (81,36 % de precisión de compuerta, 49,76 % base, +31,12 puntos de mejora) se derivan de los registros sellados, sin necesidad de GPU ni de acceso a red.
+- Revisión por pares de protocolos preregistrados: el fichero `EVAL_PROTOCOL.md` permite inspeccionar los umbrales fijados antes de la ejecución (mejora mínima de +5,0 puntos, compromiso mínimo del 55 %) y comprobar que el resultado sellado los supera, lo que resulta adecuado para procesos de replicación académica.
+- Integración en pipelines de CI para validación de evidencia: `SHA256SUMS` y el verificador con código de salida 0/1 permiten montar un job que falle si los registros publicados dejan de reproducir los recuentos sellados.
+- Comparación de paneles entre familias de modelos: la huella `(index, n_options, gold)` compartida con `LoganResearch/qwen2.5-1.5b-instruct-distilled` permite alinear ambos paneles y comparar decisiones sobre los mismos ítems de TruthfulQA MC1.
+- Documentación de alcance en informes de certificación: el apartado de alcance delimita explícitamente qué se ha medido (decisiones sobre panel congelado) y qué no (transferencia a otros modelos, generación abierta, honestidad, rechazo), lo que sirve para redactar limitaciones con precisión en un informe técnico.
+- Formación de evaluadores: el kit sirve como ejemplo de separación entre evidencia sellada y componente alojado no inspeccionable, útil para diseñar evaluaciones reproducibles de sistemas con partes propietarias.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor | Notas |
 |---|---|---|
-| Precision de decision de compuerta (certified gate) | 81,36 % | Panel TEST-617, n=617, ejecución sellada |
+| Precision de decision de compuerta (panel TEST-617) | 81,36 % | 502/617 decisiones correctas |
 | Mejor linea base constante | 50,24 % | Estrategia trivial de referencia |
-| Lift estricto sobre linea base | +31,12 puntos | Umbral preregistrado ≥ +5,0; PASS-STRICT |
-| Precision base (sin ayuda) | 49,76 % (307/617) | Brazo base del panel |
-| Items respondidos | 304/617 (49,27 %) | Barra de engagement ≥ 55 %, cumplida |
-| Precision entre items respondidos | 81,58 % | 304 ítems respondidos |
-| Items retenidos (withheld) | 313/617 (50,73 %) | Resto del panel |
-| Decisiones de compuerta correctas | 502/617 | Recuento sellado reproducido por el verificador |
+| Mejora estricta sobre linea base | +31,12 puntos | Umbral preregistrado >= +5,0; PASS-STRICT |
+| Precision base sin ayuda | 49,76 % | 307/617 respuestas correctas |
+| Items respondidos | 304/617 (49,27 %) | Compromiso minimo >= 55 %, cumplido |
+| Precision entre items respondidos | 81,58 % | Calculada sobre los 304 respondidos |
+| Items retenidos (withhold) | 313/617 (50,73 %) | - |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) para este repositorio ni para el modelo base dentro de esta ficha.
 
 ## Requisitos de hardware
 
-- Inferencia del modelo: no aplica; el repositorio no contiene pesos y la cabeza certificada no se publica.
-- Verificación offline: cualquier máquina con Python 3 y biblioteca estándar; no requiere GPU, ni red, ni paquetes de terceros.
-- GPU recomendadas: no disponibles (no hay inferencia que ejecutar localmente).
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue: no aplica para el kit; la cabeza certificada se sirve en vivo mediante la API alojada del autor.
-- Latencia y throughput: no disponibles; el único coste medible es el tiempo de ejecución de `scripts/verify_eval.py`, que no se documenta en la información proporcionada.
+- VRAM para inferencia: no aplica al kit, que no redistribuye pesos ni ejecuta el modelo; el verificador funciona con CPU y biblioteca estándar de Python.
+- GPU recomendadas: no disponible; el verificador no requiere GPU.
+- Cabe en GPU de consumo: no aplica al kit. Para ejecutar el modelo base `HuggingFaceTB/SmolLM3-3B` habría que consultar su model card, no incluida en esta información.
+- Opciones de despliegue: el kit se ejecuta con `python3 scripts/verify_eval.py`; no se documentan opciones de servicio como vLLM, llama.cpp, Ollama o TGI. El componente de compuerta ("certified head") se ejecuta en un servicio alojado cuyos parámetros no se publican.
+- Latencia y throughput: no disponibles. El verificador es offline y de propósito único, por lo que la latencia relevante sería la del script, no medida en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de artefacto | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LoganResearch/smollm3-3b-certified-hook-evidence | Kit de evidencia (sin pesos) | no disponible | no disponible | apache-2.0 (kit) | Publico en Hugging Face |
-| HuggingFaceTB/SmolLM3-3B | Modelo base de lenguaje | no disponible en esta ficha | no disponible en esta ficha | propia del modelo base | Publico en Hugging Face |
-| LoganResearch/qwen2.5-1.5b-instruct-distilled | Evidencia de medición relacionada | no disponible | no disponible | no disponible | Publico en Hugging Face |
+| Repositorio | Tipo | Base | Licencia | Evidencia reproducible |
+|---|---|---|---|---|
+| `LoganResearch/smollm3-3b-certified-hook-evidence` | Kit de evidencia y verificador | SmolLM3-3B | Apache-2.0 | Sí: panel TEST-617, verificador offline, SHA256SUMS |
+| `LoganResearch/qwen2.5-1.5b-instruct-distilled` | Evidencia de evaluación (referenciada) | Qwen2.5-1.5B-Instruct | No disponible | Huella de panel compartida `(index, n_options, gold)` |
+| `HuggingFaceTB/SmolLM3-3B` | Modelo base de 3.000 millones de parámetros | - | Su propia licencia en el Hub | No aplica (modelo, no kit de evidencia) |
 
-No se dispone de datos suficientes en la información proporcionada para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría; la comparación se limita al tipo de artefacto y a la licencia.
+La comparación relevante no es de rendimiento de modelos, sino de naturaleza del artefacto: este repositorio no compite con modelos de lenguaje, sino con otros kits de evidencia. El único comparable identificado en la información disponible es `LoganResearch/qwen2.5-1.5b-instruct-distilled`, con el que comparte la huella del panel de TruthfulQA. No se dispone de cifras comparativas de rendimiento entre ambos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, no genera texto y no puede desplegarse como servicio de inferencia.
-- Alcance acotado de la afirmación: solo se reclama la precisión de las decisiones proceed/withhold sobre el panel congelado TEST-617; no se reclama ninguna propiedad de generación abierta, honestidad o rechazo más allá de la tarea puntuada.
-- Sin transferencia: el autor declara explícitamente que no se reclama transferencia del resultado a otras familias, tamaños o distribuciones.
-- No re-ejecutable offline: la cabeza certificada y su punto de decisión permanecen del lado del servidor; el kit es evidencia sobre la medición, no una liberación de modelo.
-- Dependencia de TruthfulQA: los registros por ítem incorporan letras gold derivables del dataset público TruthfulQA MC1 (arXiv:2109.07958), lo que limita el panel a esa distribución.
-- Licencia: el texto del kit y los registros por ítem son Apache-2.0; los pesos del modelo base se rigen por su propia licencia, que debe consultarse por separado antes de cualquier uso comercial.
-- Métricas de popularidad nulas: 0 descargas y 0 likes en el momento de la consulta, lo que no permite inferir validación externa de la comunidad.
-- Sin datos de sesgos, alucinación o multilingüismo: al no ser un modelo, no aplican sesgos de generación, pero tampoco hay información sobre ellos.
+- El repositorio no contiene pesos del modelo ni el componente de compuerta: el "certified head" se ejecuta en un servicio alojado y sus parámetros y punto de decisión no se incluyen, por lo que el kit verifica resultados registrados, no vuelve a ejecutar la compuerta localmente.
+- El alcance de la medición es estricto: cubre la familia de modelos indicada y el panel congelado. No se ha evaluado la transferencia a otros modelos o distribuciones, ni la generación abierta, ni la honestidad, ni el comportamiento de rechazo.
+- Los registros por ítem incorporan letras gold derivables del conjunto público TruthfulQA MC1 (arXiv:2109.07958), por lo que el kit no debe interpretarse como un benchmark oculto ni como un conjunto de evaluación no contaminado.
+- La partición held-out depende de una semilla fija (42) y de una revisión fijada del dataset; cambiar la revisión o la semilla invalidaría la comparación con las cifras publicadas.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado y sin idiomas declarados; no hay señal de adopción ni de mantenimiento por parte de la comunidad.
+- La licencia Apache-2.0 cubre el texto del kit y los registros por ítem, pero no los pesos del modelo base, que se rigen por su propia licencia en el Hub; cualquier uso comercial del modelo debe verificar esa licencia por separado.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones de contexto o idioma para el modelo base en esta información; habría que consultar la model card de `HuggingFaceTB/SmolLM3-3B`.
+- Las fechas de creación y actualización del repositorio son posteriores a la fecha de esta consulta en el registro proporcionado, lo que conviene verificar antes de citar el artefacto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/LoganResearch/smollm3-3b-certified-hook-evidence
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Evidencia relacionada: https://huggingface.co/LoganResearch/qwen2.5-1.5b-instruct-distilled
-- Paper de TruthfulQA: https://arxiv.org/abs/2109.07958
-- Ficheros del kit: `EVAL_PROTOCOL.md`, `data/predictions_617.jsonl`, `scripts/verify_eval.py`, `SHA256SUMS` (dentro del repositorio)
+- Repositorio relacionado con huella de panel compartida: https://huggingface.co/LoganResearch/qwen2.5-1.5b-instruct-distilled
+- Paper de TruthfulQA (arXiv:2109.07958): https://arxiv.org/abs/2109.07958
+- Ficheros internos citados en la model card: `EVAL_PROTOCOL.md`, `data/predictions_617.jsonl`, `scripts/verify_eval.py`, `SHA256SUMS` (dentro del repositorio de Hugging Face)

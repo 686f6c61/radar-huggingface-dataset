@@ -2,77 +2,92 @@
 
 ## Resumen
 
-`Vinayybg/annopilot-rfdetr-small-taco` es un modelo publicado en Hugging Face por el usuario Vinayybg bajo licencia Apache 2.0. Por el identificador del repositorio, el nombre hace referencia a RF-DETR (una familia de detectores de objetos basados en transformers, derivada de DETR) en su variante "small", y al sufijo "taco", que probablemente alude al dataset TACO (Trash Annotations in Context), un conjunto de imagenes de residuos anotadas para deteccion de basura. El prefijo "annopilot" sugiere que el modelo forma parte de un proyecto de anotacion asistida o automatizada.
+annopilot-rfdetr-small-taco es un modelo de deteccion de objetos basado en RF-DETR Small (Roboflow, licencia Apache-2.0) y afinado sobre el dataset TACO de residuos, publicado por el usuario Vinayybg. Se utiliza como detector "especialista" dentro de AnnoPilot, una herramienta de anotacion de imagenes asistida por IA desarrollada para un curso de vision artificial de la SRH University Heidelberg. El modelo resuelve la deteccion y clasificacion de residuos en nueve categorias concretas (botella, tapon, lata, vaso o contenedor, carton, bolsa o envoltorio, cigarrillo, plastico miscelaneo y otros).
 
-La model card publicada no contiene ninguna informacion tecnica: se reduce a la declaracion de licencia Apache 2.0, sin descripcion, sin datos de entrenamiento, sin metricas ni instrucciones de uso. El repositorio ocupa aproximadamente 0,1 GB, un tamano coherente con un checkpoint de detector de objetos de parametros reducidos (del orden de decenas de millones), pero no permite confirmar la arquitectura exacta ni el numero de parametros.
-
-Se trata, por tanto, de un modelo practicamente sin documentar y sin traccion en la plataforma (cero descargas y cero likes en el momento de la consulta). Es relevante unicamente como posible componente de un pipeline de deteccion de residuos o de anotacion automatica, y cualquier evaluacion seria requiere inspeccionar los pesos y el codigo del repositorio directamente.
+El modelo es relevante para desarrolladores que necesitan un detector ligero y especifico de residuos urbanos con pesos de tamano reducido (el repositorio ocupa aproximadamente 0,1 GB) y una licencia permisiva. Al estar especializado en nueve clases, no sustituye a un detector de vocabulario abierto: en AnnoPilot, cualquier clase fuera de ese conjunto se delega a un modelo de vocabulario abierto. La calidad medida en 300 imagenes de test de TACO (896 objetos) es moderada: mAP@[.5:.95] de 0,299 y AP50 de 0,392.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere RF-DETR small, detector de objetos basado en transformer; sin confirmar) |
+| Arquitectura | RF-DETR Small (detector DETR de Roboflow, transformer con backbone) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (repo de 0,1 GB; formato no especificado en la model card) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (`checkpoint_best_total.pth`) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura, los datos de entrenamiento, el numero de tokens o imagenes procesadas, ni sobre tecnicas de ajuste como RLHF, DPO o fine-tuning supervisado. El identificador del repositorio apunta a RF-DETR en variante "small", lo que, de confirmarse, implicaria un detector de objetos con backbone convolucional y decoder transformer, entrenado tipicamente con perdida de matching hungaro y aumentos de datos propios de la familia DETR. El sufijo "taco" sugiere un ajuste sobre el dataset TACO de residuos, pero se trata de una inferencia a partir del nombre, no de un dato documentado.
+El modelo parte de RF-DETR Small, un detector de objetos de la familia DETR (Detection Transformer) desarrollado por Roboflow y publicado con licencia Apache-2.0. Sobre esa base se realiza un afinado supervisado con el dataset TACO (Proenca y Simoes, 2020), un conjunto de imagenes de residuos en entornos reales. El resultado se distribuye como un unico fichero `checkpoint_best_total.pth`, que AnnoPilot descarga automaticamente y verifica mediante SHA256.
 
-Tampoco se especifica si el modelo se distribuye con pesos en safetensors, PyTorch binario o cualquier otro formato, ni si incluye codigo de inferencia. El tamano del repositorio (0,1 GB) es compatible con un checkpoint de detector de talla pequena, pero no permite deducir la configuracion exacta ni el regimen de entrenamiento.
+El conjunto de clases cubierto es de nueve categorias: bottle, cap_lid, can_metal, cup_container, carton_paper, bag_wrapper, cigarette, plastic_misc y other. No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos o regularizacion especificas. Tampoco se documenta el uso de RLHF, DPO ni innovaciones tecnicas adicionales mas alla del propio afinado del detector base.
 
 ## Capacidades
 
-- No hay capacidades documentadas en la model card.
-- Por el nombre del repositorio, la capacidad esperada es la deteccion de objetos en imagenes, presumiblemente orientada a residuos o basura (dataset TACO).
-- No se documenta soporte de tool calling, function calling ni uso como agente.
-- No se documenta capacidad multilingue ni procesamiento de texto.
-- No se documenta vision-language, audio ni modos de razonamiento explicito.
-- No se documenta ninguna capacidad especial adicional.
+- Deteccion de objetos en imagenes con cajas delimitadoras y puntuacion de confianza para nueve clases de residuos.
+- Clasificacion especifica de residuos urbanos: botellas, tapones, latas metalicas, vasos o contenedores, carton o papel, bolsas o envoltorios, cigarrillos, plastico miscelaneo y "otros".
+- Integracion en un flujo de anotacion asistida: AnnoPilot usa este detector como especialista y recurre a un modelo de vocabulario abierto para clases fuera de las nueve soportadas.
+- Inferencia sobre imagenes individuales mediante la libreria `rfdetr`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo puramente de vision.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Clasificacion y localizacion de residuos en imagenes: si el ajuste sobre TACO se confirma, el modelo podria emplearse para detectar y delimitar residuos en fotografias de entornos urbanos o naturales, como paso previo a sistemas de recogida selectiva.
-- Anotacion asistida de datasets: el prefijo "annopilot" sugiere su uso como preanotador en herramientas de etiquetado, generando cajas delimitadoras que un humano revisa y corrige, lo que reduciria el coste de crear nuevos conjuntos de datos.
-- Monitorizacion de contenedores y puntos limpios: integrado en camaras fijas, permitiria estimar la acumulacion de residuos y priorizar rutas de recogida, siempre que se valide su robustez en dominios distintos al de entrenamiento.
-- Analisis de imagenes en aplicaciones moviles de reciclaje: el modelo podria servir como componente de deteccion para indicar al usuario en que contenedor depositar cada objeto, condicionado a una validacion previa de precision.
-- Investigacion en vision por computador: como checkpoint de partida para experimentos de fine-tuning en deteccion de objetos con pocos datos, dado su tamano reducido y su licencia permisiva.
-- Prototipado rapido en pipelines de robotica de limpieza: la deteccion de residuos en tiempo real podria alimentar modulos de planificacion de agarre o barrido, aunque sin metricas publicadas no puede garantizarse latencia ni precision adecuadas.
-- Integracion en plataformas de analisis de residuos a escala municipal: como modulo de conteo y categorizacion de residuos en imagenes aereas o de satelite, previa evaluacion especifica del dominio.
+- Anotacion asistida de imagenes para vision artificial: el modelo propone cajas y etiquetas de las nueve clases de residuos, reduciendo el trabajo manual en herramientas como AnnoPilot durante la creacion de datasets de deteccion.
+- Clasificacion y monitorizacion de residuos en imagenes de camara fija: permite detectar botellas, latas o envoltorios en escenas de contenedores o puntos de recogida, siempre que las clases de interes coincidan con las nueve soportadas.
+- Prototipado rapido de pipelines de limpieza urbana: con un repositorio de 0,1 GB y licencia Apache-2.0, es adecuado para validar ideas de deteccion de residuos antes de invertir en un detector mas grande.
+- Educacion y demos en cursos de vision artificial: el modelo sirve como ejemplo de afinado de un detector DETR sobre un dataset publico y de evaluacion rigurosa con intervalos de confianza.
+- Filtrado previo en aplicaciones de reciclaje: puede usarse para descartar imagenes sin residuos de las clases conocidas antes de pasar a un modelo mas costoso.
+- Investigacion sobre datasets de residuos: permite reproducir las metricas publicadas en 300 imagenes de test de TACO (896 objetos) siguiendo los comandos del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados medidos en 300 imagenes de test de TACO (896 objetos), no utilizadas para entrenamiento ni calibracion:
+
+| Medida | Valor |
+|---|---|
+| mAP@[.5:.95] | 0,299 (intervalo del 95 %: 0,271 a 0,344, remuestreando imagenes completas) |
+| AP50 | 0,392 |
+| AP75 | 0,320 |
+| IoU medio de cajas emparejadas (score >= 0,3) | 0,884 |
+
+El AP por clase oscila entre 0,544 (bottle) y 0,045 (other). El modelo rinde peor en clases vagas o de objetos pequenos (other, cigarette, plastic_misc). No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con un repositorio de 0,1 GB, es plausible que quepa en GPUs de consumo, pero no puede confirmarse sin conocer la arquitectura y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamano del checkpoint sugiere que podria ejecutarse en tarjetas con 4-8 GB de VRAM, pero es una estimacion no verificada.
-- Opciones de despliegue: no documentadas; si se confirma RF-DETR, seria compatible con frameworks de deteccion como PyTorch, ONNX Runtime o TensorRT, pero no se especifica ninguno.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa aproximadamente 0,1 GB, lo que sugiere un modelo ligero apto para GPUs de consumo.
+- GPU recomendadas: no disponible; por el tamano del checkpoint, deberia ejecutarse en GPUs de consumo como RTX 3060 o superiores, aunque no hay datos confirmados.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano reducido del repositorio, sin cifras confirmadas.
+- Opciones de despliegue: libreria `rfdetr` (formato PyTorch `.pth`); no se documentan exportaciones a ONNX, TensorRT ni otros formatos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre este modelo ni sobre alternativas directamente comparables en la informacion proporcionada.
+No se dispone de datos comparativos con otros detectores en la informacion proporcionada. Como referencia estructural, el modelo se basa en RF-DETR Small de Roboflow (Apache-2.0), pero no se han publicado metricas comparativas frente a alternativas como YOLO o DETR estandar en esta ficha.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| annopilot-rfdetr-small-taco | no disponible | no aplica | mAP@[.5:.95] 0,299 en test TACO | Apache-2.0 | Hugging Face (0 descargas) |
+| RF-DETR Small (base) | no disponible | no aplica | no disponible | Apache-2.0 | Roboflow |
+| Alternativas YOLO/DETR | no disponible | no aplica | no disponible | variable | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no contiene documentacion tecnica: no hay descripcion, datos de entrenamiento, metricas ni instrucciones de uso.
-- La arquitectura, el numero de parametros y el formato de pesos no estan confirmados; cualquier uso en produccion exige inspeccionar el repositorio y validar los pesos.
-- El modelo no tiene descargas ni likes, por lo que no existe evidencia de la comunidad sobre su calidad o funcionamiento.
-- Riesgo de sesgos y de alucinacion en deteccion: sin datos de evaluacion, no puede descartarse un rendimiento deficiente en dominios distintos al de entrenamiento (iluminacion, oclusion, categorias no representadas).
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad legal y tecnica recae en quien despliega el modelo.
-- No se documentan limitaciones de idioma ni de contexto porque el modelo, por su naturaleza aparente, no procesa texto.
-- Cualquier integracion en produccion debe acompanarse de una evaluacion propia con datos representativos del caso de uso.
+- Solo reconoce nueve clases de residuos; cualquier objeto fuera de ese conjunto no se detectara correctamente y debe delegarse a un modelo de vocabulario abierto.
+- Rendimiento bajo en clases vagas o de objetos pequenos: AP de 0,045 en "other" y valores reducidos en cigarette y plastic_misc.
+- mAP@[.5:.95] de 0,299 con intervalo de confianza amplio (0,271 a 0,344), lo que indica variabilidad considerable segun la imagen.
+- Riesgo de falsos positivos y negativos en escenas con residuos pequenos o parcialmente ocultos.
+- La licencia Apache-2.0 del modelo no cubre necesariamente los terminos del dataset TACO, que deben consultarse en tacodataset.org antes de un uso comercial.
+- El modelo no procesa lenguaje ni texto; no es adecuado para tareas multimodales.
+- No hay informacion sobre sesgos demograficos o geograficos del dataset de entrenamiento.
+- Uso en produccion: conviene validar con datos propios, ya que las metricas publicadas provienen de un unico conjunto de test de 300 imagenes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Vinayybg/annopilot-rfdetr-small-taco
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio de AnnoPilot: https://github.com/Vinayybg/annopilot
+- Dataset TACO: https://tacodataset.org
+- RF-DETR (Roboflow): no disponible en la informacion proporcionada

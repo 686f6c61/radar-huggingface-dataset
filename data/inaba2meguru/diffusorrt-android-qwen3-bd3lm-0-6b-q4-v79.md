@@ -2,90 +2,92 @@
 
 ## Resumen
 
-DiffusorRT-Android-Qwen3-BD3LM-0.6B-Q4-V79 es un paquete de ejecución compilado, no un checkpoint de Transformers al uso. Lo publica el usuario Inaba2Meguru en Hugging Face y deriva del modelo `dllm-hub/Qwen3-0.6B-diffusion-bd3lm-v0.1`, un modelo de difusión por bloques (block-diffusion) construido sobre la arquitectura Qwen3 con 0,6 mil millones de parámetros. El paquete contiene los binarios de contexto `qnn.htp` compilados con QAIRT 2.45.0.260326 para ejecutar el modelo cuantizado a 4 bits sobre la NPU Hexagon V79 del SoC Qualcomm Snapdragon 8 Elite (SM8750), además de los activos de la app (`phone.json` y `bpe.json`).
+DiffusorRT-Android-Qwen3-BD3LM-0.6B-Q4-V79 es un paquete de ejecución compilado para Android que lleva el modelo Qwen3 BD3LM de 0,6B de parámetros, cuantizado a 4 bits, a la NPU Hexagon V79 de los SoC Qualcomm Snapdragon 8 Elite (SM8750). Lo publica el usuario Inaba2Meguru bajo licencia Apache 2.0, y deriva del checkpoint base dllm-hub/Qwen3-0.6B-diffusion-bd3lm-v0.1.
 
-El problema que resuelve es la inferencia local de un modelo de lenguaje generativo en un teléfono Android de gama alta, delegando el cómputo en la NPU en lugar de la CPU o la GPU. No se distribuyen pesos en formato safetensors ni GGUF: el repositorio (0,6 GB) contiene artefactos listos para cargar en la aplicación DiffusorRT, con metadatos de integración en `android-pack.json` (rutas, tamaños y SHA-256 de cada fichero).
+Se trata de un modelo de chat basado en difusión por bloques (block diffusion), no de un transformer autorregresivo clásico, empaquetado con binarios de contexto qnn.htp (QAIRT 2.45.0.260326) y los activos de tokenizador (bpe.json) y configuración (phone.json) que consume la aplicación DiffusorRT. Los pesos en 4 bits se recuantizaron de forma simétrica con GPTQ a partir del checkpoint original, lo que produce pesos más cercanos al original que una cuantización afín de MLX y obliga a un paquete de ejecución propio, distinto del de iPhone.
 
-Es relevante ahora porque ejemplifica la tendencia de empaquetar modelos pequeños de difusión de texto para aceleradores móviles propietarios. No obstante, su utilidad queda restringida al hardware objetivo: los binarios de contexto solo funcionan en la NPU de ese SoC concreto y no son portables a otros dispositivos ni a frameworks de servidor convencionales.
+Su relevancia es práctica: demuestra la inferencia local de un modelo de difusión de lenguaje de 0,6B en la NPU de un móvil Android de gama alta, con un repositorio de 1,8 GB que incluye todo lo necesario para integrarlo en la app. No es un checkpoint de Transformers ni una aplicación, sino datos de modelo compilados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión por bloques (block-diffusion) sobre base Qwen3 |
-| Parametros totales | 0,6 mil millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (Q4), compilado para Hexagon HTP |
-| Idiomas soportados | no disponible |
+| Arquitectura | Difusión por bloques (block diffusion) sobre Qwen3; modelo base dllm-hub/Qwen3-0.6B-diffusion-bd3lm-v0.1 |
+| Parámetros totales | 0,6B (según el nombre del modelo y el checkpoint base) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 4 bits, simétrica, recuantizada con GPTQ |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Binarios de contexto `qnn.htp` (QAIRT 2.45.0.260326); no incluye safetensors ni GGUF |
+| Formato de pesos | Binarios de contexto qnn.htp (QAIRT 2.45.0.260326) para NPU Hexagon V79; activos phone.json y bpe.json en package/ |
+| Tamaño del repositorio | 1,8 GB |
+| SoC objetivo | Qualcomm Snapdragon 8 Elite (SM8750), Hexagon V79 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, `Qwen3-0.6B-diffusion-bd3lm-v0.1`, es una variante de difusión de texto sobre la arquitectura Qwen3 de 0,6 mil millones de parámetros. El enfoque BD3LM (block-diffusion) genera tokens mediante un proceso de difusión por bloques en lugar de decodificación autorregresiva token a token, lo que permite paralelizar la generación dentro de cada bloque. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El modelo subyacente es Qwen3-0.6B-diffusion-bd3lm-v0.1, una variante de difusión por bloques construida sobre Qwen3 de 0,6B parámetros. En lugar de generar token a token de forma autorregresiva, la difusión por bloques desruidiza bloques de tokens en paralelo, lo que permite un control de longitud y una generación potencialmente más paralela que la decodificación clásica. Los detalles de entrenamiento del checkpoint base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
-Este repositorio concreto no entrena nada: es un artefacto de despliegue. El autor compiló los pesos originales a 4 bits y los tradujo a binarios de contexto QNN para el acelerador Hexagon V79 mediante QAIRT 2.45.0.260326. El paquete de ejecución reutiliza sin cambios el del pack de iPhone (`jimmylearnML/DiffusorRT-iPhone-Qwen3-BD3LM-0.6B-Q4`, revisión 46b8da27), de modo que la app descarga parte de sus ficheros desde ese repositorio; en total, 1,19 GB de datos de modelo.
+La innovación de este repositorio concreto está en el despliegue: los pesos en 4 bits se recuantizaron de forma simétrica con GPTQ desde el checkpoint upstream, lo que según el autor acerca más los pesos al original que una cuantización afín de MLX. A partir de ahí se compilaron binarios de contexto qnn.htp con QAIRT 2.45.0.260326 para ejecutar el modelo en la NPU Hexagon V79 del Snapdragon 8 Elite. El paquete incluye android-pack.json, que detalla para cada fichero su ruta dentro de la carpeta de modelos de la app, su tamaño y su SHA-256, e indica qué ficheros provienen del paquete de iPhone (1,17 GB en total).
 
 ## Capacidades
 
-- Generación de texto conversacional mediante difusión por bloques, orientada a chat.
-- Ejecución en la NPU Hexagon V79 del Snapdragon 8 Elite, con cuantización a 4 bits.
-- Integración con la aplicación DiffusorRT para Android, que carga los binarios `qnn.htp` y los activos de tokenizador (`bpe.json`).
-- Metadatos de integración en `android-pack.json`: rutas dentro de la carpeta de modelos de la app, tamaños y SHA-256 de cada fichero.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generación de texto conversacional (modelo de chat) mediante difusión por bloques.
+- Inferencia local en NPU Hexagon V79 de dispositivos Snapdragon 8 Elite.
+- Ejecución en 4 bits con pesos recuantizados simétricamente con GPTQ.
+- Integración con la aplicación DiffusorRT para Android mediante package/, phone.json y bpe.json.
+- Verificación de integridad de la descarga mediante SHA-256 en android-pack.json.
+- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión o audio: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Chat local en dispositivo de gama alta: la app DiffusorRT carga los binarios en la NPU del Snapdragon 8 Elite y ofrece conversación sin conexión, sin enviar datos a servidores externos.
-- Demostración de inferencia en NPU móvil: sirve para evaluar el rendimiento real de un modelo de difusión de 0,6B a 4 bits sobre Hexagon V79 en pruebas de laboratorio.
-- Prototipado de asistentes embebidos: desarrolladores que integren DiffusorRT pueden usar este pack como referencia de empaquetado (rutas, hashes, estructura de `android-pack.json`).
-- Verificación de integridad en pipelines de distribución: los SHA-256 incluidos permiten validar la descarga de cada fichero en el proceso de instalación de la app.
-- Investigación sobre difusión de texto en el borde: comparar la calidad y latencia de la generación por difusión frente a modelos autorregresivos del mismo tamaño en hardware móvil.
-- Pruebas de compatibilidad de hardware: determinar si un dispositivo concreto (SM8750, Hexagon V79) puede ejecutar el paquete, ya que los binarios no son portables a otras NPU.
+- Chat local en móvil sin conexión: la app DiffusorRT carga el paquete desde Android/data/ai.diffusorrt.phone/files/models/qwen3-bd3-q4-v79/ y ejecuta el modelo en la NPU del Snapdragon 8 Elite, sin enviar datos a la nube.
+- Asistentes personales en el dispositivo: un modelo de 0,6B en 4 bits ocupa poco espacio y permite respuestas conversacionales dentro de una app Android con latencia de NPU, adecuado para sugerencias de texto o respuestas rápidas.
+- Prototipado de investigación en difusión de lenguaje: permite experimentar con un modelo de difusión por bloques de 0,6B en hardware móvil, útil para estudiar la calidad y el comportamiento de la generación por bloques en un entorno real.
+- Evaluación de cuantización GPTQ simétrica en NPU: el paquete sirve para comparar la calidad de los pesos GPTQ 4 bits frente a la cuantización afín de MLX en el paquete de iPhone, con el mismo modelo base.
+- Distribución reproducible de modelos en apps Android: android-pack.json con rutas, tamaños y SHA-256 facilita que una app descargue y verifique el paquete fijando un commit del repositorio.
+- Pruebas de despliegue en NPU Hexagon: los binarios qnn.htp con QAIRT 2.45.0.260326 permiten validar el flujo de compilación y ejecución de un modelo de difusión en el Hexagon V79 antes de integrarlo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que los resultados de hardware, cuando se reportan, son específicos del dispositivo y del prompt utilizado.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica que los resultados de hardware, cuando se reportan, son específicos del dispositivo y del prompt.
 
 ## Requisitos de hardware
 
-- SoC objetivo: Qualcomm Snapdragon 8 Elite (SM8750) con NPU Hexagon V79; los binarios de contexto solo se ejecutan en esa NPU.
-- VRAM: no aplica; el cómputo se realiza en la NPU del teléfono, no en una GPU de escritorio.
-- GPU recomendadas: no aplica (A100, H100 o RTX 4090 no son compatibles con estos binarios).
-- Compatibilidad con GPU de consumo: no; el paquete no está pensado para ejecutarse en tarjetas gráficas.
-- Opciones de despliegue: exclusivamente la app DiffusorRT para Android con QAIRT 2.45.0.260326; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: 0,6 GB en el repositorio; 1,19 GB en total al incluir los ficheros descargados del pack de iPhone.
+- NPU Qualcomm Hexagon V79 del Snapdragon 8 Elite (SM8750); los binarios de contexto qnn.htp solo se ejecutan en la NPU de ese SoC.
+- Repositorio de 1,8 GB; el paquete completo de la app ocupa 1,17 GB según android-pack.json.
+- VRAM o memoria equivalente: no disponible.
+- GPU recomendadas: no aplica; el paquete está compilado para NPU Hexagon, no para GPU de escritorio.
+- Compatibilidad con GPU consumer: no disponible; no hay paquete para RTX 4090 ni similares.
+- Opciones de despliegue: aplicación DiffusorRT para Android con QAIRT 2.45.0.260326; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DiffusorRT-Android-Qwen3-BD3LM-0.6B-Q4-V79 | 0,6B | no disponible | Binarios QNN HTP (4 bits) | Apache 2.0 | Hugging Face, solo para Snapdragon 8 Elite |
-| dllm-hub/Qwen3-0.6B-diffusion-bd3lm-v0.1 | 0,6B | no disponible | Pesos originales (formato no detallado) | no disponible | Hugging Face |
-| jimmylearnML/DiffusorRT-iPhone-Qwen3-BD3LM-0.6B-Q4 | 0,6B | no disponible | Pack para iPhone | no disponible | Hugging Face |
+| DiffusorRT-Android-Qwen3-BD3LM-0.6B-Q4-V79 | 0,6B | No disponible | qnn.htp (NPU Hexagon V79) | Apache 2.0 | Hugging Face, 0 descargas |
+| dllm-hub/Qwen3-0.6B-diffusion-bd3lm-v0.1 | 0,6B | No disponible | Checkpoint upstream | No disponible | Hugging Face |
+| Paquete DiffusorRT para iPhone (mismo modelo base) | 0,6B | No disponible | Paquete iOS (1,17 GB) | Apache 2.0 | Referenciado en android-pack.json |
 
-La comparación con alternativas de servidor (por ejemplo, Qwen3-0.6B en formato GGUF para llama.cpp) no es directa: este paquete no es un checkpoint reutilizable, sino un artefacto compilado para un acelerador móvil concreto.
+No se dispone de datos de rendimiento para comparar cualitativamente con alternativas; la comparación se limita a parámetros, formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de Transformers: no contiene pesos en safetensors ni GGUF, por lo que no puede cargarse con `transformers`, llama.cpp, vLLM u Ollama.
-- Los binarios de contexto solo funcionan en la NPU Hexagon V79 del Snapdragon 8 Elite (SM8750); no son portables a otros SoC ni a GPU de escritorio.
-- Dependencia de la app DiffusorRT y de QAIRT 2.45.0.260326; cambios de versión del runtime pueden romper la compatibilidad.
-- Parte de los ficheros (1,19 GB en total) se descargan desde el repositorio del pack de iPhone, lo que introduce una dependencia externa y un riesgo de disponibilidad si ese repositorio cambia o se elimina.
-- La model card no documenta sesgos, riesgo de alucinación ni comportamiento multilingüe del modelo base.
-- Longitud de contexto e idiomas soportados no disponibles; no se debe asumir un contexto largo en producción.
-- Licencia Apache 2.0 declarada, pero los derechos del modelo original pertenecen a los autores de `dllm-hub`; conviene revisar `LICENSE` y `NOTICE` antes de un uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
+- Los binarios qnn.htp solo funcionan en la NPU Hexagon V79 del Snapdragon 8 Elite; no son portables a otros SoC ni a GPU de escritorio.
+- No es un checkpoint de Transformers ni una aplicación: es un paquete de datos compilados para la app DiffusorRT.
+- Los pesos en 4 bits con GPTQ introducen pérdida de precisión frente al checkpoint original; no se han publicado métricas de degradación.
+- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de contexto o idioma.
+- La licencia Apache 2.0 permite uso comercial, pero los derechos del checkpoint upstream quedan en manos de sus autores; deben respetarse LICENSE y NOTICE.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia comunitaria de funcionamiento ni de resultados reproducidos.
+- Los resultados de hardware reportados por el autor son específicos del dispositivo y del prompt.
+- Para integrar el paquete en una app conviene fijar un commit del repositorio y verificar los SHA-256 de android-pack.json.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Inaba2Meguru/DiffusorRT-Android-Qwen3-BD3LM-0.6B-Q4-V79
-- Modelo base: https://huggingface.co/dllm-hub/Qwen3-0.6B-diffusion-bd3lm-v0.1 (revisión 60f77bba67ba94231c16f5fb29bc66c500b038f1)
-- Pack de ejecución de iPhone: https://huggingface.co/jimmylearnML/DiffusorRT-iPhone-Qwen3-BD3LM-0.6B-Q4/tree/46b8da273e7effefd1f4c951077eb88ae0a5808a
-- Paper, blog o repositorio del proyecto DiffusorRT: no disponible
-- Demo: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/Inaba2Meguru/DiffusorRT-Android-Qwen3-BD3LM-0.6B-Q4-V79
+- Checkpoint base: https://huggingface.co/dllm-hub/Qwen3-0.6B-diffusion-bd3lm-v0.1
+- Revisión del checkpoint base citada: https://huggingface.co/dllm-hub/Qwen3-0.6B-diffusion-bd3lm-v0.1/tree/60f77bba67ba94231c16f5fb29bc66c500b038f1
+- Licencia: https://huggingface.co/Inaba2Meguru/DiffusorRT-Android-Qwen3-BD3LM-0.6B-Q4-V79/blob/main/LICENSE
+- Aviso de atribución: https://huggingface.co/Inaba2Meguru/DiffusorRT-Android-Qwen3-BD3LM-0.6B-Q4-V79/blob/main/NOTICE
+- Paquete de integración: https://huggingface.co/Inaba2Meguru/DiffusorRT-Android-Qwen3-BD3LM-0.6B-Q4-V79/tree/main/package

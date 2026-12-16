@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Uirapuru U2 Preview es un ajuste fino (fine-tuning) del modelo Qwen4-35B-A3B desarrollado por SynastrIA Networks, un estudio con sede en Osasco (Brasil). El modelo está especializado en generación de código y flujos de trabajo con agentes en portugués: la propuesta del autor es que el usuario formule la petición en portugués y el modelo interprete el repositorio, invoque herramientas y entregue código, en lugar de comportarse como un chatbot generalista.
+Uirapuru-U2 es un ajuste fino (fine-tuning con LoRA, publicado ya fusionado con los pesos base) del modelo Qwen/Qwen4-35B-A3B, desarrollado por SynastriaNetworks (Osasco, Brasil). El modelo está especializado en tareas de código y flujos de agentes en portugués, pensado para operar dentro de harnesses que invocan herramientas, en lugar de actuar como un chatbot generalista.
 
-Arquitectónicamente hereda la estructura Mixture-of-Experts (MoE) del modelo base, con aproximadamente 35 000 millones de parámetros totales y unos 3000 millones activos por token. El entrenamiento se realizó mediante LoRA y los pesos resultantes se publicaron ya fusionados (merged) en el repositorio, con un coste declarado de 70 minutos y 7,65 dólares estadounidenses. El checkpoint real almacenado en safetensors suma 56 823 261 843 parámetros, un dato que conviene contrastar con la cifra de "unos 35B" que indica la model card.
+La arquitectura es Mixture-of-Experts con aproximadamente 35B de parámetros totales y unos 3B activos por token, lo que reduce el coste de inferencia frente a un modelo denso de tamaño equivalente. El entrenamiento fue notablemente económico según el autor: 70 minutos y 7,65 USD. El modelo se publica como versión final tras una iteración previa ("U2 Preview") evaluada con un test ciego interno de 40 pares de respuestas.
 
-El modelo se publica como preview, es decir, versión de vista previa no final, y el propio autor advierte de que es más directo pero también menos cuidadoso que el modelo base. Su relevancia actual reside en que ejemplifica una tendencia de ajustes finos de bajo coste sobre modelos MoE abiertos para dominios muy concretos (código y agentes en portugués), aunque la información pública disponible es todavía muy limitada.
+Su relevancia radica en ser un ejemplo de especialización de bajo coste sobre un modelo base MoE grande, orientado a un nicho concreto (agentes de código en portugués) y con artefactos de evaluación internos, aunque de muestra pequeña.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) basada en transformer, derivada de Qwen4-35B-A3B |
-| Parámetros totales | 56 823 261 843 (según safetensors); la model card declara "unos 35B" |
-| Parámetros activos | Aproximadamente 3B (según la model card) |
+| Arquitectura | Mixture-of-Experts (MoE), tipo transformer; tag `qwen4_moe` |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); el autor declara "cerca de 35B" |
+| Parametros activos | Aproximadamente 3B (según el autor) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | Portugués (etiqueta `pt`); el ajuste busca eliminar respuestas en inglés |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Portugués (`pt`) |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors (transformers) |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Tamaño del repositorio | 113,7 GB |
-| Modalidad | Texto e imagen a texto (image-text-to-text según etiquetas) |
+| Formato de pesos | Safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen4-35B-A3B, un transformer con arquitectura Mixture-of-Experts en el que solo una fracción de los parámetros (unos 3B) se activa por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño total. SynastrIA Networks aplicó un fine-tuning con LoRA sobre este modelo base y publicó los pesos ya fusionados, de modo que el usuario no necesita cargar adaptadores por separado. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer con capas de mezcla de expertos (Mixture-of-Experts), con aproximadamente 35B de parámetros totales según el autor y unos 3B activos por token. Los metadatos del Hub reportan 56.823.261.843 parámetros en los pesos completos, cifra que no coincide con la declaración del autor; no hay información que aclare la discrepancia.
 
-El autor sí aporta datos sobre el proceso y la evaluación: el entrenamiento costó 70 minutos y 7,65 dólares, y la validación se hizo con un test ciego interno de 40 pares de respuestas en el que U2 Preview resultó preferido en 28 casos (70 %). En esas mismas 40 respuestas, el ajuste redujo el uso de guiones largos (de 19 a 1), de negritas (de 12 a 4) y de respuestas en inglés (de 3 a 0), y acortó la longitud media de 406 a 229 caracteres. El propio autor aclara que esta preferencia no implica mayor corrección del código: en 28 tareas de código revisadas, U2 Preview acertó 26 frente a 27 del Qwen4 base, y califica la muestra como pequeña e interna, no como benchmark.
+El entrenamiento consistió en un fine-tuning con LoRA sobre el modelo base, posteriormente fusionado en los pesos publicados. El autor indica un coste de 70 minutos y 7,65 USD, sin detallar el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineamiento como RLHF o DPO. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generación de código en portugués, con foco en tareas de repositorio y edición de archivos.
-- Uso de herramientas y function calling dentro de harnesses de agentes (etiqueta `agent`).
-- Razonamiento multi-paso orientado a tareas de ingeniería de software.
-- Comprensión de imagen y texto (etiqueta `image-text-to-text`), aunque no se detalla su alcance.
-- Estilo de respuesta conciso: menos negritas, menos guiones largos y menos respuestas en inglés que el modelo base.
-- Capacidad multilingüe limitada en la práctica: el ajuste está orientado al portugués y el autor reporta cero respuestas en inglés en su muestra.
-- Modo preview: no se documentan capacidades de thinking explícitas ni etiquetas think en la model card.
+- Generación de texto y código, con foco declarado en código en portugués.
+- Comprensión de repositorios y contexto de proyecto ("entende o repositório").
+- Soporte de tool calling / function calling dentro de harnesses de agente.
+- Ejecución de flujos de agente con múltiples pasos (multi-step reasoning).
+- Capacidad multilingüe limitada al portugués según la model card y los tags; el autor reporta 0 respuestas con inglés en su muestra interna frente a 3 del modelo base.
+- Estilo de respuesta más conciso que la base: en la muestra de 40 respuestas, 229 caracteres de media frente a 406 del Qwen4, y menor uso de negritas y guiones largos.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido, pese al tag `image-text-to-text` presente en los metadatos del Hub.
 
 ## Casos de uso
 
-- Agente de código sobre repositorios Git: el modelo puede interpretar la estructura del proyecto, proponer cambios y ejecutar herramientas dentro de un harness, siempre que se trabaje sobre una copia con commits previos y en sandbox, como recomienda el autor.
-- Asistencia a desarrolladores lusófonos: al responder en portugués y con un estilo más directo, encaja en equipos que quieren evitar respuestas mezcladas con inglés en la revisión de código.
-- Automatización de tareas de refactorización: peticiones en portugués del tipo "elimina duplicados sin cambiar el orden" o "renombra esta función en todo el módulo" se traducen en ediciones concretas de archivos.
-- Generación de tests y documentación: el modelo puede redactar pruebas unitarias o docstrings en portugués a partir del código existente, integrándose en pipelines de CI.
-- Integración en pipelines de CI/CD: mediante tool calling puede ejecutar comandos de build o lint y devolver un resumen de errores en portugués, aunque requiere confirmación humana antes de comandos destructivos.
-- Prototipado rápido de scripts: para tareas de automatización pequeñas (procesado de listas, ficheros, parseo), el modelo entrega fragmentos cortos y funcionales con menos ruido de formato.
-- Soporte interno de equipos de datos: generación de consultas y transformaciones de datos descritas en portugués, con revisión posterior por parte de una persona.
+- Agentes de código en portugués: el modelo está diseñado para operar dentro de harnesses que le permiten leer el repositorio, invocar herramientas y devolver parches o funciones; su entrenamiento específico en portugués reduce las respuestas mezcladas con inglés.
+- Asistencia a desarrolladores lusohablantes en IDE: generación de funciones y refactorizaciones a partir de instrucciones en portugués, con respuestas más cortas que la base, lo que encaja en interfaces con espacio limitado.
+- Automatización de tareas de mantenimiento de repositorio: dado que soporta tool calling, puede integrarse en pipelines que ejecutan comandos, leen ficheros y aplican cambios bajo supervisión humana.
+- Generación de código en producción con revisión humana: el autor advierte que puede ser impreciso en código como cualquier LLM; en su muestra interna acertó 26 de 28 tareas frente a 27 del Qwen4, por lo que requiere validación en CI.
+- Prototipado rápido de scripts y utilidades: el bajo coste de entrenamiento y el tamaño MoE con ~3B activos permiten desplegarlo en hardware modesto para tareas de generación de código de alcance medio.
+- Evaluación comparativa de ajustes finos: como caso de estudio de fine-tuning LoRA de bajo coste sobre un MoE, sirve para reproducir metodologías de especialización por idioma y dominio.
+- Chat técnico en portugués con estilo sobrio: la reducción de negritas, guiones y respuestas largas lo hace adecuado para interfaces donde se prefiere texto plano y conciso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo aporta una evaluación interna y cualitativa:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor aporta únicamente una evaluación interna:
 
-| Medida (40 respuestas) | Qwen4 base | U2 Preview |
+| Medida | Qwen4 (base) | U2 Preview |
 |---|---|---|
-| Preferencia en test ciego | 12 | 28 (70 %) |
+| Preferencia en test ciego (40 pares) | 12 | 28 (70%) |
+| Aciertos en 28 tareas de código | 27 | 26 |
 | Respuestas con guion largo | 19 | 1 |
 | Respuestas con negrita | 12 | 4 |
 | Respuestas con inglés | 3 | 0 |
-| Longitud media (caracteres) | 406 | 229 |
-| Aciertos en 28 tareas de código | 27 | 26 |
+| Tamaño medio (caracteres) | 406 | 229 |
 
-El propio autor advierte de que se trata de una muestra pequeña e interna, no de un benchmark.
+El propio autor señala que es una muestra pequeña e interna, no un benchmark. No hay datos de rendimiento para la versión final U2 distintas de los de U2 Preview.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 56 823 millones de parámetros en safetensors, la inferencia en precisión completa (BF16) requeriría del orden de 110 GB o más, lo que exige múltiples GPU o cuantización.
-- Al ser MoE con unos 3B activos, la memoria necesaria viene dominada por el almacenamiento de todos los expertos, no por el coste por token; una cuantización a 4 bits podría reducir el requisito a la franja de 30-35 GB, aunque no hay cifras publicadas.
-- GPU recomendadas: no disponible. Por tamaño, un despliegue en BF16 necesitaría configuraciones multi-GPU tipo A100/H100; en consumer GPU solo sería viable con cuantización agresiva (por ejemplo, RTX 4090 de 24 GB con cuantización de 4 bits, sujeto a verificación).
-- Opciones de despliegue: transformers (documentado en la model card); vLLM, llama.cpp, Ollama y TGI no están confirmados para este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la documentación. Como referencia orientativa, un MoE de ~35B totales con ~3B activos en safetensors en bf16 requiere del orden de 70 GB de pesos; con cuantización a 4 bits bajaría a ~20 GB, pero el modelo no publica variantes cuantizadas.
+- GPU recomendadas: no especificadas por el autor. Por tamaño de pesos, encajan A100 80GB, H100 80GB o configuraciones multi-GPU para bf16; en consumer GPU solo sería viable con cuantización agresiva, no publicada.
+- Cabe en consumer GPU: no de forma directa con los pesos safetensors publicados; requeriría cuantización propia.
+- Opciones de despliegue: `transformers` con `device_map="auto"` (ejemplo oficial de la model card). No se documentan soporte verificado en vLLM, llama.cpp, Ollama o TGI, aunque el tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Uirapuru U2 Preview | 56,8B (safetensors) | ~3B | No disponible | No disponible | Código y agentes en portugués |
-| Qwen4-35B-A3B (base) | ~35B | ~3B | No disponible | No disponible | Generalista, multilingüe |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Uirapuru-U2 | ~35B totales / ~3B activos (autor); 56,8B en metadatos | No disponible | Código y agentes en portugués | No disponible | Hugging Face (212 descargas) |
+| Qwen/Qwen4-35B-A3B | ~35B totales / ~3B activos | No disponible | Modelo base generalista | No disponible | Hugging Face |
+| Qwen4 (base, comparación interna del autor) | ~35B totales | No disponible | Generalista multilingüe | No disponible | Hugging Face |
 
-La información disponible solo permite comparar con el modelo base, del que U2 Preview es un ajuste fino. No se dispone de datos de otros modelos comparables de la misma categoría (ajustes de código en portugués sobre MoE abiertos) en la información proporcionada.
+No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría (ajustes finos de código en portugués) más allá del modelo base.
 
 ## Limitaciones y advertencias
 
-- Es una versión preview: el autor advierte de que es menos cuidadoso que el modelo base y de que puede ser impreciso en código, como cualquier LLM.
-- Riesgo de acciones destructivas: como agente puede borrar o sobrescribir archivos; se recomienda trabajar con Git, hacer commit antes, usar sandbox y exigir confirmación para comandos y ediciones.
-- No se han realizado evaluaciones de sesgos ni de seguridad más allá de las pruebas descritas.
-- La evaluación de calidad se basa en 40 pares de respuestas de un test interno, sin benchmarks públicos; los resultados no son extrapolables.
-- Idiomas: el ajuste está orientado al portugués; el rendimiento en castellano u otros idiomas no está documentado.
-- Longitud de contexto no documentada, lo que impide planificar tareas sobre repositorios grandes con garantías.
-- Licencia no disponible: no puede confirmarse el uso comercial ni las restricciones de redistribución.
-- Discrepancia en el recuento de parámetros (56,8B en safetensors frente a "unos 35B" en la model card) que conviene verificar antes de dimensionar infraestructura.
-- No dar acceso a producción ni a archivos sin copia de seguridad, según las propias recomendaciones del autor.
+- Precisión en código: el autor reconoce que puede ser impreciso como cualquier LLM; en su propia muestra acertó menos tareas de código que el modelo base (26 frente a 27).
+- Sesgos: no se realizó evaluación de sesgos ni de seguridad, según la model card.
+- Riesgo en uso como agente: puede ejecutar acciones con efecto real; el autor recomienda mantener supervisión humana.
+- Idioma: soporte declarado únicamente en portugués; no hay datos sobre rendimiento en castellano u otros idiomas.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe verificarse antes de producción.
+- Contexto: longitud de contexto no documentada, lo que impide planificar tareas de repositorio grande con garantías.
+- Evaluación: los únicos datos son un test ciego interno de 40 pares, sin benchmarks públicos ni reproducibles.
+- Discrepancia de parámetros: los metadatos del Hub (56,8B) no coinciden con la cifra del autor (~35B); conviene verificar el tamaño real antes de dimensionar hardware.
+- Versión: la model card declara "versión final", pero no hay changelog respecto a U2 Preview ni artefactos de evaluación de la versión final.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SynastriaNetworks/Uirapuru-U2
+- Hugging Face: https://huggingface.co/SynastriaNetworks/Uirapuru-U2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del autor (SynastrIA Networks): no disponible
-- Paper o blog técnico: no disponible
-- Demo: no disponible
+- Imagen de evaluación interna citada en la model card: `assets/PPRT-bench.png` (ruta relativa dentro del repositorio del modelo)
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

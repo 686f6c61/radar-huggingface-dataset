@@ -2,111 +2,104 @@
 
 ## Resumen
 
-mDeBERTa-v3-wanli es un modelo de clasificación de texto obtenido mediante fine-tuning de MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7, un checkpoint de inferencia de lenguaje natural (NLI) multilingüe construido sobre la arquitectura DeBERTa-v3. El autor del ajuste es el usuario mg37121, que publica el modelo en Hugging Face con licencia MIT y sin documentación adicional sobre el conjunto de datos de entrenamiento ni sobre el uso previsto. El nombre del modelo sugiere un ajuste sobre el corpus WANLI (Wikipedia Adversarial NLI), aunque esta circunstancia no se confirma en la model card.
+mDeBERTa-v3-wanli es un modelo de clasificación de texto publicado por el usuario mg37121 en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo base sberbank-ai/ruRoberta-large, un transformer encoder de tipo RoBERTa en ruso, especializado en la tarea de inferencia del lenguaje natural (NLI) sobre el conjunto de datos WANLI, según se deduce del nombre del repositorio.
 
-El modelo resuelve la tarea de clasificación de secuencias (text-classification) y cuenta con 278.811.651 parámetros en formato safetensors, lo que corresponde a la variante base de DeBERTa-v3 (12 capas, 768 dimensiones ocultas, 86 millones de parámetros en el encoder más una embedding matrix multilingüe ampliada de 250.000 tokens). El contexto máximo no está documentado en la información disponible, aunque DeBERTa-v3-base soporta por arquitectura hasta 512 tokens.
+El modelo cuenta con 355.362.819 parámetros y se distribuye en formato safetensors bajo licencia MIT, lo que permite uso comercial sin restricciones significativas. Su relevancia radica en ofrecer un clasificador NLI en ruso con métricas de evaluación publicadas (accuracy de 0,8333 y F1 macro de 0,8295), aunque la documentación del autor es mínima y no detalla el conjunto de datos de entrenamiento ni los idiomas soportados.
 
-Su relevancia es limitada: se trata de un checkpoint de investigación con cero descargas y cero likes en el momento de la consulta, sin model card completada (los campos de descripción, usos previstos y datos de entrenamiento indican "More information needed") y sin resultados de benchmarks declarados en el model-index. Resulta útil únicamente como referencia de un ajuste NLI multilingüe con métricas de validación reportadas (accuracy 0,7792 y F1 macro 0,7721 en el conjunto de evaluación).
+Al ser un modelo encoder de tamaño medio (aproximadamente 355 millones de parámetros), resulta adecuado para tareas de clasificación de pares de frases en entornos con recursos computacionales moderados, aunque su adopción es muy limitada (42 descargas y 0 likes en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3, atención desenredada con contenido y posición) |
-| Parametros totales | 278.811.651 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (arquitectura base DeBERTa-v3: hasta 512 tokens) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización dinámica estándar de PyTorch y ONNX) |
-| Idiomas soportados | no disponible (el modelo base es multilingüe, 100 idiomas según MoritzLaurer, pero el ajuste no documenta idiomas) |
+| Arquitectura | RoBERTa (transformer encoder), fine-tune de sberbank-ai/ruRoberta-large |
+| Parametros totales | 355.362.819 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion posterior mediante herramientas externas) |
+| Idiomas soportados | no disponible (el modelo base es en ruso; el autor no declara idiomas) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de DeBERTa-v3-base, un transformer encoder con atención desenredada que separa la codificación de contenido y de posición relativa, y que sustituye el enmascaramiento de tokens por un objetivo de reemplazo de tokens (RTD) en el preentrenamiento. El checkpoint de partida, MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7, es un modelo NLI multilingüe entrenado sobre 2,7 millones de pares de premisa-hipótesis en varios idiomas; el ajuste de mg37121 parte de ese estado y lo especializa para una tarea de clasificación concreta.
+El modelo es un ajuste fino de sberbank-ai/ruRoberta-large, un transformer encoder de tipo RoBERTa entrenado originalmente en ruso. La arquitectura sigue el paradigma estándar de encoder bidireccional para clasificación de texto, con una cabeza de clasificación añadida para la tarea de NLI (inferencia del lenguaje natural), que determina la relación lógica entre dos frases (implicación, contradicción o neutralidad).
 
-Los hiperparámetros documentados en la model card son: learning rate 5e-06, batch size de entrenamiento y evaluación de 32, semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal con 3.000 pasos de warmup y 3 épocas. El conjunto de datos de entrenamiento no se especifica ("unknown dataset"). El entrenamiento se realizó con Transformers 5.22.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+El entrenamiento se realizó con el framework Transformers (versión 5.24.1) y PyTorch 2.14.1, usando el optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, una tasa de aprendizaje de 1e-05, un scheduler lineal con 0,1 pasos de warmup, batch size de entrenamiento de 16 y de evaluación de 32, semilla 42, y 3 épocas con precisión mixta nativa (Native AMP). El conjunto de datos de entrenamiento no está especificado en la model card ("unknown dataset"), aunque el nombre del modelo sugiere que se trata de WANLI. No se menciona el uso de RLHF, DPO ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Clasificación de texto: el pipeline declarado es text-classification, con salida de etiquetas y probabilidades por secuencia.
-- Inferencia de lenguaje natural (NLI): hereda del modelo base la capacidad de clasificar relaciones entre premisa e hipótesis (implicación, neutralidad, contradicción), aunque el ajuste concreto puede haber redefinido las etiquetas.
-- Multilingüismo potencial: el checkpoint de partida cubre decenas de idiomas, pero el ajuste no documenta qué idiomas conserva ni con qué calidad.
-- No soporta tool calling ni function calling: es un encoder de clasificación, no un modelo generativo.
-- No soporta agentes ni razonamiento multi-paso: no genera texto libre.
-- No dispone de modo thinking, visión ni audio.
-- Embeddings de texto: al ser un encoder, puede emplearse para extraer representaciones vectoriales, aunque no está optimizado para ello (no es un modelo de sentence-transformers).
+- Clasificación de pares de frases para inferencia del lenguaje natural (NLI): implicación, contradicción y neutralidad.
+- Generación de embeddings de texto a nivel de secuencia para tareas de clasificación.
+- Compatible con la librería Transformers y con text-embeddings-inference.
+- Soporte de endpoints compatibles (endpoints_compatible) para despliegue como servicio.
+- Capacidades multilingües: no disponibles (el modelo base es en ruso; el autor no declara idiomas).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (es un modelo encoder de clasificación, no un modelo generativo).
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Clasificación de pares de frases en investigación NLI: evaluar si una hipótesis se sigue de una premisa en un corpus multilingüe, aprovechando el ajuste sobre el checkpoint xnli de MoritzLaurer. Adecuado por su tamaño base (278 M de parámetros) y su coste de inferencia bajo.
-- Detección de contradicciones en documentación técnica: comparar afirmaciones extraídas de manuales o tickets con la fuente original para señalar inconsistencias, usando el modelo como clasificador de entailment/contradiction.
-- Filtrado de datos sintéticos: puntuar pares generados por un LLM y descartar aquellos clasificados como contradictorios o neutros antes de incorporarlos a un dataset de entrenamiento.
-- Moderación de contenido basada en reglas semánticas: clasificar si una respuesta de usuario contradice una política escrita, siempre que se valide el rendimiento en el dominio concreto (el modelo no documenta su dataset).
-- Evaluación de sistemas de resumen: medir la consistencia factual comparando cada frase del resumen con el documento fuente mediante clasificación NLI.
-- Prototipado rápido en CPU: al tratarse de un encoder de 278 M de parámetros en safetensors, se puede servir en una CPU moderna o en una GPU consumer para experimentos de clasificación a pequeña escala.
-- Baseline académico: servir como referencia en experimentos de NLI multilingüe frente a otros ajustes del mismo checkpoint base, dado que reporta métricas de validación concretas.
+- Clasificación NLI en ruso: el modelo puede determinar si una hipótesis se sigue de una premisa, es contradictoria o es neutral, lo que resulta útil para sistemas de verificación de afirmaciones y detección de contradicciones en corpus rusos.
+- Detección de contradicciones en bases de conocimiento: integrado en pipelines de control de calidad para detectar afirmaciones inconsistentes entre documentos o entradas de una KB.
+- Filtrado de pares de preguntas y respuestas: en sistemas de FAQ o atención al cliente, el modelo puede evaluar si una respuesta candidata implica la pregunta del usuario.
+- Anotación asistida de datos: como clasificador previo para etiquetar pares de frases en proyectos de anotación, reduciendo el esfuerzo manual en tareas de NLI.
+- Evaluación de resúmenes: comparar si un resumen implica o contradice el texto original, como métrica auxiliar en pipelines de evaluación de resúmenes en ruso.
+- Búsqueda semántica y re-ranking: usar las representaciones del encoder para reordenar resultados de búsqueda según la relación lógica entre consulta y documento.
+- Clasificación de textos en producción: al ser un encoder de 355M parámetros con licencia MIT, puede desplegarse en servicios de clasificación con requisitos de latencia moderados y sin restricciones comerciales.
 
 ## Benchmarks y rendimiento
 
-El model-index oficial no declara resultados (`results: []`). La model card únicamente reporta métricas sobre el conjunto de evaluación interno, sin especificar el dataset:
+El autor declara los siguientes resultados en el conjunto de evaluación (model-index vacío, sin comparativas con otros modelos):
 
-| Metrica | Valor (conjunto de evaluacion) |
+| Metrica | Valor |
 |---|---|
-| Loss | 0,5109 |
-| Accuracy | 0,7792 |
-| F1 macro | 0,7721 |
+| Loss | 0,4380 |
+| Accuracy | 0,8333 |
+| F1 Macro | 0,8295 |
 
-Evolución durante el entrenamiento según la model card:
+Evolución durante el entrenamiento (selección de los hitos más relevantes):
 
-| Epoch | Step | Validation loss | Accuracy | F1 macro |
+| Epoca | Step | Validation Loss | Accuracy | F1 Macro |
 |---|---|---|---|---|
-| 0,032 | 100 | 0,5189 | 0,7953 | 0,7866 |
-| 0,064 | 200 | 0,4237 | 0,8318 | 0,8257 |
-| 0,096 | 300 | 0,4295 | 0,8275 | 0,8151 |
-| 0,128 | 400 | 0,4739 | 0,8203 | 0,8110 |
-| 0,160 | 500 | 0,5109 | 0,7792 | 0,7721 |
+| 0,02 | 100 | 1,0924 | 0,3605 | 0,2035 |
+| 0,10 | 500 | 0,9917 | 0,4857 | 0,4277 |
+| 0,20 | 1000 | 0,4763 | 0,8129 | 0,8059 |
+| 0,30 | 1500 | 0,3918 | 0,8508 | 0,8435 |
+| 0,36 | 1800 | 0,4380 | 0,8333 | 0,8295 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, GLUE, XNLI, etc.) en la información disponible. Las métricas anteriores corresponden a un conjunto de evaluación no identificado y no son comparables con resultados publicados de otros modelos.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB (278,8 M de parámetros × 4 bytes), más activaciones y overhead del runtime.
-- VRAM estimada en fp16/bf16: aproximadamente 0,56 GB de pesos, más activaciones.
-- VRAM estimada con cuantización int8 dinámica: aproximadamente 0,28 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16 (GTX 1650, T4, RTX 3060 en adelante). Para batch grande en fp32, una RTX 4090 o A100 ofrece margen sobrado.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Despliegue: transformers (pipeline text-classification), Text Embeddings Inference (el tag text-embeddings-inference está presente), ONNX Runtime, TorchScript. No aplica vLLM ni llama.cpp porque no es un modelo generativo.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño (encoder base), se espera del orden de milisegundos por secuencia en GPU moderna, pero no hay medición publicada.
+- VRAM estimada para inferencia: aproximadamente 1,4 GB en fp16 (355M parámetros × 2 bytes), alrededor de 0,7 GB en int8 y 0,35 GB en int4, sin contar el overhead de activaciones y del tokenizador.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; RTX 3060, RTX 4090, A100 o H100 son más que suficientes. El modelo cabe holgadamente en GPUs de consumo.
+- Cabe en consumer GPU: sí, en prácticamente cualquier GPU moderna (incluso GPUs integradas con suficiente memoria compartida).
+- Opciones de despliegue: Transformers, text-embeddings-inference, endpoints compatibles; también es posible exportarlo a ONNX o cuantizarlo con herramientas externas.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento NLI | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mDeBERTa-v3-wanli (este) | 278,8 M | no disponible (base: 512) | Clasificación / NLI | MIT | Hugging Face, 0 descargas |
-| MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 | ~278 M | 512 | NLI zero-shot multilingüe | MIT | Hugging Face, modelo base ampliamente usado |
-| MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli | ~184 M | 512 | NLI en inglés | MIT | Hugging Face |
-| FacebookAI/roberta-large-mnli | ~355 M | 512 | NLI en inglés | MIT | Hugging Face |
+| mDeBERTa-v3-wanli | 355M | no disponible | Accuracy 0,8333; F1 macro 0,8295 (eval. propio) | MIT | Hugging Face (42 descargas) |
+| sberbank-ai/ruRoberta-large (base) | ~355M | no disponible | no disponible | no disponible | Hugging Face |
+| mDeBERTa-v3-base (Microsoft) | ~278M | 512 tokens (típico en DeBERTa-v3) | no disponible en esta ficha | MIT | Hugging Face |
 
-La comparación directa con el checkpoint base es la más relevante: el ajuste de mg37121 no documenta mejoras medibles frente a su punto de partida, y el checkpoint base cuenta con una model card completa y resultados publicados en XNLI. Frente a alternativas en inglés (DeBERTa-v3-base-mnli-fever-anli, roberta-large-mnli), el interés de este modelo residiría en el multilingüismo heredado, que no está verificado en el ajuste.
+La comparativa se limita a estos modelos porque no se dispone de datos de benchmarks de alternativas en la información proporcionada. El modelo base ruRoberta-large es el punto de partida del fine-tune; mDeBERTa-v3-base es un encoder multilingüe de tamaño similar, aunque no se han encontrado métricas comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: los campos de descripción, usos previstos, limitaciones y datos de entrenamiento indican "More information needed". No se puede verificar qué dataset se usó ni qué etiquetas predice el modelo.
-- Sin benchmarks estándar: las métricas reportadas (accuracy 0,7792; F1 macro 0,7721) corresponden a un conjunto de evaluación no identificado y no son comparables con resultados publicados.
-- Riesgo de sobreajuste: la accuracy cae de 0,8318 (step 200) a 0,7792 (step 500) mientras la training loss baja, lo que sugiere sobreajuste en las últimas épocas.
-- Sesgos: no documentados. Al heredar el preentrenamiento de DeBERTa-v3 y el ajuste NLI multilingüe, es esperable un sesgo hacia los idiomas y dominios sobrerrepresentados en esos corpus, pero no hay análisis publicado.
-- Alucinación: no aplica en sentido generativo, pero sí puede producir clasificaciones erróneas con alta confianza en dominios alejados del entrenamiento.
-- Idiomas: no verificados en el ajuste; el multilingüismo del modelo base no garantiza el rendimiento tras el fine-tuning.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- Adopción nula: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción ni validación independiente.
-- Contexto: aunque la arquitectura base admite 512 tokens, el ajuste no documenta la longitud máxima efectiva.
+- Documentación mínima: la model card no especifica el conjunto de datos de entrenamiento, los idiomas soportados ni la longitud de contexto, lo que dificulta evaluar su robustez fuera del dominio de evaluación.
+- Sesgos conocidos: no disponibles; al derivar de un modelo base en ruso, es probable que herede sesgos del corpus de entrenamiento original, pero no se documentan.
+- Riesgo de alucinación: al ser un modelo de clasificación (no generativo), el riesgo de alucinación se manifiesta como clasificaciones erróneas en pares de frases ambiguos o fuera de dominio.
+- Limitaciones de contexto o idioma: no se declara la longitud máxima de contexto; el modelo base es en ruso, por lo que su rendimiento en otros idiomas no está garantizado.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución y sin garantía.
+- Caveats para producción: las métricas declaradas (accuracy 0,8333) provienen de un conjunto de evaluación no descrito; se recomienda validar el modelo en el dominio objetivo antes de desplegarlo. El número de descargas (42) y likes (0) indica una adopción muy baja, por lo que no hay evidencia comunitaria de robustez.
+- El nombre del repositorio sugiere una tarea NLI sobre WANLI, pero el autor no lo confirma explícitamente en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mg37121/mDeBERTa-v3-wanli
-- Modelo base: https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
-- Paper de DeBERTa-v3 (He et al., 2021): https://arxiv.org/abs/2111.09543
-- Repositorio DeBERTa de Microsoft: https://github.com/microsoft/DeBERTa
-- Paper de WANLI (Liu et al., 2022): https://arxiv.org/abs/2201.05955
-- Documentación de Transformers para text-classification: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Hugging Face: https://huggingface.co/mg37121/mDeBERTa-v3-wanli
+- Modelo base: https://huggingface.co/sberbank-ai/ruRoberta-large
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

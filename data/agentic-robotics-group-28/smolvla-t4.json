@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Agentic-Robotics-Group-28/smolVLA-T4",
+  "slug": "agentic-robotics-group-28-smolvla-t4",
+  "author": "Agentic-Robotics-Group-28",
+  "url": "https://huggingface.co/Agentic-Robotics-Group-28/smolVLA-T4",
+  "created_at": "2026-12-16T15:07:41.000Z",
+  "updated_at": "2026-12-16T15:12:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2720141304,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

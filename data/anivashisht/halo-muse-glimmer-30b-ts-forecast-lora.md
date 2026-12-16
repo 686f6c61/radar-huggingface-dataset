@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Halo-muse-glimmer-30b-ts-forecast-lora es un adaptador LoRA de tipo PEFT construido sobre el modelo base meta-models/Muse-Glimmer-30B (Apache 2.0), desarrollado por el usuario Anivashisht para la competicion White Circle Halo Competition en su pista `ft-meta`. El adaptador especializa un modelo de lenguaje de 30.000 millones de parametros en dos tareas concretas: prevision de series temporales (time-series forecasting) y abstención calibrada (abstention), es decir, la capacidad de declinar responder cuando no hay informacion suficiente en lugar de alucinar.
+Halo Muse Glimmer 30B TS Forecast LoRA es un adaptador PEFT (LoRA) sobre el modelo base Muse Glimmer 30B, desarrollado por el usuario Anivashisht para la competición White Circle Halo, pista `ft-meta`. El adaptador convierte al modelo base en un sistema de predicción de series temporales con capacidad de abstención: recibe una secuencia, su frecuencia, el periodo estacional y el horizonte solicitado, y devuelve una predicción puntual con intervalos nominales al 80 %, un campo de confianza, o bien una abstención con motivo explícito.
 
-El problema que aborda es doble. Por un lado, la prevision de series temporales con modelos de lenguaje requiere que el modelo produzca pronosticos estructurados y calibrados; por otro, la abstención controlada es critica en entornos de produccion donde una respuesta inventada tiene coste real. El adaptador se entrena con la receta estandar Halo SFT LoRA (r=64, alpha=128, lr=8e-5) y los resultados sellados muestran una mejora sustancial en tasa de aprobacion calibrada (0,4689 a 0,7000), reduccion de alucinacion (0,1000 a 0,0067) y cumplimiento estricto de JSON (0,9178 a 1,0000).
+El modelo resuelve un problema concreto de forecasting en producción: distinguir cuándo una predicción es fiable y cuándo conviene rechazarla en lugar de emitir un número potencialmente erróneo. Las cuatro condiciones de abstención son sintéticas. El autor advierte explícitamente de que un campo de confianza por sí solo es insuficiente para decisiones automatizadas.
 
-Es relevante ahora porque demuestra que un adaptador LoRA de bajo rango puede transformar un LLM generalista de 30B en un componente fiable para forecasting tabular y abstención, manteniendo no regresion en capacidades generales (delta de -0,0060 en General-500). El repositorio ocupa 0,8 GB y contiene unicamente los pesos del adaptador, no el modelo base.
+El adaptador se entrenó con SFT sobre Muse Glimmer 30B en una H200 con rango 64, alpha 128, dropout 0,05 y learning rate 8e-5, seleccionando el paso 110 de 222. El repositorio ocupa 0,8 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base Muse-Glimmer-30B) |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 30B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; cuantizacion del base no especificada) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Muse Glimmer 30B |
+| Parametros totales | No disponible (adaptador de 0,8 GB; el modelo base tiene 30B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA PEFT de rango 64 con alpha 128 y learning rate 8e-5, aplicado sobre las proyecciones de atencion y MLP del modelo base Muse-Glimmer-30B (revision `1297fd7dfeac4598948a5d15886968435c81c2b7`). El entrenamiento sigue la receta Stock Halo SFT LoRA definida en `configs/ft_meta_ts_forecast/muse_glimmer_30b_ts_lora_anchored_r64.yaml`, detenido en el paso 110 de 222. No se especifica el numero de tokens de entrenamiento ni la composicion del dataset mas alla de que cubre seis dominios no vistos en evaluacion.
+El adaptador es un LoRA de rango 64 y alpha 128 con dropout 0,05, entrenado mediante SFT sobre el modelo base Muse Glimmer 30B con un learning rate de 8e-5, semilla 42 y una única H200. Se seleccionó el paso 110 de un total de 222. El conjunto de entrenamiento combinó 2.880 ejemplos de series temporales y 331 completions generales distintas, cada una repetida dos veces. Los datasets utilizados son `Anivashisht/halo-chronos-ts-forecast-abstain-train` y `Anivashisht/halo-chronos-ts-forecast-abstain-eval`.
 
-La innovacion tecnica principal es el enfoque "anchored" para forecasting combinado con abstención calibrada: el adaptador aprende a emitir pronosticos con intervalos de cobertura y a rechazar la respuesta cuando la incertidumbre supera un umbral. Los resultados sellados sobre 450 items, 6 dominios no vistos y 3 repeticiones muestran una mejora en cobertura al 80% (0,5470 a 0,8242) y en MASE mediano (0,9608 a 0,8253), ademas de llevar el JSON estricto a 1,0000. Se incluye un digest SHA-256 del checkpoint y de los pesos del adaptador para verificacion de integridad.
+La inferencia requiere cargar Muse Glimmer 30B en la revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`, adjuntar el adaptador en la revisión `22c1fc78eb6a53a8cbea74d5079dc528e2b5327a` y usar la plantilla de razonamiento de la competición con un ajuste de razonamiento bajo. El evaluador de Halo gestiona la plantilla, el parseo de JSON y la validación. El autor indica que el modelo base y el adaptador se entrenaron sin series de tipos de cambio.
 
 ## Capacidades
 
-- Prevision de series temporales con salida estructurada y calibrada (intervalos de cobertura al 80%).
-- Abstención calibrada: el modelo declina responder cuando no dispone de informacion suficiente, reduciendo la tasa de alucinacion.
-- Generacion de JSON estricto, validado al 100% en el conjunto sellado.
-- Razonamiento multi-paso sobre datos tabulares y series temporales.
-- Capacidades generales heredadas del modelo base Muse-Glimmer-30B (no detalladas en la informacion disponible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Predicción de series temporales: genera una predicción puntual y límites nominales al 80 % a partir de una secuencia, frecuencia, periodo estacional y horizonte.
+- Abstención con motivo: identifica cuatro condiciones sintéticas de abstención y devuelve la razón correspondiente.
+- Campo de confianza: acompaña cada predicción con una puntuación de confianza.
+- Salida en JSON estricto: la versión más reciente del evaluador exige JSON visible y estricto.
+- Razonamiento con plantilla específica: requiere la plantilla de razonamiento de Muse y un ajuste de razonamiento bajo.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Prevision de demanda en retail: el adaptador genera pronosticos con intervalos de cobertura calibrados, lo que permite planificar stock con margenes de seguridad cuantificados en lugar de estimaciones puntuales.
-- Deteccion de anomalias en telemetria industrial: ante una serie temporal con patrones atipicos, el modelo puede pronosticar el valor esperado y abstenerse de emitir alerta cuando la incertidumbre es alta, reduciendo falsos positivos.
-- Forecasting financiero con abstención: en escenarios de baja senal, el modelo declina pronosticar en lugar de inventar una tendencia, lo que es adecuado para sistemas de scoring donde el coste de un error es alto.
-- Pipelines de datos automatizados: la salida JSON estricta (1,0000 en el conjunto sellado) permite integrar el adaptador en ETLs y dashboards sin capa de parseo adicional.
-- Sistemas de alerta temprana con cobertura controlada: los intervalos al 80% permiten calibrar umbrales de alerta segun el riesgo aceptado por el operador.
-- Evaluacion de modelos de forecasting: sirve como referencia de adaptador LoRA especializado para comparar recetas de fine-tuning en la pista ft-meta de la competicion Halo.
-- Moderacion de respuestas en asistentes: la abstención calibrada puede reutilizarse como capa de rechazo ante consultas fuera de dominio.
+- Predicción de demanda con rechazo controlado: el adaptador puede emitir una predicción con intervalos al 80 % y abstenerse cuando detecta una de las cuatro condiciones sintéticas, lo que permite derivar a revisión humana los casos dudosos en lugar de automatizar decisiones sobre datos no fiables.
+- Monitorización de métricas operativas: series de latencia, errores o throughput con frecuencia y estacionalidad conocidas pueden pasarse al modelo para obtener una previsión puntual y un intervalo, con abstención si la serie no cumple los supuestos.
+- Evaluación de sistemas de forecasting: el par predicción/abstención sirve para construir pipelines que comparen la cobertura de intervalos y la tasa de abstenciones frente a un ensemble clásico, como hace el propio autor en su evaluación.
+- Filtrado previo en pipelines de decisión: usar la abstención como primera etapa de un sistema mayor, de modo que solo las predicciones con confianza suficiente lleguen a los módulos de planificación.
+- Investigación en calibración y abstención: el adaptador y sus datasets asociados permiten reproducir experimentos sobre cuándo un modelo debe rechazar una predicción en lugar de emitirla.
+- Benchmarking de adaptadores LoRA sobre modelos de 30B: el repositorio documenta configuración de entrenamiento, selección de checkpoint y comparativas base/adaptador, lo que lo hace útil como referencia metodológica para SFT de bajo rango en tareas de forecasting.
 
 ## Benchmarks y rendimiento
 
-Resultados sellados sobre 450 items, 6 dominios no vistos, 3 repeticiones:
+| Evaluacion | Modelo base | Adaptador | Notas |
+|---|---|---|---|
+| H200, 450 casos historicos | 211 pasados | 315 pasados | Ejecución de referencia del autor |
+| Casos de forecasting | No disponible | 166/300 | Sobre el total de 300 casos de forecast |
+| Trampas sinteticas de abstencion | No disponible | 149/150 con motivo correcto | Cuatro condiciones sinteticas |
+| Ensemble clasico | No disponible | 194 casos de forecast | Comparativa del autor |
+| RTX PRO 6000, batch 32, semilla 101 | 194/450 | 316/450 | Comprobación retrospectiva |
+| Subconjunto de 355 casos retenidos | 142 pasados | 248 pasados | Restricción de las predicciones anteriores |
+| Sonda general registrada (paso 110 vs 222) | No disponible | 158 vs 156 | Paso 110 seleccionado |
+| 20 casos de historia corta | No disponible | Ambos checkpoints pasan los 20 | Casos vinculados a un patrón de entrenamiento |
+| 238 casos restantes tras eliminar casos vinculados | No disponible | 156-157 vs 154-155 | Cotas a partir de recuentos guardados |
 
-| Metrica | Antes (base) | Despues (adaptador) |
-|---|---|---|
-| Tasa de aprobacion calibrada | 0,4689 | 0,7000 |
-| Tasa de alucinacion | 0,1000 | 0,0067 |
-| MASE mediano | 0,9608 | 0,8253 |
-| Cobertura al 80% | 0,5470 | 0,8242 |
-| JSON estricto | 0,9178 | 1,0000 |
-
-No regresion general (General-500, 500 items emparejados en vivo): 0,8980 a 0,8920 (delta = -0,0060, NON_REGRESSION_PASS).
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor señala que el hardware y el tamaño de batch afectan a los resultados, que tres pasadas greedy reutilizaron los mismos ejemplos, que la fecha de selección respecto a la primera puntuación de test no está verificada y que la auditoría marcó 17 coincidencias cortas entre dominios en el test. El test original tenía 450 casos; 378 se comparten directamente y 72 se reconstruyen localmente desde una fuente Chronos fijada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; el adaptador ocupa 0,8 GB y se carga junto al modelo base de 30B, cuyo requisito de VRAM depende de la cuantizacion elegida (no especificada).
-- GPU recomendadas: no disponible en la informacion proporcionada; para un modelo base de 30B se requeririan GPUs de clase A100/H100 o consumer de gama alta con cuantizacion, pero este dato no se confirma en la model card.
-- Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: no especificadas; al ser un adaptador PEFT en safetensors, es compatible con el ecosistema Hugging Face (transformers + peft), pero no se detallan frameworks de servicio como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el adaptador ocupa 0,8 GB, pero requiere cargar el modelo base de 30B.
+- GPU recomendadas: el autor ejecutó el entrenamiento en una H200 y la comprobación retrospectiva en una RTX PRO 6000.
+- GPU de consumo: no se documenta si el modelo base cabe en GPU de consumo.
+- Opciones de despliegue: no disponibles; la inferencia debe usar la plantilla de razonamiento de Muse y el evaluador de Halo para el parseo y la validación.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Halo-muse-glimmer-30b-ts-forecast-lora | Adaptador LoRA sobre 30B | no disponible | Forecasting + abstención | apache-2.0 | Hugging Face (0 descargas) |
-| Modelo base Muse-Glimmer-30B | 30B | no disponible | LLM generalista | apache-2.0 | Hugging Face |
-| Alternativas de forecasting especializado | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Halo Muse Glimmer 30B TS Forecast LoRA | Adaptador sobre 30B | No disponible | Forecasting con abstención | Apache 2.0 | Hugging Face (29 descargas) |
+| Ensemble clasico (referencia del autor) | No disponible | No aplica | Forecasting estadístico | No disponible | No disponible |
+| Chronos (fuente citada para reconstruir 72 casos) | No disponible | No disponible | Forecasting de series temporales | No disponible | No disponible |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas concretas más allá de las cifras del ensemble clásico y la referencia a Chronos mencionadas por el autor.
 
 ## Limitaciones y advertencias
 
-- El adaptador se entrena hasta el paso 110 de 222, por lo que puede no haber convergido completamente.
-- Los resultados sellados corresponden a 6 dominios no vistos y 3 repeticiones; la generalizacion a otros dominios de series temporales no esta garantizada.
-- La tasa de alucinacion, aunque baja (0,0067), no es cero; en produccion conviene mantener validacion posterior.
-- No se especifican sesgos conocidos, idiomas soportados ni limitaciones de contexto en la model card.
-- La licencia apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Muse-Glimmer-30B (tambien apache-2.0 segun la model card).
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en produccion ni validacion independiente.
-- No se documentan requisitos de hardware, latencia ni opciones de despliegue, lo que dificulta la planificacion de infraestructura.
-- El adaptador no incluye el modelo base; es necesario descargarlo por separado.
+- Las cuatro condiciones de abstención son sintéticas y pueden no cubrir los modos de fallo reales.
+- Un campo de confianza por sí solo es insuficiente para decisiones automatizadas, según el propio autor.
+- El hardware y el tamaño de batch afectan a los resultados; las cifras no son directamente transferibles entre entornos.
+- La fecha de selección del checkpoint respecto a la primera puntuación de test no está verificada.
+- La auditoría marcó 17 coincidencias cortas entre dominios en el conjunto de test.
+- Un caso de desarrollo M1 repite un patrón de entrenamiento M3 escalado con un desplazamiento de tres meses, y un caso de historia corta proviene de la misma serie; ambos checkpoints pasan los 20 casos de historia corta.
+- El entrenamiento y el desarrollo no contienen series de tipos de cambio.
+- Los términos de las fuentes de datos se remiten a las fichas de los datasets; la licencia Apache 2.0 se aplica al adaptador.
+- No se documentan sesgos conocidos, riesgos de alucinación ni restricciones comerciales adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Anivashisht/halo-muse-glimmer-30b-ts-forecast-lora
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Repositorio de la competicion White Circle Halo: no disponible en la informacion proporcionada
-- Paper o blog tecnico: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Modelo base Muse Glimmer 30B: https://huggingface.co/meta-models/Muse-Glimmer-30B/tree/1297fd7dfeac4598948a5d15886968435c81c2b7
+- Dataset de entrenamiento: https://huggingface.co/datasets/Anivashisht/halo-chronos-ts-forecast-abstain-train
+- Dataset de evaluación: https://huggingface.co/datasets/Anivashisht/halo-chronos-ts-forecast-abstain-eval

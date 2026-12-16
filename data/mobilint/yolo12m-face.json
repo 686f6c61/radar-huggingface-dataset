@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mobilint/YOLO12m-face",
+  "slug": "mobilint-yolo12m-face",
+  "author": "mobilint",
+  "url": "https://huggingface.co/mobilint/YOLO12m-face",
+  "created_at": "2026-06-25T08:35:47.000Z",
+  "updated_at": "2026-12-16T20:09:24.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "mobilint",
+  "languages": [],
+  "tags": [
+    "mobilint",
+    "onnx",
+    "object-detection",
+    "face-detection",
+    "aries-rb",
+    "license:gpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 251642508,
+  "storage_human": "252 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Jooxter",
+      "url": "https://en.app.jooxter.com/?fromAnalytics",
+      "snippet": "Welcome to your new Jooxter space 👋 More modern and high-performing, this interface is now your single entry point to access all our …"
+    }
+  ]
+}

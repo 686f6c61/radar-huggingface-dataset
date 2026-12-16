@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mryouegor/Logic-1.5-Pro",
+  "slug": "mryouegor-logic-1-5-pro",
+  "author": "mryouegor",
+  "url": "https://huggingface.co/mryouegor/Logic-1.5-Pro",
+  "created_at": "2026-12-16T14:47:46.000Z",
+  "updated_at": "2026-12-16T14:48:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "uk",
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "pytorch",
+    "math",
+    "reasoning",
+    "logic",
+    "uk",
+    "ru",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 89780796,
+  "parameters_human": "89.8M",
+  "storage_bytes": 359155568,
+  "storage_human": "359 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

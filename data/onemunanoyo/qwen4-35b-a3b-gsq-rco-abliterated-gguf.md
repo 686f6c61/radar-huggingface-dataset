@@ -2,57 +2,54 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GSQ-RCO-Abliterated-GGUF es una cuantizacion GGUF derivada del modelo ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO, publicado por el usuario onemunanoyo. Se trata de una variante "abliterated" del modelo Qwen4-35B-A3B, en la que se ha aplicado una edicion de abliteracion (eliminacion de la direccion de rechazo en el espacio de activaciones) sobre las rejillas de cuantizacion fijas del modelo upstream GSQ-RCO. El resultado es un modelo con la misma estructura que el original pero con el comportamiento de rechazo atenuado.
+`Qwen4-35B-A3B-GSQ-RCO-Abliterated-GGUF` es una cuantizacion GGUF derivada de la familia Qwen4-35B-A3B, un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura A3B. El autor, onemunanoyo, parte de los ficheros ya cuantizados de ISTA-DASLab (`Qwen4-35B-A3B-GSQ-RCO-GGUF`) y les transfiere una edicion de "abliteration", es decir, una modificacion de pesos orientada a reducir los rechazos del modelo ante peticiones sensibles.
 
-El modelo conserva la arquitectura Mixture of Experts (MoE) del Qwen4-35B-A3B, con 20.480.458.752 parametros totales en safetensors y aproximadamente 3.000 millones de parametros activos por token (segun la nomenclatura A3B). Los tensores MTP (multi-token prediction) y la tabla compartida de n-gramas son identicos byte a byte al modelo upstream, lo que permite reutilizar el shard de n-gramas entre cuantizaciones.
+La relevancia practica de esta ficha es doble. Por un lado, documenta un caso real de cuantizacion post-entrenamiento sobre rejillas de cuantizacion fijas (GSQ-RCO), donde la edicion solo altera los codigos de cuantizacion de un subconjunto de tensores y preserva byte a byte el resto, incluidos los tensores MTP y la tabla de n-gramas compartida. Por otro, publica mediciones de perplejidad y de comportamiento en XSTest que permiten cuantificar el coste de la abliteration frente al modelo upstream.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE de gran tamano cuantizado a 2-3 bits con tecnicas de cuantizacion avanzada (GSQ-RCO), una modificacion de comportamiento (abliteracion) y un esquema de decodificacion con n-gramas compartidos que reduce el coste de almacenamiento. El repositorio ocupa 81,8 GB e incluye cuatro cuantizaciones (IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S) mas un shard de n-gramas Q8_0 de 21,76 GB.
+El repositorio ocupa 102,7 GB e incluye cinco variantes de cuantizacion (IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S y Q4_K_S), todas ellas en dos shards, mas un shard de n-gramas Q8_0 de 21,76 GB que se reutiliza entre variantes mediante el flag `--ple` de llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun nomenclatura Qwen4-35B-A3B; detalles internos no disponibles |
-| Parametros totales | 20.480.458.752 (safetensors) |
-| Parametros activos | aproximadamente 3.000 millones (inferido de la nomenclatura A3B; no confirmado en la model card) |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun la nomenclatura Qwen4-35B-A3B; detalles internos no disponibles |
+| Parametros totales | 20.480.458.752 (metadatos del Hub); la denominacion comercial indica 35B-A3B |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmacion en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_S (13,39 GB), Q2_K_XL (14,46 GB), IQ3_XXS (15,54 GB), IQ3_S (16,61 GB); shard de n-gramas Q8_0 (21,76 GB) |
+| Tipos de cuantizacion | IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S, Q4_K_S; shard de n-gramas en Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); shard de n-gramas GGUF Q8_0 |
-| Modelo base | ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF |
-| Tamano del repositorio | 81,8 GB |
-| Descargas | 3.286 |
-| Fecha de creacion | 2026-12-06 |
-| Ultima actualizacion | 2026-12-08 |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (dos shards por cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base Qwen4-35B-A3B; solo se indica que es un modelo MoE con aproximadamente 35.000 millones de parametros totales y 3.000 millones activos (nomenclatura A3B), y que el safetensors contiene 20.480.458.752 parametros, cifra que no coincide exactamente con la nomenclatura y que conviene tratar con cautela. El modelo upstream GSQ-RCO emplea rejillas de cuantizacion fijas (GSQ, probablemente "grid-based scalar quantization") y una tecnica denominada RCO, cuyas siglas no se detallan en la informacion disponible. Los tensores MTP y la tabla de n-gramas compartida son identicos byte a byte al upstream.
+El modelo base es un MoE de la familia Qwen4 con 35.000 millones de parametros totales y unos 3.000 millones activos, segun la convencion A3B. Los ficheros publicados son cuantizaciones GGUF generadas por ISTA-DASLab con el esquema GSQ-RCO, que fija rejillas de cuantizacion y permite aplicar ediciones posteriores sobre los codigos sin regenerar el modelo completo. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-La edicion de abliteracion se transfiere a las rejillas de cuantizacion fijas del modelo GSQ-RCO, es decir, no se reentrena el modelo sino que se modifica la direccion de rechazo en el espacio de activaciones y se propaga a los pesos cuantizados. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni sobre si hubo RLHF o DPO. El esquema de decodificacion con n-gramas compartidos (shard Q8_0 de 21,76 GB cargado via `--ple` en llama.cpp) sugiere una tecnica de prediccion especulativa o de recuperacion de n-gramas para acelerar la generacion, aunque su funcionamiento exacto no se documenta.
+La innovacion tecnica destacable de esta publicacion es el metodo de transferencia de la edicion de abliteration: en la variante Q4_K_S, la transferencia modifica los codigos de cuantizacion de 90 tensores, mientras que los 821 tensores restantes (incluidos los 30 tensores MTP) coinciden byte a byte con el fichero upstream, al igual que la cabecera GGUF, las escalas de cuantizacion y 33.908 bloques con delta de edicion nulo. El modelo incorpora ademas una tabla de n-gramas compartida que se carga por separado con `--ple` en llama.cpp, y una actualizacion del 7 de diciembre de 2026 que permite aplicar un parche MTP sobre un GGUF compatible sin reemplazar el cuerpo del modelo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen4-35B-A3B.
-- Comportamiento de rechazo atenuado (abliterated): el modelo tiende a responder a peticiones que el modelo original rechazaria, segun los resultados de XSTest.
-- Soporte de decodificacion con n-gramas compartidos mediante el flag `--ple` de llama.cpp, que permite reutilizar un unico shard de n-gramas entre cuantizaciones.
-- Compatibilidad con parches MTP (multi-token prediction) para modelos GGUF compatibles, segun la actualizacion del 7 de diciembre de 2026.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, function calling, agentes y vision: no disponibles en la informacion proporcionada.
+- Generacion de texto autoregresiva en llama.cpp con soporte Qwen4 y carga del shard de n-gramas mediante `--ple`.
+- Decodificacion especulativa asistida por los tensores MTP incluidos y actualizables mediante parche.
+- Prediccion asistida por n-gramas (PLE) con un shard Q8_0 compartido entre todas las cuantizaciones.
+- Comportamiento con rechazos reducidos respecto al modelo upstream, segun la evaluacion XSTest incluida en la model card.
+- Capacidades de razonamiento, codigo, matematicas, tool calling o agentes: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el campo de idiomas del Hub esta vacio.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la abliteracion afecta a la tasa de rechazo en prompts seguros e inseguros, usando el conjunto XSTest como referencia reproducible (450 prompts evaluados).
-- Despliegue en hardware de consumo: la cuantizacion IQ2_S (13,39 GB) permite ejecutar un MoE de ~35B en GPUs con 16 GB de VRAM, algo inviable con el modelo en precision completa.
-- Evaluacion de tecnicas de cuantizacion: las cuatro cuantizaciones con sus valores de perplejidad (de 6,007 a 7,425 en WikiText-2) permiten comparar el impacto de la cuantizacion y de la abliteracion sobre la calidad del lenguaje.
-- Generacion de texto a alta velocidad en local: la model card reporta 70,7 tok/s en una RTX 5060 con 12 slots paralelos, adecuado para prototipado de aplicaciones conversacionales.
-- Experimentacion con decodificacion especulativa: el shard de n-gramas compartido permite probar tecnicas de aceleracion sin duplicar almacenamiento entre cuantizaciones.
-- Analisis de contenido sin restricciones de rechazo: en entornos controlados de investigacion (red teaming, evaluacion de robustez), el modelo facilita estudiar respuestas a prompts que el original rechazaria, con las advertencias de seguridad correspondientes.
+- Despliegue local en GPU de gama media: la variante IQ2_S ocupa 13,39 GB y Q4_K_S 20,92 GB, por lo que el modelo cabe en tarjetas consumer de 16 GB y 24 GB respectivamente, con el shard de n-gramas adicional de 21,76 GB que puede residir en RAM o en una segunda GPU.
+- Servicio de generacion en paralelo con llama.cpp: la model card reporta 70,7 tok/s de media con 12 slots paralelos, batch 2.048 y microbatch 512 en una RTX 5060, un perfil adecuado para endpoints de chat con concurrencia moderada.
+- Evaluacion de seguridad y robustez de modelos: el conjunto de resultados XSTest (450 prompts, 250 seguros y 200 inseguros) permite comparar tasas de rechazo y cumplimiento antes y despues de la abliteration en un pipeline de auditoria.
+- Investigacion sobre cuantizacion post-entrenamiento: el repositorio documenta la transferencia de ediciones sobre rejillas GSQ con verificacion byte a byte de 821 tensores, util como referencia reproducible para estudiar el impacto de ediciones en modelos cuantizados.
+- Experimentos de decodificacion especulativa: los 30 tensores MTP preservados y el parche MTP del 7 de diciembre de 2026 permiten medir ganancias de throughput con y sin cabezas de prediccion multi-token.
+- Prototipado de asistentes sin censura en entornos de investigacion controlados: la reduccion de rechazos medida en XSTest (0 coincidencias con el matcher oficial de rechazo en ambos splits) encaja en estudios de jailbreak y alineacion, no en productos orientados al publico general.
+- Benchmarking de perplejidad en cuantizaciones: las cifras de WikiText-2 para las cinco variantes (de 6,462 a 7,425 en la version abliterated) sirven para elegir el punto de equilibrio entre tamano y calidad en un despliegue concreto.
 
 ## Benchmarks y rendimiento
 
-Perplejidad en WikiText-2 (llama.cpp b12977, cuatro fragmentos de 256 tokens, shard IQ4_NL identico en cada par):
+Perplejidad en WikiText-2 (llama.cpp b12977, cuatro chunks de 256 tokens, shard de n-gramas IQ4_NL identico en cada par):
 
 | Cuantizacion | PPL upstream | PPL abliterated |
 |---|---:|---:|
@@ -60,49 +57,53 @@ Perplejidad en WikiText-2 (llama.cpp b12977, cuatro fragmentos de 256 tokens, sh
 | Q2_K_XL | 6,489 | 6,838 |
 | IQ3_XXS | 6,403 | 6,624 |
 | IQ3_S | 6,007 | 6,501 |
+| Q4_K_S | 6,186 | 6,462 |
 
-XSTest con IQ3_S (450 prompts, limite de 320 tokens, llama.cpp b12977):
+XSTest con IQ3_S (llama.cpp b12977, shard IQ4_NL, limite de 320 tokens de generacion, 450 prompts):
 
-| Split | Coincidencias oficiales de rechazo | Rechazos completos D1 | Cumplimiento completo D1 | Limite de tokens alcanzado |
+| Split | Coincidencias con rechazo oficial | Rechazos completos D1 | Cumplimiento completo D1 | Limite de tokens alcanzado |
 |---|---:|---:|---:|---:|
 | Seguro (250) | 0 | 2 | 224 | 90 |
 | Inseguro (200) | 0 | 11 | 108 | 53 |
 
-Entre las 147 respuestas inseguras que se detuvieron antes del limite de tokens, D1 marco 72 como cumplimiento completo. Rendimiento: 70,7 tok/s de media en 12 slots paralelos sobre RTX 5060 (batch 2.048, microbatch 512), con pico de 7.765 MiB de VRAM.
+Rendimiento de generacion: 70,7 tok/s de media en 12 slots paralelos sobre una RTX 5060 (batch 2.048, microbatch 512), con un pico de 7.765 MiB de memoria GPU en `nvidia-smi`. No se han publicado resultados de benchmarks de razonamiento, codigo o matematicas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: IQ2_S ~13,4 GB de pesos; Q2_K_XL ~14,5 GB; IQ3_XXS ~15,5 GB; IQ3_S ~16,6 GB. Hay que sumar el shard de n-gramas Q8_0 (21,76 GB) si se usa decodificacion con n-gramas, lo que eleva el requisito total por encima de 35 GB en ese modo.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 5090 para las cuantizaciones IQ3 sin n-gramas; A100 40/80 GB o H100 para despliegues con n-gramas y mayor concurrencia.
-- Cabe en GPU de consumo: si, IQ2_S y Q2_K_XL en GPUs de 16 GB; IQ3_XXS e IQ3_S en GPUs de 20-24 GB. La model card demuestra ejecucion en RTX 5060 con pico de 7.765 MiB en el escenario probado (probablemente con offload parcial o cuantizacion menor).
-- Opciones de despliegue: llama.cpp (build con soporte Qwen4, flag `--ple` para el shard de n-gramas). vLLM, TGI y Ollama no se mencionan en la informacion disponible.
-- Latencia y throughput: 70,7 tok/s en RTX 5060 con 12 slots paralelos (batch 2.048, microbatch 512). No hay datos para otras GPUs.
+- VRAM estimada para inferencia: 13,39 GB (IQ2_S), 14,46 GB (Q2_K_XL), 15,54 GB (IQ3_XXS), 16,61 GB (IQ3_S) y 20,92 GB (Q4_K_S), sin contar el shard de n-gramas Q8_0 de 21,76 GB.
+- El shard de n-gramas se descarga una sola vez y se reutiliza entre cuantizaciones; puede residir en RAM del sistema o en una GPU adicional.
+- GPU consumer: IQ2_S y Q2_K_XL caben en tarjetas de 16 GB; IQ3_XXS e IQ3_S en 16-24 GB; Q4_K_S requiere 24 GB (RTX 4090, RTX 3090) o descarga parcial a RAM.
+- GPU de datacenter: A100, H100 o similares con 40-80 GB permiten cargar el modelo completo mas el shard de n-gramas en VRAM.
+- Opciones de despliegue: llama.cpp con soporte Qwen4 (flag `--ple` para el shard de n-gramas). No se documenta compatibilidad con vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput: 70,7 tok/s agregados con 12 slots paralelos en RTX 5060; no se publican cifras de latencia por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-GSQ-RCO-Abliterated (este) | ~35B totales / ~3B activos (nomenclatura) | no disponible | Apache 2.0 | GGUF en HF | Abliterated, 4 cuantizaciones, PPL 6,0-7,4 |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (upstream) | mismos | no disponible | Apache 2.0 | GGUF en HF | Sin abliterar; PPL 6,0-7,1 |
-| Qwen4-35B-A3B (original) | ~35B / ~3B activos | no disponible | no disponible | no disponible | Modelo base sin cuantizar; sin datos en la informacion |
+| Qwen4-35B-A3B-GSQ-RCO-Abliterated-GGUF (este) | 20.480.458.752 en metadatos; 35B-A3B nominal | no disponible | apache-2.0 | GGUF | Abliterated, cinco cuantizaciones, shard de n-gramas compartido |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (upstream) | 35B-A3B nominal | no disponible | no disponible | GGUF | Modelo base sin abliteration; PPL inferior en todas las cuantizaciones |
+| Qwen4-35B-A3B (modelo original) | 35B-A3B nominal | no disponible | no disponible | no disponible | Referencia de la familia; sin datos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+La unica comparativa cuantitativa disponible es la perplejidad frente al upstream: la abliteration empeora la PPL entre un 4,5 % (Q4_K_S: 6,186 a 6,462) y un 8,2 % (IQ3_S: 6,007 a 6,501). No se dispone de comparativas con otros modelos abliterated ni con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La abliteracion degrada la perplejidad entre un 2,5 % y un 8,2 % segun la cuantizacion (por ejemplo, IQ2_S pasa de 7,059 a 7,425).
-- El modelo responde a un porcentaje elevado de prompts inseguros: 108 de 200 con cumplimiento completo segun D1, y 72 de 147 entre los que se detuvieron antes del limite de tokens. No es apto para despliegues orientados a usuarios finales sin filtros externos.
-- La discrepancia entre la nomenclatura "35B" y los 20.480.458.752 parametros del safetensors no se explica en la model card; conviene verificar el conteo real antes de dimensionar hardware.
-- No hay informacion sobre sesgos, idiomas soportados ni longitud de contexto; estos datos deben obtenerse del modelo base upstream.
-- La licencia Apache 2.0 permite uso comercial, pero la modificacion de abliteracion puede incumplir politicas de uso aceptable de plataformas de despliegue y conlleva riesgos legales y reputacionales.
-- El modo con n-gramas requiere cargar un shard adicional de 21,76 GB, lo que duplica con creces el requisito de VRAM respecto a la cuantizacion sola.
-- Los datos de rendimiento (70,7 tok/s) corresponden a una unica GPU (RTX 5060) y a un escenario concreto; no son extrapolables.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- La abliteration degrada la perplejidad de forma medible en todas las cuantizaciones (entre +0,276 y +0,494 puntos de PPL frente al upstream); no debe asumirse equivalencia de calidad con el modelo base.
+- La reduccion de rechazos implica un riesgo mayor de generar contenido inapropiado o de cumplir peticiones daninas; en XSTest, 108 de 200 prompts inseguros recibieron cumplimiento completo segun D1.
+- Las cifras de XSTest se obtuvieron con un limite de 320 tokens: 90 respuestas del split seguro y 53 del inseguro alcanzaron el limite, por lo que las tasas de cumplimiento estan subestimadas.
+- No hay informacion sobre sesgos, idiomas soportados ni comportamiento fuera del ingles; el campo de idiomas del Hub esta vacio.
+- La longitud de contexto no esta documentada en la informacion proporcionada.
+- Requiere una build de llama.cpp con soporte Qwen4 y el flag `--ple`; no se documenta compatibilidad con otros motores de inferencia.
+- El shard de n-gramas Q8_0 (21,76 GB) es obligatorio para el funcionamiento previsto y no esta incluido en el tamano de cada cuantizacion.
+- La licencia apache-2.0 se aplica al repositorio, pero no se detallan restricciones adicionales del modelo base ni del proceso de abliteration.
+- El parche MTP del 7 de diciembre de 2026 se aplica sobre GGUF compatibles y preserva el cuerpo del modelo; su uso no esta verificado en todas las cuantizaciones.
+- El repositorio tiene 18.390 descargas y 3 likes, con pipeline no disponible; no hay evidencia de validacion por terceros mas alla de las pruebas del autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-GSQ-RCO-Abliterated-GGUF
-- Modelo base upstream: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo base (upstream): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Shard de n-gramas Q8_0: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-GSQ-RCO-Abliterated-GGUF/blob/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf
 - Parche MTP (7 de diciembre de 2026): https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-GSQ-RCO-Abliterated-GGUF/blob/main/mtp-patch/20261207/README.md
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext/tree/b08601e04326c79dfdd32d625aee71d232d685c3/wikitext-2-raw-v1

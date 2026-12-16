@@ -37,11 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Azure Container Instances documentation - serverless containers, on ...",
-      "url": "https://learn.microsoft.com/en-us/azure/container-instances/",
-      "snippet": "Azure Container Instances documentation Run Docker containers on-demand in a managed, serverless Azure environment. Azure …"
-    }
-  ]
+  "sources": []
 }

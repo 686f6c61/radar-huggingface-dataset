@@ -2,59 +2,57 @@
 
 ## Resumen
 
-Minus-Qwen4-0.8B es una conversión experimental del modelo Qwen3.5-0.8B a una arquitectura denominada Qwen4, publicada por el usuario independiente minusgato en Hugging Face. No se trata de un modelo oficial de Qwen ni tiene relación con el equipo que desarrolla la familia Qwen; es un ejercicio de reentrenamiento y destilación llevado a cabo como parte del desarrollo de Minus, un agente conversacional en portugués con forma de gato antropomórfico que el autor pretende ejecutar localmente.
+Minus-Qwen4-0.8B es una conversión experimental del modelo Qwen3.5-0.8B de Qwen a una arquitectura denominada Qwen4, publicada por el usuario minusgato como registro de un proyecto de desarrollo de un agente conversacional en portugués llamado Minus. El modelo parte de los pesos de Qwen3.5-0.8B (808,6 millones de parámetros, solo texto) y reemplaza su arquitectura por `Qwen4ForCausalLM`, con hyper-connections de cuatro flujos, atención lineal y atención indexada (QSA) cada cuatro capas, manteniendo las 24 capas convertidas.
 
-El modelo conserva los 808,6 millones de parámetros del Qwen3.5-0.8B original (solo texto, sin visión) y sustituye las 24 capas del transformer original por bloques `Qwen4ForCausalLM` con hyper-connections de 4 flujos, atención lineal e atención indexada (QSA) cada 4 capas. El proceso de recuperación de capacidades se basa en destilación de logits desde el propio Qwen3.5-0.8B primero y desde Qwen3.5-4B (top-100) después, seguido de destilación on-policy en la que el modelo genera y el Qwen3.5-4B corrige token a token.
+El entrenamiento combina destilación de logits del propio Qwen3.5-0.8B y después del Qwen3.5-4B (top-100), seguida de destilación on-policy hasta la ronda 37 de 40 y un ajuste final con NPO (Negative Preference Optimization, 500 pasos) sobre feedback positivo y negativo de conversaciones reales. El autor advierte explícitamente de que el modelo no está listo para uso real: inventa hechos, entra en bucles repetitivos y falla en código, y los benchmarks publicados muestran un rendimiento inferior al del modelo base en casi todas las pruebas.
 
-La relevancia de esta ficha es fundamentalmente documental y de advertencia: el autor marca explícitamente el modelo como "not-for-use". Los benchmarks publicados muestran un deterioro generalizado frente al modelo base (media simple de 22,1 frente a 34,2), con caídas severas en código (HumanEval 8,5 frente a 23,8) y matemáticas (GSM8K 21,8 frente a 50,8). Se publica aquí como registro técnico de una conversión de arquitectura en curso, no como una herramienta lista para producción.
+Su relevancia es principalmente documental: sirve como caso de estudio de conversión de arquitectura y destilación on-policy sobre un modelo pequeño de 0,8B, y como registro público del proceso de entrenamiento de un agente local en portugués. No es un modelo oficial de Qwen ni tiene relación con el equipo de Qwen.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen4ForCausalLM`: hyper-connections con 4 flujos, atención lineal y atención indexada (QSA) cada 4 capas |
-| Parámetros totales | 808.643.904 (808,6 M) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen4ForCausalLM (transformer con hyper-connections de 4 flujos, atención lineal y atención indexada QSA cada 4 capas) |
+| Parametros totales | 808.643.904 (808,6 millones) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | bf16 (pesos publicados); versión GGUF disponible en repositorio separado |
+| Tipos de cuantizacion | bf16 en el repositorio principal; versión GGUF publicada en minusgato/Minus-Qwen4-0.8B-GGUF (tipos concretos no disponibles) |
 | Idiomas soportados | portugués (pt), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio aparte |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los pesos de Qwen3.5-0.8B y convierte sus 24 capas a la arquitectura Qwen4, que combina hyper-connections de 4 flujos con atención lineal e atención indexada (QSA) aplicada cada 4 capas. Esta combinación busca reducir el coste computacional de la atención manteniendo la capacidad de recuperar información a distancia, aunque en esta conversión concreta el resultado neto es una pérdida de rendimiento respecto al original. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset utilizado en la destilación.
+El modelo es una conversión de Qwen3.5-0.8B a la arquitectura Qwen4, implementada como `Qwen4ForCausalLM`. Mantiene las 24 capas del modelo original pero introduce hyper-connections con cuatro flujos, atención lineal y atención indexada (QSA) aplicada cada cuatro capas. El modelo es solo texto, sin componente de visión, y se distribuye en precisión bf16.
 
-El entrenamiento se estructura en dos fases. Primero, una recuperación por destilación de logits desde Qwen3.5-0.8B y, posteriormente, desde Qwen3.5-4B con top-100. Después, una fase de destilación on-policy en la que el propio Minus genera respuestas y el Qwen3.5-4B las corrige token a token. La versión publicada corresponde a la ronda 15 de 40 de esta fase on-policy. No se menciona el uso de RLHF ni DPO. El autor documenta una evolución por versiones (port original, Mix6, OPD fase 1, fase 2 ronda 6 y fase 2 ronda 15) con resultados medidos en los mismos conjuntos de preguntas.
+El proceso de entrenamiento tuvo varias fases: primero una recuperación mediante destilación de logits del propio Qwen3.5-0.8B, después destilación de logits del Qwen3.5-4B con top-100, y finalmente destilación on-policy en la que el propio Minus genera respuestas y el Qwen3.5-4B las corrige token a token, hasta la ronda 37 de 40. La versión publicada el 16 de diciembre de 2026 añade un ajuste con NPO (Negative Preference Optimization, 500 pasos) sobre feedback positivo y negativo de conversaciones reales, con entropía cruzada en las respuestas aprobadas para mitigar el olvido catastrófico. El autor indica que, en pruebas manuales, esta es la mejor versión hasta la fecha, aunque las tablas de benchmarks publicadas corresponden todavía a la ronda 15.
 
 ## Capacidades
 
-- Generación de texto conversacional en portugués e inglés, orientada a un agente con personalidad definida (Minus).
-- Razonamiento básico y respuesta a preguntas de conocimiento general, con rendimiento cercano al azar en varias pruebas (MMLU-Pro 12,5 %, SuperGPQA 10,4 %).
-- Matemáticas elementales con resultados limitados (GSM8K 21,8 %, MGSM 17,3 %).
-- Generación de código muy deficiente: HumanEval 8,5 %, con errores frecuentes incluso en programas de pocas líneas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: el autor no reporta mediciones propias en benchmarks de agentes (DeepSWE, Terminal-Bench, NL2Repo); el modelo no fue evaluado en esas pruebas.
-- Capacidades multilingües limitadas a portugués e inglés.
-- Modo thinking: no disponible.
-- Visión y audio: no soportados (modelo solo texto).
+- Generación de texto conversacional en portugués e inglés.
+- Conversación multi-turno con un personaje definido (Minus, un gato negro antropomórfico asistente).
+- Uso de herramientas (tool calling) como parte del proyecto del agente Minus, aunque el autor no documenta la fiabilidad de esta capacidad.
+- Razonamiento y matemáticas básicas: rendimiento muy limitado (GSM8K 21,8 %, MGSM 17,3 %).
+- Generación de código: muy limitada (HumanEval 8,5 %).
+- Capacidades multilingües restringidas a portugués e inglés.
+- No dispone de visión, audio ni modo de razonamiento extendido documentado.
+- El autor advierte de que el modelo inventa hechos y entra en bucles repetitivos, por lo que ninguna capacidad debe considerarse fiable en producción.
 
 ## Casos de uso
 
-- Registro y documentación de conversiones de arquitectura: el modelo sirve como caso de estudio reproducible de cómo se comporta un transformer de 0,8 B al sustituir sus capas por bloques con hyper-connections y atención lineal, útil para investigadores que analicen el coste de este tipo de conversión.
-- Experimentación académica sobre destilación on-policy: la secuencia de versiones publicada (port original, Mix6, OPD fase 1, fase 2 rondas 6 y 15) permite estudiar la evolución del rendimiento de un estudiante de 0,8 B corregido por un profesor de 4 B.
-- Pruebas de infraestructura de despliegue local: al ser un modelo pequeño en bf16 y con versión GGUF, permite validar pipelines de inferencia (llama.cpp, Ollama) en hardware modesto antes de migrar a modelos mayores.
-- Desarrollo del agente Minus en entorno controlado: el autor lo usa como cerebro local del agente conversacional en portugués, siempre fuera de producción y con expectativas de calidad muy bajas.
-- Evaluación comparativa de degradación por conversión: útil para medir cuánto rendimiento se pierde al reconvertir un modelo base pequeño, con cifras concretas por benchmark frente al Qwen3.5-0.8B original.
-- Docencia sobre limitaciones de los modelos pequeños destilados: los resultados cercanos al azar en MMLU-Pro y SuperGPQA sirven para ilustrar por qué un modelo de 0,8 B convertido y destilado no sustituye a su base en tareas de conocimiento.
-
-No se recomienda ningún caso de uso en producción, atención al cliente, generación de código o toma de decisiones, tal como advierte el propio autor.
+- Registro y estudio de conversiones de arquitectura: el modelo sirve como referencia pública para investigar cómo se comporta una conversión de Qwen3.5-0.8B a Qwen4 con destilación de logits y on-policy, incluyendo las tablas de evolución entre versiones.
+- Experimentación con destilación on-policy y NPO: el repositorio documenta rondas de entrenamiento, feedback humano y ajuste con Negative Preference Optimization, útil como punto de partida metodológico para proyectos similares.
+- Prototipado de agentes conversacionales locales en portugués: el modelo está pensado para el proyecto Minus, un agente que conversa en portugués y usa herramientas, y puede servir como banco de pruebas en entornos de desarrollo sin requisitos de producción.
+- Evaluación de cuantizaciones GGUF: al existir una versión GGUF publicada, puede usarse para medir el impacto de la cuantización en un modelo de 0,8B con arquitectura Qwen4 en hardware de consumo.
+- Docencia y divulgación sobre fallos de modelos pequeños: los benchmarks publicados (MMLU-Pro 12,5 %, HumanEval 8,5 %, GSM8K 21,8 %) permiten ilustrar el efecto de una conversión de arquitectura sobre el rendimiento.
+- Investigación sobre olvido catastrófico: el uso de entropía cruzada en respuestas aprobadas durante el ajuste NPO es un caso concreto para estudiar cómo preservar capacidades al aplicar preferencias.
+- No es adecuado para atención al cliente, generación de código en producción, asesoramiento ni ninguna tarea con requisitos de fiabilidad, según la propia advertencia del autor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, en porcentaje de acierto, sobre subconjuntos de cada benchmark, 0-shot y sin razonamiento. No son comparables con puntuaciones oficiales completas.
+Los resultados publicados corresponden a subconjuntos de los benchmarks, en modo 0-shot y sin razonamiento, medidos por el autor, y no son comparables con puntuaciones oficiales completas. Las cifras de Minus-Qwen4-0.8B corresponden a la ronda 15.
 
-| Benchmark | Ítems | Minus-Qwen4-0.8B | Qwen3.5-0.8B | DeepSeek-V4.1-Flash | Qwen4-35B-A3B | Azar |
+| Benchmark | Itens | Minus-Qwen4-0.8B | Qwen3.5-0.8B | DeepSeek-V4.1-Flash | Qwen4-35B-A3B | Azar |
 |---|---|---|---|---|---|---|
 | MMLU-Pro | 1189 | 12,5 | 21,0 | 74,1 | – | 11 |
 | C-Eval | 1190 | 32,9 | 43,0 | 92,1 | – | 25 |
@@ -65,7 +63,7 @@ Resultados publicados por el autor, en porcentaje de acierto, sobre subconjuntos
 | MGSM | 150 | 17,3 | 47,3 | 80,2 | – | 0 |
 | HumanEval | 164 | 8,5 | 23,8 | 79,4 | – | 0 |
 
-Evolución por versiones del propio Minus (mismas preguntas):
+Evolución entre versiones del propio Minus (mismas preguntas, porcentaje de acierto):
 
 | Benchmark | Port original | Mix6 | OPD fase 1 | Fase 2, ronda 6 | Fase 2, ronda 15 | Qwen3.5-0.8B |
 |---|---|---|---|---|---|---|
@@ -79,49 +77,39 @@ Evolución por versiones del propio Minus (mismas preguntas):
 | HumanEval | 6,7 | 6,7 | 7,3 | 6,7 | 8,5 | 23,8 |
 | Media simple | 20,1 | 20,4 | 21,1 | 21,2 | 22,1 | 34,2 |
 
-Benchmarks de agentes y SWE (solo para modelos grandes de referencia; el Minus y el Qwen3.5-0.8B no fueron medidos por el autor en estas pruebas):
-
-| Benchmark | Qwen4-35B-A3B | DeepSeek-V4.1-Flash | Fuente |
-|---|---|---|---|
-| DeepSWE v1.1 | 61,8 | 74,2 | autores |
-| NL2Repo | 51,7 | 65,4 | autores |
-| Terminal-Bench 4.1 | 21,2 | 28,3 | Artificial Analysis |
-| Terminal-Bench Science 0.1 | 5,2 | 9,0 | Artificial Analysis |
-| AutomationBench-AA | 57,9 | 68,9 | Artificial Analysis |
+En agentes y SWE, el autor no midió ni a Minus ni a Qwen3.5-0.8B; solo se ofrecen como referencia los resultados de Qwen4-35B-A3B y DeepSeek-V4.1-Flash (DeepSWE v1.1: 61,8 y 74,2; NL2Repo: 51,7 y 65,4; Terminal-Bench 4.1: 21,2 y 28,3; Terminal-Bench Science 0.1: 5,2 y 9,0; AutomationBench-AA: 57,9 y 68,9). La Artificial Analysis registra un 0 % para Qwen3.5-0.8B en Terminal-Bench 2.1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1,6 GB solo para pesos (808,6 M × 2 bytes), más overhead de activaciones y KV cache; el repositorio ocupa 3,3 GB.
-- En cuantización GGUF de 4 bits, el modelo cabe holgadamente en cualquier GPU de consumo con 4 GB o más de VRAM.
-- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también cabe en CPU. Para bf16 sin cuantizar, una RTX 4090 o A100 no aportan ventaja por el reducido tamaño.
-- Cabe en GPU de consumo: sí, en todas las gamas mencionadas, incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers (librería declarada), llama.cpp y Ollama mediante la versión GGUF publicada en minusgato/Minus-Qwen4-0.8B-GGUF. No se confirma soporte de vLLM ni TGI para la arquitectura Qwen4.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 4,9 GB, coherente con pesos en bf16 de 808,6 millones de parámetros; en bf16 se necesita aproximadamente 1,6 GB de pesos más overhead de contexto y activaciones.
+- En cuantización GGUF (versión publicada por el autor), el modelo debería caber holgadamente en GPUs de consumo de 4-8 GB, aunque el autor no publica cifras concretas de VRAM ni de latencia.
+- GPU recomendadas: no hay recomendaciones oficiales; por tamaño, cualquier GPU con al menos 4 GB de VRAM en cuantización de 4 bits y 8 GB en bf16 sería suficiente en teoría, pero no está verificado por el autor.
+- Cabe en GPU de consumo (RTX 3060, RTX 4060, RTX 4090, etc.) por el tamaño del modelo, si bien el rendimiento funcional es deficiente según el propio autor.
+- Opciones de despliegue: transformers (librería declarada) y llama.cpp/Ollama a través de la versión GGUF publicada en minusgato/Minus-Qwen4-0.8B-GGUF. No hay información sobre soporte en vLLM o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU-Pro | GSM8K | HumanEval | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Minus-Qwen4-0.8B | 808,6 M | no disponible | 12,5 | 21,8 | 8,5 | Apache 2.0 | Hugging Face (experimental, not-for-use) |
-| Qwen3.5-0.8B | 0,8 B | no disponible | 21,0 | 50,8 | 23,8 | Apache 2.0 (según license_link del autor) | Hugging Face (oficial) |
-| Qwen3.5-4B | 4 B (aprox.) | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face (oficial) |
-| DeepSeek-V4.1-Flash | no disponible | no disponible | 74,1 | 93,0 | 79,4 | no disponible | Hugging Face (oficial) |
+| Modelo | Parámetros | Contexto | Rendimiento (media simple de los 8 benchmarks del autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Minus-Qwen4-0.8B | 808,6 M | no disponible | 22,1 % | Apache 2.0 | Hugging Face (experimental, no apto para uso) |
+| Qwen3.5-0.8B | 0,8 B (modelo base) | no disponible | 34,2 % | Apache 2.0 | Hugging Face (Qwen) |
+| DeepSeek-V4.1-Flash | no disponible | no disponible | 74,1 % en MMLU-Pro, 93,0 % en GSM8K | no disponible | Hugging Face (DeepSeek) |
+| Qwen4-35B-A3B | 35 B (MoE, 3 B activos) | no disponible | 86,9 % en GPQA Diamond | no disponible | Hugging Face (Qwen) |
 
-La comparación relevante es con el Qwen3.5-0.8B del que deriva: el Minus pierde entre 8 y 29 puntos en los benchmarks medidos, salvo en GPQA Diamond, donde sube de 24,7 a 28,3. Los modelos de 4 B y DeepSeek-V4.1-Flash se incluyen solo como referencia de escala, tal como hace el autor.
+La comparativa muestra que la conversión de Minus queda por debajo del modelo base Qwen3.5-0.8B en casi todas las pruebas, con una media simple de 22,1 % frente a 34,2 %, y muy lejos de los modelos grandes de referencia. Las cifras de DeepSeek y Qwen4 provienen de sus respectivos informes y no son directamente comparables con las mediciones del autor.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el modelo no está listo para uso ("not-for-use") y desaconseja su empleo en producción, estudio, decisiones o consejos.
-- Alucinación severa: inventa fechas, lugares y biografías con seguridad, según el propio autor.
-- Bucles repetitivos en la generación.
-- Código casi siempre incorrecto: resuelve 14 de 164 problemas de HumanEval frente a 39 del modelo original.
-- Rendimiento general por debajo del Qwen3.5-0.8B en la mayoría de pruebas, con varias puntuaciones cercanas al azar (MMLU-Pro 12,5 frente a azar de 11; SuperGPQA 10,4 frente a azar de 11).
-- Idiomas limitados a portugués e inglés; no se documenta soporte de castellano.
-- Longitud de contexto no documentada, lo que impide planificar cargas de trabajo con contexto largo.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental del modelo hace inviable cualquier despliegue comercial responsable.
-- Los benchmarks fueron medidos por el autor sobre subconjuntos, 0-shot y sin razonamiento; no son comparables con puntuaciones oficiales completas.
-- No es un modelo oficial de Qwen: la arquitectura Qwen4 aplicada aquí es una conversión del autor, no una implementación respaldada por el equipo Qwen.
-- No se documenta soporte de tool calling ni de agentes, pese a que el agente Minus pretenda usarlos.
+- El autor declara explícitamente que el modelo no está listo para uso: inventa hechos, entra en bucles repetitivos y falla en código casi siempre. No debe usarse en producción, estudio, decisiones ni asesoramiento.
+- Riesgo alto de alucinación, confirmado por el propio autor y por los benchmarks (MMLU-Pro 12,5 %, SuperGPQA 10,4 %, cerca del azar).
+- Rendimiento inferior al modelo base Qwen3.5-0.8B en MMLU-Pro, C-Eval, SuperGPQA, HellaSwag, GSM8K, MGSM y HumanEval; solo mejora en GPQA Diamond (28,3 frente a 24,7).
+- Idiomas limitados a portugués e inglés; no hay datos sobre otros idiomas.
+- Longitud de contexto no disponible, lo que impide planificar usos con ventanas largas.
+- Aunque la licencia es Apache 2.0, el modelo se publica con las etiquetas "experimental" y "not-for-use", y el autor desaconseja cualquier uso real.
+- Los benchmarks publicados corresponden a la ronda 15, no a la versión final ajustada con NPO (ronda 37), por lo que las cifras pueden no reflejar el estado actual.
+- Es una conversión no oficial sin relación con el equipo de Qwen; no hay garantía de compatibilidad futura con transformers ni con la arquitectura Qwen4.
+- No se han documentado sesgos específicos, pero al ser un modelo pequeño entrenado con destilación y feedback de conversaciones reales, es probable que herede sesgos de los datos y del feedback utilizado.
 
 ## Enlaces
 
@@ -130,7 +118,7 @@ La comparación relevante es con el Qwen3.5-0.8B del que deriva: el Minus pierde
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
 - Informe técnico de DeepSeek-V4.1-Flash: https://arxiv.org/abs/2609.19969
-- Model card oficial de Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Ficha de Qwen4-35B-A3B en Artificial Analysis: https://artificialanalysis.ai/models/qwen4-35b-a3b
-- Ficha de DeepSeek-V4.1-Flash en Artificial Analysis: https://artificialanalysis.ai/models/deepseek-v4-1-flash
-- Ficha de Qwen3.5-0.8B en Artificial Analysis: https://artificialanalysis.ai/models/qwen3-5-0-8b
+- Model card de Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Artificial Analysis, Qwen3.5-0.8B: https://artificialanalysis.ai/models/qwen3-5-0-8b
+- Artificial Analysis, Qwen4-35B-A3B: https://artificialanalysis.ai/models/qwen4-35b-a3b
+- Artificial Analysis, DeepSeek-V4.1-Flash: https://artificialanalysis.ai/models/deepseek-v4-1-flash

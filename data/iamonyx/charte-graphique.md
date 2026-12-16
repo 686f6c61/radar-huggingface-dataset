@@ -2,84 +2,75 @@
 
 ## Resumen
 
-`iamonyx/charte-graphique` no es un modelo de aprendizaje automatico, sino un repositorio de documentacion y utilidades de identidad visual publicado en Hugging Face bajo el identificador `iamonyx/charte-graphique`. Contiene la charte graphique (manual de identidad de marca) del atelier Onyx, una peluche naranja virtual, junto con una serie de scripts Python reproducibles que generan las piezas graficas (gabarits de publicaciones, logotipo, especimen tipografico) a partir de esa charte. El repositorio esta etiquetado con el idioma frances (`fr`) y una licencia de tipo `other`.
+`iamonyx/charte-graphique` no es un modelo de lenguaje ni una red neuronal: es un repositorio de documentación de marca y de scripts de generación de piezas gráficas para el proyecto Onyx, una "peluche virtual" creada en un taller de Montreal. El repositorio contiene la carta gráfica (paleta, tipografía, formatos, reglas de composición) y una colección de constructores en Python que producen gabarits, logotipos y planchas tipográficas de forma reproducible a partir de dicha carta.
 
-El contenido se articula en torno al denominado "sistema D3": fondos blancos dominantes, una paleta de personaje bloqueada (naranja `#FC8B32`, naranja medio `#C95D1D`, naranja oscuro `#8D2E0F` y blanco) y colores de acento por serie de contenido. Los constructores (`build_gabarits_series.py`, `build_gabarit.py`, `build_logo.py`, `build_specimen.py`) son scripts reproducibles que aplican esas reglas de forma programatica, con verificacion de contraste WCAG documentada.
+El sistema de identidad visual se denomina "sistema D3" y se caracteriza por fondos blancos dominantes, una paleta de personaje bloqueada (`#FC8B32`, `#C95D1D`, `#812900`, `#FFFFFF`) y un color de acento distinto por serie de contenido. El repositorio se publica en francés y actúa como fuente de verdad visual para otros repositorios del taller, como una puerta de fidelidad que compara imágenes generadas con la carta y unos gabarits 3D que verifican proporciones.
 
-Es relevante para desarrolladores e investigadores unicamente como referencia de ingenieria de sistemas de diseno reproducibles y de gobernanza de marca versionada, no como artefacto de IA. No contiene pesos, tokenizador, configuracion de modelo ni pipeline de inferencia; el tamano del repositorio es de 0.0 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia radica en el enfoque de "infraestructura de marca como código": los contrastes se verifican programáticamente (27 combinaciones WCAG calculadas, cero fallos en la entrega) y cada pieza se regenera de forma determinista. No obstante, no contiene pesos, arquitectura ni capacidades de inferencia, por lo que no es evaluable como modelo de IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; repositorio de charte graphique y scripts Python) |
+| Arquitectura | no disponible (no es un modelo de IA; repositorio de scripts Python y documentación) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | frances (`fr`) |
-| Licencia | `other` (scripts bajo MIT; charte, logotipo y marcas propiedad del atelier, ver `LICENCE.md`) |
-| Formato de pesos | no disponible (el repositorio contiene Markdown, scripts `.py` y activos graficos) |
+| Idiomas soportados | francés (`fr`) |
+| Licencia | `other` (scripts bajo MIT; carta, logotipo y marcas propiedad del taller, ver `LICENCE.md`) |
+| Formato de pesos | no disponible (el repositorio contiene scripts `.py`, documentos `.md` y activos gráficos; tamaño del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado. Su "arquitectura" es un conjunto de artefactos documentales y de codigo: un documento normativo (`CHARTE-GRAPHIQUE.md`), cuatro constructores Python reproducibles y activos de marca en `typo-logo/logo/`. La reproducibilidad se garantiza por reejecucion de los scripts, que producen la misma pieza a partir de los mismos parametros (color de serie, formato, tipografia).
+No aplica. El repositorio no contiene un modelo entrenado ni pesos. Su "arquitectura" es un conjunto de scripts Python reproductibles organizados en dos directorios principales: `gabarits/`, que genera plantillas de publicación (G1–G5: plancha 3:4, story/reel 9:16, miniatura, post 4:5 y banners), y `typo-logo/`, que produce el logotipo "Onyx®", el icono-cabeza en sus variantes (claro, oscuro, monocromo) y la plancha de espécimen tipográfico.
 
-El sistema define formatos concretos: planchas 3:4 en 1080 x 1440 como estandar, story/reel 9:16, miniatura, post 4:5 y bannieres (gabarits G1-G5); tipografias Fredoka (display) y Nunito (texto), con licencias OFL incluidas en `typo-logo/`; y una regla de contraste medida que obliga a usar `#8D2E0F` para texto naranja claro sobre fondo claro. Se documentan 27 combinaciones WCAG calculadas con 0 fallos en el momento de la entrega. No hay datos de entrenamiento, RLHF, DPO ni innovaciones de inferencia.
+Los datos de "entrenamiento" no existen; en su lugar hay una carta gráfica normativa (`CHARTE-GRAPHIQUE.md`) que fija paleta, tipografías (Fredoka para display, Nunito para texto, ambas con licencias OFL incluidas en `typo-logo/`), formatos estándar (1080 × 1440 para planchas 3:4), reglas de encuadre del personaje y la regla del fondo blanco único. La innovación técnica destacable es la verificación automatizada de contraste WCAG sobre los gabarits y la reproductibilidad determinista de cada pieza al relanzar los scripts.
 
 ## Capacidades
 
-- Generacion reproducible de gabarits de publicacion parametrizados por color de serie (G1-G5: plancha 3:4, story/reel 9:16, miniatura, post 4:5, bannieres).
-- Generacion de planchas 3:4 y 4:5 con zonas, margenes y rejilla de comparacion mediante `gabarits/build_gabarit.py`.
-- Generacion del logotipo "Onyx®" y del icono-cabeza en variantes clara, oscura y monocroma mediante `typo-logo/build_logo.py`.
-- Generacion de plancha especimen tipografico mediante `typo-logo/build_specimen.py`.
-- Verificacion de contraste WCAG sobre las combinaciones de la paleta (27 combinaciones calculadas, 0 fallos reportados).
-- Documentacion de decision tipografica en `typo-logo/CHOIX.md` (candidatas comparadas, criterios, decision).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking: no es un modelo de lenguaje.
+- Generación programática de plantillas gráficas (planchas 3:4, story/reel 9:16, miniaturas, posts 4:5, banners) parametrizadas por el color de serie.
+- Generación de logotipo "Onyx®" e icono-cabeza en variantes clara, oscura y monocroma.
+- Generación de plancha de espécimen tipográfico.
+- Verificación de contraste WCAG sobre combinaciones de color de los gabarits.
+- Documentación de decisión tipográfica en `typo-logo/CHOIX.md` (candidatas comparadas, criterios, decisión).
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües más allá del francés de su documentación.
 
 ## Casos de uso
 
-- Sistema de diseno versionado para un estudio creativo: la charte actua como fuente de verdad visual y los constructores regeneran piezas conformes en lugar de corregirlas a posteriori, lo que reduce la deriva de marca entre entregables.
-- Generacion automatizada de creatividades para redes sociales: los gabarits G1-G5 cubren plancha 3:4 (1080 x 1440), story/reel 9:16, miniatura, post 4:5 y bannieres, parametrizados por la unica variable de color de serie, lo que permite producir lotes homogeneos por campana.
-- Control de calidad de marca en pipelines de publicacion: la puerta de fidelidad (repositorio `porte-fidelite`) compara las imagenes producidas con los colores de la charte, y los gabarits 3D (`gabarits-porte-3d`) con sus proporciones, integrable como paso de validacion previo a publicar.
-- Produccion de identidad tipografica y logotipo: `build_logo.py` y `build_specimen.py` generan el logotipo y su especimen en variantes clara, oscura y monocroma, utiles para mantener consistencia entre plataformas.
-- Auditoria de accesibilidad cromatica: la regla medida sobre la paleta (uso de `#8D2E0F` para texto naranja claro sobre fondo claro) y el calculo de 27 combinaciones WCAG sirven como base para validar contraste en interfaces y materiales impresos.
-- Referencia docente o de ingenieria para equipos que quieran montar un sistema de diseno reproducible en Python: los scripts son deterministas y reejecutables, lo que ejemplifica el patron "codigo como fuente de verdad" para activos graficos.
-- Gobernanza de marca en organizaciones con multiples repositorios: la charte se declara gesto raro y versionado, y el resto de la cadena (sitios, redes, puertas de fidelidad) se alinea con ella, lo que facilita cambios controlados.
+- Producción de portadas y planchas para redes sociales: los scripts `build_gabarits_series.py` generan plantillas G1–G5 parametrizadas por el color de serie, garantizando coherencia visual sin retoques manuales posteriores.
+- Generación de logotipos y variantes de marca: `build_logo.py` produce el logotipo "Onyx®" y el icono-cabeza en versiones clara, oscura y monocroma, útiles para cabeceras, avatares y materiales impresos.
+- Auditoría de fidelidad visual: el repositorio sirve como referencia para la "puerta de fidelidad" (`porte-fidelite`), que compara imágenes generadas con los colores de la carta para detectar desviaciones.
+- Verificación de proporciones en 3D: los gabarits 3D (`gabarits-porte-3d`) contrastan sus proporciones con las definidas en la carta, permitiendo validar modelos del personaje antes de publicarlos.
+- Documentación de marca para colaboradores: `CHARTE-GRAPHIQUE.md` actúa como fuente de verdad para diseñadores y desarrolladores que necesitan aplicar el sistema D3 sin ambigüedad.
+- Automatización de espécimen tipográfico: `build_specimen.py` genera planchas de muestra de Fredoka y Nunito para evaluar jerarquías y tamaños antes de fijar plantillas definitivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de validacion reportado es la comprobacion de contraste: 27 combinaciones WCAG calculadas con 0 fallos en el momento de la entrega.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato cuantitativo de calidad es la verificación de contraste: 27 combinaciones WCAG calculadas con 0 fallos en el momento de la entrega.
 
 ## Requisitos de hardware
 
-- No aplica inferencia de modelo: no hay pesos ni requisitos de VRAM.
-- Ejecucion de los constructores: scripts Python estandar; el coste depende de las librerias de renderizado grafico empleadas, no especificadas en la informacion disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible (no procede).
-- Opciones de despliegue: no disponible; el consumo previsto es la ejecucion directa de los scripts del repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no aplica (no hay modelo ni inferencia).
+- GPU recomendadas: no aplica; los scripts Python pueden ejecutarse en CPU.
+- Cabe en consumer GPU: no aplica.
+- Opciones de despliegue: ejecución local de scripts Python; no se mencionan contenedores, servidores de inferencia ni frameworks como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; el repositorio ocupa 0.0 GB y no se reportan tiempos de generación.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada repositorios comparables de charte graphique con constructores reproducibles en Hugging Face; la comparacion con modelos de IA no procede porque este repositorio no contiene un modelo.
+No disponible. El repositorio no es un modelo de IA y no se han identificado alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo, imagenes por inferencia ni responde a prompts; cualquier uso en ese sentido es un error de categoria.
-- Ambito idiomatico limitado al frances (`fr`) en la documentacion y etiquetado.
-- Licencia `other`: los scripts son MIT, pero la charte, el logotipo y las marcas quedan como propiedad del atelier y no pueden reutilizarse para representar otro producto o personaje (ver `LICENCE.md`); el uso comercial de los activos de marca no esta permitido fuera de ese marco.
-- Sin senales de adopcion: 0 descargas y 0 likes en el momento de la consulta, y repositorio de 0.0 GB, lo que sugiere ausencia de validacion externa.
-- Fechas de creacion y actualizacion registradas en 2026-11-23, con una ventana de actualizacion de menos de dos minutos; no hay historial de mantenimiento verificable.
-- La verificacion de contraste WCAG (27 combinaciones, 0 fallos) corresponde al momento de la entrega y no se actualiza automaticamente si cambia la paleta.
-- No se especifican las dependencias ni la version de Python necesarias para ejecutar los constructores, lo que puede afectar a la reproducibilidad en entornos distintos.
+- No es un modelo de lenguaje ni de visión: no puede usarse para tareas de inferencia, generación de texto, código o razonamiento.
+- La licencia es `other`: los scripts son MIT, pero la carta, el logotipo y las marcas son propiedad del taller y no pueden reutilizarse para representar otro producto o personaje (ver `LICENCE.md`).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de adopción externa.
+- La documentación está únicamente en francés, lo que limita su uso fuera de ese idioma.
+- El tamaño del repositorio es 0.0 GB, lo que sugiere que los activos gráficos pueden no estar incluidos o son mínimos; conviene verificar el contenido real antes de depender de él.
+- No se dispone de información sobre mantenimiento activo más allá de las fechas de creación (2026-11-23) y actualización (2026-11-27).
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/iamonyx/charte-graphique
-- Charte graphique (documento normativo): `CHARTE-GRAPHIQUE.md` en el repositorio
-- Licencia: `LICENCE.md` en el repositorio
-- Decision tipografica: `typo-logo/CHOIX.md` en el repositorio
-- Constructores: `gabarits/build_gabarits_series.py`, `gabarits/build_gabarit.py`, `typo-logo/build_logo.py`, `typo-logo/build_specimen.py`
-- Repositorios relacionados citados en la model card: `porte-fidelite`, `gabarits-porte-3d` (sin URL publica en la informacion disponible)
-- Paper, blog, demo o repositorio externo: no disponible
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

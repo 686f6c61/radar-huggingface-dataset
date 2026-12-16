@@ -59,13 +59,25 @@
     {
       "task": "Grammatical error correction",
       "dataset": "CoNLL-2014 shared task (test)",
-      "metric": "ERRANT F0.5",
+      "metric": "ERRANT F0.5 (1 pass, default)",
+      "value": 0.513
+    },
+    {
+      "task": "Grammatical error correction",
+      "dataset": "CoNLL-2014 shared task (test)",
+      "metric": "ERRANT F0.5 (3 passes, fluency mode)",
       "value": 0.506
     },
     {
       "task": "Grammatical error correction",
       "dataset": "JFLEG",
-      "metric": "GLEU",
+      "metric": "GLEU (1 pass, default)",
+      "value": 0.583
+    },
+    {
+      "task": "Grammatical error correction",
+      "dataset": "JFLEG",
+      "metric": "GLEU (3 passes, fluency mode)",
       "value": 0.595
     }
   ],

@@ -1,130 +1,116 @@
 # IndrasMirror/DeepSeek-V4.1-Flash-1017-XQ-EXL3-Uncensored
 
 ## Resumen
+DeepSeek-V4.1-Flash-1017-XQ-EXL3-Uncensored es una cuantizacion mixta del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017, publicada por el usuario IndrasMirror. Se trata de un modelo de arquitectura MoE (mixture of experts) en el que 13.347 de sus 15.360 expertos enrutados se han recodificado al formato EXL3 trellis de exllamav3, con profundidades de codebook mixtas por experto (K entre 1,5 y 3) y un codebook `mul1`, mientras que el resto se mantiene en precision nativa. La capa densa usa Q8_0 y los expertos nativos conservan precision FP4/ternaria/2-bit/3-bit segun el build XQ v4.
 
-DeepSeek-V4.1-Flash-1017-XQ-EXL3-Uncensored es una cuantizacion mixta del modelo DeepSeek-V4.1-Flash-1017 (edicion "uncensored" 1017) publicada por el usuario IndrasMirror. Se trata de una arquitectura MoE (mixture of experts) en la que 13.347 de los 15.360 expertos enrutados han sido recodificados en formato EXL3 trellis (propio de exllamav3), mientras que el resto de expertos y la parte densa permanecen en precision nativa o Q8_0. El objetivo es reducir el peso del modelo de 163 GB a 136 GiB manteniendo una calidad practicamente identica a la version XQ v4 de referencia.
+El resultado ocupa 136 GiB frente a los 163 GB del build v4, con una calidad declarada equivalente (NLL 0,7123 frente a 0,7182 en el conjunto de evaluacion 1017 API, 238 casos y 20.376 posiciones). El modelo incorpora una edicion "uncensored" del checkpoint 1017 y esta pensado para ejecutarse en GPUs de consumo mediante el motor Xolotl (antes Strata-DSV4.1), con decodificacion de aproximadamente 30 tok/s en una RTX 4090 junto a una RTX 3060.
 
-El modelo no es un GGUF convencional: requiere el motor Xolotl (antes Strata-DSV4.1), construido especificamente para servir este modelo en configuraciones de GPU de consumo. Segun la model card, alcanza unos 30 tok/s de decodificacion en una RTX 4090 combinada con una RTX 3060 y 90 GB de DDR4, lo que lo posiciona como una opcion para ejecutar un MoE de gran tamano en hardware de escritorio mediante offload a RAM y NVMe.
-
-La relevancia actual radica en la combinacion de cuantizacion de precision mixta por experto, un motor de inferencia especializado y un contexto declarado de 524.288 tokens, orientado a desarrolladores que quieren desplegar un modelo grande sin infraestructura de centro de datos.
+Es relevante porque demuestra una via practica para servir un MoE de gran tamano en hardware de consumo combinando cuantizacion trellis por experto, offload a disco NVMe y un motor especializado. No obstante, no es un GGUF compatible con llama.cpp, Ollama ni LM Studio: requiere Xolotl y el directorio sidecar `.exl3`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) sobre transformer, con expertos enrutados y parte densa |
-| Parametros totales | no disponible (15.360 expertos enrutados; total de parametros no declarado) |
+| Arquitectura | MoE (mixture of experts) con capa densa y expertos enrutados; cuantizacion trellis EXL3 en expertos |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 524.288 tokens (segun flags de ejemplo de la model card) |
-| Tipos de cuantizacion | Mixta: ternario, 2-bit, 3-bit, FP4 nativo en expertos; Q8_0 en denso; EXL3 trellis con profundidad de codebook K 1.5-3 y codebook `mul1` en 13.347 expertos |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 524.288 tokens (flag `--ctx 524288` en el ejemplo de ejecucion) |
+| Tipos de cuantizacion | EXL3 trellis (tipo 254) con codebook mixto K 1,5-3 y `mul1`; Q8_0 en capa densa; expertos nativos en ternario/2-bit/3-bit/FP4; KV en FP4 (`--kv-fp4`) |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | GGUF (4 partes, 37,4 GiB) mas blob lateral `.exl3/experts.exl3` (10 partes, 99 GiB); tipo 254 para expertos EXL3 |
+| Formato de pesos | GGUF en 4 partes (37,4 GiB) mas blob sidecar `experts.exl3` en 10 partes (99 GiB); total 136 GiB |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer MoE de DeepSeek (checkpoint DeepSeek-V4.1-Flash-1017). La variante XQ v4 emplea expertos en precision mixta (ternaria, 2-bit, 3-bit y FP4 nativa) con capa densa en Q8_0 y una edicion "uncensored" del checkpoint 1017. Sobre esa base, esta publicacion recodifica 13.347 de los 15.360 expertos enrutados al formato EXL3 trellis de exllamav3, con profundidad de codebook variable por experto (K entre 1,5 y 3) y codebook `mul1`; el resto de expertos permanece en precision nativa.
 
-El modelo base es DeepSeek-V4.1-Flash-1017, un MoE de DeepSeek. Esta publicacion no entrena el modelo: es una recodificacion de pesos. La parte densa y los expertos no convertidos conservan el formato del build XQ v4 (expertos ternarios/2-bit/3-bit/FP4 nativo y denso en Q8_0), mientras que 13.347 expertos enrutados se reencodifican como tensores EXL3 trellis (tipo 254) con profundidad de codebook variable por experto (K 1.5-3) y un codebook `mul1`. Los expertos EXL3 se almacenan en un directorio lateral que el motor localiza como `<stem>.exl3`.
-
-La model card no detalla el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esos datos corresponden al modelo base y no se reproducen aqui. La innovacion tecnica destacable es la cuantizacion mixta por experto con formato trellis de exllamav3, los kernels MoE fusionados de exllamav3 integrados en Xolotl (`STRATA_EXL3_COOP`), la transferencia de fallos de cache por PCIe en su propia stream (`STRATA_D3_DMA_STREAM`) y la ruta S4c para misses de arena en el tier multi-token. El motor tambien soporta KV en FP4, prompt batching de 32.768 tokens y decodificacion especulativa con drafter (correccion de eviction del 14 de diciembre de 2026).
+El repositorio incluye el GGUF en cuatro partes, diez partes del blob `experts.exl3`, el listado `exl3_experts.txt` con el orden de expertos en el blob, `SHA256SUMS`, `reassemble.sh`, el tokenizer, `rank-1017-v4.bin` y un sidecar MTP/vision. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento de proposito general, heredadas del modelo base DeepSeek-V4.1-Flash-1017.
-- Generacion y edicion de codigo: la model card reporta 37-43 tok/s en cargas de codigo y 52-56 tok/s en tareas de edicion.
-- Razonamiento matematico: 41-55 tok/s en cargas de matematicas segun la model card.
-- Vision: el flag `--vision` en el ejemplo de ejecucion indica soporte de entrada visual a traves del motor.
-- Contexto largo: hasta 524.288 tokens declarados en los flags de ejemplo.
-- Servido como API: el flag `--serve` habilita modo servidor.
-- Reparto multi-GPU: `--remote-device 1` coloca los expertos que desbordan en una segunda tarjeta.
-- Variante "uncensored": la edicion 1017 elimina filtros de rechazo del modelo base, segun la denominacion del autor.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en dominios como matematicas y codigo (el autor reporta velocidades de 41-55 tok/s en matematicas, 37-43 tok/s en codigo y 52-56 tok/s en edicion de texto).
+- Capacidad multimodal: el sidecar de vision se carga con el flag `--vision` en el ejemplo de ejecucion.
+- Soporte de contexto largo: ventana configurada de hasta 524.288 tokens con KV en FP4.
+- Decodificacion especulativa mediante MTP (sidecar MTP incluido).
+- Capacidad de servir peticiones concurrentes (`--serve`) con `--prompt-batch 32768`.
+- Edicion "uncensored" del checkpoint 1017 (sin filtros de rechazo segun la model card).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Inferencia local de un MoE grande en estacion de trabajo: con una RTX 4090 (24 GB) mas una RTX 3060 y 90 GB de DDR4, el modelo decodifica a unos 30 tok/s, lo que permite usar un modelo de escala grande sin servidor dedicado.
-- Procesamiento de documentos largos: el contexto de 524.288 tokens y el prefill de hasta 1.158 tok/s a 131K permiten analizar libros, expedientes o bases de codigo completas en una sola pasada.
-- Asistente de codigo en editor: los 37-43 tok/s en cargas de codigo y los 52-56 tok/s en ediciones lo hacen viable para autocompletado y refactorizacion interactiva.
-- Servicio de API interno: el modo `--serve` con prompt batching de 32.768 tokens permite atender varias peticiones concurrentes en una maquina con dos GPU.
-- Razonamiento matematico asistido: los 41-55 tok/s en matematicas permiten cadenas de razonamiento largas con latencia aceptable para uso interactivo.
-- Investigacion sobre cuantizacion: el par GGUF mas blob EXL3 y las metricas NLL/top-1 publicadas sirven para estudiar el impacto de la cuantizacion trellis por experto frente a la version v4.
-- Tareas con vision: el flag `--vision` habilita el procesamiento de imagenes junto con texto para descripcion o extraccion de informacion.
+- Asistente de programacion en local: el modelo puede ejecutarse en una RTX 4090 junto a una GPU secundaria con 37-43 tok/s en tareas de codigo, lo que permite integrarlo en editores o pipelines de CI/CD sin depender de APIs externas.
+- Analisis de documentos extensos: con una ventana de 524.288 tokens y KV en FP4, es adecuado para resumir o consultar repositorios completos, contratos largos o bases de conocimiento sin trocear el contexto.
+- Generacion de matematicas y demostraciones tecnicas: el autor reporta 41-55 tok/s en cargas de matematicas, util para asistentes de investigacion que necesitan iterar sobre derivaciones.
+- Edicion y reescritura de texto: con 52-56 tok/s en edicion y 22-29 tok/s en prosa, encaja en herramientas de correccion o reescritura por lotes.
+- Servidor de inferencia autoalojado: el flag `--serve` y el prefill de hasta 1158 tok/s en prompts de 131K permiten montar un endpoint interno para un equipo pequeno con hardware de consumo.
+- Investigacion sobre cuantizacion trellis y offload: el repositorio incluye scripts de reensamblado y metricas de calidad (NLL, top-1, KL), lo que lo hace util como referencia reproducible para estudiar cuantizacion EXL3 en MoE.
+- Procesamiento multimodal de imagenes: el sidecar de vision habilitado con `--vision` permite tareas de descripcion o extraccion de informacion de imagenes en local.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el conjunto "1017 API set" (238 casos, 20.376 posiciones, una tarjeta), comparando XQ-EXL3 con el build XQ v4:
+El autor publica resultados sobre el conjunto 1017 API (238 casos, 20.376 posiciones) comparando este build con el XQ v4:
 
 | Metrica | XQ-EXL3 | v4 |
 |---|---:|---:|
 | NLL | 0,7123 | 0,7182 |
 | top-1 | 81,93 % | 82,17 % |
-| dNLL emparejado (media +- ee) | -0,0059 +- 0,0042 | no aplica |
-| KL respecto a v4 | 0,085 | no aplica |
-| Acuerdo top-1 con v4 | 91,8 % | no aplica |
-
-Perplejidad con `--ppl` sobre 9.001 tokens: NLL 2,1875 frente a 2,1904 y top-1 0,541 frente a 0,543.
+| dNLL emparejado (media +- se) | -0,0059 +- 0,0042 | - |
+| KL frente a v4 | 0,085 | - |
+| Acuerdo top-1 con v4 | 91,8 % | - |
 
 Rendimiento de decodificacion (RTX 4090 + RTX 3060, 90 GB DDR4, Ryzen 7 5700X, prompts cortos, greedy):
 
-| Configuracion | tok/s | ms por pasada |
+| Configuracion | tok/s | ms/paso |
 |---|---:|---:|
-| Antes de las optimizaciones | 13-16 | 100-150 |
-| S4c (misses EXL3 por PCIe) | 26,0-26,3 | 56-58 |
+| Antes de optimizar | 13-16 | 100-150 |
+| S4c (fallos EXL3 por PCIe) | 26,0-26,3 | 56-58 |
 | + `STRATA_D3_DMA_STREAM` | 27,7-28,3 | 51-53 |
 | + `STRATA_EXL3_COOP` | 29,7 | 48,6 |
 
-Cargas reales con los valores por defecto: matematicas 41-55 tok/s, codigo 37-43, ediciones 52-56, prosa 22-29.
+Prefill en configuracion de serving (9K / 36K / 70K / 131K):
 
-Prefill (configuracion de servido, tok/s) a 9K / 36K / 70K (y 131K donde se indica):
-
-| Etapa | 9K | 36K | 70K | 131K |
+| Configuracion | 9K | 36K | 70K | 131K |
 |---|---:|---:|---:|---:|
-| Base | 372 | 517 | ~573 | no disponible |
+| Base | 372 | 517 | ~573 | - |
 | Wide prompts | 435 | 788 | 836 | 866 |
-| + `STRATA_KV_GATHER=1` | 463 | 807 | 931 | no disponible |
-| + `GGML_CUDA_FA512_NCOLS2=32` | 498 | 907 | 1.014 | no disponible |
-| + indexer en tensor cores y fix del drafter | 605 | 953 | 1.134 | 1.158 |
+| + `STRATA_KV_GATHER=1` | 463 | 807 | 931 | - |
+| + `GGML_CUDA_FA512_NCOLS2=32` | 498 | 907 | 1014 | - |
+| + `STRATA_INDEXER_NVIS=1` y `GGML_CUDA_MXFP4_WMMA=1` | 605 | 953 | 1134 | 1158 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
-
-- VRAM: el modelo completo ocupa 136 GiB entre GGUF y blob EXL3; no cabe integro en VRAM de consumo. La configuracion de referencia usa una RTX 4090 (24 GB) mas una RTX 3060 con offload de expertos a RAM y NVMe.
-- RAM del sistema: 90 GB de DDR4 en la configuracion medida; el resto de expertos se sirve desde el tier de fichero en NVMe a unos 5 GB/s.
-- GPU recomendadas: RTX 4090 como tarjeta principal y una segunda GPU (RTX 3060 en la medicion) para los expertos que desbordan mediante `--remote-device 1`. Para despliegue sin offload harian falta GPUs de centro de datos (A100/H100) en cantidad suficiente para los 136 GiB, dato no confirmado en la model card.
-- Cabe en GPU de consumo: si, solo con offload parcial a RAM y NVMe; no cabe en una unica GPU de consumo.
-- Opciones de despliegue: exclusivamente el motor Xolotl (sobre Strata). No es compatible con llama.cpp, Ollama ni LM Studio segun la model card.
-- Almacenamiento: descarga de 83,1 GB en el repositorio (con partes pendientes en el momento de la publicacion); se requiere espacio para el GGUF de 37,4 GiB y el blob `.exl3` de 99 GiB, mas margen para el reensamblado.
-- Latencia y throughput: decodificacion de 29,7 tok/s y 48,6 ms por pasada en la configuracion de referencia; prefill de hasta 1.158 tok/s a 131K. El cuello de botella declarado es la copia por PCIe de aproximadamente 1,3 misses de cache de VRAM por llamada de capa en decodificacion, y el barrido de expertos desde NVMe en prefill.
+- VRAM estimada: no disponible de forma exacta; el modelo completo ocupa 136 GiB, de los cuales 37,4 GiB corresponden al GGUF y 99 GiB al blob de expertos EXL3 en disco. El ejemplo de ejecucion reparte expertos entre GPU (`--experts gpu`) y una segunda tarjeta (`--remote-device 1`).
+- GPU recomendadas: el autor reporta funcionamiento en RTX 4090 + RTX 3060 con 90 GB de DDR4. No se especifican minimos oficiales.
+- Cabe en GPU de consumo: si, segun el autor, en el par RTX 4090 + RTX 3060, con expertos enrutados residiendo parcialmente en disco NVMe.
+- Opciones de despliegue: exclusivamente Xolotl (antes Strata-DSV4.1) desde el 14 de diciembre de 2026 sobre Strata. No es compatible con llama.cpp, Ollama ni LM Studio.
+- Latencia y throughput: decodificacion de 29,7 tok/s con las optimizaciones activas; prefill de 605-1158 tok/s segun longitud de prompt y flags. El cuello de botella de decodificacion es la copia PCIe de aproximadamente 1,3 fallos de cache VRAM por llamada a capa; el de prefill, el barrido de expertos desde NVMe (aproximadamente 5 GB/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-XQ-EXL3 (este) | MoE, 15.360 expertos enrutados (total no disponible) | 524.288 | GGUF + blob EXL3 | MIT | Xolotl |
-| DeepSeek-V4.1-Flash-1017 XQ v4 | MoE, mismos expertos | no disponible | GGUF con expertos ternarios/2/3-bit/FP4 | MIT (modelo base) | Xolotl |
-| DeepSeek-V4.1-Flash-1017 (base) | MoE, mismos expertos | no disponible | safetensors (no confirmado) | MIT | Frameworks estandar |
+| DeepSeek-V4.1-Flash-1017-XQ-EXL3 (este) | no disponible | 524.288 tokens | NLL 0,7123 en 1017 API; ~30 tok/s en 4090+3060 | MIT | Hugging Face, requiere Xolotl |
+| DeepSeek-V4.1-Flash-1017 XQ v4 | no disponible | no disponible | NLL 0,7182; top-1 82,17 % | no disponible | Referenciado por el autor, 163 GB |
+| DeepSeek-V4.1-Flash-1214 XQ-EXL3 | no disponible | no disponible | no disponible | MIT (segun el aviso del autor) | Anunciado para el 19-20 de diciembre de 2026 |
 
-La comparacion cuantitativa disponible es la del propio autor: XQ-EXL3 ocupa 136 GiB frente a 163 GB de v4, con NLL de 0,7123 frente a 0,7182 y top-1 de 81,93 % frente a 82,17 %. No se dispone de comparaciones con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- No es compatible con llama.cpp, Ollama ni LM Studio: requiere Xolotl desde el 14 de diciembre de 2026 o posterior y el directorio `.exl3/` junto al GGUF con el nombre `<stem>.exl3`.
-- La publicacion estaba en curso en el momento de la model card (14 de diciembre de 2026): faltaban partes de `experts.exl3`, `SHA256SUMS` y `reassemble.sh`. No debe descargarse hasta disponer de los checksums.
-- El repositorio registra 0 descargas y 0 likes, y el autor (IndrasMirror) no es el desarrollador del modelo base; se trata de una cuantizacion de terceros sin validacion externa publicada.
-- Riesgo de alucinacion: inherente al modelo base; no se han publicado evaluaciones de fidelidad especificas para esta cuantizacion.
-- La variante "uncensored" elimina filtros de rechazo, lo que incrementa el riesgo de generar contenido inapropiado o danino en produccion.
-- La calidad se ha medido con NLL y top-1 sobre un conjunto propio de 238 casos, no con benchmarks estandar; el acuerdo top-1 con v4 es del 91,8 %, por lo que hay divergencias en aproximadamente 1 de cada 12 predicciones.
-- Idiomas soportados no declarados; no hay garantia de rendimiento multilingue.
-- Licencia MIT declarada, lo que permite uso comercial, pero la licencia del modelo base debe verificarse por separado.
-- El rendimiento depende fuertemente del hardware: las cifras de 29,7 tok/s corresponden a una configuracion concreta con 90 GB de DDR4 y NVMe a unos 5 GB/s; con menos RAM o almacenamiento mas lento el rendimiento caera.
-- El contexto de 524.288 tokens es una capacidad declarada en los flags de ejemplo; no se han publicado mediciones de calidad a esa longitud.
+- No es compatible con llama.cpp, Ollama ni LM Studio: los expertos EXL3 son tensores tipo 254 que requieren el sidecar `.exl3` y el motor Xolotl.
+- Requiere Xolotl desde el 14 de diciembre de 2026 o posterior; versiones anteriores carecen de las correcciones de `kv_gather`, `FA512` y de expulsion del drafter.
+- El modelo es una edicion "uncensored": no aplica filtros de rechazo, lo que implica riesgo de generar contenido inapropiado o danoso en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
+- Idiomas soportados no disponibles, por lo que no se puede garantizar calidad multilingue.
+- El rendimiento depende fuertemente del almacenamiento NVMe (aproximadamente 5 GB/s) y del ancho de banda PCIe; en configuraciones distintas las cifras del autor pueden no reproducirse.
+- El repositorio ocupa 152,1 GB, lo que exige espacio en disco significativo y tiempo de descarga y reensamblado.
+- Licencia MIT declarada, pero el modelo base y los creditos a exllamav3 y DeepSeek deben verificarse antes de uso comercial.
+- El recuento de parametros no esta verificado y no se debe inferir el tamano a partir de los pesos.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1017-XQ-EXL3-Uncensored
+- Hugging Face: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1017-XQ-EXL3-Uncensored
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Siguiente version anunciada: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored
 - Motor Xolotl: https://github.com/Indras-Mirror/Xolotl
-- Documentacion del motor para DeepSeek V4.1: https://github.com/Indras-Mirror/Xolotl/blob/main/docs/DEEPSEEK_V41.md
+- Documentacion tecnica del motor: https://github.com/Indras-Mirror/Xolotl/blob/main/docs/DEEPSEEK_V41.md
 - Strata: https://github.com/Niko1221/Strata
-- exllamav3 (formato EXL3 y kernels): https://github.com/turboderp-org/exllamav3
+- exllamav3: https://github.com/turboderp-org/exllamav3

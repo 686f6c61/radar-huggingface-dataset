@@ -2,114 +2,120 @@
 
 ## Resumen
 
-AOT-GAN es un modelo generativo adversarial (GAN) especializado en *inpainting* de imágenes: elimina regiones de una imagen de entrada y rellena el hueco con contenido sintetizado coherente con el contexto. La implementación original procede del repositorio de investigación [researchmm/AOT-GAN-for-Inpainting](https://github.com/researchmm/AOT-GAN-for-Inpainting) (paper arXiv:2104.01431), y la versión publicada en Hugging Face por Qualcomm es un paquete de pesos pre-exportados y optimizados para ejecutarse en la NPU de dispositivos Snapdragon y Dragonwing.
+AOT-GAN es un modelo de red generativa adversaria (GAN) para *inpainting* de imágenes, es decir, reconstruir o borrar partes de una imagen a partir de una máscara. La implementación original procede del repositorio researchmm/AOT-GAN-for-Inpainting y este repositorio de Hugging Face, publicado por Qualcomm, contiene los pesos pre-exportados y optimizados para ejecutarse en dispositivos Qualcomm (Snapdragon y Dragonwing) a través de Qualcomm AI Hub.
 
-No es un modelo de lenguaje: es un modelo de visión image-to-image de 15,2 millones de parámetros y 58 MB en precisión float, con entrada fija de 512x512 píxeles. Su relevancia radica en que Qualcomm distribuye artefactos listos para desplegar en Android y en plataformas embebidas (ONNX, QNN_DLC y TFLite), con tiempos de inferencia medidos en la NPU que van de 37 ms a 183 ms según el chipset.
+El modelo tiene 15,2 millones de parámetros y trabaja con resolución de entrada de 512x512 píxeles. El checkpoint incluido corresponde a CelebAHQ. Su relevancia ahora radica en que Qualcomm ofrece versiones compiladas en ONNX, QNN_DLC y TFLITE con tiempos de inferencia medidos en NPU de entre 37 y 183 ms según el chipset, lo que facilita el despliegue en móvil, automoción y edge computing sin necesidad de recompilar desde PyTorch.
 
-El checkpoint incluido está entrenado sobre CelebAHQ, por lo que su dominio natural son rostros y escenas tipo retrato. La licencia MIT facilita su integración comercial, aunque conviene revisar las condiciones del modelo base original antes de usarlo en producción.
+No es un modelo de lenguaje ni un transformer generativo: es un modelo de visión por computador especializado en edición de imagen, con licencia MIT y distribución orientada a la inferencia en hardware Qualcomm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GAN para inpainting de imágenes (AOT-GAN, agregación de bloques de contexto) |
+| Arquitectura | GAN para inpainting (AOT-GAN, basada en la implementación de researchmm/AOT-GAN-for-Inpainting) |
 | Parametros totales | 15,2 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen fija de 512x512) |
-| Tipos de cuantizacion | float (artefactos publicados en precisión float); no se listan variantes int8/int16 en la información disponible |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; resolución de entrada 512x512) |
+| Tipos de cuantizacion | float (versiones ONNX, QNN_DLC y TFLITE en precisión float) |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente textual) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, QNN_DLC (Qualcomm AI Engine Direct) y TFLite; pesos PyTorch en el repo |
-| Tamaño del checkpoint | 58,0 MB (float) |
-| Resolución de entrada | 512x512 |
-| Checkpoint de origen | CelebAHQ |
+| Formato de pesos | PyTorch (librería pytorch), ONNX, QNN_DLC, TFLITE |
+| Tamaño del checkpoint (float) | 58,0 MB |
 | Tamaño del repositorio | 5,4 GB |
-| Runtime / SDK | QAIRT 2.51; ONNX Runtime 1.30.0 |
+| Resolución de entrada | 512x512 |
+| Checkpoint | CelebAHQ |
+| Pipeline | image-to-image |
+| Runtime / SDK | QAIRT 2.51, ONNX Runtime 1.30.0 |
 
 ## Arquitectura y entrenamiento
 
-AOT-GAN (Aggregated Contextual Transformations GAN) es una red generativa adversarial diseñada para *image inpainting*. El generador emplea bloques de agregación de contexto que combinan información de múltiples escalas para reconstruir regiones ausentes de forma coherente con el entorno, y el discriminador se entrena para distinguir parches reales de sintéticos. El paper original (arXiv:2104.01431) describe la arquitectura y la estrategia de entrenamiento; esta ficha no dispone del detalle de tokens, composición del dataset ni si hubo etapas de refinamiento adicionales más allá de lo indicado en el paper.
+AOT-GAN (Aggregation of Contextual Transformers for GAN-based inpainting, según la implementación referenciada) es una arquitectura de tipo GAN diseñada específicamente para la tarea de inpainting de imágenes. El modelo recibe una imagen y una máscara que indica la región a reconstruir, y genera el contenido faltante. La implementación de referencia emplea bloques de agregación contextual y mecanismos de atención para capturar información de contexto a distintas escalas, lo que permite rellenar huecos de forma coherente con el entorno.
 
-La versión de Qualcomm no reentrena el modelo: parte de la implementación de referencia y del checkpoint CelebAHQ, y lo exporta y compila mediante Qualcomm AI Hub Workbench para ejecutarse en la NPU de los chipsets Snapdragon y Dragonwing. La innovación técnica relevante aquí es la cadena de despliegue (compilación a QNN_DLC, ONNX y TFLite con perfilado por dispositivo), no cambios arquitectónicos sobre el modelo original.
+Los pesos distribuidos en este repositorio corresponden al checkpoint CelebAHQ. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un modelo de visión de este tipo). Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal. El trabajo de Qualcomm consiste en la exportación y optimización del modelo para NPU de sus chipsets, no en el entrenamiento del modelo base.
 
 ## Capacidades
 
-- Inpainting de imágenes: elimina una región de la entrada y la rellena con contenido sintetizado.
-- Eliminación de objetos (*object removal*): borra elementos no deseados de una fotografía y reconstruye el fondo.
-- Edición de retratos: el checkpoint CelebAHQ está orientado a rostros y escenas de retrato.
-- Entrada image-to-image con resolución fija de 512x512.
-- Inferencia en NPU de dispositivos móviles y embebidos Qualcomm (Snapdragon 8 Gen 1 a 8 Elite Gen 6, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8450, QCS8550, SA8295P).
-- Exportación con pesos personalizados, formas de entrada personalizadas y configuraciones de dispositivo/runtime mediante la librería `ai-hub-models`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Inpainting de imágenes: reconstrucción de regiones ocultas o enmascaradas de una imagen de entrada de 512x512 píxeles.
+- Borrado de objetos: eliminación de elementos de una imagen rellenando el área con contenido coherente.
+- Edición de imagen a nivel de píxel condicionada por máscara.
+- Inferencia en dispositivo (on-device) sobre NPU de chipsets Qualcomm.
+- Ejecución en múltiples runtimes: ONNX, QNN_DLC y TFLITE.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, al ser un modelo exclusivamente de visión.
+- No dispone de modo de razonamiento (*thinking mode*) ni capacidades de audio.
 
 ## Casos de uso
 
-- Eliminación de objetos en apps de fotografía móvil: el usuario marca una región y el modelo la rellena en la NPU en 37-183 ms según el chipset, lo que permite una experiencia interactiva casi en tiempo real sin enviar la imagen a la nube.
-- Retoque de retratos en Android: con el checkpoint CelebAHQ, corregir imperfecciones o eliminar elementos del fondo de un retrato antes de compartirlo, ejecutando todo en el dispositivo.
-- Edición de imágenes en dispositivos embebidos (automoción, IoT): el soporte de QNN_DLC en plataformas Dragonwing y SA8295P permite integrar el inpainting en cámaras o sistemas de infoentretenimiento con NPU dedicada.
-- Preprocesado en pipelines de visión por computador: eliminar marcas de agua, logos o regiones dañadas antes de pasos posteriores de detección o clasificación.
-- Herramientas de diseño y edición offline: integrar el modelo en aplicaciones de escritorio o móviles que requieran funcionar sin conectividad, gracias al tamaño reducido (58 MB) y a los artefactos ONNX/TFLite.
-- Prototipado e investigación en inpainting: usar el checkpoint y la librería de exportación para experimentar con formas de entrada o pesos ajustados antes de desplegar en hardware Qualcomm.
-- Demos y validación en Qualcomm AI Hub: comparar latencia y memoria pico entre chipsets para elegir el objetivo de despliegue adecuado.
+- Eliminación de objetos en aplicaciones móviles de retoque fotográfico: el modelo puede recibir una foto de 512x512 y una máscara dibujada por el usuario para rellenar la zona seleccionada, ejecutándose en la NPU del dispositivo en menos de 200 ms en la mayoría de chipsets Snapdragon.
+- Restauración de fotografías dañadas: reconstrucción de zonas con rasguños, manchas o pérdidas de información en imágenes de 512x512, útil en aplicaciones de escaneo y digitalización.
+- Edición en tiempo real en cámaras y apps de mensajería: gracias a los tiempos de inferencia medidos (40-70 ms en Snapdragon 8 Elite Gen 5/Gen 6 y X2 Elite), es viable integrar el inpainting en flujos interactivos de edición.
+- Automoción y sistemas de visión en vehículo: los chipsets Dragonwing (QCS8550, SA8295P, IQ-8275, IQ-9075) permiten ejecutar el modelo en NPU para tareas de limpieza o reconstrucción de imágenes de cámaras, con latencias de 114-183 ms.
+- Procesamiento en edge computing para IoT industrial: el modelo cabe en 58 MB en float, lo que permite desplegarlo en dispositivos con memoria limitada para tareas de preprocesado de imagen en fábrica o inspección.
+- Integración en pipelines de edición por lotes: mediante la librería Qualcomm AI Hub Models se pueden exportar variantes con formas de entrada personalizadas o pesos ajustados, lo que permite adaptar el modelo a flujos de procesamiento de imágenes en servidor o en dispositivo.
+- Aplicaciones de privacidad: borrado de datos sensibles (rostros, matrículas, texto) en imágenes antes de compartirlas, ejecutando el modelo localmente en el dispositivo sin enviar la imagen a la nube.
 
 ## Benchmarks y rendimiento
 
-La información proporcionada no incluye métricas de calidad de inpainting (PSNR, SSIM, FID) sobre conjuntos de validación. Sí se publican tiempos de inferencia y memoria pico por dispositivo en la NPU, de los que se resume una selección:
+No se han publicado resultados de benchmarks de calidad de imagen (PSNR, SSIM, FID) en la información disponible. Sí se proporcionan métricas de rendimiento de inferencia por chipset y runtime:
 
-| Chipset | Runtime | Precisión | Tiempo de inferencia (ms) | Memoria pico (MB) |
+| Runtime | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de cómputo |
 |---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 | QNN_DLC | float | 37,127 | 0 - 516 |
-| Snapdragon 8 Elite Extreme Gen 6 | ONNX | float | 40,471 | 12 - 540 |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 44,007 | 5 - 468 |
-| Snapdragon X2 Elite | QNN_DLC | float | 45,895 | 0 - 0 |
-| Snapdragon 8 Elite Gen 6 | QNN_DLC | float | 54,347 | 0 - 365 |
-| Snapdragon 8 Elite For Galaxy | QNN_DLC | float | 67,73 | 32 - 565 |
-| Snapdragon 8 Gen 3 | QNN_DLC | float | 85,525 | 3 - 649 |
-| Snapdragon X Elite | QNN_DLC | float | 120,658 | 0 - 0 |
-| Snapdragon 8 Gen 1 | QNN_DLC | float | 181,222 | 0 - 578 |
-| Dragonwing IQ-8275 | QNN_DLC | float | 172,446 | 0 - 6 |
-
-No se han publicado resultados de benchmarks de calidad en la información disponible.
+| ONNX | Snapdragon 8 Elite Gen 5 For Galaxy | 44,007 | 5 - 468 | NPU |
+| ONNX | Snapdragon 8 Elite For Galaxy | 69,818 | 34 - 570 | NPU |
+| ONNX | Snapdragon X2 Elite | 47,425 | 8 - 8 | NPU |
+| ONNX | Snapdragon X Elite | 124,445 | 32 - 32 | NPU |
+| ONNX | Snapdragon 8 Gen 3 | 87,764 | 0 - 645 | NPU |
+| ONNX | Snapdragon 8 Gen 1 | 180,084 | 2 - 580 | NPU |
+| ONNX | Snapdragon 8 Elite Extreme Gen 6 | 40,471 | 12 - 540 | NPU |
+| ONNX | Snapdragon 8 Elite Gen 6 | 53,361 | 10 - 381 | NPU |
+| QNN_DLC | Snapdragon 8 Elite Gen 5 For Galaxy | 44,712 | 0 - 453 | NPU |
+| QNN_DLC | Snapdragon 8 Elite For Galaxy | 67,73 | 32 - 565 | NPU |
+| QNN_DLC | Snapdragon X2 Elite | 45,895 | 0 - 0 | NPU |
+| QNN_DLC | Snapdragon X Elite | 120,658 | 0 - 0 | NPU |
+| QNN_DLC | Snapdragon 8 Gen 3 | 85,525 | 3 - 649 | NPU |
+| QNN_DLC | Snapdragon 8 Gen 1 | 181,222 | 0 - 578 | NPU |
+| QNN_DLC | Snapdragon 8 Elite Extreme Gen 6 | 37,127 | 0 - 516 | NPU |
+| QNN_DLC | Snapdragon 8 Elite Gen 6 | 54,347 | 0 - 365 | NPU |
+| QNN_DLC | SA8295P | 183,255 | 0 - 441 | NPU |
+| TFLITE | Snapdragon 8 Elite Gen 5 For Galaxy | 44,828 | 2 - 465 | NPU |
+| TFLITE | Snapdragon 8 Elite For Galaxy | 67,528 | 33 - 574 | NPU |
+| TFLITE | Snapdragon 8 Gen 3 | 85,94 | 3 - 677 | NPU |
+| TFLITE | Snapdragon 8 Gen 1 | 181,516 | 4 - 610 | NPU |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el escenario objetivo (ejecución en NPU móvil); el checkpoint float ocupa 58 MB y la memoria pico medida en NPU oscila entre 0 y 677 MB según chipset y runtime.
-- GPU recomendadas: no se documentan; el modelo está optimizado para NPU Qualcomm (Hexagon) y se distribuye para ONNX Runtime, QNN y TFLite.
-- ¿Cabe en GPU de consumo? El tamaño (58 MB) lo permitiría en cualquier GPU consumer, pero no se publican métricas de latencia en GPU.
-- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.51, QNN_DLC (Qualcomm AI Engine Direct) y TFLite; exportación personalizada mediante `ai-hub-models`.
-- Latencia: 37,1 ms en Snapdragon 8 Elite Extreme Gen 6 (QNN_DLC) hasta 183,3 ms en SA8295P (QNN_DLC); en Snapdragon 8 Gen 1, 180-181 ms según runtime.
-- Throughput: no disponible.
+- VRAM estimada: el checkpoint en float ocupa 58,0 MB, por lo que la inferencia requiere muy poca memoria; en los chipsets medidos la memoria pico va de 0 a 677 MB según runtime y dispositivo.
+- GPU recomendadas: el modelo está optimizado para NPU de Qualcomm (Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8550, QCS8450, SA8295P). No se proporcionan datos para GPU NVIDIA o AMD.
+- Cabe en GPU consumer: no hay datos específicos de ejecución en GPU consumer; el modelo puede ejecutarse en PyTorch/ONNX en cualquier GPU con memoria suficiente (58 MB de pesos), pero las métricas publicadas son solo para NPU Qualcomm.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), TFLITE, y exportación personalizada mediante la librería Qualcomm AI Hub Models (v0.69.0). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput: latencias de 37 a 183 ms por inferencia en NPU según chipset y runtime; no se proporciona throughput en imágenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Licencia | Enfoque |
-|---|---|---|---|---|
-| AOT-GAN (Qualcomm) | 15,2 M | 512x512 | MIT | Inpainting GAN optimizado para NPU Qualcomm |
-| AOT-GAN original (researchmm) | 15,2 M (misma arquitectura) | 512x512 | ver repositorio original | Implementación de referencia en PyTorch |
-| LaMa (inpainting) | no disponible en esta información | no disponible | no disponible | Inpainting basado en transformer/Fourier |
-| Stable Diffusion Inpainting | no disponible en esta información | 512x512 | no disponible | Difusión latente |
+No se dispone en la información proporcionada de datos comparativos con otros modelos de inpainting (como LaMa, MAT o modelos de difusión para inpainting). Se indica "no disponible" para la comparativa cuantitativa.
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada; la comparación se limita a parámetros, formato y disponibilidad.
+| Modelo | Parametros | Contexto/Resolución | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AOT-GAN (Qualcomm) | 15,2 M | 512x512 | MIT | Hugging Face, ONNX/QNN_DLC/TFLITE |
+| Alternativas de inpainting | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: el checkpoint CelebAHQ está entrenado sobre rostros; el rendimiento en escenas generales puede degradarse notablemente.
-- Resolución fija de 512x512: no admite entradas de otro tamaño sin reexportar el modelo con formas personalizadas.
-- Riesgo de artefactos y alucinación visual: el contenido sintetizado puede ser incoherente con el contexto en regiones grandes o texturas complejas.
-- Sin capacidades de texto, tool calling ni agentes; no debe evaluarse como modelo de lenguaje.
-- Sesgos: al derivar de CelebAHQ, puede reflejar sesgos demográficos del dataset de entrenamiento en la reconstrucción de rostros.
-- Licencia MIT para este paquete, pero conviene verificar las condiciones del modelo y dataset originales (AOT-GAN y CelebAHQ) antes de uso comercial.
-- Los artefactos publicados son de precisión float; no se listan variantes cuantizadas, lo que puede limitar el ahorro de memoria en dispositivos con NPU de gama baja.
-- Las métricas de latencia y memoria pico dependen del chipset y del runtime; no se garantizan en hardware no listado.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada. Al estar entrenado con CelebAHQ (rostros humanos), el modelo puede presentar sesgos en la reconstrucción de rostros y escenas no representadas en ese dataset.
+- Riesgo de alucinación visual: como todo modelo generativo de inpainting, puede generar contenido plausible pero incorrecto en las regiones reconstruidas; no debe usarse en contextos donde la fidelidad factual de la imagen sea crítica (por ejemplo, evidencia forense o médica).
+- Limitaciones de resolución: la entrada está fijada a 512x512 píxeles; imágenes de mayor resolución requieren redimensionado o procesamiento por parches.
+- Restricciones de licencia: licencia MIT, permite uso comercial con atribución; sin embargo, el uso de los runtimes y SDK de Qualcomm (QAIRT, AI Hub) puede estar sujeto a sus propios términos.
+- Caveats para producción: las métricas de rendimiento publicadas son exclusivamente para NPU Qualcomm; el rendimiento en CPU o GPU no está documentado. El modelo no incluye componente de texto ni soporte multilingüe. El tamaño del repositorio (5,4 GB) incluye múltiples artefactos exportados, no solo los pesos del modelo.
+- Dependencia de hardware: el despliegue optimizado requiere chipsets Qualcomm compatibles y las versiones de SDK indicadas (QAIRT 2.51, ONNX Runtime 1.30.0).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qualcomm/AOT-GAN
-- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/aotgan
-- Repositorio `ai-hub-models` (AOT-GAN): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/aotgan
-- Implementación original: https://github.com/researchmm/AOT-GAN-for-Inpainting
-- Paper: https://arxiv.org/abs/2104.01431
+- Repositorio Hugging Face: https://huggingface.co/qualcomm/AOT-GAN
+- Implementación original AOT-GAN: https://github.com/researchmm/AOT-GAN-for-Inpainting
+- Librería Qualcomm AI Hub Models (AOT-GAN): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/aotgan
+- Qualcomm AI Hub (modelo AOT-GAN): https://aihub.qualcomm.com/models/aotgan
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/aotgan/releases/v0.68.0/aotgan-onnx-float.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/aotgan/releases/v0.68.0/aotgan-qnn_dlc-float.zip
-- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/aotgan/releases/v0.68.0/aotgan-tflite-float.zip
+- Artículo arXiv referenciado: https://arxiv.org/abs/2104.01431
+- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/aotgan/releases/v0.69.0/aotgan-onnx-float.zip
+- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/aotgan/releases/v0.69.0/aotgan-qnn_dlc-float.zip
+- Descarga TFLITE float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/aotgan/releases/v0.69.0/aotgan-tflite-float.zip
+- Web de Qualcomm: https://www.qualcomm.com/

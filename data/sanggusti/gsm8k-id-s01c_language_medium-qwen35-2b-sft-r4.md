@@ -2,88 +2,94 @@
 
 ## Resumen
 
-El modelo `sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-sft-r4` es un ajuste fino por supervisión (SFT) publicado en Hugging Face por el usuario sanggusti. Se trata de un derivado de la familia Qwen 3.5, concretamente de una variante de aproximadamente 2 mil millones de parámetros (1.881.825.088 según los pesos en safetensors), etiquetada internamente como `qwen3_5_text` en el campo de arquitectura de transformers. El nombre del repositorio sugiere que el ajuste se ha realizado sobre el conjunto de datos GSM8K en indonesio (`gsm8k-id`), con una configuración experimental identificada como `s01c_language_medium`, y que emplea la librería TRL para el entrenamiento supervisado.
+`gsm8k-id-s01c_language_medium-qwen35-2b-sft-r4` es un checkpoint de ajuste fino con LoRA sobre el modelo base `Qwen/Qwen3.5-2B`, publicado por el usuario `sanggusti` como parte de un estudio de "native-preference-tuning" (configuración de serie `s01c_language_medium`, semilla 44). El ajuste se realizó con el método RFT-SFT (Rejection Fine-Tuning seguido de Supervised Fine-Tuning) sobre el conjunto de datos `sanggusti/gsm8k-id-rft`, orientado a razonamiento aritmético en indonesio (`id`).
 
-El problema que aborda es el razonamiento aritmético de varios pasos en indonesio, un ámbito donde los modelos pequeños suelen degradarse respecto a su rendimiento en inglés. Al partir de una base Qwen 3.5 de 2B y aplicar SFT sobre ejemplos GSM8K traducidos, el autor busca un modelo compacto capaz de resolver problemas matemáticos elementales en ese idioma con un coste de inferencia bajo.
+El objetivo del modelo es mejorar el rendimiento en tareas de matemáticas de nivel escolar (formato GSM8K) en indonesio y evaluar la transferencia a otras lenguas del archipiélago (javanesa `jv`, sondanesa `su`, minangkabau `min`, banjar `bjn`) y el posible olvido catastrófico en inglés. Es un artefacto de investigación de bajo coste computacional: el adaptador LoRA se entrenó con rango 16 y `alpha` 32 sobre todos los módulos lineales, con 3 épocas y un total de 807 filas de entrenamiento.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, sin model card sustantiva (la existente es la plantilla automática de Hugging Face sin rellenar) y sin licencia declarada. Es útil como referencia para quienes experimentan con ajuste fino de modelos pequeños para matemáticas multilingües, pero no debe considerarse un modelo listo para producción.
+Su relevancia radica en que documenta de forma reproducible el efecto de un ajuste ligero sobre un modelo de 2B en un escenario de bajos recursos lingüísticos, con intervalos de confianza Wilson al 95 % y comparación explícita frente al modelo base en cada condición de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5_text` (transformer decoder-only, segun el campo `architecture` de transformers) |
-| Parametros totales | 1.881.825.088 (aprox. 1,88 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se publican GGUF ni cuantizaciones) |
-| Idiomas soportados | no disponible (el nombre sugiere indonesio para GSM8K, pero no se declara oficialmente) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer (familia Qwen3.5, `qwen3_5_text`), con módulos de atención lineal (`in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`) y proyecciones estándar (`q_proj`, `k_proj`, `v_proj`, `o_proj`) |
+| Parametros totales | No disponible (el recuento de parámetros no está verificado; no se infiere del tamaño de pesos) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (repo en safetensors; no se publican variantes GGUF) |
+| Idiomas soportados | Indonesio (`id`) como lengua de entrenamiento; evaluación en `bjn`, `en`, `jv`, `min` y `su` |
+| Licencia | MIT (según la model card; el campo de licencia de la ficha de HF aparece como no disponible) |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en los metadatos es `qwen3_5_text`, lo que indica un transformer decoder-only de la familia Qwen 3.5 en su variante textual. El tamaño real de los pesos (1,88 B de parámetros) corresponde a una base de aproximadamente 2B, coherente con la nomenclatura del repositorio (`qwen35-2b`). No se dispone de información sobre el número de capas, dimensión oculta, número de cabezas de atención ni longitud de contexto nativa, ya que la model card no aporta detalles técnicos.
+El modelo parte de `Qwen/Qwen3.5-2B` y aplica un ajuste LoRA (r=16, alpha=32, dropout=0.05) sobre todos los módulos lineales, incluidos los específicos de la atención lineal de Qwen3.5 (`in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`) y las proyecciones de MLP (`gate_proj`, `up_proj`, `down_proj`) y atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `out_proj`). El entrenamiento se realizó durante 3 épocas con `batch_size` 4, tasa de aprendizaje 2e-4, scheduler coseno con 0.5 ciclos, `warmup_ratio` 0.03, `max_grad_norm` 1.0 y `weight_decay` 0.0, con `train_on_inputs=True`.
 
-En cuanto al entrenamiento, los tags confirman el uso de TRL y SFT (supervised fine-tuning). El identificador `gsm8k-id` apunta a un conjunto de datos GSM8K traducido al indonesio, y `s01c_language_medium` sugiere una configuración experimental concreta (posiblemente una semilla o variante de prompt/idioma). No se documentan hiperparámetros, número de tokens de entrenamiento, composición del dataset, ni si hubo etapas posteriores de RLHF o DPO. Tampoco se indica la precisión de entrenamiento (bf16, fp16, etc.) ni la infraestructura utilizada.
+El conjunto de datos `sanggusti/gsm8k-id-rft` (revisión `d5054fad...`) contiene 807 filas con cobertura 0.807. El método RFT-SFT combina generación de trayectorias de razonamiento filtradas por corrección (rejection sampling) con ajuste supervisado sobre ellas, lo que permite reforzar cadenas de pensamiento que conducen a la respuesta numérica correcta sin necesidad de un modelo de recompensa separado. La evaluación emplea el scorer `numeric_match_locale` con temperatura 0.0 y hasta 2048 tokens de generación.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el tag `conversational`.
-- Razonamiento aritmético de varios pasos, presumiblemente orientado a problemas tipo GSM8K en indonesio (por el nombre del repositorio).
-- Soporte de tool calling / function calling: no disponible (no se declara).
-- Soporte de agentes y razonamiento multi-paso: no disponible más allá del razonamiento aritmético implícito.
-- Capacidades multilingües: no declaradas oficialmente; el identificador sugiere foco en indonesio.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto y razonamiento aritmético de nivel escolar (problemas tipo GSM8K) en indonesio.
+- Resolución de problemas matemáticos con cadenas de razonamiento paso a paso (formato de respuesta numérica evaluado con `numeric_match_locale`).
+- Transferencia parcial a lenguas relacionadas del indonesio: javanés (`jv`), sondanés (`su`), minangkabau (`min`) y banjar (`bjn`), evaluada en el estudio.
+- Capacidad multilingüe residual en inglés, medida como control de olvido catastrófico.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de pensamiento explícito.
 
 ## Casos de uso
 
-- Evaluación de ajuste fino para matemáticas en indonesio: usar el modelo como referencia para medir cuánto mejora una base Qwen 3.5 de 2B tras SFT sobre GSM8K traducido, comparando con la base sin ajustar en el mismo conjunto de evaluación.
-- Prototipado de tutores de matemáticas elementales en indonesio: el modelo puede generar cadenas de razonamiento paso a paso para problemas aritméticos de primaria, adecuado por su bajo coste de inferencia en hardware modesto.
-- Investigación sobre transferencia lingüística: analizar si el SFT en indonesio preserva o degrada las capacidades aritméticas en inglés de la base, útil para estudiar olvido catastrófico en modelos pequeños.
-- Generación de datos sintéticos de razonamiento: emplear el modelo para producir soluciones paso a paso que luego se filtren y reutilicen en pipelines de destilación o aumento de datos.
-- Pruebas de robustez y alucinación en modelos pequeños: servir como caso de estudio de hasta qué punto un modelo de 2B ajustado con SFT mantiene la coherencia en problemas de varios pasos.
-- Despliegue en entornos con recursos limitados: al tratarse de un modelo de menos de 2B parámetros, puede ejecutarse en CPU o en GPUs de gama baja para tareas de generación corta, siempre que se acepte la ausencia de garantías de licencia.
+- Evaluación comparativa de ajuste fino en lenguas de bajos recursos: el checkpoint sirve como punto de comparación reproducible (semilla 44, configuración `s01c_language_medium`) para medir el efecto de RFT-SFT sobre un modelo de 2B en indonesio y lenguas relacionadas.
+- Investigación sobre transferencia entre lenguas austronesias: los resultados en `jv`, `su`, `min` y `bjn` permiten estudiar si el ajuste en indonesio mejora el razonamiento aritmético en lenguas cercanas sin datos de entrenamiento específicos.
+- Estudio de olvido catastrófico: la métrica de regresión en inglés (0.8059 frente a 0.7908 del base) permite cuantificar cuánto se degrada o mejora la capacidad previa tras el ajuste.
+- Generación de soluciones matemáticas de nivel escolar en indonesio para prototipos educativos: el modelo produce cadenas de razonamiento y una respuesta numérica final evaluable automáticamente.
+- Línea base para experimentos de destilación o ajuste posterior: al ser un adaptador LoRA sobre Qwen3.5-2B, puede combinarse con otros adaptadores o servir de punto de partida en estudios de fusión.
+- Validación de pipelines de evaluación numérica multilingüe: el formato de salida y el scorer `numeric_match_locale` permiten integrar el modelo en arneses de evaluación automatizados con intervalos de confianza Wilson.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación con scorer `numeric_match_locale`, temperatura 0.0, máximo 2048 tokens, n=1319 por condición, intervalos Wilson al 95 %. La columna "Base" es el modelo base evaluado en el mismo split; "Delta" es la diferencia en puntos de precisión.
+
+| Eval | Condición | Precisión | n | Base | Delta |
+|---|---|---|---|---|---|
+| bjn | Pivote indonesio (entrenado en id) | 0.3912 [0.365, 0.418] | 1319 | 0.3450 | +4.62 |
+| en | Regresión en inglés (control de olvido) | 0.8059 [0.784, 0.826] | 1319 | 0.7908 | +1.52 |
+| id | Nativo (entrenamiento y evaluación en id) | 0.6869 [0.661, 0.711] | 1319 | 0.6619 | +2.50 |
+| id (pro1) | Nativo sobre la reinstanciación pro1 | 0.6603 [0.634, 0.685] | 1319 | 0.6096 | +5.08 |
+| jv | Pivote indonesio (entrenado en id) | 0.2987 [0.275, 0.324] | 1319 | 0.2350 | +6.37 |
+| min | Pivote indonesio (entrenado en id) | 0.2911 [0.267, 0.316] | 1319 | 0.2775 | +1.36 |
+| su | Pivote indonesio (entrenado en id) | 0.3177 [0.293, 0.343] | 1319 | 0.2441 | +7.35 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: en torno a 3,8 GB solo para pesos, más overhead de activaciones y caché KV (típicamente 4-6 GB en total según longitud de contexto).
-- VRAM estimada en cuantización de 8 bits: aproximadamente 2 GB para pesos; en 4 bits, alrededor de 1 GB (aunque no se publican cuantizaciones oficiales, es viable generarlas con herramientas estándar).
-- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060, RTX 4060, RTX 4070) es suficiente en fp16; también cabe en GPUs de 4-6 GB si se cuantiza.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas modernas de gama media.
-- Opciones de despliegue: transformers (nativo, dado el formato safetensors), vLLM y TGI para servir en producción, llama.cpp/Ollama tras conversión a GGUF (no publicada, pero factible).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio ocupa 3.9 GB en safetensors; el recuento de parámetros no está verificado y no se infiere de ese tamaño.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Encaje en GPU de consumo: no confirmado; depende del tamaño real de pesos y de la cuantización elegida, datos no publicados.
+- Opciones de despliegue: la librería declarada es `transformers`; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, ni variantes GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-sft-r4 | 1,88 B | no disponible | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-Math-1.5B-Instruct | 1,54 B | 4.096 tokens | Apache 2.0 | Hugging Face |
-| Gemma-2-2B-it | 2,6 B | 8.192 tokens | Gemma Terms | Hugging Face |
-
-La comparación con Qwen2.5-Math es la más pertinente por tarea (matemáticas), aunque el modelo evaluado se orienta al indonesio y no declara métricas. Frente a alternativas consolidadas, este ajuste carece de licencia, benchmarks y documentación, por lo que la comparación cuantitativa no es posible.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-sft-r4` | No disponible (base Qwen3.5-2B) | No disponible | MIT | Hugging Face (72 descargas, 0 likes) | Ajuste LoRA RFT-SFT en indonesio; artefacto de investigación |
+| `Qwen/Qwen3.5-2B` (base) | 2B (según nombre del modelo) | No disponible | No disponible en la información | Hugging Face | Modelo base del que parte este checkpoint; referencia en todas las evaluaciones |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No se han identificado comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: la existente es la plantilla automática de Hugging Face sin rellenar, lo que impide conocer el dataset exacto, hiperparámetros y procedencia de los datos.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; en la práctica, debe tratarse como no apto para producción hasta que el autor aclare la licencia.
-- Riesgo elevado de alucinación en razonamiento aritmético: los modelos de 2B ajustados con SFT sobre GSM8K suelen fallar en problemas fuera de la distribución del conjunto de entrenamiento.
-- Idiomas no declarados oficialmente: el foco parece ser el indonesio, pero no hay confirmación; el rendimiento en castellano o inglés es incierto.
-- Longitud de contexto desconocida: no se puede planificar su uso en conversaciones largas o documentos extensos.
-- Cero tracción en la comunidad (0 descargas, 0 likes): no hay validación externa ni reportes de uso que respalden su calidad.
-- Fecha de creación anómala (2026-12-09): conviene verificar la integridad del repositorio antes de confiar en él.
-- Sin cuantizaciones publicadas: quien quiera desplegarlo en llama.cpp u Ollama deberá convertir los pesos por su cuenta.
+- Artefacto de investigación: la propia model card lo declara como "research artifact" y remite a los informes del estudio para el alcance; no está pensado como modelo de producción.
+- Precisión modesta en la tarea objetivo: 0.6869 en indonesio nativo y por debajo de 0.40 en las lenguas pivote (`bjn` 0.3912, `su` 0.3177, `jv` 0.2987, `min` 0.2911), con intervalos de confianza amplios.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de calibración; el modelo está ajustado para producir respuestas numéricas y puede generar cadenas de razonamiento plausibles pero incorrectas.
+- Cobertura de datos limitada: solo 807 filas de entrenamiento, lo que restringe la generalización fuera de la distribución de GSM8K en indonesio.
+- Sesgos conocidos: no disponibles; no se documenta análisis de sesgos.
+- Restricciones de licencia: la model card declara MIT, pero el campo de licencia de la ficha de Hugging Face figura como no disponible; conviene verificar la licencia del modelo base `Qwen/Qwen3.5-2B` antes de uso comercial.
+- Idiomas: el entrenamiento es exclusivamente en indonesio; el rendimiento en otras lenguas es una transferencia no garantizada.
+- Sin soporte documentado de tool calling, agentes, visión ni audio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-sft-r4
-- Repositorio TRL (librería de entrenamiento citada en los tags): https://github.com/huggingface/trl
-- Paper de TRL citado en los tags (arXiv:1910.09700): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact
-- Paper de Lacoste et al. (2019) sobre emisiones: https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-sft-r4
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-id-rft
+- Conjuntos de evaluación citados en la model card: `sanggusti/gsm8k-bjn@87328ed9`, `sanggusti/gsm8k-en@7b1298ef`, `sanggusti/gsm8k-id@4123fdb5`, `sanggusti/gsm8k-id-pro1@a7e7dae6`, `sanggusti/gsm8k-jv@2b92d78b`, `sanggusti/gsm8k-min@d468efb6`, `sanggusti/gsm8k-su@f1708e79`

@@ -2,122 +2,98 @@
 
 ## Resumen
 
-instant-svm es un modelo de hiperred (hypernetwork) desarrollado por willalexm que compila una descripción de tarea en lenguaje natural en un clasificador SVM lineal calibrado, representado por un hiperplano (w, b) de 769 dimensiones sobre los embeddings congelados de `intfloat/e5-base-v2`. El problema que resuelve es el de la clasificación zero-shot: en lugar de requerir ejemplos etiquetados o un LLM en el bucle de inferencia, una única pasada forward convierte un prompt en un clasificador que luego puntúa textos con un simple producto escalar, sin necesidad de LLM en el momento de la clasificación.
+Instant-SVM v5 es un modelo de hiperred (hypernetwork) desarrollado por willalexm que compila instrucciones en inglés en clasificadores lineales SVM sobre embeddings congelados de pasajes de E5-base-v2. En una sola pasada, la hiperred genera 768 pesos y un sesgo que definen un clasificador binario yes/no para una instrucción dada, reutilizando los mismos embeddings de pasajes para múltiples clasificadores. El modelo base es intfloat/e5-base-v2, con 110 millones de parámetros totales y un repositorio de 1,3 GB.
 
-El modelo se apoya en un backbone e5-base-v2 afinado con una cabeza MLP que predice únicamente la rotación Δw y el sesgo residual b′ del hiperplano, mientras que la dirección base se fija a partir del embedding del prompt y el sesgo se corrige en forma cerrada restando wᵀμ (donde μ es la media de las salidas del embedder congelado). Cuenta con 110.075.905 parámetros totales, un repositorio de 0,9 GB y está entrenado sobre 8.900 tareas generadas por LLM con 15 descripciones por tarea en estilos variados.
-
-Su relevancia actual radica en que ofrece una alternativa extremadamente ligera y de baja latencia (7,6 ms para compilar un SVM en GPU, 4 ms para puntuar 10.000 textos) frente a enfoques basados en LLM para clasificación zero-shot, con un AUC OOD reportado de 0,965, aproximadamente el 99 % de un oráculo supervisado. La versión v2 (actual) mejora la robustez frente a la formulación de la tarea respecto a v1.
+La relevancia de este enfoque radica en que evita el reentrenamiento por tarea: en lugar de ajustar un clasificador para cada nueva instrucción, la hiperred produce los pesos del SVM en tiempo de inferencia, lo que permite clasificación zero-shot con coste computacional mínimo (la inferencia se ejecuta en CPU). La tarea principal es zero-shot-classification sobre texto en inglés, con un pipeline de embeddings congelados más un cabezal lineal generado dinámicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hiperred (MLP con pooling sobre backbone transformer e5-base-v2 congelado) que genera un SVM lineal |
+| Arquitectura | Hiperred (hypernetwork) sobre backbone E5-base-v2 congelado; genera un clasificador lineal SVM (768 pesos + 1 sesgo) |
 | Parametros totales | 110.075.905 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del embedder e5-base-v2 subyacente) |
+| Longitud de contexto | No disponible (heredada del backbone E5-base-v2; no especificada en la model card) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Inglés (en) |
 | Licencia | No disponible |
 | Formato de pesos | safetensors |
+| Modelo base | intfloat/e5-base-v2 |
+| Pipeline | zero-shot-classification |
+| Dimension de embedding objetivo | 768 |
+| Dataset de entrenamiento | willalexm/instant-svm-tasks |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una hiperred que opera en el espacio de funciones. El backbone es `intfloat/e5-base-v2` afinado; la cabeza MLP predice solo la rotación Δwₚ del hiperplano y el sesgo residual b′ₚ, mientras que la dirección base se obtiene del embedding del prompt hₚ escalado. El sesgo final se calcula en forma cerrada como bₚ = b′ₚ − wₚᵀμ, donde μ es la media de las salidas del embedder congelado (‖μ‖ = 0,84); esta corrección desplaza el punto de operación zero-shot en aproximadamente +8 F1 a umbral t = 0 sobre tareas no vistas en 3 semillas, con AUC invariante, a costa de cierta pérdida en el rechazo de negativos difíciles. La función de puntuación es fₚ(x) = wₚᵀφ(x) + bₚ.
+Instant-SVM v5 es una hiperred que toma una instrucción en lenguaje natural (con el prefijo de consulta de E5) y genera en una sola pasada los parámetros de un clasificador lineal: un vector de pesos de 768 dimensiones y un sesgo. La clasificación se realiza puntuando embeddings de pasajes congelados de E5-base-v2 (normalizados) mediante el producto escalar con esos pesos generados. La configuración incluye parámetros como `hidden_mult`, `dropout`, `pooling`, `use_residual_w` y `use_cone_centering`, además de un `probability_map` opcional (sigmoide sobre `slope * score + intercept`) ajustado sobre tareas sintéticas.
 
-El entrenamiento es end-to-end en espacio de funciones y combina BCE, hinge al cuadrado y una penalización ‖w‖², aplicados sobre 8.900 tareas generadas por LLM (`gpt-6-luna` en v2) con negativos difíciles adversariales. Cada tarea incluye 15 descripciones en estilos variados: etiquetas, tags, erratas, especificaciones `positive: … / negative: …`, reglas del tipo `X but not Y`, entre otras. La v2 se retrenó sobre estos datos para mejorar la robustez frente a la formulación; la v1 (descrita en el paper) se entrenó con 2.000 tareas de `gpt-4o-mini` y sigue disponible como `revision="v1"`.
+El entrenamiento partió de la versión v2 y muestreó tareas de detección del dataset `willalexm/instant-svm-tasks` con una mezcla de 20% v2, 55% v3 y 25% v4, durante 6.400 actualizaciones de 96 reglas cada una. La función objetivo combinó entropía cruzada binaria, pérdida hinge cuadrática y regularización. Los pesos liberados corresponden a la variante `v5_mix6400`, entrenada para clasificación yes/no de propósito general, y la decisión reportada utiliza el margen cero original.
 
 ## Capacidades
 
-- Clasificación zero-shot: compila una descripción de tarea en lenguaje natural en un SVM lineal calibrado sobre embeddings e5.
-- Generación de clasificadores standalone: el SVM resultante se puede guardar como 769 floats (`svm.save("happy.json")`) y usar sin el modelo ni LLM.
-- Puntuación de alta velocidad: 4 ms para puntuar 10.000 textos una vez generado el SVM.
-- Robustez de formulación: acepta descripciones en estilos variados (etiquetas cortas, frases, especificaciones positive/negative, reglas de exclusión).
-- No requiere LLM en el bucle de inferencia tras la compilación del clasificador.
-- Capacidades multilingües: limitadas al inglés (idioma declarado: en).
-- No soporta tool calling, function calling, agentes, visión, audio ni modo thinking (no es un modelo generativo).
+- Clasificación binaria zero-shot yes/no a partir de una instrucción en inglés, generando un clasificador lineal en una sola pasada de la hiperred.
+- Reutilización de embeddings de pasajes: los mismos embeddings de E5-base-v2 pueden emplearse para evaluar múltiples clasificadores generados por distintas instrucciones.
+- Generación dinámica de pesos SVM (768 pesos + sesgo) sin reentrenamiento por tarea.
+- Puntuación mediante márgenes con signo; umbral de decisión en margen cero.
+- Mapa de probabilidad opcional (sigmoide) para convertir márgenes en probabilidades calibradas sobre tareas sintéticas.
+- Inferencia en CPU sin necesidad de GPU.
+- Soporte de prefijos de consulta y pasaje propios de E5 y normalización de embeddings de pasaje.
+- Capacidades multilingües: no disponibles (evaluación y entrenamiento en inglés).
 
 ## Casos de uso
 
-- Moderación de contenido en producción: compilar un SVM a partir de una descripción de política ("mensajes de acoso, pero no críticas legítimas") y puntuar grandes volúmenes de texto a 4 ms por 10.000 elementos, sin coste de LLM por inferencia.
-- Enrutamiento de tickets de soporte: generar clasificadores para categorías como `meeting_logistics`, `bug_report` o `urgency` a partir de una frase y aplicar el producto escalar sobre los embeddings de los tickets entrantes.
-- Filtrado de flujos de datos y datasets: crear clasificadores ad-hoc para detectar tipos concretos de texto (p. ej. peticiones de acción) en pipelines de curación de datos, guardando el SVM como JSON para reutilizarlo.
-- Clasificación de sentimiento y emociones: compilar un SVM para "mensajes felices o emocionados, pero no sarcásticos" y puntuar reseñas o mensajes con umbral fijo en 0.
-- Detección de urgencia en atención al cliente: generar un clasificador de urgencia y aplicarlo a conversaciones multi-turno antes de escalar a un agente humano.
-- Prototipado rápido de clasificadores: sustituir el etiquetado supervisado inicial por una descripción en lenguaje natural, obteniendo un AUC cercano al oráculo supervisado (0,965 frente a 0,978 de media en las 5 tareas OOD reportadas).
-- Investigación en clasificación zero-shot: usar la hiperred como baseline reproducible y ligero frente a métodos que emplean LLM en el bucle.
+- Filtrado de solicitudes de reembolso en atención al cliente: la hiperred compila la instrucción "Detect requests for a refund" en un SVM que puntúa embeddings de mensajes entrantes, permitiendo enrutar tickets en tiempo real sin entrenar un clasificador específico.
+- Moderación de contenido configurable: generar clasificadores ad hoc para distintas políticas (por ejemplo, detectar lenguaje ofensivo o spam) reutilizando los embeddings de pasajes ya calculados.
+- Enrutamiento de correo y documentación: clasificar documentos entrantes según instrucciones definidas por el equipo, con la ventaja de que un cambio de criterio solo requiere una nueva instrucción, no un reentrenamiento.
+- Detección de intención en asistentes conversacionales: generar clasificadores yes/no para intenciones concretas (por ejemplo, "¿el usuario pide cancelar su suscripción?") sobre embeddings de turnos de conversación.
+- Anotación y curación de datasets: prefiltrar ejemplos candidatos con clasificadores zero-shot generados rápidamente para reducir el coste de etiquetado humano.
+- Sistemas de recomendación o ranking binario: usar los márgenes del SVM como señal de relevancia para pares consulta-pasaje en pipelines de recuperación.
+- Clasificación en entornos sin GPU: al ejecutarse en CPU, es adecuado para despliegues en dispositivos o servidores con recursos limitados donde no se dispone de aceleradores.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (5 tareas no vistas, umbral 0):
+Resultados reportados en la model card sobre el conjunto canónico (media con la primera instrucción y umbral fijo en cero), comparando v2 y v5:
 
-| Tarea | NaiveCos AUC | instant-svm AUC | Oráculo supervisado AUC | F1 |
+| Suite canonica | v2 AUC | v5 AUC | v2 F1 | v5 F1 |
 |---|---:|---:|---:|---:|
-| happy | 0,828 | 0,998 | 0,984 | 0,964 |
-| meeting_logistics | 0,898 | 0,978 | 0,974 | 0,916 |
-| action_request | 0,903 | 0,943 | 0,971 | 0,838 |
-| bug_report | 0,867 | 0,950 | 0,976 | 0,843 |
-| urgency | 0,865 | 0,958 | 0,987 | 0,918 |
-| **media** | 0,872 | **0,965** | 0,978 | **0,896** |
+| OOD-40 | 0,857 | 0,892 | 0,745 | 0,806 |
+| OOD-5 | 0,965 | 0,974 | 0,896 | 0,913 |
+| Commons | 0,718 | 0,861 | 0,578 | 0,676 |
+| OpenAssistant | 0,786 | 0,845 | 0,538 | 0,584 |
+| Challenge | 0,783 | 0,814 | 0,761 | 0,768 |
 
-Comparativa v1 frente a v2:
-
-| Métrica | v1 | v2 |
-|---|---:|---:|
-| AUC media (5 tareas OOD) | 0,942 | 0,965 |
-| F1 media (5 tareas OOD) | 0,839 | 0,896 |
-| F1 en 61 tareas de datasets públicos no vistos | 0,728 | 0,769 |
-| AUC en 61 tareas de datasets públicos no vistos | 0,916 | 0,937 |
-
-Robustez de formulación (AUC media, F1 entre paréntesis):
-
-| Conjunto de evaluación | v1 | v2 |
-|---|---:|---:|
-| 5 tareas OOD × 10 formulaciones manuales | 0,916 (0,727) | 0,950 (0,840) |
-| 200 tareas sintéticas held-out × 8 formulaciones LLM | 0,828 (0,789) | 0,959 (0,905) |
-| Solo especificaciones `positive: … / negative: …` | 0,529 | 0,966 |
-| Caída respecto a la formulación canónica (held-out) | −0,064 AUC | −0,006 AUC |
-
-Ablación: un modelo entrenado con los mismos datos v2 pero solo con descripciones templadas alcanza AUC OOD 0,967, pero baja a 0,934 en el conjunto manual y 0,938 en tareas held-out (0,837 en especificaciones positive/negative). La negación de prompt es más débil en v2: `"… is NOT happy"` obtiene AUC 0,889 frente a 1,000 de la ablación templada. Las etiquetas desnudas de 1–3 palabras siguen siendo el estilo más débil (−0,08 AUC en las tareas OOD).
+En instrucciones OOD-5 reformuladas, v5 rechazó el 81,7% de los negativos difíciles frente al 88,2% de v2; ambas versiones alcanzaron el 82,4% con la redacción canónica. La selección de la versión liberada se basó en la inspección de estas pruebas de regresión; la selección por AUC de desarrollo por sí sola favorecía a un modelo pairwise distinto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo completo son 110 M de parámetros (≈0,44 GB en fp32, ≈0,22 GB en fp16), más el embedder e5-base-v2 congelado; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos ~2 GB de VRAM para el conjunto hiperred + embedder; el modelo reporta 7,6 ms de compilación del SVM en GPU y 4 ms para puntuar 10.000 textos.
-- Cabe en GPU consumer: sí (RTX 3060, RTX 4090, etc.), e incluso en CPU para la compilación del SVM (el ejemplo de uso emplea `device="cpu"`).
-- Opciones de despliegue: el código oficial (`instant_svm` con `sentence_transformers` y `safetensors`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplica al no ser un modelo generativo).
-- Latencia y throughput: 7,6 ms para compilar un SVM en GPU; 4 ms para puntuar 10.000 textos una vez generado el clasificador. No se documentan cifras de throughput adicionales.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo está diseñado para ejecutarse en CPU. El repositorio ocupa 1,3 GB, lo que da una cota superior del espacio en disco/memoria para cargar los pesos.
+- GPU recomendadas: no se especifican; la model card indica explícitamente ejecución en CPU (`device="cpu"`).
+- Cabe en GPU de consumo: sí, por el tamaño (110 millones de parámetros) y el diseño orientado a CPU; no se detallan modelos concretos de GPU.
+- Opciones de despliegue: el ejemplo oficial usa `sentence_transformers` (SentenceTransformer para E5) junto con `safetensors` y el paquete del proyecto `instant-svm`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| instant-svm (v2) | Hiperred → SVM lineal | 110 M | No disponible | Clasificación zero-shot por descripción | No disponible | Hugging Face |
-| NaiveCos (baseline de la model card) | Similitud coseno con embedding | No disponible | No disponible | Clasificación zero-shot por similitud | No disponible | Baseline interno |
-| Write a Classifier (Elhoseiny et al., ICCV 2013) | Predicción de clasificador desde descripción | No disponible | No disponible | Clasificación zero-shot | No disponible | Paper |
-| Ba et al. (ICCV 2015) | Predicción de clasificador desde descripción | No disponible | No disponible | Clasificación zero-shot | No disponible | Paper |
-
-La model card reimplementa Write a Classifier y Ba et al. sobre datos y evaluación idénticos, pero la información disponible no incluye los valores numéricos de esas filas (la tabla queda truncada en "OOD F"). No se dispone de comparativas con modelos generativos de clasificación zero-shot en la información proporcionada.
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia interna, la model card compara la versión v5 con la versión anterior v2 del mismo modelo (ver tabla de benchmarks). No se dispone de comparativas con otros clasificadores zero-shot ni con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés declarado; el rendimiento en otros idiomas no está evaluado.
-- Negación de prompt: v2 es más débil que la ablación templada en negaciones explícitas ("… is NOT happy" obtiene AUC 0,889 frente a 1,000).
-- Etiquetas cortas: las etiquetas desnudas de 1–3 palabras son el estilo de formulación más débil (−0,08 AUC en tareas OOD).
-- Sesgo hacia estilos de descripción: los estilos de formulación held-out se solapan con la aumentación de entrenamiento, por lo que la fila manual es la prueba más justa; la robustez fuera de esos estilos puede ser menor.
-- Dependencia del embedder: la calidad del clasificador está acotada por los embeddings de e5-base-v2; dominios muy alejados del entrenamiento pueden degradar el AUC.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Riesgo de alucinación: no aplica en sentido generativo (no produce texto), pero el SVM compilado puede clasificar erróneamente si la descripción de la tarea es ambigua.
-- Datos de entrenamiento generados por LLM: las 8.900 tareas proceden de `gpt-6-luna`, lo que puede introducir sesgos de ese generador en la distribución de tareas.
-- Sin soporte documentado de cuantización ni de integraciones con frameworks de serving estándar.
+- En instrucciones OOD-5 reformuladas, v5 rechazó el 81,7% de negativos difíciles frente al 88,2% de v2 (ambas con 82,4% en la redacción canónica), lo que indica cierta pérdida de robustez ante reformulaciones.
+- El entrenamiento utilizó ejemplos sintéticos con ruido en las etiquetas y sesgos de longitud; la evaluación empleó una sola semilla de entrenamiento y los conjuntos escritos por humanos tienen pocos grupos independientes. Se recomienda validar el límite de decisión y las probabilidades sobre ejemplos representativos antes de desplegar.
+- El clasificador es lineal en el espacio de embeddings congelados de E5; puede tener dificultades con negación, distinciones finas y reglas que requieran contexto externo.
+- La evaluación cubre únicamente inglés; no hay evidencia de rendimiento en otros idiomas.
+- La licencia no está disponible en la información proporcionada, por lo que no se puede confirmar si se permite uso comercial.
+- El `probability_map` se ajustó sobre tareas sintéticas y es independiente de la regla de decisión de margen cero; las probabilidades deben interpretarse con cautela.
+- Riesgo de alucinación: no aplica directamente al ser un clasificador, pero los márgenes pueden ser poco fiables fuera de la distribución de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/willalexm/instant-svm
-- Repositorio de código: https://github.com/WillMatthews/instant-svm
-- Paper: https://huggingface.co/willalexm/instant-svm/blob/main/paper.pdf
-- Dataset de entrenamiento: https://huggingface.co/datasets/willalexm/instant-svm-tasks
-- Script de evaluación de formulación: https://github.com/WillMatthews/instant-svm/blob/main/instant_svm/eval_phrasing.py
+- Modelo en Hugging Face: https://huggingface.co/willalexm/instant-svm
+- Repositorio del proyecto: https://github.com/WillMatthews/instant-svm
+- Informe de experimentos v5: https://github.com/WillMatthews/instant-svm/blob/main/docs/v5.md
+- Tablas completas v5: https://github.com/WillMatthews/instant-svm/blob/main/docs/v5-tables.md
+- Splits y comandos de entrenamiento: https://github.com/WillMatthews/instant-svm/blob/main/docs/v5-training.md
+- Dataset de tareas: https://huggingface.co/datasets/willalexm/instant-svm-tasks
 - Modelo base: https://huggingface.co/intfloat/e5-base-v2
-- Referencia Write a Classifier (Elhoseiny et al., ICCV 2013): no disponible en los resultados de búsqueda
-- Referencia Ba et al. (ICCV 2015): no disponible en los resultados de búsqueda
+- Versión v2: https://huggingface.co/willalexm/instant-svm/tree/v2
+- Diagrama del pipeline: https://huggingface.co/willalexm/instant-svm/resolve/main/docs/pipeline.svg

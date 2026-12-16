@@ -5,26 +5,19 @@
   "author": "sanggusti",
   "url": "https://huggingface.co/sanggusti/gsm8k-id-s01b_language_medium-qwen35-2b-sft-r2",
   "created_at": "2026-12-08T07:17:38.000Z",
-  "updated_at": "2026-12-08T07:18:17.000Z",
+  "updated_at": "2026-12-16T14:13:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [],
   "tags": [
-    "transformers",
     "safetensors",
     "qwen3_5_text",
-    "text-generation",
-    "trl",
-    "sft",
-    "conversational",
-    "arxiv:1910.09700",
-    "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 71,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": 1881825088,
   "parameters_human": "1.88B",
@@ -35,7 +28,7 @@
   "formats": [
     "safetensors"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,
@@ -44,11 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/",
-      "snippet": "Google's free service instantly translates words, phrases, and web pages between English and over 100 other languages."
-    }
-  ]
+  "sources": []
 }

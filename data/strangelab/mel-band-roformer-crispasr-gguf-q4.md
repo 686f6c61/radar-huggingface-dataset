@@ -2,120 +2,125 @@
 
 ## Resumen
 
-Mel-Band-RoFormer-CrispASR-GGUF-Q4 es una cuantizacion Q4_K del modelo Mel-Band RoFormer de Kimberley Jensen, empaquetada en formato GGUF por el usuario strangelab para su uso con el ejecutable CrispASR en macOS sobre Apple Silicon. No es un modelo de lenguaje: es un modelo de separacion de fuentes de audio (source separation) especializado en extraer la pista vocal de una mezcla musical o de eliminar la musica de fondo de una grabacion de voz. Su pipeline es audio-to-audio y su funcion es producir dos ficheros WAV a partir de una mezcla: uno con la voz y otro con el resto del audio.
+Mel-Band-RoFormer-CrispASR-GGUF-Q4 es una cuantizacion Q4_K del modelo Mel-Band RoFormer para separacion de fuentes de audio, publicada por el usuario strangelab y empaquetada en formato GGUF para su uso con el ejecutable CrispASR en Apple Silicon. El modelo base es cstr/mel-band-roformer-vocals-GGUF, orientado a separar voces de musica o a eliminar musica de fondo en grabaciones de voz. El archivo pesa 133,5 MB frente a los 457,0 MB de la version F16, lo que supone una reduccion del 70,8 % en la descarga.
 
-El modelo resuelve un problema concreto de ingenieria: el fichero F16 original de CrispASR ocupa 457 MB, mientras que esta version Q4_K ocupa 133,5 MB (una reduccion del 70,8 % en descarga), manteniendo una calidad de separacion practicamente identica en las pruebas declaradas por el autor (SI-SDR mediana de 17,92 dB en voz frente a 17,67 dB del F16; 9,19 dB en musica frente a 9,20 dB). Esta pensado para desarrolladores que quieran integrar separacion vocal en herramientas locales de macOS sin renunciar a un tamano de descarga manejable.
+Se trata de un modelo de audio-a-audio con 228.208.215 parametros y licencia MIT, distribuido como un unico archivo de pesos GGUF. Su interes practico es que permite ejecutar separacion vocal en un Mac con Metal sin necesidad de GPU dedicada, manteniendo una calidad de separacion muy cercana a la F16 (SI-SDR de voz de 17,92 dB frente a 17,67 dB; SI-SDR de musica de 9,19 dB frente a 9,20 dB en seis extractos de podcast).
 
-La relevancia actual es limitada pero clara: el ecosistema GGUF y CrispASR permite ejecutar separacion de fuentes en un Mac domestico con Metal, sin depender de servicios en la nube. El modelo base Mel-Band RoFormer tiene licencia MIT, y esta cuantizacion conserva esa licencia. No hay datos de idiomas porque no aplica: procesa audio, no texto.
+La ficha es relevante para desarrolladores que necesitan un pipeline local de separacion de voz y musica en produccion de audio o video, con un consumo de almacenamiento reducido y sin dependencias de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mel-Band RoFormer (transformer con atencion por bandas mel, orientado a separacion de fuentes de audio) |
+| Arquitectura | Mel-Band RoFormer (transformer con atencion rotatoria, orientado a separacion de fuentes) |
 | Parametros totales | 228.208.215 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio, procesa ventanas de audio, no tokens de texto) |
-| Tipos de cuantizacion | Q4_K (esta version); el modelo base ofrece F16 |
-| Idiomas soportados | no disponible (no aplica; procesa audio independientemente del idioma) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | Q4_K (GGUF); el modelo base ofrece F16 y otras variantes |
+| Idiomas soportados | no disponible (el modelo procesa audio; la evaluacion incluye extractos en ingles y espanol) |
 | Licencia | MIT |
 | Formato de pesos | GGUF |
-| Tamano del fichero | 133.462.624 bytes (133,5 MB) |
-| Modelo base | cstr/mel-band-roformer-vocals-GGUF (F16, 457,0 MB) |
-| Repositorio | 0,1 GB |
-| SHA-256 del fichero | d2a127126d2b06a14c427c33d379c8d0aa058575f2b0ec269ab0d80bb15a9eca |
+| Tamano del archivo | 133.462.624 bytes (133,5 MB) |
+| Tamano del repositorio | 0,1 GB |
+| Modelo base | cstr/mel-band-roformer-vocals-GGUF |
+| Pipeline | audio-to-audio |
+| Libreria | gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es el Mel-Band RoFormer de Kimberley Jensen, un transformer disenado para separacion de fuentes musicales que opera sobre bandas mel en lugar de sobre el espectrograma completo, lo que reduce el coste computacional y mejora la selectividad frecuencial. Esta cuantizacion no introduce entrenamiento adicional: es una conversion del F16 de CrispASR mediante la herramienta `crispasr-quantize` con el tipo `q4_k`, segun indica el autor en la model card.
+Mel-Band RoFormer es una arquitectura de separacion de fuentes basada en transformer con atencion rotatoria (RoPE) y representacion en bandas mel, disenada para separar pistas vocales de acompanamiento musical. El modelo original fue entrenado por el autor del modelo base (cstr) sobre datos de musica y voz; la informacion disponible no detalla el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles.
 
-La innovacion tecnica relevante no esta en el entrenamiento sino en el empaquetado: se ha conseguido un fichero de 133,5 MB que, en las pruebas del autor sobre seis extractos de PodcastMix (dos en espanol, dos en italiano y dos en portugues), mantiene la calidad de separacion del F16 con una diferencia maxima absoluta de 0,853 dB en las 12 puntuaciones de tallo. El autor advierte explicitamente que la muestra es pequena y no permite establecer equivalencia general. La conversion usa el cuantizador incluido en la release de CrispASR 0.8.59.
+La variante publicada por strangelab es una cuantizacion Q4_K del modelo base en formato GGUF, optimizada para el ejecutable CrispASR en macOS arm64 con backend Metal. No se introduce ninguna innovacion arquitectonica nueva respecto al modelo base: el trabajo consiste en la conversion a GGUF y la cuantizacion a 4 bits, con verificacion de que la salida mantiene una alta fidelidad respecto a la F16 (SI-SDR minimo de 14,116 dB frente a la salida F16 en 12 pistas).
 
 ## Capacidades
 
-- Separacion de voz y acompanamiento a partir de una mezcla de audio, generando dos ficheros WAV (`_vocals.wav` y `_other.wav`).
-- Eliminacion de musica de fondo en grabaciones de voz (podcast, entrevistas, locucion).
-- Extraccion de la pista vocal para remezcla, karaoke o postproduccion.
-- Procesamiento por lotes mediante la CLI de CrispASR con numero de hilos configurable (`-t 4` en los ejemplos).
-- Ejecucion en Apple Silicon con Metal; existe un modo CPU alternativo mediante las variables `CRISPASR_MELBAND_GGML=1` y `CRISPASR_MELBAND_FUSED=1` junto con `--no-gpu`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de audio.
+- Separacion de voces y musica en grabaciones de audio (audio-to-audio).
+- Eliminacion de musica de fondo en pistas de voz para produccion de video o podcast.
+- Procesamiento local en Apple Silicon mediante Metal a traves de CrispASR.
+- Evaluacion multilingue: el autor reporta pruebas con extractos en ingles y espanol del dataset DnR v3.
+- No es un modelo de generacion de texto, razonamiento, codigo, vision ni tool calling; sus capacidades se limitan al procesamiento de audio.
+- No dispone de modo de razonamiento ni de soporte de agentes.
 
 ## Casos de uso
 
-- Limpieza de podcast: separar la voz del locutor de la musica de fondo o de la sintonía antes de editar o transcribir, usando la CLI de CrispASR con el fichero GGUF y cuatro hilos.
-- Preparacion de material para transcripcion automatica: eliminar la musica de fondo de una grabacion para mejorar la relacion senal-ruido antes de pasarla por un ASR, ya que el modelo produce una pista vocal aislada.
-- Karaoke y remezcla: obtener la pista vocal y la instrumental por separado para generar versiones sin voz o para reequilibrar niveles en postproduccion musical.
-- Archivo y restauracion de grabaciones: recuperar la voz de una mezcla antigua cuando se conserva el original y se necesita una version limpia para reedicion.
-- Herramientas de escritorio para Mac: integrar la separacion vocal en una aplicacion local de edicion de audio que distribuya un fichero de 133,5 MB en lugar de 457 MB.
-- Procesamiento por lotes en un Mac de sobremesa: separar varios extractos de 20 segundos en serie con Metal, con un tiempo mediano declarado de 12,82 s por extracto en un M4.
-- Docencia e investigacion en procesamiento de audio: usar el modelo como referencia reproducible de separacion vocal con un fichero pequeno y licencia MIT.
+- Limpieza de pistas de voz en podcast: el modelo separa la voz del acompanamiento musical con un SI-SDR mediano de 17,92 dB en seis extractos de podcast, lo que permite obtener una pista vocal limpia para reedicion o transcripcion.
+- Eliminacion de musica de fondo en video: util para editores que necesitan conservar solo el dialogo; el autor advierte que si se quieren mantener efectos de sonido conviene usar un modelo que genere pista de efectos, ya que la mezcla original se acerca mas al dialogo con efectos (8,39 dB frente a -2,33 dB de la pista vocal).
+- Preprocesado para transcripcion automatica: al aislar la voz antes de pasar el audio a un sistema ASR se reduce la interferencia musical, aunque el autor no ha medido la precision de transcripcion con este archivo.
+- Produccion musical y karaoke: extraccion de la pista vocal para remezclas o generacion de versiones instrumentales en un flujo local sin subir audio a la nube.
+- Procesamiento por lotes en un Mac: con 12,82 s de mediana por clip de 20 s en un Apple M4 con Metal, es viable procesar horas de audio en local con un consumo de almacenamiento de 133,5 MB.
+- Integracion en pipelines de audio con FFmpeg: el autor documenta un flujo que convierte primero el audio de un MP4 a WAV estereo de 44,1 kHz y 16 bits antes de ejecutar la separacion, lo que evita el truncado observado al procesar MP4 directamente.
+- Archivado y reproduccion de mezclas: para escenarios donde se necesita reproducir una mezcla anterior, el autor recomienda usar F16 en lugar de Q4_K, ya que la salida Q4_K puede diferir de la F16 (SI-SDR de 14,1 a 31,6 dB entre ambas).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre PodcastMix real with reference, seis extractos de 20 segundos (2, 5, 7, 12, 15 y 19), dos en espanol, dos en italiano y dos en portugues, con CrispASR 0.8.59 y Metal en un Apple M4 con cuatro hilos. Los valores de SI-SDR estan en dB y no estan verificados de forma independiente.
+Datos declarados por el autor del modelo (no verificados):
 
-| Metrica | F16 | Q4_K |
-|---|---|---|
-| Tamano del fichero | 457,0 MB | 133,5 MB |
-| Reduccion de descarga | — | 70,8 % |
-| SI-SDR mediana en voz | 17,67 dB | 17,92 dB |
-| SI-SDR mediana en musica | 9,20 dB | 9,19 dB |
-| Cambio mediano pareado en voz | — | +0,164 dB |
-| Cambio mediano pareado en musica | — | +0,049 dB |
-| Tiempo mediano por extracto de 20 s | 12,52 s | 12,82 s |
-| Peor acuerdo de forma de onda frente a F16 | — | 14,116 dB SI-SDR |
+| Metrica | Valor |
+|---|---|
+| Tamano de descarga GGUF | 133.462.624 bytes |
+| Reduccion de descarga frente a F16 | 70,8 % |
+| Extractos de PodcastMix evaluados | 6 (20 s cada uno) |
+| SI-SDR minimo frente a la salida F16 (12 pistas) | 14,116 dB |
+| SI-SDR mediano de voz | 17,921 dB |
+| Cambio mediano de SI-SDR de voz frente a F16 | 0,164 dB |
+| SI-SDR mediano de musica | 9,192 dB |
+| Cambio mediano de SI-SDR de musica frente a F16 | 0,049 dB |
+| Mediana de segundos por clip de 20 s en Apple M4 Metal | 12,82 s |
 
-Desglose por extracto (dB):
+Comparativa F16 frente a Q4_K reportada por el autor:
 
-| Extracto | Voz F16 | Voz Q4_K | Musica F16 | Musica Q4_K |
-|---|---|---|---|---|
-| 2 | 4,618 | 5,315 | 6,283 | 6,720 |
-| 5 | 22,746 | 22,420 | 9,094 | 8,703 |
-| 7 | 26,481 | 25,950 | 16,200 | 15,651 |
-| 12 | 12,366 | 13,020 | 3,154 | 3,582 |
-| 15 | 17,079 | 17,932 | 9,306 | 9,974 |
-| 19 | 18,252 | 17,910 | 10,012 | 9,681 |
+| Pesos | Archivo | SI-SDR voz | SI-SDR musica | Tiempo por clip de 20 s |
+|---|---:|---:|---:|---:|
+| F16 | 457,0 MB | 17,67 dB | 9,20 dB | 12,52 s |
+| Q4_K | 133,5 MB | 17,92 dB | 9,19 dB | 12,82 s |
 
-El autor no evaluo preferencia de oyentes, calidad de canto ni precision de transcripcion con este fichero.
+Prueba con mezclas sinteticas DnR v3 (cuatro extractos en ingles y cuatro en espanol, 12 s cada uno, CrispASR 0.8.60 Q4_K en Apple M4):
+
+| Metrica | Valor |
+|---|---|
+| Extractos de 12 s | 8 |
+| SI-SDR medio de la mezcla original frente a dialogo mas efectos | 8,393 dB |
+| SI-SDR medio de la pista vocal frente a dialogo mas efectos | -2,334 dB |
+| Pistas vocales mas cercanas que la mezcla original | 0 de 8 |
+| Ejecuciones MP4 de duracion completa | 0 de 4 (0.8.59 y 0.8.60) |
+| Ejecuciones WAV de duracion completa tras conversion | 4 de 4 (0.8.59 y 0.8.60) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el fichero pesa 133,5 MB y el modelo completo en F16 ocupa 457 MB, por lo que cabe en cualquier GPU integrada o discreta moderna.
-- GPU recomendadas: Apple Silicon (M1 o superior) con Metal es la ruta probada. El autor no aporta datos para NVIDIA, AMD ni otras plataformas.
-- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon y presumiblemente en GPUs de consumo con suficiente memoria, aunque el autor no lo ha verificado.
-- Despliegue: CrispASR 0.8.59 para macOS arm64 (binario `crispasr` en el PATH). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 12,82 s de mediana por extracto de 20 s en un Apple M4 con Metal y cuatro hilos, incluyendo carga y E/S. En modo CPU con las variables de compatibilidad, un extracto de ocho segundos tardo 14,5 s, frente a 6,8 s del F16 en CPU estandar.
-- Advertencia del autor: la ruta CPU estandar fallo con este fichero en el clip de prueba de ocho segundos; para uso CPU por defecto recomienda F16.
+- VRAM estimada para inferencia: no disponible de forma explicita; el archivo de pesos ocupa 133,5 MB, por lo que el consumo de memoria es reducido.
+- GPU recomendadas: Apple Silicon con backend Metal (el autor probo en Apple M4). No se reportan pruebas en GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon; no hay datos para GPU de consumo NVIDIA o AMD.
+- Opciones de despliegue: ejecutable CrispASR 0.8.59 o 0.8.60 para macOS arm64. El autor indica que el cargador de stems.cpp rechazo este archivo de 133,5 MB y recomienda en su lugar la variante de 246 MB Mel-Band-RoFormer-Kim-stems.cpp-GGUF-Q8_0.
+- Latencia y throughput: mediana de 12,82 s por clip de 20 s en Apple M4 con Metal (12,52 s con F16).
+- Nota de compatibilidad: la ruta estandar de CPU fallo con este archivo en el clip de prueba de 8 s; para uso por defecto en CPU el autor recomienda F16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Tamano | SI-SDR voz (mediana) | Licencia | Plataforma probada |
-|---|---|---|---|---|---|---|
-| Mel-Band-RoFormer-CrispASR-GGUF-Q4 (este) | 228,2 M | GGUF Q4_K | 133,5 MB | 17,92 dB | MIT | Apple Silicon Metal |
-| cstr/mel-band-roformer-vocals-GGUF (F16) | 228,2 M | GGUF F16 | 457,0 MB | 17,67 dB | MIT | Apple Silicon Metal y CPU |
-| KimberleyJSN/melbandroformer (original) | no disponible | safetensors | no disponible | no disponible | MIT | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mel-Band-RoFormer-CrispASR-GGUF-Q4 (este) | 228.208.215 | no disponible | SI-SDR voz 17,92 dB; musica 9,19 dB (6 extractos) | MIT | GGUF, 133,5 MB |
+| cstr/mel-band-roformer-vocals-GGUF (F16) | no disponible | no disponible | SI-SDR voz 17,67 dB; musica 9,20 dB | MIT | GGUF, 457,0 MB |
+| strangelab/Mel-Band-RoFormer-Kim-stems.cpp-GGUF-Q8_0 | no disponible | no disponible | no disponible | MIT (segun el autor) | GGUF, 246 MB |
 
-La comparativa se limita al mismo modelo en dos precisiones porque la informacion proporcionada no incluye otros separadores vocales (Demucs, Spleeter, MDX-Net) con los que contrastar. No disponible para el resto.
+El modelo base F16 ofrece practicamente la misma calidad de separacion que la variante Q4_K, con un tamano 3,4 veces mayor. La variante Q8_0 para stems.cpp esta pensada para un cargador distinto y no es directamente comparable en rendimiento con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- La ruta CPU estandar fallo con este fichero en el clip de prueba de ocho segundos; el autor recomienda F16 para uso CPU por defecto.
-- La salida de audio puede diferir de la del F16: el acuerdo de forma de onda frente al F16 oscila entre 14,1 y 31,6 dB de SI-SDR. Si se necesita reproducir una mezcla anterior, hay que usar F16.
-- El canto puede acabar en la pista vocal junto con el habla; el autor advierte de que se revisen ambos ficheros antes de usarlos.
-- La muestra de evaluacion es de seis extractos de 20 segundos en tres idiomas; el propio autor senala que no permite establecer equivalencia general con el F16.
-- No se evaluo preferencia de oyentes, calidad de canto ni precision de transcripcion.
-- Solo se ha probado en Apple Silicon con CrispASR 0.8.59; otras plataformas y runtimes no estan verificados.
-- Riesgo de alucinacion y sesgos: no aplica en el sentido de un modelo de lenguaje, pero si existe riesgo de artefactos o de separacion imperfecta en mezclas complejas.
-- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y verificar la licencia del modelo base original.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- La salida de audio puede diferir de la F16: el SI-SDR entre ambas salidas oscila entre 14,1 y 31,6 dB, por lo que el autor recomienda F16 si se necesita reproducir una mezcla anterior.
+- La ruta estandar de CPU fallo con este archivo en el clip de prueba de 8 s; el uso previsto es con Metal en Apple Silicon.
+- El cargador de stems.cpp rechazo este archivo; para ese ecosistema debe usarse la variante Q8_0 de 246 MB.
+- Al procesar MP4 con audio AAC, CrispASR 0.8.59 y 0.8.60 reportaron exito pero escribieron solo 4,35 s de los 12 s de entrada; es necesario convertir primero a WAV estereo de 44,1 kHz y 16 bits con FFmpeg.
+- En las pruebas con mezclas sinteticas DnR v3, la pista vocal generada no fue mas cercana al dialogo mas efectos que la mezcla original en ninguno de los 8 extractos (SI-SDR de -2,33 dB frente a 8,39 dB de la mezcla original); el modelo es adecuado para extraer voces, no para conservar efectos de sonido.
+- El autor no ha evaluado la preferencia de oyentes, la calidad del canto ni la precision de transcripcion con este archivo.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados; el solapamiento con los datos de entrenamiento del modelo base es desconocido.
+- No se dispone de informacion sobre sesgos, idiomas soportados de forma oficial ni restricciones adicionales de licencia mas alla de MIT.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/strangelab/Mel-Band-RoFormer-CrispASR-GGUF-Q4
 - Modelo base (F16): https://huggingface.co/cstr/mel-band-roformer-vocals-GGUF
-- Revision concreta del modelo base usada: https://huggingface.co/cstr/mel-band-roformer-vocals-GGUF/tree/d6909215e1d7a3bc4ea1a569b930e38470d43000
-- Modelo original de Kimberley Jensen: https://huggingface.co/KimberleyJSN/melbandroformer/tree/ac9b0614ab3cd7f77219e18ba494dfd93956c348
-- Repositorio original Mel-Band-Roformer: https://github.com/KimberleyJensen/Mel-Band-Roformer-Vocal-Model
-- Comentario sobre la licencia MIT del original: https://github.com/KimberleyJensen/Mel-Band-Roformer-Vocal-Model/issues/18#issuecomment-4296256618
+- Variante para stems.cpp: https://huggingface.co/strangelab/Mel-Band-RoFormer-Kim-stems.cpp-GGUF-Q8_0
 - Release de CrispASR 0.8.59 para macOS arm64: https://github.com/CrispStrobe/CrispASR/releases/tag/v0.8.59
-- Dataset PodcastMix real with reference: https://zenodo.org/records/5597047
+- Dataset DnR v3 ingles (test): https://huggingface.co/datasets/kwatcharasupat/dnr-v3-eng/tree/626f569ba416d2264b0718a85a0fabd4dd53ee60/flac/test
+- Dataset DnR v3 espanol (test): https://huggingface.co/datasets/kwatcharasupat/dnr-v3-spa/tree/e5f92a2e1f92b09db0269d28c2baba2193634529/flac/test
+- Seccion de eliminacion de musica de video en la model card: https://huggingface.co/strangelab/Mel-Band-RoFormer-CrispASR-GGUF-Q4#removing-music-from-video

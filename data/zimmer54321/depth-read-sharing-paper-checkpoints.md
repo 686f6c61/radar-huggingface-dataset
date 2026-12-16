@@ -2,91 +2,87 @@
 
 ## Resumen
 
-Los checkpoints de "Depth-Read Sharing in Grouped-Query Attention" son una coleccion de 24 modelos de investigacion liberados por Zimu Zhao (usuario zimmer54321) como material reproducible de un articulo cientifico sobre mecanismos de atencion. El trabajo estudia como distintos patrones de comparticion de lecturas de profundidad (depth-read sharing) dentro de grupos fijos de Grouped-Query Attention (GQA) afectan al entrenamiento. Cada patron se entrena con tres semillas distintas (2026, 613 y 123), lo que da lugar a los 24 checkpoints publicados.
+Depth-Read Sharing in Grouped-Query Attention es un archivo de checkpoints de investigación publicado por zimmer54321 (Zimu Zhao) que acompaña a un artículo sobre compartición de lecturas de profundidad en atención con consultas agrupadas (GQA). El repositorio contiene 24 checkpoints finales: ocho patrones de compartición de consumidores, cada uno entrenado con tres semillas (2026, 613 y 123). Todos los modelos se inicializaron desde cero y se detuvieron en la actualización 2.000 de un calendario de aprendizaje original de 20.000 actualizaciones.
 
-El modelo es un transformer decoder-only de 36 capas, anchura 1.280, FFN de 5.120, 16 cabezas de consulta y 8 cabezas clave-valor con anchura de cabeza 80. Todos los modelos se inicializan desde cero (no se usan pesos de Qwen, solo su tokenizador) y se detienen en la actualizacion 2.000 de un calendario original de 20.000 actualizaciones, por lo que son checkpoints de fase temprana de entrenamiento. El objetivo no es ofrecer un modelo listo para produccion, sino permitir la continuacion y verificacion del experimento.
+Los modelos emplean una arquitectura transformer de 36 capas con anchura de 1.280, FFN de 5.120, 16 cabezas de consulta, 8 cabezas KV y anchura de cabeza de 80, manteniendo fija la relación GQA mientras varía qué consumidores (Q1, Q2, K, V) comparten las lecturas de profundidad de MHAR. El entrenamiento usó BF16 nativo con AdamW, microbatch 4, longitud de secuencia 1.024 y acumulación 8 sobre muestras fijas de FineWeb-Edu, procesando 65.536.000 posiciones de entrada por ejecución. El tokenizador procede de Qwen/Qwen3-0.6B, aunque los pesos de Qwen no se usaron para inicializar estos modelos.
 
-La relevancia es fundamentalmente cientifica: permite reproducir y extender un estudio sobre variantes de atencion (MHAR, Multi-Head Attention Residuals) y sobre como la comparticion de lecturas entre consumidores de un grupo GQA (Q1, Q2, K, V) afecta a la perdida. La release esta marcada como "in progress" por el propio autor y no debe tratarse como un archivo de continuacion completo hasta verificar `RELEASE_STATUS.json`.
+La relevancia de esta publicación es metodológica: permite reproducir y auditar un estudio comparativo sobre patrones de compartición en GQA, con estados de entrenamiento completos (momentos de AdamW, contadores, planificador, estados RNG y progreso de datos) y verificación SHA-256. No obstante, los propios autores advierten de que se trata de resultados de entrenamiento temprano que no establecen rankings convergidos ni capacidad general de uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con Grouped-Query Attention y Multi-Head Attention Residuals (MHAR), con patrones variables de depth-read sharing |
-| Parametros totales | no disponible (derivables de 36 capas, anchura 1.280, FFN 5.120, 16 Q / 8 KV heads, head width 80) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente BF16 nativo) |
-| Idiomas soportados | ingles (en) |
-| Licencia | MIT (pesos y estados de entrenamiento); tokenizador Qwen3 bajo Apache-2.0 |
-| Formato de pesos | safetensors; estado de entrenamiento en `training-state.pt` (PyTorch) |
+| Arquitectura | Transformer con GQA y compartición de lecturas de profundidad (MHAR), 36 capas |
+| Parametros totales | No disponible de forma explícita (ancho 1.280, FFN 5.120, 16 cabezas Q, 8 cabezas KV, anchura de cabeza 80) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 (longitud de secuencia de entrenamiento) |
+| Tipos de cuantizacion | No disponible (pesos en BF16 nativo durante entrenamiento) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (estado de entrenamiento en PyTorch `training-state.pt` aparte) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only con 36 capas, anchura de 1.280 y FFN de 5.120. La atencion es Grouped-Query Attention con 16 cabezas de consulta y 8 cabezas clave-valor (ratio 2:1), head width 80. Sobre esta base se aplica el mecanismo Multi-Head Attention Residuals (MHAR), heredado del trabajo de Cheng Luo, Zefan Cai y Junjie Hu. La innovacion central del articulo consiste en variar que consumidores dentro de cada grupo GQA comparten las lecturas de profundidad (residual depth reads), en orden `(Q1, Q2, K, V)`. Se definen ocho patrones: AAAA (todos comparten), AAAB, AABC, ABBC, ABAA, AABA, AABB y ABBA, donde cada letra identifica un grupo de consumidores que comparten lectura.
+La arquitectura es un transformer de 36 capas con atención de consultas agrupadas (GQA) de 16 cabezas de consulta y 8 cabezas KV (relación 2:1), anchura de modelo 1.280, FFN de 5.120 y anchura de cabeza 80. La innovación estudiada es la compartición de lecturas de profundidad de MHAR entre consumidores dentro de cada grupo GQA fijo, identificados en orden (Q1, Q2, K, V). Los ocho patrones evaluados son AAAA, AAAB, AABC, ABBC, ABAA, AABA, AABB y ABBA, donde las letras indican qué consumidores comparten la misma lectura de profundidad.
 
-El entrenamiento usa AdamW nativo en BF16, microbatch 4, longitud de secuencia 1.024 y acumulacion de 8, sobre muestras fijas de FineWeb-Edu. Cada ejecucion procesa 65.536.000 posiciones de entrada y se detiene en la actualizacion 2.000 de un calendario de 20.000. El tokenizador procede de Qwen/Qwen3-0.6B, aunque los pesos de Qwen no se usan para inicializar. No se documentan fases de RLHF ni DPO; es entrenamiento de lenguaje autoregresivo puro. Los checkpoints preservan el estado completo de entrenamiento (momentos de AdamW, contadores, scheduler, estados RNG y progreso de datos) para permitir continuacion fiel.
+El entrenamiento partió de inicialización aleatoria (sin pesos preentrenados de Qwen, solo su tokenizador), con BF16 nativo y AdamW, microbatch 4, secuencia 1.024 y acumulación 8, sobre muestras fijas de HuggingFaceFW/fineweb-edu. Cada ejecución procesó 65.536.000 posiciones de entrada y se detuvo en la actualización 2.000 de un plan de 20.000. No se menciona RLHF ni DPO. El archivo incluye estados de entrenamiento completos para continuar desde el límite guardado, aunque el autor aclara que no se ha validado una continuación completa a 20.000 actualizaciones ni paridad numérica exacta entre hardware.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, limitada por la longitud de contexto de 1.024 tokens.
-- Razonamiento y generacion de codigo solo en la medida en que un modelo de fase temprana (2.000 actualizaciones) lo permite; el autor advierte explicitamente que estos resultados no establecen capacidad downstream general.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles segun la model card.
-- No dispone de modo thinking, vision ni audio.
-- Los checkpoints estan pensados como artefactos de investigacion para reproducir y extender el estudio de patrones de atencion, no como modelo de uso general.
+- Generación de texto en inglés (pipeline `text-generation`).
+- Modelado de lenguaje autoregresivo con contexto de 1.024 tokens.
+- Capacidad experimental para estudiar patrones de compartición de lecturas de profundidad en GQA.
+- No se documentan capacidades de tool calling, function calling, agentes o razonamiento multi-paso.
+- No se documentan capacidades multilingües más allá del inglés.
+- No se documentan modos especiales (thinking, visión, audio).
 
 ## Casos de uso
 
-- Reproduccion cientifica del articulo: cargar cada patron y semilla con las clases de referencia del repositorio de codigo para verificar las curvas de perdida reportadas y las comparaciones entre patrones AAAA, AAAB, AABC, etc.
-- Extension del entrenamiento: usar `training-state.pt` para reanudar desde la actualizacion 2.000 y completar las 20.000 actualizaciones del calendario original, siempre que se aporten los datos adicionales y se declare un protocolo de continuacion.
-- Estudio de variantes de atencion: comparar el efecto de distintos patrones de comparticion de lecturas de profundidad sobre la perdida de seguimiento en un regimen temprano controlado, con tres semillas por patron.
-- Investigacion sobre GQA y MHAR: servir de base para analizar como la comparticion de consumidores dentro de grupos GQA interactua con los residuales de atencion multi-cabeza.
-- Auditoria de integridad de checkpoints: verificar hashes del manifiesto y la presencia de ficheros como paso previo a cualquier carga, util en pipelines de validacion de artefactos cientificos.
-- Docencia e investigacion en optimizacion: estudiar el comportamiento de AdamW en BF16 con acumulacion de gradiente y muestras fijas de FineWeb-Edu a pequena escala.
-- Base para experimentos de eficiencia: analizar si determinados patrones de comparticion reducen coste de memoria o computo en atencion sin degradar la perdida en regimen temprano.
+- Reproducción académica del artículo: cargar cada patrón y semilla con las clases de referencia del repositorio de código para verificar las curvas de pérdida y comparar patrones de compartición.
+- Auditoría de integridad de checkpoints: usar `verify_checkpoint.py` con el SHA-256 del manifiesto para validar cada archivo nativo, incluido el estado de entrenamiento, sin deserializarlo.
+- Estudio de eficiencia arquitectónica: analizar cómo la compartición de lecturas de profundidad afecta a la pérdida de seguimiento en un régimen temprano de entrenamiento (2.000 actualizaciones).
+- Investigación sobre GQA: comparar patrones como AAAA frente a AAAB, AABC o ABBC manteniendo fija la relación 16Q/8KV y la anchura de cabeza.
+- Continuación de entrenamiento experimental: reanudar desde el estado guardado (momentos de AdamW, planificador, RNG y progreso de datos) si se dispone de datos adicionales y un protocolo de continuación declarado.
+- Docencia y formación: ilustrar en un curso de arquitecturas de atención cómo se diseña un experimento controlado con múltiples semillas y verificación de artefactos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta resultados internos del articulo: en este regimen temprano, todos los patrones multi-lectura probados tienen menor perdida media de seguimiento que AAAA; las dos puertas de promocion originales de ABBC fallaron, y AABC y ABBC no establecen una ventaja incremental consistente sobre AAAB. No se ofrecen cifras numericas de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que todos los patrones multi-lectura probados tienen una pérdida media de seguimiento inferior a AAAA en este régimen temprano, que las dos puertas de promoción originales de ABBC fallaron, y que AABC y ABBC no establecen una ventaja incremental consistente sobre AAAB. No se proporcionan cifras de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio completo ocupa 51,8 GB e incluye 24 checkpoints mas estados de entrenamiento, por lo que un unico checkpoint es una fraccion de ese total. Para un modelo de 36 capas y anchura 1.280 en BF16, la estimacion orientativa es de decenas de GB, pero el dato exacto no se proporciona.
-- GPU recomendadas: no disponible en la informacion. Por tamano, cabria esperar GPU de clase A100 o H100 para entrenamiento y continuacion; para inferencia de un solo checkpoint podria ser suficiente una GPU consumer de gama alta, pero no se confirma.
-- Cabe en consumer GPU: no confirmado; depende del checkpoint individual y de la cuantizacion, que no esta documentada.
-- Opciones de despliegue: los checkpoints no estan registrados como arquitecturas estandar de `AutoModelForCausalLM`; requieren las clases de referencia del repositorio de codigo. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 36 capas, anchura 1.280 y FFN 5.120, el tamaño del modelo es del orden de cientos de millones de parámetros, pero el repositorio completo ocupa 155,5 GB por incluir 24 checkpoints y estados de entrenamiento.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el autor advierte de que las pruebas de carga se hicieron en fixtures de CPU reducidos y no se ha validado una restauración completa en CUDA.
+- Opciones de despliegue: no se registran como `AutoModelForCausalLM` estándar; requieren las clases de referencia del repositorio de código y su `requirements-model.txt`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Depth-Read Sharing (este) | no disponible | 1.024 | MIT | Hugging Face, 24 checkpoints | Investigacion, fase temprana (2.000 updates) |
-| Qwen3-0.6B (tokenizador usado) | ~0,6B | no disponible en esta ficha | Apache-2.0 | Hugging Face | Solo se comparte el tokenizador; los pesos no se usan |
-| Modelos GQA estandar (p. ej. Llama, Mistral) | variable | variable | variable | Hugging Face | Arquitectura GQA convencional sin variacion de depth-read sharing |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Depth-Read Sharing (este) | No disponible explícito (36 capas, 1.280 ancho) | 1.024 | MIT | Checkpoints de investigación en HF |
+| Qwen/Qwen3-0.6B | ~0,6B | No disponible en la información | No disponible en la información | HF (solo se usó su tokenizador) |
+| Alternativas GQA de investigación | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion directa con modelos de produccion no es significativa: este release es un conjunto de checkpoints de investigacion en fase temprana, no un modelo entrenado para uso general. No se dispone de datos de rendimiento comparables.
+No se dispone de datos suficientes para una comparativa de rendimiento con modelos de la misma categoría; el autor indica explícitamente que estos checkpoints no establecen capacidad general de uso.
 
 ## Limitaciones y advertencias
 
-- Release en progreso: el autor indica que los pesos y la configuracion se estan copiando desde un espejo verificado y que la transferencia completa del estado de entrenamiento esta pendiente; hay que consultar `RELEASE_STATUS.json` antes de tratarlo como archivo de continuacion completo.
-- Fase temprana: solo 2.000 de 20.000 actualizaciones; los resultados no establecen rankings convergidos ni capacidad downstream general.
-- Puertas de promocion fallidas: las dos puertas originales de ABBC fallaron y AABC/ABBC no muestran ventaja consistente sobre AAAB.
-- Equivalencia de driver: las ejecuciones de Stage-B usaron un driver distinto; el puente de paridad temprano no establece equivalencia a horizonte completo.
-- No apto para produccion: es un artefacto cientifico, no un modelo de uso general; no se documentan tool calling, agentes ni capacidades multilingues.
-- Contexto corto (1.024 tokens) e idioma limitado al ingles.
-- Riesgo de alucinacion: inherente a modelos de lenguaje; no se documenta mitigacion.
-- Sesgos: no se documentan evaluaciones de sesgo; el entrenamiento usa FineWeb-Edu, con los sesgos propios de ese corpus.
-- Licencia: pesos y estados bajo MIT, pero los documentos crudos de FineWeb-Edu no se redistribuyen y conservan sus propios terminos; el tokenizador Qwen3 mantiene Apache-2.0.
-- No se garantiza paridad numerica exacta entre hardware o runtime distintos.
-- No se deben agrupar puntuaciones de artefactos de evaluacion distintos ni tratar varias puntuaciones de un mismo checkpoint como ejecuciones independientes.
+- Entrenamiento temprano: los modelos se detuvieron en la actualización 2.000 de 20.000; los resultados no establecen rankings convergidos ni capacidad downstream general.
+- No son modelos listos para producción: son checkpoints de investigación con fines comparativos.
+- Carga no estándar: no funcionan con `AutoModelForCausalLM`; requieren las clases de referencia y verificación de manifiesto previa.
+- Estado de entrenamiento separado: `training-state.pt` debe leerse con `weights_only=True`; la continuación a 20.000 actualizaciones no está validada.
+- Idioma: solo inglés; sin cobertura multilingüe documentada.
+- Contexto limitado a 1.024 tokens.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
+- Licencia MIT permite uso comercial, pero la naturaleza experimental y la falta de validación desaconsejan su uso en producción.
+- El repositorio excluye documentos brutos de entrenamiento, flujos de tokens, evaluaciones retenidas y checkpoints intermedios de paso 500.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zimmer54321/depth-read-sharing-paper-checkpoints
-- Codigo del articulo y modelos evaluados: https://github.com/Zimmer061310/Depth-Read-Sharing-in-Grouped-Query-Attention
+- Repositorio de código y artículo: https://github.com/Zimmer061310/Depth-Read-Sharing-in-Grouped-Query-Attention
+- Revisión de código fijada: https://github.com/Zimmer061310/Depth-Read-Sharing-in-Grouped-Query-Attention/tree/f78613c33818c99fbf73877f43fbb1ac64b4399a
 - Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Tokenizador: https://huggingface.co/Qwen/Qwen3-0.6B
-- arXiv: pendiente de anuncio, sin identificador asignado en la informacion disponible.
+- Tokenizador de referencia: https://huggingface.co/Qwen/Qwen3-0.6B

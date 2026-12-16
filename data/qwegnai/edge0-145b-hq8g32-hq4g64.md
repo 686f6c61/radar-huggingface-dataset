@@ -2,104 +2,96 @@
 
 ## Resumen
 
-Edge0-145B-hq8g32-hq4g64 es un empaquetado de pesos cuantizados del modelo Edge0-145B-NVFP4, publicado por el usuario qwegnai para su uso exclusivo con el motor de inferencia Qwegn (version 0.20.0 o superior). No se trata de un modelo entrenado desde cero ni de un checkpoint estandar: es una conversion del modelo original a los contenedores propietarios QWP1 y QNGRAM v3, con cuantizacion mixta Hadamard (HQ8 en el tronco denso, HQ4 en los expertos enrutados del MoE) y una tabla de embeddings n-grama por capa en VQ2.
+Edge0-145B-hq8g32-hq4g64 es un paquete de pesos cuantizados de forma nativa para el motor de inferencia Qwegn, derivado del modelo base Edge0/Edge0-145B-NVFP4. Lo publica el usuario qwegnai y no es un checkpoint convencional: emplea los contenedores propios QWP1 y QNGRAM v3, por lo que solo carga en Qwegn (v0.20.0 como minimo, v0.52.0 recomendado) y no es compatible con safetensors, GGUF ni MLX.
 
-El modelo subyacente es un transformer hibrido de tipo MoE con 48 capas que combina 12 capas de Query-Aware Sparse Attention (QSA) y 36 capas de Gated-DeltaNet (GDN), 512 expertos (10 enrutados mas 1 compartido activos), Hyper-Connections de 4 ramas, embeddings por capa de 4-gramas, cabeza MTP y torre de vision. El contexto nativo declarado es de 262.144 tokens, aunque el autor documenta cualificacion hasta 1.048.576 tokens con YaRN y RoPE sin escalar.
+El modelo subyacente es un MoE hibrido de 48 capas que combina 12 capas de Query-Aware Sparse Attention (QSA) con 36 capas Gated-DeltaNet (GDN), 512 expertos (10 enrutados y 1 compartido activo), Hyper-Connections de 4 ramas, Per-Layer Embeddings de 4-gramas y una cabeza MTP, ademas de una torre de vision. El pack ocupa 83,13 GiB en disco (56,00 GiB de backbone y 27,13 GiB de tabla PLE) y esta pensado para ejecutarse integramente en memoria unificada de un Mac de 128 GB, con opcion de streaming desde NVMe.
 
-Su relevancia practica es acotada pero muy especifica: permite ejecutar un modelo de 145B en un Mac de 128 GB de memoria unificada con pesos de 83,13 GiB en disco y entre 58 y 103 GiB residentes segun configuracion, algo inalcanzable con formatos convencionales. La contrapartida es que solo carga en Qwegn, no es compatible con safetensors, GGUF ni MLX, y depende de una herramienta de inferencia de nicho.
+Su relevancia radica en que demuestra una via de cuantizacion mixta (HQ8_G32 en el tronco denso, HQ4_G64 en los expertos MoE enrutados y VQ2_G32 en las tablas PLE) que permite sostener contextos de hasta 1M de tokens en hardware de consumo Apple Silicon, con prefill de miles de tokens por segundo y decodificacion especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE: 12 capas QSA + 36 capas GDN, 512 expertos (10 enrutados + 1 compartido activos), Hyper-Connections de 4 ramas, MTP head, torre de vision |
-| Parametros totales | 145B (segun denominacion del modelo base) |
-| Parametros activos | 10 expertos enrutados + 1 compartido por token (numero exacto de parametros activos no disponible) |
-| Longitud de contexto | 262.144 tokens nativos; cualificado por el autor hasta 1.048.576 tokens |
-| Tipos de cuantizacion | HQ8_G32 (tronco denso), HQ4_G64 (expertos MoE enrutados), BF16 (norms, routers, embeddings), VQ2_G32 (tabla PLE n-grama) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | QWP1 (model.qwp) + QNGRAM v3 (assets/ngram.bin); no compatible con safetensors, GGUF ni MLX |
+| Arquitectura | Transformer MoE hibrido: 48 capas (12 QSA + 36 Gated-DeltaNet), 512 expertos (10 enrutados + 1 compartido), Hyper-Connections de 4 ramas, PLE de 4-gramas, cabeza MTP, torre de vision |
+| Parametros totales | 145B (segun el nombre del modelo base; no se detalla el desglose) |
+| Parametros activos | 10 expertos enrutados + 1 compartido por token (no se indica el numero exacto de parametros activos) |
+| Longitud de contexto | 262.144 tokens nativos en la model card; cualificado hasta 358.7K (3/3 needles) y 1.048.576 tokens (1M) en modo q4 con streaming y q8 con PLE en GPU |
+| Tipos de cuantizacion | HQ8_G32 (tronco denso), HQ4_G64 (expertos MoE enrutados), VQ2_G32 (tablas PLE), BF16 (norms, routers, embeddings); KV cache en q4 o q8 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | QWP1 + QNGRAM v3 (contenedores propios de Qwegn; no compatible con safetensors, GGUF ni MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina atencion dispersa sensible a consulta (QSA) en 12 capas con capas Gated-DeltaNet en las 36 restantes, un esquema hibrido que mezcla atencion clasica y mecanismos de estado recurrente para reducir coste en contextos largos. El MoE cuenta con 512 expertos, de los cuales 10 enrutados y 1 compartido se activan por token. Incorpora Hyper-Connections de 4 ramas, una cabeza de prediccion multi-token (MTP) usada para decodificacion especulativa, embeddings por capa de 4-gramas (PLE) y una torre de vision.
+La arquitectura es un MoE hibrido de 48 capas que alterna mecanismos de atencion dispersa y de estado recurrente: 12 capas de Query-Aware Sparse Attention (QSA) y 36 capas Gated-DeltaNet (GDN). Cada capa MoE dispone de 512 expertos, de los cuales 10 se enrutan por token y 1 es compartido. Se anaden Hyper-Connections de 4 ramas, Per-Layer Embeddings basados en 4-gramas (PLE) y una cabeza de prediccion multi-token (MTP) que habilita la decodificacion especulativa. El modelo base incluye ademas una torre de vision.
 
-El empaquetado parte de Edge0/Edge0-145B-NVFP4 y aplica una desquantizacion de bloques NVFP4 en dos niveles (f8_e4m3 + f32) seguida de cuantizacion Hadamard mixta. El tronco denso se cuantiza a HQ8 con grupo 32 y los expertos enrutados a HQ4 con grupo 64, mientras que normas, routers y embeddings se mantienen en BF16. La tabla PLE se almacena como QNGRAM v3 VQ2_G32 con 320.001.536 filas de 160 dimensiones a 90 bytes por fila. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF o DPO en el modelo original.
+El pack se obtiene a partir de Edge0/Edge0-145B-NVFP4 mediante una dequantizacion de bloques NVFP4 en dos niveles (f8_e4m3 + f32) y una cuantizacion Hadamard mixta: HQ8_G32 para el tronco denso, HQ4_G64 para los expertos enrutados y QNGRAM v3 VQ2_G32 para las tablas PLE (90 bytes por fila, 320.001.536 x 160 filas). No se dispone de informacion sobre los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto muy largo (hasta 1M tokens cualificados).
-- Razonamiento y resolucion de problemas: evaluaciones Code-10 y Core-10 con 9/10 en ambas a 16.384 tokens de contexto.
-- Generacion de codigo y tareas de programacion.
-- Capacidades de vision mediante torre dedicada (opcional, desactivable con `--no-load-vision`).
-- Decodificacion especulativa mediante cabeza MTP, con incrementos de hasta 1,76x en servidor.
-- Recuperacion de informacion en contexto largo: 3/3 needles en pruebas passkey a 16K, 128K y 300K.
-- Soporte de agentes y razonamiento multi-paso: 7/8 en evaluacion agentica segun el autor.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y de formato largo con contextos de hasta 1M de tokens.
+- Razonamiento: 10/10 (100%) en Core-10 con 16.000 tokens de presupuesto.
+- Generacion de codigo: 83/100 en Code-100, con 96% en HumanEval (48/50) y 70% en MBPP (35/50).
+- Recuperacion en contexto largo: 3/3 needles al 100% en 23.7K, 187.6K y 358.7K tokens.
+- Capacidades agénticas: 65/88 (73.9%) en la suite agentic de llmprobe; no se detalla soporte explicito de tool calling o function calling.
+- Vision: el modelo base incluye torre de vision; el pack permite cargarla o dejarla sin mapear con `--[no-]load-vision`.
+- Decodificacion especulativa mediante la cabeza MTP, con hasta 6,86 tokens por paso y 2,28x de aceleracion en casos predecibles.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos en local: con 1M tokens de contexto cualificado y 83 GiB en disco, permite analizar libros tecnicos, expedientes o bases de codigo completas en un unico Mac de 128 GB sin enviar datos a la nube.
-- Asistencia de programacion en estaciones Apple Silicon: los 9/10 en Code-10 y la decodificacion especulativa de 67-116 tok/s lo hacen viable para autocompletado y refactorizacion en entornos con GPU integrada.
-- Analisis de imagenes y texto combinados: la torre de vision permite tareas de descripcion, extraccion de datos de capturas o revision de diagramas, activable o desactivable segun memoria disponible.
-- Investigacion sobre cuantizacion extrema: sirve como banco de pruebas para estudiar el impacto de HQ8/HQ4 y VQ2 en calidad y velocidad frente al checkpoint NVFP4 original.
-- Despliegue con streaming desde NVMe: el modo `--stream-ngrams` reduce la residencia a 58,30 GiB a 4K tokens, habilitando inferencia en Macs de 64-96 GB con latencia adicional tolerable en tareas por lotes.
-- Evaluacion de contextos ultra-largos: util para experimentos de recuperacion de agujas, resumen jerarquico y QA sobre corpus masivos, con throughput de prefill sostenido de 1.899 tok/s a 256K.
-- Servicio multiusuario ligero: 102,6 tok/s agregados con 4 streams concurrentes permite atender a un pequeno equipo interno en una sola maquina.
+- Analisis de repositorios y documentos extensos: con 1M de tokens de contexto cualificado y 3/3 needles de recuperacion, el modelo puede ingerir bases de codigo o expedientes completos sin troceado, manteniendo coherencia entre secciones distantes.
+- Asistente de programacion local en Mac: los 83/100 en Code-100 y el 96% en HumanEval permiten usarlo como copiloto en un Mac de 128 GB sin depender de la nube, con prefill de 2.413 tok/s a 5.2K.
+- Servidor de inferencia con batching concurrente: con B=4 alcanza 102,8 tok/s agregados y con B=8 100,7 tok/s agregados (233,3 tok/s de decodeSum), adecuado para equipos pequenos que comparten un unico Mac.
+- Procesamiento de imagenes y documentos mixtos: la torre de vision del modelo base permite tareas multimodales; en modo de bajo consumo se puede desactivar con `--no-load-vision` para liberar memoria.
+- Flujos agénticos de varios pasos: el 73,9% en la suite agentic y la decodificacion especulativa lo hacen util para automatizaciones con bucles de razonamiento, aunque conviene validar los fallos restantes.
+- Evaluacion de cuantizacion y reproducibilidad: el pack garantiza salida greedy con SHA-256 identico entre las cuatro combinaciones de toggles de residencia, lo que lo hace apto para estudios comparativos de cuantizacion en Apple Silicon.
+- Despliegue con memoria limitada: el modo `--stream-ngrams` reduce el consumo planificado a 58,20 GiB a 4K y 69,68 GiB a 1M, permitiendo ejecutar el modelo en Macs de 64-96 GB con NVMe rapido.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre Apple M5 Max (128 GB, GPU de 40 nucleos, 585 GB/s), con `--kv-mode q4` y temperatura 0:
+Medidos en Apple M5 Max (128 GB de memoria unificada, GPU de 40 nucleos, 585 GB/s) con Qwegn v0.52.0+, KV en q4 y temperatura 0.
 
 | Metrica | Resultado |
 |---|---|
-| Prefill 4K / 8K | 2.572,0 / 2.568,4 tok/s |
-| Prefill 32K / 65K / 131K / 256K | 2.291,8 / 2.132,3 / 2.051,7 / 1.899,3 tok/s |
-| TTFT en frio / con cache caliente | 0,28 s / 8 ms (119,8x) |
-| Decodificacion estandar | 44,19-44,74 tok/s |
-| Decodificacion especulativa (MTP) | 67,59 tok/s CLI; 80,9 tok/s novedoso; 116,4 tok/s servidor (1,76x) |
-| 4 streams concurrentes | 102,6 tok/s agregados |
-| Conformidad / capacidad / fidelidad / agentica | 140/141 (99,3%) / 100% / 36/36 / 7/8 |
-| Code-10 / Core-10 a 16.384 | 9/10 (90%) / 9/10 (90%) |
-| Passkey 3 needles a 16K / 128K / 300K | 3/3 (100%) |
+| Prefill CLI (5.2K / 23.7K / 187.6K / 358.7K) | 2.413,0 / 2.295,0 / 1.732,4 / 1.611,8 tok/s |
+| TTFT en frio / con cache de prefijo | 151 ms / 8 ms (620,1x, 10.570/10.570 cacheados) |
+| Decodificacion estandar | 48,29 tok/s |
+| Decodificacion especulativa (d=1 / d=3 / servidor) | 68,53 / 73,22 / 73,1 tok/s (142,3 tok/s en casos predecibles) |
+| Batching concurrente (B=4 / B=8) | 102,8 / 100,7 tok/s agregados |
+| Conformidad / Capacidad / Fidelidad / Agentic | 291/291 (100%) / 94,6% (35/37) / 100% (36/36) / 65/88 (73,9%) |
+| Code-100 / Core-10 | 83/100 (HumanEval 96%, MBPP 70%) / 10/10 (100%) |
+| Recuperacion 3-needle (23.7K / 187.6K / 358.7K) | 3/3 en los tres niveles |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, etc.) en la informacion disponible; las cifras anteriores son mediciones del propio motor Qwegn sobre tareas internas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 85,36 GiB planificados con PLE en GPU a 4K; 58,30 GiB con `--stream-ngrams` a 4K; 69,73 GiB con streaming a 1M; 102,99 GiB con PLE en GPU y KV q8 a 1M.
-- Disco: 83,13 GiB (56,00 GiB de `model.qwp` + 27,13 GiB de `assets/ngram.bin`).
-- GPU recomendadas: Apple Silicon con memoria unificada de 128 GB (probado en M5 Max); no hay soporte documentado para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: solo en configuraciones Apple Silicon de gama alta; no en GPUs discretas convencionales por el formato propietario.
-- Despliegue: exclusivamente mediante el motor Qwegn v0.20.0+ (`qwg serve`, `qwg pull`); no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 2.572 tok/s a 4K, decodificacion de 44-116 tok/s segun modo, TTFT caliente de 8 ms; estado estacionario con 0 asignaciones de heap y 0 buffers Metal.
+- Memoria: 85,26 GiB planificados en modo residente con PLE en GPU y contexto de 4K; 58,20 GiB en modo streaming de PLE a 4K; 69,68 GiB a 1M con streaming; 102,95 GiB a 1M con PLE en GPU (q8).
+- Hardware objetivo: Mac de 128 GB de memoria unificada (probado en Apple M5 Max, Mac17,6). El pack esta etiquetado como apple-silicon y metal; no se indica soporte para CUDA.
+- GPU de consumo: no aplica en el sentido habitual; requiere Apple Silicon con memoria unificada suficiente. No hay datos de ejecucion en RTX 4090, A100 o H100.
+- Despliegue: exclusivamente mediante el motor Qwegn (`qwg pull`, `qwg serve`), version minima v0.20.0 y recomendada v0.52.0. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 1.611,8 a 2.413,0 tok/s segun contexto; decodificacion de 48,29 tok/s estandar y hasta 142,3 tok/s con especulacion; TTFT en caliente de 8 ms con cache de prefijo.
+- Almacenamiento: 83,13 GiB en disco (56,00 GiB de `model.qwp` y 27,13 GiB de `assets/ngram.bin`); se recomienda NVMe rapido para el modo streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Edge0-145B-hq8g32-hq4g64 | 145B (MoE) | 262K nativo / 1M cualificado | QWP1 + QNGRAM v3 | Apache 2.0 | Solo Qwegn |
-| Edge0-145B-NVFP4 (base) | 145B (MoE) | 262K | NVFP4 | Apache 2.0 | Motor compatible con NVFP4 |
-| Alternativas de 145B en GGUF | no disponible | no disponible | GGUF | no disponible | llama.cpp, Ollama |
-
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (MoE de ~145B con cuantizacion nativa para Apple Silicon), y las metricas publicadas corresponden a suites internas de Qwegn que no son directamente comparables con benchmarks estandar de otros modelos.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor Qwegn: los pesos en formato QWP1 y QNGRAM v3 no cargan en ninguna otra herramienta, lo que limita la portabilidad y crea riesgo de dependencia de un proyecto de nicho.
-- Idiomas soportados no documentados: no hay garantia de calidad multilingue ni de cobertura fuera del ingles.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones de veracidad factual.
-- Sesgos desconocidos: la model card no documenta sesgos demograficos, culturales ni de dominio.
-- Licencia Apache 2.0 permite uso comercial, pero el formato propietario y la dependencia del motor pueden condicionar el despliegue en produccion.
-- Rendimiento medido unicamente en Apple M5 Max; no hay datos para otros chips Apple ni para GPUs discretas.
-- El modo con streaming desde NVMe reduce memoria pero introduce latencia dependiente del almacenamiento.
-- Evaluaciones propias del autor sin verificacion independiente; los benchmarks estandar (MMLU, HumanEval) no estan publicados.
-- La tabla PLE de 27,13 GiB debe residir en GPU o transmitirse por NVMe; su gestion incorrecta puede provocar fallos de memoria.
+- Compatibilidad restringida: solo carga en Qwegn v0.20.0 o superior; no es un checkpoint safetensors, GGUF ni MLX, lo que impide usarlo con el ecosistema habitual de inferencia.
+- Hardware restringido: disenado y probado para Apple Silicon con Metal; no hay evidencia de funcionamiento en GPU NVIDIA o AMD.
+- Idiomas: no se especifica la cobertura linguistica, por lo que no se puede garantizar calidad multilingue.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion; el 73,9% en tareas agenticas sugiere que aproximadamente uno de cada cuatro casos falla y requiere validacion en produccion.
+- Sesgos: no hay informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento del modelo base.
+- Contexto: los 1M de tokens estan cualificados en modo q4 con streaming y q8 con PLE en GPU, pero la model card nativa declara 262.144 tokens; el rendimiento cae de 2.413 a 1.611,8 tok/s de prefill entre 5.2K y 358.7K.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo base Edge0/Edge0-145B-NVFP4 no incluye informacion sobre sus propios terminos en la documentacion disponible; conviene verificar la cadena de licencias antes de un despliegue comercial.
+- Memoria: el modo residente exige 85,26 GiB planificados a 4K y 102,95 GiB a 1M, lo que deja poco margen en un Mac de 128 GB si se ejecutan otras cargas.
+- Madurez: el repositorio tiene 82 descargas y 0 likes, y la version del motor recomendada es reciente; el soporte de la comunidad es limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qwegnai/Edge0-145B-hq8g32-hq4g64
+- Hugging Face: https://huggingface.co/qwegnai/Edge0-145B-hq8g32-hq4g64
 - Modelo base: https://huggingface.co/Edge0/Edge0-145B-NVFP4
-- Motor de inferencia Qwegn: https://github.com/qwegnai/qwegn
+- Motor Qwegn: https://github.com/qwegnai/qwegn

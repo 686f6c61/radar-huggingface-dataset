@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 81,
+  "downloads_30d": 82,
   "trending_score": 0,
   "parameters": 153543196,
   "parameters_human": "153.5M",
@@ -71,6 +71,114 @@
       "dataset": "Strange Lab test — Clotho subset. First ten seconds of 128 recordings.",
       "metric": "Reference Weight download (MB)",
       "value": 614.5
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Requests over 20 mixtures",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Mixtures of two five-second sounds",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Same choice as stock CLAP (out of 40)",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "SAM Audio target closer to requested source (out of 40)",
+      "value": 29
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "SAM Audio target beats input mix (out of 40)",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "SAM Audio target median SI-SDR (dB)",
+      "value": -5.56
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Louder file closer to requested source (out of 40)",
+      "value": 15
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Louder file beats input mix (out of 40)",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Louder file median SI-SDR (dB)",
+      "value": -9.74
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Compact CLAP closer to requested source (out of 40)",
+      "value": 36
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Compact CLAP beats input mix (out of 40)",
+      "value": 17
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Compact CLAP median SI-SDR (dB)",
+      "value": -0.82
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Filtered with target closer to requested source (out of 40)",
+      "value": 28
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Filtered with target beats input mix (out of 40)",
+      "value": 28
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Filtered with target median SI-SDR (dB)",
+      "value": 3.9
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Filtered with compact CLAP closer to requested source (out of 40)",
+      "value": 35
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Filtered with compact CLAP beats input mix (out of 40)",
+      "value": 35
+    },
+    {
+      "task": null,
+      "dataset": "ESC-10 controlled mixtures, 40 requests with SAM Audio Small Q8 on audio.cpp Metal and CLAP on CPU",
+      "metric": "Filtered with compact CLAP median SI-SDR (dB)",
+      "value": 5.77
     }
   ],
   "sources": []

@@ -2,97 +2,96 @@
 
 ## Resumen
 
-El modelo `sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-kto-r5` es un ajuste fino (fine-tuning) publicado en Hugging Face por el usuario sanggusti, derivado de un modelo base de la familia Qwen 3.5 de aproximadamente 2B de parametros (segun el identificador del repositorio). El entrenamiento se ha realizado mediante KTO (Kahneman-Tversky Optimization), una tecnica de alineacion por preferencias implementada en la libreria TRL, segun las etiquetas del repositorio y su nombre.
+El modelo `sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-kto-r5` es un checkpoint de ajuste fino derivado de `Qwen/Qwen3.5-2B`, publicado por el usuario sanggusti dentro de un estudio de ajuste por preferencias nativo (serie `s01c_language_medium`, seed 55). El ajuste emplea KTO (Kahneman-Tversky Optimization) mediante LoRA sobre el modelo base, con el objetivo de mejorar el rendimiento en razonamiento aritmetico en javanes (`jv`), un idioma de bajos recursos, usando pares de preferencia generados a partir de GSM8K traducido al javanes.
 
-El nombre del checkpoint sugiere que el ajuste se ha orientado a tareas de razonamiento matematico sobre el conjunto de datos GSM8K, posiblemente en una variante linguistica concreta (el sufijo "jv" podria referirse al javanes, aunque no hay confirmacion en la model card). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card es la plantilla autogenerada por Hugging Face sin contenido sustantivo: no se documentan datos de entrenamiento, hiperparametros, evaluacion ni licencia.
+El modelo resuelve un problema concreto de investigacion: medir cuanto puede mejorar un modelo pequeno (2B) en una tarea de matematicas de nivel escolar en un idioma de bajos recursos mediante tecnicas de preference tuning, sin degradar el rendimiento en ingles. Es relevante para la comunidad de NLP de bajos recursos porque documenta de forma reproducible la receta (datos, hiperparametros, evaluacion con intervalos de Wilson) y muestra una mejora de +3,11 puntos en javanes frente a una regresion minima de +0,30 en ingles.
 
-Se trata, por tanto, de un checkpoint experimental de investigacion, no de un modelo listo para produccion. Su interes radica en ser un ejemplo de ajuste KTO sobre un modelo pequeno orientado a matematicas, pero la ausencia de documentacion limita seriamente cualquier evaluacion rigurosa.
+Se trata de un artefacto de investigacion, no de un modelo listo para produccion: el autor lo etiqueta explicitamente como "research artifact". El repositorio ocupa 3,9 GB y se distribuye en formato safetensors bajo arquitectura `qwen3_5_text`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen 3.5, tipo `qwen3_5_text`) |
-| Parametros totales | 1.881.825.088 (~1,88 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF/AWQ no publicada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5_text`) |
+| Parametros totales | No disponible (el recuento no esta verificado; no se debe inferir del tamano del repo) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (max_length de entrenamiento: 3072 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Javanes (`jv`) como idioma objetivo de ajuste; ingles (`en`) evaluado como referencia de regresion |
+| Licencia | MIT (segun la model card; el campo de licencia de Hugging Face figura como no disponible) |
 | Formato de pesos | safetensors |
 | Libreria | transformers |
+| Pipeline | text-generation |
 | Tamano del repositorio | 3,9 GB |
-| Tecnica de ajuste | KTO (TRL) |
-| Fecha de publicacion | 2026-12-10 |
+| Modelo base | Qwen/Qwen3.5-2B |
+| Metodo de ajuste | KTO con LoRA (r=16, alpha=32, dropout=0,05, all-linear) |
+| Dataset de entrenamiento | sanggusti/gsm8k-jv-rft-pairs (325 filas, revision 0aacaf1a) |
+| Descargas / likes | 42 / 0 |
+| Fecha de creacion | 2026-12-10 |
+| Ultima actualizacion | 2026-12-16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al tipo `qwen3_5_text` declarado en las etiquetas del repositorio, es decir, un transformer decoder-only de la familia Qwen 3.5 con aproximadamente 1,88 mil millones de parametros. No se dispone de informacion sobre el numero de capas, dimension del modelo, cabezas de atencion, tipo de atencion (completa, lineal o hibrida) ni vocabulario, ya que la model card no aporta datos tecnicos.
+El checkpoint parte de `Qwen/Qwen3.5-2B`, un transformer de la familia Qwen3.5 con tag de arquitectura `qwen3_5_text`. Sobre ese modelo base se aplica un ajuste LoRA con rango 16, alpha 32 y dropout 0,05, entrenando todos los modulos lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `out_proj` y los modulos de proyeccion de entrada `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`). El metodo de optimizacion es KTO (Kahneman-Tversky Optimization), una variante de preference tuning que trabaja con senales binarias de deseabilidad en lugar de pares comparativos.
 
-El entrenamiento se ha realizado mediante KTO (Kahneman-Tversky Optimization), una variante de optimizacion por preferencias que, a diferencia de DPO, no requiere pares de respuestas emparejadas sino solo etiquetas binarias de "buena" o "mala" por respuesta. La libreria empleada es TRL. No hay informacion sobre el numero de pasos, el dataset exacto, la composicion del mismo, hiperparametros (learning rate, batch size, beta de KTO) ni sobre si se aplico RLHF adicional. El nombre del checkpoint apunta a GSM8K como tarea objetivo y a una variante linguistica "jv" (posiblemente javanes) con dificultad "medium", pero esto es una inferencia a partir del nombre, no un dato documentado.
+Los hiperparametros documentados son: learning rate 5e-06, batch size 4 (per_device 2 con acumulacion de gradiente 2), 3 epocas, scheduler coseno con warmup ratio 0,03 y 0,5 ciclos, `max_length` 3072, `beta` 0,1, `max_grad_norm` 1,0 y `train_on_inputs` activado. El dataset de entrenamiento es `sanggusti/gsm8k-jv-rft-pairs` (325 filas, cobertura 0,325), generado a partir de GSM8K traducido al javanes mediante rejection fine-tuning (RFT). No se documenta el numero total de tokens de entrenamiento ni la composicion completa del dataset mas alla de esa referencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta `conversational` en el repositorio).
-- Razonamiento matematico orientado a problemas de tipo GSM8K (inferido del nombre del checkpoint, no confirmado por evaluacion).
-- Ajuste por preferencias con KTO, lo que en principio alinea el estilo de respuesta hacia formatos considerados "buenos" por el anotador.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el sufijo "jv" sugiere javanes pero no esta confirmado).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto en javanes e ingles, con foco en razonamiento aritmetico de nivel escolar (GSM8K).
+- Resolucion de problemas matematicos de varios pasos, evaluada con el scorer `numeric_match_locale` a temperatura 0,0 y maximo de 2048 tokens de generacion.
+- Capacidad multilingue limitada: el ajuste se realiza sobre javanes, pero se preserva el rendimiento en ingles (regresion de +0,30 puntos, practicamente nula).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think).
+- No se documentan capacidades de codigo ni de generacion estructurada.
 
 ## Casos de uso
 
-- Investigacion sobre KTO: el checkpoint sirve como referencia para estudiar como afecta KTO a un modelo pequeno de 2B en tareas de razonamiento, comparando con el modelo base sin ajustar.
-- Experimentos academicos de razonamiento matematico: util para reproducir o analizar el comportamiento en problemas tipo GSM8K en un entorno controlado y de bajo coste computacional.
-- Prototipado de asistentes educativos de matematicas: con 1,88B de parametros puede desplegarse en hardware modesto para probar flujos de resolucion paso a paso, siempre con validacion humana.
-- Evaluacion de tecnicas de alineacion: comparar KTO frente a DPO o SFT sobre el mismo modelo base para medir diferencias en estilo y correccion.
-- Fine-tuning posterior: al ser un modelo pequeno y en safetensors, puede servir como punto de partida para ajustes adicionales en dominios especificos.
-- Pruebas de pipelines de TRL: ejemplo practico de integracion de checkpoints KTO en flujos de transformers y TRL.
-- No se recomienda su uso en produccion ni en atencion al cliente real sin una evaluacion exhaustiva previa, dada la ausencia de documentacion.
+- Investigacion en NLP de bajos recursos: el checkpoint sirve como punto de comparacion reproducible para estudiar el efecto de KTO con LoRA sobre un modelo de 2B en un idioma de bajos recursos, con datos, hiperparametros y evaluacion publicados.
+- Evaluacion de tecnicas de preference tuning: permite replicar el experimento `s01c_language_medium` y comparar KTO frente a otras variantes (DPO, ORPO) sobre el mismo modelo base y dataset.
+- Razonamiento aritmetico en javanes para educacion: el modelo puede resolver problemas de matematicas de nivel escolar en javanes, aunque con una precision del 26,61 % que lo hace adecuado solo para prototipos y no para uso educativo real.
+- Generacion de datos sinteticos en javanes: puede usarse como generador de borradores de soluciones matematicas que luego se filtran o se usan como datos de entrenamiento en pipelines de RFT.
+- Estudio de regresion multilingue: el checkpoint permite medir cuanto degrada (o no) el ajuste en un idioma de bajos recursos el rendimiento en ingles del modelo base, con datos de evaluacion publicados (1319 ejemplos en cada condicion).
+- Base para ajustes posteriores: al ser un LoRA sobre Qwen3.5-2B con licencia MIT, puede servir como punto de partida para experimentos adicionales de ajuste en javanes u otros idiomas indonesios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion con scorer `numeric_match_locale`, temperatura de decodificacion 0,0, maximo 2048 tokens. Intervalos de confianza de Wilson al 95 %. La referencia base es el modelo base evaluado en el mismo split; delta es la diferencia en puntos de precision.
+
+| Eval | Condicion | Precision | n | Base | Delta | Datos de evaluacion |
+|---|---|---|---|---|---|---|
+| en | Regresion en ingles, checkpoint KTO | 0,7938 [0,771; 0,815] | 1319 | 0,7908 | +0,30 | sanggusti/gsm8k-en@7b1298ef |
+| jv | Checkpoint KTO nativo | 0,2661 [0,243; 0,291] | 1319 | 0,2350 | +3,11 | sanggusti/gsm8k-jv@2b92d78b |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 3,8-4 GB solo para pesos, mas overhead de activaciones y cache KV (estimacion orientativa, no confirmada por el autor).
-- VRAM estimada en cuantizacion 8 bits: en torno a 2 GB; en 4 bits: en torno a 1,2-1,5 GB (estimaciones teoricas, no hay GGUF publicado).
-- GPU recomendadas: cualquier GPU consumer con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) deberia poder ejecutarlo en bf16; A100/H100 no son necesarias.
-- Cabe en GPU consumer: si, previsiblemente en la mayoria de tarjetas modernas con 8 GB o mas.
-- Opciones de despliegue: transformers (soporte nativo), vLLM y TGI si la arquitectura `qwen3_5_text` esta soportada por esas herramientas; llama.cpp/Ollama requeririan conversion a GGUF, no publicada.
+- VRAM estimada para inferencia: no disponible de forma verificada. El recuento de parametros no esta confirmado y el autor advierte explicitamente de no inferir tamano de pesos ni VRAM a partir del tamano del repositorio (3,9 GB, que incluye pesos del modelo base y adaptadores).
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible; no se puede confirmar sin conocer el recuento real de parametros.
+- Opciones de despliegue: el modelo usa la libreria `transformers` y el pipeline `text-generation`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-kto-r5 | ~1,88B | no disponible | no disponible | Hugging Face, 0 descargas |
-| Qwen2.5-Math-1.5B (referencia de la familia) | ~1,5B | 4K-32K segun variante | Apache 2.0 (segun variante) | Ampliamente disponible |
-| Qwen2.5-1.5B-Instruct | ~1,5B | 32K | Apache 2.0 | Ampliamente disponible |
-| DeepSeek-Math-7B | ~7B | 4K | Licencia propia | Hugging Face |
-
-La comparativa es aproximada: no hay datos de rendimiento del checkpoint evaluado, por lo que solo se comparan parametros, contexto y licencia. El modelo de sanggusti carece de licencia declarada, lo que lo hace menos apto para uso comercial que las alternativas con licencia Apache 2.0.
+No se dispone de datos suficientes para una comparativa rigurosa: no hay benchmarks publicados de alternativas en la informacion proporcionada y el recuento de parametros del propio modelo no esta verificado. Como referencia estructural, el modelo se compara internamente con su base `Qwen/Qwen3.5-2B` en la tabla de evaluacion (delta de +3,11 puntos en javanes y +0,30 en ingles). No disponible para comparativas con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Model card autogenerada y vacia: no hay informacion sobre datos, hiperparametros, evaluacion ni uso previsto.
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor.
-- Sin benchmarks publicados: imposible verificar la calidad del ajuste KTO ni compararlo con el modelo base.
-- Riesgo de alucinacion: inherente a los modelos de ~2B, especialmente en matematicas multi-paso.
-- Sesgos: desconocidos, al no documentarse el dataset de preferencias ni el proceso de anotacion.
-- Idioma: no confirmado; el sufijo "jv" sugiere javanes, lo que podria degradar el rendimiento en castellano o ingles.
-- 0 descargas y 0 likes: sin validacion por parte de la comunidad.
-- Fecha de creacion futura (2026-12-10) en los metadatos: conviene verificar la integridad del repositorio antes de usarlo.
-- No apto para produccion sin evaluacion independiente.
+- Artefacto de investigacion: el autor lo etiqueta explicitamente como "research artifact; see the study reports for scope". No esta pensado para produccion.
+- Precision baja en javanes: 26,61 % en GSM8K-jv, insuficiente para aplicaciones reales de resolucion de problemas matematicos.
+- Riesgo de alucinacion: no se documenta evaluacion especifica de alucinacion; el modelo es un ajuste de preferencias sobre un base de 2B, con capacidad limitada de razonamiento.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Limitaciones de contexto e idioma: la ventana de contexto no esta documentada; el entrenamiento uso `max_length` 3072 y el ajuste se limita a javanes e ingles.
+- Restricciones de licencia: la model card declara MIT, pero el campo de licencia de Hugging Face figura como no disponible; conviene verificar la licencia del modelo base Qwen3.5-2B antes de uso comercial.
+- Sin datos de cuantizacion ni de despliegue en produccion: no se documentan formatos GGUF ni recetas de inferencia optimizada.
+- Descargas y likes muy bajos (42 y 0), lo que sugiere un uso limitado y poca validacion externa de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-kto-r5
-- Paper de KTO (referencia de la tecnica, citado en las etiquetas): https://arxiv.org/abs/2402.01306
-- Paper del calculador de impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
-- Calculadora ML Impact: https://mlco2.github.io/impact
-- Libreria TRL: https://github.com/huggingface/trl
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-jv-rft-pairs
+- Dataset de evaluacion en javanes: https://huggingface.co/datasets/sanggusti/gsm8k-jv
+- Dataset de evaluacion en ingles: https://huggingface.co/datasets/sanggusti/gsm8k-en
+- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios de codigo ni demos adicionales.

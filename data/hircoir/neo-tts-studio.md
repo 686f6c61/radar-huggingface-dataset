@@ -2,99 +2,94 @@
 
 ## Resumen
 
-neo-tts-studio es un proyecto de síntesis de voz (text-to-speech) publicado en Hugging Face por el usuario HirCoir bajo licencia MIT. Por las etiquetas del repositorio (piper, vits, trainer, cpp, libtorch, cuda, voice-training, linux) se trata de un paquete orientado al entrenamiento y la inferencia de modelos de la familia VITS, con un componente de entrenamiento propio ("trainer") y un motor de inferencia en C++ sobre libtorch con soporte CUDA, en lugar de un checkpoint aislado listo para usar. El repositorio ocupa 4,1 GB, un tamaño coherente con un paquete que incluye código, dependencias binarias y artefactos de modelo, más que con un único checkpoint de pesos.
+Neo TTS Studio es un proyecto de código abierto publicado por el usuario HirCoir en Hugging Face, orientado al entrenamiento y la inferencia de modelos de síntesis de voz (text-to-speech) basados en la arquitectura Piper/VITS. El repositorio integra componentes en PyTorch, C++ y LibTorch, con soporte explícito para CUDA y Linux, lo que sugiere un enfoque mixto entre entrenamiento en Python y despliegue optimizado en C++ para producción.
 
-El problema que aborda es el de la formación de voces personalizadas y su despliegue en producción: el "trainer" permitiría ajustar modelos VITS/Piper con datos de voz propios, y el motor C++ con libtorch y CUDA apuntaría a inferencia de baja latencia fuera del ecosistema Python. La integración con Piper es relevante porque ese ecosistema está diseñado para síntesis de voz local, rápida y ligera, lo que encaja con despliegues en edge y en servidores sin GPU dedicada.
+El proyecto se presenta como un "studio" más que como un modelo aislado: combina herramientas de entrenamiento de voces (voice-training) con el runtime de inferencia de Piper, el sistema de TTS ligero y rápido desarrollado originalmente para dispositivos de baja potencia. Con un tamaño de repositorio de 4,8 GB, es plausible que incluya checkpoints, voces preentrenadas o datasets de ejemplo, aunque la información pública disponible no detalla su composición interna.
 
-Ahora bien, la información pública disponible es muy escasa: no se declaran idiomas soportados, no hay resultados de benchmarks, el repositorio no tiene descargas ni "likes" y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face. Cualquier evaluación de calidad de voz, latencia o parámetros concretos exige descargar el repositorio y ejecutar pruebas propias.
+Su relevancia radica en que Piper/VITS es una de las pocas familias de TTS open source con inferencia en tiempo real sobre CPU y GPU modestas, y este proyecto añade un flujo de entrenamiento de voces propio. La licencia MIT y el acceso restringido (gated) son los dos datos operativos más importantes para evaluar su adopción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS), con integracion declarada en el ecosistema Piper; no se detalla la variante exacta |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) sobre runtime Piper |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de texto a voz; la entrada es texto fonemizado, no una ventana de contexto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible; el repositorio usa PyTorch y libtorch (C++), por lo que se presupone checkpoint PyTorch y posible artefacto TorchScript, sin confirmar |
-| Tamano del repositorio | 4,1 GB |
-| Pipeline declarado | text-to-speech |
+| Formato de pesos | PyTorch (checkpoints), con runtime C++/LibTorch; no se especifica GGUF ni ONNX |
 | Libreria | pytorch |
-| Plataforma objetivo | Linux (tag "linux"), con backend CUDA |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Tamano del repositorio | 4,8 GB |
+| Pipeline | text-to-speech |
+| Plataformas | Linux, CUDA |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta "vits" situa el modelo en la familia VITS, una arquitectura end-to-end que combina un encoder de texto, un predictor de duraciones y un decoder generativo condicionado por alineamientos obtenidos con monotonic alignment search, entrenada con un objetivo adversarial (GAN) más una reconstrucción en el dominio espectral y una pérdida de KL sobre la variable latente. Este diseño produce voz de calidad razonable sin necesidad de un vocoder externo ni de alineamientos fonéticos supervisados, y es la base sobre la que se construyó Piper para inferencia ligera. La etiqueta "piper" indica compatibilidad o reutilización de ese ecosistema, pero la ficha del repositorio no concreta si el modelo incluido es un checkpoint Piper estándar, una variante modificada o únicamente la infraestructura para producirlos.
+La arquitectura subyacente es VITS, un modelo end-to-end de síntesis de voz que combina un codificador de texto, un prior variacional sobre representaciones acústicas, un decoder generativo basado en flujos normalizadores y un discriminador adversarial (GAN) para mejorar la calidad perceptual del audio. VITS se caracteriza por generar waveforms directamente desde texto sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el pipeline.
 
-El repositorio se presenta además como "trainer", es decir, incluye herramientas de entrenamiento y ajuste de voces ("voice-training"). No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset, los idiomas de los datos, ni si se aplicaron etapas de RLHF/DPO (poco habituales en TTS). El componente diferencial declarado es el motor de inferencia en C++ sobre libtorch con aceleración CUDA, que permitiría ejecutar el modelo sin depender de Python y reducir overhead en producción. No hay información pública sobre innovaciones adicionales como decodificación especulativa, atención lineal o destilación.
+Piper es el runtime de inferencia que envuelve a VITS y lo optimiza para ejecución en CPU y GPU con modelos cuantizados o en fp32. El repositorio de Neo TTS Studio añade componentes de entrenamiento (trainer) en PyTorch y bindings en C++/LibTorch, lo que permite tanto reentrenar voces como desplegar la inferencia fuera de Python. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco habituales en TTS). Tampoco se documentan innovaciones técnicas específicas más allá de la integración Piper + trainer.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (pipeline text-to-speech), usando arquitectura VITS.
-- Entrenamiento y ajuste fino de voces propias mediante el componente "trainer" incluido en el repositorio.
-- Inferencia nativa en C++ sobre libtorch, con backend CUDA para aceleración por GPU.
-- Soporte de flujo de trabajo en Linux, segun las etiquetas del repositorio.
-- Integracion declarada con Piper, lo que en principio permitiria reutilizar tooling y formatos de ese ecosistema (no confirmado en detalle).
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo TTS).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo "thinking", visión, audio de entrada, clonación de voz zero-shot): no disponibles en la informacion proporcionada.
+- Síntesis de voz a partir de texto (text-to-speech) mediante la arquitectura VITS.
+- Entrenamiento de voces personalizadas (voice-training) mediante el trainer incluido.
+- Inferencia optimizada en C++ con LibTorch, apta para despliegue fuera de Python.
+- Soporte de aceleración por GPU con CUDA.
+- Ejecución en Linux como plataforma principal.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- No se documenta capacidad multilingüe ni cambio de idioma dinámico.
+- No se documentan modos especiales como thinking, visión o audio de entrada.
 
 ## Casos de uso
 
-- Generación de voces sintéticas para lectura de contenido: el modelo puede integrarse en un pipeline de texto a audio para convertir artículos o documentación en ficheros de audio, aprovechando que VITS genera waveform directamente sin vocoder separado.
-- Entrenamiento de una voz corporativa propia: el "trainer" incluido permite ajustar el modelo con grabaciones de un locutor concreto para obtener una voz de marca consistente en todos los productos de audio de la empresa.
-- Asistentes de voz embebidos en Linux: el motor C++ con libtorch evita la dependencia de un runtime Python, lo que facilita el despliegue en dispositivos o contenedores con recursos limitados y arranque rápido.
-- Síntesis en tiempo real para aplicaciones de accesibilidad: lectura de pantalla para personas con discapacidad visual, donde la latencia baja y la ejecución local son requisitos críticos y no se puede depender de una API en la nube.
-- Generación de audio para pruebas y datos sintéticos: producir locuciones de forma masiva para testear sistemas de reconocimiento de voz o para aumentar datasets de ASR con voces controladas.
-- Audioguías y contenido educativo: generar narraciones en varios estilos o velocidades a partir de guiones, sustituyendo la locución manual en catálogos extensos donde el coste por hora de estudio no es viable.
-- Integración en pipelines de CI/CD de audio: automatizar la regeneración de locuciones cuando cambia un guion, verificando que el audio generado cumple los umbrales de calidad antes de publicar.
+- **Generación de audiolibros y narración**: el modelo puede sintetizar texto largo en voz de forma local, sin depender de APIs de terceros, lo que resulta adecuado para proyectos editoriales que requieren privacidad y control sobre la voz.
+- **Asistentes de voz embebidos en dispositivos**: al ejecutarse sobre Piper con runtime C++/LibTorch, es viable integrarlo en dispositivos Linux de recursos limitados (Raspberry Pi, mini-PC) para asistentes offline.
+- **Accesibilidad y lectura de pantalla**: conversión de texto a voz para personas con discapacidad visual, con la ventaja de que el modelo puede entrenarse con voces específicas y ajustarse a preferencias del usuario.
+- **Locución para vídeo y contenido**: generación de pistas de voz para vídeos explicativos, tutoriales o podcasts, con la posibilidad de entrenar una voz propia mediante el trainer incluido.
+- **Sistemas de atención telefónica automatizada**: integración en IVR o centralitas para mensajes pregrabados dinámicos, aprovechando la baja latencia de Piper en CPU.
+- **Investigación en síntesis de voz**: uso del trainer para experimentar con datasets propios, comparar configuraciones de VITS y evaluar calidad perceptual con métricas MOS.
+- **Prototipado de interfaces conversacionales**: generación rápida de respuestas habladas en prototipos de chatbots o agentes, sin coste por token de API.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas objetivas (MOS, WER del texto sintetizado, latencia medida) ni comparaciones con otros sistemas TTS, y la búsqueda web realizada no ha devuelto documentación técnica asociada al proyecto.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de la familia arquitectónica (VITS), estos modelos suelen ocupar del orden de decenas a unos pocos cientos de MB en precisión completa, por lo que la inferencia cabría en GPUs de gama baja; esta cifra es una estimación por familia y no un dato del repositorio.
-- GPU recomendadas: no disponible. El tag "cuda" indica soporte de aceleración por GPU, pero no se especifican modelos ni versiones de compute capability.
-- Cabe en GPU de consumo: no confirmado; por el tamaño típico de la familia VITS/ Piper es esperable que sí en RTX 3060/4060 o superiores, pero no hay validación publicada.
-- Opciones de despliegue: el propio motor C++ con libtorch incluido en el repositorio es la vía declarada. La integración con Piper abriría la puerta a runtimes ligeros tipo ONNX Runtime, y la librería base es PyTorch, por lo que la ejecución en Python también sería posible. Compatibilidad con vLLM, TGI, llama.cpp u Ollama: no disponible (estas herramientas están orientadas a modelos de lenguaje, no a TTS).
-- Latencia y throughput: no disponibles; no se publican mediciones de RTF (real-time factor) ni de audio generado por segundo.
-- Almacenamiento: el repositorio completo ocupa 4,1 GB, cantidad a tener en cuenta en imágenes de contenedor y en despliegues en edge.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; los modelos Piper/VITS típicos suelen ejecutarse en CPU y en GPU con menos de 2 GB de VRAM, pero este dato no está confirmado para este repositorio.
+- GPU recomendadas: no disponible; el repositorio declara soporte CUDA, por lo que cualquier GPU NVIDIA con CUDA compatible debería ser utilizable.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente, pero Piper está diseñado para ejecutarse en hardware modesto, incluida CPU.
+- Opciones de despliegue: runtime C++/LibTorch incluido; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / alcance | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| neo-tts-studio (HirCoir) | no disponible | TTS + trainer + motor C++ | sin benchmarks publicados | MIT | Hugging Face, acceso restringido |
-| Piper (rhasspy/piper) | no disponible (checkpoints ligeros por voz) | TTS local, orientado a edge | sin cifras verificadas en esta ficha | MIT | Publico, muy extendido |
-| Coqui TTS (familia VITS) | no disponible | TTS + entrenamiento en Python | sin cifras verificadas en esta ficha | codigo Apache 2.0; pesos con licencias variables | Publico |
-| XTTS-v2 (Coqui) | no disponible en esta ficha | TTS multilingue con clonacion de voz | sin cifras verificadas en esta ficha | licencia de modelo no comercial | Publico con restricciones |
+| Neo TTS Studio (HirCoir) | VITS / Piper | no disponible | no aplica | MIT | Hugging Face (gated) |
+| Piper (rhasspy) | VITS | no disponible | no aplica | MIT | GitHub / Hugging Face |
+| Coqui TTS (XTTS) | VITS / GPT-based | no disponible | no aplica | MPL 2.0 / CPML | GitHub / Hugging Face |
+| Bark (Suno) | Transformer autorregresivo | no disponible | no aplica | MIT | GitHub / Hugging Face |
 
-La comparación cuantitativa no es posible con la información disponible. Cualitativamente, la propuesta diferencial de neo-tts-studio frente a Piper y Coqui TTS sería empaquetar entrenamiento y un motor de inferencia C++/libtorch en un único repositorio, con licencia MIT, mientras que Piper se centra en inferencia ligera ya entrenada y Coqui TTS en un framework Python más amplio.
+La comparativa se limita a señalar que Neo TTS Studio se apoya en Piper/VITS, por lo que su rendimiento y huella de recursos serán cercanos a los de Piper, mientras que Coqui XTTS y Bark apuestan por modelos más pesados con mayor expresividad pero mayores requisitos de cómputo. No se dispone de datos de benchmarks para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica publicada: no hay model card detallada, ni paper, ni guía de uso, lo que eleva el coste de adopción y el riesgo de comportamiento inesperado.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, lo que puede bloquear automatizaciones y flujos de CI que necesiten el repositorio.
-- Sin datos de benchmarks ni de calidad de voz (MOS, inteligibilidad, naturalidad): no es posible comparar objetivamente con alternativas antes de probarlo.
-- Idiomas no declarados: se desconoce si el modelo cubre castellano, inglés u otras lenguas, y con qué cobertura fonética.
-- Sin métricas de latencia ni de consumo: no se puede garantizar cumplimiento de requisitos de tiempo real en producción.
-- Riesgo de artefactos y alucinación acústica: como todo modelo generativo de audio, puede producir prosodia incorrecta, ruidos o pronunciaciones erróneas en textos fuera de dominio, sin que haya evaluaciones publicadas que acoten el problema.
-- Sesgos: al no documentarse la composición del dataset de entrenamiento, no se puede evaluar el sesgo de acento, género o registro de las voces resultantes.
-- Licencia MIT sobre el repositorio, pero conviene verificar que los pesos y los datos de entrenamiento tengan derechos compatibles con uso comercial; el titular de la licencia no aclara la procedencia de los datos.
-- Madurez del proyecto: cero descargas y cero "likes" en el momento de la consulta, con creación y última actualización el mismo día, lo que sugiere un proyecto recién publicado y sin validación por parte de la comunidad.
-- Los resultados de la búsqueda web realizada no contienen información técnica sobre este modelo; no se han podido contrastar datos con fuentes independientes.
+- **Acceso restringido (gated)**: el repositorio requiere aceptar condiciones en Hugging Face antes de descargarlo, lo que puede bloquear pipelines automatizados.
+- **Idiomas no documentados**: no se especifica qué idiomas soporta el modelo; en Piper/VITS el idioma depende de la voz entrenada, por lo que el soporte real será el de las voces incluidas.
+- **Sin benchmarks publicados**: no hay métricas objetivas (MOS, WER, latencia) que permitan evaluar la calidad de la síntesis.
+- **Documentación escasa**: el repositorio no detalla la composición de los 4,8 GB ni los checkpoints incluidos.
+- **Riesgo de alucinación en TTS**: los modelos VITS pueden producir artefactos, prosodia incorrecta o pronunciaciones erróneas en texto fuera de dominio; conviene validar con muestras reales.
+- **Sesgos de voz**: si las voces se entrenan con datasets limitados, pueden heredar sesgos de género, acento o edad; no se documenta la composición de los datos de entrenamiento.
+- **Licencia MIT**: permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de producción.
+- **Plataforma**: soporte declarado para Linux y CUDA; no se documenta compatibilidad con Windows ni macOS.
+- **Madurez del proyecto**: 0 descargas y 0 likes en el momento de la consulta; se trata de un proyecto recién creado (noviembre de 2026) sin validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HirCoir/neo-tts-studio
-- Repositorio de referencia del ecosistema Piper: no disponible en la informacion proporcionada
-- Paper de VITS (articulo original de la arquitectura): no disponible en la informacion proporcionada
-- Repositorio o demo del "trainer": no disponible en la informacion proporcionada
-- Documentacion del motor C++/libtorch: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/HirCoir/neo-tts-studio
+- Piper (runtime subyacente): https://github.com/rhasspy/piper
+- VITS (paper original): https://arxiv.org/abs/2106.06103

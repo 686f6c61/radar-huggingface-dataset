@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Supervise-GGUF es la versión cuantizada en formato GGUF del modelo Qwen4-35B-A3B-Supervise, un ajuste fino de tipo agente orientado a terminal Linux e ingeniería de software sobre la base Qwen4-35B-A3B de Alibaba Qwen. Lo publica el usuario Rumiii en Hugging Face bajo licencia Apache 2.0. El modelo está pensado para ejecutarse en local mediante llama.cpp, Ollama o LM Studio, y resuelve el problema de desplegar un agente de terminal capaz de razonar, emitir comandos de shell estructurados y operar sobre repositorios de código sin depender de APIs en la nube.
+Qwen4-35B-A3B-Supervise-GGUF es la version cuantizada en formato GGUF de Qwen4-35B-A3B-Supervise, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) afinado para actuar como agente de terminal Linux e ingenieria de software. Lo publica el usuario Rumiii en Hugging Face como cuantizacion del modelo base Rumiii/Qwen4-35B-A3B-Supervise, que a su vez deriva de Qwen/Qwen4-35B-A3B. El modelo combina unos 35.000 millones de parametros regulares con una tabla n-gram de unos 20.000 millones de parametros (55.518.065.792 parametros totales segun los metadatos del Hub), de los cuales solo unos 3.000 millones estan activos por token.
 
-La arquitectura es un transformer de mezcla de expertos (MoE) con 35B parámetros totales y aproximadamente 3B activos por token, lo que permite un rendimiento de inferencia propio de un modelo mucho más pequeño manteniendo la capacidad de uno grande. Según la model card, soporta una ventana de contexto de 1M tokens, capacidades de visión mediante un proyector multimodal (mmproj) y decodificación especulativa mediante una cabeza de predicción multi-token (MTP). El ajuste se realizó sobre el dataset OpenThoughts-Agent-SFT-10K con el modo de razonamiento activado.
-
-Este lanzamiento es relevante porque empaqueta en un único repositorio GGUF todos los componentes necesarios para un agente local completo: pesos cuantizados en seis niveles (de Q2_K a Q8_0), proyector de visión y cabeza MTP. El tamaño del repositorio es de 221,8 GB y el modelo base en safetensors declara 55.518.065.792 parámetros reales, cifra que no coincide exactamente con los 35B del nombre comercial, probablemente por incluir capas adicionales o el proyector.
+La relevancia de esta ficha radica en que ofrece el modelo en cuantizaciones listas para llama.cpp, Ollama y LM Studio, con soporte de contexto largo (1 millon de tokens segun la model card), entrada de imagenes mediante proyector multimodal, cabeza MTP para decodificacion especulativa y un enfoque explicito de defensa frente a inyeccion de prompts. El pipeline declarado es image-text-to-text y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) |
-| Parametros totales | 55.518.065.792 (según safetensors del modelo base); nombre comercial 35B |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | 1M tokens (según model card); ejemplo de despliegue con `-c 32768` |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q8_0; proyector de visión en BF16; cabeza MTP en Q8_0 |
-| Idiomas soportados | Inglés (declarado en la model card) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con tabla n-gram adicional y cabeza MTP |
+| Parametros totales | 55.518.065.792 (35B regulares + ~20B de tabla n-gram) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | 1.000.000 tokens (segun la model card) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q8_0; mmproj en BF16; MTP en Q8_0 |
+| Idiomas soportados | Ingles (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp), con mmproj separado para vision y fichero MTP separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos con 35B parámetros totales y unos 3B activos por token, lo que reduce el coste computacional de la inferencia manteniendo la capacidad de un modelo de mayor tamaño. Incluye un proyector multimodal para entrada de imágenes (pipeline image-text-to-text) y una cabeza de predicción multi-token (MTP) que actúa como borrador para decodificación especulativa, activable con `--spec-type draft-mtp` en compilaciones de llama.cpp que lo soporten.
+El modelo es un transformer de tipo Mixture-of-Experts con aproximadamente 35.000 millones de parametros regulares y unos 3.000 millones activos por token, al que se anade una tabla n-gram de unos 20.000 millones de parametros que se consulta por busqueda y puede permanecer en disco (SSD) sin cargarse en memoria. Incluye ademas una cabeza MTP (multi-token prediction) para decodificacion especulativa y un proyector multimodal (mmproj) que habilita la entrada de imagenes. Segun la model card, el modelo base fue afinado con el modo de razonamiento activado (thinking on) y sobre el dataset open-thoughts/OpenThoughts-Agent-SFT-10K, orientado a tareas de agente.
 
-El ajuste fino se realizó sobre el dataset OpenThoughts-Agent-SFT-10K, orientado a tareas de agente, y según la model card se entrenó con el modo de razonamiento activado (`reasoning_effort="high"`, `preserve_thinking=True`). No se detalla en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO adicionales. La model card menciona defensa contra inyección de prompts como una de las capacidades buscadas, pero no se aportan detalles técnicos sobre cómo se implementó.
+La model card indica que el modelo fue entrenado para tratar la salida de terminal, ficheros y logs como datos y no como ordenes, lo que apunta a un entrenamiento especifico en defensa frente a inyeccion de prompts. No se dispone de informacion sobre el numero total de tokens de preentrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion GGUF la realiza Rumiii sobre el modelo base Qwen4-35B-A3B-Supervise.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en cadena de pensamiento con modo de razonamiento activado.
-- Agente de terminal Linux: emite comandos de shell y estructuras JSON con los campos `analysis`, `plan`, `commands` y `task_complete` (formato terminus-2).
-- Ingeniería de software: resolución de tareas de tipo SWE-bench, edición de código y operaciones sobre repositorios.
-- Uso de herramientas y function calling, con salida estructurada en JSON.
-- Razonamiento multi-paso y planificación de agentes.
-- Capacidades de visión mediante el proyector mmproj (entrada image-text-to-text).
-- Decodificación especulativa mediante la cabeza MTP.
-- Contexto largo de hasta 1M tokens según la model card.
-- Capacidades multilingües limitadas: solo se declara inglés.
-- Defensa contra inyección de prompts (mencionada en los tags, sin detalles técnicos).
+- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think), que la model card recomienda mantener activado.
+- Agente de terminal Linux: ejecucion de comandos, lectura de resultados, comprobacion del propio trabajo y uso de bash.
+- Ingenieria de software y tareas de tipo SWE-bench (segun las etiquetas del modelo).
+- Soporte de tool calling y function calling, con salida estructurada en JSON.
+- Razonamiento multi-paso y cadenas de pensamiento (chain-of-thought).
+- Contexto largo de hasta 1 millon de tokens, adecuado para sesiones de agente extensas.
+- Capacidades multimodales de vision mediante el proyector mmproj (entrada de imagenes).
+- Defensa frente a inyeccion de prompts (prompt-injection-defense).
+- Decodificacion especulativa mediante la cabeza MTP.
+- Multilingue limitado: la model card solo declara ingles.
 
 ## Casos de uso
 
-- Agente de terminal automatizado: el modelo puede recibir una tarea de administración de sistemas y devolver una secuencia de comandos bash estructurados en JSON, lo que permite integrarlo en un bucle de ejecución y verificación sobre máquinas Linux.
-- Resolución de incidencias en repositorios: con su entrenamiento en SWE y su contexto largo, puede analizar un repositorio, localizar el fallo y proponer un parche, integrándose en pipelines de CI/CD para triaje automático.
-- Asistente de DevOps: automatización de tareas de despliegue, diagnóstico de logs y generación de scripts de infraestructura, aprovechando la salida estructurada para encadenar acciones.
-- Automatización de soporte técnico en terminal: interpretación de errores de sistema y propuesta de comandos de corrección, con la ventaja de ejecutarse en local sin enviar datos a la nube.
-- Análisis de capturas de pantalla o diagramas: gracias al proyector de visión, puede interpretar imágenes de terminales o documentación técnica y traducirlas en comandos.
-- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (33,08 GB) y Q3_K_M (26,55 GB) permiten ejecutar el modelo en GPUs de 48 GB o 32 GB, o con offload de expertos a CPU en GPUs de 24 GB.
-- Prototipado de agentes de código en local: con llama.cpp u Ollama, un equipo puede experimentar con un agente de terminal sin costes de API, usando la cabeza MTP para acelerar la generación.
+- Agente de terminal autonomo: el modelo puede inspeccionar el entorno, ejecutar comandos bash, leer la salida y verificar sus resultados en bucle, gracias a su entrenamiento especifico en tareas de terminal y a su contexto de 1M tokens.
+- Automatizacion de DevOps: gestion de despliegues, diagnostico de logs y ejecucion de scripts en maquinas Linux, tratando la salida de terminal como datos no confiables para resistir inyeccion de prompts.
+- Asistente de ingenieria de software: resolucion de issues y generacion de parches en repositorios, con soporte de tool calling para invocar herramientas de compilacion y pruebas.
+- Pipelines de CI/CD: integracion como agente que ejecuta pruebas, interpreta fallos y propone correcciones, con salida JSON estructurada para encadenar con otras herramientas.
+- Analisis de imagenes tecnicas: capturas de pantalla de terminales, diagramas de arquitectura o interfaces de error, procesadas mediante el proyector multimodal mmproj.
+- Sesiones de agente de larga duracion: tareas que requieren mantener contexto extenso (hasta 1M tokens) con cuantizaciones Q5_K_M o Q8_0 para preservar la calidad del JSON estructurado.
+- Despliegue local en estaciones de trabajo: ejecucion con llama.cpp, Ollama o LM Studio en equipos con GPU de consumo, aprovechando el offload de expertos a CPU y la tabla n-gram en SSD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Las etiquetas del modelo mencionan terminal-bench, terminus-2 y swe-bench, pero la model card no incluye cifras numericas de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización (la model card suma 6-10 GB adicionales para la caché KV, más en sesiones de agente largas):
-  - Q2_K: 22,98 GB de pesos, ~28 GB de memoria total.
-  - Q3_K_M: 26,55 GB de pesos, ~32 GB de memoria total.
-  - IQ4_XS: 28,61 GB de pesos, ~34 GB de memoria total.
-  - Q4_K_M: 33,08 GB de pesos, ~40 GB de memoria total.
-  - Q5_K_M: 37,61 GB de pesos, ~44 GB de memoria total.
-  - Q8_0: 55,02 GB de pesos, ~62 GB de memoria total.
-- GPU recomendadas según la model card: 32 GB para Q2_K o Q3_K_M, 48 GB para IQ4_XS y Q4_K_M, 48-64 GB para Q5_K_M, 80 GB para Q8_0.
-- Cabe en GPU de consumo con offload de expertos a CPU: con `--n-cpu-moe N` o `--cpu-moe` se pueden mantener los expertos en RAM del sistema y ejecutar una cuantización mayor en una GPU de 24 GB.
-- Macs con memoria unificada: 48 GB para IQ4_XS, 64 GB para Q4_K_M y Q5_K_M, 96 GB o más para Q8_0.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (`ollama run hf.co/...`), LM Studio.
-- Componentes adicionales: mmproj en BF16 (0,84 GB) para visión; cabeza MTP en Q8_0 (1,86 GB) para decodificación especulativa.
-- Latencia y throughput: no disponibles en la información proporcionada. La model card advierte que las cuantizaciones I-quant son más lentas que las K-quant en CPU y Apple Metal.
+- VRAM/RAM estimada segun la model card (con la tabla n-gram en SSD / con todo cargado):
+  - Q2_K: ~18 GB / ~31 GB (24,7 GB en disco)
+  - Q3_K_M: ~21 GB / ~35 GB (28,5 GB en disco)
+  - IQ4_XS: ~22 GB / ~37 GB (30,7 GB en disco)
+  - Q4_K_M: ~25 GB / ~42 GB (35,5 GB en disco)
+  - Q5_K_M: ~28 GB / ~47 GB (40,4 GB en disco)
+  - Q8_0: ~40 GB / ~65 GB (59,1 GB en disco)
+- Proyector de vision mmproj BF16: 0,90 GB adicionales; cabeza MTP Q8_0: 2,0 GB adicionales.
+- GPU recomendadas: no disponibles de forma explicita; por los tamanos, Q4_K_M con offload de expertos a CPU cabe en GPU de consumo de 24 GB (por ejemplo RTX 4090) combinando RAM del sistema, y las cuantizaciones mayores requieren GPU de 40-80 GB (A100, H100) o configuraciones con offload.
+- Opciones de despliegue: llama.cpp (soporte de Qwen4 desde el PR #33626), Ollama (build que soporte la arquitectura Qwen4), LM Studio.
+- Ajustes recomendados por la model card: `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU` para mantener la tabla n-gram en disco; `--n-cpu-moe N` o `--cpu-moe` para offload de expertos a RAM; temperatura 1.0, top-p 0.95, top-k 20, min-p 0.0.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Supervise-GGUF | 35B totales / ~3B activos (MoE) | 1M tokens | Apache 2.0 | GGUF | Hugging Face |
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos (MoE) | No disponible | No disponible | safetensors | Hugging Face |
-| Modelos de agente de terminal de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Supervise-GGUF | 55,5B totales (~3B activos) | 1M tokens | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (base) | ~35B regulares + tabla n-gram | no disponible | Apache 2.0 (segun modelo base) | Pesos completos en Hugging Face |
+| Qwen4-35B-A3B-Supervise (sin cuantizar) | 55,5B totales (~3B activos) | 1M tokens | Apache 2.0 | Pesos completos en Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No se dispone de datos de rendimiento comparado con otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara inglés como idioma soportado; el rendimiento en castellano no está verificado.
-- La model card advierte que las cuantizaciones agresivas pueden romper la salida JSON estructurada; para uso como agente recomienda Q5_K_M o Q8_0.
-- El modo de razonamiento debe permanecer activado; desactivarlo puede degradar el comportamiento para el que fue ajustado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en la generación de comandos de shell que se ejecutarán en producción; se recomienda validación y sandboxing.
-- No se detallan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
-- La cifra de parámetros reales (55.518.065.792) no coincide con el nombre comercial (35B), lo que puede generar confusión sobre el tamaño efectivo.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset de ajuste pueden tener condiciones adicionales no detalladas.
-- El contexto de 1M tokens no está verificado empíricamente y el ejemplo de despliegue de la model card usa 32.768 tokens.
-- El repositorio ocupa 221,8 GB, lo que exige espacio de almacenamiento considerable si se descargan todas las cuantizaciones.
+- Solo declara soporte de ingles; el rendimiento en castellano no esta documentado.
+- La cuantizacion agresiva (Q2_K, Q3_K_M) puede degradar la salida JSON estructurada; la model card recomienda Q5_K_M o Q8_0 para sesiones de agente largas.
+- Requiere una version reciente de llama.cpp (PR #33626 o posterior); versiones antiguas fallan con error de arquitectura desconocida.
+- Ollama necesita una build que soporte la arquitectura Qwen4.
+- El modelo fue afinado con el modo de pensamiento activado; desactivarlo puede degradar el rendimiento.
+- Las estimaciones de memoria de la model card son aproximadas y deben medirse en cada maquina.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Sesgos conocidos no documentados en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales del modelo base Qwen4.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/Rumiii/Qwen4-35B-A3B-Supervise-GGUF
-- Pesos completos (modelo base del ajuste): https://huggingface.co/Rumiii/Qwen4-35B-A3B-Supervise
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de ajuste: https://huggingface.co/datasets/open-thoughts/OpenThoughts-Agent-SFT-10K
-- Prompt de sistema del modelo fuente: https://huggingface.co/Rumiii/Qwen4-35B-A3B-Supervise#system-prompt
+- Repositorio GGUF: https://huggingface.co/Rumiii/Qwen4-35B-A3B-Supervise-GGUF
+- Pesos completos: https://huggingface.co/Rumiii/Qwen4-35B-A3B-Supervise
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Dataset: https://huggingface.co/datasets/open-thoughts/OpenThoughts-Agent-SFT-10K
+- PR de soporte Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626
+- Documentacion de Unsloth sobre Qwen4: https://unsloth.ai/docs/models/qwen4

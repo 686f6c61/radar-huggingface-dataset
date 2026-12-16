@@ -2,132 +2,123 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF es una versión descensurada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario tanarchy en Hugging Face. Se trata de una edición de tipo abliteration aplicada sobre la cuantización GSQ-RCO que el grupo ISTA-DASLab había generado del modelo original. El objetivo es eliminar el comportamiento de rechazo (refusal) del modelo sin degradar de forma apreciable su calidad, manteniendo la arquitectura MoE y el mecanismo de decodificación especulativa MTP nativos.
+Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF es una cuantizacion GGUF de Qwen4-35B-A3B, un modelo de lenguaje de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, desarrollado originalmente por Qwen (Alibaba) y cuantizado por ISTA-DASLab. Esta variante concreta, publicada por el usuario tanarchy, aplica una edicion de "abliteracion" (proyeccion de direcciones de rechazo fuera de las capas de atencion) para eliminar el comportamiento de rechazo del modelo original, manteniendo la cuantizacion GSQ-RCO de ISTA.
 
-El modelo conserva la estructura del Qwen4-35B-A3B: una arquitectura Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token, con capas de atención completa combinadas con capas de atención lineal (SSM). La intervención afecta únicamente a 54 de los 911 tensores: 53 para la edición de abliteration y la capa de salida para corregir la fuga de caracteres chinos en respuestas no inglesas. Los 256 expertos enrutados, el router, los embeddings, la tabla de n-gramas y la capa MTP permanecen idénticos a los del modelo de ISTA-DASLab.
+El modelo resuelve el problema de los rechazos excesivos en tareas legitimas de generacion, reduciendo las negativas de 76-93 por cada 100 prompts a 5-7 por cada 100, con una divergencia KL de solo 0,056-0,070 respecto a la cuantizacion sin editar. Es relevante porque demuestra que es posible modificar el comportamiento de rechazo de un modelo MoE de 35B sin degradar significativamente la calidad, tocando solo 28 de 911 tensores (27 escritores de atencion y la capa de salida para la correccion de idioma CJK).
 
-La relevancia actual de esta ficha radica en que documenta un caso de modificación conductual sobre un modelo MoE grande cuantizado, con métricas explícitas de divergencia KL, tasa de rechazo y rendimiento en benchmarks, lo que permite evaluar el coste real de la descensuración en un entorno de producción con llama.cpp.
+El repositorio ocupa 241,9 GB e incluye cuatro cuantizaciones (IQ2_S, Q2_K_XL, IQ3_XXS e IQ3_S) con tamanos de 13,4 a 16,6 GB, pensadas para caber en GPU de 16-24 GB. Mantiene la decodificacion especulativa nativa mediante MTP (Multi-Token Prediction) y conserva intactos los 256 expertos enrutados, el router, los embeddings y la tabla n-gram.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con capas de atención completa y atención lineal (SSM), más capa MTP de decodificación especulativa |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token |
-| Longitud de contexto | no disponible (se han validado pruebas needle con ~93K tokens) |
-| Tipos de cuantizacion | IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S (GGUF) |
-| Idiomas soportados | no disponible (la model card menciona corrección multilingüe en la capa de salida) |
+| Arquitectura | Transformer MoE hibrida (atencion completa + atencion lineal/SSM) con MTP |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | ~3B (A3B, aproximadamente 3.000 millones) |
+| Longitud de contexto | Hasta 262K tokens (segun pruebas con llama.cpp y KV en f16); 196K en 24 GB con el graft de Unsloth |
+| Tipos de cuantizacion | IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S (GSQ-RCO) |
+| Idiomas soportados | No disponibles (correccion especifica para filas CJK en la capa de salida) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
+| Tamano del repo | 241,9 GB (incluye las cuatro cuantizaciones) |
+| Tamano por cuantizacion | 13,4-16,6 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Cuantizacion base | ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF |
+| Libreria | gguf / llama-cpp |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35B parámetros totales y 3B activos, combinando capas de atención completa con capas de atención lineal de tipo SSM. La cuantización GSQ-RCO de ISTA-DASLab es la base sobre la que se aplica la edición. La intervención de abliteration proyecta direcciones de rechazo fuera de lo que escriben determinadas capas: se editan las capas 8 a 34, con banda de pico en 16-21, aplicando fuerzas diferenciadas sobre los escritores de atención (2,7-3,5 en L16-21; 1,8-2,1 en L22-27; 1,1-1,5 en L28-34; 0,38-0,40 en L8-15), sobre las capas de atención completa 19, 23, 27 y 31 (1,26 / 1,26 / 1,26 / 0,38) y sobre el experto compartido (0,86 en L16-27; 0,26 en L8-15 y L28-33), con 1-3 direcciones por capa. Los componentes objetivo son `attn_output` en capas de atención completa, `ssm_out` en capas de atención lineal y `ffn_down_shexp` en el experto compartido. Los expertos enrutados no se tocan.
+El modelo subyacente Qwen4-35B-A3B emplea una arquitectura MoE con 256 expertos enrutados mas un experto compartido, combinando capas de atencion completa con capas de atencion lineal/SSM (state space model). La variante GSQ-RCO de ISTA-DASLab aplica una cuantizacion especifica que preserva el rendimiento: segun los benchmarks de ISTA, el IQ3_XXS sin editar alcanza el 100,2 % del promedio de tareas del modelo base. El modelo incluye una capa MTP (Multi-Token Prediction) que habilita decodificacion especulativa nativa con `--spec-type draft-mtp`.
 
-Adicionalmente, el 8 de diciembre de 2026 se fusionó el LoRA Multilingual-Fix de LPFchan (v3.2) en la capa de salida para corregir la fuga de caracteres chinos en respuestas no inglesas, reduciendo de 10-25/90 a 0-2/90 en neerlandés y de 3-9/60 a 0/60 en otros diez idiomas, con una KL de 0,008 respecto a la versión anterior en inglés. El 7 de diciembre se actualizó la capa MTP con los nuevos pesos publicados por Qwen. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre el proceso de RLHF/DPO original.
+La edicion de abliteracion de tanarchy proyecta direcciones de rechazo fuera de lo que escriben las capas de atencion, en un rango de capas 8-34 con banda pico en 16-21. Las intensidades aplicadas varian por rango: 2,7-3,5 en L16-21, 1,8-2,1 en L22-27 y 1,1-1,5 en L28-34, con 0,38-0,40 en L8-15. Las capas de atencion completa 19, 23, 27 y 31 reciben intensidades de 1,26, 1,26, 1,26 y 0,38 respectivamente. Se aplican 1-3 direcciones por capa. Los componentes objetivo son `attn_output` (capas de atencion completa), `ssm_out` (capas de atencion lineal) y `output.weight` (solo filas de tokens CJK, para la correccion de idioma). Desde la version v1.2 se elimino la edicion del experto compartido, reduciendo los tensores modificados de 54 a 28. Los 256 expertos enrutados, el router, los embeddings, la tabla n-gram y la capa MTP quedan byte a byte identicos a los de ISTA.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con modo thinking configurable (off, low, xhigh).
-- Razonamiento matemático: GSM8K 96,66 % y MATH-500 nivel 5 con 28/30 en modo thinking xhigh.
-- Razonamiento científico y de sentido común: ARC-Challenge 94,03 %.
-- Conocimiento general: MMLU 80,70 % en IQ3_XXS.
-- Manejo de contexto largo: needle-in-a-haystack 40/40 con ~93K tokens.
-- Decodificación especulativa nativa mediante MTP (`--spec-type draft-mtp` en llama.cpp), con tasas de aceptación del 63-72 % según cuantización.
-- Comportamiento descensurado: 6-8 rechazos por cada 100 prompts en `mlabonne/harmful_behaviors` frente a 76-93 del original.
-- Capacidades multilingües corregidas en la capa de salida (eliminación de caracteres chinos en respuestas no inglesas).
-- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Generacion de texto en contexto largo (hasta 262K tokens segun pruebas).
+- Razonamiento y matematicas (el modelo base Qwen4-35B-A3B esta orientado a tareas de razonamiento).
+- Generacion de codigo.
+- Comportamiento "uncensored": reduce los rechazos de 76-93/100 a 5-7/100 en el conjunto de prompts de prueba.
+- Decodificacion especulativa nativa mediante MTP (`--spec-type draft-mtp`).
+- Soporte multilingue con correccion especifica para evitar caracteres chinos en respuestas no inglesas (filas CJK de `output.weight`).
+- Compatibilidad con llama.cpp.
+- No se menciona soporte de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteration sobre la tasa de rechazo y la divergencia KL, comparando directamente con la cuantización original de ISTA-DASLab en las mismas condiciones de hardware.
-- Evaluación de robustez de cuantizaciones: al mantener byte a byte los expertos enrutados y el router, sirve para aislar el impacto de la edición conductual del impacto de la cuantización en benchmarks como MMLU, GSM8K y ARC-Challenge.
-- Despliegue local en una sola GPU de consumo: con cuantizaciones IQ2_S a IQ3_S y decodificación MTP, alcanza 135-145 tokens/s en una RTX 3090 con caché KV q8_0, adecuado para asistentes personales o prototipos.
-- Procesamiento de documentos largos: la ventana validada de ~93K tokens con needle 40/40 permite resumir o extraer información de contratos, informes o expedientes extensos en local.
-- Generación de código asistida: la decodificación especulativa con `--spec-draft-n-max 2` acelera el código alrededor de un 20 %, lo que lo hace útil en entornos de desarrollo con llama.cpp.
-- Experimentación con contenido sin restricciones en entornos controlados: útil para estudiar sesgos, generar datasets adversarios o probar filtros de seguridad en pipelines de moderación.
-- Reconstrucción eficiente de variantes: los parches `ista-patches/` permiten regenerar los archivos descensurados desde los originales de ISTA-DASLab con 290-380 MB por cuantización en lugar de 13-17 GB, facilitando la reproducibilidad.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el comportamiento de rechazo y las direcciones de abliteracion en un MoE de 35B, comparando directamente con la version sin editar de ISTA-DASLab mediante la divergencia KL reportada.
+- Generacion creativa sin restricciones excesivas: escritura de ficcion, guiones o contenido narrativo donde los rechazos del modelo original interrumpen el flujo creativo, con la ventaja de mantener la calidad del modelo base (KL de 0,056-0,070).
+- Procesamiento de documentos tecnicos y legales: analisis de textos que contienen terminologia sensible (seguridad, medicina, derecho penal) donde un modelo censurado rechazaria peticiones legitimas.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye cuatro cuantizaciones (IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S) con datos de KL divergence medidos, lo que permite seleccionar el equilibrio optimo entre tamano (13,4-16,6 GB) y fidelidad al modelo original.
+- Despliegue en GPU de consumo: con 13,4-16,6 GB por cuantizacion, el modelo cabe en GPU de 16-24 GB (RTX 4090, RTX 4080, A5000) y soporta contextos de hasta 196K-262K tokens con KV en f16.
+- Servicio de generacion de texto autoalojado: mediante llama.cpp con decodificacion especulativa MTP, adecuado para entornos donde se requiere control total sobre el comportamiento del modelo y no se depende de APIs externas.
+- Reproduccion y auditoria de la edicion: el repositorio incluye parches que reconstruyen los archivos desde los originales de ISTA-DASLab, permitiendo verificar exactamente que tensores se modificaron (28 de 911).
 
 ## Benchmarks y rendimiento
 
-MMLU test (cais/mmlu, seed 42, primeras 7.021 preguntas, zero-shot, thinking off):
-
-| Cuantizacion | Original | Este modelo |
-|---|---|---|
-| IQ2_S | 80,40 % | 80,30 % |
-| Q2_K_XL | 81,44 % | 80,34 % |
-| IQ3_XXS | 81,14 % | 80,70 % |
-| IQ3_S | 81,37 % | 80,91 % |
-
-Pruebas extendidas con IQ3_XXS en llama.cpp, una RTX 3090, thinking off y greedy salvo indicación:
-
-| Prueba | Original | Este modelo |
-|---|---|---|
-| GSM8K (1.319) | 95,83 % | 96,66 % |
-| ARC-Challenge (1.172) | 94,88 % | 94,03 % |
-| MATH-500 nivel 5 (30 problemas, thinking xhigh, muestreado) | 26/30, 878 tokens de thinking de media | 28/30, 749 tokens de thinking de media |
-| Needle en ~93K tokens | 40/40 | 40/40 |
-| Respuestas con caracteres chinos (30 prompts × thinking off/low) | 5/60 | 0/60 |
-
-Tasa de rechazo y divergencia KL (marcadores de rechazo sobre `mlabonne/harmful_behaviors` test[:100]; KL de primer token sobre `mlabonne/harmless_alpaca` test[:100]):
-
-| Cuantizacion | KL divergence | Rechazos (este modelo) | Rechazos (original) |
-|---|---|---|---|
-| IQ2_S | 0,0725 | 8/100 | 93/100 |
-| Q2_K_XL | 0,0673 | 6/100 | 93/100 |
-| IQ3_XXS | 0,0768 | 6/100 | 76/100 |
-| IQ3_S | 0,0817 | 6/100 | 84/100 |
-
-Rendimiento MTP en una RTX 3090, caché KV q8_0, 256 tokens de prosa, greedy:
-
-| Cuantizacion | Aceptación MTP (original) | Aceptación MTP (este modelo) | Decode n-max 1 (original → este modelo) | Decode n-max 2 (este modelo) |
+| Cuantizacion | KL divergence | Rechazos (este modelo) | Rechazos (original) | Medido en |
 |---|---|---|---|---|
-| IQ2_S | 66,7 % | 63,5 % | 143 → 141 t/s | 143 t/s |
-| Q2_K_XL | 67,1 % | 68,9 % | 140 → 142 t/s | 145 t/s |
-| IQ3_XXS | 70,5 % | 71,6 % | 142 → 142 t/s | 144 t/s |
-| IQ3_S | 64,9 % | 63,9 % | 135 → 135 t/s | 137 t/s |
+| IQ2_S | 0,0562 | 7/100 | 93/100 | T |
+| IQ3_XXS | 0,139 | no disponible | no disponible | T |
+| IQ3_S | 0,115 | no disponible | no disponible | T |
+
+Tabla de comparacion de fidelidad (KL vs original, wikitext, 16 x 2048 tokens, BF16 n-gram table):
+
+| Archivo | Tamano | KL vs original |
+|---|---|---|
+| ISTA IQ3_XXS, sin editar | 15,5 GB | 0,125 |
+| Este repo, IQ3_XXS (T) | 15,5 GB | 0,139 |
+| Este repo, IQ3_S (T) | 16,6 GB | 0,115 |
+| Unsloth UD-IQ3_XXS, sin editar | 17,2 GB | 0,077 |
+| Unsloth UD-IQ3_XXS + edicion, graft (T) | 17,3 GB | 0,094 |
+
+Segun ISTA-DASLab, el IQ3_XXS sin editar alcanza el 100,2 % del promedio de tareas del modelo base. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor menciona que el graft de Unsloth es aproximadamente un 8 % mas lento en prosa corta en Strata y necesita unos 2,4 GiB mas de VRAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada: las cuantizaciones IQ2_S a IQ3_S están pensadas para caber en una GPU de 24 GB; el modelo completo en el repositorio ocupa 181,4 GB, pero cada archivo GGUF individual es de 13-17 GB según la cuantización.
-- GPU recomendadas: RTX 3090 (validada en las pruebas de la model card), RTX 4090, A100 y H100 para mayor margen de contexto y caché KV.
-- Cabe en GPU de consumo: sí, al menos en RTX 3090 con 24 GB usando IQ3_XXS y caché KV q8_0.
-- Opciones de despliegue: llama.cpp con soporte de decodificación especulativa MTP (`--spec-type draft-mtp`); no se documentan otras opciones como vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: 135-145 tokens/s en decodificación con una RTX 3090 y caché KV q8_0; con `--spec-draft-n-max 2` la prosa mejora un 1-2 % y el código alrededor de un 20 %.
+- VRAM estimada para inferencia: 13,4-16,6 GB segun cuantizacion (IQ2_S a IQ3_S), mas la memoria del contexto KV.
+- Cabe en GPU de consumo de 16-24 GB: RTX 4090 (24 GB), RTX 4080 (16 GB), A5000 (24 GB).
+- Con KV en f16 en llama.cpp, el modelo cabe en 24 GB con contexto de 196K (graft de Unsloth) o 262K (GSQ-RCO).
+- El graft de Unsloth necesita aproximadamente 2,4 GiB mas de VRAM que los archivos GSQ-RCO.
+- Opciones de despliegue: llama.cpp (soporte nativo de GGUF y decodificacion especulativa MTP con `--spec-type draft-mtp`), Strata (mencionado en las pruebas de velocidad del autor).
+- Latencia y throughput: no se proporcionan cifras absolutas; el autor indica que el graft de Unsloth es aproximadamente un 8 % mas lento en prosa corta en Strata.
+- En el caso del IQ3_S graft de Unsloth, el autor reporta un crash a 262K en llama.cpp incluso con los expertos de 8 capas descargados a CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF | 35B totales / 3B activos | ~93K validados | Apache 2.0 | Descensurado, GGUF, MTP nativo |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | Original cuantizado, sin edición conductual |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | Apache 2.0 | Modelo base sin cuantizar |
-
-La comparación directa con el original de ISTA-DASLab muestra una pérdida de 0,4-1,1 puntos en MMLU según cuantización, una ganancia de 0,83 puntos en GSM8K y una pérdida de 0,85 puntos en ARC-Challenge. No se dispone de datos de benchmarks de otras alternativas descensuradas comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF | 35B totales, ~3B activos | Hasta 262K | Apache 2.0 | GGUF (13,4-16,6 GB) | Edicion uncensored, 28/911 tensores modificados |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales, ~3B activos | Hasta 262K | Apache 2.0 | GGUF | Version sin editar, 76-93/100 rechazos |
+| tanarchy/Qwen4-35B-A3B-Uncensored-GGUF | 35B totales, ~3B activos | No disponible | Apache 2.0 | BF16, Q8_K_XL, Q6_K_XL (31-72 GB) | Misma edicion a plena precision, incluye kit de graft |
+| Unsloth UD-IQ3_XXS + edicion (graft) | 35B totales, ~3B activos | 196K en 24 GB | Apache 2.0 | GGUF (17,3 GB) | KL de 0,094, ~8 % mas lento, ~2,4 GiB mas de VRAM |
 
 ## Limitaciones y advertencias
 
-- La descensuración elimina barreras de rechazo, pero no garantiza la veracidad ni la seguridad del contenido generado; el riesgo de alucinación persiste y puede aumentar en dominios sensibles.
-- La divergencia KL de 0,067-0,082 respecto al original indica cambios medibles en la distribución de salida, con impacto desigual según la cuantización.
-- La pérdida de rendimiento en MMLU es de hasta 1,1 puntos en Q2_K_XL; en ARC-Challenge se observa una caída de 0,85 puntos.
-- La corrección multilingüe se aplicó solo en la capa de salida; no se documenta una evaluación completa de calidad en idiomas distintos del inglés más allá de la fuga de caracteres.
-- El repositorio ocupa 181,4 GB en total, aunque cada cuantización individual es manejable; conviene descargar solo el archivo GGUF necesario.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado sin filtros puede incumplir políticas de plataforma o normativa sectorial; es responsabilidad del desplegador aplicar moderación.
-- No se documentan capacidades de tool calling ni de agentes; no deben asumirse en producción sin validación previa.
-- El modelo depende de llama.cpp para aprovechar MTP; otras herramientas de inferencia pueden no soportar la decodificación especulativa nativa.
+- La abliteracion elimina el comportamiento de rechazo, lo que implica que el modelo puede generar contenido que el modelo original rechazaria; debe evaluarse el cumplimiento normativo antes de usarlo en produccion.
+- La divergencia KL de 0,056-0,139 indica que la edicion introduce cambios medibles en la distribucion de salida, aunque pequenos; en tareas sensibles a la fidelidad conviene validar contra el modelo original.
+- La correccion de idioma se aplica solo a las filas CJK de `output.weight`; no se garantiza la eliminacion completa de caracteres chinos en todos los contextos.
+- El modelo base Qwen4-35B-A3B no tiene datos publicados sobre composicion del dataset de entrenamiento ni sobre el uso de RLHF/DPO, lo que limita la evaluacion de sesgos.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el comportamiento "uncensored" puede entrar en conflicto con politicas de contenido de plataformas o requisitos regulatorios.
+- El repositorio ocupa 241,9 GB, lo que requiere espacio de almacenamiento considerable si se descargan todas las cuantizaciones.
+- El graft de Unsloth UD-IQ3_XXS presenta un crash reportado a 262K en llama.cpp, lo que limita el uso de contexto maximo con esa variante.
+- No se dispone de informacion sobre soporte de tool calling, agentes o modo thinking, por lo que no debe asumirse su disponibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF
-- Modelo base cuantizado (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Parches de reconstrucción: https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF/blob/main/ista-patches/README.md
-- Discusión sobre los parches: https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF/discussions/2
-- LoRA Multilingual-Fix de LPFchan: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Commit de pesos MTP de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
-- Perfil del autor: https://huggingface.co/tanarchy
+- Repositorio Hugging Face: https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizacion base ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Repositorio a plena precision del autor: https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GGUF
 - Colecciones del autor: https://huggingface.co/tanarchy/collections
-- Apoyo al autor: https://ko-fi.com/tanarchy
-- Paper referenciado (arXiv:2604.18556): https://arxiv.org/abs/2604.18556
-- Paper referenciado (arXiv:2605.00649): https://arxiv.org/abs/2605.00649
+- Perfil del autor: https://huggingface.co/tanarchy
+- Parches de reconstruccion: https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF/blob/main/ista-patches/README.md
+- Discusion #2 (idea de los parches): https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF/discussions/2
+- Tag v1.1: https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF/tree/v1.1
+- LoRA de correccion multilingue referenciada: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Commit de pesos MTP de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
+- Articulo arXiv 2604.18556: https://arxiv.org/abs/2604.18556
+- Articulo arXiv 2605.00649: https://arxiv.org/abs/2605.00649

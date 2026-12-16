@@ -1,94 +1,99 @@
 # Ashish-Ranjan/qwen35-9b-system1-v3w8a8
 
 ## Resumen
+`Ashish-Ranjan/qwen35-9b-system1-v3w8a8` es un ajuste fino (fine-tuning) del modelo `Qwen/Qwen3.5-9B` orientado a extraccion estructurada de JSON en un solo paso, sin razonamiento intermedio (modo "System-1"). Lo desarrolla el usuario Ashish-Ranjan como parte de una suite open source presentada a la competicion Interfaze System One Extraction Challenge BLR 2026, donde este checkpoint obtuvo una puntuacion final de 77,22 % (puesto 5/6 empatado en la tabla).
 
-Qwen3.5-9B System-1 Structured Extraction (C42-W8A8) es un ajuste fino del modelo Qwen/Qwen3.5-9B, publicado por el usuario Ashish-Ranjan, especializado en extraccion de JSON estructurado en un unico paso (System-1, sin cadena de razonamiento). El modelo parte del backbone de texto de Qwen3.5-9B, al que se le han eliminado la torre de vision y la cabeza MTP, quedando en 8.953.803.264 parametros reales (8,95B) segun los safetensors del repositorio.
+El modelo parte del backbone textual `Qwen3_5ForCausalLM` de 8,95 B de parametros, al que se le eliminaron la torre de vision y la cabeza MTP del modelo base (0,63 B de parametros). Sobre esa base se aplico LoRA de alto rango, DPO anclado con rollouts on-policy restringidos por esquema, un model soup en espacio de pesos y, finalmente, cuantizacion dinamica por canal W8A8-FP8 con `compressed-tensors`. El resultado es un checkpoint de 10,24 GB pensado para servirse en `vLLM 0.34+` con `StructuredOutputsParams`, con una latencia media de 9,0 s en una RTX PRO 6000 (un 30,6 % mas rapido que en bfloat16).
 
-El objetivo del modelo es la decodificacion restringida por esquema (schema-constrained decoding) en vLLM 0.34, emitiendo JSON valido sin post-procesamiento. Para ello se aplico un LoRA de alto rango (r=64, alpha=128) sobre las doce proyecciones lineales de cada bloque, seguido de DPO con restricciones de esquema, una pasada de refinamiento hacia JSON compacto y un model soup en espacio de pesos. Finalmente se cuantizo a W8A8-FP8 con `compressed-tensors`, reduciendo el peso de 17,9 GB a 10,24 GB.
-
-Es relevante porque aborda un nicho concreto (extraccion estructurada de documentos, OCR y transcripciones ASR) con un modelo de menos de 10B parametros, licencia Apache 2.0 y despliegue optimizado para vLLM, lo que lo hace candidato para pipelines de extraccion a gran escala. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card no documenta resultados de benchmarks.
+Su relevancia reside en que demuestra que un modelo de ~9 B cuantizado a FP8 puede igualar en tareas de extraccion estructurada a modelos frontera mucho mayores y mas lentos, siempre que se fuerce el modo sin cadena de pensamiento mediante plantilla y se entrene con datos sinteticos especificos de esquema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForCausalLM (transformer hibrido con Gated DeltaNet; backbone de texto sin torre de vision ni cabeza MTP) |
-| Parametros totales | 8.953.803.264 (8,95B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens en el ejemplo de uso (`max_model_len=65536`); contexto nativo del base no confirmado en la informacion disponible |
-| Tipos de cuantizacion | W8A8-FP8 dinamico por canal (`float8_e4m3fn` en pesos, escalas `bfloat16` por canal, activaciones con escalado dinamico por token); normas, embeddings, `lm_head` y capas conv/gate de GDN en `bfloat16` |
+| Arquitectura | Transformer decoder-only `Qwen3_5ForCausalLM` (texto), con capas Gated DeltaNet y MLP SwiGLU; torre de vision y cabeza MTP eliminadas |
+| Parametros totales | 8,95 B (backbone textual tras eliminar 0,63 B de vision/MTP del modelo base de 9,58 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 65 536 tokens (segun `max_model_len=65536` en el ejemplo de `vLLM`) |
+| Tipos de cuantizacion | W8A8-FP8 dinamico por canal (`float8_e4m3fn` + escalas `bfloat16`); `embed_tokens`, `lm_head`, normas y `conv1d`/`in_proj_a`/`in_proj_b` de Gated DeltaNet se mantienen en `bfloat16` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato `compressed-tensors` para la cuantizacion FP8) |
+| Formato de pesos | `safetensors` con `compressed-tensors` (repo de 11,0 GB; checkpoint FP8 de 10,24 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de `Qwen/Qwen3.5-9B`, un transformer decoder-only de la familia Qwen3.5 que combina atencion clasica con capas Gated DeltaNet (una variante de atencion lineal con estado recurrente) y MLP SwiGLU. El autor elimino la torre de vision y la cabeza MTP (multi-token prediction) del modelo base, reduciendo el backbone de 9,58 B a 8,95 B de parametros, dado que el uso previsto es exclusivamente textual. Ademas, parcheo la plantilla de chat (`chat_template.jinja`) y `tokenizer_config.json` para que el modelo prefije las etiquetas think vacias por defecto, de modo que `vLLM` no entre en modo de razonamiento cuando no se solicita explicitamente.
 
-El modelo se construye sobre Qwen3.5-9B, un transformer hibrido que combina atencion clasica con capas Gated DeltaNet (GDN). El autor extrajo unicamente los pesos del modelo de lenguaje a `Qwen3_5ForCausalLM`, pasando de 9,58B a 8,95B parametros al eliminar la torre de vision y la cabeza MTP, y configuro `chat_template.jinja` con un prefill de etiquetas think vacias para forzar la emision inmediata de JSON sin cadena de razonamiento.
-
-El entrenamiento consta de cuatro fases: (1) SFT con LoRA de alto rango (r=64, alpha=128) sobre las doce proyecciones lineales por bloque (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj`, `gate_proj`, `up_proj`, `down_proj`), con mascara de perdida solo en el turno del asistente; (2) DPO on-policy con restricciones de esquema aplicadas mediante `StructuredOutputsParams(json=schema)` de vLLM, entrenando sobre pares de errores de extraccion puntuados por valor hoja exacto y metricas estructurales; (3) un refinamiento corto hacia JSON minificado (`separators=(",", ":")`) que reduce el numero de tokens de salida en torno al 15%; y (4) un model soup lineal en espacio de pesos para preservar la generalizacion fuera de distribucion entre texto, OCR e imagenes y ASR y audio. Los datos de entrenamiento son 100% sinteticos, multimdominio, y segun el autor no solapan con `interfaze-ai/sob`.
-
-La cuantizacion final es W8A8-FP8 dinamica por canal, con kernel `CutlassFP8ScaledMMLinearKernel` en vLLM 0.34, que segun la model card no degrada la precision.
+El entrenamiento se desarrollo en cinco etapas: (1) eliminacion quirurgica de vision/MTP y bloqueo de la plantilla System-1; (2) LoRA de alto rango (`r=64`, `alpha=128`) sobre todas las proyecciones lineales de atencion, Gated DeltaNet y MLP SwiGLU, con mascara de perdida solo en la completion JSON y `NEFTune` (`alpha=5.0`); (3) DPO anclado a SFT con 9 600 rollouts on-policy generados en `vLLM` bajo `StructuredOutputsParams(json=schema)` sobre 1 200 prompts dificiles de aritmetica multi-fila y correccion de hablante, entrenando con `beta=0.12` y un termino `+0.35 * NLL` sobre 509 pares de errores "casi aciertos"; (4) model soup en espacio de pesos (estilo WiSE-FT) para cancelar la varianza del generador sintetico, con un pase opcional de LoRA para JSON sin espacios (`separators=(",", ":")`) que reduce los tokens de salida un ~15 %; y (5) cuantizacion W8A8-FP8 por canal con kernel `CutlassFP8ScaledMMLinearKernel`, activo tanto a `batch=1` como a alta concurrencia. El dataset sintetico asociado (`Ashish-Ranjan/system1-structured-extraction-synth`) contiene 9 832 registros de SFT, RL, evaluacion y DPO on-policy, sin solapamiento con `interfaze-ai/sob`.
 
 ## Capacidades
-
-- Extraccion de JSON estructurado en un unico paso (System-1), sin cadena de razonamiento, con cumplimiento de esquema mediante decodificacion restringida.
-- Extraccion a partir de tablas OCR desordenadas, transcripciones ASR con ruido y documentos multi-turno.
-- Abstencion explicita mediante valores `null` cuando el campo no esta presente en la entrada.
-- Salida JSON compacta y minificada (sin espacios en blanco) para reducir tokens generados.
-- Integracion nativa con `StructuredOutputsParams(json=...)` de vLLM 0.34 para garantizar validez sintactica del esquema.
-- Soporte de conversacion multi-turno mediante `apply_chat_template`.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: no soportados en este checkpoint (torre de vision eliminada); el modelo esta pensado para consumir texto derivado de OCR o ASR.
-- Tool calling / function calling: no documentado en la informacion disponible.
+- Generacion de texto con decodificacion restringida por esquema JSON (`StructuredOutputsParams` en `vLLM`).
+- Extraccion de campos estructurados en un solo paso, sin cadena de pensamiento (modo System-1 forzado por plantilla).
+- Razonamiento aritmetico multi-fila y correccion de hablante en tareas de extraccion (segun los prompts de entrenamiento descritos).
+- Procesamiento de entradas de texto, imagen-OCR y audio-ASR dentro del pipeline de la competicion, aunque el backbone es solo texto y el modelo no incluye torre de vision propia.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible; el modelo esta disenado para extraccion en un unico paso.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Salida JSON compacta (sin espacios) disponible en variantes de la suite (checkpoints `c42` y `compact`).
 
 ## Casos de uso
-
-- Extraccion de datos de facturas y albaranes: el modelo recibe el texto OCR de un documento y devuelve JSON con campos como emisor, CIF, base imponible e IVA, validado contra un esquema fijo en vLLM; su entrenamiento sobre tablas OCR desordenadas lo hace adecuado para este escenario.
-- Procesamiento de transcripciones de call center: a partir de una transcripcion ASR ruidosa, extrae entidades (motivo de llamada, producto, importe, resolucion) en JSON, aprovechando el entrenamiento especifico sobre ASR con ruido.
-- Enriquecimiento de tickets de soporte: convierte texto libre multi-turno en campos estructurados (categoria, prioridad, sistema afectado, pasos de reproduccion) con abstenccion `null` cuando el dato no aparece.
-- Pipelines ETL de documentos a base de datos: al emitir JSON compacto y valido por construccion, elimina la etapa de post-procesamiento y reparacion de JSON, reduciendo latencia y errores en ingestiones masivas.
-- Extraccion de metadatos bibliograficos o contractuales: con 65.536 tokens de contexto puede procesar contratos o articulos largos y devolver un unico objeto JSON con las clausulas o referencias relevantes.
-- Servicio de extraccion como API interna: desplegado en vLLM con `temperature=0.0` y `max_tokens` acotado, ofrece salidas deterministas y reproducibles, adecuadas para integracion en sistemas con validacion estricta de esquema.
-- Preprocesado para RAG estructurado: normaliza documentos heterogeneos a JSON canonico antes de indexarlos, facilitando consultas por campo en lugar de por texto.
+- Extraccion de datos estructurados desde texto libre: el modelo convierte descripciones, correos o transcripciones en JSON conforme a un esquema dado en una sola pasada, gracias al modo System-1 y a la decodificacion restringida por esquema en `vLLM`.
+- Digitalizacion de documentos con OCR: en el pipeline de la competicion el modelo alcanzo un 76,8 % en la tarea Image-OCR; se usaria recibiendo el texto OCR y devolviendo campos estructurados (fechas, importes, nombres).
+- Procesamiento de transcripciones de audio: con un 38,2 % en Audio-ASR en el leaderboard, es adecuado para pipelines donde la transcripcion previa alimenta un extractor JSON de entidades y correcciones de hablante.
+- Enriquecimiento de registros en bases de datos: dado un esquema fijo, el modelo normaliza y completa campos faltantes a partir de notas o descripciones, con salida JSON compacta para reducir tokens y latencia.
+- Clasificacion y enrutado de tickets: el esquema JSON puede definir categorias y campos obligatorios, permitiendo usar el modelo como clasificador estructurado en un backend de atencion al cliente.
+- Extraccion de entidades en tiempo casi real: con 9,0 s de latencia media E2E en una RTX PRO 6000 y cuantizacion FP8, es viable para lotes moderados o servicios con SLA de decenas de segundos.
+- Generacion de datasets sinteticos etiquetados: el modelo puede etiquetar corpus no estructurados segun un esquema, aprovechando que fue entrenado con datos sinteticos de extraccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente afirma que la cuantizacion W8A8-FP8 se aplico "con cero degradacion de precision" y que el refinamiento hacia JSON compacto reduce los tokens de salida en torno a un 15%, pero no aporta cifras de MMLU, HumanEval, GSM8K ni de exactitud de extraccion.
+| Metrica | Resultado |
+|---|---|
+| Puntuacion final competicion (Interfaze System One Extraction Challenge BLR 2026) | 77,22 % (puesto 5/6 empatado) |
+| Overall SOB (leaderboard privado) | 78,01 % |
+| Texto | 89,7 % |
+| Image-OCR | 76,8 % |
+| Audio-ASR | 38,2 % |
+| Latencia media E2E (RTX PRO 6000, `vLLM 0.34`) | 9,0 s (-30,6 % frente a bfloat16) |
+| Comparacion con `Interfaze-1` (referencia no clasificada) | 77,22 % frente a 77,40 % (diferencia de 0,18 %) con 5x menos latencia (9,0 s frente a 45,2 s) |
+| Comparacion con `Claude Opus 5.5` en Audio-ASR | 38,2 % frente a 37,8 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 10,24 GB para los pesos en W8A8-FP8, mas overhead de cache KV; con 65.536 tokens de contexto la cache KV puede requerir varios GB adicionales segun el batch.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o cualquier GPU con soporte de FP8 (arquitectura Hopper o Ada Lovelace) para aprovechar los kernels Cutlass FP8 de vLLM.
-- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 4080 (16 GB) en FP8, aunque el contexto completo de 65.536 tokens puede no caber en 16 GB con batches grandes.
-- Despliegue: vLLM 0.34 es el runtime de referencia (requiere `trust_remote_code=True` y soporte de `compressed-tensors`); llama.cpp, Ollama y TGI no estan documentados para este checkpoint FP8.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el checkpoint FP8 ocupa 10,24 GB, por lo que se necesita al menos ~12 GB de VRAM para pesos mas overhead de KV cache; con contexto de 65 536 tokens la KV cache crece de forma significativa y conviene planificar 24 GB o mas.
+- GPU recomendadas: RTX PRO 6000 (usada en la evaluacion del autor), B200 (usada para el pase opcional de LoRA), y GPUs con soporte de kernels FP8 (`CutlassFP8ScaledMMLinearKernel`); en GPUs sin FP8 nativo el modelo puede cargarse pero perdera la aceleracion.
+- Cabe en GPU de consumo: si, en tarjetas con 16-24 GB (por ejemplo RTX 4090 de 24 GB) siempre que se limite la longitud de contexto; con 65 536 tokens la KV cache puede exceder esos limites.
+- Opciones de despliegue: `vLLM 0.34+` (soporte nativo de `compressed-tensors` y `StructuredOutputsParams`); `transformers` con `trust_remote_code=True`; no se mencionan `llama.cpp`, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 9,0 s de latencia media E2E en RTX PRO 6000 con `vLLM 0.34`; no se reporta throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Rendimiento (SOB) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B System-1 C42-W8A8 (este) | 8,95B | 65.536 (ejemplo de uso) | W8A8-FP8 | Apache 2.0 | Extraccion JSON System-1 |
-| Qwen/Qwen3.5-9B (base) | 9,58B (con vision y MTP) | no disponible | no disponible | Apache 2.0 | Modelo generalista multimodal |
-| interfaze-ai/sob | no disponible | no disponible | no disponible | no disponible | Extraccion estructurada (referenciado como dataset sin solapamiento) |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+| `Ashish-Ranjan/qwen35-9b-system1-v3w8a8` | 8,95 B (FP8) | 65 536 | 78,01 % (privado), 77,22 % final | Apache 2.0 | Hugging Face |
+| `Ashish-Ranjan/qwen35-9b-system1-grandsoup` | 8,95 B (bfloat16) | 65 536 | 78,19 % Overall SOB | Apache 2.0 | Hugging Face |
+| `Ashish-Ranjan/qwen35-9b-system1-c42-w8a8` | 8,95 B (FP8) | 65 536 | 76,79 % final, 8,9 s | Apache 2.0 | Hugging Face |
+| `Interfaze-1` (referencia no clasificada) | no disponible | no disponible | 77,40 % | no disponible | no disponible |
+| `Claude Opus 5.5` (solo Audio-ASR) | no disponible | no disponible | 37,8 % en Audio-ASR | propietaria | API |
 
 ## Limitaciones y advertencias
-
-- Modelo especializado: el ajuste esta orientado a extraccion JSON; su rendimiento en generacion abierta, codigo o matematicas puede degradarse respecto al base.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de exactitud de extraccion ni de la afirmacion de cero degradacion tras la cuantizacion.
-- Datos de entrenamiento 100% sinteticos: el rendimiento en dominios reales fuera de la distribucion sintetica (documentos legales, medicos, idiomas no cubiertos) no esta validado.
-- Idiomas no declarados: la model card no especifica cobertura linguistica; el uso en castellano no esta garantizado.
-- Requiere vLLM 0.34 y `trust_remote_code=True`: la integracion con otros runtimes no esta soportada ni documentada.
-- Riesgo de alucinacion en campos no presentes: aunque el modelo fue entrenado para abstenerse con `null`, no hay metricas que cuantifiquen la tasa de falsos positivos.
-- Repositorio sin traccion: 0 descargas y 0 likes, creado y actualizado el mismo dia (13 de diciembre de 2026), sin validacion independiente por parte de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el cumplimiento de esquemas y la validacion de salidas recae en el integrador.
-- Nombres inconsistentes: el ID del repositorio (`qwen35-9b-system1-v3w8a8`) no coincide con el nombre usado en el ejemplo de la model card (`qwen35-9b-system1-c42-w8a8`), lo que puede causar errores al cargar el modelo.
+- El modelo esta especializado en extraccion JSON de un solo paso; su rendimiento en generacion libre, razonamiento abierto o conversacion general no esta evaluado y probablemente sea inferior al del modelo base.
+- El modo System-1 se fuerza mediante la plantilla de chat; si el usuario modifica la plantilla o activa `enable_thinking`, el comportamiento puede degradarse.
+- El rendimiento en Audio-ASR (38,2 %) es bajo en terminos absolutos, aunque supere a la referencia comparada; no es adecuado para extraccion desde audio sin una etapa previa de transcripcion robusta.
+- Riesgo de alucinacion en campos JSON cuando el esquema no restringe tipos o valores; la decodificacion restringida por esquema mitiga pero no elimina este riesgo.
+- Idiomas soportados no declarados: no hay garantia de comportamiento multilingue fuera del ingles.
+- La cuantizacion W8A8-FP8 depende de kernels FP8; en hardware sin soporte se degrada el rendimiento o la compatibilidad.
+- El autor advierte que el recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base `Qwen/Qwen3.5-9B` tiene su propia licencia que conviene revisar antes de produccion.
+- El checkpoint se publico en diciembre de 2026 y tiene 50 descargas y 0 likes: es un modelo muy reciente y poco validado por la comunidad.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Ashish-Ranjan/qwen35-9b-system1-v3w8a8
+- Modelo en Hugging Face: https://huggingface.co/Ashish-Ranjan/qwen35-9b-system1-v3w8a8
+- Dataset asociado: https://huggingface.co/datasets/Ashish-Ranjan/system1-structured-extraction-synth
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de referencia citado: https://huggingface.co/datasets/interfaze-ai/sob
-- vLLM (runtime de referencia, version 0.34): https://github.com/vllm-project/vllm
-- compressed-tensors (formato de cuantizacion): https://github.com/neuralmagic/compressed-tensors
+- Checkpoint `grandsoup` (bfloat16): https://huggingface.co/Ashish-Ranjan/qwen35-9b-system1-grandsoup
+- Checkpoint `c42-w8a8`: https://huggingface.co/Ashish-Ranjan/qwen35-9b-system1-c42-w8a8
+- Checkpoint `w8a8`: https://huggingface.co/Ashish-Ranjan/qwen35-9b-system1-w8a8
+- Checkpoint `compact-w8a8`: https://huggingface.co/Ashish-Ranjan/qwen35-9b-system1-compact-w8a8
+- Checkpoint `fp8` (ablacion block-FP8): https://huggingface.co/Ashish-Ranjan/qwen35-9b-system1-fp8
+- Checkpoint `extract` (WiSE-FT bfloat16): https://huggingface.co/Ashish-Ranjan/qwen35-9b-system1-extract

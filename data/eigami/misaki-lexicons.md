@@ -2,84 +2,85 @@
 
 ## Resumen
 
-`eigami/misaki-lexicons` no es un modelo de lenguaje, sino un repositorio de datos: una copia sin modificar de los lexicones de pronunciación en inglés de Misaki, la librería de hexgrad para conversión de texto a fonemas (G2P, grapheme-to-phoneme). Estos diccionarios son los que se emplearon para entrenar Kokoro, un modelo de síntesis de voz (TTS) de pequeño tamaño y alta calidad. El repositorio lo publica el autor eigami para uso interno de su editor de vídeo Eigami, de modo que las descargas de la aplicación no dependan de la cuenta de un tercero.
+`eigami/misaki-lexicons` no es un modelo de inteligencia artificial, sino un repositorio de datos publicado en Hugging Face que contiene una copia de los lexicones de pronunciación en inglés del proyecto misaki de hexgrad (variantes US y UK, en calidad "gold" y "silver"). Se trata de los mismos diccionarios con los que se entrenó el modelo de síntesis de voz Kokoro, redistribuidos sin modificar para que la aplicación Eigami video editor pueda descargarlos sin depender de la cuenta de otro usuario.
 
-El contenido se limita a cuatro ficheros JSON con pares de palabra y transcripción fonética: `gb_gold.json`, `gb_silver.json`, `us_gold.json` y `us_silver.json`, correspondientes a las variantes de inglés británico y estadounidense, en versiones "gold" (curadas, de mayor fiabilidad) y "silver" (generadas automáticamente, de menor fiabilidad pero mayor cobertura). La aplicación que los consume verifica el SHA-256 de cada fichero antes de usarlo, lo que da una idea del nivel de integridad que se espera del contenido.
+El repositorio incluye cuatro ficheros JSON: `gb_gold.json`, `gb_silver.json`, `us_gold.json` y `us_silver.json`. La aplicación que los consume verifica el SHA-256 de cada fichero antes de usarlo, lo que aporta integridad en la descarga. No contiene pesos de red neuronal, tokenizador ni pipeline de inferencia: su función es exclusivamente servir de diccionario fonético (IPA) para conversión de texto a fonemas en inglés.
 
-Es relevante ahora porque los lexicones de pronunciación son un componente crítico en cualquier pipeline de TTS: determinan cómo se pronuncia cada palabra y, por tanto, la naturalidad del audio resultante. Tener una copia versionada y con licencia Apache-2.0 facilita la reproducibilidad de pipelines de TTS basados en Kokoro sin depender de la disponibilidad del repositorio original.
+Su relevancia es práctica y acotada: para desarrolladores que integren Kokoro o misaki en un pipeline de TTS en inglés, estos lexicones permiten mapear grafemas a fonemas IPA sin depender de diccionarios externos. Al estar bajo licencia Apache-2.0 y publicados como copia literal, resultan útiles como dependencia reproducible con verificación criptográfica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplica (repositorio de datos, no es un modelo neuronal) |
-| Parametros totales | no aplica |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | inglés (variantes US y UK) |
+| Arquitectura | No aplica (repositorio de datos; lexicones JSON de pronunciación IPA) |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Inglés (variantes US y UK) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | JSON (cuatro ficheros: `gb_gold.json`, `gb_silver.json`, `us_gold.json`, `us_silver.json`) |
+| Formato de pesos | JSON (`gb_gold.json`, `gb_silver.json`, `us_gold.json`, `us_silver.json`) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura ni entrenamiento en el sentido habitual: el repositorio contiene lexicones, es decir, tablas de correspondencia entre grafemas y fonemas para palabras del inglés. Los ficheros "gold" son entradas curadas manualmente o de alta confianza; los "silver" son entradas generadas de forma automática, presumiblemente mediante reglas o modelos de G2P, y por tanto con mayor cobertura pero menor precisión. La model card no detalla el número de entradas de cada fichero, el proceso de construcción de los lexicones ni la metodología de separación gold/silver.
+No hay arquitectura de red neuronal. El repositorio contiene diccionarios de pronunciación en formato JSON que asocian palabras en inglés con su transcripción en IPA. Según la atribución del autor original (hexgrad, issue 51 del repositorio misaki), los diccionarios "gold" se sembraron a partir de datasets locales de etiquetas IPA y se mapearon y filtraron con heurísticas propias; los "silver" se generaron a partir de los fonemas de espeak-ng 1.52 aplicados a la lista de palabras de dwyl/english-words, y se transformaron y filtraron contra los "gold". Los datasets subyacentes de los "gold" no se nombran en el repositorio original.
 
-El origen es el repositorio `hexgrad/misaki` en GitHub. Según la model card, estos son "los diccionarios con los que se entrenó Kokoro", copiados sin cambios. No se documenta ningún proceso de entrenamiento, ajuste fino ni evaluación asociado a esta copia concreta.
+El repositorio no documenta proceso de entrenamiento, número de entradas por fichero, cobertura léxica ni métricas de calidad. La única garantía técnica indicada es que Eigami verifica el SHA-256 de cada fichero antes de usarlo en su aplicación.
 
 ## Capacidades
 
-- Proporcionar transcripciones fonéticas para palabras en inglés estadounidense y británico.
-- Servir como recurso de G2P para pipelines de síntesis de voz, en particular los basados en Kokoro.
-- Diferenciar entre entradas de alta confianza (gold) y de cobertura amplia (silver).
-- Verificación de integridad mediante SHA-256 por parte de la aplicación consumidora (según la model card).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo generativo.
-- No hay capacidades multilingües más allá del inglés (US/UK).
+- Proporcionar transcripciones fonéticas IPA para palabras en inglés americano (US) y británico (UK).
+- Servir de diccionario de pronunciación para pipelines de texto a voz (TTS) basados en misaki/Kokoro.
+- Ofrecer dos niveles de calidad: "gold" (curado) y "silver" (generado con espeak-ng y filtrado).
+- Descarga reproducible con verificación de integridad SHA-256 por parte de la aplicación consumidora.
+- No incluye generación de texto, razonamiento, código, visión, tool calling, agentes ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Síntesis de voz con Kokoro: el lexicón se carga como recurso de pronunciación para convertir texto en fonemas antes de la inferencia del modelo TTS, mejorando la naturalidad frente a reglas puramente ortográficas.
-- Pipeline de TTS reproducible: al estar versionado con licencia Apache-2.0 y verificación SHA-256, permite fijar una versión concreta del lexicón en entornos de producción o CI.
-- Editor de vídeo Eigami: caso de uso declarado por el autor; la aplicación descarga los lexicones desde este repositorio para generar voces en off.
-- Evaluación comparativa de G2P: usar los ficheros gold como conjunto de referencia para medir la precisión de otros sistemas de conversión grafema-fonema.
-- Investigación en fonética computacional: corpus de pares palabra-transcripción para análisis de patrones de pronunciación en inglés US y UK.
-- Desarrollo de correctores de pronunciación: detectar palabras con pronunciación irregular comparando las entradas gold con las reglas del sistema.
+- Síntesis de voz en inglés con Kokoro: el pipeline de TTS carga estos JSON como diccionario de grafema a fonema antes de pasar los fonemas al modelo acústico, evitando depender de la cuenta de hexgrad en Hugging Face.
+- Editor de vídeo Eigami: la aplicación descarga los cuatro ficheros y verifica su SHA-256 para generar narración en inglés con pronunciación consistente entre variantes US y UK.
+- Doblaje y locución automatizada: al disponer de variantes US y UK separadas, se puede seleccionar el acento británico o americano según el público objetivo del contenido.
+- Evaluación de calidad de pronunciación: comparar las entradas "gold" frente a las "silver" permite medir la deriva de espeak-ng respecto a un diccionario curado en un conjunto de palabras concreto.
+- Reproducibilidad de experimentos TTS: fijar una copia versionada de los lexicones con verificación de hash asegura que dos ejecuciones del mismo pipeline usen exactamente los mismos datos.
+- Base para conversión grafema-fonema en herramientas educativas de inglés: los JSON pueden alimentar ejercicios de pronunciación o validadores de transcripción IPA en aplicaciones de aprendizaje de idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un repositorio de diccionarios y no de un modelo, no aplican métricas como MMLU, HumanEval o GSM8K; tampoco se documentan métricas de cobertura léxica ni de precisión fonética.
 
 ## Requisitos de hardware
 
-- No requiere GPU: es un conjunto de ficheros JSON que se cargan en memoria.
-- El consumo de RAM depende del tamaño de los ficheros, que no se especifica en la información disponible; para lexicones de este tipo suele ser del orden de decenas a pocos cientos de megabytes.
-- No aplica despliegue con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo neuronal.
-- La latencia de uso es la de una búsqueda en un diccionario en memoria (microsegundos por palabra), aunque no se documenta ninguna medición.
-- Se integra en pipelines de TTS que sí requieren hardware para el modelo de voz (Kokoro), pero ese requisito corresponde al modelo TTS, no a este repositorio.
+- VRAM: no aplica; son ficheros JSON de texto que se cargan en memoria RAM.
+- GPU: no requiere GPU. El consumo de RAM depende del tamaño de los cuatro JSON, que no se detalla en la información disponible.
+- Cabe en cualquier equipo, incluidos portátiles y dispositivos embebidos, siempre que el pipeline TTS que los consume tenga recursos suficientes.
+- Despliegue: descarga directa desde Hugging Face o inclusión como assets en la aplicación; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el coste relevante es el tiempo de carga y de búsqueda en el diccionario, no documentado.
 
 ## Comparativa con modelos similares
 
-| Recurso | Tipo | Idiomas | Licencia | Disponibilidad |
+| Repositorio | Tipo | Idiomas | Licencia | Contenido |
 |---|---|---|---|---|
-| `eigami/misaki-lexicons` | Lexicón G2P (copia) | Inglés US/UK | Apache-2.0 | Hugging Face |
-| `hexgrad/misaki` (original) | Librería y lexicones G2P | Inglés US/UK | Apache-2.0 (según la model card) | GitHub |
-| CMU Pronouncing Dictionary | Lexicón G2P | Inglés US | Dominio público / BSD | Web y paquetes |
-| Lexicones de eSpeak NG | Reglas y lexicones G2P | Múltiples idiomas | GPL-3.0 | GitHub |
+| eigami/misaki-lexicons | Lexicones IPA (copia) | Inglés US/UK | Apache-2.0 | 4 JSON (gold/silver, US/UK) |
+| hexgrad/misaki (GitHub) | Proyecto original de G2P | Inglés y otros | Apache-2.0 | Código y lexicones originales |
+| espeak-ng 1.52 | Motor TTS/G2P | Multilingüe | GPL-3.0 | Motor y datos fonéticos |
+| dwyl/english-words | Lista de palabras | Inglés | No disponible | Lista léxica sin IPA |
 
-La comparación se limita a recursos del mismo tipo (lexicones de pronunciación), ya que no existen modelos comparables en el sentido de parámetros o benchmarks. Frente al CMUdict, la diferencia principal es la cobertura de la variante británica y la separación gold/silver; frente a eSpeak NG, la licencia permisiva (Apache-2.0) es la ventaja principal.
+La diferencia principal frente al proyecto misaki original es que este repositorio es una copia literal sin código, pensada para consumo por parte de una aplicación concreta. Frente a espeak-ng, no incluye motor de reglas, solo datos derivados de sus fonemas en la variante "silver".
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto, no razona y no puede evaluarse con benchmarks de LLM.
-- Solo cubre inglés (US y UK); no hay soporte para otros idiomas.
-- No se documenta el número de entradas, la cobertura léxica ni la metodología de construcción de los ficheros gold y silver.
-- La calidad de las entradas silver es inferior a las gold; usarlas sin filtrado puede introducir errores de pronunciación.
-- Es una copia de un repositorio de terceros: la autoría y los derechos sobre los lexicones corresponden a hexgrad, según indica la propia model card.
-- No hay información sobre el mantenimiento del repositorio ni sobre la sincronización con el original de Misaki.
-- Sin descargas ni likes en el momento de la consulta, lo que sugiere un uso muy limitado y poca validación externa.
-- La fecha de creación indicada (2026-11-22) es futura respecto a la información habitual de este tipo de fichas; conviene verificarla en la página del repositorio.
+- No es un modelo: no puede usarse para generación de texto, razonamiento ni ninguna tarea de inferencia lingüística más allá de consultar pronunciaciones.
+- Cobertura léxica no documentada: no se indica cuántas palabras contiene cada fichero ni qué proporción del inglés cubre.
+- Los diccionarios "silver" provienen de espeak-ng y pueden contener errores de pronunciación que el filtrado contra "gold" no elimina por completo.
+- Los datasets de origen de los diccionarios "gold" no se identifican en el repositorio original, lo que limita la trazabilidad de su procedencia.
+- Solo inglés (US y UK); no hay soporte para otros idiomas.
+- Aunque la licencia es Apache-2.0, los derechos de los datos originales permanecen con sus autores; conviene revisar la licencia del proyecto misaki y de dwyl/english-words antes de redistribuir en productos comerciales.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso ni de mantenimiento continuado.
+- La fecha de creación indicada (2026-11-22) es posterior a la fecha habitual de consulta; conviene verificar la integridad y procedencia del repositorio antes de confiar en él en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/eigami/misaki-lexicons
-- Repositorio original de Misaki: https://github.com/hexgrad/misaki
+- Proyecto misaki original: https://github.com/hexgrad/misaki
+- Issue de atribución de los lexicones: https://github.com/hexgrad/misaki/issues/51
+- Lista de palabras de origen de los "silver": https://github.com/dwyl/english-words

@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "thegoddo/shakespeare-gpt",
+  "slug": "thegoddo-shakespeare-gpt",
+  "author": "thegoddo",
+  "url": "https://huggingface.co/thegoddo/shakespeare-gpt",
+  "created_at": "2026-12-16T18:35:55.000Z",
+  "updated_at": "2026-12-16T18:49:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "gpt",
+    "character-level",
+    "shakespeare",
+    "from-scratch",
+    "educational",
+    "text-generation",
+    "en",
+    "dataset:karpathy/tiny_shakespeare",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3283793,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Tiny Shakespeare",
+      "metric": "Cross-entropy loss (nats/char)",
+      "value": 1.657
+    }
+  ],
+  "sources": []
+}

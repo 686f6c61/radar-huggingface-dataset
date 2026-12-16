@@ -5,7 +5,7 @@
   "author": "noMushroom",
   "url": "https://huggingface.co/noMushroom/samrpo-table6_adaptive-focal_s43",
   "created_at": "2026-12-13T02:10:04.000Z",
-  "updated_at": "2026-12-13T02:43:40.000Z",
+  "updated_at": "2026-12-16T05:23:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 40,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

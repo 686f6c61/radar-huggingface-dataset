@@ -2,79 +2,89 @@
 
 ## Resumen
 
-STITCH Blockbase es una coleccion de modelos preentrenados de series temporales publicada por leonpham1208 en Hugging Face bajo licencia MIT. No se trata de un unico modelo, sino de un repositorio de 435 modelos individuales organizados en dos carpetas: `paper_v2_l1/` (360 modelos) y `multimodal_v2/` (75 modelos). Cada modelo es un bloque residual de prediccion entrenado sobre un dataset, arquitectura, contexto y horizonte concretos, y esta pensado para ser combinado mediante la tecnica de model stitching que da nombre al proyecto.
+STITCH (Shortest-path Transplantation of Interchangeable Time-series blocks with Calibrated Hedging) es un sistema de forecasting de series temporales de caracter modular desarrollado por el autor leonpham1208. En lugar de entrenar un unico modelo monolitico, STITCH compone un predictor a partir de segmentos contiguos de bloques residuales preentrenados (los llamados "donor blocks") mediante una busqueda exacta del camino mas corto de orden k sobre un grafo de segmentos.
 
-El repositorio cubre los datasets clasicos de forecasting (ETTh1, ETTh2, ETTm1, ETTm2, Weather) con tres arquitecturas (MLP, LSTM y Attention), longitudes de contexto de 64 a 2048 tokens y horizontes de prediccion de 96, 192, 336 y 720 pasos. La carpeta multimodal extiende esta cobertura a dominios de Time-MMD (Economy, Energy, Security, SocialGood y Traffic), adaptando los modelos base de ETT y Weather.
+Este repositorio aloja el pool de bloques preentrenados: 435 modelos de forecasting cuyos bloques residuales comparten una interfaz comun, de modo que cualquier bloque puede trasplantarse a cualquier otro modelo de la misma forma. El pool cubre arquitecturas MLP (2,1 M de parametros), LSTM (2,5 M) y Attention (2,5 M), con contextos de 64 a 2048 pasos y horizontes de prediccion de 96 a 720.
 
-La relevancia de este repositorio es practica: ofrece una base de bloques preentrenados reutilizables para experimentar con composicion de modelos de series temporales sin tener que entrenar desde cero. Cada carpeta incluye el state dict (`model.pt`) y un `record.json` con metadatos de entrenamiento (dataset, arquitectura, contexto, horizonte, configuracion de bloques y perdida de validacion).
+Su relevancia actual reside en el enfoque de aprendizaje continuo: STITCH recalibra solo cuando una cola virtual presupuestada detecta un aumento de la perdida (drift trigger) y alterna entre una red adaptada y una red de reserva mediante hedging calibrado. Esto lo hace adecuado para escenarios donde la distribucion de la serie cambia con el tiempo y no es viable reentrenar el modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bloques residuales de prediccion sobre MLP, LSTM y Attention (6 bloques residuales por modelo) |
-| Parametros totales | no disponible (depende de cada bloque; no se publica el recuento por modelo) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 64 a 2048 pasos temporales |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de series temporales, no linguistico) |
+| Arquitectura | Bloque residual con dos capas LSTM (cuerpo LSTM de STITCH); el pool incluye tambien MLP y Attention |
+| Parametros totales | 2,5 M (LSTM, cuerpo usado por STITCH); 2,1 M (MLP); 2,5 M (Attention) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64, 128, 256, 512, 1024 y 2048 pasos |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo numerico de series temporales); no disponible como dato de idioma |
 | Licencia | MIT |
-| Formato de pesos | PyTorch state dict (`model.pt`) + metadatos en `record.json` |
+| Formato de pesos | PyTorch (`model.pt`, state dict) acompanado de `record.json` |
 
 ## Arquitectura y entrenamiento
 
-Cada modelo del repositorio es un bloque residual de prediccion compuesto por 6 bloques residuales, construido sobre una de tres arquitecturas base: MLP, LSTM o Attention. Los modelos se entrenan de forma independiente sobre el split de entrenamiento de su propio dataset, con una combinacion fija de contexto (64 a 2048) y horizonte (96, 192, 336 o 720). No se trata por tanto de un modelo fundacional unico, sino de una factoria de bloques especializados que el framework STITCH compone para construir predictores de mayor capacidad.
+Cada modelo del pool tiene 6 bloques residuales que operan sobre un flujo compartido de 512 pasos. El bloque l muestrea el flujo con stride 2^(6-l), lo trocea en parches de longitud 16, los embebe a anchura 64, aplica una LSTM de dos capas con dropout 0,1 y escribe el resultado de forma residual. La cabeza de prediccion es lineal. El tratamiento de canales es independiente por variate: un variate por pasada forward.
 
-Los datasets cubiertos en `paper_v2_l1/` son ETTh1, ETTh2, ETTm1, ETTm2 y Weather, con 360 modelos en total (5 datasets x 3 arquitecturas x contextos x horizontes). La carpeta `multimodal_v2/` contiene 75 modelos derivados de los anteriores y adaptados a los dominios de Time-MMD: Economy, Energy, Security, SocialGood y Traffic. No se especifican en la model card el numero de tokens de entrenamiento, la composicion exacta de los datasets ni si se aplicaron tecnicas de regularizacion o ajuste fino mas alla del entrenamiento supervisado estandar. Cada `record.json` documenta la perdida de validacion de su bloque correspondiente.
+El proceso de entrenamiento tiene dos fases. En la fase de preentrenamiento se entrenan modelos de bloques y se anaden al pool congelado. En linea, la red servida predice cada periodo, la perdida y las ventanas etiquetadas entran en un reservoir, y el disparador de drift se activa cuando el incremento de perdida supera el umbral de la cola. Una calibracion ajusta los bloques, el block stitching devuelve la red sobre el camino mas corto del grafo de segmentos y el hedge sirve la trayectoria con menor perdida suavizada. El pool contiene 360 modelos del grupo ett-weather (ETTh1, ETTh2, ETTm1, ETTm2, Weather), 75 del grupo time-mmd (Economy, Energy, Security, SocialGood, Traffic) y 24 del grupo time-mmd-fm (Timestral-5M + MiniLM, STITCH FM con calibracion por ancla).
 
 ## Capacidades
 
-- Prediccion de series temporales univariantes y multivariantes a horizontes de 96, 192, 336 y 720 pasos.
-- Cobertura de contextos de entrada desde 64 hasta 2048 pasos, lo que permite desde forecasting de corto plazo hasta ventanas largas.
-- Tres familias de arquitectura (MLP, LSTM, Attention) para comparar sesgos inductivos en la misma tarea.
-- Adaptacion a dominios especificos mediante los bloques de `multimodal_v2/` (Economy, Energy, Security, SocialGood, Traffic).
-- Composicion mediante model stitching: los bloques pueden combinarse para formar predictores de mayor profundidad o capacidad.
-- Metadatos por bloque (`record.json`) con dataset, arquitectura, contexto, horizonte, configuracion de bloques y perdida de validacion, lo que facilita la seleccion automatizada.
-- No soporta tool calling, agentes, generacion de texto, vision ni audio: es exclusivamente un modelo de forecasting.
+- Forecasting de series temporales univariantes y multivariantes con tratamiento channel-independent.
+- Horizontes de prediccion de 96, 192, 336 y 720 pasos en ETT y Weather; horizontes de 6 a 48 en Time-MMD.
+- Contextos de entrada de 64 a 2048 pasos segun la configuracion del modelo.
+- Aprendizaje continuo en linea con deteccion de drift mediante cola virtual presupuestada.
+- Recalibracion selectiva de bloques y hedging entre red adaptada y red de reserva.
+- Transplantabilidad de bloques entre modelos de la misma forma (interfaz comun de bloques residuales).
+- Tareas de imputacion y deteccion de outliers en los datasets SMD, MSL, SMAP y SWaT.
+- Soporte de dominios multiples: energia, transporte, naturaleza, cloud ops, finanzas, web y social good.
 
 ## Casos de uso
 
-- Forecasting energetico: usar los bloques de ETTh1/ETTm1 y Weather para predecir consumo o generacion con horizontes de 96 a 720 pasos; la disponibilidad de contextos de 64 a 2048 permite ajustar la ventana al regimen de sampling de los contadores.
-- Prediccion de trafico: los bloques de Time-MMD (dominio Traffic) permiten construir predictores de flujo viario a varios horizontes sin entrenamiento desde cero, partiendo de bloques ya ajustados al dominio.
-- Investigacion en model stitching: el repositorio esta disenado explicitamente para experimentar con composicion de bloques; un investigador puede emparejar bloques de distinta arquitectura y contexto y evaluar la perdida de validacion registrada en cada `record.json`.
-- Baselines reproducibles: los 360 modelos de `paper_v2_l1/` cubren la matriz completa de datasets, arquitecturas, contextos y horizontes, lo que permite usarlos como linea base en comparaciones de nuevos metodos de forecasting.
-- Analisis economico y de seguridad: los bloques de Time-MMD en Economy y Security sirven para prototipar predicciones sobre series de esos dominios con un coste de entrenamiento nulo.
-- Seleccion automatizada de modelos: el `record.json` de cada bloque permite filtrar por perdida de validacion y escoger el mejor bloque para un dataset y horizonte dados, integrable en pipelines de AutoML para series temporales.
-- Educacion y prototipado: al ser pesos PyTorch estandar con licencia MIT, se pueden cargar en cualquier entorno con `torch.load` para demostraciones y cursos sobre forecasting.
+- Prediccion de demanda energetica en redes electricas: el modelo puede operar con contextos de hasta 2048 pasos sobre datos de 15 minutos a 1 hora (ETT, Electricity, Solar, London Smart Meters) y adaptarse cuando cambia el regimen estacional mediante el disparador de drift.
+- Monitorizacion de infraestructura cloud: con los modelos entrenados sobre Azure VM Traces, Borg Cluster Data y Alibaba Cluster Trace se pueden predecir metricas de carga y detectar anomalias en series de 5 minutos y 1 hora.
+- Prediccion de trafico y movilidad: los modelos de Time-MMD (dominio Traffic) y los datasets de transporte (Taxi, Uber TLC, Q-Traffic, Mexico City Bikes) permiten forecasting a horizontes cortos con lookback de 36 o 96 pasos.
+- Deteccion de anomalias en sistemas industriales: los modelos del pool cubren SMD, MSL, SMAP y SWaT para tareas de outlier detection, utiles en mantenimiento predictivo y seguridad de plantas.
+- Forecasting financiero con datos de alta frecuencia: MTBench Finance (2993 series a 5 minutos y 1 hora) y Time-MMD Economy permiten construir predictores por variate sin compartir parametros entre canales.
+- Aprendizaje continuo en produccion: el mecanismo de reservoir, cola virtual y hedging esta disenado para servir un modelo fijo en test y actualizarlo con flujos de 100 periodos (20 en Time-MMD, 40 en Energy) donde las etiquetas llegan H pasos despues.
+- Investigacion en modular deep learning: el pool de 435 modelos con interfaz comun sirve como banco de pruebas para experimentos de composicion de bloques, busqueda de caminos y estrategias de recalibracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que cada `record.json` incluye la perdida de validacion del bloque correspondiente, pero no se proporcionan tablas comparativas con otros modelos ni metricas agregadas (MSE, MAE) en la informacion suministrada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el setup de evaluacion (horizontes H en {96, 192, 336, 720} para ETT/Weather; lookback 36 con H en {6, 12, 18} para dominios mensuales de Time-MMD y lookback 96 con H en {12, 24, 48} para Energy; inferencia con modelo compuesto una vez y fijo en test; modelo continuo actualizado con flujos de 100 periodos, 20 en Time-MMD y 40 en Energy) pero no incluye cifras de MASE, MSE, MAE ni comparaciones numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; el repositorio completo ocupa 1,7 GB, pero cada bloque individual es un state dict pequeno (MLP, LSTM o Attention con 6 bloques residuales) que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para cargar y ejecutar un bloque individual; para barrer los 435 modelos en paralelo se recomienda una A100 o H100 por throughput.
-- Cabe en GPU consumer: si, practicamente cualquier RTX (3060 en adelante) puede ejecutar bloques individuales.
-- Opciones de despliegue: al ser pesos PyTorch (`model.pt`) y no estar en formato GGUF ni safetensors, el despliegue se realiza cargando el state dict con PyTorch; no hay soporte nativo documentado para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al tratarse de modelos de 2,1 a 2,5 M de parametros, la huella en precision completa es de aproximadamente 10 MB por modelo; el repositorio completo ocupa 4,6 GB por alojar los 435 modelos.
+- GPU recomendadas: cualquier GPU consumer es suficiente para un modelo individual; para servir el pool completo o ejecutar la busqueda de caminos sobre muchos modelos conviene una GPU con al menos 16 GB (RTX 4090, A100, H100) o incluso CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU para inferencia de un unico modelo.
+- Opciones de despliegue: PyTorch nativo (los pesos son `model.pt` en state dict); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion rigurosa con otras librerias de forecasting (por ejemplo, GluonTS, Darts o Nixtla) ni con modelos fundacionales de series temporales.
+| Modelo | Parametros | Contexto | Horizontes | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| STITCH (este repo) | 2,1-2,5 M por modelo, pool de 435 | 64-2048 | 96-720 (ETT/Weather), 6-48 (Time-MMD) | MIT | Hugging Face + GitHub |
+| Timestral-5M + MiniLM (incluido en time-mmd-fm) | No disponible | 36, 96 | 6-48 | No disponible | Dentro del mismo repo |
+| TimeBlocks (referencia para deteccion de outliers) | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para comparar STITCH con alternativas externas de la misma categoria (por ejemplo, modelos fundacionales de series temporales como TimesFM, Chronos o Moirai); no se han incluido cifras de rendimiento ni especificaciones de esos modelos en la model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; cualquier uso fuera de forecasting de series temporales no esta contemplado.
-- Cobertura limitada a los datasets de ETT, Weather y los cinco dominios de Time-MMD; el rendimiento fuera de esos dominios no esta garantizado.
-- Cada bloque esta entrenado sobre el split de entrenamiento de su propio dataset, por lo que no se ha validado su generalizacion cruzada entre dominios.
-- No se documentan sesgos especificos, pero al entrenarse sobre datasets publicos de series temporales pueden heredar los sesgos de muestreo de esos datos.
-- Riesgo de sobreajuste en horizontes largos (720 pasos) no cuantificado en la informacion disponible.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- No hay informacion sobre cuantizacion ni sobre formatos alternativos a PyTorch, lo que limita su integracion en stacks de inferencia optimizados.
-- La fecha de creacion del repositorio (2026-11-28) y la ausencia de pipeline declarado en Hugging Face deben tenerse en cuenta al evaluar su madurez.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real frente a alternativas no puede verificarse con datos.
+- El modelo es channel-independent: procesa un variate por pasada forward, lo que puede limitar la captura de dependencias cruzadas entre canales.
+- Los horizontes y contextos estan fijados por configuracion; usar un horizonte distinto a los entrenados (96, 192, 336, 720 o 6-48) requiere reentrenamiento o recalibracion.
+- El mecanismo de aprendizaje continuo asume que las etiquetas llegan H pasos despues de cada ventana; en escenarios con retraso de etiquetado mayor el disparador de drift puede no funcionar como se espera.
+- El pool esta orientado a los datasets incluidos (ETT, Weather, Time-MMD y los de deteccion de outliers); el rendimiento en dominios no representados no esta documentado.
+- La licencia MIT permite uso comercial sin restricciones, pero el autor no ofrece garantias ni soporte.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es un proyecto reciente y poco validado por la comunidad.
+- No se especifican tecnicas de cuantizacion ni formatos alternativos a PyTorch, lo que limita el despliegue en entornos que no usen PyTorch.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/leonpham1208/stitch-blockbase
-- Codigo del proyecto STITCH: https://github.com/LeonStandford/STITCH
+- Repositorio GitHub: https://github.com/LeonStandford/STITCH
+- Carpeta ett-weather: https://huggingface.co/leonpham1208/stitch/tree/main/ett-weather
+- Carpeta time-mmd: https://huggingface.co/leonpham1208/stitch/tree/main/time-mmd
+- Carpeta time-mmd-fm: https://huggingface.co/leonpham1208/stitch/tree/main/time-mmd-fm

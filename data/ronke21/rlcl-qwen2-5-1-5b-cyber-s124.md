@@ -2,53 +2,54 @@
 
 ## Resumen
 
-`ronke21/rlcl-Qwen2.5-1.5B-cyber-s124` es un ajuste fino (fine-tune) del modelo base Qwen2.5-1.5B, publicado por el usuario ronke21 en Hugging Face. El nombre del repositorio sugiere que se ha aplicado una técnica denominada RLCL (probablemente "Reinforcement Learning with Catastrophic Loss" o alguna variante de regularización contra el olvido catastrófico, aunque no se documenta en la información disponible) sobre un conjunto de datos orientado a ciberseguridad, con el identificador de paso o semilla "s124". El modelo se distribuye con pesos en safetensors y está etiquetado como "lora-merged", lo que indica que se partió de un adaptador LoRA que posteriormente se fusionó con los pesos base.
+`ronke21/rlcl-Qwen2.5-1.5B-cyber-s124` es un ajuste fino (fine-tuning) del modelo base Qwen/Qwen2.5-1.5B, publicado por el usuario ronke21 en Hugging Face. El modelo se distribuye con los tags `rlcl`, `forgetting` y `lora-merged`, lo que indica que se ha entrenado mediante una técnica de aprendizaje continuo (probablemente RLCL, continual learning con regularización) orientada a mitigar el olvido catastrófico, y que los adaptadores LoRA han sido fusionados en los pesos finales. El sufijo "cyber-s124" sugiere un dominio o dataset específico de ciberseguridad y un paso o semilla de entrenamiento concreto.
 
-El problema que aborda es el del olvido catastrófico durante el ajuste fino: la etiqueta "forgetting" y la técnica "rlcl" apuntan a un intento de especializar el modelo en un dominio concreto (ciberseguridad) sin degradar sus capacidades generales. Al estar construido sobre Qwen2.5-1.5B, hereda la arquitectura transformer decoder-only de Qwen, con 1.543.714.304 parámetros totales y una ventana de contexto que, según la familia Qwen2.5, sería de hasta 32.768 tokens (aunque este dato no se confirma en la ficha del repositorio).
+Con 1.543.714.304 parámetros (aproximadamente 1,5 mil millones), el modelo hereda la arquitectura Qwen2 de tipo transformer decoder-only del base, con una ventana de contexto nativa de 32.768 tokens (según las especificaciones públicas de Qwen2.5-1.5B). Su relevancia radica en ser un ejemplo de experimento de fine-tuning con preservación de conocimiento previo sobre un modelo pequeño y desplegable en hardware de consumo, aunque su adopción real está limitada por la ausencia de documentación, métricas y una licencia explícita.
 
-La relevancia de este modelo es limitada y muy específica: se trata de un experimento de investigación con cero descargas y cero "likes" en el momento de la consulta, acceso restringido (gated) y sin documentación sobre datos de entrenamiento, licencia o idiomas. No obstante, para investigadores interesados en técnicas de mitigación del olvido catastrófico en modelos pequeños, puede resultar un punto de partida útil para reproducir o comparar metodologías.
+El repositorio tiene un tamaño de 3,1 GB y acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de la descarga. No se han publicado resultados de benchmarks ni detalles del dataset de entrenamiento en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la ficha del repositorio (la familia Qwen2.5 soporta hasta 32.768 tokens; sin confirmar para este fine-tune) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; compatible con cuantizaciones estándar de la familia Qwen2, como GPTQ, AWQ o GGUF, pero no se listan en el repo) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (familia Qwen2) |
+| Parametros totales | 1.543.714.304 (~1,5B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-1.5B; no verificada en la model card) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | No disponibles (el base Qwen2.5 soporta múltiples idiomas, pero no se documenta en esta ficha) |
 | Licencia | No disponible |
 | Formato de pesos | safetensors |
 | Modelo base | Qwen/Qwen2.5-1.5B |
-| Técnica de ajuste | RLCL con LoRA fusionado (lora-merged) |
+| Tecnica de ajuste | LoRA fusionado (lora-merged) con objetivo RLCL / mitigacion de olvido |
 | Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-1.5B: un transformer decoder-only con atención causal estándar, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El modelo base Qwen2.5-1.5B fue entrenado por Alibaba con un corpus multilingüe de aproximadamente 18 billones de tokens (dato de la familia Qwen2.5, no específico de este fine-tune) e incluye fases de ajuste supervisado y optimización por preferencias. Sobre esa base, ronke21 habría aplicado un ajuste fino con la técnica RLCL, partiendo de un adaptador LoRA que después se fusionó en los pesos finales, según la etiqueta "lora-merged".
+El modelo parte de Qwen2.5-1.5B, un transformer decoder-only con normalización RMSNorm, atención con RoPE y sesgo QKV, y una ventana de contexto de 32.768 tokens. Sobre esta base se ha aplicado un ajuste fino con adaptadores LoRA que posteriormente se han fusionado en los pesos (`lora-merged`), de modo que la inferencia no requiere cargar adaptadores adicionales.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset de ciberseguridad, ni si se emplearon fases de RLHF o DPO adicionales. La etiqueta "forgetting" sugiere que el objetivo del experimento era medir o mitigar la degradación de capacidades generales tras la especialización, pero no se documenta la metodología ni los resultados. Tampoco se especifica si se aplicaron técnicas de decodificación especulativa, atención lineal u otras innovaciones. En resumen, la información técnica sobre el proceso de entrenamiento es prácticamente inexistente en la ficha pública.
+Los tags `rlcl` y `forgetting` apuntan a un entrenamiento de aprendizaje continuo con regularización para reducir el olvido catastrófico al especializar el modelo en un dominio concreto (presumiblemente ciberseguridad, por el sufijo "cyber"). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni hiperparámetros del ajuste. Tampoco se documentan innovaciones técnicas adicionales más allá de la fusión de LoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional: al estar etiquetado como "conversational" y derivar de Qwen2.5-1.5B-Instruct (presumiblemente), mantiene la capacidad de mantener diálogos multi-turno.
-- Especialización en ciberseguridad: el sufijo "cyber" indica un ajuste orientado a dominios como análisis de vulnerabilidades, interpretación de logs, explicación de conceptos de seguridad o generación de texto técnico relacionado.
-- Razonamiento y código: hereda las capacidades del modelo base Qwen2.5-1.5B, que incluye generación de código y razonamiento básico, aunque el ajuste fino podría haber alterado su equilibrio.
-- Tool calling / function calling: no se documenta explícitamente en la ficha; el modelo base Qwen2.5-1.5B soporta function calling, pero no se confirma que este fine-tune lo preserve.
-- Capacidades multilingües: no disponibles; el modelo base es multilingüe, pero no se especifica qué idiomas se conservan tras el ajuste.
-- Modo "thinking": no disponible.
-- Visión y audio: no soportados (modelo puramente textual).
+- Generación de texto conversacional en formato chat (tag `conversational`).
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen2.5-1.5B.
+- Generación de código y matemáticas básicas (capacidades del base, no verificadas tras el ajuste).
+- Especialización potencial en tareas de ciberseguridad (inferida del nombre "cyber", no documentada).
+- Soporte de tool calling y function calling: no disponible (no se documenta).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
+- Capacidades multilingües: no disponibles (no se documenta).
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Análisis de logs de seguridad: el modelo puede procesar y resumir entradas de logs de servidores o firewalls, explicando eventos anómalos en lenguaje natural. Su tamaño de 1.5B permite desplegarlo en entornos con recursos limitados.
-- Asistencia en triaje de alertas: integrado en un pipeline SOC, puede clasificar alertas de IDS/IPS y sugerir pasos de investigación iniciales, gracias a su especialización en ciberseguridad.
-- Generación de documentación técnica de seguridad: redacción de políticas, procedimientos o descripciones de vulnerabilidades (CVEs) a partir de notas breves, aprovechando el ajuste en dominio.
-- Educación y formación: explicación de conceptos como phishing, inyección SQL o cifrado, en un tono conversacional adecuado para materiales de concienciación.
-- Preprocesamiento de informes de threat intelligence: extracción y resumen de indicadores de compromiso (IoCs) de textos no estructurados, con la ventaja de que el modelo cabe en una GPU de consumo.
-- Investigación sobre olvido catastrófico: como artefacto de estudio, permite comparar el rendimiento en tareas generales antes y después del ajuste, evaluando la eficacia de la técnica RLCL.
-- Prototipado rápido de chatbots de seguridad: al ser un modelo pequeño, se puede servir con vLLM o llama.cpp en una sola GPU para demos internas.
+- Clasificación y triaje de alertas de seguridad: el modelo podría usarse para resumir y categorizar informes de incidentes o logs de seguridad, aprovechando su especialización declarada en el dominio "cyber" y su ventana de contexto de 32.768 tokens para procesar informes extensos.
+- Asistente conversacional de soporte técnico en ciberseguridad: integrado en un chatbot con formato chat, podría responder consultas sobre configuración de herramientas, interpretación de alertas o procedimientos básicos de respuesta a incidentes.
+- Generación de documentación técnica de seguridad: redacción de runbooks, políticas o descripciones de vulnerabilidades a partir de plantillas y contexto proporcionado.
+- Análisis de código en busca de patrones inseguros: con capacidades de generación de código heredadas del base, podría asistir en revisiones estáticas explicando fragmentos de código sospechosos.
+- Prototipado de pipelines de aprendizaje continuo: el modelo sirve como referencia experimental para investigadores que estudian técnicas de mitigación del olvido catastrófico (RLCL) en modelos pequeños.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 1,5B parámetros, puede ejecutarse en una GPU de consumo (por ejemplo, RTX 4090 o incluso RTX 3060 con cuantización) para tareas de inferencia local en estaciones de trabajo de analistas de seguridad.
+- Evaluación comparativa de fine-tuning con LoRA fusionado: útil como caso de estudio para medir el impacto de la fusión de adaptadores en el rendimiento final frente al modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +57,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, los 1.543.714.304 parámetros ocupan aproximadamente 3,1 GB, por lo que se necesitan al menos 4 GB de VRAM considerando overhead. En cuantización de 8 bits, unos 1,6 GB; en 4 bits (GGUF Q4_K_M), alrededor de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (GTX 1650, RTX 3050, etc.). Para mayor throughput, RTX 4090, A100 o H100, aunque el modelo es sobredimensionado para estas últimas.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (etiqueta "endpoints_compatible"), vLLM, llama.cpp y Ollama (previa conversión a GGUF, no incluida en el repo).
-- Latencia y throughput estimados: no disponibles. Para un modelo de 1.5B en una RTX 4090, se esperarían decenas de tokens por segundo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y KV cache (estimación típica de 4-5 GB para contextos moderados).
+- VRAM estimada en cuantización de 8 bits: ~1,6-2 GB; en 4 bits (GGUF Q4_K_M): ~1-1,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4090); A100/H100 no son necesarias pero funcionan.
+- Cabe en GPU de consumo: sí, en RTX 3060 6GB o superior en FP16; en GPUs de 4 GB con cuantización 4 bits.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), vLLM (compatible con arquitectura Qwen2), llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ronke21/rlcl-Qwen2.5-1.5B-cyber-s124 | 1,54B | No disponible | No disponible | Restringido (gated) | Fine-tune experimental en ciberseguridad |
-| Qwen/Qwen2.5-1.5B | 1,54B | 32.768 tokens | Apache 2.0 | Abierto | Modelo base, multilingüe, sin especialización |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Abierto | Variante instruct, conversacional y con tool calling |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 128.000 tokens | Llama 3.2 Community License | Abierto (con condiciones) | Alternativa de tamaño similar, contexto mucho mayor |
+| ronke21/rlcl-Qwen2.5-1.5B-cyber-s124 | 1,5B | 32.768 (heredado) | No disponible | Gated en HF | Ajuste LoRA fusionado, dominio cyber, sin benchmarks |
+| Qwen/Qwen2.5-1.5B | 1,5B | 32.768 | Apache 2.0 (según ficha oficial) | Público | Modelo base oficial, con benchmarks publicados |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache 2.0 | Público | Variante instruct oficial, con benchmarks |
+| Llama-3.2-1B | 1,2B | 128.000 | Llama 3.2 Community License | Público (gated) | Alternativa de tamaño similar, contexto mucho mayor |
 
-La comparativa se limita a modelos de la misma escala. El fine-tune de ronke21 no ofrece datos de rendimiento que permitan una comparación cuantitativa; su principal diferencia es la especialización en ciberseguridad y el acceso restringido, frente a la apertura y documentación de los modelos base.
+El modelo ajustado no ofrece ventajas documentadas frente al base oficial salvo la supuesta especialización en ciberseguridad, que no está respaldada por métricas públicas. La falta de licencia explícita es una desventaja significativa frente a Qwen2.5-1.5B (Apache 2.0).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de Qwen2.5, puede heredar sesgos del corpus de entrenamiento original, pero no se ha evaluado su mitigación.
-- Riesgo de alucinación: alto en dominios técnicos especializados, especialmente si el ajuste fino se realizó con datos limitados o de baja calidad; no hay evaluaciones publicadas.
-- Limitaciones de contexto o idioma: se desconoce si el ajuste preserva la ventana de 32.768 tokens del modelo base y qué idiomas mantiene; la ausencia de la etiqueta de idioma en el repo impide confirmarlo.
-- Restricciones de licencia: la licencia no está disponible, lo que impide determinar si se permite uso comercial. El acceso es restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face.
-- Caveats para producción: cero descargas y cero "likes" indican que no ha sido validado por la comunidad; no hay documentación de datos de entrenamiento, evaluación ni reproducibilidad. No se recomienda su uso en producción sin una evaluación exhaustiva previa.
-- El nombre "RLCL" no está definido en la ficha; podría tratarse de una técnica propietaria o experimental sin publicación asociada, lo que dificulta su auditoría.
+- Ausencia total de model card: no hay documentación sobre datos de entrenamiento, hiperparámetros, evaluación ni uso previsto.
+- Licencia no disponible: no se puede determinar si el uso comercial está permitido; el modelo base Qwen2.5-1.5B es Apache 2.0, pero el autor no ha declarado la licencia del derivado.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la integración en pipelines automatizados.
+- Riesgo de olvido catastrófico residual: aunque el tag `forgetting` sugiere que se ha intentado mitigar, no hay evidencia cuantitativa de que las capacidades generales del base se conserven tras el ajuste.
+- Especialización no verificada: el sufijo "cyber" sugiere dominio de ciberseguridad, pero no se documenta el dataset ni se publican evaluaciones que lo confirmen.
+- Riesgo de alucinación: inherente a modelos de 1,5B parámetros, especialmente en tareas de razonamiento complejo o generación de código.
+- Idiomas no documentados: no se especifica qué idiomas soporta tras el ajuste; el base Qwen2.5 es multilingüe, pero el fine-tuning podría haber degradado idiomas no incluidos en el dataset.
+- Sin benchmarks publicados: imposible comparar objetivamente con alternativas.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validación externa.
+- Fecha de creación futura (2026-11-27): metadato inusual que podría indicar un error de registro o un repositorio de prueba; conviene verificar la integridad antes de usar en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-1.5B-cyber-s124
-- Modelo base Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-1.5B-cyber-s124
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
 - Repositorio oficial de Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Paper de Qwen2.5 (arXiv): https://arxiv.org/abs/2412.15115
-- Documentación de Qwen2.5: https://qwen.readthedocs.io/
+- Paper técnico de Qwen2.5: https://arxiv.org/abs/2412.15115

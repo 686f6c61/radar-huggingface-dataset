@@ -2,93 +2,88 @@
 
 ## Resumen
 
-ArcheOne-3D es un modelo de lenguaje multimodal desarrollado por ArcheOne-AI en colaboración con la Huazhong University of Science and Technology, diseñado específicamente para la tarea de grounding 3D monocuolar con instrucciones libres. A partir de una imagen RGB monocuolar, una profundidad registrada opcional, los intrínsecos de cámara y una instrucción de usuario o un prompt 2D, el modelo predice cajas delimitadoras 3D métricas (9 grados de libertad) para los objetos referidos. El modelo unifica lenguaje, observación RGB, profundidad opcional y prompts 2D en un único modelo autorregresivo.
+ArcheOne-3D es un modelo multimodal de lenguaje y visión (image-text-to-text) desarrollado por ArcheOne AI en colaboración con la Huazhong University of Science and Technology, especializado en grounding 3D monocular a partir de instrucciones libres. Dado un RGB monoculo, opcionalmente un mapa de profundidad registrado y las intrínsecas de cámara, el modelo predice cajas 3D métricas (9 grados de libertad) para los objetos referidos, unificando en un único modelo autorregresivo lenguaje, observación RGB, profundidad opcional y prompts 2D.
 
-El modelo se construye mediante fine-tuning sobre Qwen3.5-4B, un transformer multimodal de aproximadamente 4.860 millones de parámetros totales, y se distribuye con licencia Apache 2.0. Su relevancia radica en que aborda el problema de la percepción 3D en robótica y agentes encarnados (embodied AI), donde la estimación de pose y dimensiones métricas de objetos a partir de una sola imagen es crítica para la manipulación y la navegación.
+El modelo parte de Qwen/Qwen3.5-4B como base y se ha afinado con ms-swift para tareas de comprensión 3D, grounding 3D, detección de objetos 3D y estimación de profundidad, con aplicaciones orientadas a IA encarnada (embodied AI) y robótica. Acepta cuatro modalidades de prompt: caja 2D en píxeles, punto 2D, etiqueta de categoría y lenguaje natural, y devuelve un array tipo JSON con una entrada por objeto referido que incluye etiqueta y caja `[x, y, z, w, h, l, roll, pitch, yaw]` en metros y ángulos de Euler normalizados por π.
 
-ArcheOne-3D acepta cuatro modalidades de prompt (caja 2D, punto 2D, etiqueta de categoría e instrucción en lenguaje natural) y produce una salida estructurada tipo JSON con centro, dimensiones y ángulos de Euler de cada objeto referido, lo que facilita su integración en pipelines robóticos y de visión por computador.
+Su relevancia actual radica en que propone una interfaz unificada para grounding 3D "in the wild" sin necesidad de pipelines específicos por tarea, con licencia Apache 2.0 y pesos en safetensors, lo que facilita su integración en sistemas robóticos y de percepción 3D.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) basado en Qwen3.5-4B |
-| Parametros totales | 4.863.918.232 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer multimodal (vision-language) basado en Qwen3.5-4B, con codificador visual y decodificador autorregresivo; detalles internos no disponibles |
+| Parametros totales | No disponible (el recuento de parámetros de la model card no está verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se listan cuantizaciones oficiales) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tamaño del repo: 11,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-ArcheOne-3D es un modelo vision-language de arquitectura transformer construido mediante fine-tuning supervisado sobre Qwen3.5-4B, un modelo multimodal de aproximadamente 4.860 millones de parámetros. El modelo integra en un único modelo autorregresivo la imagen RGB, una profundidad registrada opcional, los intrínsecos de cámara y el prompt del usuario (texto o coordenadas 2D). La salida se genera como un array tipo JSON con una entrada por objeto referido, conteniendo etiqueta de categoría y una caja de 9 grados de libertad `[x, y, z, w, h, l, roll, pitch, yaw]`, con centro y dimensiones en metros en el sistema de coordenadas de cámara y ángulos de Euler normalizados por π.
+ArcheOne-3D es un modelo multimodal autorregresivo construido sobre Qwen/Qwen3.5-4B y ajustado mediante ms-swift. La arquitectura combina un codificador visual que procesa la imagen RGB (y, opcionalmente, un mapa de profundidad registrado) con el decodificador de lenguaje del modelo base, de forma que la salida se genera como una secuencia textual estructurada tipo JSON que codifica las cajas 3D. El pipeline de inferencia requiere además el checkpoint WildCamera para estimar las intrínsecas de cámara cuando el usuario no las proporciona, lo que indica que el modelo asume una calibración aproximada o estimada en el caso monocular.
 
-El modelo se distribuye a través de la librería ms-swift y el pipeline de inferencia liberado está construido sobre dicha integración, orientado a Python 3.12. Para la estimación de intrínsecos de cámara cuando no los proporciona el usuario, el pipeline recurre al checkpoint WildCamera. El modelo se apoya en componentes auxiliares como LingBot-Depth y SAM 2.1, según los agradecimientos de la model card. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en la información proporcionada; el dataset ArcheOne-3D-Data aparece marcado como "coming soon".
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas específicas más allá de la unificación de modalidades de prompt (caja 2D, punto 2D, categoría y lenguaje natural) en una única interfaz autorregresiva y de la representación de la caja 3D como 9-DoF con ángulos de Euler normalizados. El modelo está asociado a dos referencias arXiv (2612.19038 y 2604.08626) que presumiblemente documentan el método y los datos, pero su contenido no está incluido en la información disponible.
 
 ## Capacidades
 
-- Grounding 3D monocuolar: predicción de cajas delimitadoras 3D métricas (9 DoF) a partir de una imagen RGB.
-- Prompts multimodales: acepta cajas 2D `[x1, y1, x2, y2]`, puntos 2D `[x, y]`, etiquetas de categoría (p. ej. `chair`, `bottle`, `person`) e instrucciones en lenguaje natural (p. ej. "the red mug on the table").
-- Uso opcional de profundidad: admite un mapa de profundidad registrado (en milímetros) para mejorar la estimación métrica.
-- Estimación de intrínsecos de cámara: el pipeline integra WildCamera para estimar intrínsecos cuando el usuario no los proporciona.
-- Detección y grounding de objetos por categoría: localiza todos los objetos de una categoría dada en la escena.
-- Salida estructurada: genera un array tipo JSON con etiqueta y caja 9-DoF por objeto, apto para consumo programático.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Orientación a embodied AI y robótica: diseñado para percepción 3D en agentes encarnados.
+- Grounding 3D monocular a partir de instrucciones en lenguaje natural, etiquetas de categoría, cajas 2D o puntos 2D.
+- Predicción de cajas 3D métricas con 9 grados de libertad: centro (x, y, z) en metros en el sistema de coordenadas de la cámara, dimensiones (w, h, l) en metros y orientación (roll, pitch, yaw) normalizada por π.
+- Comprensión 3D de escenas y detección de objetos 3D en imágenes RGB, con soporte opcional de mapas de profundidad en milímetros.
+- Estimación de profundidad como capacidad declarada en las etiquetas del modelo.
+- Salida estructurada tipo JSON con una entrada por objeto referido, incluyendo etiqueta de categoría o descripción.
+- Soporte de conversación multimodal (pipeline image-text-to-text, etiqueta conversational).
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documenta soporte de tool calling, function calling ni modos de razonamiento extendido (thinking) en la información disponible.
 
 ## Casos de uso
 
-- Manipulación robótica: dado un brazo robótico con cámara RGB, el modelo permite localizar un objeto referido por instrucción ("the red mug on the table") y obtener su caja 3D métrica para planificar la aprehensión, gracias a la salida de centro y dimensiones en metros en coordenadas de cámara.
-- Navegación de agentes encarnados: un agente móvil puede usar el modelo para identificar obstáculos o puntos de interés por categoría (`chair`, `person`) y obtener su extensión 3D, lo que facilita la planificación de trayectorias con información de profundidad y pose.
-- Anotación automática de datasets 3D: el modelo puede generar cajas 3D métricas a partir de imágenes monoculares y prompts de categoría, reduciendo el coste de etiquetado manual en pipelines de datos para visión 3D.
-- Selección de regiones en herramientas de edición 3D: a partir de un clic (punto 2D) o una caja 2D dibujada por el usuario, el modelo eleva la selección a una caja 3D, lo que permite integraciones en herramientas de anotación o edición de escenas.
-- Robótica asistencial: un robot de asistencia puede interpretar instrucciones en lenguaje natural para localizar objetos cotidianos y estimar su pose 3D, apoyándose en la profundidad opcional para escenas interiores.
-- Inspección y realidad aumentada: dado un punto 2D sobre un objeto en una imagen, el modelo devuelve su caja 3D métrica, útil para superponer información o medir dimensiones en aplicaciones de AR e inspección visual.
-- Investigación en grounding 3D: el modelo sirve como línea base reproducible (licencia Apache 2.0, pesos safetensors) para experimentos de grounding 3D monocuolar con prompts libres.
+- Robótica de manipulación: el modelo recibe la imagen de la cámara del robot y una instrucción como "la taza roja sobre la mesa" y devuelve la caja 3D métrica del objeto en el sistema de coordenadas de la cámara, lo que permite calcular puntos de agarre y planificar la aproximación sin pipelines de percepción específicos.
+- Navegación de agentes encarnados: a partir de una etiqueta de categoría (por ejemplo, "silla") el modelo localiza todos los obstáculos o puntos de interés de esa clase en 3D, útil para planificación de trayectorias y evitación de colisiones en interiores.
+- Anotación automática de datasets 3D: dado un conjunto de imágenes RGB con cajas 2D o puntos anotados, el modelo eleva esas referencias a cajas 3D métricas, acelerando la creación de ground truth para percepción 3D y robótica.
+- Realidad aumentada y mixta: con la imagen de la cámara del dispositivo y un punto o caja 2D seleccionada por el usuario, el modelo estima la pose y dimensiones 3D del objeto para anclar contenido virtual de forma coherente con la escena.
+- Análisis de escenas en automoción o logística: detección de objetos 3D (por ejemplo, "caja", "palé", "persona") con dimensiones métricas para estimación de distancias y volúmenes en entornos monóculares donde no hay LiDAR.
+- Asistentes visuales interactivos: el modelo gestiona prompts conversacionales en inglés sobre una imagen y responde con localizaciones 3D, adecuado para interfaces donde el usuario señala un objeto y pregunta por su tamaño o posición real.
+- Evaluación de profundidad y reconstrucción asistida: al aceptar mapas de profundidad opcionales en milímetros, puede refinar el grounding 3D en escenas donde ya existe una estimación de profundidad monocular o de sensor, mejorando la precisión métrica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 4.860 millones de parámetros en safetensors (repo de 11,0 GB), la inferencia en precisión nativa requiere del orden de 10-12 GB de VRAM, y en cuantización de 8 bits o 4 bits podría reducirse aproximadamente a 5-6 GB o 3-4 GB respectivamente (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible; por tamaño, una GPU con 16 GB o más (p. ej. RTX 4090, A100, H100) es adecuada para precisión nativa.
-- Cabe en GPU de consumo: previsiblemente sí en GPUs de 16 GB o más con cuantización, aunque no se confirma en la información disponible.
-- Opciones de despliegue: el pipeline oficial usa ms-swift sobre Python 3.12; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, el repositorio ocupa 11,0 GB en safetensors, lo que sugiere que la inferencia en precisión nativa requiere del orden de 10-12 GB de VRAM solo para pesos, más memoria para el codificador visual, el mapa de profundidad opcional y el contexto; no obstante, el autor no publica cifras verificadas y el recuento de parámetros no está confirmado.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del checkpoint, GPUs de 24 GB o más (RTX 4090, A6000, L40S, A100, H100) son las candidatas razonables para precisión nativa; GPUs de 16 GB podrían requerir cuantización no oficial.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en precisión nativa; en GPUs de 16 GB o menos solo con cuantización, que no está publicada oficialmente.
+- Opciones de despliegue: el pipeline oficial se distribuye mediante el repositorio GitHub con integración sobre ms-swift y Python 3.12; requiere además el checkpoint WildCamera para estimar intrínsecas. No se documentan integraciones oficiales con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia estructural, el modelo se apoya en Qwen/Qwen3.5-4B (mismo backbone, licencia y disponibilidad pública en Hugging Face), pero no se conocen resultados que permitan comparar rendimiento en grounding 3D frente a alternativas.
+
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ArcheOne-3D | 4.860 M | no disponible | Grounding 3D monocuolar con prompts libres | Apache 2.0 | Hugging Face |
-| Qwen3.5-4B (modelo base) | ~4.000 M | no disponible | Vision-language general | no disponible en la informacion | Hugging Face |
-| Alternativas de grounding 3D | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de comparativas de rendimiento con modelos de la misma categoría en la información proporcionada.
+| ArcheOne-3D | No disponible | No disponible | Grounding 3D monocular multimodal | Apache 2.0 | Hugging Face (ArcheOne-AI/ArcheOne-3D) |
+| Qwen/Qwen3.5-4B (base) | No disponible | No disponible | Modelo base multimodal | No disponible en esta ficha | Hugging Face |
+| Alternativas de grounding 3D | No disponible | No disponible | Grounding 3D | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo solo declara soporte para inglés, lo que limita su uso con instrucciones en castellano u otros idiomas.
-- Dependencia de calibración: la precisión métrica depende de los intrínsecos de cámara; si no se proporcionan, se estiman con WildCamera, lo que puede introducir error.
-- Profundidad opcional: sin mapa de profundidad, la estimación métrica puede ser menos precisa; con profundidad, esta debe estar registrada y en milímetros.
-- Riesgo de alucinación: como modelo generativo, puede producir cajas o etiquetas para objetos no presentes o con poses incorrectas.
-- Sesgos: no se documentan sesgos específicos en la información disponible; al heredar el modelo base Qwen3.5-4B, puede arrastrar sesgos de sus datos de entrenamiento.
-- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las licencias de los componentes auxiliares (WildCamera, LingBot-Depth, SAM 2.1) antes de desplegar en producción.
-- Madurez: el modelo tiene muy pocas descargas (4) y ningún "like", y el dataset asociado aún no está publicado, lo que sugiere un ecosistema incipiente.
-- Contexto: no se especifica la longitud de contexto soportada, lo que limita la planificación para escenas con muchas referencias.
+- Sesgos conocidos: no documentados en la información disponible; al estar entrenado principalmente en inglés y en escenas "in the wild", puede presentar sesgos de dominio en categorías de objetos y entornos poco representados.
+- Riesgo de alucinación: como modelo generativo autorregresivo, puede producir cajas 3D o etiquetas plausibles pero incorrectas, especialmente en oclusiones, objetos pequeños o prompts ambiguos; se recomienda validación con profundidad o intrínsecas cuando estén disponibles.
+- Limitaciones de contexto e idioma: solo se declara soporte de inglés; no se especifica la longitud de contexto, lo que impide garantizar el manejo de conversaciones largas o múltiples objetos en una misma consulta.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con las obligaciones habituales de atribución y aviso de licencia; el checkpoint WildCamera y las dependencias del repositorio pueden tener licencias propias que deben revisarse por separado.
+- Caveats para producción: el pipeline oficial depende de ms-swift y Python 3.12, y requiere estimar intrínsecas de cámara con WildCamera si el usuario no las aporta, lo que añade una dependencia externa y una fuente potencial de error métrico. No hay cuantizaciones oficiales publicadas ni integraciones documentadas con servidores de inferencia estándar (vLLM, TGI, llama.cpp), lo que complica el despliegue a escala. El recuento de parámetros no está verificado y el modelo tiene un historial muy reciente (creado en diciembre de 2026) con pocas descargas y likes, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ArcheOne-AI/ArcheOne-3D
 - Página del proyecto: https://archeone-ai.github.io/ArcheOne-3D
-- Paper en arXiv: https://arxiv.org/search/?query=ArcheOne-3D&searchtype=all (referencia arXiv:2604.08626)
+- Paper arXiv: https://arxiv.org/abs/2612.19038v1
+- Repositorio de código: https://github.com/ArcheOne-AI/ArcheOne-3D
 - Dataset (próximamente): https://huggingface.co/datasets/ArcheOne-AI/ArcheOne-3D-Data
-- Código en GitHub: https://github.com/ArcheOne-AI/ArcheOne-3D
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- LingBot-Depth: https://github.com/Robbyant/lingbot-depth
-- SAM 2.1: https://github.com/facebookresearch/sam2
-- ms-swift: https://github.com/modelscope/ms-swift
+- Benchmark: https://huggingface.co/datasets/ArcheOne-AI/ArcheOne-3D-Bench
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

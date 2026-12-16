@@ -5,7 +5,7 @@
   "author": "naiss-se",
   "url": "https://huggingface.co/naiss-se/hemma-inkling-2-mini-v0.5",
   "created_at": "2026-12-07T22:04:59.000Z",
-  "updated_at": "2026-12-09T05:48:41.000Z",
+  "updated_at": "2026-12-16T14:51:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 215,
+  "downloads_30d": 221,
   "trending_score": 0,
   "parameters": 26388646440,
   "parameters_human": "26.39B",

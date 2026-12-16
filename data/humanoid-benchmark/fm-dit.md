@@ -2,96 +2,98 @@
 
 ## Resumen
 
-FM-DiT es un checkpoint de política robótica basado en flow matching con arquitectura Diffusion Transformer (DiT), desarrollado por el proyecto Humanoid Benchmark. No es un modelo de lenguaje: es una política de imitación entrenada para controlar el robot humanoide Unitree G1 en una tarea concreta de transferencia de cesta (basket transfer). El modelo combina un codificador visual ResNet18 preentrenado en ImageNet con un backbone de acciones DiT con modulación AdaLN, dimensión oculta 384, 4 capas y 8 cabezas de atención, y genera acciones mediante 10 pasos de muestreo midpoint.
+FM-DiT es una familia de checkpoints de política robótica basados en un Diffusion Transformer con flow matching, publicados en el repositorio de Hugging Face `humanoid-benchmark/fm-dit`. El modelo se entrena para imitación (imitation learning) sobre tareas del Humanoid Benchmark con el robot humanoide Unitree G1, tomando como entrada el estado de 44 dimensiones del robot junto con dos vistas RGB (`ego_view` y `chest`) y produciendo secuencias de 16 acciones de dimensión 76 (64 valores de tokens de movimiento SONIC y 6 valores medidos por cada mano INSPIRE).
 
-El checkpoint publicado corresponde a la variante "A20 pre-reach trim v2", entrenada con 100 demostraciones (54.433 fotogramas) del dataset `a20-basket-transfer-pre-reach-trim-expert-v2`, con batch de 512, 4.000 pasos de optimizador, semilla 0 y pesos EMA (decay 0,9999). El repositorio incluye un snapshot del código de inferencia (`hb_baselines/1`) y verificación SHA-256, lo que facilita la reproducibilidad.
+La arquitectura combina un codificador visual ResNet18 inicializado con pesos de ImageNet y un backbone de acciones DiT con AdaLN (dimensión oculta 384, 4 capas, 8 cabezas de atención) que genera acciones mediante muestreo de punto medio con 10 pasos. El repositorio ocupa 14,9 GB e incluye checkpoints para varias tareas (A17, A18, A20 y B7), con estados de reanudación, configuraciones, estadísticas de normalización y snapshots del código de inferencia.
 
-Su relevancia es acotada pero clara: sirve como referencia reproducible para investigación en imitación robótica con flow matching sobre humanoides, y como baseline dentro del ecosistema Humanoid Benchmark. No está pensado para uso general, despliegue conversacional ni tareas fuera de su distribución de entrenamiento.
+Su relevancia es acotada pero técnica: sirve como referencia reproducible de un baseline de flow-matching para control de humanoides, con resultados cerrados publicados (por ejemplo, 0/50 en la tarea B7 frente a 2/50 de ACT en el mismo protocolo). No es un modelo de lenguaje ni un modelo multimodal general: es un policy checkpoint específico de robótica.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con flow matching y modulación AdaLN; codificador visual ResNet18 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de estado e imágenes por paso) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | ResNet18 (encoder visual) + AdaLN DiT (backbone de acciones), flow matching |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (política de horizonte fijo: 16 acciones por inferencia) |
+| Tipos de cuantizacion | no disponible (pesos en `model.pt`, bf16 en entrenamiento) |
+| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
 | Licencia | no disponible |
-| Formato de pesos | `model.pt` (PyTorch), más `config.json` y `protocol.json`; formato `hb_baselines/1` |
-
-Parámetros adicionales relevantes:
-
-| Parámetro | Valor |
-|---|---|
-| Dimensión oculta del DiT | 384 |
-| Capas del DiT | 4 |
-| Cabezas de atención | 8 |
-| Pasos de muestreo | 10 (midpoint) |
-| Entrada de estado | Unitree G1 `state44` |
-| Entradas visuales | `ego_view` y `chest`, redimensionadas a 168 x 224 |
-| Salida | 16 acciones de dimensión 76 (64 valores de motion-token SONIC + 6 valores medidos por cada mano INSPIRE) |
-| Tamaño del repo | 0,1 GB |
+| Formato de pesos | PyTorch (`model.pt`), con `config.json` y `protocol.json` por checkpoint |
 
 ## Arquitectura y entrenamiento
 
-La política sigue un esquema de imitación con flow matching. Un codificador ResNet18, inicializado con pesos de ImageNet y ajustado finamente, procesa dos vistas RGB (`ego_view` y `chest`) a 168 x 224 píxeles. El estado del robot (vector `state44` del Unitree G1) se combina con las características visuales para alimentar un backbone DiT de 4 capas, dimensión 384 y 8 cabezas, con modulación AdaLN. La generación de acciones usa 10 pasos de muestreo midpoint, y la salida son 16 acciones de dimensión 76 que incluyen 64 valores de motion-token SONIC y 6 valores medidos por cada mano INSPIRE. La normalización está almacenada dentro de los pesos.
+El modelo sigue un esquema de política visuomotora: un ResNet18 preentrenado en ImageNet procesa las imágenes `ego_view` y `chest` redimensionadas a 168 x 224, y un Diffusion Transformer con modulación AdaLN (hidden 384, 4 capas, 8 cabezas) genera la acción condicionada por el estado del robot (44 dimensiones) y la instrucción de tarea. La generación usa flow matching con 10 pasos de muestreo de punto medio. La salida son 16 acciones de dimensión 76.
 
-El entrenamiento se realizó sobre 100 demostraciones (54.433 fotogramas) del dataset `a20-basket-transfer-pre-reach-trim-expert-v2`, con batch 512, 4.000 pasos de optimizador, semilla 0, pesos EMA (decay 0,9999) y la augmentación v2 de Humanoid Benchmark. El checkpoint excluye el estado del optimizador y de reanudación. Las métricas offline de `config.json` se calculan sobre fotogramas de entrenamiento y no son tasas de éxito en bucle cerrado ni sobre datos retenidos, por lo que no deben interpretarse como rendimiento de tarea.
+El entrenamiento se realiza con el script `evaluation/baselines/train.py --policy fm_dit` del Humanoid Benchmark (commit `028df1bb`), con aumento de datos `hb-aug-v2-20261109`, AdamW (lr 1e-4, betas 0.95/0.999, weight decay 1e-6), warm-up lineal de 500 pasos y decaimiento coseno hasta 4.000 pasos, autocast bf16 y pesos EMA. El ResNet18 se ajusta fino a 0,1x la tasa de aprendizaje con BatchNorm congelado. En el caso B7 se entrenó sobre 107 episodios (83.660 frames, ~24,5 épocas) en una RTX 4090D con batch 512, semilla 0 y sin episodios de validación. La pérdida final de flow matching fue 0,108 y el MSE offline normalizado sobre 256 frames de entrenamiento bajó de 0,0712 (paso 500) a 0,0240 (paso 4.000).
 
 ## Capacidades
 
-- Generación de acciones motoras para el humanoide Unitree G1 en la tarea de transferencia de cesta.
-- Política de imitación multimodal: combina estado propioceptivo (`state44`) con dos vistas RGB.
-- Control de manos INSPIRE mediante 6 valores medidos por mano en la salida.
-- Generación de motion-tokens SONIC (64 valores) para el control del cuerpo.
-- Inferencia determinista vía flow matching con 10 pasos de muestreo midpoint.
-- Carga estricta en CPU verificada, con comprobación SHA-256 de los pesos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Generación de acciones robóticas de 16 pasos y dimensión 76 para el robot Unitree G1.
+- Control visuomotor a partir de dos vistas RGB (`ego_view`, `chest`) y estado proprioceptivo de 44 dimensiones.
+- Ejecución de tareas de manipulación específicas: transferencia de cesta (A20), verter agua (A18), desenroscar botella (A17) y recoger ropa negra hacia el cesto (B7).
+- Política entrenada por imitación (behavior cloning con flow matching), no por refuerzo.
+- Soporte de reanudación de entrenamiento mediante `train_state.pt` (pesos crudos, AdamW, scheduler, EMA, paso y configuración).
+- Verificación de integridad mediante `SHA256SUMS` y `protocol.json` por checkpoint.
+- No dispone de tool calling, razonamiento multi-paso simbólico, capacidades multilingües ni modo de pensamiento.
 
 ## Casos de uso
 
-- Reproducción de baseline en investigación: cargar el checkpoint con `BaselinePolicy` y comparar nuevas variantes de políticas de imitación contra este resultado de referencia en la misma tarea.
-- Estudio de flow matching en robótica: analizar el efecto de los 10 pasos midpoint y de la modulación AdaLN en la calidad de las trayectorias generadas.
-- Evaluación de codificadores visuales: sustituir o comparar el ResNet18 con otros encoders manteniendo el backbone DiT para aislar el impacto de la representación visual.
-- Análisis de robustez ante variaciones de cámara: probar la política con las vistas `ego_view` y `chest` bajo condiciones de iluminación o encuadre distintas a las de entrenamiento.
-- Desarrollo de pipelines de evaluación en bucle cerrado: usar el checkpoint como política de referencia dentro de un simulador o banco de pruebas para medir tasas de éxito reales, dado que las métricas publicadas son offline.
-- Estudio de destilación o reducción de pasos: partir de este modelo con 10 pasos de muestreo para investigar políticas de acción más rápidas con menos pasos.
-- Verificación de reproducibilidad: emplear `protocol.json` y `SHA256SUMS` para validar la integridad de los pesos en entornos de investigación colaborativa.
+- Evaluación reproducible de baselines de imitación en humanoides: los checkpoints permiten comparar flow-matching DiT frente a ACT u otras políticas bajo el mismo protocolo (`b7_black_v1`, 50 arranques no vistos, semillas 700000-700049), lo que facilita estudios comparativos en robótica.
+- Investigación en flow matching aplicado a control: el código y las configuraciones permiten analizar el efecto del número de pasos de muestreo (10 en la configuración publicada) y de la modulación AdaLN sobre la calidad de la acción.
+- Reentrenamiento y ajuste fino sobre nuevas tareas: el formato `hb_baselines/1` y el estado de reanudación permiten continuar el entrenamiento desde el paso 4.000 con nuevos datos o hiperparámetros.
+- Desarrollo de pipelines de inferencia para el robot Unitree G1: la clase `BaselinePolicy` con `policy='fm_dit'` y `robot='g1'` carga el checkpoint y devuelve acciones listas para el controlador, con normalización embebida en los pesos.
+- Auditoría de integridad de modelos: los ficheros `SHA256SUMS` y `protocol.json` permiten verificar que los pesos desplegados coinciden con los publicados antes de ejecutarlos en un robot real.
+- Análisis de fallos en manipulación de ropa: los resultados cerrados publicados (0/50 en B7, con el robot deteniéndose a ~0,9 m del perchero) sirven como caso de estudio de limitaciones de políticas visuomotoras en tareas de largo horizonte.
+- Integración en entornos de simulación Newton: el protocolo de evaluación `debug/newton/b7_policy_eval.py` permite reproducir los resultados cerrados en el simulador antes de transferir a hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Las métricas incluidas en `config.json` corresponden a fotogramas de entrenamiento y no constituyen tasas de éxito en bucle cerrado ni evaluaciones sobre datos retenidos.
+| Tarea | Checkpoint | Métrica | Resultado |
+|---|---|---|---|
+| B7 black clothes to hamper | `b7-black-clothes-hamper/b512/step-004000` | Éxito cerrado (50 arranques, 45 s) | 0/50 |
+| B7 black clothes to hamper | ACT (batch 256, 8.000 pasos) | Éxito cerrado (mismo protocolo) | 2/50 |
+| B7 black clothes to hamper | FM-DiT | Pérdida flow matching final | 0,108 |
+| B7 black clothes to hamper | FM-DiT | MSE offline normalizado (paso 500 / 2.000 / 4.000) | 0,0712 / 0,0267 / 0,0240 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible; no aplican a un modelo de robótica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0,1 GB y la carga estricta en CPU está verificada, por lo que la inferencia es viable sin GPU.
-- GPU recomendadas: no disponibles. Un backbone DiT de 4 capas y 384 dimensiones junto con un ResNet18 es un modelo ligero; cualquier GPU consumer moderna debería poder ejecutarlo, aunque no se han publicado requisitos oficiales.
-- Cabe en GPU consumer: sí, previsiblemente, dado el reducido tamaño del checkpoint y la verificación de carga en CPU; no se especifican modelos concretos.
-- Opciones de despliegue: el repositorio proporciona su propio runtime (`hb_baselines/1`) con la clase `BaselinePolicy`, cargable desde el directorio raíz del repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El checkpoint se carga en CPU según el ejemplo de la model card (`device='cpu'`), lo que sugiere que la inferencia cabe en memoria de sistema sin GPU dedicada.
+- GPU recomendadas: el entrenamiento se realizó en una RTX 4090D con batch 512; no se especifican requisitos mínimos de GPU para inferencia.
+- Cabe en GPU de consumo: sí, el entrenamiento completo cupo en una RTX 4090D; la inferencia con ResNet18 + DiT de 4 capas y hidden 384 es ligera.
+- Opciones de despliegue: carga mediante `BaselinePolicy` del paquete `code/hb_baselines_v1` (PyTorch); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un policy checkpoint).
+- Latencia y throughput: no disponibles. La inferencia usa 10 pasos de muestreo de punto medio por cada bloque de 16 acciones.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros checkpoints de Humanoid Benchmark ni políticas comparables con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
+| Modelo | Arquitectura | Parámetros | Contexto | Rendimiento (B7) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FM-DiT (este) | ResNet18 + AdaLN DiT, flow matching | no disponible | no disponible | 0/50 | no disponible | Hugging Face (`humanoid-benchmark/fm-dit`) |
+| ACT (baseline) | Transformer de imitación (Action Chunking) | no disponible | no disponible | 2/50 | no disponible | Código del Humanoid Benchmark |
+
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo específico de una única tarea (transferencia de cesta) y un único robot (Unitree G1); no generaliza a otras tareas ni plataformas sin reentrenamiento.
-- Las métricas de `config.json` se calculan sobre fotogramas de entrenamiento; no reflejan éxito en bucle cerrado ni generalización a datos retenidos.
-- Entrenado con solo 100 demostraciones (54.433 fotogramas), lo que limita la diversidad de condiciones cubiertas.
-- Sin licencia especificada: no se puede asumir permiso para uso comercial; es necesario contactar con el autor antes de cualquier despliegue productivo.
-- Sin información sobre sesgos, aunque al ser una política robótica los riesgos se centran en fallos de control y comportamientos inseguros fuera de distribución.
-- Riesgo de sobreajuste a las condiciones visuales y de estado de las demostraciones; el rendimiento puede degradarse con cambios de iluminación, encuadre o dinámica del robot.
-- Requiere el entorno de dependencias registrado en `code/hb_baselines_v1/requirements`; versiones distintas pueden romper la carga.
-- Excluye estado de optimizador y reanudación, por lo que no sirve para continuar el entrenamiento tal cual.
-- No es un modelo de lenguaje: no admite prompts textuales, tool calling ni razonamiento simbólico.
+- Rendimiento cerrado bajo en la tarea B7: 0/50 en 50 arranques no vistos; el robot se detiene a ~0,9 m del perchero y no toca la prenda.
+- Las métricas offline de `config.json` se calculan sobre frames de entrenamiento, no sobre datos retenidos ni sobre éxito cerrado; no deben interpretarse como tasas de éxito.
+- El entrenamiento de B7 no usó episodios de validación (no held-out), lo que limita la estimación de generalización.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución de los pesos.
+- Modelo específico del robot Unitree G1 con manos INSPIRE y del contrato `g1_sonic_dfx6`; no es transferible directamente a otras plataformas sin reentrenamiento.
+- La reanudación desde el layout publicado no fue probada según la propia model card.
+- Sin capacidades lingüísticas, de razonamiento simbólico ni de tool calling; el alcance es exclusivamente control visuomotor por imitación.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/humanoid-benchmark/fm-dit
-- Checkpoint A20 pre-reach trim v2: https://huggingface.co/humanoid-benchmark/fm-dit/tree/main/a20-basket-transfer/b512-trimv2/step-004000
-- Dataset de entrenamiento: https://huggingface.co/datasets/humanoid-benchmark/a20-basket-transfer-pre-reach-trim-expert-v2
-- Código de inferencia incluido en el repositorio: `code/hb_baselines_v1/` (dentro del repositorio de Hugging Face)
+- Repositorio en Hugging Face: https://huggingface.co/humanoid-benchmark/fm-dit
+- Checkpoint B7: https://huggingface.co/humanoid-benchmark/fm-dit/tree/main/b7-black-clothes-hamper/b512
+- Checkpoint A20: https://huggingface.co/humanoid-benchmark/fm-dit/tree/main/a20-basket-transfer/b512-trimv2/step-004000
+- Checkpoint A18: https://huggingface.co/humanoid-benchmark/fm-dit/tree/main/a18-pour-water/b512/step-004000
+- Checkpoint A17: https://huggingface.co/humanoid-benchmark/fm-dit/tree/main/a17-unscrew-bottle/b512/step-004000
+- Dataset B7: https://huggingface.co/datasets/humanoid-benchmark/b7-black-clothes-hamper
+- Dataset A20: https://huggingface.co/datasets/humanoid-benchmark/a20-basket-transfer-pre-reach-trim-expert-v2
+- Dataset A18: https://huggingface.co/datasets/humanoid-benchmark/a18-pour-water-expert-v1
+- Dataset A17: https://huggingface.co/datasets/humanoid-benchmark/a17-unscrew-bottle-expert-v1

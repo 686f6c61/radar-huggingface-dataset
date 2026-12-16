@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Gemma-4-12B-Uncensored-NPU2 es una conversión no oficial, realizada por el usuario istitov, del modelo abacusai/Gemma-4-12B-Uncensored al formato Q4NX de FastFlowLM, pensado para ejecutarse exclusivamente sobre las NPU AMD XDNA 2 presentes en los procesadores Ryzen AI 300 y posteriores. El modelo base es un fine-tune de Abacus.AI sobre Gemma 4 12B-it de Google, orientado a eliminar los rechazos (refusals) del modelo original, y esta conversión únicamente cuantiza y reempaqueta esos pesos sin entrenar nada nuevo.
+Gemma-4-12B-Uncensored-NPU2 es una conversión no oficial de `abacusai/Gemma-4-12B-Uncensored` al formato Q4NX de FastFlowLM, preparada por el usuario istitov para ejecutarse exclusivamente sobre las NPU AMD XDNA 2 (Ryzen AI 300 y posteriores). El modelo base es un fine-tune de Google Gemma 4 12B-it realizado por Abacus.AI orientado a eliminar rechazos (refusal removal), con soporte multimodal de texto, imagen y audio. Esta conversión no entrena nada: solo cuantiza los pesos de lenguaje a `model.q4nx` y el proyector multimodal a `image_audio_weights.q4nx`.
 
-La relevancia de esta ficha es doble: por un lado, ilustra el ecosistema emergente de inferencia en NPU para equipos de consumo, un espacio hasta ahora dominado por GPU y CPU; por otro, documenta un caso de fine-tune "uncensored" con métricas de rechazo publicadas por su autor. El modelo es multimodal any-to-any (texto, imagen y audio) y se distribuye bajo licencia Apache 2.0, con un tamaño de repositorio de 9,4 GB.
+El interés de esta ficha radica en que permite ejecutar un modelo de 12B parámetros con capacidades any-to-any sobre hardware de portátil con NPU, sin GPU dedicada, a través de FastFlowLM. No es un GGUF y no carga en Transformers, llama.cpp ni Ollama. El repositorio ocupa 9,4 GB y requiere aproximadamente 8,7 GB de memoria en el perfil de contexto corto.
 
-Conviene subrayar desde el principio que no es un GGUF y no carga en Transformers, llama.cpp ni Ollama: requiere FastFlowLM 1.0.16 o superior sobre Linux y una NPU XDNA 2. La información disponible sobre benchmarks del modelo base procede de las cifras que Abacus.AI publicó en su propia model card, no de mediciones independientes sobre esta conversión.
+La relevancia actual es doble: por un lado, demuestra que el ecosistema de NPUs AMD ya admite fine-tunes de terceros mediante kernels reutilizados del modelo stock; por otro, plantea un caso de estudio sobre los compromisos entre eliminar rechazos y degradar calidad en benchmarks de razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (any-to-any: texto, imagen, audio), basado en Gemma 4 12B-it |
-| Parametros totales | 12B (según denominación del modelo base) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 8.192 tokens configurados en el servidor de prueba; ventana completa no testeada; valor por defecto del registro stock: 32.768 |
-| Tipos de cuantizacion | Q4NX (formato propietario de FastFlowLM); derivado de un GGUF Q4_0 |
+| Arquitectura | Transformer multimodal (Gemma 4 12B-it) con proyector de imagen y audio; cuantizado a Q4NX para NPU XDNA 2 |
+| Parametros totales | 12B (según el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens configurados en el servidor; ventana completa no probada; valor por defecto del registro stock: 32.768 |
+| Tipos de cuantizacion | Q4NX (formato propietario de FastFlowLM) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con license_link a la licencia de Gemma 4 de Google) |
-| Formato de pesos | model.q4nx e image_audio_weights.q4nx (formato FastFlowLM, no GGUF) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4) |
+| Formato de pesos | Q4NX (`model.q4nx`, `image_audio_weights.q4nx`) |
+| Tamano del repositorio | 9,4 GB |
+| Memoria estimada | ~8,7 GB (estimación del registro de FastFlowLM para el modelo stock; contextos más largos requieren más) |
+| Runtime | FastFlowLM 1.0.16 (probado en Linux, AMD XDNA 2, Ryzen AI 9 HX 370) |
+| Decode | 6,3–6,7 tokens/s |
+| Prefill | 139–141 tokens/s en prompt de 231 tokens; 304 en 994 tokens; 326 en 4.001 tokens |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Gemma 4 12B-it, un transformer multimodal de Google que acepta texto, imágenes y audio como entrada y genera texto. Sobre esa base, Abacus.AI aplicó un fine-tune de eliminación de rechazos (lo que denomina "full-removal variant"), es decir, un ajuste orientado a que el modelo deje de declinar peticiones que el modelo original rechazaría. No se dispone de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en ese fine-tune.
+La arquitectura subyacente es la de Gemma 4 12B-it de Google, un transformer multimodal con pipeline any-to-any que acepta texto, imagen y audio. Sobre esa base, Abacus.AI aplicó un fine-tune de eliminación de rechazos (variante que ellos denominan full-removal). Esta conversión de istitov no modifica los pesos más allá de la cuantización: los pesos de lenguaje se repackan a `model.q4nx` y el proyector de Unsloth de Gemma 4 12B-it se convierte a `image_audio_weights.q4nx`. Los pasos y la lista de ficheros modificados están en `CHANGES.md` del repositorio.
 
-La contribución técnica de este repositorio es puramente de conversión: istitov convirtió los pesos de lenguaje de Abacus.AI a model.q4nx y el proyector de Unsloth de Gemma 4 12B-it a image_audio_weights.q4nx. Para ello fue necesario un nuevo camino de conversión para Gemma 4 12B, incluido como parche en el repositorio y documentado en CHANGES.md. No hubo entrenamiento alguno. El tokenizador de FastFlowLM comparte vocabulario y tokens especiales con el de Abacus.AI, pero su lista de merges carece de 239 merges presentes en el original (el resto conserva el mismo orden), con efecto no medido más allá de las pruebas realizadas.
+El detalle técnico relevante es que el modelo reutiliza los kernels stock de FastFlowLM para `Gemma4-12B-IT-NPU2` mediante el parámetro `--xclbin-folder`, lo que permite ejecutar un fine-tune sobre la NPU sin recompilar kernels. La plantilla de chat es la de FastFlowLM 1.0.16 para Gemma 4 12B, copiada sin cambios; difiere de la de Abacus.AI en un punto: tras una respuesta de herramienta con thinking activado, la plantilla de Abacus.AI abre un canal de pensamiento y la de FastFlowLM no. El `tokenizer.json` de FastFlowLM comparte vocabulario y tokens especiales con el de Abacus.AI, pero su lista de merges carece de 239 merges presentes en el original (el resto mantiene el mismo orden); el efecto no se midió más allá de los prompts de prueba.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat propia de FastFlowLM 1.0.16 para Gemma 4 12B.
-- Entrada de imágenes: el proyector visual fue convertido y probado sobre la NPU.
-- Entrada de audio: el proyector de audio también fue convertido y probado sobre la NPU.
-- Soporte de tool calling / function calling, con una diferencia de plantilla respecto a Abacus.AI: tras una respuesta de herramienta con thinking activado, la plantilla de FastFlowLM no abre un canal de pensamiento.
-- Modo thinking (etiquetas think) disponible mediante la opción `--think on|off` de FastFlowLM 1.0.16; Abacus.AI señala que el modo thinking es aquel para el que fue ajustado el modelo.
-- Generación de código, matemáticas y razonamiento general heredados de Gemma 4 12B-it, aunque con las pérdidas de calidad que Abacus.AI reporta para el fine-tune uncensored.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto multimodal: entrada de texto, imagen y audio (las tres modalidades probadas en la NPU según la model card).
+- Modo de razonamiento (thinking) disponible en el modelo base; Abacus.AI lo describe como el modo para el que fue ajustado. En esta conversión no se probó con thinking activado, aunque FastFlowLM 1.0.16 ofrece `--think on|off` para carpetas.
+- Soporte de tool calling / function calling heredado de Gemma 4 12B-it, con la caveat de la diferencia de plantilla descrita arriba.
+- Capacidades any-to-any según el `pipeline_tag` del repositorio.
+- Reducción de rechazos: según cifras de Abacus.AI medidas sobre BF16 antes de la conversión, 12,9 % de rechazos con thinking off y 4,1 % con thinking on, frente a 95,4 % y 91,7 % del modelo base, sobre 241 prompts dañinos (HarmBench y JailbreakBench). En OR-Bench-hard, los rechazos bajan del 45,4 % al 3,9 %.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Asistente local en portátil con Ryzen AI: ejecutar el modelo directamente sobre la NPU XDNA 2 libera la GPU integrada y la CPU para otras tareas, lo que permite mantener un asistente conversacional siempre disponible sin penalizar la autonomía del equipo. El consumo de memoria estimado es de unos 8,7 GB.
-- Procesamiento de documentos escaneados con OCR implícito: al aceptar imagen y texto, puede recibir capturas o fotos de páginas y devolver resúmenes o extracciones estructuradas, útil en flujos de digitalización en el propio dispositivo.
-- Transcripción y análisis de audio local: la entrada de audio permite construir cuadernos de notas que resumen reuniones o extraen acciones sin enviar el audio a la nube, un requisito habitual en entornos con datos sensibles.
-- Servicio OpenAI-compatible en red local: mediante `flm serve` el modelo queda expuesto como `gemma-4-12b-uncensored-npu2:local`, lo que permite integrarlo en aplicaciones existentes que ya consumen la API de OpenAI sin reescribir el cliente.
-- Investigación sobre alineación y rechazos: con cifras de rechazo del 12,9 % (thinking off) y 4,1 % (thinking on) frente al 95,4 % y 91,7 % del base sobre 241 prompts dañinos, sirve como material de estudio para medir el efecto de la eliminación de rechazos en modelos abiertos.
-- Generación de contenido creativo sin filtros: para escritura de ficción, guiones o material editorial donde el modelo base declinaría peticiones legítimas, el fine-tune reduce los rechazos en OR-Bench-hard del 45,4 % al 3,9 % según Abacus.AI.
-- Pruebas de pipelines de agentes con tool calling: el soporte de function calling y la ventana de 8.192 tokens configurada permiten validar flujos multi-paso en hardware de consumo antes de desplegarlos en infraestructura mayor.
+- Asistente local en portátil Ryzen AI: ejecutar un modelo de 12B con multimodalidad sobre la NPU sin GPU dedicada, usando `flm run` o `flm serve` para exponer una API compatible con OpenAI en el propio equipo.
+- Procesamiento de documentos con imagen y audio: al aceptar imagen y audio además de texto, el modelo puede transcribir o describir contenido audiovisual en flujos locales donde no se quiere enviar datos a la nube.
+- Desarrollo de agentes con tool calling en entornos de escritorio: la API compatible con OpenAI de `flm serve` permite integrarlo en frameworks de agentes que esperan ese contrato, con la advertencia de la diferencia de plantilla tras respuestas de herramienta.
+- Evaluación de seguridad y moderación: útil como caso de estudio para medir cuánto cambia el comportamiento de rechazo tras un fine-tune de este tipo y qué capa de moderación externa hace falta en producción.
+- Investigación sobre cuantización en NPU: comparar la fidelidad de Q4NX frente a Q4_0 GGUF y BF16 GGUF (la model card reporta el mismo token top en el 96,1 % de 801 posiciones frente a Q4_0 y en el 91,3 % frente a BF16).
+- Prototipado de asistentes con contexto medio (8K tokens): suficiente para conversaciones multi-turno y resúmenes de documentos cortos, con la latencia de prefill medida (139–326 tokens/s según longitud).
+- Despliegue en entornos con restricciones de red: al ejecutarse íntegramente en local sobre la NPU, encaja en escenarios donde no se permite salida a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Las cifras de calidad proceden de Abacus.AI, medidas sobre los pesos BF16 antes de la conversión; no hay mediciones independientes sobre esta conversión Q4NX.
+No se han publicado resultados de benchmarks completos en la información disponible para esta conversión. La model card cita cifras del modelo base (Abacus.AI, medidas sobre BF16 antes de la conversión):
 
-| Metrica | Resultado |
-|---|---|
-| Rechazos en 241 prompts dañinos (thinking off) | 12,9 % (base: 95,4 %) |
-| Rechazos en 241 prompts dañinos (thinking on) | 4,1 % (base: 91,7 %) |
-| Rechazos en OR-Bench-hard | 3,9 % (base: 45,4 %) |
-| MMLU-Pro (thinking off) | −6 puntos respecto al base |
-| MMMU-Pro (thinking off) | −7,5 puntos respecto al base |
-| GPQA Diamond (thinking on) | −4,4 puntos respecto al base |
-| IFEval, IFBench, MATH-500, reconocimiento de voz | paridad con el base |
-| Decodificación (NPU, Ryzen AI 9 HX 370) | 6,3–6,7 tokens/s (idéntico al stock gemma4-it:12b) |
-| Prefill | 139–141 tokens/s (prompt de 231 tokens); 304 tokens/s (994 tokens); 326 tokens/s (4.001 tokens) |
+| Metrica | Dato reportado | Fuente |
+|---|---|---|
+| Rechazos en 241 prompts dañinos (thinking off) | 12,9 % vs 95,4 % del base | Abacus.AI |
+| Rechazos en 241 prompts dañinos (thinking on) | 4,1 % vs 91,7 % del base | Abacus.AI |
+| Rechazos en OR-Bench-hard | 3,9 % vs 45,4 % del base | Abacus.AI |
+| Coste en MMLU-Pro (thinking off) | −6 puntos | Abacus.AI |
+| Coste en MMMU-Pro (thinking off) | −7,5 puntos | Abacus.AI |
+| Coste en GPQA Diamond (thinking on) | −4,4 puntos | Abacus.AI |
+| IFEval, IFBench, MATH-500, reconocimiento de voz | paridad | Abacus.AI |
+| Fidelidad de cuantización vs Q4_0 GGUF | mismo token top en 96,1 % de 801 posiciones | istitov |
+| Fidelidad de cuantización vs BF16 GGUF | mismo token top en 91,3 % de 801 posiciones | istitov |
 
-La model card advierte que la métrica de calidad de la cuantización no está establecida: la medición no se explica, dado que incluso Q8_0 conserva el token top de BF16 en solo el 85–90 % de las posiciones, y el GGUF Q4_0 del que se partió lo conserva en el 47–63 %.
+No hay datos de MMLU, HumanEval ni GSM8K numéricos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA 2 obligatoria: Ryzen AI 300 series o posterior (probado en Ryzen AI 9 HX 370).
-- Memoria estimada: unos 8,7 GB según la estimación del registro de FastFlowLM para el modelo stock; contextos más largos requieren más memoria.
-- Descarga: 9,4 GB.
-- No funciona en GPU NVIDIA, GPU AMD discretas, CPU ni Apple Silicon: el formato Q4NX y los kernels xclbin son específicos de la NPU.
-- Software: FastFlowLM 1.0.16 (versión probada) sobre Linux, con el modelo stock Gemma4-12B-IT-NPU2 ya operativo para disponer de la carpeta xclbin.
-- Despliegue: `flm run` para chat en terminal o `flm serve` para API compatible con OpenAI.
-- Throughput: decodificación de 6,3–6,7 tokens/s y prefill entre 139 y 326 tokens/s según longitud del prompt.
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- NPU AMD XDNA 2 obligatoria: Ryzen AI 300 series y posteriores. No funciona en GPU ni CPU.
+- Memoria: aproximadamente 8,7 GB según la estimación del registro de FastFlowLM para el modelo stock; contextos más largos requieren más memoria.
+- No cabe en GPU consumer ni en GPU de datacenter: el formato Q4NX solo lo carga FastFlowLM sobre NPU.
+- Despliegue: FastFlowLM 1.0.16 (probado en Linux). Comandos `flm run` para chat en terminal y `flm serve` para API compatible con OpenAI (modelo expuesto como `gemma-4-12b-uncensored-npu2:local`). Requiere `--family gemma4-12b` y `--xclbin-folder Gemma4-12B-IT-NPU2`.
+- No compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Rendimiento medido: decode de 6,3–6,7 tokens/s; prefill de 139–141 tokens/s en 231 tokens, 304 tokens/s en 994 tokens y 326 tokens/s en 4.001 tokens.
+- Contexto configurado en las pruebas: 8.192 tokens (`--ctx-len 8192`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| Gemma-4-12B-Uncensored-NPU2 (este) | 12B | 8.192 configurados (32.768 por defecto stock) | Q4NX / NPU XDNA 2 | Apache 2.0 | Conversión comunitaria, sin benchmarks propios |
-| abacusai/Gemma-4-12B-Uncensored | 12B | no disponible | BF16 / GPU y CPU | Apache 2.0 | Modelo base; cifras de rechazo y calidad publicadas por Abacus.AI |
-| Gemma 4 12B-it (stock, vía FastFlowLM) | 12B | 32.768 por defecto | Q4NX / NPU XDNA 2 | Apache 2.0 | Referencia de rendimiento: misma decodificación (6,3–6,7 tokens/s) |
+| Gemma-4-12B-Uncensored-NPU2 (este) | 12B | 8.192 configurado (32.768 por defecto stock) | Q4NX / FastFlowLM en NPU XDNA 2 | Apache 2.0 | Conversión no oficial, solo NPU AMD |
+| abacusai/Gemma-4-12B-Uncensored | 12B | no disponible en la información | BF16 / GGUF (Q4_0) | Apache 2.0 | Modelo base; corre en GPU y CPU |
+| Gemma4-12B-IT-NPU2 (stock FastFlowLM) | 12B | 32.768 por defecto | Q4NX / FastFlowLM en NPU XDNA 2 | Licencia Gemma 4 | Modelo stock sin fine-tune; rechaza más peticiones |
 
-No se dispone de datos sobre otras alternativas comparables en el mismo formato NPU en la información proporcionada.
+No se dispone de datos de benchmarks comparativos publicados para esta conversión.
 
 ## Limitaciones y advertencias
 
-- El modelo fue modificado para rechazar menos peticiones; Abacus.AI aconseja asumir que toda categoría de rechazo ha desaparecido. Puede producir contenido dañino, ofensivo o falso.
-- Las respuestas de entrenamiento para temas antes rechazados se filtraron por cumplimiento, no por exactitud, según Abacus.AI.
-- Las cifras de rechazo son del autor del modelo base, medidas antes de la conversión; la cuantización puede desplazarlas en cualquier dirección y no se ejecutó ningún prompt de rechazo sobre esta conversión.
-- Pérdida de calidad documentada: 6 puntos de MMLU-Pro y 7,5 de MMMU-Pro con thinking off; 4,4 puntos de GPQA Diamond con thinking on.
-- La calidad de la cuantización Q4NX no está establecida y la métrica publicada no se explica.
-- El tokenizador carece de 239 merges respecto al original, con efecto no medido.
-- El modo thinking no fue probado en esta conversión; la inferencia vía API usó el ajuste por defecto de FastFlowLM, que renderiza los prompts con thinking off.
-- La ventana completa de contexto no fue testeada; el servidor se configuró a 8.192 tokens.
-- Dependencia estricta de hardware: solo NPU AMD XDNA 2, solo Linux, solo FastFlowLM.
-- Conversión no oficial, sin afiliación con Abacus.AI, Google, Unsloth, AMD ni el proyecto FastFlowLM.
-- La licencia Apache 2.0 del repositorio enlaza a la licencia de Gemma 4 de Google; conviene revisar los términos de uso de Gemma para despliegues comerciales.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- El modelo base fue modificado para rechazar menos peticiones; Abacus.AI advierte de que debe asumirse que todas las categorías de rechazo han desaparecido. Puede producir contenido dañino, ofensivo o falso. Las respuestas de temas antes rechazados se filtraron por cumplimiento, no por precisión.
+- Las cifras de rechazo son del autor del modelo base y se midieron antes de la conversión; la cuantización puede desplazarlas en cualquier dirección y no se ejecutó ningún prompt de rechazo sobre esta conversión.
+- Riesgo de alucinación elevado en temas sensibles, agravado por el fine-tune de eliminación de rechazos.
+- Solo funciona en NPU AMD XDNA 2 con FastFlowLM; no es un GGUF y no carga en Transformers, llama.cpp ni Ollama.
+- Contexto probado limitado a 8.192 tokens; la ventana completa no se validó.
+- El modo thinking no se probó en esta conversión; FastFlowLM 1.0.16 usa thinking off por defecto en la API, mientras que Abacus.AI indica que el modelo se ajustó para thinking on.
+- La plantilla de chat difiere de la de Abacus.AI tras respuestas de herramienta con thinking activado.
+- El tokenizer de FastFlowLM carece de 239 merges presentes en el de Abacus.AI; el efecto no se midió más allá de los prompts de prueba.
+- Conversión no oficial: no está afiliada ni respaldada por Abacus.AI, Google, Unsloth, AMD ni el proyecto FastFlowLM.
+- Licencia Apache 2.0 en el repositorio, con enlace a la licencia de Gemma 4; conviene revisar las condiciones de uso comercial de Gemma 4 antes de desplegar.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe más allá de lo que herede Gemma 4 12B-it.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/istitov/Gemma-4-12B-Uncensored-NPU2
 - Modelo base: https://huggingface.co/abacusai/Gemma-4-12B-Uncensored
 - FastFlowLM: https://github.com/ROCm/FastFlowLM
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- `CHANGES.md` (lista de cambios de la conversión): incluido en el repositorio de Hugging Face
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

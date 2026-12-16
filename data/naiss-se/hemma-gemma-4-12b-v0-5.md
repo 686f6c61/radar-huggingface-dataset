@@ -2,109 +2,105 @@
 
 ## Resumen
 
-`naiss-se/hemma-gemma-4-12b-v0.5` es un modelo de lenguaje de 12 000 millones de parámetros (11 959 730 224 según los pesos en safetensors) especializado en sueco, desarrollado por NAISS y Renaissance Labs como parte de la serie Hemma de post-entrenamiento para modelos del sueco. Se construye sobre `google/gemma-4-12B-it` y añade un post-entrenamiento con refuerzo verificable directo (RLVR) mediante GRPO, orientado a tareas generativas del benchmark EuroEval en sueco.
+`naiss-se/hemma-gemma-4-12b-v0.5` es un modelo de instrucciones de 12B parámetros en sueco, obtenido mediante post-entrenamiento sobre `google/gemma-4-12B-it`. Lo desarrollan NAISS y Renaissance Labs dentro de la serie Hemma de post-entrenamiento soberano para modelos de lenguaje en sueco. El entrenamiento combina RLVR (reinforcement learning with verifiable rewards) y GRPO, según las etiquetas de la model card.
 
-El modelo resuelve el problema de la baja calidad del sueco en modelos genéricos: según la model card, alcanza el primer puesto en la clase abierta de ≤12B del leaderboard generativo sueco de EuroEval con una media de 59,36 en las 8 tareas canónicas, por delante de Bielik-11B-v3.2-Instruct (59,01), su base Gemma-4-12B-it (57,28) y Qwen3.5-9B (54,62). Es relevante para despliegues soberanos europeos que necesitan un modelo sueco fiable en hardware de consumo o una sola GPU de 24 GB.
+El modelo resuelve un problema concreto: los modelos generalistas de 12B rinden de forma desigual en sueco, especialmente en tareas generativas evaluadas por EuroEval. Según la model card, esta versión alcanza el primer puesto en la clase abierta de ≤12B con una media de 59,36 en las 8 tareas canónicas del leaderboard sueco de EuroEval, por delante de Bielik-11B-v3.2-Instruct (59,01), del propio Gemma-4-12B-it base (57,28) y de Qwen3.5-9B (54,62).
 
-La arquitectura subyacente es la de Gemma 4 (transformer denso, sin mezcla de expertos), con 12B de parámetros totales y activos, contexto que la model card no detalla y pesos en safetensors distribuidos en un repositorio de 24 GB.
+Es relevante ahora porque demuestra una vía de post-entrenamiento verificable y reproducible (con paper técnico y tracker de entrenamiento público) para lenguas de menor representación, y porque el modelo base Gemma-4 incluye capacidades multimodales de entrada imagen-texto según los metadatos del Hub, aunque la model card se centra en el rendimiento en texto sueco.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Gemma 4, `gemma4_unified`) |
-| Parametros totales | 11 959 730 224 (≈12B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; el ecosistema Gemma admite cuantizaciones GGUF/AWQ/BnB, pero no se confirma para este modelo) |
-| Idiomas soportados | Sueco (sv) e ingles (en) |
-| Licencia | Gemma (terminos de licencia de Google Gemma) |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 24,0 GB |
-| Modalidad | Texto e imagen (pipeline `image-text-to-text`) |
-| Modelo base | google/gemma-4-12B-it |
-| Libreria | transformers |
-| Descargas / likes | 237 / 0 |
+| Arquitectura | `gemma4_unified` (familia Gemma 4; detalles internos no disponibles) |
+| Parámetros totales | 11.959.730.224 (≈12B) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible en la model card (pesos en safetensors; el repo ocupa 24,0 GB) |
+| Idiomas soportados | Sueco (sv) e inglés (en) |
+| Licencia | Gemma (licencia de la familia Gemma de Google) |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-12B-it`, un transformer denso de 12B parámetros con capacidades multimodales (texto e imagen, etiqueta `image-text-to-text`). Sobre esa base, NAISS y Renaissance Labs aplican un post-entrenamiento soberano para sueco descrito en su articulo tecnico "Hemma: Direct Verifiable Reinforcement Learning and Sovereign Post-Training for Swedish Language Models".
+El modelo parte de `google/gemma-4-12B-it` y aplica un post-entrenamiento en sueco denominado Hemma. Las etiquetas del Hub y de la model card indican RLVR y GRPO: aprendizaje por refuerzo con recompensas verificables y optimización de política relativa de grupo. La model card menciona un paper técnico titulado "Hemma: Direct Verifiable Reinforcement Learning and Sovereign Post-Training for Swedish Language Models", que describe el enfoque de RL verificable directo y post-entrenamiento soberano.
 
-La innovacion principal es el uso de RLVR (reinforcement learning with verifiable rewards) con GRPO como metodo de ajuste, en lugar de depender solo de SFT o preferencias. Este enfoque optimiza directamente recompensas verificables sobre tareas del benchmark sueco, lo que explica la mejora en tareas como Skolprov (65,91 frente a 45,59 del base) y en el seguimiento estricto de instrucciones (85,60% en Multi-IFEval, segun la model card). No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases adicionales de SFT o DPO. Tampoco se detallan innovaciones de arquitectura propias: la arquitectura subyacente es la de Gemma 4 según el campo `gemma4_unified`. El pipeline del Hub es `text-generation`, si bien los tags incluyen `image-text-to-text`, lo que sugiere que el modelo base conserva capacidad de entrada multimodal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en sueco e ingles, con calidad nativa en sueco superior a la base.
-- Razonamiento y respuesta a preguntas de conocimiento sueco (SvFacts, WikiQA).
-- Seguimiento estricto de instrucciones (Multi-IFEval 85,60% segun la model card).
-- Generacion de texto academico y escolar (Skolprov, redaccion en *klarspråk* o lenguaje claro administrativo).
-- Procesamiento de imagenes y texto combinados, heredado de la base Gemma 4 (etiqueta `image-text-to-text`).
-- RAG fundamentado con baja tasa de alucinacion reportada (0,64% segun la model card).
-- Traduccion y comprension lectora en sueco (SweReC, ScaLA-sv).
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades de agente multi-paso: no confirmadas explicitamente en la informacion disponible.
+- Generación de texto conversacional en sueco e inglés, con ajuste específico para instrucciones en sueco.
+- Seguimiento estricto de instrucciones: la model card reporta un 85,60% en Multi-IFEval.
+- Razonamiento y QA en sueco, evaluado en tareas como SweReC, ScaLA-sv, SUC 3.0, WikiQA, SweDN, Skolprov, SvFacts y Winogrande.
+- Reducción de alucinación en RAG con contexto: la model card indica un 0,64% de alucinación en escenarios de RAG con anclaje documental.
+- Redacción en *klarspråk* (lenguaje claro administrativo sueco).
+- Tutoría escolar y académica, orientada a pruebas tipo Skolprov.
+- Capacidad de entrada imagen-texto heredada del modelo base según los tags del Hub (no detallada en la model card).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente en sueco: el modelo gestiona conversaciones multi-turno con calidad nativa y bajo riesgo de alucinacion (0,64% reportado), adecuado para entornos de soporte donde la precision factual es critica.
-- RAG documental para el sector publico: con la baja tasa de alucinacion reportada, es apto para responder sobre normativa y documentos oficiales suecos citando fuentes, un caso tipico de despliegue soberano.
-- Tutoria escolar y preparacion de examenes: su puntuacion de 65,91 en Skolprov (frente a 45,59 del base) lo hace idoneo para generar preguntas y explicaciones de nivel educativo sueco.
-- Redaccion administrativa en *klarspråk*: la model card lo recomienda explicitamente para lenguaje claro en la administracion publica sueca, reescribiendo textos burocraticos.
-- Traduccion y localizacion EN↔SV: util para empresas que necesitan adaptar contenido al sueco con calidad superior a modelos multilingues genericos de tamano similar.
-- Asistente de codigo y tareas tecnicas en sueco: aunque no es su especialidad principal, hereda capacidades de la base Gemma 4 y puede integrarse en pipelines de desarrollo para documentacion y explicaciones tecnicas en sueco.
-- Despliegue en hardware de consumo: al caber en una GPU de 24 GB o en Apple Silicon, permite prototipado local y entornos con requisitos de soberania de datos sin infraestructura cloud.
+- Atención al cliente en sueco: el modelo puede gestionar conversaciones multi-turno con seguimiento estricto de instrucciones (85,60% en Multi-IFEval), adecuado para flujos de soporte con políticas definidas y respuestas en registro formal.
+- RAG documental con anclaje: con un 0,64% de alucinación reportado en escenarios con contexto, es apto para asistentes que responden sobre normativa, manuales o documentación interna en sueco.
+- Redacción administrativa en *klarspråk*: generación y reescritura de comunicaciones públicas y textos institucionales en lenguaje claro sueco, un requisito habitual en el sector público sueco.
+- Tutoría escolar y preparación de exámenes: con 65,91 en Skolprov, puede usarse como asistente de estudio para alumnos y profesores en asignaturas evaluadas por ese tipo de pruebas.
+- Evaluación de conocimiento factual en sueco: con 28,90 en SvFacts, sirve como base para sistemas de QA factual que requieran validación adicional contra fuentes.
+- Despliegue soberano en infraestructura propia: al ser un modelo abierto de 12B con licencia Gemma, puede ejecutarse en una GPU de 24 GB o en Apple Silicon, lo que facilita despliegues en entornos europeos con requisitos de residencia de datos.
+- Clasificación y resolución de tareas en sueco (SweReC, 80,00): útil para enrutado de peticiones o resolución de problemas en entornos educativos y de servicios públicos.
 
 ## Benchmarks y rendimiento
 
-Resultados en las 8 tareas canonicas del leaderboard generativo sueco de EuroEval (clase ≤12B abierta), segun la model card:
+Resultados en las 8 tareas canónicas del leaderboard generativo sueco de EuroEval (clase abierta ≤12B), según la model card:
 
-| Modelo | Parametros | SweReC | ScaLA-sv | SUC 3.0 | WikiQA | SweDN | Skolprov | SvFacts | Winogrande | Media 8 tareas |
+| Modelo | Params | SweReC | ScaLA-sv | SUC 3.0 | WikiQA | SweDN | Skolprov | SvFacts | Winogrande | Media 8 tareas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| naiss-se/hemma-gemma-4-12b-v0.5 | 12B | 80,00 | 62,16 | 75,37 | 77,20 | 36,64 | 65,91 | 28,90 | 48,70 | **59,36** |
+| naiss-se/hemma-gemma-4-12b-v0.5 | 12B | 80,00 | 62,16 | 75,37 | 77,20 | 36,64 | 65,91 | 28,90 | 48,70 | 59,36 |
 | speakleash/Bielik-11B-v3.2-Instruct | 11B | 73,96 | 64,58 | 65,41 | 89,00 | 40,05 | 71,95 | 25,12 | 41,99 | 59,01 |
 | google/gemma-4-12B-it (base) | 12B | 78,96 | 59,78 | 78,58 | 76,35 | 38,73 | 45,59 | 32,94 | 47,33 | 57,28 |
 | Qwen/Qwen3.5-9B | 10B | 80,13 | 54,49 | 63,78 | 49,83 | 38,24 | 65,76 | 23,18 | 61,54 | 54,62 |
 | google/gemma-3-12b-it | 12B | 79,38 | 59,51 | 61,45 | 74,43 | 36,80 | 54,10 | 29,82 | 34,65 | 53,77 |
 
-Ademas, la model card reporta 85,60% en Multi-IFEval y 0,64% de alucinacion en RAG fundamentado. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Métricas adicionales citadas en la model card: 85,60% en Multi-IFEval y 0,64% de alucinación en RAG. No se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 24 GB en precision completa (bf16), coherente con los 24 GB del repositorio; aproximadamente 12-14 GB en cuantizacion de 8 bits y 7-8 GB en 4 bits (estimaciones estandar para 12B, no confirmadas en la model card).
-- GPU recomendadas: una sola GPU de 24 GB (RTX 4090, L4, A10G) segun la propia model card; A100/H100 para mayor throughput o precision completa con contexto largo.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y en Apple Silicon con memoria unificada suficiente, tal como indica la model card.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, TGI, llama.cpp u Ollama no se confirman en la informacion disponible, aunque el ecosistema Gemma suele soportarlos.
+- VRAM estimada: alrededor de 24 GB en precisión de 16 bits para los 11,96B parámetros (los pesos en safetensors ocupan 24,0 GB en el repositorio). En cuantización de 8 bits se estiman unos 12-13 GB; en 4 bits, unos 7-8 GB, aunque la model card no publica cuantizaciones oficiales.
+- GPU recomendadas: una GPU de 24 GB (por ejemplo, RTX 4090 o A10G) para inferencia en 16 bits, según la propia tabla de la model card ("1× 24 GB GPU / Apple Silicon"). Para mayor throughput, A100 o H100.
+- Consumer GPU: cabe en RTX 4090 (24 GB) en 16 bits; en tarjetas de 16 GB o menos requeriría cuantización, no publicada por el autor.
+- Apple Silicon: la model card lo indica como plataforma de ejecución típica.
+- Opciones de despliegue: `transformers` (librería declarada) y endpoints compatibles (`endpoints_compatible` en los tags). No se confirma soporte oficial de vLLM, llama.cpp, Ollama o TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media EuroEval SV (8 tareas) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| naiss-se/hemma-gemma-4-12b-v0.5 | 12B | no disponible | 59,36 | Gemma | Hugging Face |
-| speakleash/Bielik-11B-v3.2-Instruct | 11B | no disponible | 59,01 | no disponible en la informacion | Hugging Face |
-| google/gemma-4-12B-it | 12B | no disponible | 57,28 | Gemma | Hugging Face |
-| Qwen/Qwen3.5-9B | 10B | no disponible | 54,62 | no disponible en la informacion | Hugging Face |
-| naiss-se/hemma-prelude-9b-v0.4 | 9B | no disponible | 44,95 | Apache-2.0 | Hugging Face |
+| Modelo | Params | Licencia | Media EuroEval sv (8 tareas) | Notas |
+|---|---:|---|---:|---|
+| naiss-se/hemma-gemma-4-12b-v0.5 | 12B | Gemma | 59,36 | Mejor media en ≤12B; mejor Skolprov (65,91) y SweReC (80,00) de la clase |
+| speakleash/Bielik-11B-v3.2-Instruct | 11B | No disponible en la información | 59,01 | Mejor WikiQA (89,00) y SweDN (40,05) |
+| google/gemma-4-12B-it | 12B | Gemma | 57,28 | Modelo base; mejor SUC 3.0 (78,58) y SvFacts (32,94) |
+| Qwen/Qwen3.5-9B | 10B | No disponible en la información | 54,62 | Mejor Winogrande (61,54); peor WikiQA (49,83) |
 
-Frente a Bielik-11B y Gemma-4-12B-it, el modelo gana por margen estrecho en la media pero destaca especialmente en Skolprov (65,91 frente a 71,95 de Bielik y 45,59 de Gemma base) y en seguimiento de instrucciones. Frente a `hemma-prelude-9b-v0.4`, ofrece mejor rendimiento sueco a cambio de una licencia Gemma mas restrictiva que la Apache-2.0 del prelude.
+Frente a `naiss-se/hemma-prelude-9b-v0.4` (9B, licencia Apache-2.0, 44,95 de media), el modelo Gemma-4 supera ampliamente en media, aunque el Prelude ofrece una licencia más permisiva para despliegues que requieran procedencia Apache-2.0.
 
 ## Limitaciones y advertencias
 
-- Especializado en sueco e ingles; su rendimiento en otros idiomas no esta evaluado y probablemente sea inferior al de modelos multilingues.
-- Riesgo de alucinacion: aunque la model card reporta 0,64% en RAG fundamentado, sigue siendo un modelo generativo y puede inventar datos fuera de ese escenario controlado.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; hereda los sesgos de la base Gemma 4 y de los datos de post-entrenamiento suecos.
-- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribucion; revisar los terminos antes de desplegar en produccion. No es una licencia permisiva tipo Apache-2.0.
-- Contexto maximo no documentado: planificar el despliegue con margen y validar la ventana real antes de usarlo en RAG con documentos largos.
-- Modelo de nicho con pocas descargas (237) y sin likes: menor validacion comunitaria que alternativas establecidas.
-- Capacidades de tool calling y agentes no confirmadas: verificar empiricamente antes de integrarlo en pipelines de agentes.
-- Version v0.5: puede haber cambios incompatibles en versiones posteriores de la serie Hemma.
+- Sesgos conocidos: no se documentan en la información disponible; al estar especializado en sueco, el comportamiento en otros idiomas distintos de sv y en puede degradarse.
+- Riesgo de alucinación: la model card reporta un 0,64% en escenarios de RAG con anclaje, pero no hay datos de alucinación en generación libre; conviene validar en producción.
+- Limitaciones de contexto: la longitud de contexto no está publicada, lo que impide planificar despliegues con ventanas largas sin verificación previa.
+- Licencia: licencia Gemma, con las restricciones de uso comercial y políticas de uso aceptable de la familia Gemma de Google; no es Apache-2.0 como el modelo Prelude de la misma serie.
+- Rendimiento desigual por tarea: SvFacts (28,90) y Winogrande (48,70) quedan por debajo de varios competidores, por lo que no es la mejor opción para QA factual puro ni para tareas de sentido común evaluadas por Winogrande.
+- Caveat de evaluación: los resultados provienen del leaderboard EuroEval sueco y de la propia model card; no se han publicado benchmarks estándar internacionales (MMLU, HumanEval, GSM8K) en la información disponible.
+- Soporte de tool calling, agentes y modo de razonamiento explícito no confirmado; verificar antes de integrarlo en pipelines agénticos.
+- El modelo tiene pocas descargas (302) y 0 likes en el momento de la consulta, lo que indica una adopción todavía limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/naiss-se/hemma-gemma-4-12b-v0.5
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Articulo tecnico (PDF): https://huggingface.co/naiss-se/hemma-gemma-4-12b-v0.5/blob/main/paper/hemma_swedish_post_training.pdf
-- Fuente LaTeX del articulo: https://huggingface.co/naiss-se/hemma-gemma-4-12b-v0.5/blob/main/paper/hemma_swedish_post_training.tex
+- Paper técnico (PDF): https://huggingface.co/naiss-se/hemma-gemma-4-12b-v0.5/blob/main/paper/hemma_swedish_post_training.pdf
+- Fuente LaTeX del paper: https://huggingface.co/naiss-se/hemma-gemma-4-12b-v0.5/blob/main/paper/hemma_swedish_post_training.tex
 - Tracker de entrenamiento: https://learn.renaissancelabs.eu/runs/gemma-4-12b-sv-hemma-v0.5-s3c-rl/
 - Leaderboard sueco de EuroEval: https://euroeval.com/leaderboards/swedish
-- Modelo hermano hemma-prelude-9b-v0.4: https://huggingface.co/naiss-se/hemma-prelude-9b-v0.4
+- Modelo relacionado (Hemma Prelude 9B): https://huggingface.co/naiss-se/hemma-prelude-9b-v0.4
+- Modelo relacionado (Hemma Qwen4 35B-A3B): https://huggingface.co/naiss-se/hemma-qwen4-35b-a3b-v0.5

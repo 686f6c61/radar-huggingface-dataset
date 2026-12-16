@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "ai-journey-india/akshar-cnn",
+  "slug": "ai-journey-india-akshar-cnn",
+  "author": "ai-journey-india",
+  "url": "https://huggingface.co/ai-journey-india/akshar-cnn",
+  "created_at": "2026-12-16T18:53:09.000Z",
+  "updated_at": "2026-12-16T18:53:16.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "handwriting",
+    "devanagari",
+    "india",
+    "ai-journey",
+    "image-classification",
+    "hi",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 293710,
+  "parameters_human": "293710",
+  "storage_bytes": 1178792,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

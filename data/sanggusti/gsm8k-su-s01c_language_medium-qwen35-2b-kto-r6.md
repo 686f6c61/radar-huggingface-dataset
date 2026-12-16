@@ -2,94 +2,92 @@
 
 ## Resumen
 
-`sanggusti/gsm8k-su-s01c_language_medium-qwen35-2b-kto-r6` es un ajuste fino (fine-tuning) del modelo base Qwen3.5 de 2B de parametros, publicado por el usuario sanggusti en Hugging Face. El modelo se ha entrenado con KTO (Kahneman-Tversky Optimization), una tecnica de alineacion por preferencias que, a diferencia de DPO, no requiere pares de respuestas preferidas y rechazadas, sino solo una etiqueta binaria de "buena" o "mala" sobre cada respuesta. El nombre del repositorio sugiere que el entrenamiento se ha orientado a tareas de razonamiento matematico sobre el dataset GSM8K, con una variante de configuracion identificada como "s01c_language_medium" y la revision "r6".
+Checkpoint de ajuste fino con KTO (Kahneman-Tversky Optimization) sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario sanggusti dentro de un estudio de preferencia nativa denominado s01c_language_medium. El objetivo es mejorar el rendimiento en tareas de razonamiento matemático (GSM8K) en una lengua de bajos recursos identificada como `su` (sundanés), partiendo de un conjunto de 345 pares de preferencia generados mediante RFT.
 
-El modelo cuenta con 1.881.825.088 parametros totales (aproximadamente 1,88 mil millones) y un tamano de repositorio de 3,9 GB, lo que es coherente con pesos en precision bf16/fp16 en formato safetensors. La arquitectura declarada en los tags es `qwen3_5_text`, lo que indica que hereda la arquitectura de la familia Qwen3.5 en su variante exclusivamente de texto (sin torre de vision). El pipeline es `text-generation` y la libreria de carga es `transformers`, con compatibilidad declarada con endpoints de inferencia.
+El modelo se entrenó con LoRA (r=16, alpha=32, todos los módulos lineales) durante 3 épocas, con una longitud máxima de 3072 tokens y una tasa de aprendizaje de 5e-06. La evaluación reportada muestra una mejora de +8,72 puntos porcentuales en GSM8K en `su` (0,3313 frente a 0,2441 del base) y un ligero incremento de +0,83 puntos en inglés (0,7991 frente a 0,7908), lo que sugiere que el ajuste no degrada significativamente el rendimiento en inglés.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un modelo de investigacion de autor individual, sin model card cumplimentada, sin licencia declarada y sin resultados de evaluacion publicados. Resulta util como ejemplo de aplicacion de KTO sobre un modelo pequeno para tareas de matematicas, pero no debe considerarse un modelo listo para produccion sin una evaluacion independiente previa.
+Se trata de un artefacto de investigación con 53 descargas y sin likes, orientado a validar metodologías de preference tuning en lenguas de bajos recursos más que a un uso productivo general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (tag `qwen3_5_text`, variante de texto de Qwen3.5) |
-| Parametros totales | 1.881.825.088 (aprox. 1,88 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se confirman GGUF ni AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Qwen3.5 (transformer, segun tag `qwen3_5_text`) |
+| Parametros totales | 2B (heredados del base Qwen/Qwen3.5-2B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 3072 tokens (max_length de entrenamiento) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | `su` (sundanés) segun la model card; ingles heredado del base |
+| Licencia | MIT (segun la model card) |
 | Formato de pesos | safetensors |
-| Libreria de carga | transformers |
-| Pipeline | text-generation |
-| Metodo de alineacion | KTO (Kahneman-Tversky Optimization) via TRL |
-| Tamano del repositorio | 3,9 GB |
-| Fecha de creacion | 2026-12-10 |
-| Fecha de actualizacion | 2026-12-10 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen3.5 en su variante de texto, segun el tag `qwen3_5_text` presente en el repositorio. Se trata de un transformer decoder-only con atencion causal, del que no se dispone de detalles adicionales sobre numero de capas, dimension oculta, cabezas de atencion ni mecanismos de atencion especificos (por ejemplo, si emplea atencion lineal o hibrida), ya que la model card no los documenta. El numero de parametros (1,88 B) situa al modelo en la gama pequena, adecuada para inferencia en GPU de consumo.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer de 2.000 millones de parámetros. Sobre él se aplicó un ajuste fino con LoRA usando KTO (Kahneman-Tversky Optimization) como función de pérdida, con `beta=0.1`, `lora_r=16`, `lora_alpha=32`, `lora_dropout=0.05` y todos los módulos lineales como objetivos (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj`). El entrenamiento usó `batch_size=4` (2 por dispositivo con acumulación de 2), `learning_rate=5e-06`, scheduler coseno con `warmup_ratio=0.03`, `max_grad_norm=1.0`, `weight_decay=0.0`, 3 épocas y semilla 66.
 
-El entrenamiento se ha realizado con KTO, segun los tags `trl` y `kto`. KTO es una variante de optimizacion por preferencias que modela la utilidad de forma asimetrica respecto a las perdidas y las ganancias, y que solo necesita una etiqueta binaria por muestra en lugar de pares completos de comparacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, la presencia de fases previas de SFT o RLHF, ni los hiperparametros utilizados. El nombre del repositorio incluye "gsm8k" y "language_medium", lo que sugiere un entrenamiento orientado a problemas de matematicas de nivel medio, pero no se confirma en la documentacion.
+Los datos de entrenamiento provienen del dataset `sanggusti/gsm8k-su-rft-pairs` (revisión `3dd765e0`), con 345 filas y una cobertura de 0,345. La evaluación se realizó con el scorer `numeric_match_locale`, decodificación a temperatura 0,0 y `max_tokens=2048`, con intervalos de confianza de Wilson al 95%. El estudio de preferencia nativa se enmarca en la serie `s01c_language_medium` y se documenta en el ledger de experimentos del autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el tag `conversational` del repositorio.
-- Razonamiento matematico orientado a problemas tipo GSM8K, segun la nomenclatura del modelo (no verificado con evaluacion publica).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explicito de agentes ni de razonamiento multi-paso mas alla del propio razonamiento del modelo.
-- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
-- No se documentan capacidades especiales como modo thinking, vision o audio; el tag `qwen3_5_text` indica que es un modelo exclusivamente de texto.
+- Generación de texto y razonamiento matemático orientado a problemas de tipo GSM8K.
+- Resolución de problemas aritméticos de varios pasos en lengua `su` y en inglés.
+- Capacidad multilingüe limitada: entrenado específicamente para `su` y evaluado también en inglés.
+- Ajuste por preferencias que favorece respuestas correctas frente a incorrectas en el dominio matemático.
+- No se ha documentado soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think).
+- Capacidades heredadas del base Qwen3.5-2B no verificadas en esta ficha.
 
 ## Casos de uso
 
-- Experimentacion con KTO: el modelo sirve como referencia para reproducir o comparar recetas de alineacion por preferencias con etiquetas binarias sobre un modelo base pequeno, usando TRL.
-- Investigacion en razonamiento matematico de nivel escolar: permite estudiar como un ajuste fino con KTO sobre 1,88 B de parametros afecta al rendimiento en problemas tipo GSM8K, siempre que se realice una evaluacion propia.
-- Generacion de texto en entornos con recursos limitados: con 1,88 B de parametros, cabe en GPU de consumo y permite prototipado rapido de pipelines de generacion de texto sin infraestructura dedicada.
-- Base para posteriores ajustes finos: al ser un modelo pequeno y con pesos safetensors estandar, puede servir como punto de partida para SFT o DPO adicionales en tareas concretas.
-- Docencia y formacion: util como ejemplo practico de ciclo completo de fine-tuning (carga con transformers, entrenamiento con TRL, publicacion en el Hub) en cursos de IA.
-- Evaluacion comparativa de tecnicas de alineacion: permite contrastar KTO frente a DPO o RLHF en un mismo modelo base y tamano, midiendo impacto en calidad y en sesgos.
-- No se recomienda su uso en produccion sin una evaluacion independiente, dado que no hay benchmarks, licencia ni model card completos.
+- Investigación en ajuste por preferencias para lenguas de bajos recursos: el modelo sirve como punto de comparación reproducible (semilla 66, hiperparámetros fijados) para medir el efecto de KTO frente a otros métodos en un dominio acotado.
+- Evaluación de regresión en inglés tras el ajuste: útil para comprobar que el entrenamiento en `su` no degrada el rendimiento en inglés, dado el delta de +0,83 puntos reportado.
+- Experimentos de razonamiento matemático en `su`: base para estudiar la transferencia de capacidades aritméticas desde un modelo entrenado principalmente en inglés hacia una lengua de bajos recursos.
+- Generación de líneas base para benchmarks GSM8K localizados: el checkpoint puede usarse como referencia en comparaciones con otros métodos de preference tuning (DPO, ORPO, etc.) sobre el mismo dataset.
+- Estudio de cobertura de datos: con 345 filas y cobertura de 0,345, es útil para analizar cómo la cantidad y selección de pares de preferencia afecta la precisión final.
+- Prototipado de pipelines de evaluación con `numeric_match_locale` y decodificación determinista (temperatura 0,0), que puede replicarse en otros modelos de la misma serie.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada y el repositorio no declara metricas de MMLU, GSM8K, HumanEval ni similares.
+| Eval | Condicion | Accuracy | n | Base | Delta | Eval data |
+|---|---|---|---|---|---|---|
+| en | Regresion en ingles, checkpoint KTO | 0,7991 [0,777, 0,820] | 1319 | 0,7908 | +0,83 | `sanggusti/gsm8k-en@7b1298ef` |
+| su | KTO nativo | 0,3313 [0,306, 0,357] | 1319 | 0,2441 | +8,72 | `sanggusti/gsm8k-su@f1708e79` |
+
+Los intervalos son de Wilson al 95%. El delta se expresa en puntos de precisión respecto al modelo base evaluado en el mismo split.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 3,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 4 y 6 GB segun longitud de contexto y batch.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 2 GB para pesos; en 4 bits, alrededor de 1 GB para pesos (si se generan cuantizaciones propias, ya que el repositorio solo publica safetensors).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para bf16, como RTX 3060, RTX 4060, RTX 4070 o superiores; A100 y H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en la mayoria de GPU consumer modernas con 8 GB o mas en bf16, y en GPU con 4-6 GB si se cuantiza.
-- Opciones de despliegue: transformers (soporte nativo declarado), vLLM y TGI si el modelo es compatible con sus implementaciones de Qwen3.5 (no verificado), llama.cpp/Ollama solo si se generan pesos GGUF, que no se distribuyen en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repo es de 3,9 GB, lo que sugiere pesos en precisión alta o múltiples ficheros, pero no se confirma el tamaño efectivo.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; un modelo de 2B en fp16 requiere aproximadamente 4 GB de VRAM más overhead, pero este dato no está verificado en la ficha.
+- Opciones de despliegue: la librería declarada es `transformers`; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | GSM8K en | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sanggusti/gsm8k-su-s01c_language_medium-qwen35-2b-kto-r6 | 1,88 B | no disponible | no disponible | Hugging Face, safetensors | Ajuste KTO sobre Qwen3.5 2B, sin benchmarks |
-| Qwen3.5 2B (base) | aprox. 2 B | no disponible en esta ficha | segun publicacion oficial de Qwen | Hugging Face | Modelo base del que deriva; referencia para comparar el efecto del ajuste KTO |
-| Modelos pequenos de razonamiento matematico (p. ej. variantes fine-tuned de Qwen2.5-Math 1.5B) | 1,5-2 B | variable | variable segun autor | Hugging Face | Categoria comparable en tamano y tarea; requiere evaluacion propia para comparar |
+| gsm8k-su-s01c_language_medium-qwen35-2b-kto-r6 | 2B | 3072 | 0,7991 (en) / 0,3313 (su) | MIT | Hugging Face |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | 0,7908 (en) / 0,2441 (su) | no disponible | Hugging Face |
+| Alternativas de 2B para matematicas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa detallada con metricas no es posible porque no se han publicado resultados de benchmarks para este modelo ni se dispone de datos verificados de las alternativas en la informacion proporcionada.
+La comparativa se limita al modelo base, ya que no se han proporcionado datos de otros modelos comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: los campos de desarrollador, tipo de modelo, idiomas, licencia y datos de entrenamiento estan sin cumplimentar.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o verificar la licencia del modelo base Qwen3.5 antes de cualquier uso en produccion.
-- Sin benchmarks publicados: no hay evidencia de que el ajuste KTO mejore el rendimiento del modelo base en GSM8K u otras tareas.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano, especialmente en razonamiento matematico multi-paso.
-- Sesgos: no documentados; al no conocerse la composicion del dataset de entrenamiento, no se pueden evaluar sesgos de genero, idioma o dominio.
-- Limitaciones de contexto e idioma: no disponibles; no se declara ventana de contexto ni lista de idiomas soportados.
-- Modelo de autor individual con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
-- El nombre del repositorio sugiere una experimentacion concreta (variante "s01c", revision "r6") que puede implicar configuraciones no estandar o no reproducibles.
-- No se distribuyen cuantizaciones GGUF ni otros formatos optimizados, lo que limita el despliegue en entornos sin GPU.
+- Artefacto de investigación: la propia model card lo declara como tal y remite a los informes del estudio para el alcance.
+- Cobertura de datos baja: 345 filas con cobertura de 0,345, lo que limita la generalización fuera del dominio GSM8K y de la lengua `su`.
+- Precisión absoluta baja en `su`: 0,3313, lejos de los 0,7991 en inglés, por lo que no es adecuado para producción en tareas matemáticas en sundanés sin verificación humana.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación.
+- Sesgos conocidos: no documentados; el modelo hereda los sesgos del base Qwen/Qwen3.5-2B.
+- Licencia: la model card declara MIT, pero el campo de licencia de la ficha de Hugging Face figura como no disponible; conviene verificar antes de uso comercial.
+- Idiomas: solo se declara `su`; el soporte multilingüe más allá de inglés no está verificado.
+- Sin soporte documentado de tool calling, agentes ni modo de razonamiento explícito.
+- No se han publicado datos de cuantización ni de despliegue en entornos de producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sanggusti/gsm8k-su-s01c_language_medium-qwen35-2b-kto-r6
-- Paper de KTO (referencia del metodo, citado en la model card via el calculador de impacto): https://arxiv.org/abs/1910.09700 (nota: este arXiv corresponde a Lacoste et al. sobre impacto ambiental, citado en la plantilla; la referencia original de KTO es Ethayarajh et al., 2024, no enlazada en el repositorio)
-- Documentacion de TRL (libreria de entrenamiento declarada): https://huggingface.co/docs/trl
-- Documentacion de transformers: https://huggingface.co/docs/transformers
+- Hugging Face: https://huggingface.co/sanggusti/gsm8k-su-s01c_language_medium-qwen35-2b-kto-r6
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-su-rft-pairs
+- Dataset de evaluación en inglés: https://huggingface.co/datasets/sanggusti/gsm8k-en
+- Dataset de evaluación en `su`: https://huggingface.co/datasets/sanggusti/gsm8k-su

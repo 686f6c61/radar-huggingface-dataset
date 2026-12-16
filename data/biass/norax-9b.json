@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "biass/NORAX-9B",
+  "slug": "biass-norax-9b",
+  "author": "biass",
+  "url": "https://huggingface.co/biass/NORAX-9B",
+  "created_at": "2026-12-16T12:42:16.000Z",
+  "updated_at": "2026-12-16T12:43:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "it",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "norax",
+    "text-generation",
+    "norax-9b",
+    "conversational",
+    "instruction-tuned",
+    "custom_code",
+    "it",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8953803264,
+  "parameters_human": "8.95B",
+  "storage_bytes": 17927651747,
+  "storage_human": "17.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

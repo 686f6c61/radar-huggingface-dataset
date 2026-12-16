@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Xylolabs/siglip-base-patch16-256-QC",
+  "slug": "xylolabs-siglip-base-patch16-256-qc",
+  "author": "Xylolabs",
+  "url": "https://huggingface.co/Xylolabs/siglip-base-patch16-256-QC",
+  "created_at": "2026-12-16T14:20:59.000Z",
+  "updated_at": "2026-12-16T14:21:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "zero-shot-image-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "qualcomm",
+    "hexagon",
+    "qnn",
+    "onnxruntime-qnn",
+    "zero-shot-image-classification",
+    "en",
+    "base_model:google/siglip-base-patch16-256",
+    "base_model:quantized:google/siglip-base-patch16-256",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 282996901,
+  "storage_human": "283 MB",
+  "context_length": null,
+  "base_model": "google/siglip-base-patch16-256",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

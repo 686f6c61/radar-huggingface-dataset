@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Troubleshoot Voice Access - Android Accessibility Help",
-      "url": "https://support.google.com/accessibility/android/answer/6377053?hl=en",
-      "snippet": "For more information about setting up a Bluetooth switch, see instructions to start Voice Access. Set up your device for automatic …"
-    }
-  ]
+  "sources": []
 }

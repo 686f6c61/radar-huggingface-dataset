@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-ninfer-v3 es un artefacto de inferencia cuantizado en FP8 del modelo Qwen4-35B-A3B, publicado por el usuario yyrgzn bajo licencia Apache-2.0. No se trata de un modelo entrenado desde cero, sino de una conversión del checkpoint oficial en BF16 a un formato propietario (`.ninfer` v3) optimizado para el motor de inferencia NInfer, con adaptación FP8 A8 para arquitecturas sm_89 (Ada Lovelace). El artefacto ocupa 34,84 GiB y contiene 1296 objetos tensoriales.
+Qwen4-35B-A3B-FP8-ninfer-v3 es un artefacto de inferencia en formato `.ninfer` v3 para el motor NInfer, derivado del checkpoint oficial en BF16 de Qwen/Qwen4-35B-A3B (publicado el 3 de diciembre de 2026 bajo licencia Apache-2.0). Lo publica el usuario yyrgzn y no es un modelo nuevo, sino una conversión optimizada del modelo base para ejecutarse con cuantización FP8 E4M3 en GPUs con arquitectura sm_89 (Ada Lovelace, como la RTX 4090).
 
-El modelo base Qwen4-35B-A3B, desarrollado por el equipo Qwen, es un transformer híbrido con 40 capas que alternan 3 capas de atención lineal Gated DeltaNet con 1 capa de atención dispersa. Emplea una arquitectura MoE con 256 expertos enrutados de anchura 512 (top-8) más un experto compartido, un bloque MTP de 2B para decodificación especulativa, un embedding n-gram hasheado (PLE) y una torre de visión. Su contexto nativo alcanza 1.048.576 tokens.
+El modelo subyacente, Qwen4-35B-A3B, es un transformer híbrido con arquitectura MoE: 40 capas que alternan 3 capas de atención lineal Gated DeltaNet con 1 capa de atención dispersa, 256 expertos enrutados de anchura 512 con selección top-8 más un experto compartido, y una ventana de contexto nativa de 1.048.576 tokens. Incluye además un bloque MTP de 2B para decodificación especulativa y una torre de visión.
 
-La relevancia de este artefacto radica en que permite ejecutar el modelo en FP8 sobre GPUs consumer con tensor cores sm_89, manteniendo una calidad equivalente al checkpoint oficial FP8 según la comparación A/B reportada por el autor. Sin embargo, está atado al motor NInfer y no es directamente utilizable en otros runtimes como vLLM o llama.cpp.
+Su relevancia radica en que permite ejecutar un modelo MoE de 35B parámetros totales con solo 3B activos en GPUs de consumo mediante FP8 nativo en tensor cores sm_89, reduciendo el artefacto a 34,84 GiB frente al checkpoint BF16 original, con una pérdida de calidad verificada como nula en las pruebas A/B publicadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 40 capas (3 Gated DeltaNet lineal + 1 atención dispersa), MoE con 256 expertos enrutados + 1 compartido, bloque MTP, torre de visión |
-| Parámetros totales | 35B (según nombre del modelo; no disponible desglose exacto) |
-| Parámetros activos | 3B (según nombre del modelo; no disponible desglose exacto) |
+| Arquitectura | Transformer híbrido MoE: 40 capas (3 Gated DeltaNet lineal + 1 atención dispersa), 256 expertos enrutados top-8 + 1 compartido |
+| Parametros totales | 35B (aproximado, segun nombre del modelo) |
+| Parametros activos | 3B (aproximado, segun nombre del modelo) |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantización | FP8 E4M3 row-scaled (AllowA8), BF16, FP32, GGUF Q8_0, Q8 g32 fp16 |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Tipos de cuantizacion | FP8 E4M3 row-scaled (361 objetos), BF16 (864 objetos), FP32 (60 objetos), GGUF Q8_0 (4 objetos MTP), Q8 g32 fp16 (embedding) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.ninfer` v3 (formato propietario del motor NInfer) |
-| Tamaño del artefacto | 34,84 GiB (37.410.548.480 bytes) |
-| Hidden size | 2048 |
-| Anchura de experto | 512 |
-| Top-k expertos | 8 |
-| Objetos tensoriales | 1296 |
+| Formato de pesos | `.ninfer` v3 (artefacto propietario del motor NInfer; 1296 objetos tensoriales, 34,84 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B (`Qwen4ExpForCausalLM`) fue publicado el 3 de diciembre de 2026 bajo Apache-2.0. Su arquitectura combina capas de atención lineal Gated DeltaNet (3 de cada 4 capas) con capas de atención dispersa, lo que reduce el coste computacional en contextos largos frente a un transformer de atención completa. El bloque MoE contiene 256 expertos enrutados de anchura 512 con selección top-8 más un experto compartido, lo que da una ratio de activación reducida (aproximadamente 3B parámetros activos de 35B totales). Incluye además un embedding n-gram hasheado (PLE), un bloque MTP (Multi-Token Prediction) de 2B para decodificación especulativa y una torre de visión.
+El modelo base Qwen4-35B-A3B (`Qwen4ExpForCausalLM`) emplea una arquitectura híbrida que combina capas de atención lineal Gated DeltaNet con capas de atención dispersa en una proporción 3:1, con un tamaño oculto de 2048. La capa MoE cuenta con 256 expertos enrutados de anchura 512, selección top-8 y un experto compartido adicional. Incorpora una tabla de embeddings n-gram con hash (PLE), un bloque MTP de 2B parámetros para decodificación especulativa y una torre de visión. El contexto nativo alcanza 1.048.576 tokens.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. El artefacto aquí descrito no entrena nada: es una conversión BF16→FP8 realizada en un solo paso con el conversor del fork ninfer-all (recipe `qwen3_8_flash_next_q8` más override `qw4fp8ovr.py`), en CPU, con torch 2.15.0, en aproximadamente 43 minutos (2608 s). Las proyecciones de texto y los expertos MoE enrutados y compartidos se almacenan como FP8 E4M3 row-scaled y se ejecutan nativamente en tensor cores sm_89; el resto se mantiene en BF16 sin pérdida. El bloque MTP conserva el formato GGUF Q8_0 del recipe base porque el drafter no está en la ruta crítica. Una comparación A/B contra la ruta de dos pasos (checkpoint FP8 oficial → decodificar → recuantizar) no encontró diferencias de calidad: MATH-500 (100 problemas difíciles) 87% = 87%, C-Eval (60 problemas) 93,3% = 93,3%, cero desacuerdos reales.
+Esta conversión concreta no implica reentrenamiento: parte del checkpoint oficial BF16 y aplica cuantización FP8 E4M3 con escalado por fila a 201 proyecciones de texto (cabeza de salida, atención q/k/v/gate/output, GDN q/k/v/z/output) y a 160 objetos de expertos MoE (enrutados y compartido, gate/up/down). El resto de componentes permanece en BF16 sin pérdida (proyecciones GDN a/b, PLE key/value, matrices HC, lineales MTP, router/norm, visión). Los expertos del bloque MTP se almacenan en GGUF Q8_0 porque el drafter no está en la ruta crítica, y el embedding de tokens usa Q8 g32 fp16 porque el kernel de gather FP8 no tiene ruta para dimensión oculta 2048.
+
+La conversión se realizó en CPU con Python 3.11.18 y torch 2.15.0 en aproximadamente 43 minutos, usando el conversor del fork ninfer-all con la receta `qwen3_8_flash_next_q8` y la sobrescritura `qw4fp8ovr.py`. Una prueba A/B contra la ruta de dos pasos (checkpoint FP8 oficial → decodificar → recuantizar) no encontró diferencias de calidad: MATH-500 (100 problemas difíciles) 87% = 87%, C-Eval (60 problemas) 93,3% = 93,3%, cero desacuerdos reales.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y chino.
-- Razonamiento matemático (evaluado en MATH-500 con 87% en la comparación A/B del autor).
-- Conocimiento general y evaluación académica (C-Eval con 93,3% en la comparación A/B del autor).
-- Procesamiento de visión mediante la torre de visión incluida en el artefacto.
-- Decodificación especulativa mediante el bloque MTP de 2B incluido (sin componente DFlash2 drafter).
-- Capacidades multilingües limitadas a inglés y chino según los tags del modelo.
-- No se dispone de información sobre soporte de tool calling, function calling ni razonamiento multi-paso en la documentación proporcionada.
+- Generación de texto en inglés y chino.
+- Razonamiento matemático y de propósito general (verificado en MATH-500 y C-Eval).
+- Capacidades multimodales mediante la torre de visión incluida en el artefacto.
+- Decodificación especulativa mediante el bloque MTP de 2B parámetros incluido (sin componente DFlash2 drafter).
+- Contexto ultralargo de hasta 1.048.576 tokens, adecuado para documentos extensos y conversaciones multi-turno largas.
+- Arquitectura MoE con solo 3B parámetros activos por token, lo que reduce el coste computacional por inferencia.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matemático asistido: el modelo puede resolver problemas de matemáticas de nivel competitivo (87% en MATH-500 según la comparación del autor), adecuado para herramientas educativas o de verificación de cálculos.
-- Procesamiento de documentos largos en chino e inglés: con 1.048.576 tokens de contexto nativo, puede ingerir libros completos, expedientes o bases de código extensas en una sola pasada, útil para resumen y extracción de información.
-- Análisis de imágenes con descripción textual: la torre de visión integrada permite tareas de image captioning o extracción de información de capturas y documentos escaneados, aunque no se detallan los benchmarks de visión.
-- Evaluación académica automatizada: su rendimiento en C-Eval (93,3%) lo hace adecuado para entornos de evaluación de conocimiento en chino.
-- Despliegue en GPUs consumer sm_89: al estar cuantizado en FP8 y ocupar 34,84 GiB, puede ejecutarse en GPUs como la RTX 4090 (24 GB) solo con offloading parcial, o en GPUs profesionales con 48 GB o más; adecuado para prototipado local en estaciones de trabajo Ada Lovelace.
-- Investigación en decodificación especulativa: el bloque MTP incluido permite experimentar con decodificación especulativa dentro del motor NInfer, midiendo aceleraciones en generación autoregresiva.
-- Generación de código y texto técnico bilingüe: aunque no se documentan benchmarks de código, el modelo base Qwen4 está orientado a tareas técnicas; útil para asistentes de programación en entornos que ya usen NInfer.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1.048.576 tokens, manteniendo el historial completo de interacciones sin truncamiento y respondiendo en inglés o chino.
+- Análisis de documentos extensos: con un millón de tokens de contexto, es adecuado para procesar contratos, informes técnicos o bases de código completas en una sola pasada sin técnicas de chunking.
+- Generación de código en producción: el modelo base Qwen4-35B-A3B está orientado a tareas de código; el artefacto FP8 permite desplegarlo en GPUs sm_89 con menor huella de memoria que el checkpoint BF16.
+- Inferencia de bajo coste en GPUs de consumo: con 3B parámetros activos y cuantización FP8, puede ejecutarse en una RTX 4090 (24 GB VRAM) usando el motor NInfer con residencia de expertos en host/disk (PR #830).
+- Procesamiento multimodal: la torre de visión incluida permite tareas de comprensión de imágenes combinadas con texto, como extracción de información de documentos escaneados o descripción de contenido visual.
+- Servicio de chat multilingüe inglés-chino: para aplicaciones que requieran alternar entre ambos idiomas con contexto largo, como sistemas de soporte técnico bilingüe.
+- Investigación en eficiencia de inferencia: el artefacto sirve como referencia reproducible de cuantización FP8 row-scaled sobre MoE con arquitectura híbrida lineal/dispersa, con procedencia documentada en `conversion.json`.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles provienen de la comparación A/B del autor entre la conversión BF16→FP8 y la ruta de dos pasos desde el checkpoint FP8 oficial. No son benchmarks absolutos del modelo frente a otros modelos, sino una verificación de equivalencia entre rutas de cuantización.
+Los únicos datos publicados en la información disponible son los de la prueba A/B de calidad entre rutas de conversión:
 
-| Benchmark | Problemas | BF16→FP8 (este artefacto) | FP8 oficial → recuantizar |
-|---|---:|---:|---:|
-| MATH-500 (difíciles) | 100 | 87% | 87% |
-| C-Eval | 60 | 93,3% | 93,3% |
+| Benchmark | Ruta BF16→FP8 (este artefacto) | Ruta FP8 oficial→recuantizar | Diferencia |
+|---|---|---|---|
+| MATH-500 (100 problemas difíciles) | 87% | 87% | 0 |
+| C-Eval (60 problemas) | 93,3% | 93,3% | 0 |
 
-No se han publicado resultados de benchmarks absolutos (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el artefacto ocupa 34,84 GiB en disco; en VRAM se requiere espacio para los pesos más el estado de activaciones y caché KV, que con 1M de contexto puede ser muy elevado. Para contexto corto, se estima un mínimo de ~36-40 GB de VRAM.
-- GPU recomendadas: GPUs con tensor cores sm_89 (Ada Lovelace), como RTX 4090 (24 GB, insuficiente para los pesos completos sin offloading), L40S (48 GB), RTX 6000 Ada (48 GB). Para sm_90 (H100) no se documenta soporte nativo de esta adaptación FP8 A8.
-- Cabe en consumer GPU: no de forma completa en RTX 4090 (24 GB); requeriría offloading a RAM o CPU. Sí cabe en GPUs profesionales de 48 GB.
-- Opciones de despliegue: exclusivamente el motor NInfer (formato `.ninfer` v3). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el artefacto ocupa 34,84 GiB en disco; con residencia de expertos en host/disk (PR #830 del motor NInfer) la VRAM necesaria se reduce significativamente, aunque la cifra exacta no está disponible.
+- GPU recomendadas: arquitectura sm_89 (Ada Lovelace) para aprovechar los tensor cores FP8 E4M3 nativos, como la RTX 4090 (24 GB). GPUs de centro de datos como A100 o H100 no están confirmadas como compatibles con esta ruta FP8 específica (sm_89).
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con la adaptación de residencia host/disk de expertos; sin esa adaptación, el artefacto de 34,84 GiB no cabe en 24 GB.
+- Opciones de despliegue: exclusivamente el motor NInfer (formato `.ninfer` v3); no es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato actual. Builds disponibles en los releases del repositorio ninfer-all.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
+- Nota: la tabla de embeddings n-gram PLE no forma parte del artefacto y debe proporcionarse en tiempo de ejecución.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base Qwen4-35B-A3B podría compararse con otros MoE de tamaño similar, pero no se han proporcionado datos de benchmarks ni especificaciones de alternativas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-FP8-ninfer-v3 (este) | 35B totales / 3B activos | 1.048.576 | Apache-2.0 | `.ninfer` v3 (FP8 E4M3) | Artefacto para motor NInfer, sm_89 |
+| Qwen/Qwen4-35B-A3B (base oficial) | 35B totales / 3B activos | 1.048.576 | Apache-2.0 | BF16 (safetensors) | Checkpoint oficial, mayor huella de memoria |
+| Qwen4-35B-A3B-FP8 oficial | 35B totales / 3B activos | 1.048.576 | Apache-2.0 | FP8 block-scaled | Checkpoint FP8 oficial de Qwen; calidad equivalente según la prueba A/B |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-FP8-ninfer-v3 | 35B totales / 3B activos | 1.048.576 | Apache-2.0 | `.ninfer` v3 |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto está atado al motor NInfer y al formato `.ninfer` v3; no es utilizable en otros runtimes de inferencia, lo que limita su portabilidad.
-- La adaptación FP8 A8 está diseñada para sm_89; en otras arquitecturas (sm_80, sm_90) el soporte no está documentado y podría no funcionar o degradar el rendimiento.
-- El modelo base solo soporta inglés y chino según los tags; no se garantiza un rendimiento adecuado en otros idiomas, incluido el castellano.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
-- No se dispone de información sobre sesgos conocidos del modelo base.
-- El contexto de 1.048.576 tokens requiere una gestión de caché KV muy costosa en VRAM; en la práctica, contextos tan largos pueden no ser viables en hardware consumer.
-- La licencia Apache-2.0 permite uso comercial, pero el artefacto depende de un motor (NInfer) cuya licencia y condiciones de uso no se detallan en la información proporcionada.
-- El artefacto no incluye el componente DFlash2 drafter; solo el bloque MTP oficial.
-- La tabla de n-gram PLE no forma parte del artefacto; se gestiona en tiempo de ejecución, lo que añade un paso de configuración adicional.
+- El artefacto es específico del motor NInfer (formato `.ninfer` v3) y no puede cargarse con frameworks estándar como transformers, vLLM o llama.cpp.
+- La ruta FP8 nativa está adaptada para sm_89 (Ada Lovelace); no se confirma compatibilidad con otras arquitecturas de GPU.
+- La tabla de embeddings n-gram PLE no está incluida en el artefacto y debe suministrarse en tiempo de ejecución; sin ella el modelo no funciona correctamente.
+- El artefacto no incluye el componente DFlash2 drafter; la decodificación especulativa depende únicamente del bloque MTP incluido.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación: no documentado en la información proporcionada, pero aplicable a cualquier modelo generativo; se recomienda validación en producción.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución; el modelo base también es Apache-2.0.
+- El nombre interno del artefacto (`qwen4-35b-a3b-fp8-bf16src`) difiere del nombre del repositorio; el identificador autoritativo es `artifact_id baab103197f04c418362df7f6eeb0d11`.
+- Solo 91 descargas y 0 likes en el momento de la consulta: ecosistema pequeño, poca validación comunitaria independiente.
 
 ## Enlaces
 
-- [Hugging Face: yyrgzn/Qwen4-35B-A3B-FP8-ninfer-v3](https://huggingface.co/yyrgzn/Qwen4-35B-A3B-FP8-ninfer-v3)
-- [Modelo base: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [Repositorio NInfer (ninfer-all)](https://github.com/iamwavecut/ninfer-all)
-- [PR #796 de ninfer-all (adaptación FP8 A8 sm_89)](https://github.com/iamwavecut/ninfer-all/pull/796)
+- Repositorio Hugging Face: https://huggingface.co/yyrgzn/Qwen4-35B-A3B-FP8-ninfer-v3
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Motor NInfer (repositorio): https://github.com/iamwavecut/ninfer-all
+- Releases del motor NInfer: https://github.com/iamwavecut/ninfer-all/releases
+- PR #827 (expertos FP8 nativos y fallback a16/int8): https://github.com/iamwavecut/ninfer-all/pull/827
+- PR #830 (residencia de expertos en host/disk): https://github.com/iamwavecut/ninfer-all/pull/830

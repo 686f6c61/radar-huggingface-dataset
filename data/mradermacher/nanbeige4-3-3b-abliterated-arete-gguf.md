@@ -2,91 +2,97 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Abliterated-Arete-GGUF es un repositorio de cuantizaciones estáticas en formato GGUF generado por mradermacher a partir del modelo base balllvin/Nanbeige4.3-3B-Abliterated-Arete. Se trata, por tanto, de una conversión de pesos orientada a inferencia local eficiente, no de un modelo entrenado desde cero. El modelo subyacente pertenece a la familia Nanbeige 4.3, de 3.000 millones de parámetros, sobre el que se han aplicado las modificaciones "Abliterated" y "Arete" (variantes de ajuste fino comunitario cuyo detalle técnico no está documentado en la información disponible).
+Nanbeige4.3-3B-Abliterated-Arete-GGUF es la version cuantizada en formato GGUF del modelo balllvin/Nanbeige4.3-3B-Abliterated-Arete, un modelo base de aproximadamente 3B de parametros (4.169.800.704 parametros en los metadatos del Hub) derivado de la familia Nanbeige, que emplea una arquitectura de transformer con lazos (looped-transformer). Sobre ese modelo base se han aplicado tecnicas de abliteration (eliminacion de direcciones de rechazo) y un ajuste posterior con DPO, lo que da lugar a una variante conversacional orientada a reducir las negativas del modelo.
 
-La relevancia de este repositorio es práctica: permite ejecutar un modelo de 3B en hardware de consumo mediante llama.cpp u Ollama, con múltiples niveles de cuantización que abarcan desde Q2_K hasta F16. El autor publica únicamente cuantizaciones estáticas (sin K-quants dinámicos ni imatrix), lo que simplifica el despliegue pero limita el ajuste fino de la calidad por bit.
+El repositorio lo mantiene mradermacher, un cuantizador conocido de la comunidad, y ofrece cuantizaciones estaticas en GGUF que van desde Q2_K (1,9 GB) hasta f16 (8,4 GB), ademas de una version con cuantizacion ponderada/imatrix publicada en un repositorio separado. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
 
-No se dispone de información sobre arquitectura interna, datos de entrenamiento, licencia ni idiomas soportados más allá de lo inferible del nombre del modelo base. Esta ficha refleja exclusivamente los datos verificables del repositorio.
+Es relevante ahora porque permite ejecutar un modelo de ~3B con capacidades conversacionales en hardware de consumo (incluso portatiles o GPUs de gama media) mediante llama.cpp, Ollama o cualquier runtime compatible con GGUF, y porque la variante "abliterated" ofrece una alternativa sin filtros de rechazo para casos de investigacion y experimentacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Nanbeige 4.3, presumiblemente transformer decoder-only) |
-| Parametros totales | aproximadamente 3.000 millones (según nombre del modelo) |
-| Parametros activos | no aplica (no es MoE según la información disponible) |
+| Arquitectura | Looped transformer (transformers) |
+| Parametros totales | 4.169.800.704 (~3B, segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas, convert_type: hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles y chino (en, zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizacion estatica); modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Nanbeige4.3-3B en la documentación proporcionada. Por convención de la familia Nanbeige y por el tamaño declarado, se trataría de un transformer decoder-only de aproximadamente 3.000 millones de parámetros, pero este dato no está confirmado en la información disponible.
+El modelo base pertenece a la familia Nanbeige 4.3 y utiliza una arquitectura de transformer con bucles (looped-transformer), en la que ciertas capas se reutilizan de forma iterativa para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. El repositorio GGUF es una conversion estatica del modelo balllvin/Nanbeige4.3-3B-Abliterated-Arete, que a su vez aplica abliteration (ablacion de la direccion de rechazo en el espacio de activaciones) y un ajuste con DPO (Direct Preference Optimization) sobre el modelo Nanbeige original.
 
-El proceso de entrenamiento del modelo base tampoco está documentado: se desconoce el número de tokens, la composición del dataset, la existencia de fases de RLHF o DPO, y el detalle de los ajustes "Abliterated" (típicamente asociado a la eliminación de comportamientos de rechazo) y "Arete" (variante de ajuste fino de la comunidad). El repositorio de mradermacher se limita a la conversión a GGUF y a la generación de cuantizaciones estáticas con quantize_version 2 y output_tensor_quantised 1. No se ha aplicado cuantización con imatrix ni se incluyen pesos mmproj, lo que sugiere un modelo exclusivamente de texto.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni el proceso exacto de RLHF/DPO. La cuantizacion la realiza mradermacher mediante conversion desde el formato Hugging Face a GGUF, con cuantizaciones estaticas (sin imatrix) en este repositorio y una version ponderada/imatrix en un repositorio hermano.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en el formato estándar de los modelos causales.
-- Razonamiento y conversación multi-turno, presumiblemente, aunque sin confirmación documental.
-- Ejecución local en CPU y GPU mediante llama.cpp y derivados (Ollama, LM Studio, koboldcpp).
-- Selección de precisión según recursos: desde IQ4_XS/Q2_K para entornos muy limitados hasta F16 para máxima fidelidad.
-- No se documenta soporte de tool calling, function calling ni agentes.
-- No se documenta soporte multimodal (visión, audio) ni modo de razonamiento explícito.
-- Capacidades multilingües no disponibles en la información.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento general y respuesta a instrucciones (modelo ajustado con DPO).
+- Comportamiento "abliterated": reduccion de rechazos y respuestas negativas, pensado para experimentacion sin filtros.
+- Capacidad de ejecucion en local mediante runtimes GGUF (llama.cpp, Ollama, LM Studio, etc.).
+- No se ha documentado soporte de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en portátiles: las cuantizaciones Q4_K_M y Q4_K_S permiten ejecutar un modelo de 3B en GPUs de 4-6 GB o en CPU con RAM suficiente, útil para prototipado sin conexión.
-- Asistentes personales offline: el modelo puede integrarse en aplicaciones de escritorio (LM Studio, Ollama) para generar texto y mantener conversaciones sin enviar datos a la nube.
-- Generación de texto en entornos con recursos restringidos: la variante Q2_K o IQ4_XS posibilita desplegar el modelo en dispositivos de gama baja o contenedores con poca memoria.
-- Experimentación con ajustes finos comunitarios: investigadores que quieran evaluar el efecto de las modificaciones "Abliterated" y "Arete" sobre el modelo base Nanbeige 4.3 pueden comparar directamente con las cuantizaciones publicadas.
-- Base para pipelines de generación de texto por lotes: al ser un modelo de 3B, el throughput en GPU consumer es aceptable para tareas de resumen o clasificación a pequeña escala.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce variantes del mismo modelo, lo que permite medir el impacto de la precisión en la calidad de salida para un caso de uso concreto.
+- Experimentacion en local con modelos sin filtros: investigadores que estudian el comportamiento de modelos abliterated pueden ejecutar esta variante cuantizada en una GPU de consumo para analizar sesgos, rechazos y calidad de respuesta.
+- Prototipado rapido de chatbots en ingles y chino: con cuantizaciones Q4_K_M (2,7 GB) se puede desplegar un asistente conversacional en un portatil con 8 GB de VRAM o incluso en CPU.
+- Evaluacion de tecnicas de cuantizacion: el repositorio ofrece 12 niveles de cuantizacion, lo que permite comparar calidad (perplejidad) frente a tamano y velocidad en un mismo modelo.
+- Generacion de texto en entornos con recursos limitados: el modelo cabe en GPUs de gama media (RTX 3060, RTX 4060) y en Apple Silicon, adecuado para tareas de redaccion y resumen sin conexion.
+- Investigacion sobre looped transformers: al ser un modelo de arquitectura poco comun, sirve para estudiar el impacto de los bucles en el rendimiento tras cuantizacion.
+- Integracion en pipelines de inferencia compatibles con GGUF: mediante llama.cpp o servidores compatibles con la API de OpenAI se puede exponer el modelo como endpoint local para pruebas de integracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de 3B):
-  - F16: en torno a 6-7 GB.
-  - Q8_0: en torno a 3,5-4 GB.
-  - Q6_K: en torno a 2,8-3,2 GB.
-  - Q5_K_M / Q5_K_S: en torno a 2,4-2,8 GB.
-  - Q4_K_M / Q4_K_S: en torno a 2,0-2,4 GB.
-  - Q3_K_L / Q3_K_M / Q3_K_S: en torno a 1,6-2,0 GB.
-  - Q2_K / IQ4_XS: en torno a 1,2-1,7 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para F16; RTX 3050 8 GB o GTX 1660 6 GB para Q4/Q5; iGPU o CPU para Q2/Q3.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs con 4 GB o más usando cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp, text-generation-webui y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles; dependerán del hardware y de la cuantización elegida.
+- VRAM estimada para inferencia (pesos + overhead aproximado):
+  - Q2_K: ~2,5 GB
+  - Q3_K_M: ~3 GB
+  - IQ4_XS / Q4_K_S: ~3,2-3,5 GB
+  - Q4_K_M: ~3,5 GB
+  - Q5_K_M: ~4 GB
+  - Q6_K: ~4,5 GB
+  - Q8_0: ~5,5 GB
+  - f16: ~9 GB
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM para cuantizaciones Q4/Q5 (RTX 3060, RTX 4060, RTX 2070); 8-12 GB para Q6/Q8 (RTX 3070, RTX 4070); f16 requiere ~10 GB (RTX 3080 10GB, RTX 4080).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 6 GB o mas usando Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp, text-generation-webui y cualquier runtime compatible con GGUF. El modelo base tambien es compatible con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. En un modelo de ~3B cuantizado a 4 bits, es razonable esperar decenas de tokens por segundo en GPUs de consumo, pero no hay datos medidos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-Abliterated-Arete (este) | ~3B | no disponible | no disponible | GGUF | Hugging Face |
-| Llama 3.2 3B Instruct | 3B | 128k | Llama 3.2 Community | safetensors, GGUF | Hugging Face, Ollama |
-| Qwen2.5 3B Instruct | 3B | 32k | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| Phi-3.5-mini | 3,8B | 128k | MIT | safetensors, GGUF | Hugging Face, Ollama |
+| Nanbeige4.3-3B-Abliterated-Arete-GGUF | ~3B (4,17B en metadatos) | no disponible | Apache 2.0 | GGUF | Looped transformer abliterated, en/zh |
+| Nanbeige4.3-3B (original) | ~3B | no disponible | no disponible | safetensors | Modelo base sin abliteration ni DPO |
+| balllvin/Nanbeige4.3-3B-Abliterated-Arete | ~3B | no disponible | Apache 2.0 | safetensors | Modelo base del que deriva esta cuantizacion |
+| Otros modelos 3B de la comunidad (p. ej. Llama-3.2-3B, Qwen2.5-3B) | ~3B | 128K (Llama-3.2) / 32K (Qwen2.5) | Llama / Apache 2.0 | GGUF, safetensors | Alternativas mainstream con benchmarks publicados |
 
-La comparación de rendimiento con estos modelos no puede realizarse porque no hay benchmarks publicados en la información disponible. La principal diferencia frente a las alternativas es la licencia, que aquí no está declarada y debe verificarse antes de cualquier uso comercial.
+La comparativa con modelos mainstream es aproximada: no se dispone de datos de benchmarks del modelo Nanbeige en la informacion proporcionada, por lo que no es posible comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor del modelo base o revisar su repositorio original.
-- Modelo derivado de un ajuste fino comunitario ("Abliterated"): este tipo de modificaciones suele reducir los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido inapropiado o dañino sin filtros.
-- Sin datos de benchmarks ni evaluación de calidad: no hay evidencia publicada del rendimiento real frente al modelo base.
-- Sin información sobre sesgos, alucinación o comportamiento multilingüe.
-- El repositorio es una conversión de pesos, no un modelo original: los problemas de calidad del modelo subyacente se heredan íntegramente.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay validación comunitaria de las cuantizaciones.
-- Las cuantizaciones Q2_K e IQ4_XS pueden degradar notablemente la coherencia en modelos pequeños; se recomienda Q4_K_M o superior para producción.
+- El proceso de abliteration elimina direcciones de rechazo, lo que puede aumentar la probabilidad de generar contenido sensible, ofensivo o inseguro; no es recomendable para produccion orientada al publico sin filtros adicionales.
+- Riesgo de alucinacion propio de un modelo de ~3B: la capacidad de razonamiento y conocimiento factual es limitada en comparacion con modelos mayores.
+- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
+- Longitud de contexto no disponible; no se debe asumir una ventana larga.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la abliteration pueden introducir riesgos legales o de reputacion que conviene evaluar.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
+- No hay benchmarks publicados que respalden el rendimiento del modelo; cualquier evaluacion debe hacerse de forma empirica.
+- El repositorio tiene 0 likes y 1282 descargas en el momento de la consulta, lo que indica una adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Abliterated-Arete-GGUF
 - Modelo base: https://huggingface.co/balllvin/Nanbeige4.3-3B-Abliterated-Arete
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Abliterated-Arete-i1-GGUF
+- Pagina de descarga del cuantizador: https://hf.tst.eu/model#Nanbeige4.3-3B-Abliterated-Arete-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos (mradermacher): https://huggingface.co/mradermacher/model_requests

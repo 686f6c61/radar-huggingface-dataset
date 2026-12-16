@@ -2,128 +2,118 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 para audio.cpp en cuantización Q4_K es una conversión del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0, publicada por el usuario strangelab (Strange Lab) en Hugging Face. No se trata de un modelo nuevo entrenado desde cero, sino de una cuantización Q4_K del paquete BF16 original de audio.cpp, generada con el conversor `audiocpp_gguf` v0.9.8 y sin entrenamiento adicional. El objetivo es reducir el peso de descarga del modelo completo de 2B parámetros para hacerlo viable en equipos con recursos limitados, en particular Apple Silicon.
+Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4 es una cuantizacion en formato GGUF (Q4_K) del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-2.0, publicada por el usuario strangelab y optimizada para su uso con el runtime audio.cpp, con especial atencion a Apple Silicon (Metal en chips M4). El modelo base pertenece a Cohere Labs y esta disenado para transcripcion de audio multilingue en 14 idiomas, incluyendo espanol, ingles, frances, aleman, japones, coreano, chino, arabe, griego, italiano, neerlandes, polaco, portugues y vietnamita.
 
-El archivo resultante ocupa 1.245.481.824 bytes (aproximadamente 1,16 GiB), lo que supone una reducción del 47,4 % frente al paquete Q8_0 de 2.366 MB. Incluye la configuración y el tokenizer, de modo que basta un único archivo de modelo junto con el ejecutable de audio.cpp para realizar transcripciones offline. La licencia es Apache 2.0, heredada del modelo base.
+La relevancia de esta variante radica en que reduce el peso del modelo a aproximadamente 1,245 GB (un 47,4 % menos que la version Q8_0 de 2B), manteniendo una tasa de error de palabras (WER) practicamente identica en las pruebas del autor (6,85 % frente al 6,95 % del Q8_0). Esto permite ejecutar transcripcion de voz de alta calidad de forma local y offline en hardware de consumo, incluyendo portatiles con Apple Silicon, sin depender de APIs en la nube.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo ASR de 2B parámetros en local con una pérdida de precisión prácticamente nula respecto a Q8_0 en la muestra evaluada (6,85 % de WER frente a 6,95 %), con tiempos de inferencia equivalentes (mediana de 1,15 s por clip frente a 1,163 s). Está pensado para transcripción multilingüe offline en 14 idiomas, con especial énfasis en francés, inglés, alemán y español.
+El repositorio ocupa 1,2 GB y la licencia es Apache 2.0, lo que facilita su integracion en productos comerciales. La model card incluye evaluaciones detalladas en MLS/VoxPopuli, FLEURS vietnamita, grabaciones de reuniones en ingles y clips de videojuegos en japones, con metricas de WER, alineamiento temporal y comportamiento en casos de repeticiones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR base Cohere Transcribe 2.0; la model card no detalla la arquitectura interna) |
-| Parámetros totales | 2B (según referencias al "full 2B model" en la model card) |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base de transcripcion de voz; cuantizacion GGUF para audio.cpp) |
+| Parametros totales | no disponible (la model card menciona "2B" como referencia del modelo base en Q8_0) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K (esta ficha); el paquete original de audio.cpp incluye Q8_0 y existe una variante Nano Q8_0 de 544 MB |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
+| Tipos de cuantizacion | Q4_K (unico archivo publicado en este repo) |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con audio.cpp) |
+| Formato de pesos | GGUF (audio.cpp) |
+
+Datos adicionales: tamano del archivo Q4_K = 1.245.481.824 bytes (aproximadamente 1,16 GiB); reduccion del 47,4 % respecto al Q8_0 de 2B; tamano total del repositorio 1,2 GB.
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base Cohere Transcribe 2.0; únicamente se indica que se trata de un modelo de 2B parámetros para reconocimiento automático del habla. Esta ficha es una cuantización Q4_K del paquete BF16 de audio.cpp, convertida con el conversor `audiocpp_gguf` v0.9.8. El autor declara explícitamente que no se realizó ningún entrenamiento adicional: se trata únicamente de una compresión de pesos.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base CohereLabs/cohere-transcribe-2.0 en la informacion proporcionada (no se especifica si es un encoder-decoder tipo Whisper, un modelo conformer o una arquitectura hibrida). Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La conversión conserva los cinco recursos embebidos originales e incluye la configuración y el tokenizer en el mismo archivo GGUF. El paquete de audio.cpp incorpora trabajo de ShugoAI LLC con copyright 2026. El archivo Q4_K tiene SHA-256 `6e1654fbec8e5e76a8667c20db111fb30009f04d5127486499340d0183c40264`, dato útil para verificar la integridad de la descarga. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO.
+La informacion disponible se centra en el proceso de cuantizacion y su evaluacion: el autor ha generado una version Q4_K compatible con audio.cpp 0.9.8, optimizada para Apple Silicon con Metal. La model card documenta pruebas especificas de comportamiento, como la tendencia del modelo a producir repeticiones en grabaciones largas en japones (con runs de hasta 511 caracteres "ハ" en modo por defecto) y una estrategia de reintento con cinco beams y fragmentos de 15 segundos que elimina esas repeticiones (run de 0). Tambien se documenta soporte de alineamiento forzado con texto suministrado para obtener marcas temporales a nivel de palabra.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) y transcripción de audio a texto en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
-- Transcripción offline sin conexión a servicios en la nube, ejecutable con el binario `audiocpp_cli`.
-- Selección explícita de idioma mediante el parámetro `--language` (probado con `fr`, `en`, `de`, `es`).
-- Salida a fichero de texto mediante `--text-out`.
-- Ejecución en backend Metal (Apple Silicon) y CPU (probado en el clip francés reportado).
-- Conservación de caracteres acentuados en la muestra evaluada (por ejemplo, "l'océan Pacifique s'étend").
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Transcripcion automatica del habla (ASR) en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
+- Ejecucion local y offline mediante audio.cpp, sin dependencia de servicios en la nube.
+- Optimizacion para Apple Silicon (Metal), con pruebas realizadas en Apple M4.
+- Alineamiento forzado con texto suministrado para obtener marcas temporales a nivel de palabra (evaluado en 67 clips en ingles, 536 palabras y 1072 fronteras).
+- Transcripcion de audio mono mezclado de dos microfonos (evaluado en HCRC Map Task con 24 clips de 24 segundos).
+- Estrategia de reintento documentada para mitigar repeticiones en japones (cinco beams y fragmentos de 15 segundos).
+- No se menciona soporte de tool calling, agentes, vision, audio de salida ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en local: el modelo puede procesar grabaciones de audio sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad. La ventana de contexto no está documentada, por lo que conviene segmentar audios largos.
-- Subtitulado y generación de actas multilingües: con soporte para 14 idiomas, permite transcribir contenido en francés, inglés, alemán o español seleccionando el idioma con `--language`, útil para equipos distribuidos.
-- Procesamiento por lotes en Apple Silicon: con una mediana de 1,15 s por clip en un M4 con Metal, es viable procesar colecciones de grabaciones cortas de forma secuencial en un portátil.
-- Archivado y búsqueda de audio histórico: la transcripción offline permite indexar grabaciones antiguas (por ejemplo, discursos o audiolibros) sin depender de APIs externas.
-- Investigación en ASR y evaluación de cuantizaciones: al incluir métricas comparativas Q4_K frente a Q8_0 y frente a Nano, sirve como referencia para estudiar el impacto de la cuantización en la precisión de transcripción.
-- Integración en herramientas de escritorio como Handy o CrispASR: la model card indica que esos proyectos proporcionan sus propios ficheros, por lo que esta cuantización puede servir como alternativa de menor tamaño en dichos flujos.
-- Transcripción de contenido audiovisual en francés con acentos: la muestra evaluada incluía clips con al menos tres palabras acentuadas, y el modelo preservó los acentos en los casos reportados.
+- Transcripcion de reuniones locales en portatiles Apple Silicon: el modelo Q4_K procesa clips de 24 segundos con mezcla de dos microfonos (HCRC Map Task) y permite generar actas offline sin enviar audio a terceros, gracias a su tamano de 1,2 GB y su ejecucion en Metal.
+- Subtitulado y transcripcion de contenido en espanol, frances, aleman e ingles: la evaluacion en MLS y VoxPopuli (108 clips, 3008 palabras) con un WER del 6,85 % lo hace adecuado para generar subtitulos en produccion de video con revision humana minima.
+- Alineamiento temporal de transcripciones existentes: el soporte de alineamiento forzado con texto suministrado permite obtener marcas de tiempo por palabra (735 de 1072 fronteras dentro de 50 ms en las pruebas del autor), util para sincronizar subtitulos o indexar audio.
+- Transcripcion de contenido en vietnamita: en FLEURS vi_vn el modelo obtiene un WER del 3,25 % y 2,88 % en dos muestras de 50 clips, lo que lo hace viable para mercados de habla vietnamita donde escasean opciones locales.
+- Procesamiento de audio de videojuegos en japones: aunque el modo por defecto produce repeticiones, la estrategia documentada de reintento con cinco beams y fragmentos de 15 segundos reduce las repeticiones a cero en el clip de 709 segundos evaluado, haciendo factible la transcripcion de gameplays.
+- Integracion en pipelines de audio.cpp para aplicaciones de escritorio: al ser un GGUF nativo de audio.cpp 0.9.8, se puede incrustar en herramientas CLI o apps de escritorio para dictado, notas de voz y transcripcion de podcasts en equipos de consumo.
+- Transcripcion multilingue en entornos sin conectividad: el modelo cubre 14 idiomas y funciona completamente offline, adecuado para periodismo de campo, investigacion etnografica o entornos con restricciones de privacidad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre 108 clips (24 de MLS francés y 84 de VoxPopuli en francés, inglés, alemán y español), con 3.008 palabras de referencia, ejecutados en audio.cpp 0.9.8 sobre Apple M4 con Metal:
+Resultados declarados por el autor del modelo (no verificados):
 
-| Métrica | Q4_K | Q8_0 (2B) |
+| Prueba | Metrica | Valor |
 |---|---|---|
-| Tamaño del archivo | 1.245.481.824 bytes | 2.366 MB |
-| Reducción de descarga frente a Q8_0 | 47,4 % | — |
-| Tasa de error de palabra (WER) | 6,85 % | 6,95 % |
-| Ediciones de palabra totales | 206 | 209 |
-| Clips con palabras normalizadas idénticas | 102 de 108 | — |
-| Clips con menos ediciones que Q8_0 | 3 | — |
-| Clips con más ediciones que Q8_0 | 1 | — |
-| Mediana de segundos por clip (CLI) | 1,15 s | 1,163 s |
-
-Desglose por muestra:
-
-| Muestra | Clips | Palabras | Ediciones Q8 | Ediciones Q4 | Clips coincidentes |
-|---|---:|---:|---:|---:|---:|
-| Audiolibros franceses | 24 | 972 | 34 | 34 | 20 |
-| Discursos franceses | 24 | 1.186 | 108 | 105 | 22 |
-| Discursos alemanes | 20 | 257 | 17 | 17 | 20 |
-| Discursos ingleses | 20 | 301 | 27 | 27 | 20 |
-| Discursos españoles | 20 | 292 | 23 | 23 | 20 |
-
-Comparativa adicional aportada por el autor sobre 48 clips franceses:
-
-| Modelo | Descarga | Ediciones de palabra en 48 clips | Errores en el clip reportado |
-|---|---:|---:|---:|
-| Nano Q8_0 | 544 MB | 174 | 7 |
-| Full 2B Q8_0 | 2.366 MB | 142 | 0 |
-| Full 2B Q4_K | 1.245 MB | 139 | 0 |
-
-El autor advierte que estas muestras seleccionadas no permiten establecer una equivalencia de precisión general.
+| MLS + VoxPopuli (108 clips, 3008 palabras, FR/EN/DE/ES) en audio.cpp 0.9.8 M4 Metal | WER Q4_K | 6,85 % |
+| MLS + VoxPopuli (misma prueba) | WER 2B Q8_0 | 6,95 % |
+| MLS + VoxPopuli | Clips con palabras normalizadas identicas al Q8_0 | 102 de 108 |
+| MLS + VoxPopuli | Clips con menos ediciones que Q8_0 | 3 |
+| MLS + VoxPopuli | Clips con mas ediciones que Q8_0 | 1 |
+| MLS + VoxPopuli | Mediana de segundos por clip (Q4_K) | 1,15 s |
+| MLS + VoxPopuli | Mediana de segundos por clip (Q8_0) | 1,163 s |
+| Japones, gameplay 119 s (issue 674) | Ocurrencias de dos expresiones, modo por defecto | 449 |
+| Japones, gameplay 119 s | Ocurrencias con cinco beams y chunks de 15 s | 25 |
+| Japones, gameplay 119 s | Coincidencias con cinco pasajes reportados, modo por defecto | 0 de 5 |
+| Japones, gameplay 119 s | Coincidencias con cinco pasajes reportados, reintento | 5 de 5 |
+| Japones, grabacion 709 s (issue 668, M4 Metal) | Run mas largo de "ハ" por defecto | 511 |
+| Japones, grabacion 709 s | Run mas largo de "ハ" con reintento | 0 |
+| Alineamiento forzado en ingles (67 clips, 536 palabras, 1072 fronteras, M4 CPU) | Fronteras dentro de 50 ms | 735 de 1072 |
+| Alineamiento forzado en ingles | Fronteras con error > 200 ms o ausentes | 47 de 1072 |
+| HCRC Map Task, mezcla de dos microfonos (24 clips de 24 s, 1753 palabras, M4 Metal) | Palabras coincidentes Q4_K | 1433 de 1753 |
+| HCRC Map Task | Palabras coincidentes Q8_0 completo | 1434 de 1753 |
+| HCRC Map Task | Palabras coincidentes Nano Q8 | 1406 de 1753 |
+| HCRC Map Task | Palabras no coincidentes en salida Q4_K | 219 |
+| HCRC Map Task | Palabras de respuesta corta coincidentes Q4_K | 113 de 188 |
+| HCRC Map Task | Palabras cortas solapadas coincidentes Q4_K | 33 de 86 |
+| FLEURS vi_vn, muestra 1 (50 clips, 1444 palabras) | WER Q4_K | 3,25 % |
+| FLEURS vi_vn, muestra 2 (50 clips, 1424 palabras) | WER Q4_K | 2,88 % |
 
 ## Requisitos de hardware
 
-- Tamaño del archivo Q4_K: 1,16 GiB aproximadamente, lo que permite mantener el modelo en memoria en equipos con 2 GB o más de RAM/VRAM disponibles.
-- GPU recomendadas: no se especifican modelos concretos; las pruebas se realizaron en Apple Silicon (M4) con backend Metal.
-- Compatibilidad con GPU de consumo: por tamaño, es plausible en GPUs consumer con 4 GB o más de VRAM, aunque no se documenta dicha configuración.
-- Despliegue: exclusivamente mediante audio.cpp v0.9.8 (`audiocpp_cli`) con `--task asr --family cohere_asr2`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Backends probados: Metal (Apple Silicon) y CPU (solo en el clip francés reportado).
-- Latencia: mediana de 1,15 s por clip incluyendo la carga del modelo, con seis hilos solicitados en un M4 con Metal. El autor advierte que el estado de caché y el orden de ejecución pueden afectar a los tiempos.
-- Otras plataformas y la alineación temporal (timestamps) no han sido probadas según la model card.
+- VRAM/RAM estimada: aproximadamente 1,2 GB para los pesos Q4_K, mas overhead del runtime; en Apple Silicon se recomienda al menos 8 GB de memoria unificada para margen.
+- GPU recomendadas: Apple Silicon (M4 con Metal, segun las pruebas del autor); no se documentan pruebas en GPU NVIDIA o AMD.
+- Cabe en hardware de consumo: si, en cualquier Mac con chip de la serie M; el tamano de 1,2 GB permite ejecutarlo incluso en equipos con 8 GB de RAM.
+- Opciones de despliegue: audio.cpp 0.9.8 (runtime especifico para este formato); no se menciona compatibilidad con llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput: mediana de 1,15 s por clip en la prueba MLS/VoxPopuli (clips de duracion no especificada) en Apple M4 Metal; el Q8_0 de 2B obtiene 1,163 s por clip, practicamente identico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño | Idiomas | Licencia | Formato | Disponibilidad |
-|---|---|---:|---|---|---|---|
-| Cohere Transcribe 2.0 Q4_K (esta ficha) | 2B | 1.245 MB | 14 | Apache 2.0 | GGUF | Hugging Face (strangelab) |
-| Cohere Transcribe 2.0 Q8_0 | 2B | 2.366 MB | 14 | Apache 2.0 | GGUF | Hugging Face (audio-cpp) |
-| Cohere Transcribe 2.0 Nano Q8_0 | no disponible | 544 MB | no disponible | Apache 2.0 | GGUF | Hugging Face (audio-cpp) |
-| Cohere Transcribe 2.0 BF16 (base) | 2B | no disponible | 14 | Apache 2.0 | no disponible | Hugging Face (CohereLabs) |
+| Modelo | Parametros | Contexto | WER (MLS/VoxPopuli, referencia del autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cohere-Transcribe-2.0 Q4_K (este) | ~2B (base) | no disponible | 6,85 % | Apache 2.0 | GGUF, audio.cpp |
+| Cohere-Transcribe-2.0 Q8_0 (2B) | ~2B | no disponible | 6,95 % | Apache 2.0 | GGUF, audio.cpp |
+| Nano Q8 (mencionado en la model card) | no disponible | no disponible | no disponible (en HCRC Map Task: 1406 de 1753 palabras coincidentes frente a 1433 del Q4_K) | no disponible | no disponible |
 
-No se dispone de información en la documentación proporcionada sobre otros modelos ASR comparables de otros desarrolladores.
+No se dispone de datos comparativos con otros modelos ASR como Whisper o Parakeet en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base.
-- Riesgo de alucinación no evaluado; el autor no aporta datos sobre este aspecto.
-- La evaluación se limita a 108 clips en cuatro idiomas (francés, inglés, alemán y español); el resto de los 14 idiomas declarados no se ha probado.
-- Otras plataformas distintas de Apple Silicon con Metal y el backend CPU solo se probaron en un clip concreto.
-- La alineación temporal (timestamps) no está probada.
-- El autor advierte explícitamente que las muestras seleccionadas no permiten establecer una equivalencia de precisión general frente a Q8_0.
-- Los tiempos de inferencia pueden variar según el estado de caché y el orden de ejecución.
-- Licencia Apache 2.0, que permite uso comercial, pero el paquete de audio.cpp incorpora trabajo de ShugoAI LLC con copyright 2026, por lo que conviene revisar los términos de audio.cpp antes de redistribuir.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación por parte de la comunidad.
-- Para usar con Handy o CrispASR, la model card indica que deben utilizarse los ficheros proporcionados por esos proyectos, no necesariamente este.
+- En grabaciones largas en japones, el modo por defecto puede producir repeticiones masivas (hasta 511 caracteres "ハ" consecutivos en un clip de 709 s); es necesario aplicar la estrategia de reintento con cinco beams y fragmentos de 15 segundos.
+- En el clip de gameplay japones de 119 s, el modo por defecto no recupera ninguno de los cinco pasajes de referencia (0 de 5), mientras que el reintento recupera los cinco (5 de 5): la calidad depende criticamente de la configuracion de decodificacion.
+- En la mezcla de dos microfonos (HCRC Map Task), el modelo pierde 320 de 1753 palabras (coinciden 1433) y solo captura 113 de 188 palabras de respuesta corta y 33 de 86 palabras cortas solapadas, lo que indica dificultades con dialogos solapados.
+- El alineamiento temporal tiene 47 de 1072 fronteras con error superior a 200 ms o ausentes, y 337 fronteras fuera de la ventana de 50 ms.
+- El solapamiento de entrenamiento con los conjuntos de evaluacion es desconocido en varias pruebas (asi lo indica el autor), por lo que los WER podrian estar optimistas.
+- Los resultados de benchmark estan declarados por el autor y marcados como no verificados (verified: false).
+- El modelo esta cuantizado a Q4_K; no se ofrecen otras precisiones en este repositorio.
+- La arquitectura, el contexto maximo de audio y los datos de entrenamiento no estan documentados en la informacion disponible, lo que dificulta evaluar su comportamiento fuera de los escenarios probados.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base CohereLabs/cohere-transcribe-2.0 en su repositorio original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4
+- Repositorio Hugging Face: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Paquete GGUF de audio.cpp (Q8_0 y Nano): https://huggingface.co/audio-cpp/audio.cpp-gguf/tree/main/Cohere-Transcribe-2-GGUF
-- Paquete BF16 de referencia: https://huggingface.co/audio-cpp/audio.cpp-gguf/tree/d10b30545a7488e023baf7e34833c26a431734d7/Cohere-Transcribe-2-GGUF
-- Repositorio audio.cpp: https://github.com/0xShug0/audio.cpp
-- Release audio.cpp v0.9.8: https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8
-- Issue del clip reportado: https://github.com/0xShug0/audio.cpp/issues/1642
-- Dataset Multilingual LibriSpeech: https://huggingface.co/datasets/facebook/multilingual_librispeech
-- Dataset VoxPopuli: https://huggingface.co/datasets/facebook/voxpopuli
+- Seccion de reintento en japones: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4#retry-japanese-speech-when-the-transcript-repeats
+- Seccion de marcas temporales en ingles: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4#word-timestamps-for-an-english-transcript
+- Seccion de transcripcion con dos microfonos: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4#local-meeting-transcription-with-two-microphones
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs

@@ -2,54 +2,47 @@
 
 ## Resumen
 
-UnMix2026/unmix-model es un modelo publicado en Hugging Face por el usuario UnMix2026 el 28 de noviembre de 2026. La informacion disponible es extremadamente limitada: la model card unicamente declara una licencia de tipo "other", sin texto descriptivo, sin especificaciones tecnicas y sin documentacion sobre el entrenamiento o los datos utilizados. El repositorio tiene un tamano de 0,1 GB y esta etiquetado con el formato ONNX, lo que sugiere que se distribuye como un grafo ONNX listo para inferencia en runtimes compatibles (ONNX Runtime, ONNX Runtime Web, etc.) mas que como pesos en formato safetensors o GGUF.
+UnMix2026/unmix-model es un repositorio de artefactos ONNX que empaqueta dos modelos de separacion de fuentes musicales (demixing) de terceros, utilizados por la aplicacion web Unmix (https://play.unmix.workers.dev), descrita por su autor como una app de practica gratuita y no comercial. El repositorio no contiene pesos entrenados por el autor: son copias sin modificar de las exportaciones ONNX del proyecto unblend (Ryan5453/unblend), que a su vez derivan de dos arquitecturas conocidas de la comunidad de separacion de audio: HTDemucs 6-stem (Meta) y BS-RoFormer SW.
 
-No se ha publicado informacion sobre la arquitectura, el numero de parametros, la longitud de contexto, los idiomas soportados ni los datos de entrenamiento. El modelo no registra descargas ni "likes" en el momento de la consulta, y no consta pipeline declarado en la plataforma. Por tanto, esta ficha se limita a documentar los metadatos verificables y a senalar explicitamente los campos no disponibles, sin inferir caracteristicas que no esten respaldadas por la informacion proporcionada.
+El interes practico del repositorio es acotado: sirve como distribucion ligera (0,4 GB en total) de modelos ONNX en fp16 listos para inferencia en entornos web o edge, sin necesidad de convertir pesos desde PyTorch. No es un modelo de lenguaje ni un modelo fundacional generativo, por lo que las secciones habituales de esta ficha (contexto, parametros activos, tool calling, benchmarks de LLM) no aplican o no estan disponibles.
 
-Su relevancia actual es, por tanto, muy limitada para evaluaciones de produccion: sin model card sustantiva, sin benchmarks y con una licencia "other" sin texto, cualquier adopcion requiere contactar con el autor o inspeccionar directamente los artefactos ONNX del repositorio para determinar la arquitectura real, las entradas y salidas del grafo y las condiciones de uso.
+La relevancia actual es limitada fuera del ecosistema de Unmix: al tratarse de una redistribucion con licencia "other" y sin documentacion tecnica propia, cualquier uso en produccion exige verificar por separado las licencias originales de HTDemucs y BS-RoFormer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Dos modelos de separacion de audio: HTDemucs 6-stem (hibrido transformer + U-Net sobre espectrogramas) y BS-RoFormer SW (transformer con atencion por bandas) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX; se desconoce si los pesos internos estan cuantizados) |
-| Idiomas soportados | no disponible |
-| Licencia | other (sin texto de licencia publicado en la model card) |
-| Formato de pesos | ONNX |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-11-28 |
-| Ultima actualizacion | 2026-11-28 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de audio, no de texto) |
+| Tipos de cuantizacion | fp16 (exportaciones ONNX en precision media) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | other (terminos de las releases originales; derechos retenidos por los autores originales) |
+| Formato de pesos | ONNX (htdemucs_6s_fp16.onnx, bs_roformer_sw_fp16.onnx) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), ni sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO o cualquier innovacion tecnica asociada. El unico dato estructural verificable es que el repositorio contiene artefactos en formato ONNX, lo que implica que el modelo ha sido exportado a dicho formato para su ejecucion mediante ONNX Runtime o runtimes compatibles; el tamano total del repositorio (0,1 GB) acota el orden de magnitud de los pesos, pero sin conocer la precision de almacenamiento no es posible derivar de forma fiable el numero de parametros.
+El repositorio contiene dos exportaciones ONNX en fp16. La primera, `htdemucs_6s_fp16.onnx`, corresponde a HTDemucs en su variante de 6 stems (Meta), una arquitectura hibrida que combina un encoder/decoder de tipo U-Net sobre representaciones tiempo-frecuencia con bloques de atencion tipo transformer para modelar dependencias temporales largas. La segunda, `bs_roformer_sw_fp16.onnx`, corresponde a BS-RoFormer SW, un transformer con atencion por bandas (band-split) disenado especificamente para separacion musical, con ventana deslizante (sliding window) para procesar pistas largas.
 
-Tampoco consta informacion sobre tokenizador, vocabulario, estrategia de atencion ni metodos de decodificacion (especulativa, greedy, muestreo). Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y, por tanto, se omite.
+El autor no aporta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni procesos de ajuste (RLHF, DPO u otros). Ambos archivos son copias sin modificar de las exportaciones ONNX publicadas en el proyecto unblend (https://huggingface.co/Ryan5453/unblend), por lo que cualquier detalle de entrenamiento debe consultarse en las releases originales de HTDemucs y BS-RoFormer, no en este repositorio.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre generacion de texto, codigo, matematicas, vision o audio.
-- El unico dato funcional disponible es el formato de despliegue (ONNX), que permite ejecucion en CPU, GPU y entornos web mediante ONNX Runtime.
+- Separacion de fuentes musicales en 6 stems mediante HTDemucs 6-stem (voz, bateria, bajo, guitarra, piano y otros, segun la configuracion estandar de 6 stems).
+- Separacion de alta calidad mediante BS-RoFormer SW, orientado a stems vocales e instrumentales con ventana deslizante para pistas de larga duracion.
+- Inferencia en formato ONNX fp16, apta para ejecucion en CPU, GPU o entornos edge con runtime ONNX.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues: no es un modelo de lenguaje.
+- No se documentan capacidades adicionales como modo thinking, audio generativo o transcripcion.
 
 ## Casos de uso
 
-Dado que no se ha publicado ninguna capacidad funcional, los siguientes escenarios son genericos para un artefacto ONNX y deben validarse empiricamente antes de cualquier adopcion:
-
-- Inspeccion y evaluacion del grafo: cargar el modelo con ONNX Runtime y examinar las entradas y salidas del grafo (`onnx.load` y `onnx.helper.printable_graph`) para determinar la tarea real antes de integrarlo en cualquier pipeline.
-- Despliegue en entornos con runtime ONNX: si el modelo resulta ser un encoder o un modelo de clasificacion, puede servirse mediante ONNX Runtime en CPU sin dependencias de frameworks de deep learning pesados, lo que reduce el tamano de la imagen de contenedor.
-- Inferencia en el navegador: el formato ONNX es compatible con ONNX Runtime Web, lo que permitiria, si el modelo es lo bastante pequeno (0,1 GB de repositorio), ejecutar inferencia en el cliente sin enviar datos a un servidor.
-- Prototipado rapido en Python: uso de `onnxruntime.InferenceSession` para pruebas de concepto, siempre que se documente previamente el contrato de entrada y salida del modelo.
-- Integracion en pipelines de datos: si el modelo implementa una tarea de transformacion (por ejemplo, normalizacion o extraccion de caracteristicas), podria insertarse como etapa ONNX en un pipeline de procesamiento por lotes.
-- Evaluacion comparativa interna: servir como referencia en pruebas de latencia y consumo de memoria frente a otros artefactos ONNX del mismo dominio, una vez identificada su tarea.
+- Practica musical en navegador: la app Unmix usa estos ONNX para separar una cancion en stems y permitir al usuario practicar su instrumento sobre la pista aislada, con coste de inferencia bajo gracias a fp16 y a la ejecucion ONNX.
+- Karaoke y eliminacion de voz: el stem vocal de HTDemucs 6-stem o de BS-RoFormer SW permite generar versiones instrumentales para uso personal o educativo.
+- Remezclas y produccion amateur: extraer bateria, bajo o guitarra para reutilizarlos en maquetas, con la ventaja de disponer de dos modelos complementarios (uno mas rapido, otro de mayor fidelidad).
+- Investigacion en separacion de audio: el repositorio sirve como punto de partida para comparar HTDemucs y BS-RoFormer en un mismo pipeline ONNX sin tener que exportar pesos desde PyTorch.
+- Prototipado de aplicaciones web de audio: los archivos ONNX fp16 (0,4 GB en total) se pueden cargar en el navegador o en un worker edge, lo que facilita demos sin backend GPU.
+- Evaluacion de licencias y trazabilidad: util para equipos que necesitan auditar de donde provienen los pesos antes de integrarlos en un producto, ya que el repositorio declara explicitamente su origen en unblend.
 
 ## Benchmarks y rendimiento
 
@@ -57,27 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende de la arquitectura y de la precision de los pesos, que no constan.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos actuales; el tamano del repositorio (0,1 GB) es compatible con cualquier GPU moderna en terminos de almacenamiento, pero el consumo en ejecucion depende del grafo.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), ONNX Runtime Web, y conversores a otros formatos si el grafo lo permite.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 0,4 GB en fp16, por lo que la huella de pesos es del orden de cientos de MB, aunque el consumo real depende de la longitud de la pista y del runtime ONNX.
+- GPU recomendadas: no disponible. Al ser modelos ONNX fp16, pueden ejecutarse en GPU consumer (por ejemplo, RTX 3060 o superiores) y tambien en CPU, aunque no se documentan cifras concretas.
+- Cabe en GPU consumer: si, previsiblemente, dado el tamano del repositorio (0,4 GB), aunque no hay confirmacion del autor.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), entornos edge compatibles con ONNX (por ejemplo, Cloudflare Workers segun la URL de la app), y cualquier runtime que soporte los operadores de los modelos exportados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible: no se ha identificado en la informacion proporcionada ningun modelo comparable, al desconocerse la tarea, el tamano y la arquitectura de UnMix2026/unmix-model.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| UnMix2026/unmix-model | Paquete ONNX de 2 modelos de demixing | no disponible | no aplica | other (terminos originales) | Hugging Face, 0 descargas |
+| Ryan5453/unblend | Exportaciones ONNX originales de los mismos modelos | no disponible | no aplica | segun release original | Hugging Face |
+| HTDemucs 6-stem (Meta) | Modelo de separacion musical | no disponible | no aplica | licencia de Meta (verificar) | Release oficial de Meta |
+| BS-RoFormer SW | Modelo de separacion musical | no disponible | no aplica | segun autores originales | Repositorios de la comunidad |
+
+La comparativa se limita a modelos de la misma tarea (separacion de fuentes musicales). No se dispone de datos de rendimiento (SDR, SI-SNR) en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no hay descripcion de la tarea, del entrenamiento ni de los datos, lo que impide evaluar sesgos, calidad o idoneidad.
-- Licencia "other" sin texto publicado: no se puede determinar si el uso comercial esta permitido, restringido o prohibido; es imprescindible contactar con el autor antes de cualquier uso en produccion.
-- Riesgo de alucinacion y sesgos: no evaluable sin informacion sobre el entrenamiento y sin benchmarks.
-- Idiomas y contexto: desconocidos; no se puede asumir soporte multilingue ni una ventana de contexto concreta.
-- Cero descargas y cero "likes": no existe evidencia de uso ni de validacion por parte de la comunidad.
-- Formato ONNX: aunque facilita el despliegue, requiere verificar la compatibilidad de la version de opset y las dimensiones dinamicas del grafo antes de integrarlo.
-- Fecha de publicacion futura respecto a los datos de referencia habituales: conviene confirmar la integridad y procedencia de los artefactos antes de confiar en ellos.
+- El repositorio no es un modelo original: son copias sin modificar de exportaciones de terceros, por lo que el autor de UnMix2026 no ofrece garantias tecnicas ni soporte.
+- La licencia "other" remite a los terminos de las releases originales; el uso comercial exige verificar por separado las condiciones de HTDemucs (Meta) y BS-RoFormer SW.
+- La model card describe la app Unmix como "free, non-commercial practice app", lo que sugiere un uso previsto no comercial, aunque no se detallan restricciones legales concretas.
+- No hay informacion sobre sesgos, calidad por genero musical, idioma de las voces ni comportamiento en pistas largas.
+- Riesgo de alucinacion no aplica en el sentido de LLM, pero si existe riesgo de artefactos de separacion (sangrado entre stems) propio de los modelos de demixing.
+- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado ni idiomas: la trazabilidad y el mantenimiento son inciertos.
+- No se documentan requisitos de hardware, latencia ni throughput, lo que dificulta planificar un despliegue en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/UnMix2026/unmix-model
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- Repositorio Hugging Face: https://huggingface.co/UnMix2026/unmix-model
+- Proyecto original de exportaciones ONNX: https://huggingface.co/Ryan5453/unblend
+- Aplicacion Unmix: https://play.unmix.workers.dev

@@ -2,97 +2,92 @@
 
 ## Resumen
 
-VisionPsy2-850M-LiteRT-LM es una conversión al formato LiteRT-LM del modelo multimodal VisionPsy2-850M, desarrollado originalmente por qvac. El autor de esta conversión es mlboydaisuke, que ha empaquetado los pesos del modelo base en un único fichero `.litertlm` de 1,3 GB cuantizado a int8, pensado para ejecutarse en dispositivos Android mediante la librería LiteRT-LM de Google.
+VisionPsy2-850M-LiteRT-LM es una conversión al formato LiteRT-LM del modelo multimodal VisionPsy2-850M, publicado por el usuario mlboydaisuke a partir del modelo base qvac/VisionPsy2-850M. Se trata de un modelo de tipo image-text-to-text de aproximadamente 850 millones de parámetros, empaquetado en tres ficheros `.litertlm` cuantizados a int8 para su ejecución en dispositivos móviles y edge con el runtime LiteRT-LM de Google.
 
-El modelo resuelve el problema de desplegar un sistema visión-lenguaje compacto (~850M parámetros) en hardware de gama móvil, sin necesidad de servidores ni GPUs dedicadas. El caso de uso declarado por el autor original es la investigación y la exploración educativa en sistemas visión-lenguaje eficientes para el borde (edge), no la producción en entornos críticos.
+El modelo resuelve el problema de desplegar un sistema visión-lenguaje en hardware de consumo (teléfonos Android, portátiles con GPU integrada) sin necesidad de infraestructura de servidor. Los tres ficheros corresponden a un backend CPU y dos variantes GPU, una para LiteRT-LM 0.19.0–0.19.2 y otra para 0.20.1–0.20.2, con diferencias en el formato de estado convolucional que impiden intercambiarlas entre versiones.
 
-La relevancia de esta ficha es doble: por un lado, documenta un ejemplo temprano de pipeline de conversión HF a LiteRT-LM; por otro, sirve como referencia de las limitaciones reales de estos despliegues, ya que el autor solo ha validado el modelo en un Pixel 11 Pro y únicamente con preguntas de texto, dejando la entrada de imagen probada solo en CPU de escritorio Linux.
+Su relevancia actual radica en que demuestra que un modelo visión-lenguaje de 850M puede ejecutarse en un Pixel 11 Pro o un Galaxy S26 con Snapdragon SM8850 a velocidades de decodificación de 13,76 tok/s en CPU, con resultados verificados en GSM8K (57–61/100) y en preguntas de texto cortas (8/8). La licencia Apache 2.0 facilita su uso experimental y educativo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text) |
-| Parámetros totales | ~850M (según el nombre del modelo base) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base VisionPsy2-850M; el runtime LiteRT-LM menciona ShortConvStep, lo que sugiere componentes convolucionales de estado recurrente) |
+| Parametros totales | aproximadamente 850M (según el nombre del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (receta `int8` de hf-to-litertlm) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (1.303.966.384 bytes, sha256 `33e8b9062f6fb16e065d9e7b9692511d13347198621c06afcdb19689eb3e1b05`) |
+| Tipos de cuantizacion | int8 (los tres ficheros `.litertlm` son int8) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); tres ficheros de 1.303.966.384 bytes cada uno |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base VisionPsy2-850M en la información proporcionada: no se detalla si es un transformer denso, híbrido o si emplea algún mecanismo de atención específico. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura interna del modelo base VisionPsy2-850M en la información proporcionada. El nombre del modelo y la etiqueta `image-text-to-text` indican que se trata de un modelo visión-lenguaje que acepta imágenes y texto como entrada y genera texto. El runtime LiteRT-LM hace referencia a `ShortConvStep` y a un estado convolucional con forma `[1, 3, H]` o `[1, 6144, 3]`, lo que indica la presencia de capas convolucionales de estado recurrente (posiblemente de tipo SSM o híbridas) en el modelo.
 
-Lo que sí se conoce es el proceso de conversión: se partió de la revisión `f394118eec44` de qvac/VisionPsy2-850M y se aplicó la receta `int8` de la herramienta hf-to-litertlm (repositorio de john-rocky) para generar un único fichero `.litertlm`. Este formato está optimizado para la inferencia en dispositivos con LiteRT-LM v0.19.0, con soporte de backend CPU y GPU. La cuantización a int8 reduce el peso del fichero a 1,3 GB, lo que lo hace viable en almacenamiento de móvil, aunque el autor no detalla el impacto exacto en calidad respecto al modelo original en punto flotante.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del autor original indica que los modelos VisionPsy2 se publican para investigación y exploración educativa en sistemas visión-lenguaje eficientes para edge. La conversión a LiteRT-LM fue realizada por mlboydaisuke mediante un proceso de conversión desde el modelo base (la model card menciona `hf-to-l...` truncado, probablemente una herramienta de conversión de Hugging Face a LiteRT-LM).
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas cortas: el autor valida 8 preguntas de texto con respuesta conocida, con 8/8 aciertos tanto en CPU Linux como en Pixel 11 Pro CPU.
-- Entrada de imagen (image-text-to-text): el pipeline declarado es multimodal; se comprobó con 3 fotos en CPU Linux comparando respuestas con el modelo original.
-- Razonamiento aritmético básico: el ejemplo de la model card es "17 + 25", resuelto correctamente en las pruebas.
-- Ejecución en dispositivo Android vía LiteRT-LM con backend CPU y GPU.
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking ni capacidades de audio en la información disponible.
+- Generación de texto y respuesta a preguntas cortas: verificado con 8/8 respuestas correctas en preguntas de texto con respuesta conocida, tanto en Linux CPU como en Pixel 11 Pro CPU y Galaxy S26 GPU.
+- Razonamiento matemático básico: verificado en GSM8K con 57–61/100 aciertos en las preguntas de test 0–99, con decodificación greedy y hasta 512 tokens nuevos.
+- Comprensión de imágenes: el modelo acepta una foto como entrada y genera descripciones de una frase; verificado en Galaxy S26 GPU con una foto y en Linux CPU con 9 preguntas sobre 3 fotos, comparando con la referencia en float32 (el primer token coincide en las 9 preguntas, con prefijo coincidente mediano de 8 y 19 tokens de hasta 48).
+- Conversaciones multi-turno: verificado con una prueba de dos turnos (recordar 37 y luego doblarlo), con resultado de 74 en ambos casos.
+- Capacidad multimodal image-text-to-text: pipeline declarado `image-text-to-text`.
+- No se menciona soporte de tool calling, function calling, agentes, modo thinking ni capacidades de audio en la información disponible.
 - Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Asistente de preguntas y respuestas offline en móvil: el fichero `.litertlm` se puede empujar vía `adb` a `/data/local/tmp/llm` y ejecutar con `litert_lm_main`, lo que permite prototipar un asistente local sin conexión en un Pixel 11 Pro.
-- Pruebas de concepto de visión-lenguaje en el borde: útil para investigadores que quieran medir latencia y calidad de un modelo de ~850M en hardware móvil antes de comprometerse con un modelo mayor.
-- Validación de pipelines de conversión HF a LiteRT-LM: sirve como caso de referencia para verificar que la herramienta hf-to-litertlm produce artefactos funcionales con la receta int8.
-- Docencia y experimentación: el modelo original está declarado para investigación y exploración educativa en sistemas visión-lenguaje eficientes, por lo que encaja en laboratorios y asignaturas de IA en el borde.
-- Benchmarking de latencia en Android: con los datos de prefill (144,18 tok/s con 168 tokens) y decode (13,76 tok/s con 30 tokens) se puede usar como línea base para comparar otras conversiones o versiones de LiteRT-LM.
-- Evaluación comparativa CPU frente a GPU en móvil: el autor reporta que en GPU el fichero cargó en 63 s y respondió correctamente a una de las 8 preguntas, lo que permite estudiar el trade-off de rendimiento entre backends.
+- Asistente de preguntas y respuestas en dispositivos móviles sin conexión: el modelo puede ejecutarse en CPU de un Pixel 11 Pro con prefill de 144,18 tok/s y decodificación de 13,76 tok/s, lo que permite responder preguntas cortas de forma local sin enviar datos a la nube.
+- Descripción de imágenes en aplicaciones de accesibilidad: el modelo acepta una foto y genera una descripción de una frase, verificado en Galaxy S26 con backend GPU; es adecuado para apps que necesiten narrar el contenido de una imagen en el dispositivo.
+- Verificación de cálculos aritméticos simples en apps educativas: con 8/8 aciertos en preguntas de texto cortas y 57–61/100 en GSM8K, puede integrarse en aplicaciones de aprendizaje para resolver operaciones básicas y problemas de primaria.
+- Prototipado de sistemas visión-lenguaje en edge: investigadores pueden usar los tres ficheros `.litertlm` para comparar rendimiento CPU frente a GPU y entre versiones de LiteRT-LM (0.19.0, 0.19.2, 0.20.1, 0.20.2) en Android, Linux y macOS.
+- Clasificación y etiquetado de imágenes en campo: en escenarios sin conectividad (inspección de equipos, inventario), el modelo puede procesar una foto y generar una descripción textual que se almacene localmente.
+- Evaluación de cuantización int8 frente a float32: la model card documenta comparaciones con la referencia en float32 (primer token coincidente en 9/9 preguntas sobre 3 fotos), lo que permite usar el modelo para estudiar el impacto de la cuantización en modelos visión-lenguaje pequeños.
+- Integración en pipelines de CI para verificación de conversiones: los hashes SHA-256 y los resultados de checks documentados permiten usar el modelo como caso de prueba de regresión al actualizar LiteRT-LM.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son las comprobaciones del autor de la conversión, no benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
-
-| Prueba | Resultado |
-|---|---|
-| 8 preguntas cortas de texto con respuesta conocida, CPU Linux, tras la conversión | 8/8 correctas (mínimo exigido: 6) |
-| Las mismas 8 preguntas en Pixel 11 Pro CPU | 8/8 correctas (mínimo exigido: 6) |
-| Velocidad en Pixel 11 Pro CPU | prefill 144,18 tok/s (168 tokens); decode 13,76 tok/s (30 tokens) |
-| Carga en GPU (Pixel 11 Pro, `--backend=gpu`) | 63 s; respondió correctamente a 1 de las 8 preguntas (solo se puntuaron las respuestas de CPU) |
-| Entrada de imagen | comprobada solo en CPU Linux con 3 fotos, comparando con el modelo original |
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+| Benchmark | Resultado | Condiciones |
+|---|---|---|
+| 8 preguntas cortas de texto | 8/8 correctas | Linux CPU, tras conversión; Pixel 11 Pro CPU; Galaxy S26 GPU (v0.19.0 y v0.20.2) |
+| GSM8K (preguntas 0–99) | 57/100 (fichero original), 58/100 (fichero GPU 0.19) | Linux CPU, LiteRT-LM 0.19.0, greedy, hasta 512 tokens nuevos |
+| GSM8K (preguntas 0–99) | 61/100 | Apple M4 Max GPU, litert-lm Python 0.19.2 con fichero GPU 0.19 y 0.20.1 con fichero GPU 0.20; las 100 respuestas de ambos ficheros son idénticas |
+| Conversación de dos turnos (recordar 37, doblarlo) | 74 | Linux CPU, LiteRT-LM 0.19.0 y 0.20.1 |
+| 9 preguntas sobre 3 fotos | Primer token coincide con referencia float32 en 9/9; prefijo coincidente mediano de 8 y 19 tokens (de hasta 48) | Linux CPU, LiteRT-LM 0.19.0, posiciones secuenciales |
+| Velocidad Pixel 11 Pro CPU | Prefill 144,18 tok/s (168 tokens); decode 13,76 tok/s (30 tokens) | Android, LiteRT-LM v0.19.0 |
+| Carga en Pixel 11 Pro GPU | 63 s para cargar el fichero original; respondió correctamente 1 de las 8 preguntas de check (17 + 25) | `--backend=gpu` |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el fichero pesa 1,3 GB en int8; se necesita al menos ese espacio de almacenamiento y una cantidad de memoria de trabajo no especificada por el autor.
-- Dispositivo validado: Pixel 11 Pro (CPU y, parcialmente, GPU). El autor indica que es el único teléfono probado.
-- Cabe en hardware de consumo: sí, al menos en un smartphone de gama alta reciente; no se documenta su comportamiento en GPUs de escritorio consumer (RTX 4090, etc.).
-- Backends soportados por LiteRT-LM v0.19.0: CPU y GPU (`--backend=cpu`, `--backend=gpu`).
-- Opciones de despliegue: LiteRT-LM (`litert_lm_main` y sus librerías `.so` compiladas para arm64 Android), con `adb push` del fichero al dispositivo.
-- Latencia y throughput: en Pixel 11 Pro CPU, prefill de 144,18 tok/s y decode de 13,76 tok/s; en GPU, carga de 63 s, con velocidad "aún en ajuste" según el autor.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM estimada: cada fichero `.litertlm` ocupa 1.303.966.384 bytes (aproximadamente 1,3 GB), por lo que se necesita al menos esa cantidad de memoria más el overhead del runtime.
+- GPU recomendadas: no se especifican GPU de escritorio; el modelo está orientado a móviles con GPU integrada (Snapdragon SM8850 en Galaxy S26) y a Apple M4 Max GPU para pruebas en macOS.
+- Cabe en GPU de consumo: sí, en teléfonos Android de gama alta (Pixel 11 Pro, Galaxy S26) y en Apple M4 Max; no se han documentado pruebas en RTX 4090, A100 o H100.
+- Opciones de despliegue: LiteRT-LM (runtime específico), con binarios `litert_lm_main` (CPU) y `litert_lm_advanced_main` (GPU) para arm64 Android; también disponible como paquete Python `litert-lm` en Linux y macOS. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en Pixel 11 Pro CPU, prefill de 144,18 tok/s y decodificación de 13,76 tok/s; en Pixel 11 Pro GPU, la carga del fichero original tardó 63 s. No se documentan cifras de latencia para Galaxy S26 ni para Apple M4 Max.
+- Restricción de versión: en Android con backend GPU, LiteRT-LM v0.20.2 rechaza el fichero GPU 0.19 con el error `ShortConvStep supports only a channels-last conv_state [1, 3, H], but got [1, 6144, 3]`; es necesario usar el fichero GPU correspondiente a la versión del runtime.
+- Una instancia de motor por conversación: un motor LiteRT-LM que ya ha servido una conversación arrastra su estado recurrente a la siguiente (issue #3165 de LiteRT-LM).
+- Conversaciones multi-turno: LiteRT-LM 0.19.x escribe el token de parada de la respuesta anterior en la caché KV con un embedding cero en lugar del suyo; para conversaciones de más de un turno se recomienda LiteRT-LM 0.20.1 o 0.20.2 con el fichero GPU 0.20.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| VisionPsy2-850M-LiteRT-LM (esta ficha) | ~850M | no disponible | Apache-2.0 | `.litertlm` int8 | Hugging Face |
-| qvac/VisionPsy2-850M (modelo base) | ~850M | no disponible | Apache-2.0 | no disponible | Hugging Face |
-| Alternativas de ~850M visión-lenguaje | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la información proporcionada. El modelo base es qvac/VisionPsy2-850M, del que este repositorio es una conversión cuantizada a LiteRT-LM; no se han documentado alternativas de la misma categoría (visión-lenguaje de ~850M para edge) con las que comparar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Validación muy limitada: solo se ha probado en un Pixel 11 Pro con LiteRT-LM v0.19.0 y únicamente con preguntas de texto; la entrada de imagen solo se comprobó en CPU Linux.
-- El backend GPU cargó el fichero pero solo respondió correctamente a 1 de las 8 preguntas puntuadas; el autor indica que la velocidad sigue en ajuste.
-- El modelo original declara explícitamente que no debe desplegarse en sistemas automatizados médicos o legales críticos para la seguridad sin supervisión humana.
-- Riesgo de alucinación: no cuantificado en la información disponible; el autor no reporta tasas de error más allá de las 8 preguntas de control.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache-2.0, que permite uso comercial, pero el modelo base está orientado a investigación y exploración educativa; conviene revisar la model card original antes de un despliegue productivo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- No se documenta soporte de tool calling, agentes ni modo thinking, por lo que no es adecuado para pipelines de agentes complejos.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se documenta explícitamente, pero los resultados de GSM8K (57–61/100) indican que el modelo falla en aproximadamente el 40 % de los problemas matemáticos de test, por lo que no es fiable para cálculo complejo sin verificación.
+- Limitaciones de contexto o idioma: la longitud de contexto no está disponible; los idiomas soportados no están disponibles. Las pruebas documentadas son en inglés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card original advierte que los modelos VisionPsy2 se publican para investigación y exploración educativa en sistemas visión-lenguaje eficientes para edge, y que los modelos edge no deben desplegarse en sistemas médicos o legales automatizados críticos para la seguridad sin supervisión humana.
+- Caveat de producción: la compatibilidad entre ficheros GPU y versiones de LiteRT-LM es estricta; usar el fichero equivocado provoca errores de creación del motor en Android.
+- Caveat de producción: el estado recurrente se arrastra entre conversaciones si se reutiliza el mismo motor; es necesario crear un motor por conversación.
+- Caveat de producción: en LiteRT-LM 0.19.x, las conversaciones multi-turno tienen un comportamiento incorrecto en la caché KV del token de parada; usar 0.20.1 o 0.20.2.
+- Rendimiento en GPU de Pixel 11 Pro: solo respondió correctamente 1 de las 8 preguntas de check con el fichero original en backend GPU, y la velocidad "sigue ajustándose" según la model card.
+- El repositorio tiene 22 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/VisionPsy2-850M-LiteRT-LM
+- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/VisionPsy2-850M-LiteRT-LM
 - Modelo base: https://huggingface.co/qvac/VisionPsy2-850M
-- Herramienta de conversión hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
+- Issue de LiteRT-LM sobre estado recurrente entre conversaciones: https://github.com/google-ai-edge/LiteRT-LM/issues/3165

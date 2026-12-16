@@ -2,105 +2,98 @@
 
 ## Resumen
 
-t5-alternative-grammar-correction es un modelo de corrección gramatical del inglés (grammatical error correction, GEC) desarrollado por arsentev-ai y publicado en Hugging Face. Se construye mediante ajuste fino supervisado del modelo base google/flan-t5-large, una arquitectura transformer encoder-decoder de tipo T5, y se distribuye con licencia MIT, lo que permite uso comercial sin restricciones. El problema que aborda es la corrección automática de errores gramaticales, ortográficos y de estilo en textos en inglés, un caso de uso con demanda constante en herramientas de escritura, edición y moderación de contenido.
+`t5-alternative-grammar-correction` es un modelo de correccion gramatical en ingles (grammatical error correction, GEC) desarrollado por arsentev-ai. Se trata de un fine-tune de `google/flan-t5-large` con 783 millones de parametros, disenado como sustituto directo (drop-in replacement) de `vennify/t5-base-grammar-correction` y de `CoEdIT-large`, ambos con licencias no comerciales, mientras que este modelo se publica bajo licencia MIT y permite uso comercial.
 
-Su relevancia principal es práctica: se posiciona como alternativa de licencia permisiva a modelos como vennify/t5-base-grammar-correction (CC BY-NC-SA 4.0) y grammarly/coedit-large (CC BY-NC 4.0), ambos con restricciones de uso comercial. Mantiene el mismo prefijo de entrada `grammar: ` que vennify, de modo que puede sustituirlo sin cambios de código. Con 783 millones de parámetros, entra en el rango de modelos desplegables en GPU de consumo y ofrece 0.506 de ERRANT F0.5 en CoNLL-2014, por encima de vennify y de CoEdIT-large según los datos declarados por el autor.
+El problema que resuelve es la correccion de errores gramaticales, ortograficos y de fluidez en frases en ingles: recibe una oracion con errores y devuelve la version corregida. Su relevancia actual radica en que ofrece una alternativa con licencia permisiva a modelos ampliamente usados en produccion que restringen el uso comercial, manteniendo la misma interfaz (prefijo `grammar: `) y un rendimiento superior segun las metricas declaradas por el autor.
 
-El modelo está entrenado y evaluado únicamente en inglés, con contexto de entrada de 128 tokens y generación de hasta 128 tokens. No es un modelo de propósito general: no soporta tool calling, agentes, visión ni razonamiento multi-paso, y su uso previsto es la reescritura de frases cortas con errores gramaticales.
+El modelo opera con una ventana de contexto de 128 tokens, funciona en CPU sin necesidad de GPU (0,30 s por frase en lotes de 20) y soporta dos modos de inferencia: una pasada por defecto y un modo de fluidez a tres pasadas que realimenta la salida dos veces.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder T5 (fine-tune de google/flan-t5-large) |
-| Parametros totales | 783.150.080 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens de entrada y 128 tokens de generacion (limite configurado en el ejemplo de uso de la model card) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precision original; no se documentan variantes GGUF o cuantizadas) |
+| Arquitectura | Transformer encoder-decoder (T5, fine-tune de google/flan-t5-large) |
+| Parametros totales | 783.150.080 (783M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (max_length usado en el ejemplo de inferencia) |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP32; el autor menciona FP16/BF16 como opcion, ~1,57 GB) |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 3.1 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de google/flan-t5-large, que sigue la arquitectura T5: un transformer encoder-decoder con atención completa, entrenado originalmente por Google con el objetivo de text-to-text y posteriormente afinado con instrucciones (FLAN). El ajuste fino específico se orienta a la tarea de corrección gramatical, con el formato de entrada `grammar: <texto>` y salida de texto corregido. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esa información no está disponible.
+El modelo es un fine-tune de `google/flan-t5-large`, una arquitectura transformer encoder-decoder de la familia T5 con 783M de parametros. El preentrenamiento base corresponde a Flan-T5, que incorpora ajuste por instrucciones sobre T5. Sobre esa base, arsentev-ai realizo un ajuste especifico para la tarea de correccion gramatical en ingles.
 
-La innovación destacable no es arquitectónica sino de procedimiento: el pipeline de inferencia recomendado aplica varias pasadas de corrección (por defecto 3), realimentando la salida como entrada en cada iteración. Los resultados publicados (0.506 F0.5 en CoNLL-2014 y 0.595 GLEU en JFLEG) corresponden a ese esquema de 3 pasadas, no a una sola. La decodificación usa búsqueda por haces con `num_beams=4`. El modelo conserva la compatibilidad con el prefijo de vennify y con la librería Happy Transformer, lo que facilita la migración desde ese modelo.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset de fine-tune ni si se emplearon tecnicas de RLHF o DPO. El autor documenta que el modelo mantiene el prefijo `grammar: ` en la entrada, igual que el modelo al que sustituye, y que la evaluacion es reproducible con un solo comando. Se menciona que el modelo fue probado con `transformers 5.27.1` y `torch 2.15.0`.
 
 ## Capacidades
 
-- Corrección gramatical en inglés: concordancia sujeto-verbo, tiempos verbales, artículos, preposiciones y plurales.
-- Corrección ortográfica y de palabras mal escritas.
-- Reescritura de estructuras coloquiales o erróneas (por ejemplo, "would of" por "would have", "their/there").
-- Normalización de puntuación y mayúsculas en nombres propios y días de la semana.
-- Corrección de errores de formación de palabras y de contabilidad de sustantivos ("informations" por "information").
-- Generación de texto de tipo text2text con el prefijo `grammar: `.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso más allá de las pasadas iterativas de corrección.
-- Sin capacidades de visión, audio ni thinking mode.
-- Multilingüe: no; únicamente inglés.
+- Correccion gramatical en ingles: corrige errores de concordancia, tiempos verbales, articulos, preposiciones y ortografia.
+- Correccion ortografica y de puntuacion.
+- Modo de fluidez: con 3 pasadas (realimentando la salida dos veces) produce reescrituras mas naturales, a costa de aproximadamente el triple de tiempo.
+- Generacion de texto text2text con prefijo `grammar: `.
+- Procesamiento por lotes en CPU (0,30 s por frase en lotes de 20).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento (thinking mode).
+- Capacidad multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Corrección en editores de texto y correctores integrados: el modelo recibe la frase del usuario con el prefijo `grammar: ` y devuelve la versión corregida, con latencia baja por su tamaño de 783M y contexto de 128 tokens, adecuado para frases y párrafos cortos.
-- Preprocesado de datos para entrenamiento de modelos: limpieza gramatical de corpus en inglés antes de usarlos en pipelines de NLP, aprovechando la licencia MIT para uso comercial y la posibilidad de ejecutarlo en lote.
-- Moderación y normalización de contenido generado por usuarios: corrección de comentarios, reseñas o mensajes antes de publicarlos o de analizarlos, reduciendo ruido en tareas posteriores de clasificación o búsqueda.
-- Herramientas de aprendizaje de inglés: corrección de redacciones de estudiantes con explicaciones derivadas del diff entre entrada y salida, desplegable en infraestructura propia sin coste de licencia.
-- Sustitución directa de vennify/t5-base-grammar-correction en productos existentes: al mantener el prefijo `grammar: ` y ser compatible con Happy Transformer, se cambia solo el nombre del modelo y se elimina la restricción no comercial de la licencia CC BY-NC-SA.
-- Generación de pares error-corrección para aumento de datos: el modelo puede producir versiones corregidas de texto ruidoso y, combinado con perturbaciones, ayudar a construir datasets de GEC con licencia permisiva.
-- Integración en pipelines de publicación editorial: corrección automática de borradores en inglés antes de la revisión humana, con varias pasadas para capturar errores residuales.
+- Correccion de textos en produccion editorial: el modelo puede integrarse en pipelines de revision automatica de articulos, blogs o documentacion tecnica en ingles, corrigiendo errores gramaticales y ortograficos antes de la publicacion.
+- Atencion al cliente automatizada: permite normalizar y corregir mensajes de usuarios antes de pasarlos a un sistema de clasificacion o respuesta, mejorando la calidad de las entradas en un pipeline de NLP.
+- Herramientas de escritura asistida: integrado en editores de texto o extensiones de navegador para sugerir correcciones en tiempo real, gracias a su baja latencia en CPU.
+- Procesamiento de formularios y correos: limpieza de texto libre enviado por usuarios (correos, tickets, formularios) para mejorar la precision de sistemas posteriores de extraccion de informacion.
+- Preprocesamiento para modelos de NLP: normalizacion gramatical de corpus antes de alimentar modelos de clasificacion, analisis de sentimiento o resumen, reduciendo el ruido en las entradas.
+- Generacion de datos de entrenamiento: creacion de pares (frase con errores, frase corregida) para aumentar datasets de tareas relacionadas con GEC o para evaluar otros modelos.
+- Uso comercial en productos SaaS: al tener licencia MIT, puede embeberse en productos comerciales sin las restricciones de los modelos alternativos (CC BY-NC-SA y CC BY-NC).
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados):
 
-| Modelo | Licencia | Uso comercial | Parametros | CoNLL-2014 test, ERRANT F0.5 | JFLEG test, GLEU |
-|---|---|---|---|---|---|
-| t5-alternative-grammar-correction | MIT | si | 783M | 0.506 | 0.595 |
-| vennify/t5-base-grammar-correction | CC BY-NC-SA 4.0 | no | 223M | 0.495 | 0.660 (entrenado en JFLEG) |
-| grammarly/coedit-large | CC BY-NC 4.0 | no | 783M | 0.480 | 0.587 |
-| Unbabel/gec-t5_small | Apache-2.0 | si | 61M | 0.540 | 0.591 |
+| Dataset | Metrica | Valor |
+|---|---|---|
+| CoNLL-2014 (test) | ERRANT F0.5 (1 pass, default) | 0.513 |
+| CoNLL-2014 (test) | ERRANT F0.5 (3 passes, fluency mode) | 0.506 |
+| JFLEG (test) | GLEU (1 pass, default) | 0.583 |
+| JFLEG (test) | GLEU (3 passes, fluency mode) | 0.595 |
 
-Nota: la puntuación de vennify en JFLEG no es comparable de forma justa porque ese modelo fue entrenado con JFLEG. Los resultados de este modelo corresponden a 3 pasadas de corrección; la model card indica que una sola pasada obtiene puntuaciones inferiores, aunque no detalla el valor exacto en la información disponible.
+El autor indica comparaciones con los modelos a los que sustituye, evaluados con el mismo script: 0.495 ERRANT F0.5 para vennify y 0.480 para CoEdIT-large en CoNLL-2014. No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, los 783M de parámetros ocupan aproximadamente 3,1 GB de pesos; en fp16, unos 1,6 GB. Con overhead de activaciones y búsqueda por haces, se recomienda al menos 4-6 GB de VRAM en fp16.
-- GPU recomendadas: cualquier GPU con 8 GB o más, como RTX 3060, RTX 4060, RTX 4090, A10, L4, A100 o H100. Para despliegue en servidor, L4 o A10 ofrecen buen equilibrio coste/rendimiento.
-- Cabe en GPU de consumo: sí, en modelos como RTX 3060, RTX 4060, RTX 4070 y superiores, incluso en fp32 con margen.
-- Opciones de despliegue: transformers con PyTorch (ruta documentada), text-generation-inference (etiqueta endpoints_compatible), y potencialmente vLLM o TGI para servir el modelo; llama.cpp u Ollama requerirían conversión a GGUF, no documentada en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El esquema de 3 pasadas multiplica por tres el coste de inferencia respecto a una sola llamada a `generate` con `num_beams=4`.
+- VRAM estimada para inferencia: aproximadamente 3,13 GB en FP32 (pesos publicados) y unos 1,57 GB en FP16/BF16.
+- RAM en CPU: 3,9 GB de pico segun el autor.
+- GPU recomendadas: no se especifican; el modelo esta disenado para funcionar en CPU sin GPU.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos ~3 GB de VRAM en FP32 o ~2 GB en FP16 (por ejemplo, GTX 1650, RTX 3050 y superiores).
+- Opciones de despliegue: `transformers` (AutoModelForSeq2SeqLM), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y cualquier runtime compatible con modelos seq2seq de Hugging Face. No se documenta soporte explicito de llama.cpp, Ollama o vLLM.
+- Latencia y throughput: 0,30 s por frase en CPU de escritorio en lotes de 20; el modo de fluidez (3 pasadas) tarda aproximadamente el triple.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CoNLL-2014 F0.5 | JFLEG GLEU | Licencia | Uso comercial |
-|---|---|---|---|---|---|---|
-| t5-alternative-grammar-correction | 783M | 128 tokens | 0.506 | 0.595 | MIT | si |
-| vennify/t5-base-grammar-correction | 223M | 128 tokens (T5 base) | 0.495 | 0.660 | CC BY-NC-SA 4.0 | no |
-| grammarly/coedit-large | 783M | 128 tokens (T5 large) | 0.480 | 0.587 | CC BY-NC 4.0 | no |
-| Unbabel/gec-t5_small | 61M | 128 tokens (T5 small) | 0.540 | 0.591 | Apache-2.0 | si |
+| Modelo | Parametros | Contexto | Rendimiento (CoNLL-2014 F0.5) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| arsentev-ai/t5-alternative-grammar-correction | 783M | 128 tokens | 0.513 (1 pass) | MIT | Hugging Face |
+| vennify/t5-base-grammar-correction | no disponible en la informacion | no disponible | 0.495 (segun el autor) | CC BY-NC-SA 4.0 | Hugging Face |
+| grammarly/coedit-large (CoEdIT) | no disponible en la informacion | no disponible | 0.480 (segun el autor) | CC BY-NC 4.0 | Hugging Face |
 
-La comparativa muestra que el modelo de arsentev-ai lidera en CoNLL-2014 entre las alternativas con licencia permisiva o no comercial evaluadas, y queda por detrás de Unbabel en esa métrica, aunque Unbabel es mucho más pequeño (61M). En JFLEG, vennify obtiene el mejor GLEU, pero con la advertencia de que fue entrenado en ese conjunto.
+La diferencia clave frente a los dos alternativos es la licencia: MIT con uso comercial permitido, frente a licencias no comerciales. El rendimiento declarado es superior en la metrica CoNLL-2014 F0.5 con una sola pasada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no corrige ni procesa otros idiomas; el campo de idiomas de la model card declara únicamente `en`.
-- Contexto limitado a 128 tokens de entrada y salida: no es adecuado para documentos largos sin troceado previo.
-- Los resultados publicados usan 3 pasadas; una sola pasada rinde peor, y el coste de inferencia se triplica.
-- Riesgo de alucinación y de sobrerreescritura: al ser un modelo generativo, puede alterar el significado o introducir cambios no solicitados en frases ambiguas.
-- Los benchmarks son datos declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
-- Sin datos publicados sobre sesgos; al entrenarse sobre corpus en inglés, puede heredar sesgos de esos datos.
-- No soporta tool calling, agentes ni razonamiento multi-paso; no debe usarse como modelo de propósito general.
-- Licencia MIT: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base google/flan-t5-large (Apache-2.0) en la cadena de derivación.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario limitados.
+- Solo soporta ingles; no es multilingue.
+- Ventana de contexto limitada a 128 tokens, adecuada para frases pero no para documentos largos sin troceado previo.
+- Riesgo de alucinacion o de reescritura excesiva: en modo de fluidez (3 pasadas) el modelo puede alterar el significado original de la frase.
+- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`).
+- No se documentan sesgos conocidos ni analisis de sesgo en la informacion disponible.
+- El modelo esta orientado a correccion de errores; no debe usarse como generador de texto general ni para tareas fuera de dominio sin evaluacion previa.
+- Aunque la licencia MIT permite uso comercial, conviene revisar las obligaciones de atribucion y las condiciones del modelo base `google/flan-t5-large` (Apache 2.0) al redistribuir.
+- La model card recomienda fijar los pesos exactos en produccion para evitar cambios de salida por actualizaciones en el Hub.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arsentev-ai/t5-alternative-grammar-correction
-- Repositorio de código y evaluación: https://github.com/arsentev-ai/t5-alternative-grammar-correction
+- Repositorio GitHub (codigo y evaluacion): https://github.com/arsentev-ai/t5-alternative-grammar-correction
 - DOI Zenodo: https://doi.org/10.5281/zenodo.25154444
+- Changelog: https://github.com/arsentev-ai/t5-alternative-grammar-correction/blob/main/CHANGELOG.md
 - Modelo base: https://huggingface.co/google/flan-t5-large
-- Alternativa con la que se compara: https://huggingface.co/vennify/t5-base-grammar-correction
-- Alternativa con la que se compara: https://huggingface.co/grammarly/coedit-large
-- Alternativa con la que se compara: https://huggingface.co/Unbabel/gec-t5_small
-- Librería Happy Transformer: https://github.com/EricFillion/happy-transformer

@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "Alrightlone/OBS-Diff-Video",
+  "slug": "alrightlone-obs-diff-video",
+  "author": "Alrightlone",
+  "url": "https://huggingface.co/Alrightlone/OBS-Diff-Video",
+  "created_at": "2026-12-16T15:12:11.000Z",
+  "updated_at": "2026-12-16T15:15:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "diffusion",
+    "video-generation",
+    "text-to-video",
+    "pruning",
+    "model-compression",
+    "one-shot",
+    "obs-diff",
+    "wan",
+    "en",
+    "arxiv:2510.06751",
+    "base_model:Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+    "base_model:finetune:Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9583370128,
+  "storage_human": "9.6 GB",
+  "context_length": null,
+  "base_model": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "No Vaéve (@officialnovaeve) • Instagram photos and videos",
+      "url": "https://www.instagram.com/officialnovaeve/",
+      "snippet": "719 Followers, 95 Following, 12 Posts - No Vaéve (@officialnovaeve) on Instagram: \"Two creative minds – one sound. Tech / Afro …Read more"
+    }
+  ]
+}

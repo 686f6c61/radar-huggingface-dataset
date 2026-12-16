@@ -2,97 +2,95 @@
 
 ## Resumen
 
-GLM-4.7-Flash-OptiQ-3bit es una cuantizacion de precision mixta del modelo zai-org/GLM-4.7-Flash, publicada por el usuario scratchery. No se trata de un modelo entrenado desde cero, sino de un checkpoint derivado que reduce el peso del modelo original en bf16 (aproximadamente 62 GB) hasta 14,2 GB manteniendo una calidad medida sorprendentemente alta en tareas de razonamiento matematico. La herramienta empleada es OptiQ (mlx-optiq 0.8.6), que asigna bits por modulo segun calibracion, eligiendo entre candidatos de 2, 3, 4 y 8 bits con tamano de grupo 64.
+GLM-4.7-Flash-OptiQ-3bit es una cuantización de precisión mixta del modelo zai-org/GLM-4.7-Flash, publicada por el usuario scratchery. Se ha generado con la herramienta mlx-optiq (versión 0.8.6) mediante una asignación de bits por módulo guiada por calibración, con candidatos {2, 3, 4, 8} a tamaño de grupo 64, lo que da una media de 3,99 bits por peso y un tamaño de 14,2 GB en formato afín de MLX. El router MoE se mantiene en bf16.
 
-El modelo base GLM-4.7-Flash pertenece a la familia GLM de Zhipu AI (zai-org) y usa una arquitectura MoE ligera (glm4_moe_lite) con aproximadamente 30.000 millones de parametros totales. Esta version cuantizada esta pensada para ejecutarse en Apple Silicon mediante MLX, y su interes principal es que demuestra que una asignacion no uniforme de bits puede superar a cuantizaciones uniformes de tamano similar: con 3,99 bits por peso alcanza un 78,0% en GSM8K-50, frente al 68,0% de una cuantizacion uniforme de 4 bits y el 46,0% de una de 3 bits uniforme.
+El interés de esta ficha radica en que demuestra que una cuantización de precisión mixta bien calibrada puede superar en calidad a cuantizaciones uniformes más agresivas: en el smoketest GSM8K-50 (50 muestras, 3-shot, plantilla de chat, decodificación greedy) obtiene un 78,0 %, frente al 68,0 % de la cuantización uniforme de 4 bits de mlx-community y el 46,0 % de una cuantización uniforme de 3 bits. El modelo está pensado para ejecutarse en Apple Silicon mediante MLX.
 
-La relevancia actual radica en la posibilidad de ejecutar un modelo MoE de casi 30.000 millones de parametros en un equipo de consumo con memoria unificada, manteniendo capacidad de razonamiento. El router MoE se conserva en bf16 para preservar la calidad del enrutamiento, y el cabezal MTP (multi-token prediction) de la capa 47 se ha eliminado en esta variante "headless"; solo se conserva en la variante de 2,5 bits del mismo autor.
+Esta variante es "headless": no incluye la cabeza MTP (capa 47), que solo se conserva en la variante de 2,5 bits del mismo autor. La arquitectura subyacente es glm4_moe_lite, un transformer con mezcla de expertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE ligera (glm4_moe_lite) |
-| Parametros totales | 29.943.393.920 (~30 B) |
+| Arquitectura | glm4_moe_lite (transformer con mezcla de expertos) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precision mixta OptiQ, media 3,99 bpw; candidatos 2, 3, 4 y 8 bits; grupo 64; router MoE en bf16 |
+| Tipos de cuantizacion | Precisión mixta OptiQ: 2, 3, 4 y 8 bits por módulo, grupo de 64, media de 3,99 bits por peso; router MoE en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato afín MLX) |
+| Formato de pesos | safetensors (formato afín de MLX), librería mlx |
+| Tamano del repo | 27,7 GB (pesos cuantizados: 14,2 GB) |
+| Modelo base | zai-org/GLM-4.7-Flash |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de la familia GLM-4.7-Flash, identificado en los tags como glm4_moe_lite. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original, ya que la model card de esta cuantizacion no los detalla.
+El modelo base es zai-org/GLM-4.7-Flash, un transformer con mezcla de expertos (tipo glm4_moe_lite) distribuido originalmente en bf16 con un tamaño aproximado de 62 GB. Esta variante no ha sido entrenada de nuevo: es una conversión de cuantización de precisión mixta realizada con `optiq convert zai-org/GLM-4.7-Flash --target-bits 3.0 --candidate-bits 2,3,4,8 --group-size 64`, con búsqueda de rango de bits bajos activada por defecto.
 
-La innovacion tecnica de este checkpoint es el proceso de cuantizacion OptiQ: en lugar de aplicar un numero fijo de bits a todas las capas, se realiza una busqueda por modulo guiada por calibracion, asignando entre 2 y 8 bits a cada bloque segun su sensibilidad. El resultado es una media de 3,99 bits por peso con un tamano de 14,2 GB. El mapa de bits por modulo queda registrado en el bloque `quantization` del `config.json`, y los metadatos del asignador se guardan en el directorio `optiq/`. El router MoE se mantiene en bf16 para evitar degradar la seleccion de expertos, un punto critico en modelos de este tipo. El cabezal MTP de la capa 47 se ha eliminado en esta variante, lo que la hace "headless" y ligeramente mas pequena que la variante de 2,5 bits, que si lo conserva.
+La innovación técnica principal es la asignación de bits por módulo guiada por calibración: en lugar de aplicar un número uniforme de bits a todos los pesos, el asignador elige entre 2, 3, 4 y 8 bits para cada módulo según su sensibilidad, manteniendo el router MoE en bf16 para preservar la estabilidad del enrutamiento. El mapa de bits por módulo queda declarado en el bloque `quantization` de `config.json` y los metadatos del asignador en el directorio `optiq/`. Los encabezados de los safetensors están rellenados con espacios finales para que los datos de cada shard empiecen en un límite de 16 bytes, sin modificar los bytes de los tensores ni `model.safetensors.index.json`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en lenguaje natural, con salida coherente verificada en pruebas cualitativas (secuencia de Fibonacci con temperatura 0).
-- Razonamiento matematico: obtiene un 78,0% en GSM8K-50, lo que indica capacidad solida para problemas aritmeticos de varios pasos.
-- Razonamiento conciso y de bajo esfuerzo: la evaluacion se realizo con ajustes de "low-reasoning", lo que sugiere buen comportamiento en modos de respuesta breve.
-- Ejecucion local en Apple Silicon mediante MLX, con inferencia nativa en memoria unificada.
-- Soporte de plantilla de chat (chat template) empleada en las evaluaciones.
-- Capacidades de tool calling, agentes o vision: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento en modo chat, con plantilla de chat y ajustes de razonamiento conciso o bajo.
+- Razonamiento matemático de varios pasos: el smoketest GSM8K-50 con 3-shot alcanza un 78,0 % de acierto.
+- Capacidad de seguir instrucciones y producir razonamiento coherente en decodificación greedy (se verificó con un prompt de generación de la secuencia de Fibonacci).
+- Capacidades de mezcla de expertos heredadas del modelo base GLM-4.7-Flash.
+- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de razonamiento matematico local: el modelo puede resolver problemas aritmeticos de varios pasos en un portatil con Apple Silicon, sin conexion a la nube, gracias a sus 14,2 GB y su 78,0% en GSM8K-50. Adecuado para tutoria o verificacion de calculos en entornos con requisitos de privacidad.
-- Prototipado de agentes en estacion de trabajo: al ser un MoE de ~30 B con licencia MIT, permite experimentar con flujos multi-paso y generacion de texto en local antes de desplegar en servidor.
-- Generacion de codigo asistida en el editor: integrable mediante MLX en herramientas de desarrollo para macOS, aprovechando la ventana de contexto del modelo base (no confirmada en esta ficha) para autocompletado y explicacion de fragmentos.
-- Evaluacion comparativa de tecnicas de cuantizacion: sirve como referencia practica para investigadores que quieran reproducir el pipeline OptiQ y comparar asignaciones de bits por modulo frente a cuantizaciones uniformes.
-- Procesamiento de documentos y resumenes en local: con 14,2 GB cabe en equipos de 32 GB o mas de memoria unificada, lo que permite resumir textos largos sin enviar datos a terceros.
-- Educacion e investigacion: al tener licencia MIT, puede usarse en cursos y proyectos academicos para demostrar el funcionamiento de modelos MoE cuantizados y el impacto del reparto no uniforme de bits.
-- Despliegue en entornos con recursos limitados: la variante de 2,5 bits (11,4 GB) del mismo autor amplia el rango de equipos compatibles, y esta de 3,99 bpw sirve como punto intermedio entre calidad y huella de memoria.
+- Inferencia local en Apple Silicon: el checkpoint de 14,2 GB cabe en equipos con memoria unificada de 32 GB o superior y se ejecuta con mlx-lm, lo que permite usar un modelo MoE de calidad cercana a 4 bits en un portátil.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de la precisión mixta frente a cuantizaciones uniformes de 3 y 4 bits con el mismo protocolo (GSM8K-50, 3-shot, greedy).
+- Prototipado de asistentes de razonamiento matemático: el 78,0 % en GSM8K-50 lo hace adecuado para pruebas de concepto de resolución de problemas aritméticos con contexto de chat.
+- Generación de código y texto en pipelines de desarrollo local: al ser un checkpoint MLX cargable con mlx-lm, se integra en scripts de generación y evaluación sin necesidad de GPU dedicada.
+- Investigación sobre asignación de bits por módulo: los metadatos en `optiq/` y el bloque `quantization` de `config.json` permiten analizar qué módulos reciben más bits y correlacionarlo con la pérdida de calidad.
+- Despliegue de bajo consumo en entornos macOS: al no incluir la cabeza MTP, el checkpoint es más ligero y directo de cargar para tareas de generación estándar sin decodificación especulativa.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son los de GSM8K-50 (50 muestras, 3-shot, plantilla de chat, greedy, ajustes concisos de bajo razonamiento), ejecutados en un Apple M5 Max:
+GSM8K-50 (smoketest OptiQ: 50 muestras, 3-shot, plantilla de chat, greedy, ajustes de razonamiento conciso/bajo), ejecutado de forma idéntica en todos los checkpoints en un M5 Max:
 
 | Checkpoint | ~bpw | Tamano | GSM8K-50 |
 |---|---|---|---|
 | zai-org/GLM-4.7-Flash (bf16 base) | 16 | ~62 GB | no ejecutado (no cabe) |
-| mlx-community/GLM-4.7-Flash-4bit | ~4,5 | ~16 GB | 68,0% |
-| scratchery/GLM-4.7-Flash-3bit (3 bits uniforme, eliminado) | ~3,4 | 12,4 GB | 46,0% |
-| **este repositorio** | **3,99** | **14,2 GB** | **78,0%** |
-| scratchery/GLM-4.7-Flash-OptiQ-2.5bit | 3,10 | 11,4 GB | 76,0% |
-| scratchery GLM-4.7-Flash-OptiQ-2bit (no publicado) | ~2,5 | 9,0 GB | 4,0% |
-
-No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la informacion disponible.
+| mlx-community/GLM-4.7-Flash-4bit | ~4,5 | ~16 GB | 68,0 % |
+| scratchery/GLM-4.7-Flash-3bit (uniforme mlx-lm 3-bit, eliminado) | ~3,4 | 12,4 GB | 46,0 % |
+| este repo (OptiQ 3-bit) | 3,99 | 14,2 GB | 78,0 % |
+| scratchery/GLM-4.7-Flash-OptiQ-2.5bit | 3,10 | 11,4 GB | 76,0 % |
+| scratchery GLM-4.7-Flash-OptiQ-2bit (no publicado) | ~2,5 | 9,0 GB | 4,0 % |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 14,2 GB de pesos en formato MLX; en Apple Silicon se usa memoria unificada, por lo que se recomienda un equipo con al menos 18-24 GB para dejar margen al contexto y a la cache KV.
-- GPU recomendadas: Apple Silicon (M-series) con MLX; el autor midio en un M5 Max. No hay datos de ejecucion en GPU NVIDIA o AMD para este checkpoint.
-- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada de 24 GB o mas; en GPUs dedicadas no se ha validado el formato MLX.
-- Opciones de despliegue: mlx-lm (libreria indicada en los tags); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada para inferencia: 14,2 GB de pesos en formato MLX; se recomienda al menos 16 GB de memoria unificada para cargar el checkpoint y dejar margen para el contexto.
+- GPU recomendadas: Apple Silicon con memoria unificada; el autor midió en un M5 Max. No hay datos para GPU NVIDIA.
+- Cabe en GPU de consumo: en Apple Silicon con 16-32 GB de memoria unificada; no disponible para GPUs de consumo NVIDIA (el formato es MLX).
+- Opciones de despliegue: mlx-lm (librería declarada en el repo); vLLM, llama.cpp, Ollama o TGI no están soportados por el formato MLX.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K-50 | Licencia | Formato |
+| Modelo | Parametros | Contexto | GSM8K-50 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repositorio (OptiQ 3bit) | ~30 B (MoE) | no disponible | 78,0% | MIT | MLX safetensors |
-| mlx-community/GLM-4.7-Flash-4bit | ~30 B (MoE) | no disponible | 68,0% | no disponible | MLX |
-| scratchery/GLM-4.7-Flash-OptiQ-2.5bit | ~30 B (MoE) | no disponible | 76,0% | MIT | MLX safetensors |
-| zai-org/GLM-4.7-Flash (bf16) | ~30 B (MoE) | no disponible | no ejecutado | no disponible | safetensors |
+| este repo (OptiQ 3-bit) | no disponible (3,99 bpw, 14,2 GB) | no disponible | 78,0 % | MIT | Hugging Face, formato MLX |
+| mlx-community/GLM-4.7-Flash-4bit | no disponible (~4,5 bpw, ~16 GB) | no disponible | 68,0 % | no disponible | Hugging Face, formato MLX |
+| scratchery/GLM-4.7-Flash-OptiQ-2.5bit | no disponible (3,10 bpw, 11,4 GB) | no disponible | 76,0 % | MIT | Hugging Face, formato MLX |
+| zai-org/GLM-4.7-Flash (bf16) | no disponible (~62 GB) | no disponible | no ejecutado | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El benchmark GSM8K-50 usa solo 50 muestras, por lo que la diferencia de 10 puntos frente a la cuantizacion de 4 bits tiene un margen de error elevado y no debe tomarse como una ventaja definitiva sin evaluaciones mayores.
-- El modelo base no se ha evaluado en bf16 en el mismo entorno (no cabe en el equipo de prueba), de modo que no se conoce la perdida exacta de calidad respecto al original.
-- La variante de 2 bits no publicada cae al 4,0% en GSM8K-50, lo que evidencia que el limite de cuantizacion de esta familia es estrecho; no se recomienda bajar de 3 bpw sin validacion propia.
-- El cabezal MTP de la capa 47 se ha eliminado en esta variante; si se necesita decodificacion especulativa o multi-token prediction, debe usarse la variante de 2,5 bits.
-- Solo se ha validado en MLX sobre Apple Silicon; el rendimiento en otras plataformas no esta documentado.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de esta cuantizacion; deben asumirse los del modelo base.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base zai-org/GLM-4.7-Flash, que no se detalla en la informacion disponible.
-- El repositorio tiene pocas descargas (230) y cero likes, por lo que la validacion comunitaria es practicamente nula.
+- La evaluación de calidad se limita a GSM8K-50 (50 muestras), un conjunto pequeño; no hay datos de MMLU, HumanEval ni otros benchmarks.
+- La variante "headless" no incluye la cabeza MTP (capa 47), por lo que no puede usar decodificación especulativa basada en MTP; esa capacidad solo está en la variante de 2,5 bits.
+- El formato es MLX, exclusivo de Apple Silicon; no es directamente utilizable en vLLM, llama.cpp o GPUs NVIDIA.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño del modelo a partir de él.
+- La cuantización de 2 bits del mismo autor colapsa a un 4,0 % en GSM8K-50, lo que indica que bajar de ~3 bits por peso degrada gravemente la calidad; el margen de compresión adicional es muy limitado.
+- No se han publicado datos sobre sesgos, idiomas soportados, riesgo de alucinación ni restricciones de uso comercial más allá de la licencia MIT heredada.
+- El modelo base es de terceros (zai-org); la licencia MIT del repositorio de cuantización no necesariamente refleja los términos del modelo original.
+- Al ser un checkpoint de la comunidad con 291 descargas y 0 likes, no hay validación externa ni mantenimiento garantizado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/scratchery/GLM-4.7-Flash-OptiQ-3bit
 - Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Variante de 2,5 bits: https://huggingface.co/scratchery/GLM-4.7-Flash-OptiQ-2.5bit
-- Cuantizacion de referencia de la comunidad: https://huggingface.co/mlx-community/GLM-4.7-Flash-4bit
+- Variante de 2,5 bits con cabeza MTP: https://huggingface.co/scratchery/GLM-4.7-Flash-OptiQ-2.5bit
+- Cuantización uniforme de 4 bits de mlx-community: https://huggingface.co/mlx-community/GLM-4.7-Flash-4bit

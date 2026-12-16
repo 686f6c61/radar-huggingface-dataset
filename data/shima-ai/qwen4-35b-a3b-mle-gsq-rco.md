@@ -2,106 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLE-GSQ-RCO es una distribucion de pesos GGUF publicada por el usuario shima-ai que combina dos elementos: el modelo base Qwen4-35B-A3B de Alibaba (familia Qwen4, arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos por token) y un adaptador LoRA de rango 8 entrenado sobre el mismo (denominado MLE, orientado a tareas de machine learning engineering y ciencia de datos). El resultado se fusiona sobre la cuantizacion GSQ-RCO del laboratorio ISTA-DASLab, que preserva los expertos MoE en precision original.
+Qwen4-35B-A3B-MLE-GSQ-RCO es una cuantización GGUF publicada por shima-ai que combina dos técnicas: la cuantización GSQ-RCO de ISTA-DASLab sobre el modelo base Qwen4-35B-A3B y un adaptador LoRA de rango 8 (denominado MLE) entrenado con Unsloth, fusionado de forma sin pérdida en los tensores de atención. El resultado son dos ficheros GGUF (`IQ2_S` e `IQ3_XXS`) de 12,80 GiB y 14,80 GiB respectivamente, pensados para ejecutarse en llama.cpp con presupuestos de VRAM de 16 GB o superiores.
 
-La relevancia de esta ficha reside en su estrategia de fusion: el LoRA modifica unicamente 40 tensores de proyeccion de atencion completa (q_proj, k_proj, v_proj y o_proj en las capas 3, 7, ..., 39), que se desquantizan a FP32, se fusionan y se reescriben en BF16, mientras los 871 tensores restantes (incluidos todos los expertos MoE de GSQ-RCO) se copian byte a byte sin recuantizacion. Esto permite incorporar la mejora del LoRA sin degradar la calidad de los expertos cuantizados.
+El modelo es un transformer MoE de la familia Qwen4 con 35B de parámetros totales y 3B activos por token, según la nomenclatura A3B. El adaptador MLE modifica únicamente 40 tensores de proyección de atención completa (`q_proj`, `k_proj`, `v_proj`, `o_proj` en las capas 3, 7, ..., 39), que se desquantizan a FP32, se fusionan con `(alpha / r) * (B @ A)` y se escriben en BF16, mientras que los 871 tensores restantes, incluidos todos los expertos MoE cuantizados con GSQ-RCO, se copian byte a byte sin recuantización.
 
-El modelo se distribuye en dos variantes de cuantizacion (IQ2_S de 12,80 GiB e IQ3_XXS de 14,80 GiB) pensadas para ejecutarse en GPU de consumo con 16 GB de VRAM, con soporte de contexto largo (hasta 256K en la variante IQ2_S) y una tabla n-gram PLE externa que actua como segundo shard. El repositorio ocupa 29,6 GB y no registra descargas ni valoraciones en el momento de la consulta.
+Su relevancia radica en que mejora el rendimiento en tareas de código científico (DS-1000 y un suite propio de MLE) respecto al modelo base cuantizado, manteniendo prácticamente intacto el rendimiento en matemáticas (AIME 2025 y GSM8K), todo ello en un paquete que cabe en GPUs de consumo de 16 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con capas de atencion completa en posiciones 3, 7, ..., 39 |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token |
-| Longitud de contexto | Hasta 256K en IQ2_S; 128K-512K en IQ3_XXS (segun model card) |
-| Tipos de cuantizacion | IQ2_S (12,80 GiB) e IQ3_XXS (14,80 GiB); atencion fusionada en BF16 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp), con shard PLE n-gram en BF16 |
+| Arquitectura | Transformer MoE (según nomenclatura Qwen4-35B-A3B) |
+| Parámetros totales | 20.480.458.752 (metadatos del Hub); 35B nominales según nombre del modelo |
+| Parámetros activos | 3B (según nomenclatura A3B) |
+| Longitud de contexto | Hasta 256K en IQ2_S (16 GB VRAM); 128K–512K en IQ3_XXS |
+| Tipos de cuantización | IQ2_S + atención fusionada en BF16; IQ3_XXS + atención fusionada en BF16 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (llama.cpp), sharded en 2 ficheros; shard 2 es la tabla ngram PLE en BF16 |
+| Tamaño del repo | 93,3 GB |
+| Tamaño de ficheros | IQ2_S: 12,80 GiB; IQ3_XXS: 14,80 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos: 35.000 millones de parametros totales de los que solo 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia manteniendo la capacidad del modelo completo. La model card identifica 40 tensores de proyeccion de atencion completa distribuidos en las capas 3, 7, ..., 39, lo que sugiere un patron de atencion intercalada con capas MoE. Sobre esta base, el autor entrena un adaptador LoRA de rango r=8 (denominado MLE) orientado a tareas de machine learning engineering, usando el soporte de entrenamiento LoRA sobre GGUF empaquetado de Unsloth (gguf_packed=True).
+El modelo base es un transformer con arquitectura Mixture-of-Experts de la familia Qwen4, con 35B de parámetros totales y 3B activos. Sobre él se aplica la cuantización GSQ-RCO de ISTA-DASLab, que produce los expertos MoE cuantizados, y un adaptador LoRA de rango 8 (MLE) entrenado con Unsloth mediante entrenamiento directo sobre GGUF empaquetado (`gguf_packed=True`). La fusión se realiza de forma selectiva: solo los 40 tensores de proyección de atención completa se desquantizan a FP32, se fusionan con el factor `(alpha / r) * (B @ A)` y se escriben en BF16; los 871 tensores restantes, incluidos todos los expertos MoE, se copian sin modificar, evitando pérdida por recuantización.
 
-La fusion se realiza de forma selectiva: los 40 tensores de atencion se desquantizan a FP32, se combinan con la actualizacion (alpha / r) * (B @ A) y se escriben en BF16, mientras los 871 tensores restantes, incluidos todos los expertos MoE de la cuantizacion GSQ-RCO de ISTA-DASLab, se copian sin modificacion ni recuantizacion. El resultado es una perdida nula en la calidad de los expertos y la incorporacion integra del ajuste del LoRA. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO sobre el modelo base.
+El adaptador MLE v3 está orientado a tareas de código científico y análisis de datos (MLE, Machine Learning Engineering). El modelo emplea una tabla ngram PLE en BF16 como segundo shard, que debe emparejarse con el primer fichero GGUF. La inferencia se realiza con llama.cpp usando `--jinja`, `-fa on` (flash attention) y `--reasoning on` para activar el modo de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles, con modo de razonamiento activable (indicado en la model card como "reasoning ON").
-- Generacion de codigo y resolucion de tareas de ciencia de datos: el LoRA MLE se evaluo especificamente en DS-1000 (NumPy, Pandas, PyTorch, SciPy, Scikit-Learn) y en un conjunto propio de tareas de machine learning engineering.
-- Capacidad de ejecucion de codigo en sandbox y validacion AST, segun las metricas del conjunto de evaluacion held-out.
-- Soporte de contexto largo (hasta 256K tokens en la variante IQ2_S), adecuado para documentos extensos y conversaciones multi-turno.
-- Integracion con llama.cpp mediante llama-server, con flags para Jinja, atencion flash (--jinja -fa on) y razonamiento (--reasoning on).
-- Capacidades multilingues limitadas al ingles segun los metadatos del repositorio.
-- No se documenta soporte explicito de tool calling, function calling, vision ni audio en la informacion disponible.
+- Generación de texto en inglés con modo de razonamiento activable (`--reasoning on`).
+- Generación y ejecución de código científico: NumPy, Pandas, PyTorch, SciPy y Scikit-Learn (evaluado en DS-1000).
+- Razonamiento matemático de competición (AIME 2024, 2025, 2026) y aritmética (GSM8K).
+- Tareas de Machine Learning Engineering (MLE) con suite propio de 27 tareas en 9 dominios.
+- Soporte de contexto largo: hasta 256K tokens en IQ2_S y 128K–512K en IQ3_XXS.
+- Compatibilidad con llama.cpp y llama-server; no se documenta soporte explícito de tool calling ni de agentes multi-paso.
+- Capacidades multilingües limitadas al inglés según los metadatos.
 
 ## Casos de uso
 
-- Asistencia en ciencia de datos: el modelo puede generar y depurar scripts de NumPy, Pandas, PyTorch, SciPy y Scikit-Learn; su evaluacion en DS-1000 con 86,67% de Pass@1 de ejecucion lo hace adecuado para tareas de analisis exploratorio y pipelines de datos.
-- Generacion de codigo para machine learning engineering: el conjunto held-out de 27 tareas en 9 dominios muestra una mejora de 11,11% a 28,40% en sandbox passed, lo que lo hace util para automatizar la escritura de scripts de entrenamiento y evaluacion.
-- Despliegue en GPU de consumo: con 12,80 GiB (IQ2_S) cabe en una GPU de 16 GB de VRAM, lo que permite ejecutar un modelo de 35B en estaciones de trabajo sin aceleradores de datacenter.
-- Procesamiento de documentos largos: la ventana de contexto de hasta 256K tokens permite resumir, extraer informacion y responder preguntas sobre corpus extensos en una sola pasada.
-- Prototipado rapido de agentes de codigo: la integracion con llama-server y el modo de razonamiento permiten construir asistentes de programacion que razonan paso a paso antes de emitir codigo.
-- Educacion y experimentacion en cuantizacion: el repositorio sirve como caso de estudio de fusion LoRA sobre GGUF empaquetado y de preservacion de expertos MoE, util para investigadores que estudian tecnicas de cuantizacion.
+- Generación de código científico en producción: el modelo obtiene un 86,67% de Pass@1 en DS-1000 (ejecución real), con 100% en NumPy y PyTorch, lo que lo hace adecuado para asistentes de código que generan scripts de análisis de datos y pipelines de ML.
+- Automatización de tareas de MLE: con un 28,40% de éxito en el suite `corpus_test` (frente al 11,11% del base) y un tiempo medio de evaluación de 13,0 s (4,4× más rápido), es útil en bucles de generación-ejecución de código de machine learning.
+- Razonamiento matemático en entornos con VRAM limitada: mantiene 90,00% en AIME 2025 y 98,00% en GSM8K en cuantización IQ2_S, por lo que sirve para tutores o validadores matemáticos desplegados en GPUs de 16 GB.
+- Despliegue local en estaciones de trabajo: el fichero IQ2_S (12,80 GiB) cabe en una GPU de 16 GB con contexto de hasta 256K, adecuado para análisis de documentos largos o repositorios de código extensos.
+- Evaluación de modelos en investigación: al preservar byte a byte los expertos MoE cuantizados, es un punto de partida reproducible para estudiar el efecto de adaptadores LoRA sobre modelos cuantizados.
+- Servicio de inferencia con llama-server: la configuración documentada (`--jinja -fa on --reasoning on`) permite exponer el modelo como API compatible con OpenAI para integrarlo en pipelines internos.
+- Análisis de datos exploratorio: su rendimiento en Pandas (72,2%) y Scikit-Learn (88,9%) lo hace apto para generar y depurar notebooks de análisis.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (presupuesto de 16K sin podar, razonamiento activado, 3 semillas: 42, 1337, 2026).
+DS-1000 (30 tareas estratificadas × 3 semillas = 90 evaluaciones por modelo, presupuesto 16K sin poda, razonamiento activado):
 
-DS-1000 (30 tareas estratificadas x 3 semillas = 90 evaluaciones por modelo):
-
-| Modelo | Pass@1 ejecucion | NumPy | Pandas | PyTorch | SciPy | Scikit-Learn |
+| Modelo | Pass@1 ejecución | NumPy | Pandas | PyTorch | SciPy | Scikit-Learn |
 |---|---:|---:|---:|---:|---:|---:|
 | Base (IQ2_S) | 75,55% ± 5,66% (68/90) | 77,8% | 72,2% | 88,9% | 55,6% | 83,3% |
 | Qwen4-35B-A3B-MLE (v3) | 86,67% ± 2,72% (78/90) | 100,0% | 72,2% | 100,0% | 72,2% | 88,9% |
 
-Suite MLE held-out aislada por grupos (corpus_test, 27 tareas / 9 dominios x 3 semillas = 81 evaluaciones por modelo):
+Suite MLE `corpus_test` (27 tareas / 9 dominios × 3 semillas = 81 evaluaciones por modelo):
 
-| Modelo | Sandbox passed | AST valido | Sin fuga | Tokens medios | Tiempo medio de evaluacion |
+| Modelo | Sandbox superado | AST válido | Sin fuga | Tokens medios | Tiempo medio |
 |---|---:|---:|---:|---:|---:|
 | Base (IQ2_S) | 11,11% ± 3,02% (9/81) | 79,01% | 96,30% | 8.394 | 57,8 s |
-| Qwen4-35B-A3B-MLE (v3) | 28,40% ± 3,49% (23/81) | 87,66% | 98,77% | 2.317 | 13,0 s (4,4x mas rapido) |
+| Qwen4-35B-A3B-MLE (v3) | 28,40% ± 3,49% (23/81) | 87,66% | 98,77% | 2.317 | 13,0 s (4,4× más rápido) |
+
+Retención matemática (razonamiento activado, temperature=0,6, top_p=0,95, seed=42):
+
+| Benchmark | Precisión de evaluación | Base | MLE v3 | Delta |
+|---|---|---:|---:|---:|
+| AIME 2026 (n=30, 64K) | Q8_0 | 100,00% (30/30) | 80,00% (24/30) | -20,00 pp (23/25 = 92% sin truncar) |
+| AIME 2025 (n=30, 64K) | Q8_0 | 90,00% (27/30) | 90,00% (27/30) | 0,00 pp |
+| AIME 2024 (n=30, 64K) | Q8_0 | 96,67% (29/30) | 86,67% (26/30) | -10,00 pp |
+| GSM8K (n=50) | IQ2_S | 98,00% (49/50) | 98,00% (49/50) | 0,00 pp (12% menos tokens) |
+
+Resultados con presupuesto de 32K en IQ2_S (temperature=0,6, top_p=0,95, max_tokens=32768, seed=42):
+
+| Modelo (IQ2_S) | AIME 2024 (n=30) | Truncamientos AIME 32K | GSM8K (n=50) | Tokens medios GSM8K |
+|---|---:|---:|---:|---:|
+| Qwen4-35B-A3B Base | 90,00% (27/30) | 3 | 98,00% (49/50) | 228,1 |
+| Qwen4-35B-A3B-MLE v2 (solo código) | 63,33% (19/30) | 10 | 96,00% (48/50) | 223,4 |
+| Qwen4-35B-A3B-MLE v3 (esta versión) | 76,67% (23/30) | 6 | 98,00% (49/50) | 199,9 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12,80 GiB para IQ2_S y 14,80 GiB para IQ3_XXS, mas el shard PLE n-gram en BF16 que se carga por separado.
-- GPU recomendadas: cualquier GPU con 16 GB o mas de VRAM para la variante IQ2_S; la model card menciona explicitamente que cabe en 16 GB con contexto de hasta 256K.
-- GPU de consumo compatibles: RTX 4080, RTX 4090, RTX 5070 Ti, RTX 5080 y modelos con 16 GB o mas; no se especifican requisitos para A100 o H100, aunque por capacidad de memoria son compatibles.
-- Opciones de despliegue: llama.cpp mediante llama-server, con soporte de atencion flash y modo de razonamiento. No se documenta soporte para vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no se publican cifras de latencia ni tokens por segundo; la unica metrica temporal es el tiempo medio de evaluacion en sandbox (13,0 s para la variante MLE frente a 57,8 s del base en el conjunto held-out).
+- VRAM estimada: 12,80 GiB para IQ2_S (cabe en GPU de 16 GB con contexto de hasta 256K); 14,80 GiB para IQ3_XXS (contexto de 128K–512K).
+- GPU recomendadas: cualquier GPU con 16 GB o más de VRAM para IQ2_S; 16 GB o más con mayor margen para IQ3_XXS. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU de consumo: sí, en GPUs de 16 GB como la RTX 4080 o superiores (según el tamaño de fichero declarado por el autor).
+- Opciones de despliegue: llama.cpp y llama-server (configuración documentada con `--jinja -fa on --reasoning on`); requiere emparejar el shard 2 con la tabla ngram PLE en BF16 (`ngram/Qwen4-35B-A3B-ngram-BF16.gguf`) o pasar `--ple`.
+- Latencia y throughput: no se publican cifras de throughput; el suite MLE reporta un tiempo medio de evaluación de 13,0 s frente a 57,8 s del base (4,4× más rápido) y un consumo medio de 2.317 tokens frente a 8.394.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-MLE-GSQ-RCO | 35B | 3B | hasta 256K (IQ2_S) | no disponible | GGUF | Hugging Face |
-| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | no disponible | safetensors / GGUF | Hugging Face |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B | 3B | no disponible | no disponible | GGUF | Hugging Face |
-| shima-ai/Qwen4-35B-A3B-MLE-GGUF | 35B | 3B | no disponible | no disponible | GGUF | Hugging Face |
-
-No se dispone de datos de benchmarks de modelos alternativos de otros desarrolladores en la informacion proporcionada, por lo que la comparativa se limita a las variantes derivadas del mismo modelo base.
+| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-MLE-GSQ-RCO (este) | 35B totales / 3B activos | 256K (IQ2_S) | DS-1000 86,67%; AIME 2025 90,00%; GSM8K 98,00% | No disponible | GGUF en Hugging Face |
+| Qwen4-35B-A3B Base (IQ2_S) | 35B totales / 3B activos | 256K | DS-1000 75,55%; AIME 2025 90,00%; GSM8K 98,00% | No disponible | GGUF (ISTA-DASLab) |
+| Qwen4-35B-A3B-MLE v2 (solo código) | 35B totales / 3B activos | No disponible | AIME 2024 63,33%; GSM8K 96,00% | No disponible | No disponible en esta ficha |
+| Qwen4-35B-A3B-MLE (BF16 safetensors) | 35B totales / 3B activos | No disponible | No disponible | No disponible | Hugging Face (shima-ai) |
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
-- La licencia no esta disponible en los metadatos del repositorio, lo que impide confirmar si se permite uso comercial; es imprescindible verificar la licencia del modelo base Qwen4-35B-A3B antes de cualquier despliegue en produccion.
-- El repositorio no registra descargas ni valoraciones, y fue creado y actualizado el mismo dia (13 de diciembre de 2026), por lo que no existe validacion independiente de los resultados publicados.
-- Los benchmarks presentados en la model card han sido generados por el propio autor; no se han replicado de forma externa.
-- El modelo requiere un segundo shard PLE n-gram en BF16 que debe descargarse por separado desde el repositorio de ISTA-DASLab y pasarse mediante --ple o un enlace simbolico; sin el, la carga falla.
-- No se documentan capacidades de tool calling, function calling, vision ni audio, lo que limita su uso en pipelines de agentes que dependan de estas funciones.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
-- No se detallan sesgos conocidos ni la composicion del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
-- La cuantizacion IQ2_S, aunque preserva los expertos MoE sin recuantizar, puede degradar la calidad de la atencion fusionada en comparacion con los pesos BF16 completos.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base Qwen4 y de la cuantización GSQ-RCO antes de desplegarlo en producción.
+- Solo inglés: los metadatos declaran únicamente `en`; el rendimiento en otros idiomas no está documentado.
+- Caída en matemáticas de competición: AIME 2026 baja 20 pp (100% → 80%) y AIME 2024 baja 10 pp (96,67% → 86,67%) respecto al base; parte de la caída se debe a truncamientos (23/25 sin truncar en AIME 2026).
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad ni de tasa de alucinación.
+- Dependencia de dos ficheros: el shard 2 (tabla ngram PLE en BF16) debe obtenerse de otro repositorio (ISTA-DASLab) o pasarse con `--ple`; un empaquetado incorrecto provoca fallos de carga.
+- Sesgos: no se documentan análisis de sesgos del adaptador MLE ni del modelo base.
+- El adaptador solo modifica 40 tensores de atención; capacidades fuera del dominio de código científico y matemáticas no se han evaluado en esta ficha.
+- Los benchmarks provienen del propio autor del modelo; no hay evaluación independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/shima-ai/Qwen4-35B-A3B-MLE-GSQ-RCO
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Adaptador LoRA MLE: https://huggingface.co/shima-ai/Qwen4-35B-A3B-MLE-LoRA
-- Modelo fusionado en BF16 safetensors: https://huggingface.co/shima-ai/Qwen4-35B-A3B-MLE
-- Cuantizaciones GGUF estandar: https://huggingface.co/shima-ai/Qwen4-35B-A3B-MLE-GGUF
+- Modelo en Hugging Face: https://huggingface.co/shima-ai/Qwen4-35B-A3B-MLE-GSQ-RCO
+- Modelo base: https://huggingface.co/shima-ai/Qwen4-35B-A3B-MLE
+- Adaptador LoRA: https://huggingface.co/shima-ai/Qwen4-35B-A3B-MLE-LoRA
+- Cuantizaciones GGUF estándar: https://huggingface.co/shima-ai/Qwen4-35B-A3B-MLE-GGUF
+- Cuantización GSQ-RCO original (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Dataset DS-1000: https://huggingface.co/datasets/xlangai/DS-1000
-- Repositorio Unsloth: https://github.com/unslothai/unsloth
+- Unsloth: https://github.com/unslothai/unsloth

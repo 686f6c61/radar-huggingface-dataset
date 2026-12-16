@@ -2,92 +2,101 @@
 
 ## Resumen
 
-`eightb/smart-tree` no es un modelo de lenguaje en el sentido habitual, sino un motor de inferencia y una caja de herramientas de cuantizacion ternaria escrita en Rust. Lo publica el colectivo eightb (bajo el identificador de Hugging Face `eightb`) y su objetivo es ejecutar redes neuronales con pesos ternarios (-1, 0, +1) de forma eficiente en CPU, con especial enfasis en entornos edge y en arquitecturas ARM64, x86 AVX2 y WebAssembly.
+`eightb/smart-tree` no es un modelo de lenguaje en el sentido habitual, sino un motor de inferencia en Rust para redes neuronales con pesos ternarios ({-1, 0, +1}) codificados en el formato GGUF `I2_S` (tipo de cuantizacion 36). Lo desarrolla el usuario `eightb` (repositorio en GitHub `peterlodri-sec/smart-tree`) y se distribuye como binario `st` y como libreria Rust publicada en Hugging Face con licencia MIT.
 
-El repositorio ofrece soporte nativo para el formato GGUF con cuantizacion I2_S (tipo 36), conversiones sin perdida entre BF16, INT8, FP8 (E4M3 y E5M2) y ternario, y kernels SIMD especificos para NEON y AVX2. Incluye un binario de linea de comandos (`st`) para validar, convertir e inspeccionar ficheros GGUF, ademas de una biblioteca Rust reutilizable (`smart-tree`).
+El proyecto resuelve un problema concreto de infraestructura: ejecutar modelos BitNet 1.58-bit y GGUF I2_S con aceleracion SIMD (NEON en AArch64, SSE2/AVX2 en x86_64 y un backend portable SWAR) sin dependencias de FP en el camino critico. Incluye utilidades de validacion y empaquetado de trits, conversion entre la representacion interna `BitNetWave64` y `I2_S`, y un perfilador de sensibilidad por capa para cuantizacion de precision mixta.
 
-Es relevante ahora porque la inferencia de bajo bit (BitNet 1.58-bit) esta ganando traccion como alternativa para desplegar modelos en hardware modesto, y este proyecto se posiciona como infraestructura abierta (licencia MIT) para ese ecosistema. Conviene subrayar que la model card no documenta ningun modelo con pesos publicados: el repositorio tiene 0.0 GB y no incluye checkpoints, por lo que debe tratarse como software, no como modelo entrenado.
+Es relevante ahora porque el ecosistema de modelos ternarios (BitNet 1.58, Falcon3-3B-I2_S) carece de motores ligeros y portables escritos en Rust que se integren como dependencia en pipelines de edge AI. El repositorio ocupa 0,2 GB y no tiene descargas ni likes registrados en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (motor de inferencia y herramienta de cuantizacion ternaria, no un modelo neuronal) |
-| Parametros totales | No disponible (el repositorio no contiene pesos) |
+| Arquitectura | No aplica (motor de inferencia, no modelo). Soporta redes con pesos ternarios en formato GGUF I2_S (tipo 36) |
+| Parametros totales | No disponible (el motor no tiene parametros; depende del GGUF cargado) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Ternaria (-1, 0, +1); I2_S (GGUF tipo 36); conversiones con BF16, INT8, FP8 E4M3, FP8 E5M2 |
+| Longitud de contexto | No disponible (depende del modelo GGUF que se ejecute) |
+| Tipos de cuantizacion | Ternaria I2_S (4 trits por byte, tipo 36 de GGUF); soporta analisis de precision mixta (2, 3, 4, 8 bits) en el perfilador |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (la model card menciona tambien MIT OR Apache-2.0 en la seccion de licencia) |
-| Formato de pesos | GGUF (I2_S, 4 trits por byte, MSB-first); empaquetado propio BitNetWave64 |
+| Licencia | MIT |
+| Formato de pesos | GGUF con tensores I2_S (tipo 36); representacion interna BitNetWave64 (dos railes u64 + balance + norma) |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no describe el entrenamiento de ningun modelo. Lo que documenta es una infraestructura de inferencia: kernels SIMD para multiplicacion ternaria (ARM64 NEON con cargas de 128 bits, desempaquetado por tabla `tbl` y `madd` por pares; AVX2 con mezcla por mascara `VPBLENDVB` y suma horizontal `VPMADDWD`), mas un camino escalar sin ramas para latencia predecible. El "Ternary Bridge" permite conversiones sin perdida entre BF16, INT8, FP8 y ternario, y el puente GGUF I2_S implementa el empaquetado de 4 trits por byte con orden MSB-first (bits 6-7, 4-5, 2-3, 0-1) y desquantizacion configurable por escalas embebidas o por entorno.
+`smart-tree` es un motor de inferencia escrito en Rust, no un modelo entrenado. Su nucleo tecnico es la implementacion del formato `I2_S` de GGUF: 4 trits por byte, codificacion MSB-first (`00=-1`, `01=0`, `10=+1`, `11=pad→0`) y layout de byte `[trit0:bits6-7][trit1:bits4-5][trit2:bits2-3][trit3:bits0-1]`. Declara compatibilidad con Falcon3-3B-I2_S, BitNet.cpp y llama.cpp.
 
-La model card menciona compatibilidad con Falcon3, BitNet.cpp y llama.cpp, y cita un formato propietario BitNetWave64 con conversion bidireccional a I2_S. El roadmap incluye experimentos aun no completados: kernels SIMD para GEMM ternario, ajuste fino ternario estilo QLoRA (LoRA-T), perfilador de precision mixta por capas, inyector de residuos con precision dinamica, asignador secuencial Pareto-Q, pipeline de destilacion profesor→alumno hacia ternario y recuperacion por similitud coseno (BITCOS). Ninguno de estos elementos esta marcado como implementado.
+La innovacion principal es el motor SIMD ternario (denominado FELIX SIMD hot-path) con tres backends: NEON en AArch64 (8 carriles, ~4 ciclos por 64 trits), SSE2/AVX2 en x86_64 (8 carriles, ~6 ciclos por 64 trits) y SWAR portable (4 carriles, ~20 ciclos por 64 trits). El camino critico es zero-allocation (buffers en pila para hasta 256 trits), con chunking alineado a linea de cache (64 trits = 16 bytes = 1 linea L1), hints de prefetch y aritmetica entera exacta sin coma flotante.
+
+Incluye ademas un perfilador de precision mixta (Experiment 5) que ejecuta calibracion, captura activaciones post-residuales por capa, simula cuantizacion a multiples anchos de bit y calcula metricas de sensibilidad (similitud coseno, divergencia KL, SNR) para producir una frontera de Pareto de asignacion optima de bits por capa.
 
 ## Capacidades
 
-- Validacion, conversion e inspeccion de ficheros GGUF con tensores ternarios I2_S mediante el binario `st`.
-- Empaquetado y desempaquetado de trits con ida y vuelta completa entre BitNetWave64 e I2_S.
-- Conversiones sin perdida entre BF16, INT8, FP8 (E4M3, E5M2) y representacion ternaria.
-- Kernels SIMD para ARM64 NEON, x86 AVX2 y fallback escalar; tambien compilacion a WebAssembly.
-- Biblioteca Rust (`smart-tree`) con API para `I2SPacker` y `GgufI2SBridge`.
-- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente: al no haber pesos, no hay modelo que ejecutar.
-- No se documentan capacidades multilingues ni modo de pensamiento.
+- Validacion y roundtrip de tensores GGUF I2_S (`gguf validate`, `gguf pack-test`).
+- Empaquetado y desempaquetado de trits (`I2SPacker::pack_trits`, `unpack_trits`).
+- Conversion bidireccional entre `BitNetWave64` y `I2_S` (`GgufI2SBridge::wave64_to_i2s`, `i2s_to_wave64`).
+- Inspeccion de ficheros GGUF para localizar tensores I2_S (`gguf inspect`).
+- GEMM ternario acelerado por SIMD (`simd_ternary_gemm_i2s`) y fila autoregresiva de baja latencia (`simd_ternary_row_i2s`).
+- Deteccion automatica de backend SIMD (`simd_backend()`).
+- Tres estrategias de escala para dequantizacion: `Sidecar` (escala embebida por tensor), `Global(f32)` (variable de entorno `PZ_I2S_SCALE` o override por CLI) y `Strict` (error si no hay escala).
+- Perfilador de sensibilidad por capa con salida en tabla, JSON y CSV (`st profile`).
+- No dispone de generacion de texto propia, tool calling, agentes, vision ni capacidades multilingues: esas funciones pertenecen al modelo GGUF que se ejecute sobre el motor.
 
 ## Casos de uso
 
-- Validacion de ficheros GGUF ternarios en pipelines de CI: ejecutar `./st gguf validate` sobre artefactos I2_S antes de publicarlos, para detectar corrupcion de empaquetado o incompatibilidades de tipo 36.
-- Conversion de pesos BitNetWave64 a I2_S para distribucion: usar `./st gguf convert` para generar ficheros compatibles con llama.cpp y BitNet.cpp a partir de checkpoints en el formato propio del colectivo.
-- Inspeccion de modelos de terceros: `./st gguf inspect --file` permite verificar si un GGUF contiene tensores ternarios y con que esquema de escalas, util para auditar modelos descargados de otros repositorios.
-- Integracion en tooling Rust de cuantizacion: la biblioteca expone `I2SPacker::pack_trits` y el puente Wave64↔I2_S para incorporar empaquetado ternario en pipelines propios de conversion sin depender de Python.
-- Inferencia edge en ARM64 o x86 sin GPU: los kernels NEON y AVX2 estan pensados para ejecutar modelos ternarios en CPU de portatiles, Raspberry Pi o servidores sin acelerador, aunque el estado del roadmap sugiere que los kernels GEMM ternarios aun no estan completos.
-- Despliegue en navegador: la compilacion a WebAssembly abre la puerta a ejecutar inferencia ternaria en cliente, adecuada para demos o aplicaciones con requisitos de privacidad estrictos.
-- Investigacion en cuantizacion de bajo bit: el repositorio sirve como base reproducible para experimentar con precision ternaria y comparar esquemas de empaquetado.
+- Despliegue de modelos BitNet 1.58-bit en dispositivos edge: el motor ejecuta pesos ternarios con aritmetica entera y cero FP en el hot path, lo que reduce el consumo energetico (~12x menos energia por MAC segun la model card) y permite correr modelos de 3B en hardware con poca memoria.
+- Integracion como dependencia Rust en servidores de inferencia propios: el crate expone `simd_ternary_gemm_i2s` y `simd_ternary_row_i2s`, de modo que un servicio de generacion autoregresiva puede llamar directamente a la fila ternaria sin pasar por un runtime externo.
+- Validacion de ficheros GGUF antes de distribuirlos: `st gguf inspect --file modelo.gguf --verbose` localiza tensores I2_S y `st gguf validate` comprueba el roundtrip de empaquetado, util en pipelines de CI que verifican artefactos cuantizados.
+- Conversion de formatos en cadenas de cuantizacion: `st gguf convert` transforma representaciones `BitNetWave64` a hex I2_S de 16 bytes, lo que permite interoperar con herramientas que esperan el layout de GGUF tipo 36.
+- Cuantizacion de precision mixta guiada por sensibilidad: `st profile --model modelo.gguf --samples 128 --max-seq-len 512 --output json` genera una frontera de Pareto por capa para decidir que capas mantener a mayor precision y cuales comprimir agresivamente.
+- Investigacion en eficiencia de inferencia: el backend SWAR portable y los benchmarks de ciclos por 64 trits permiten comparar NEON, AVX2 y SWAR en el mismo modelo y cuantificar el impacto de cada instruction set.
+- Ejecucion en Apple Silicon: al detectar NEON en AArch64, el motor aprovecha los 8 carriles nativos y el chunking de 16 bytes alineado a L1, adecuado para portatiles con memoria unificada.
+- Analisis de capas para depuracion de calidad: las metricas de similitud coseno, KL y SNR por capa permiten identificar que capas degradan mas la salida tras cuantizar, informando ajustes del proceso de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla teorica de costes (BF16 como referencia 1x en energia MAC, INT8 ~1/3x, INT2/I2_S ~1/12x, con almacenamiento de 1/8x), pero son estimaciones de diseno, no mediciones.
+No se han publicado resultados de benchmarks de calidad de modelo (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo aporta cifras de rendimiento del motor SIMD:
+
+| Backend | Instruction set | Carriles | Throughput declarado |
+|---|---|---|---|
+| AArch64 | NEON | 8 | ~4 ciclos por 64 trits |
+| x86_64 | SSE2/AVX2 | 8 | ~6 ciclos por 64 trits |
+| Portable | SWAR | 4 | ~20 ciclos por 64 trits |
+
+La model card tambien afirma, sin datos de medicion adjuntos, que los pesos ternarios son 8x mas pequenos que FP16 y consumen ~12x menos energia por MAC.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica, el proyecto esta orientado a CPU; no se documentan requisitos de GPU.
-- CPU objetivo: ARM64 con NEON, x86 con AVX2, y fallback escalar para cualquier arquitectura.
-- GPU recomendadas: no disponible; no se menciona soporte CUDA, ROCm ni Metal (la insignia de MLX aparece en la cabecera pero sin detalle tecnico).
-- Cabe en cualquier CPU moderna con soporte NEON o AVX2; el binario `st` es ligero y no requiere GPU.
-- Opciones de despliegue: binario `st` autocontenido, biblioteca Rust via Cargo, compilacion a WebAssembly; compatible a nivel de formato con llama.cpp y BitNet.cpp.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible como cifra propia del motor; depende del GGUF cargado. Con pesos ternarios I2_S (4 trits por byte, ~2 bits por peso) un modelo de 3B ocupa del orden de 0,75 GB en pesos, mas activaciones y escalas.
+- GPU recomendadas: no disponible. El motor esta orientado a CPU con SIMD (NEON, SSE2/AVX2, SWAR); no se menciona soporte CUDA, ROCm ni Metal.
+- Cabe en GPU consumer: no aplica directamente; el despliegue previsto es en CPU. En Apple Silicon se usa el backend NEON.
+- Opciones de despliegue: binario `st` descargable desde Hugging Face (`curl -LO https://huggingface.co/eightb/smart-tree/resolve/main/st`), compilacion desde fuente con `cargo build --release`, o como dependencia Rust via `smart-tree = { git = "https://github.com/peterlodri-sec/smart-tree" }`. Declara compatibilidad con GGUF generado por llama.cpp y BitNet.cpp.
+- Latencia y throughput: solo los ciclos por 64 trits de la tabla anterior; no hay tokens por segundo publicados.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Precision | Licencia | Estado |
-|---|---|---|---|---|
-| `eightb/smart-tree` | Motor de inferencia y tooling ternario en Rust | Ternaria (I2_S), conversiones BF16/INT8/FP8 | MIT | Activo, sin pesos publicados |
-| BitNet.cpp (Microsoft) | Motor de inferencia para BitNet b1.58 | Ternaria | MIT | Publico, con modelos de referencia |
-| llama.cpp | Motor de inferencia GGUF generalista | Multiples (incluye tipos de bajo bit) | MIT | Muy extendido |
-| Falcon3 (TII) | Familia de modelos con variantes cuantizadas | BF16 y cuantizaciones | Apache 2.0 (segun el modelo) | Publico, con pesos |
+| Herramienta | Lenguaje | Backends SIMD | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| smart-tree | Rust | NEON, SSE2/AVX2, SWAR | GGUF I2_S (tipo 36) | MIT | Motor + perfilador de precision mixta |
+| BitNet.cpp | C++ | x86_64, ARM | BitNet ternario | MIT (segun proyecto) | Referencia de Microsoft para BitNet 1.58 |
+| llama.cpp | C/C++ | AVX2, NEON, CUDA, Metal | GGUF (multiples tipos) | MIT | Soporte amplio de cuantizaciones, no solo ternaria |
 
-La comparacion es estructural: smart-tree es una herramienta de empaquetado y validacion, no un modelo. Frente a llama.cpp o BitNet.cpp, su diferenciacion esta en el enfoque Rust, los kernels SIMD propios y el puente BitNetWave64↔I2_S, pero carece de la madurez y el ecosistema de aquellos.
+La comparativa se basa en la informacion disponible; no se han encontrado cifras de rendimiento comparativas publicadas para `smart-tree` frente a BitNet.cpp o llama.cpp.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo (tamano 0.0 GB): no es posible ejecutar inferencia con el solo.
-- Varias capacidades clave del roadmap (kernels GEMM ternarios, ajuste fino ternario, precision mixta) figuran como no completadas; no deben asumirse operativas.
-- La model card mezcla licencia MIT en la cabecera con "MIT OR Apache-2.0" en la seccion final; conviene aclarar los terminos antes de uso comercial.
-- No hay datos de benchmarks, idiomas, contexto ni rendimiento medido; cualquier afirmacion de calidad o velocidad seria especulativa.
-- El proyecto tiene 0 descargas y 0 likes en Hugging Face, y el creado/actualizado (noviembre de 2026) sugiere un proyecto muy reciente y sin validacion externa.
-- Las insignias de Cloudflare, WebAssembly y MLX en la cabecera no van acompanadas de documentacion tecnica que las respalde.
-- Riesgo de alucinacion y sesgos: no aplica al no haber modelo generativo; si aplica el riesgo de asumir que las conversiones "sin perdida" descritas estan verificadas de forma independiente.
+- No es un modelo: no genera texto por si mismo; requiere un GGUF con tensores I2_S (por ejemplo Falcon3-3B-I2_S) para producir salidas.
+- Cero descargas y cero likes en Hugging Face en el momento de la consulta; el proyecto es muy reciente (creado el 27 de noviembre de 2026) y no tiene validacion externa.
+- El soporte de aceleracion se limita a CPU con SIMD; no se menciona CUDA, ROCm ni Metal.
+- La estrategia de escala `Global(f32)` depende de la variable de entorno `PZ_I2S_SCALE` o de un override por CLI, lo que puede provocar errores de dequantizacion si no se configura correctamente.
+- El perfilador de precision mixta es una utilidad experimental (etiquetada "Experiment 5") y no se documentan resultados de calidad tras aplicar la asignacion de bits.
+- La licencia MIT permite uso comercial, pero el usuario debe verificar la licencia del modelo GGUF que ejecute sobre el motor.
+- No se documentan sesgos, riesgos de alucinacion ni cobertura idiomatica porque el motor no tiene comportamiento linguistico propio.
+- La model card incluye emojis y afirmaciones de rendimiento sin mediciones adjuntas; conviene tratarlas como declaraciones del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/eightb/smart-tree
-- Repositorio smart-tree (GitHub): https://github.com/peterlodri-sec/smart-tree
-- Repositorio enthea: https://github.com/peterlodri-sec/enthea
-- Repositorio felix-assembly: https://github.com/peterlodri-sec/felix-assembly
-- Repositorio quantlab: https://github.com/peterlodri-sec/quantlab
-- Documento SCIENCE.md: https://github.com/peterlodri-sec/enthea/blob/main/SCIENCE.md
-- Issues: https://github.com/peterlodri-sec/smart-tree/issues
-- Binario `st`: https://huggingface.co/eightb/smart-tree/resolve/main/st
+- Repositorio GitHub: https://github.com/peterlodri-sec/smart-tree
+- Paper BitNet 1.58: https://arxiv.org/abs/2402.17764
+- Modelo de referencia Falcon3-3B-Instruct-GGUF: https://huggingface.co/tiiuae/Falcon3-3B-Instruct-GGUF
+- Referencia enthea (enlace truncado en la model card): no disponible

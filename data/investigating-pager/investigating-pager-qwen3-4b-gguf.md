@@ -2,52 +2,52 @@
 
 ## Resumen
 
-Investigating Pager (Qwen3-4B, v5b) GGUF Q4_K_M es una cuantización en formato GGUF del modelo investigating-pager/investigating-pager-qwen3-4b, publicada por el mismo autor bajo el identificador investigating-pager. Se trata de una copia de 2,5 GB preparada con llama.cpp para ejecutarse en CPU de portátil, derivada de un ajuste fino (LoRA) sobre Qwen3-4B orientado a uso de herramientas (tool-use) e investigación de incidentes (incident-response). El modelo fue entrenado con Halo y se publica en el contexto de la competición White Circle Halo Competition, en la pista `ft-hf`.
+Investigating Pager (Qwen3-4B, v5b) es un ajuste fino del modelo Qwen3-4B orientado a respuesta a incidentes y uso de herramientas (tool calling), desarrollado por el usuario investigating-pager en el contexto de la competicion White Circle Halo (pista `ft-hf`). El modelo base fue entrenado con la infraestructura Halo y este repositorio distribuye una copia cuantizada en formato GGUF Q4_K_M de 2,5 GB, pensada para ejecutarse en la CPU de un portatil mediante llama.cpp.
 
-El modelo base cuenta con 4.022.468.096 parámetros (aproximadamente 4B) y mantiene el tokenizador intacto tras el entrenamiento LoRA, según indica la model card. La cuantización Q4_K_M reduce el peso a 2,5 GB, lo que permite servir el modelo con `llama-server` en hardware de consumo sin GPU dedicada. La licencia es Apache-2.0, igual que la del modelo completo.
+El modelo cuenta con 4.022.468.096 parametros en sus pesos completos y se distribuye bajo licencia Apache-2.0. Su proposito es servir como asistente especializado en tareas de diagnostico e investigacion de incidentes, con soporte explicito para llamadas a herramientas mediante la plantilla de chat de llama.cpp (`--jinja`). La relevancia actual radica en que ofrece un flujo de trabajo de agente local y ligero, sin necesidad de GPU, para escenarios de operaciones y respuesta a incidentes.
 
-La relevancia de esta ficha radica en que documenta una variante cuantizada pensada para despliegue ligero de un modelo especializado en flujos de investigación de incidentes y llamada a herramientas, con una validación comparativa frente al modelo completo en bf16 sobre tres splits de validación.
+La informacion disponible sobre el entrenamiento, la arquitectura interna y los idiomas soportados es limitada: la model card solo detalla el proceso de conversion a GGUF, la cuantizacion y una validacion comparativa frente al modelo completo en bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de Qwen3-4B; arquitectura transformer presumible, no confirmada en la informacion) |
+| Arquitectura | no disponible (modelo base Qwen3-4B; familia transformer, detalle no especificado en la informacion proporcionada) |
 | Parametros totales | 4.022.468.096 |
 | Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M (unico archivo publicado: `v5b-Q4_K_M.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Formato de pesos | GGUF (generado con `convert_hf_to_gguf.py` en bf16 y `llama-quantize Q4_K_M`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. Se sabe que el modelo original investigating-pager/investigating-pager-qwen3-4b fue entrenado con Halo y que esta copia GGUF se genero con `convert_hf_to_gguf.py` en bf16 y posteriormente se cuantizo con `llama-quantize Q4_K_M`, reutilizando los archivos del tokenizador del modelo base. El entrenamiento fue mediante LoRA, lo que deja el tokenizador sin cambios.
+La informacion disponible no describe la arquitectura interna del modelo base ni los detalles del ajuste. Se sabe que el modelo original (`investigating-pager/investigating-pager-qwen3-4b`) fue entrenado con Halo y que este repositorio contiene una conversion a GGUF realizada con `convert_hf_to_gguf.py` en precision bf16 seguida de una cuantizacion Q4_K_M con `llama-quantize`. El proceso de ajuste fue mediante LoRA, ya que la model card indica que el tokenizador permanece sin cambios respecto al modelo base.
 
-No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La model card menciona que 95 filas de entrenamiento del modelo completo provienen de datos OpenRCA con licencia CC BY-NC 4.0, lo que constituye una advertencia relevante para uso comercial. El sha256 del archivo GGUF es `9b80717ccdc671268cc3ca6700f28897dcac94e16c15336fa026e4d7fae3b39e`.
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que 95 filas de entrenamiento del modelo completo provienen de datos OpenRCA bajo licencia CC BY-NC 4.0, lo que constituye el unico dato concreto sobre los datos de entrenamiento. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational`).
-- Uso de herramientas y function calling (tag `tool-use`); la model card indica servirlo con `llama-server -m v5b-Q4_K_M.gguf --jinja` para habilitar tool calling.
-- Orientacion a investigacion de incidentes (tag `incident-response`).
-- Integracion con llama.cpp y endpoints compatibles (tag `endpoints_compatible`).
-- Capacidades multilingues: no disponibles en la informacion.
-- Modo thinking, vision o audio: no disponibles en la informacion.
+- Generacion de texto conversacional, segun el tag `conversational` del repositorio.
+- Uso de herramientas (tool calling / function calling), con soporte explicito mediante `llama-server -m v5b-Q4_K_M.gguf --jinja`.
+- Orientacion a respuesta a incidentes (tag `incident-response`), con enfasis en tareas de diagnostico e investigacion.
+- Capacidad de ejecucion local en CPU mediante llama.cpp, sin requerir GPU.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Razonamiento multi-paso y modo de pensamiento: no documentados en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion de incidentes de seguridad: el modelo esta especializado (tag `incident-response`) y puede recibir contexto de alertas y registros mediante tool calling para correlacionar eventos y proponer hipotesis de causa raiz.
-- Asistente de guardia (on-call) en portatil: al caber en 2,5 GB y ejecutarse en CPU con llama.cpp, permite consultas locales sin GPU en entornos con conectividad limitada.
-- Automatizacion de triaje de tickets: con soporte de function calling via `--jinja`, puede invocar APIs internas para clasificar, enrutar o enriquecer incidencias.
-- Analisis de datos OpenRCA en validacion: el modelo se evalua sobre splits `val`, `val_shared` y `val_metrics`, por lo que encaja en pipelines de evaluacion de razonamiento sobre metricas y telemetria.
-- Prototipado rapido en local: su tamano reducido permite iterar sobre prompts y esquemas de herramientas sin coste de infraestructura cloud.
-- Despliegue en endpoints compatibles: el tag `endpoints_compatible` sugiere su uso detras de servidores compatibles con la API de llama.cpp para integrarse en aplicaciones existentes.
+- Asistente de respuesta a incidentes en local: el modelo puede ejecutarse en el portatil de un ingeniero de guardia mediante llama.cpp y gestionar consultas de diagnostico con llamadas a herramientas, sin depender de servicios en la nube ni de GPU.
+- Automatizacion de triaje de alertas: integrado en un pipeline que recibe alertas y consulta metricas o logs mediante tool calling, el modelo puede clasificar y priorizar incidentes en entornos con recursos limitados.
+- Agente de investigacion de causa raiz: con soporte de function calling, puede encadenar consultas a sistemas de observabilidad para reconstruir la secuencia de un fallo, aprovechando su especializacion en `incident-response`.
+- Despliegue en entornos air-gapped: al ser un GGUF de 2,5 GB ejecutable en CPU, es adecuado para organizaciones que no pueden enviar datos de incidentes a APIs externas.
+- Prototipado rapido de agentes: sirve como modelo de referencia para desarrolladores que quieran validar flujos de tool calling con llama-server antes de escalar a modelos mayores.
+- Evaluacion comparativa de cuantizacion: el repositorio incluye una validacion frente al modelo completo en bf16, lo que permite usar esta copia como caso de estudio del impacto de Q4_K_M en tareas de respuesta a incidentes.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una validacion comparativa entre el modelo completo en bf16 (transformers) y esta copia Q4_K_M (llama.cpp), sobre 100 elementos por split y 3 semillas, midiendo acierto con fundamento (grounded-correct, %). Parte de la diferencia se atribuye al stack de servicio distinto.
+La model card incluye una validacion en splits de validacion (100 elementos cada uno, 3 semillas, metrica grounded-correct en porcentaje) comparando el modelo completo en bf16 (ejecutado con transformers) frente a esta copia Q4_K_M (ejecutada con llama.cpp). La propia model card advierte que parte de la diferencia se debe a la pila de servicio.
 
 | Split | Modelo completo (bf16) | Q4_K_M |
 |---|---:|---:|
@@ -59,35 +59,35 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, e
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el archivo Q4_K_M ocupa 2,5 GB y puede ejecutarse en CPU.
-- GPU recomendadas: no disponibles en la informacion; al ser un modelo de 4B cuantizado a Q4_K_M, cabria en GPUs de consumo con suficiente VRAM, aunque no se confirma en la documentacion.
-- Cabe en consumer GPU: previsiblemente si por tamano, pero no se aporta confirmacion ni lista de modelos.
-- Opciones de despliegue: llama.cpp (`llama-server -m v5b-Q4_K_M.gguf --jinja`); el tag `endpoints_compatible` sugiere compatibilidad con endpoints; no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion.
+- VRAM estimada para inferencia: no aplica en CPU; el archivo GGUF Q4_K_M ocupa 2,5 GB en disco y en memoria.
+- GPU recomendadas: no se especifican; el modelo esta disenado para ejecutarse en CPU de portatil mediante llama.cpp.
+- Cabe en GPU consumer: si, cualquier GPU con al menos 2,5-3 GB de memoria libre puede alojar el archivo Q4_K_M, aunque no se documenta rendimiento en GPU.
+- Opciones de despliegue: llama.cpp (`llama-server -m v5b-Q4_K_M.gguf --jinja` para tool calling); no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. La unica comparacion disponible es interna, frente al modelo completo en bf16 (ver seccion de benchmarks). No se aportan parametros, contexto ni rendimiento de alternativas como otros Qwen3-4B cuantizados.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo deriva de Qwen3-4B con 4.022.468.096 parametros, pero no se ofrecen cifras de rendimiento de Qwen3-4B ni de otros ajustes similares para establecer una comparacion cuantitativa.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
 |---|---|---|---|---|---|
-| Investigating Pager Q4_K_M | 4.022.468.096 | no disponible | Apache-2.0 | GGUF | Hugging Face |
-| Modelo completo bf16 | 4.022.468.096 | no disponible | Apache-2.0 | safetensors | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Investigating Pager Qwen3-4B v5b (Q4_K_M) | 4.022.468.096 | no disponible | Apache-2.0 | GGUF | val 87,3 / val_shared 90,0 / val_metrics 89,0 |
+| Qwen3-4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de respuesta a incidentes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- 95 filas de entrenamiento del modelo completo provienen de OpenRCA con licencia CC BY-NC 4.0, lo que puede restringir el uso comercial pese a la licencia Apache-2.0 del modelo; conviene revisar la dataset card.
-- La validacion comparativa mezcla stacks de servicio distintos (transformers frente a llama.cpp), por lo que las diferencias no aislán el efecto de la cuantizacion.
-- El modelo esta especializado en tool-use e incident-response; su rendimiento en tareas generales no esta documentado.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto, lo que limita la evaluacion para produccion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion comunitaria.
-- Solo se publica una cuantizacion (Q4_K_M); no hay variantes Q5, Q8 ni otras.
-- La fecha de creacion indicada (2026-12-10) es futura respecto a la redaccion habitual, dato a verificar.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no se aportan evaluaciones especificas; en tareas de respuesta a incidentes, la verificacion de las respuestas contra fuentes reales es responsabilidad del sistema que integra el modelo.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados.
+- Restricciones de licencia: el modelo se distribuye bajo Apache-2.0, pero 95 filas de entrenamiento del modelo completo provienen de OpenRCA bajo CC BY-NC 4.0 (uso no comercial). Esto puede afectar al uso comercial del modelo derivado y debe revisarse en la dataset card correspondiente.
+- La validacion publicada usa solo 100 elementos por split y 3 semillas, por lo que los resultados tienen un margen de error apreciable; ademas, la comparacion mezcla pilas de servicio distintas (transformers frente a llama.cpp).
+- Solo se publica una cuantizacion (Q4_K_M); no hay variantes Q5, Q8 ni bf16 en este repositorio.
+- El repositorio tiene 346 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/investigating-pager/investigating-pager-qwen3-4b-GGUF
+- Repositorio Hugging Face: https://huggingface.co/investigating-pager/investigating-pager-qwen3-4b-GGUF
 - Modelo base: https://huggingface.co/investigating-pager/investigating-pager-qwen3-4b
-- Dataset card de OpenRCA: no disponible en la informacion
-- Paper, blog o demo: no disponibles en la informacion
+- Writeup del proyecto: https://investigating-pager.lovable.app/
+- Codigo: https://github.com/ishitab02/halo/tree/investigating-pager

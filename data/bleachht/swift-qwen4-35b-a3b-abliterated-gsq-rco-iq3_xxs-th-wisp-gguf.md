@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF es una cuantizacion GGUF de un fine-tune del modelo Qwen4-35B-A3B de Alibaba, orientada a inferencia eficiente en memoria y a la generacion de respuestas en tailandes. El autor, bleachht, parte del fine-tune Swift de UkisAI (que reduce a la mitad los tokens de razonamiento), aplica la ablacion de huihui-ai (que elimina la direccion de rechazo de los pesos) y anade un parche de cabeza de salida Wisp v3.5 para corregir la deriva de script en tailandes.
+Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF es una cuantizacion GGUF publicada por el usuario bleachht sobre el fine-tune Swift-Qwen4-35B-A3B de UkisAI, que a su vez deriva de Qwen/Qwen4-35B-A3B. El modelo es un MoE (35B parametros totales, 3B activos segun la nomenclatura A3B) orientado a razonamiento eficiente: segun la model card, consume aproximadamente la mitad de tokens de "thinking" que la version original.
 
-Se trata de un modelo de arquitectura MoE (mezcla de expertos) con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que permite servir el modelo con un coste computacional por token relativamente bajo. La cuantizacion IQ3_XXS reduce el peso a unos 15,7 GB, lo que hace viable su ejecucion en una GPU de consumo de 12 GB combinada con RAM del sistema.
+Sobre esa base se aplican dos modificaciones. Por un lado, la abliteracion de huihui-ai, que proyecta fuera de los pesos una direccion de rechazo y elimina buena parte de las negativas del modelo original. Por otro, un parche de cabeza de salida denominado Wisp v3.5, que sustituye unicamente el tensor `output.weight` para suprimir caracteres chinos y de otros alfabetos en respuestas en tailandes, subpalabras inglesas pegadas y fugas de texto posterior a las etiquetas think.
 
-La relevancia de esta ficha radica en que combina cuatro transformaciones sobre el modelo base (fine-tune, ablacion, parche de idioma y cuantizacion agresiva) y en que el autor documenta con detalle el proceso y las mediciones de rendimiento sobre un motor especifico (Basalt-RTX40). Es un caso representativo de la cadena de derivaciones que caracteriza al ecosistema open source actual.
+La relevancia practica es doble: es una cuantizacion IQ3_XXS de un MoE de 35B que cabe en hardware de consumo, y ofrece soporte de imagen-texto (pipeline image-text-to-text) junto con un ajuste especifico para tailandes. La ficha se centra en lo que el autor documenta; muchos datos de arquitectura y entrenamiento del modelo base no aparecen en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), derivada de Qwen4-35B-A3B |
-| Parametros totales | 35.000 millones (aproximado, segun nombre del modelo) |
-| Parametros activos | 3.000 millones (aproximado, segun nombre del modelo) |
-| Longitud de contexto | 233.000 tokens probados por el autor; el ejemplo de llama.cpp usa 32.768 |
-| Tipos de cuantizacion | IQ3_XXS (shard 1); cabeza de salida en Q8_0; n-gram table en BF16 o Q8_0; proyector visual en BF16 |
-| Idiomas soportados | Tailandes (th), ingles (en) |
+| Arquitectura | Transformer MoE (mixture-of-experts), segun la nomenclatura A3B del nombre; detalles de capas y expertos no disponibles |
+| Parametros totales | 35B |
+| Parametros activos | 3B (inferido de la denominacion A3B; no confirmado en la model card) |
+| Longitud de contexto | 233K tokens citados en las mediciones del autor con el pack Basalt; no se detalla el limite oficial del modelo base |
+| Tipos de cuantizacion | IQ3_XXS (GGUF); la cabeza de salida `output.weight` se reescribe en Q8_0 |
+| Idiomas soportados | tailandes (th) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (multi-shard, 2 ficheros) |
+| Formato de pesos | GGUF, en dos shards; el shard 1 contiene los pesos y el shard 2 la tabla n-gram (BF16 de 40,96 GB o Q8_0 de 21,76 GB); proyector de vision `mmproj-Qwen4-35B-A3B-BF16.gguf` (0,90 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamano. Sobre esa base, UkisAI aplico un fine-tune denominado Swift, disenado para reducir aproximadamente a la mitad los tokens de razonamiento empleados en la generacion. Posteriormente, huihui-ai aplico una ablacion que proyecta fuera de los pesos la direccion de rechazo, de modo que el modelo responde a solicitudes que el original rechazaria.
+El modelo es una mezcla de expertos derivada de Qwen4-35B-A3B. El autor no documenta en la model card la arquitectura interna (numero de capas, expertos, dimensiones) ni el proceso de entrenamiento del modelo base. Lo que si se detalla es la cadena de derivacion: se parte de la cuantizacion IQ3_XXS de huihui-ai (`ukisai-Swift/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`), se toma el `lm_head.weight` en BF16 de Qwen/Qwen4-35B-A3B (identico al de Swift, ya que la abliteracion no toca esa cabeza) y se ejecuta Wisp con la receta `recipes/swift-thai-v35.wisp` sobre activaciones en tailandes con `--budget 0`.
 
-La contribucion especifica de esta ficha es el parche Wisp v3.5 sobre la cabeza de salida. El autor parte del GGUF abliterado de huihui-ai, toma el `lm_head.weight` en BF16 del Qwen4-35B-A3B original y ejecuta Wisp con un detector Ridge de rango 3 y una mascara de 248.320 tokens, con un cambio relativo de 0,272 en la cabeza. El resultado se escribe en Q8_0 y los otros 910 tensores se copian byte a byte. El objetivo del parche es suprimir la aparicion de caracteres chinos u otros scripts extranos, la union indebida de subpalabras en ingles y las fugas posteriores a las etiquetas think en respuestas en tailandes. No se dispone de informacion sobre el volumen de tokens de entrenamiento ni sobre la composicion del dataset.
+Wisp resuelve un detector Ridge en forma cerrada de rango 3 mas una mascara de 248.320 tokens y los fusiona en `output.weight`, con un cambio relativo de 0,272. La cabeza se escribe en Q8_0 (la fuente era Q6_K, lo que anade unos 123 MB al fichero) y los otros 910 tensores se copian byte a byte. El resultado es, por tanto, un modelo abliterado con una cabeza de salida reentrenada para reducir contaminacion de escrituras no deseadas en tailandes. La abliteracion implica que la direccion de rechazo se ha eliminado de los pesos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento reducido (fine-tune Swift), lo que disminuye el numero de tokens de razonamiento por respuesta.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con proyector visual separado en BF16.
-- Generacion de codigo y matematicas, heredada de las capacidades del modelo base Qwen4.
-- Soporte de conversaciones multi-turno con contexto largo, con hasta 233.000 tokens probados.
-- Generacion en tailandes con correccion de deriva de script mediante el parche Wisp v3.5.
-- Generacion en ingles como segundo idioma declarado.
-- Capacidad de respuesta sin rechazo en solicitudes que el modelo original denegaria, por efecto de la ablacion.
-- Soporte de decodificacion especulativa mediante MTP y DFlash 2 en el motor Basalt.
+- Generacion de texto y razonamiento en modo "thinking", con un ajuste Swift que reduce el consumo de tokens de razonamiento a aproximadamente la mitad.
+- Capacidad multimodal de imagen a texto (pipeline image-text-to-text), mediante el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf`.
+- Salida en tailandes con supresion de caracteres chinos y de otros alfabetos, de subpalabras inglesas pegadas y de fugas posteriores a las etiquetas think, gracias al parche Wisp v3.5.
+- Soporte de ingles ademas de tailandes.
+- Comportamiento abliterado: responde a solicitudes que el modelo original rechaza.
+- Decodificacion especulativa disponible en el motor Basalt (MTP / DFlash 2) segun las mediciones del autor.
+- Soporte de tool calling y de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente en tailandes: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 233.000 tokens y al parche Wisp, que evita la mezcla de scripts en las respuestas.
-- Procesamiento de documentos escaneados con OCR y comprension visual: la torre de vision en BF16 permite extraer y resumir informacion de imagenes dentro de un pipeline de digitalizacion.
-- Generacion de codigo en produccion: las capacidades heredadas de Qwen4 permiten autocompletar y revisar codigo, con la ventaja de un coste por token reducido al activar solo 3.000 millones de parametros.
-- Asistente local en una estacion de trabajo: con 12 GB de VRAM y unos 30 GB de RAM del sistema, el modelo se puede servir en una RTX 4070 Ti para tareas de asistencia sin conexion.
-- Investigacion sobre alineacion y seguridad: al estar abliterado, sirve para estudiar el comportamiento de modelos sin la direccion de rechazo y para evaluar mecanismos de salvaguarda externos.
-- Traduccion y localizacion th-en: el parche de cabeza de salida reduce las fugas de caracteres extranjeros, lo que mejora la calidad de las traducciones al tailandes.
-- Despliegue en entornos con recursos limitados: la cuantizacion IQ3_XXS y el reparto de expertos entre VRAM y CPU permiten ejecutar un MoE de 35.000 millones en hardware de consumo.
+- Atencion al cliente en tailandes: el modelo responde en tailandes con menor contaminacion de caracteres extranos, lo que reduce la necesidad de postprocesado en conversaciones multi-turno.
+- Asistentes conversacionales en entornos donde se requiere que el modelo no aplique negativas por defecto: al estar abliterado, puede usarse en dominios creativos o de simulacion con salvaguardas propias.
+- Analisis de imagenes con descripcion en texto: el proyector de vision permite tareas de image-to-text sobre el mismo checkpoint.
+- Inferencia en hardware de consumo: la cuantizacion IQ3_XXS de un MoE de 35B con 3B activos permite ejecutarlo en una GPU de 12 GB con unos 30 GB de RAM del sistema segun el autor.
+- Procesamiento de contexto largo: con 233K tokens de contexto medidos, es adecuado para resumen de documentos extensos o recuperacion sobre corpus largos.
+- Integracion en pipelines de razonamiento eficiente: el ajuste Swift reduce el gasto de tokens de razonamiento, lo que abarata tareas de clasificacion o extraccion con cadena de pensamiento.
+- Despliegue local con llama.cpp o LM Studio en plataformas sin GPU NVIDIA RTX 40 (AMD, Apple, NVIDIA antiguas o solo CPU), segun indica el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor si documenta mediciones de velocidad en un RTX 4070 Ti de 12 GB con el motor Basalt-RTX40:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni equivalentes). El autor si reporta mediciones de rendimiento del motor Basalt sobre una RTX 4070 Ti de 12 GB:
 
-| Metrica | Valor medido |
+| Medicion | Valor |
 |---|---|
 | Decodificacion en respuestas cortas | 170-180 tok/s |
-| Prefill a 233K tokens de contexto | ~38 s |
-| Decodificacion a 233K tokens de contexto | 140-150 tok/s |
-| Prueba de aguja (needle test) a 233K | 12/12 |
-| Comparativa Basalt vs Strata (SC117) | 131 vs 123 tok/s (version temprana); 170 vs 123 tok/s (version actual) |
-| Tareas de vision (Basalt vs Strata) | 89 s vs 167 s |
+| Prefill a contexto de 233K tokens | ~38 s |
+| Decodificacion a contexto de 233K tokens | 140-150 tok/s |
+| Prueba needle a 233K tokens | 12/12 |
+| Comparativa Basalt vs Strata (pesos SC117) | 131 vs 123 tok/s (version temprana); 170 vs 123 tok/s (version actual) |
+| Tareas de vision | 89 s vs 167 s (Basalt aprox. 2x mas rapido que Strata) |
 
-El autor indica que no ha comparado el rendimiento con llama.cpp.
+El autor indica explicitamente que no ha comparado con llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12 GB para el shard 1 en IQ3_XXS con reparto de expertos entre GPU y CPU; el pack Basalt completo ocupa unos 29 GB de disco.
-- GPU recomendadas: NVIDIA RTX 40 (Ada, sm_89) con 12 GB o mas para el motor Basalt-RTX40; para RTX 50 (Blackwell) se indica el Basalt upstream; otras GPU deben usar el GGUF con llama.cpp o LM Studio.
-- RAM del sistema: unos 30 GB libres junto a la GPU de 12 GB.
-- Software: CUDA Toolkit 13 y Python 3.12 o superior para Basalt; llama.cpp con soporte de Qwen4 para el GGUF.
-- Opciones de despliegue: llama.cpp (con `--ple` para la n-gram table y `--mmproj` para vision), LM Studio, Basalt-RTX40.
-- Latencia y throughput: 170-180 tok/s en decodificacion corta y 140-150 tok/s a contexto largo en el hardware medido; no hay datos de latencia en otras configuraciones.
+- VRAM: el autor recomienda 12 GB o mas para el pack Basalt en RTX 40; no se da una cifra de VRAM para el GGUF con llama.cpp.
+- GPU recomendadas: NVIDIA RTX 40 (Ada, sm_89) para Basalt-RTX40; para RTX 50 (Blackwell) se indica el Basalt upstream; para AMD, Apple, NVIDIA antiguas o solo CPU se recomienda este GGUF con llama.cpp o LM Studio.
+- RAM del sistema: unos 30 GB libres junto a una GPU de 12 GB en el caso de Basalt.
+- Disco: unos 29 GB para el pack Basalt; el repo GGUF ocupa 15,7 GB (shard 1), mas el shard 2 (40,96 GB en BF16 o 21,76 GB en Q8_0) y el proyector de vision (0,90 GB).
+- Software: CUDA Toolkit 13 y Python 3.12+ para Basalt; llama.cpp con soporte Qwen4 para el GGUF. El autor no ha probado este GGUF en llama.cpp ni en LM Studio.
+- Latencia y throughput: ver tabla de benchmarks (170-180 tok/s en respuestas cortas, 140-150 tok/s a 233K tokens en RTX 4070 Ti).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este modelo (Swift-Qwen4-35B-A3B abliterated Wisp) | 35B totales / 3B activos | 233K probados | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | Pesos originales en Hugging Face |
-| ukisai/Swift-Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | Apache 2.0 | Fine-tune en Hugging Face |
-| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF abliterado en Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (IQ3_XXS, Wisp v3.5) | 35B totales / 3B activos | 233K medidos | 170-180 tok/s en RTX 4070 Ti (Basalt) | Apache 2.0 | GGUF en Hugging Face |
+| ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B / 3B | no disponible | no disponible | Apache 2.0 (heredada) | GGUF |
+| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF | 35B / 3B | no disponible | no disponible | Apache 2.0 | GGUF |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | no disponible | Apache 2.0 | pesos originales |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La diferencia con los tres anteriores es que este checkpoint incorpora el parche Wisp v3.5 en la cabeza de salida y solo modifica un tensor respecto al GGUF abliterado de huihui-ai.
 
 ## Limitaciones y advertencias
 
-- El modelo esta abliterado: responde a solicitudes que el original rechazaria, por lo que requiere salvaguardas externas antes de exponerlo a terceros.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
-- El parche Wisp v3.5 esta disenado para tailandes; su efecto sobre otros idiomas no esta documentado.
-- La cuantizacion IQ3_XXS introduce perdida de precision respecto a los pesos originales en BF16.
-- El autor no ha probado este GGUF concreto en llama.cpp ni en LM Studio; solo lo ha validado en Basalt-RTX40 tras conversion a `.basalt`.
-- El shard 2 (n-gram table) y el proyector visual no se incluyen en este repositorio y deben obtenerse del repositorio de UkisAI.
-- El rendimiento medido corresponde a una unica configuracion de hardware (RTX 4070 Ti de 12 GB) y no es extrapolable a otras GPU.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el usuario.
+- Modelo abliterado: se ha eliminado la direccion de rechazo de los pesos, por lo que responde a solicitudes que el original rechaza. El autor advierte que es responsabilidad del usuario anadir salvaguardas antes de exponerlo a terceros.
+- Riesgo de alucinacion: no se documenta; al ser un modelo de razonamiento con etiquetas think, puede generar cadenas de pensamiento erroneas.
+- Idiomas: solo se declaran tailandes e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- La cuantizacion IQ3_XXS implica perdida de precision frente a BF16; no se han publicado evaluaciones comparativas de calidad.
+- El shard 2 (tabla n-gram) y el proyector de vision no estan incluidos en este repo: hay que obtenerlos de ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF y renombrarlos o pasarlos con `--ple` y `--mmproj`.
+- El autor no ha ejecutado este GGUF en llama.cpp ni en LM Studio; solo ha probado los mismos pesos convertidos a `.basalt`.
+- Licencia Apache 2.0: permite uso comercial, pero el comportamiento abliterado puede implicar obligaciones adicionales segun la jurisdiccion.
+- El repositorio tiene 0 likes y 1019 descargas en el momento de la consulta; es un artefacto comunitario sin validacion externa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bleachht/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fine-tune Swift de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- GGUF de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Hugging Face: https://huggingface.co/bleachht/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF
+- Modelo base Swift-Qwen4-35B-A3B: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- GGUF base de Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Abliteracion de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF
-- Pack Basalt de estos pesos: https://huggingface.co/bleachht/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Pack Basalt recomendado por el autor: https://huggingface.co/bleachht/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-TH-Wisp-Basalt
 - Motor Basalt-RTX40: https://github.com/FahadAlAlawi/basalt-RTX40
 - Motor Basalt upstream: https://github.com/jesdga95/basalt

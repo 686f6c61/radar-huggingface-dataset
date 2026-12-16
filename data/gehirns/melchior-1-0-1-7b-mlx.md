@@ -2,122 +2,105 @@
 
 ## Resumen
 
-melchior-1.0-1.7B-MLX es un modelo de lenguaje de 1.728.801.536 parámetros (1,73B) desarrollado por GEHIRNS, primera entrega de su línea "Melchior" dentro de la familia MAGI de modelos de densidad ternaria. Se trata de un ajuste fino destilado a partir de Triolet-1.7B de LISNlab, que a su vez es un reentrenamiento con pesos ternarios (−1, 0, +1, con una escala por cada 128 valores) del LFM3-1.7B de Liquid AI. La arquitectura subyacente es LFM3, un transformer de 24 capas con vocabulario de 128K tokens.
+melchior-1.0-1.7B-MLX es un modelo de generacion de texto de 1,73 mil millones de parametros reales desarrollado por GEHIRNS, publicado en formato MLX para Apple Silicon. Se trata de un fine-tuning por destilacion de Triolet-1.7B (a su vez un reentrenamiento ternario de LFM3-1.7B de Liquid AI) en el que GEHIRNS almacena los embeddings de tokens en forma ternaria, reajusta las escalas y los pesos en coma flotante pequenos, y ensena al modelo su nombre. Es el primer modelo de la linea MAGI de GEHIRNS, orientada a modelos diminutos de alta densidad.
 
-La propuesta central del modelo es la eficiencia en memoria y velocidad en hardware Apple Silicon mediante MLX: almacena la tabla de embeddings (también capa de salida, con pesos atados) en forma ternaria de 2 bits con escalas FP16, reduciendo el fichero de pesos a 462,1 MB. Según la model card, alcanza 1,63 GiB de memoria pico a 32K de contexto en un Apple M2 Pro de 16 GB, frente a 3,73 GiB del LFM3-1.7B en BF16, manteniendo el 71,2% de la puntuación de benchmark del original (82,5%) y multiplicando por 1,6 la capacidad por GiB.
+Su relevancia radica en la eficiencia: con pesos ternarios (codigos de 2 bits, 16 por cada U32) y una cache KV de 4 bits, el modelo ocupa 697 MiB (0,68 GiB) en un contexto de 32K, frente a los 3,73 GiB de LFM3-1.7B en BF16, lo que supone 5,5 veces menos memoria y una densidad de capacidad de 2,419 por GiB. El fichero de pesos pesa 462,1 MB y el repositorio completo 0,5 GB.
 
-Es relevante ahora porque demuestra que la cuantización ternaria aplicada también a los embeddings permite ejecutar un modelo de 1,7B con contexto de 32K en un portátil con 16 GB de RAM unificada, con una velocidad de decodificación de 169 tok/s por stream, más de tres veces la del modelo base en el mismo hardware. El modelo está orientado a inglés y su licencia es lfm1.0 (marcada como "other" en el Hub).
+La arquitectura es de tipo transformer con 24 capas y un vocabulario de 128K tokens. El modelo esta orientado a generacion de texto conversacional en ingles y su licencia es LFM Open v1.0 (lfm1.0), con etiqueta de licencia "other" en el Hub.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer LFM3 (24 capas, vocabulario de 128K tokens, pesos atados entre embedding y capa de salida) |
-| Parámetros totales | 1.728.801.536 (1,73B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (probado a 32K) |
-| Tipos de cuantización | Ternaria (−1, 0, +1) con una escala FP16 por cada 128 valores en proyecciones y embeddings; escalas, RMSNorm, gates de atención y kernels de convolución en FP16; activaciones y caché KV en float32 |
-| Idiomas soportados | inglés (en); el set de identidad incluye también francés |
-| Licencia | lfm1.0 (etiquetada como "other" en el Hub) |
-| Formato de pesos | safetensors (repositorio MLX, librería mlx); requiere custom_code; tamaño del repo 0,5 GB; fichero de pesos 462,1 MB |
+| Arquitectura | Transformer (LFM3, linea Liquid AI), pesos ternarios |
+| Parametros totales | 1.728.801.536 (1,73B reales; el widget del Hub muestra ~0,1B por el empaquetado ternario) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32K tokens (evaluado a 32K en la model card) |
+| Tipos de cuantizacion | Ternaria nativa (-1, 0, +1, una escala por cada 128); cache KV opcional de 4 bits |
+| Idiomas soportados | Ingles (en) |
+| Licencia | LFM Open v1.0 (lfm1.0), etiquetada como "other" |
+| Formato de pesos | MLX safetensors (libreria mlx, mlx-lm) |
+| Modelo base | LISNlab/Triolet-1.7B |
+| Tamano del fichero de pesos | 462,1 MB |
+| Capas | 24 |
+| Vocabulario | 128K tokens |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura LFM3 de Liquid AI a través de Triolet-1.7B: un transformer de 24 capas con vocabulario de 128.000 tokens y atención híbrida (la model card menciona seis capas de atención completa, lo que implica capas con atención lineal en el resto). Los códigos ternarios de las proyecciones son los de Triolet y permanecieron congelados durante el ajuste. La innovación de GEHIRNS consiste en almacenar además el embedding de tokens (tabla atada, 524 MB en BF16 en el export MLX de Triolet) en la misma forma ternaria de 2 bits con una escala FP16 por grupo de 128 valores, tras verificar que los 2.048.000 grupos quedaban dentro del 2% de una rejilla ternaria (error de reexpansión del 0,33% del valor máximo).
+El modelo parte de LFM3-1.7B de Liquid AI y pasa por Triolet-1.7B de LISN, un reentrenamiento con pesos ternarios (-1, 0, +1 con una escala unica por cada grupo de 128 pesos). GEHIRNS toma los codigos ternarios de Triolet y los conserva, pero almacena tambien el token embedding en la misma forma ternaria, reajusta las escalas y los pesos en coma flotante pequenos mediante destilacion, y ensena al modelo su nombre. Los codigos ternarios son los de Triolet.
 
-El ajuste consistió en 600 pasos de destilación de vocabulario completo desde Triolet sobre texto de WikiText-2 y GSM8K-train, mezclado con un pequeño conjunto de identidad de 174 conversaciones en inglés y francés, con modo thinking activado y desactivado, para enseñar al modelo su nombre. Solo se actualizaron las escalas FP16 (como multiplicadores), los pesos de RMSNorm, los gates de atención y los kernels de convolución. La model card indica que una variante de 20 capas (cuatro capas eliminadas y regeneradas) bajaba al 44,4% en el benchmark y no se publicó. No se documenta RLHF ni DPO.
+El empaquetado ternario usa codigos de 2 bits almacenados 16 por cada entero de 32 bits (U32), lo que explica que el recuento de parametros del Hub (~0,1B) no coincida con el recuento real (1,73B). La model card menciona un modo de razonamiento con etiquetas think, con un maximo de 4.096 tokens de pensamiento antes de forzar la respuesta (hasta 1.536 tokens adicionales). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés, con modo thinking (etiquetas think) y un presupuesto de hasta 4.096 tokens de razonamiento antes de forzar la respuesta.
-- Razonamiento matemático y de sentido común (GSM8K, ARC-Challenge, OpenBookQA, WinoGrande en el benchmark propio).
-- Generación de código (HumanEval+, MBPP+, LiveCodeBench) y resolución de problemas algorítmicos.
-- Tool calling / function calling: la suite ToolCall del benchmark usa 42 ítems del Berkeley Function-Calling Leaderboard v3 "simple", con 35 de 42 superados.
-- Razonamiento multi-paso mediante el modo thinking, con una tasa de bucles del 0,4% de las trazas.
-- Capacidades multilingües limitadas: el modelo está declarado solo en inglés, aunque el ajuste de identidad incluyó francés.
-- No se documentan capacidades de visión ni audio.
+- Generacion de texto conversacional en ingles.
+- Razonamiento con modo de pensamiento (etiquetas think), limitado a 4.096 tokens de pensamiento en la evaluacion.
+- Capacidad de codigo y matematicas inferida de los benchmarks evaluados (12 suites del benchmark de GEHIRNS, 42 tareas por suite), aunque no se detallan los nombres de las suites.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles.
+- Capacidades de vision o audio: no disponibles.
+- Ejecucion en Apple Silicon mediante MLX y mlx-lm.
 
 ## Casos de uso
 
-- Asistente local en portátiles Apple Silicon: con 1,63 GiB de memoria pico a 32K de contexto en un M2 Pro de 16 GB, permite mantener conversaciones largas con contexto extenso sin agotar la RAM unificada, algo inviable con el modelo base en BF16 (3,73 GiB).
-- Generación de código en entornos con recursos limitados: sus resultados en HumanEval+ (33/42) y MBPP+ (27/42) lo hacen utilizable para autocompletado y explicación de código en editores o CLI locales, donde la latencia de 169 tok/s por stream ofrece respuestas casi interactivas.
-- Automatización de atención al cliente con contexto largo: la ventana de 32K tokens permite procesar historiales de conversación e instrucciones de producto extensas en una sola pasada, con un coste de memoria de 1,00 GiB si se usa caché KV de 4 bits (estimación de la model card).
-- Agentes con tool calling en pipelines ligeros: el soporte de function calling (35/42 en BFCL simple) permite integrarlo en flujos de automatización que invocan APIs o herramientas, ejecutándose en el propio dispositivo sin depender de servicios en la nube.
-- Procesamiento por lotes en hardware de gama consumer: la relación capacidad por GiB (1,100, o 1,804 con caché KV de 4 bits) lo hace adecuado para servir varias tareas de clasificación, extracción o resumen en máquinas modestas.
-- Investigación sobre cuantización ternaria y eficiencia: sirve como referencia reproducible para estudiar el impacto de almacenar embeddings en forma ternaria, con métricas publicadas de KL (0,007) y acuerdo top-1 (95,4%) frente a Triolet.
-- Prototipado educativo y demos offline: su tamaño de 462,1 MB de pesos y su ejecución vía MLX/mlx-lm permiten distribuirlo y ejecutarlo en entornos sin GPU dedicada.
+- Asistentes conversacionales locales en Mac: el modelo cabe en 697 MiB con cache KV de 4 bits a 32K de contexto, lo que permite mantener conversaciones multi-turno largas en equipos Apple Silicon de 16 GB sin competir por memoria con otras aplicaciones.
+- Aplicaciones de escritorio con IA embebida: al ocupar menos de 1 GiB en inferencia, puede integrarse en apps nativas de macOS que necesiten generacion de texto sin depender de la nube ni de GPU dedicadas.
+- Prototipado rapido de pipelines de generacion: con MLX y mlx-lm, los desarrolladores pueden iterar sobre prompts y flujos conversacionales en un portatil con M2 Pro sin infraestructura adicional.
+- Razonamiento con modo think para tareas de analisis breve: el modelo puede dedicar hasta 4.096 tokens a razonar antes de responder, util para clasificacion, extraccion de datos o resumen en ingles.
+- Evaluacion comparativa de tecnicas de cuantizacion: sirve como caso de estudio de pesos ternarios y cache KV de 4 bits, con metricas publicadas de memoria y rendimiento frente a BF16.
+- Despliegue en entornos con restricciones de memoria: escenarios de edge computing en Apple Silicon donde el presupuesto de RAM es inferior a 1 GiB y se requiere un contexto de 32K.
+- Fine-tuning ligero o destilacion sobre el modelo base: al estar bajo licencia LFM Open v1.0 y derivar de Triolet, puede servir de punto de partida para adaptaciones especificas en ingles.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card: 504 tareas (42 por suite, 12 suites), ejecutadas en un Apple M2 Pro de 16 GB con MLX 0.32.4 y mlx-lm 0.32.2, thinking activado con máximo de 4.096 tokens, decodificación greedy y sin system prompt.
+La model card publica resultados sobre 504 tareas (42 por cada una de las 12 suites del benchmark de GEHIRNS) ejecutadas en un Apple M2 Pro de 16 GB con MLX 0.32.4 y mlx-lm 0.32.2, con modo think activado (maximo 4.096 tokens de pensamiento), decodificacion greedy y sin system prompt.
 
-| Métrica | LFM3-1.7B BF16 | Triolet-1.7B (MLX) | melchior-1.0-1.7B |
-|---|---|---|---|
-| Puntuación benchmark (504 tareas) | 82,5% | 71,6% | 71,2% |
-| Intervalo 95% (bootstrap) | 79,6–85,5 | 68,3–75,2 | 67,7–74,8 |
-| Memoria a 32K de contexto (GiB) | 3,73 | 3,02 | 1,63 |
-| Capacidad por GiB | 0,674 | 0,602 | 1,100 |
-| Memoria a 32K con caché KV 4 bits (GiB) | 3,46 | 2,38 | 1,00 |
-| Capacidad por GiB con caché KV 4 bits | 0,727 | 0,763 | 1,804 |
-| Pesos en memoria (GiB) | 3,22 | 0,85 | 0,43 |
-| Velocidad de decodificación (tok/s, 1 stream) | 49 | 50 | 169 |
-| Tokens de thinking medios | 1.252 | 1.545 | 1.473 |
-| Agota el presupuesto de 4.096 tokens | 13,1% | 17,3% | 17,5% |
-| Thinking termina en bucle | 0,0% | 0,6% | 0,4% |
+| Metrica | LFM3-1.7B BF16 (3,73 GiB) | Triolet-1.7B MLX (3,02 GiB) | melchior-1.0-1.7B (1,63 GiB) | melchior-1.0-1.7B + KV 4 bits (0,68 GiB) |
+|---|---|---|---|---|
+| Memoria a 32K de contexto (GiB) | 3,73 | 3,02 | 1,63 | 0,68 |
+| Puntuacion relativa frente a LFM3 BF16 | 100% | no disponible | 71,2% | 82% |
+| Densidad de capacidad (por GiB) | 0,674 | 0,602 | 1,100 | 2,419 |
+| Velocidad de decodificacion relativa | 1x | no disponible | no disponible | 3,4x (o 3,6x segun el texto) |
 
-Resultados por suite (tareas superadas de 42):
-
-| Suite | LFM3-1.7B BF16 | Triolet-1.7B | melchior-1.0-1.7B |
-|---|---|---|---|
-| HumanEval+ | 38 | 32 | 33 |
-| MBPP+ | 31 | 28 | 27 |
-| LiveCodeBench | 16 | 6 | 7 |
-| GSM8K | 41 | 36 | 38 |
-| ARC-Challenge | 42 | 38 | 37 |
-| MMLU | 37 | 27 | 24 |
-| HellaSwag | 29 | 28 | 32 |
-| WinoGrande | 34 | 29 | 28 |
-| OpenBookQA | 40 | 38 | 35 |
-| SciQ | 41 | 38 | 38 |
-| TruthfulQA | 30 | 24 | 25 |
-| ToolCall (BFCL simple) | 37 | 37 | 35 |
-
-La model card señala que la diferencia de precisión frente a Triolet no es medible (24 tareas que solo resuelve melchior, 26 solo Triolet; test de signos exacto p = 0,89), mientras que frente al base BF16 la diferencia es significativa (13 vs 70; p < 0,001). En la distribución propia de Triolet (16 fragmentos de WikiText-2 y 16 chats de GSM8K, 512 tokens), la divergencia KL es 0,007 y el acuerdo top-1 del 95,4%.
+La model card indica ademas que con cache KV de 4 bits el modelo es 3,4 veces mas rapido decodificando y ofrece 3,6 veces la capacidad por GiB de LFM3-1.7B BF16. No se publican puntuaciones absolutas por suite (MMLU, HumanEval, GSM8K u otras) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: 0,43 GiB solo para pesos en memoria; 1,63 GiB de memoria pico a 32K de contexto con caché KV por defecto; 1,00 GiB con caché KV de 4 bits (cifra calculada, no ejecutada, según la model card).
-- Hardware de referencia probado: Apple M2 Pro con 16 GB de memoria unificada, MLX 0.32.4 y mlx-lm 0.32.2.
-- GPU recomendadas: el formato es MLX, por lo que el destino natural son chips Apple Silicon (series M1, M2, M3, M4). No se documenta soporte para CUDA ni ROCm en la información disponible.
-- Cabe en GPU consumer: sí, en cualquier Mac con al menos 16 GB de memoria unificada según las pruebas publicadas; no hay datos para GPUs discretas.
-- Opciones de despliegue: MLX y mlx-lm (librería declarada); el repositorio requiere custom_code. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 169 tok/s en decodificación con un solo stream en M2 Pro de 16 GB (frente a 49 del BF16 y 50 de Triolet en el mismo equipo). No se publican cifras de prefill ni de throughput agregado.
+- VRAM/RAM estimada para inferencia: 1,63 GiB con cache por defecto a 32K de contexto; 0,68 GiB (697 MiB) con cache KV de 4 bits a 32K; el fichero de pesos ocupa 462,1 MB.
+- GPU recomendadas: Apple Silicon (el modelo esta en formato MLX y la evaluacion se hizo en un Apple M2 Pro de 16 GB). No hay soporte nativo para CUDA en la informacion disponible.
+- Cabe en GPU consumer: si, en equipos Apple Silicon con al menos 16 GB unificados; no se reportan pruebas en GPUs NVIDIA.
+- Opciones de despliegue: MLX y mlx-lm (Apple Silicon). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: la model card reporta 3,4 veces mas velocidad de decodificacion que LFM3-1.7B BF16 con cache KV de 4 bits, pero no da tokens por segundo absolutos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Puntuación benchmark | Memoria a 32K | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Memoria a 32K | Puntuacion relativa | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| melchior-1.0-1.7B-MLX | 1,73B (ternario) | 32K | 71,2% (504 tareas) | 1,63 GiB | lfm1.0 | Hugging Face, formato MLX |
-| Triolet-1.7B (MLX) | 1,7B (ternario) | 32K | 71,6% (504 tareas) | 3,02 GiB | no disponible en la información | Hugging Face (LISNlab) |
-| LFM3-1.7B BF16 | 1,7B | 32K | 82,5% (504 tareas) | 3,73 GiB | no disponible en la información | Hugging Face (LiquidAI) |
+| melchior-1.0-1.7B + KV 4 bits | 1,73B (ternario) | 32K | 0,68 GiB | 82% (base LFM3 BF16) | LFM Open v1.0 | MLX (Apple Silicon) |
+| melchior-1.0-1.7B | 1,73B (ternario) | 32K | 1,63 GiB | 71,2% | LFM Open v1.0 | MLX (Apple Silicon) |
+| Triolet-1.7B (MLX) | 1,7B (ternario) | no disponible | 3,02 GiB | no disponible | no disponible | MLX |
+| LFM3-1.7B BF16 | 1,7B | no disponible | 3,73 GiB | 100% (referencia) | no disponible | BF16 |
 
-La comparativa se limita a los tres modelos medidos en la model card con el mismo arnés de evaluación; no se dispone de datos de otros modelos de tamaño similar evaluados con estas 504 tareas, por lo que no se incluyen alternativas adicionales.
+La comparativa se limita a los tres modelos referenciados en la model card; no se dispone de datos de otros modelos de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin ganancia de precisión frente a Triolet: la mejora es de eficiencia (memoria y velocidad), no de calidad; la diferencia de 71,2% frente a 71,6% está dentro del ruido estadístico.
-- Pérdida notable frente al modelo base BF16: 11,3 puntos porcentuales en el benchmark (71,2% vs 82,5%), con caídas acusadas en MMLU (24 vs 37 de 42) y LiveCodeBench (7 vs 16 de 42).
-- Riesgo de alucinación: no se publican métricas específicas de factualidad más allá de TruthfulQA (25/42); el modo thinking agota el presupuesto de 4.096 tokens en el 17,5% de las trazas y termina en bucle en el 0,4%.
-- Idioma: declarado únicamente en inglés; el soporte de francés se limita al conjunto de identidad y no está evaluado.
-- Licencia lfm1.0: es necesario revisar los términos del fichero LICENSE del repositorio antes de cualquier uso comercial, ya que el Hub la etiqueta como "other".
-- Dependencia de MLX y custom_code: requiere la librería mlx y código personalizado del repositorio; no hay pesos GGUF ni soporte documentado para ecosistemas CUDA.
-- Caché KV y activaciones en float32 en el código heredado de Triolet, lo que supone 0,76 GiB de los 1,63 GiB a 32K; las cifras con caché KV de 4 bits son calculadas, no medidas.
-- Ecosistema muy pequeño: 0 descargas y 0 likes en el momento de la consulta, sin validación externa independiente.
-- El benchmark propio (GEHIRNS) no es público en su totalidad; la suite ToolCall usa ítems de BFCL v3 y el resto se extrae de la lista interna del benchmark, lo que limita la reproducibilidad externa.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- El rendimiento relativo es del 82% frente a LFM3-1.7B BF16 incluso en la configuracion optimizada, y del 71,2% con cache por defecto: hay una perdida de calidad medible frente al modelo original.
+- Los benchmarks publicados son propietarios (12 suites del benchmark de GEHIRNS) y no equivalen a MMLU, HumanEval o GSM8K, por lo que no son comparables directamente con resultados estandar de la literatura.
+- La licencia LFM Open v1.0 (lfm1.0) impone restricciones que deben revisarse antes de uso comercial; el Hub la etiqueta como "other".
+- El modelo esta empaquetado en formato MLX y depende de Apple Silicon y mlx-lm; no hay soporte documentado para CUDA, vLLM, llama.cpp ni Ollama.
+- El recuento de parametros del Hub (~0,1B) no refleja el tamano real (1,73B) por el empaquetado ternario, lo que puede confundir en herramientas que lean metadatos.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de seguridad, sesgo ni tasas de alucinacion en la informacion disponible.
+- El modelo tiene solo 141 descargas y 1 like en el Hub, lo que indica una validacion comunitaria muy limitada.
+- La model card menciona etiquetas think para el modo de razonamiento; el comportamiento exacto del formato de salida no esta detallado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GEHIRNS/melchior-1.0-1.7B-MLX
-- Modelo base Triolet-1.7B (LISNlab): https://huggingface.co/LISNlab/Triolet-1.7B
-- Modelo original LFM3-1.7B (Liquid AI): https://huggingface.co/LiquidAI/LFM3-1.7B
-- Datos del paper magi-1.0 (repositorio GEHIRNS): https://github.com/GEHIRNS/magi/tree/main/data
+- Modelo base (Triolet-1.7B): https://huggingface.co/LISNlab/Triolet-1.7B
+- Modelo original (LFM3-1.7B de Liquid AI): https://huggingface.co/LiquidAI/LFM3-1.7B
+- Perfil de GEHIRNS en Hugging Face: https://huggingface.co/GEHIRNS
+- Sitio web de GEHIRNS: https://gehirns.pages.dev/
+- Licencia: https://huggingface.co/GEHIRNS/melchior-1.0-1.7B-MLX/blob/main/LICENSE

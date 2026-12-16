@@ -2,81 +2,88 @@
 
 ## Resumen
 
-Indian Raga Intelligence es un conjunto de checkpoints entrenados para la clasificación de 10 ragas de la música clásica indostaní (Bageshree, Bhairav, Bhairavi, Bhoopali, DarbariKanada, Deshkar, Kafi, Malkauns, Todi y Yaman), además de análisis de similitud melódica entre géneros. Lo publica el usuario ChitrankDixit en Hugging Face bajo licencia MIT y con el pipeline declarado `audio-classification`. No se trata de un modelo de lenguaje generativo, sino de un artefacto de retrieval musical (MIR) compuesto por varios clasificadores ligeros.
+Indian Raga Intelligence es un conjunto de checkpoints de clasificación de audio desarrollado por ChitrankDixit para el reconocimiento de 10 ragas de música clásica hindustaní (Bageshree, Bhairav, Bhairavi, Bhoopali, DarbariKanada, Deshkar, Kafi, Malkauns, Todi y Yaman), además de análisis de similitud melódica entre géneros. No es un modelo de lenguaje generativo, sino un sistema de music information retrieval (MIR) compuesto por clasificadores ligeros (SVM con kernel RBF y cabezas MLP) que operan sobre características musicales derivadas de tono y sobre embeddings del modelo auto-supervisado MERT-v1-95M.
 
-El repositorio contiene cuatro ficheros de pesos: un SVM de línea base serializado con joblib (`baseline_svm.joblib`, 0,14 MB), dos modelos híbridos en PyTorch (`hybrid_hindustani_model.pt` y `hybrid_raga_model.pt`, 0,85 MB cada uno) y un modelo basado en características congeladas de MERT (`mert_frozen_hindustani_model.pt`, 1,65 MB). El tamaño total del repo es de 0,0 GB según los metadatos, lo que confirma que son pesos compactos y no un transformer completo.
+El sistema ofrece cuatro modos de inferencia complementarios: un baseline SVM sobre 35 dimensiones de características relativas al tono (Sa), un modo de transferencia con MERT congelado (embeddings de 1536 dimensiones), un modo híbrido de fusión tardía que combina ambas representaciones y alcanza el mejor rendimiento (Macro-F1 de 0,7400 y accuracy de 0,7667 en el split de test), y modos musicológicos avanzados (desambiguación de ragas con la misma escala mediante contornos de f0 y DTW de *pakad*, similitud entre géneros con abstención calibrada, y seguimiento de tala y laya).
 
-Es relevante para investigadores y desarrolladores que trabajen en análisis automático de música india, etiquetado de ragas en archivos de audio o sistemas de recomendación musical con criterios melódicos. La información pública disponible es escasa: no se detallan arquitecturas exactas, datos de entrenamiento ni métricas de evaluación.
+Es relevante ahora porque demuestra cómo combinar características musicales explícitas e invariantes al tono con embeddings profundos auto-supervisados permite superar ampliamente a cualquiera de las dos aproximaciones por separado en una tarea especializada y de bajos recursos, con checkpoints de menos de 2 MB que caben en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (combinación de SVM con scikit-learn y modelos PyTorch; se menciona MERT como extractor congelado en uno de los checkpoints) |
-| Parametros totales | No disponible |
+| Arquitectura | Ensemble de clasificadores: SVM RBF sobre características de tono (35-dim) + MLP sobre embeddings MERT-v1-95M congelado (1536-dim) + fusión tardía MLP (192 -> 96 -> 10) |
+| Parametros totales | No disponible (checkpoints de 0,14 MB a 1,65 MB; el backbone MERT-v1-95M de 95M parámetros se usa congelado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de clasificación de audio, no de texto) |
+| Longitud de contexto | No aplica (clasificación de audio; segmentos de 10 s a 24 kHz en el modo MERT) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo lingüístico) |
+| Idiomas soportados | No disponible (etiqueta de idioma `en` en la model card; la tarea es clasificación de audio) |
 | Licencia | MIT |
-| Formato de pesos | joblib (SVM) y PyTorch `.pt` (modelos híbridos y MERT congelado) |
+| Formato de pesos | `.joblib` (scikit-learn) y `.pt` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe cuatro checkpoints con estrategias distintas. `baseline_svm.joblib` es un clasificador SVM entrenado con scikit-learn sobre características no especificadas. Los dos modelos `hybrid_*` (0,85 MB) y el `mert_frozen_hindustani_model.pt` (1,65 MB) están implementados en PyTorch; el nombre del último sugiere el uso del modelo MERT (Music undERstanding model with large-scale self-supervised Training) como extractor de características congelado, sobre el que se entrena una cabeza clasificadora ligera.
+El sistema se compone de tres checkpoints principales. El baseline (`baseline_svm.joblib`, 0,14 MB) extrae un vector de 35 dimensiones normalizado respecto al tono (12 dimensiones de distribución de clases de tono relativas a Shadja/Sa, 12 dimensiones de chroma CQT, 7 dimensiones espectrales/dinámicas y 4 dimensiones de saliencia melódica y ratio de voz), lo escala con `StandardScaler` y lo clasifica con un `SVC` de kernel RBF. El modo MERT congelado (`mert_frozen_hindustani_model.pt`, 1,65 MB) usa `m-a-p/MERT-v1-95M` congelado sobre segmentos de 10 s a 24 kHz, con pooling temporal `mean_max_concat` (1536 dimensiones) y una cabeza `MERTClassifierHead` (LayerNorm -> Linear(1536, 128) -> GELU -> Dropout(0.2) -> Linear(128, 10)). El modo híbrido (`hybrid_hindustani_model.pt` y `hybrid_raga_model.pt`, 0,85 MB cada uno) fusiona tardíamente las 35 dimensiones musicales con las 1536 dimensiones de MERT mediante una MLP de 192 -> 96 -> 10.
 
-No se especifican en la información disponible el número de horas de audio de entrenamiento, la composición del dataset, el tipo de características acústicas (mel, CQT, embeddings de MERT) ni si se aplicaron técnicas de aumento de datos o validación cruzada. Tampoco se detalla si la similitud melódica entre géneros se implementa mediante embeddings o mediante distancia entre distribuciones de características.
+El entrenamiento se realizó sobre el dataset `neerajaabhyankar/hindustani-raag-small`, con un split de 360 grabaciones de entrenamiento y 30 de test, separado por grupos de grabación/fuente. No se dispone de información sobre número de tokens, composición detallada del dataset, ni uso de RLHF/DPO (no aplica a una tarea de clasificación). Una innovación destacable es la combinación de invarianza al tono (características relativas a Sa) con textura acústica profunda (MERT), que corrige la limitación de MERT de agrupar por separado la misma raga interpretada en diferentes alturas de Sa.
 
 ## Capacidades
 
-- Clasificación de audio en 10 clases de ragas hindustaníes: Bageshree, Bhairav, Bhairavi, Bhoopali, DarbariKanada, Deshkar, Kafi, Malkauns, Todi y Yaman.
-- Análisis de similitud melódica entre géneros musicales, según la descripción de la model card.
-- Inferencia sobre características extraídas de audio; el checkpoint MERT congelado sugiere uso de embeddings preentrenados de música.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües ni de visión.
-- No se documenta un modo "thinking" ni decodificación especulativa.
+- Clasificación de audio en 10 clases de raga hindustaní: Bageshree, Bhairav, Bhairavi, Bhoopali, DarbariKanada, Deshkar, Kafi, Malkauns, Todi y Yaman.
+- Extracción de características musicales invariantes al tono (pitch class distribution relativa a Sa, chroma CQT, saliencia melódica).
+- Embeddings profundos de audio mediante MERT-v1-95M congelado.
+- Fusión tardía de características musicales explícitas y embeddings profundos.
+- Desambiguación secuencial de ragas con la misma escala (p. ej. Bhoopali vs. Deshkar) mediante contornos continuos de f0, transiciones de swara 12x12 y matching DTW de *pakad*.
+- Similitud melódica entre géneros con afinidad de Bhattacharyya frente a centroides empíricos de raga.
+- Abstención calibrada en audio sin tono o atonal (flatness espectral > 0,15, ratio de voz < 0,15, score pico < 0,40).
+- Seguimiento de ritmo tala y laya con exportación a MIDI/notación.
+- Modo de inferencia en tiempo real mediante streaming de micrófono en la aplicación FastAPI.
 
 ## Casos de uso
 
-- Etiquetado automático de archivos de audio en bibliotecas de música clásica india: el clasificador de 10 clases permite asignar un raga a cada grabación y facilitar la catalogación de archivos etiquetados manualmente o sin metadatos.
-- Sistemas de recomendación musical basados en similitud melódica: la funcionalidad de cross-genre melodic similarity permite agrupar piezas de distintos géneros que comparten estructuras melódicas, útil en plataformas de descubrimiento musical.
-- Herramientas educativas para estudiantes de música indostaní: un clasificador ligero puede integrarse en aplicaciones que identifiquen el raga de una interpretación grabada por el alumno y comparen con la referencia.
-- Investigación en musicología computacional: los checkpoints sirven como línea base reproducible (SVM y modelos con MERT congelado) para comparar nuevas aproximaciones en reconocimiento de ragas.
-- Análisis de archivos etnográficos y colecciones de campo: clasificación rápida de grabaciones históricas para priorizar revisiones musicológicas.
-- Integración en pipelines de MIR (music information retrieval): el modelo puede actuar como módulo de clasificación de ragas dentro de un sistema mayor que combine detección de tempo, tonalidad y estructura.
+- Clasificación rápida de ragas en CPU: usar `baseline_svm.joblib` para etiquetar grabaciones en entornos sin GPU (unos 400 MB de RAM, sin descargar MERT), adecuado para ragas con escalas distintivas como Malkauns.
+- Análisis musicológico de grabaciones de archivo: el modo híbrido de fusión tardía ofrece la mayor exactitud (accuracy 0,7667) para catalogar colecciones de música clásica hindustaní.
+- Desambiguación de ragas con la misma escala: la combinación de contornos de f0, transiciones de swara y DTW de *pakad* permite distinguir pares como Bhoopali y Deshkar que comparten notas pero difieren en fraseo.
+- Sistemas de recomendación de música clásica: la similitud melódica entre géneros mediante afinidad de Bhattacharyya permite sugerir ragas relacionadas a partir de una consulta de audio.
+- Detección de audio no apto en pipelines de MIR: la abstención calibrada descarta automáticamente audio sin tono o atonal antes de clasificar, evitando falsos positivos.
+- Herramienta educativa interactiva: el dashboard FastAPI con inspector de *pakad*, reloj de tala y streaming de micrófono sirve para enseñar estructura de ragas y ciclos rítmicos en tiempo real.
+- Transcripción y exportación a MIDI/notación: el seguimiento de tala y laya permite generar partituras o archivos MIDI de interpretaciones, útil para documentación y análisis rítmico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en el split de test held-out (390 grabaciones, 360 train / 30 test, split por grupos de grabación/fuente):
+
+| Modo / Arquitectura | Representacion de entrada | Macro-F1 | Accuracy | ECE |
+|---|---|---|---|---|
+| Frozen MERT Head | Embeddings MERT de 1536-dim | 0,3440 | 0,4000 | 0,1794 |
+| Baseline Estimator (SVM) | Pitch y chroma relativos al tono, 35-dim | 0,6067 | 0,6000 | 0,2003 |
+| Hybrid Late Fusion | 35-dim musical + 1536-dim MERT | 0,7400 | 0,7667 | 0,1808 |
 
 ## Requisitos de hardware
 
-- Los checkpoints son muy ligeros (0,14 MB a 1,65 MB), por lo que la inferencia puede ejecutarse en CPU sin GPU dedicada.
-- No se requiere VRAM significativa; cualquier GPU consumer (por ejemplo, GTX 1650 o superior) puede ejecutar los modelos PyTorch, aunque probablemente no sea necesario.
-- El checkpoint basado en MERT congelado requiere cargar el extractor MERT subyacente, cuyo tamaño no se especifica en la información disponible; si se usa el MERT completo, la VRAM dependerá de ese modelo base.
-- Opciones de despliegue: Python con `torch`, `scikit-learn` y `joblib`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- Baseline SVM: aproximadamente 400 MB de RAM en CPU, sin necesidad de descargar MERT; inferencia muy rápida.
+- Modo MERT congelado: requiere cargar MERT-v1-95M (95M parámetros) más la cabeza MLP; apto para GPU consumer (RTX 3060 o superior) y también ejecutable en CPU con latencia mayor.
+- Modo híbrido: requiere MERT más el extractor de características musicales; misma huella que el modo MERT congelado.
+- Checkpoints muy pequeños (0,14 MB a 1,65 MB), por lo que el almacenamiento no es limitante; el cuello de botella es el backbone MERT.
+- Opciones de despliegue: aplicación FastAPI + Podman con los checkpoints montados en `/app/artifacts/checkpoints`; los checkpoints `.pt` se pueden cargar con PyTorch y el `.joblib` con scikit-learn.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Indian Raga Intelligence (este) | Clasificación de 10 ragas + similitud melódica | No disponible (checkpoints de 0,14–1,65 MB) | No aplica | MIT | Hugging Face |
-| MERT (Music undERstanding model) | Embeddings musicales auto-supervisados | No disponible en la información | No aplica | No disponible en la información | Hugging Face |
-| Modelos genéricos de clasificación de género musical (p. ej. basados en CNN sobre mel-espectrogramas) | Clasificación de géneros occidentales | No disponible | No aplica | Variable | Variable |
-
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas específicas de reconocimiento de ragas.
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia interna, los tres modos del propio sistema se comparan entre sí en la tabla de benchmarks: el híbrido supera al baseline SVM en 0,1333 de Macro-F1 y al MERT congelado en 0,3960 de Macro-F1.
 
 ## Limitaciones y advertencias
 
-- La información pública es muy escasa: no se documentan métricas de precisión, recall ni F1 por clase, lo que impide evaluar su fiabilidad real.
-- El conjunto de clases está limitado a 10 ragas; ragas fuera de esa lista no serán reconocidos correctamente.
-- No se especifica el dominio de entrenamiento (instrumentación, calidad de grabación, duración de los fragmentos), por lo que el rendimiento puede degradarse en grabaciones de campo o con ruido.
-- Riesgo de sesgo hacia las interpretaciones incluidas en el dataset de entrenamiento (posiblemente un subconjunto de artistas o estilos).
-- La licencia MIT permite uso comercial, pero al no documentarse el origen de los datos de entrenamiento no puede garantizarse la ausencia de restricciones sobre el audio utilizado.
-- El checkpoint `mert_frozen_hindustani_model.pt` depende de MERT; deben respetarse las licencias del modelo base subyacente, que no se detallan.
-- No apto para generación de audio, texto ni tareas fuera de la clasificación y similitud melódica.
+- El dataset de evaluación es muy pequeño (30 grabaciones de test) y carece de metadatos de intérprete, por lo que no se puede verificar aislamiento a nivel de artista y el rendimiento puede no generalizar a grabaciones de otros intérpretes o estilos.
+- MERT por sí solo no está normalizado respecto al tono: la misma raga interpretada en diferentes alturas de Sa se agrupa por separado si se usa únicamente el modo MERT.
+- El ECE del modo híbrido (0,1808) indica una calibración de probabilidades moderada; conviene aplicar calibración adicional si se usan las probabilidades en producción.
+- La abstención calibrada depende de umbrales heurísticos (flatness > 0,15, voiced ratio < 0,15, score pico < 0,40) que pueden requerir ajuste según el dominio de audio.
+- La licencia MIT permite uso comercial, pero el backbone MERT-v1-95M tiene su propia licencia que debe verificarse por separado.
+- El sistema cubre solo 10 ragas; audio de otras ragas o géneros puede clasificarse erróneamente como una de las 10 clases si no se activa la abstención.
+- No hay información sobre sesgos conocidos ni sobre el rendimiento en idiomas o contextos distintos al dataset de entrenamiento.
 
 ## Enlaces
 
-- [Hugging Face: ChitrankDixit/indian-raga-intelligence](https://huggingface.co/ChitrankDixit/indian-raga-intelligence)
+- Modelo en Hugging Face: https://huggingface.co/ChitrankDixit/indian-raga-intelligence
+- Dataset de entrenamiento: https://huggingface.co/datasets/neerajaabhyankar/hindustani-raag-small
+- Backbone MERT-v1-95M: https://huggingface.co/m-a-p/MERT-v1-95M

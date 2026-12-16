@@ -2,112 +2,95 @@
 
 ## Resumen
 
-Nemotron-Page-Elements-v3-Apple-Silicon-ANE es una conversión nativa para el Neural Engine de Apple del modelo nvidia/nemotron-page-elements-v3, un detector de layout documental basado en YOLOX con 54,15 millones de parámetros que opera a resolución 1024x1024. El trabajo de portabilidad lo firma el desarrollador independiente alexpospekhov, mientras que los pesos originales y el entrenamiento corresponden a NVIDIA. El modelo resuelve la detección de elementos estructurales en páginas de documentos (texto, títulos, tablas, gráficos) como paso previo a pipelines de extracción y RAG documental.
+Nemotron-Page-Elements-v3-Apple-Silicon-ANE es una conversión nativa a Apple Core AI Neural Engine del detector de layout documental nvidia/nemotron-page-elements-v3, un YOLOX de 54,15 millones de parámetros que opera a resolución 1024x1024. La conversión, publicada por el usuario alexpospekhov, ejecuta la inferencia al 100 % en el Neural Engine de 16 núcleos de los chips Apple Silicon, sin uso de la GPU Metal, y está pensada para detección de elementos de página (texto, títulos, tablas, gráficos) en local.
 
-La relevancia de esta ficha concreta reside en el empaquetado: no es un modelo nuevo, sino una compilación Core AI que ejecuta la inferencia íntegramente en el Neural Engine (ANE) de 16 núcleos de los chips Apple Silicon, sin uso de la GPU Metal. Según el autor, alcanza una latencia mediana de 42,53 ms en un M3 Max, lo que supone 2,21 veces más rápido que la variante GPU FP16 del mismo modelo y 2,39 veces más rápido que una versión Core ML 9 con paletización de 8 bits.
+El interés de esta ficha radica en que demuestra un caso real de despliegue on-device de un modelo de visión para procesamiento de documentos: el paquete compilado ocupa 111,3 MB en FP16, alcanza una mediana de 42,53 ms por página en un M3 Max y mantiene paridad exacta (23/23 cajas) frente a PyTorch FP32 en la página de referencia. Es relevante para pipelines de extracción de información documental que deban funcionar sin conexión y sin enviar documentos a la nube.
 
-El repositorio ocupa 0,2 GB y solo distribuye paquetes compilados `.h15c.aimodelc`, sin ficheros pickle ni pesos en formato abierto. Está pensado para despliegue on-device en macOS 27.3 o superior y no para servidores con GPU convencionales.
+No es un modelo de lenguaje: es un detector de objetos especializado en layout de documentos, con etiquetas en inglés, licencia NVIDIA Open Model License y formato propietario `.aimodelc` para Core AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOX (detector de objetos de una etapa, backbone con FPN; salidas p3, p4, p5) |
+| Arquitectura | YOLOX (detector de objetos de una etapa con FPN, salidas p3/p4/p5) |
 | Parametros totales | 54,15 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 1024x1024 RGB) |
-| Tipos de cuantizacion | FP16 (variante ANE y GPU); LUT8 de 8 bits solo probado en Core ML 9, no distribuido |
-| Idiomas soportados | en (etiquetas y documentación en inglés) |
-| Licencia | NVIDIA Open Model License |
-| Formato de pesos | `.h15c.aimodelc` (Core AI compilado); sin safetensors ni GGUF |
-| Resolucion de entrada | 1024x1024 RGB |
-| Anchors decodificados | 21.504 |
-| Salidas | 236.544 valores (3 mapas FPN 4D NCHW) |
-| Libreria / runtime | coreai (coreai-core 1.0.0), coreai-build 3610.5.4 |
-| SO requerido | macOS 27.3 o superior |
-| Tamano del repo | 0,2 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 1024x1024 RGB) |
+| Tipos de cuantizacion | FP16 (ANE y GPU); INT8 y paletizacion LUT8 fallan en compilacion ANE; Core ML 9 LUT8 probado pero no distribuido |
+| Idiomas soportados | en (etiquetas de clases y documentacion en ingles) |
+| Licencia | nvidia-open-model-license (otra, con enlace a NVIDIA Open Model License) |
+| Formato de pesos | paquetes compilados Core AI `.h15c.aimodelc` con verificacion SHA256SUMS; tamano del repo 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un YOLOX de 54,15 M de parámetros adaptado a detección de layout documental. La red produce tres mapas de características FPN en formato 4D NCHW (p3, p4 y p5) que, tras el decodificado de una rejilla de 21.504 anchors, generan 236.544 valores de salida. Las clases detectadas en la página de referencia del paper arXiv 2406.08085 incluyen chart, table, title y text, aunque la model card no detalla el conjunto completo de etiquetas.
+El modelo base es un YOLOX de NVIDIA con 54,15 M de parametros que produce tres mapas de caracteristicas FPN en formato NCHW (p3, p4 y p5) y una rejilla de 21.504 anclas con 11 valores por ancla. La conversion a Apple Silicon detiene el grafo compilado en esas tres salidas crudas y realiza la decodificacion de las 21.504 anclas en el host en 0,2 ms, porque exportar la cabeza aplanada de 1x21504x11 excede el limite de eje de 16.384 del Neural Engine.
 
-El proceso de portabilidad introdujo una decisión técnica clave: el grafo compilado se detiene en los tres mapas FPN crudos y el decodificado de anchors se ejecuta en el host en 0,2 ms. El motivo es que exportar la cabeza aplanada de dimensión 1x21504x11 excede el límite de 16.384 ejes del Neural Engine. La compilación se realizó ahead-of-time para ANE y GPU Metal, y se verificó paridad exacta caja por caja en las 23 detecciones de la página de referencia, además de validar los 236.544 elementos decodificados contra un oráculo FP64 en doble precisión IEEE-754.
-
-No se dispone de información sobre el dataset de entrenamiento original, el número de tokens (no aplica) ni si hubo ajuste fino con RLHF o DPO, ya que la model card del port no los detalla y la del modelo base no se ha proporcionado.
+La compilacion se hizo ahead-of-time con coreai-build 3610.5.4 para macOS 27.3, generando variantes para Neural Engine y GPU Metal. La variante ANE FP16 se compila en una unica region ANE fusionada y se verifico la paridad caja por caja en las 23 detecciones de la pagina de referencia, ademas de los 236.544 elementos de salida decodificados frente a un oraculo FP64 independiente. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens (no aplica) ni si hubo tecnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Detección de objetos de layout documental en imágenes de página completa a 1024x1024.
-- Localización de cajas delimitadoras con clase y puntuación de confianza para elementos como texto, títulos, tablas y gráficos.
-- Inferencia 100% on-device en el Neural Engine de Apple Silicon, sin acceso a red ni a GPU Metal.
-- Ejecución en una única región ANE fusionada, lo que reduce la sobrecarga de despacho entre operadores.
-- Paridad numérica verificada frente a PyTorch FP32 (similitud coseno de 0,999921; SNR de 37,98 dB).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un detector visual.
-- Capacidad multilingüe no aplica; el modelo procesa imágenes, no texto, y su documentación está en inglés.
+- Deteccion de objetos de layout documental a 1024x1024 RGB: clases de layout como texto, titulo, tabla y grafico.
+- Inferencia 100 % en Neural Engine con 0 % de uso de GPU Metal en la variante ANE.
+- Decodificacion de anclas en host (21.504 anclas, 11 valores por ancla) en 0,2 ms.
+- Paridad numerica con PyTorch FP32: similitud coseno de 0,999921 y acuerdo exacto de 23/23 cajas en la pagina de referencia.
+- Ejecucion on-device sin conexion en Apple Silicon (M3 Max verificado, macOS 27.3+).
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues; es exclusivamente un detector de vision.
 
 ## Casos de uso
 
-- Digitalización de archivos documentales en local: el detector identifica regiones de texto, tablas y gráficos en cada página escaneada antes de pasarlas a un OCR, todo sin salir del Mac del usuario y sin coste de API.
-- Pipelines de RAG documental: se usa como primer estadio para segmentar páginas PDF renderizadas a imagen y enrutar cada región (tabla, gráfico, texto) a un extractor especializado, aprovechando la latencia de ~42 ms por página.
-- Procesamiento por lotes en estaciones de trabajo Apple: con 42,53 ms de mediana por página en M3 Max, un lote de 1.000 páginas se completa en torno a 42 segundos de cómputo ANE, liberando la GPU para otras tareas.
-- Aplicaciones de escritorio macOS con privacidad por diseño: al ejecutarse en ANE y no requerir red, encaja en herramientas de gestión documental para sectores regulados donde los documentos no pueden salir del dispositivo.
-- Preprocesado en herramientas de anotación: acelera el etiquetado humano de layouts al proponer cajas automáticas que el anotador corrige, con la ventaja de funcionar offline en portátiles Apple.
-- Extracción de tablas y gráficos en informes financieros o científicos: la detección previa de regiones tipo table y chart permite recortar y enviar solo esas zonas a modelos especializados, reduciendo coste y ruido.
-- Monitorización de calidad de digitalización: comparar las cajas detectadas con el layout esperado para detectar páginas mal escaneadas o rotadas antes de indexarlas.
+- Extraccion de layout en pipelines RAG locales: el modelo detecta titulos, texto, tablas y graficos en cada pagina antes de segmentar y trocear el contenido, ejecutandose en el Neural Engine sin enviar documentos a la nube.
+- Procesamiento de articulos cientificos en macOS: sobre la pagina 3 de arXiv 2406.08085, la variante ANE reproduce las 6/6 detecciones de PyTorch FP32 con IoU entre 0,973 y 0,998, adecuado para indexar PDFs de investigacion en un portatil.
+- Digitalizacion de documentos confidenciales: al ejecutarse al 100 % en el Neural Engine con 0 % de GPU Metal, permite procesar contratos o informes que no pueden salir del dispositivo.
+- Clasificacion previa de tablas y figuras: las detecciones con confianza >= 0,40 permiten enrutar tablas a un extractor de tablas y graficos a un modulo de vision distinto dentro de un pipeline de ingestion.
+- Automatizacion de archivo documental en escritorio: con 42,53 ms de mediana por pagina en M3 Max (49,2 ms en vivo), un lote de cientos de paginas se procesa en decenas de segundos sin servidor.
+- Integracion en aplicaciones Core AI nativas: el paquete `.aimodelc` se carga con `AIModel.load` y `ComputeUnitKind.neural_engine()`, lo que permite incrustar la deteccion en apps macOS 27.3+ sin dependencias de Python en produccion.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en un Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC) a 1024x1024 RGB, síncronos y sobre 236.544 valores de salida:
+Mediciones del autor en Apple M3 Max (48 GB de memoria unificada, macOS 27.3 RC), entrada 1024x1024 RGB, 236.544 valores de salida:
 
 | Variante | Tamano (MB) | p10 (ms) | Mediana (ms) | SNR (dB) |
 |---|---:|---:|---:|---:|
 | Core AI ANE FP16 | 111,3 | 35,24 | 42,53 | 37,98 |
 | Core AI GPU FP16 | 108,4 | 68,78 | 94,03 | 63,88 |
-| Core ML 9 LUT8 (no distribuido) | 55,0 | 99,31 | 101,45 | 16,50 |
+| Core ML 9 LUT8 (no distribuida) | 55,0 | 99,31 | 101,45 | 16,50 |
 
-En la página 3 real de arXiv 2406.08085, la variante ANE iguala a PyTorch FP32 en las 6 de 6 detecciones con confianza >= 0,40 (clases chart, table, title, text), con IoU entre 0,973 y 0,998 y delta de puntuación inferior a 0,007. En la página de referencia completa, la paridad es de 23 de 23 cajas. La similitud coseno frente a FP32 es de 0,999921. La latencia en vivo de una sola página fue de 49,2 ms, frente a la mediana en caliente de 42,5 ms sobre 20 iteraciones. No se han publicado resultados de benchmarks estándar de detección (mAP en DocLayNet, PubLayNet u otros) en la información disponible.
+La variante ANE FP16 es 2,21 veces mas rapida que la GPU FP16 de M3 Max y 2,39 veces mas rapida que Core ML 9 con paletizacion de 8 bits en ANE. En la pagina 3 de arXiv 2406.08085, la variante ANE coincide con PyTorch FP32 en 6/6 detecciones con confianza >= 0,40 (clases chart, table, title y text), con IoU de 0,973 a 0,998 y diferencia de score inferior a 0,007. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a un detector de objetos.
 
 ## Requisitos de hardware
 
-- Hardware: exclusivamente Apple Silicon con Neural Engine de 16 núcleos (el autor cita M3 Max; no se confirma compatibilidad con M1, M2, M4 ni variantes Pro/Max/Ultra).
-- VRAM: no aplica; usa memoria unificada. El paquete ANE FP16 ocupa 111,3 MB en disco.
-- GPU dedicada: no requiere ni utiliza GPU Metal (0% de uso reportado).
-- Cabe en cualquier Mac Apple Silicon con macOS 27.3 o superior y coreai-core 1.0.0; requiere la variable de entorno `USE_OS_COREAI=1` en M3 Max (identificador h15c).
-- Despliegue: solo mediante el runtime Core AI (`coreai.runtime.AIModel`); no hay soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia: mediana de 42,53 ms y p10 de 35,24 ms por página en M3 Max; en vivo 49,2 ms.
-- Throughput estimado: en torno a 23,5 páginas por segundo en M3 Max con la mediana en caliente (cálculo derivado de 1/0,04253 s).
-- Almacenamiento: 0,2 GB de repositorio; verificación de integridad mediante SHA256SUMS.
+- VRAM/unified memory: el paquete ANE FP16 ocupa 111,3 MB en disco; el modelo base tiene 54,15 M de parametros, por lo que la huella en memoria es inferior a 1 GB.
+- GPU recomendadas: no requiere GPU; la variante ANE usa el Neural Engine de 16 nucleos de Apple Silicon. Verificado en M3 Max (48 GB); el autor indica el identificador h15c y macOS 27.3+.
+- Cabe en GPU de consumo: si, en cualquier Apple Silicon con Neural Engine de 16 nucleos y macOS 27.3 o superior; no esta pensado para GPU NVIDIA o AMD.
+- Opciones de despliegue: runtime Core AI (`coreai.runtime`, `coreai-core 1.0.0`) con `USE_OS_COREAI=1`; el repositorio del autor incluye runners independientes y benchmarks. No hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: mediana de 42,53 ms por pagina a 1024x1024 en M3 Max con la variante ANE FP16; 49,2 ms en inferencia en vivo de una sola pagina.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| Nemotron-Page-Elements-v3-Apple-Silicon-ANE (este) | 54,15 M | 1024x1024 | no aplica | NVIDIA Open Model License | HF, solo paquetes Core AI | Optimizado para ANE; 42,53 ms mediana en M3 Max |
-| nvidia/nemotron-page-elements-v3 (base) | 54,15 M | 1024x1024 | no aplica | NVIDIA Open Model License | HF | Pesos originales; sin optimización ANE |
-| Core AI GPU FP16 (misma conversión) | 54,15 M | 1024x1024 | no aplica | NVIDIA Open Model License | Incluido en el repo | 94,03 ms mediana; SNR 63,88 dB |
-| Core ML 9 LUT8 (no distribuido) | 54,15 M | 1024x1024 | no aplica | NVIDIA Open Model License | No publicado | 101,45 ms; SNR 16,50 dB; deriva 11 ops a GPU y 2 a CPU |
+| Modelo | Parametros | Entrada | Latencia (M3 Max) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nemotron-Page-Elements-v3-Apple-Silicon-ANE (ANE FP16) | 54,15 M | 1024x1024 RGB | 42,53 ms mediana | NVIDIA Open Model License | Hugging Face, paquete `.aimodelc` |
+| Nemotron-Page-Elements-v3-Apple-Silicon-ANE (GPU FP16) | 54,15 M | 1024x1024 RGB | 94,03 ms mediana | NVIDIA Open Model License | Mismo repositorio |
+| Core ML 9 LUT8 ANE (no distribuida) | 54,15 M | 1024x1024 RGB | 101,45 ms mediana | NVIDIA Open Model License | No publicada |
+| nvidia/nemotron-page-elements-v3 (base PyTorch) | 54,15 M | 1024x1024 RGB | no disponible | NVIDIA Open Model License | Hugging Face |
 
-No se dispone de comparación con otros detectores de layout (LayoutLMv3, DiT, Detectron2-based) en la información proporcionada.
+No se dispone de datos de otros detectores de layout comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se distribuyen paquetes compilados `.h15c.aimodelc`; no hay pesos en safetensors, GGUF ni ONNX, lo que impide reutilizar el modelo fuera del runtime Core AI.
-- Requiere macOS 27.3 o superior y coreai-core 1.0.0; no funciona en Linux, Windows ni versiones anteriores de macOS.
-- La cuantización INT8 y la paletización LUT8 de 8 bits fallan en la compilación offline para ANE (`aneCompileStatus=1`) en convoluciones 3x3 con coreai-build 3610.5.4, por lo que no existe una variante ANE de menor tamaño.
-- La variante Core ML 9 LUT8 reduce el tamaño a 55 MB pero degrada la latencia a 101,45 ms y la SNR a 16,50 dB; el autor recomienda no usarla para detección de layout.
-- El decodificado de anchors se ejecuta en el host (0,2 ms), no en ANE, por el límite de 16.384 ejes; esto introduce una dependencia del código de postproceso en Python.
-- El modelo solo detecta las clases para las que fue entrenado; la model card no enumera el conjunto completo de etiquetas ni su comportamiento fuera de documentos científicos o técnicos.
-- No se han publicado métricas de precisión estándar (mAP) ni evaluación en datasets de layout de referencia, por lo que la calidad real en dominios distintos al de la página de validación es desconocida.
-- Riesgo de sesgo hacia layouts de artículos arXiv y documentos con estructura similar; páginas con maquetación atípica, idiomas no latinos o escaneos de baja calidad pueden degradar la detección.
-- La licencia NVIDIA Open Model License impone condiciones para uso comercial; es necesario revisar el acuerdo antes de integrar el modelo en productos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor es un desarrollador independiente, no NVIDIA; no hay garantía de mantenimiento.
-- El modelo es exclusivamente de visión: no genera texto, no soporta tool calling ni agentes, y no debe presentarse como un LLM.
+- La cuantizacion INT8 de pesos y la paletizacion LUT8 de 8 bits fallan en la compilacion offline para ANE (`aneCompileStatus=1`) en convoluciones 3x3 con coreai-build 3610.5.4; solo la variante FP16 es viable en Neural Engine.
+- La variante Core ML 9 LUT8 reduce el disco a 55,0 MB pero desborda 11 operaciones a GPU y 2 a CPU, eleva la latencia a 101,45 ms y baja el SNR a 16,50 dB (similitud coseno 0,988974); no se distribuye.
+- El modelo solo maneja etiquetas en ingles y clases de layout documental; no es un modelo de lenguaje ni admite generacion de texto, tool calling ni razonamiento.
+- La licencia NVIDIA Open Model License impone condiciones adicionales para uso comercial; es necesario revisar el acuerdo antes de desplegar en produccion.
+- Depende de macOS 27.3 o superior y de coreai-core 1.0.0; no funciona en versiones anteriores ni fuera de Apple Silicon.
+- El limite de eje de 16.384 del Neural Engine obliga a decodificar las anclas en el host; cualquier cambio en la cabeza del modelo requerira redisenar ese paso.
+- Riesgo de alucinacion no aplica como tal, pero si existe riesgo de falsos positivos o clases mal asignadas en paginas con layouts atipicos; se recomienda umbral de confianza >= 0,40 como en las pruebas del autor.
 
 ## Enlaces
 
-- Hugging Face del port: https://huggingface.co/alexpospekhov/Nemotron-Page-Elements-v3-Apple-Silicon-ANE
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/nemotron-page-elements-v3
-- Repositorio de código y scripts: https://github.com/alexpospekhov/nemo-retriever-apple-silicon
-- Colección de ports en HF: https://huggingface.co/collections/alexpospekhov/nvidia-nemotron-retriever-on-apple-neural-engine-6b1e413f1c25be2686605b4d
-- Paper YOLOX (arXiv:2107.08430): https://huggingface.co/papers/2107.08430
+- Modelo en Hugging Face: https://huggingface.co/alexpospekhov/Nemotron-Page-Elements-v3-Apple-Silicon-ANE
+- Modelo base: https://huggingface.co/nvidia/nemotron-page-elements-v3
+- Repositorio GitHub del autor: https://github.com/alexpospekhov/nemo-retriever-apple-silicon
+- Coleccion en Hugging Face: https://huggingface.co/collections/alexpospekhov/nvidia-nemotron-retriever-on-apple-neural-engine-6b1e413f1c25be2686605b4d
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+- DOI: https://doi.org/10.57967/hf/12398

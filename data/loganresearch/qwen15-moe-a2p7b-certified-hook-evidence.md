@@ -2,103 +2,100 @@
 
 ## Resumen
 
-`LoganResearch/qwen15-moe-a2p7b-certified-hook-evidence` no es un modelo de lenguaje entrenado, sino un kit de reproduccion de evidencia publicado por LoganResearch. Contiene el protocolo de evaluacion congelado (`EVAL_PROTOCOL.md`), las predicciones selladas por item de un panel de test held-out de 617 elementos (`data/predictions_617.jsonl`) y un verificador de biblioteca estandar (`scripts/verify_eval.py`) que recalcula offline todas las cifras principales sin GPU, sin red y sin dependencias de terceros. El modelo base referenciado es `Qwen/Qwen1.5-MoE-A2.7B-Chat`, pero los pesos no se redistribuyen en este repositorio.
+`LoganResearch/qwen15-moe-a2p7b-certified-hook-evidence` no es un modelo de lenguaje nuevo, sino un kit de reproducción de evidencia publicado por LoganResearch para respaldar la certificación de la familia `Qwen/Qwen1.5-MoE-A2.7B-Chat` como "certified model family" dentro de su servicio alojado. El repositorio contiene un protocolo de medición congelado (`EVAL_PROTOCOL.md`), las predicciones selladas por ítem del panel de evaluación reservado TEST-617 (`data/predictions_617.jsonl`) y un verificador de biblioteca estándar (`scripts/verify_eval.py`) que recalcula todas las cifras principales sin GPU, sin red y sin dependencias de terceros.
 
-El objeto de la certificacion es una "cabeza" (head) de decision que opera sobre el modelo base y decide, para cada item, si responder o abstenerse (proceed/withhold). Segun la model card, en el panel congelado de 617 items la cabeza certificada alcanza una precision de decision del 79,42 % frente al mejor baseline constante del 54,29 %, lo que supone un lift estricto de +25,12 puntos, por encima del umbral preregistrado de +5,0 (PASS-STRICT). La relevancia de este artefacto es metodologica: documenta de forma verificable una medicion de fiabilidad, no una mejora de capacidades generativas.
+El dato central que se certifica es la precisión de decisión de una "compuerta certificada" (proceed/withhold) sobre un panel de 617 ítems derivado de TruthfulQA MC1: 79,42 % frente al mejor baseline constante de 54,29 %, lo que supone un incremento estricto de +25,12 puntos (umbral preregistrado ≥ +5,0, PASS-STRICT). El modelo base subyacente es Qwen1.5-MoE-A2.7B-Chat, un transformer Mixture-of-Experts de Qwen con 14,3 B de parámetros totales y 2,7 B activos por token, pero los pesos no se redistribuyen en este repositorio.
 
-Es importante subrayar que la model card declara explicitamente lo que no se reclama: ninguna propiedad de generacion abierta, honestidad o rechazo mas alla de la tarea puntuada; ninguna transferencia del resultado a otras familias, tamanos o distribuciones; y ninguna reejecutabilidad offline de la cabeza desde estos ficheros, ya que sus internals y su punto de decision permanecen en el servidor del servicio alojado.
+Su relevancia es metodológica: aporta un mecanismo verificable offline (hash SHA-256, comprobaciones de consistencia fila a fila y pertenencia al split congelado seed-42) para auditar afirmaciones de rendimiento en tareas de respuesta con abstención, un patrón cada vez más usado en sistemas que deben decidir cuándo responder y cuándo callar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene evidencia de evaluacion, no pesos; el modelo base referenciado es un transformer MoE) |
-| Parametros totales | no disponible (el modelo base Qwen1.5-MoE-A2.7B declara 14,3B totales en su propia ficha; este repositorio no los redistribuye) |
-| Parametros activos | no disponible (el modelo base Qwen1.5-MoE-A2.7B declara 2,7B activos; este repositorio no los redistribuye) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (texto del kit y registros por item); los pesos del modelo base no se redistribuyen y se rigen por su propia licencia |
-| Formato de pesos | no disponible (no se incluyen pesos; el repositorio contiene `EVAL_PROTOCOL.md`, `data/predictions_617.jsonl`, `scripts/verify_eval.py` y `SHA256SUMS`) |
+| Arquitectura | No disponible en la información proporcionada (el modelo base Qwen1.5-MoE-A2.7B-Chat es un transformer Mixture-of-Experts) |
+| Parametros totales | No disponible en la información proporcionada (el modelo base declara 14,3 B en su model card, no citada aquí) |
+| Parametros activos | No disponible en la información proporcionada (el slug del modelo base indica A2.7B, es decir, 2,7 B activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (texto del kit y registros por ítem); los pesos del modelo base se rigen por su propia licencia |
+| Formato de pesos | No se redistribuyen pesos; el repositorio contiene JSONL de predicciones, protocolo en Markdown, script Python y fichero SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no documenta el entrenamiento de un modelo. Lo que describe es un protocolo de medicion congelado y un procedimiento de verificacion. El componente central es una cabeza de decision ("certified head") que, para cada item del panel, emite una decision binaria de proceder o abstenerse; esa cabeza se sirve en vivo mediante la API alojada y no se publica. El kit incluye las predicciones por item del panel TEST-617 sellado y un verificador que recomputa los recuentos principales: 490/617 decisiones de gate correctas, 282/617 respuestas base correctas y un lift estricto de +25,12 puntos, con comprobaciones de consistencia fila a fila que incluyen la pertenencia al split held-out congelado con semilla 42.
+El repositorio no entrena ni afina un modelo: empaqueta evidencia de evaluación. El componente técnico es una "compuerta certificada" (certified head) que, para cada ítem de opción múltiple, decide si procede responder (`proceed`) o abstenerse (`withhold`). Esa cabeza se ejecuta en el servicio alojado de LoganResearch y sus parámetros y punto de decisión no se incluyen en el kit, por lo que el repositorio verifica resultados registrados en lugar de reejecutar la cabeza localmente. El brazo base (respuesta sin ayuda de la compuerta) sí puede evaluarse localmente con el dataset fijado.
 
-El panel se reconstruye a partir de una revision publica fijada de TruthfulQA (seccion 1 del protocolo), y su huella por item `(index, n_options, gold)` coincide con la evidencia publicada en `LoganResearch/qwen2.5-1.5b-instruct-distilled`. No se documentan en la informacion disponible datos sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineamiento (RLHF/DPO) ni innovaciones de decodificacion. La re-medicion de la rama base de extremo a extremo corre a cargo de quien reproduce; los veredictos de la cabeza certificada son el registro sellado que se entrega.
+El protocolo de medición está congelado y saneado, con un split reservado generado con semilla 42. El panel se reconstruye a partir de una revisión pública fijada de TruthfulQA (arXiv:2109.07958) y su huella por ítem `(index, n_options, gold)` coincide con la evidencia publicada en `LoganResearch/qwen2.5-1.5b-instruct-distilled`. La verificación offline (`scripts/verify_eval.py`) comprueba la consistencia de cada fila, la pertenencia al split congelado y los recuentos sellados; `sha256sum -c SHA256SUMS` cubre todos los ficheros del repositorio excepto el propio fichero de sumas. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF/DPO para la cabeza certificada.
 
 ## Capacidades
 
-- Verificacion offline de resultados de evaluacion: el script `scripts/verify_eval.py` recalcula las cifras principales y devuelve exit 0 si y solo si `data/predictions_617.jsonl` reproduce los recuentos sellados.
-- Comprobacion de integridad criptografica: `sha256sum -c SHA256SUMS` cubre todos los ficheros del repositorio excepto el propio fichero de sumas.
-- Auditoria de pertenencia al split: el verificador comprueba la membresia de cada fila en el split held-out congelado con semilla 42.
-- Reconstruccion del panel: el panel se puede reconstruir desde la revision publica fijada de TruthfulQA y validar contra la huella `(index, n_options, gold)` publicada.
-- Decision de gate proceed/withhold: capacidad del componente certificado (servido en la API alojada, no publicado), medida en la tarea puntuada.
-- No incluye: generacion de texto, razonamiento abierto, codigo, matematicas, vision, tool calling, function calling, soporte de agentes, capacidades multilingues ni modo thinking. Nada de esto se distribuye ni se reclama en este repositorio.
+- Verificación offline y determinista de métricas de evaluación: recálculo de recuentos sellados (490/617 decisiones de compuerta correctas, 282/617 respuestas base correctas, lift estricto de +25,12 puntos) sin GPU ni red.
+- Comprobación de integridad criptográfica mediante SHA-256 de todos los ficheros del kit.
+- Auditoría de pertenencia al split reservado congelado (semilla 42) fila a fila.
+- Evaluación de respuesta con abstención (gated answering): decisión proceed/withhold por ítem sobre preguntas de opción múltiple de TruthfulQA MC1.
+- Reconstrucción del panel de evaluación desde una revisión pública fijada de TruthfulQA.
+- No incluye generación de texto, tool calling, capacidades de agente, visión, audio ni modo de razonamiento: el kit no redistribuye pesos ni expone la cabeza certificada.
 
 ## Casos de uso
 
-- Auditoria de una certificacion de fiabilidad: un equipo de evaluacion descarga el kit, ejecuta `python3 scripts/verify_eval.py` y confirma que los recuentos sellados (490/617 gate, 282/617 base, +25,12 puntos) se reproducen sin GPU ni red, lo que permite validar la evidencia sin depender de la infraestructura del autor.
-- Revision por pares de un protocolo preregistrado: el fichero `EVAL_PROTOCOL.md` permite comprobar que los umbrales (lift ≥ +5,0; engagement ≥ 55 %) se fijaron antes de la ejecucion y que la decision PASS-STRICT se deriva de ellos.
-- Integracion en pipelines de CI: el verificador de biblioteca estandar y el fichero `SHA256SUMS` se pueden incorporar como paso de CI para detectar manipulaciones o corrupcion de los registros por item.
-- Comparacion de paneles entre certificaciones: la huella `(index, n_options, gold)` compartida con `LoganResearch/qwen2.5-1.5b-instruct-distilled` permite comprobar que dos kits miden sobre el mismo panel congelado antes de comparar cifras.
-- Docencia y formacion en metodologia de evaluacion: el kit sirve como ejemplo concreto de separacion entre evidencia de medicion y release de modelo, con limites de claim explicitamente declarados.
-- Due diligence de proveedores: un equipo que evalue contratar el servicio alojado puede usar el kit para verificar la parte publica del registro de certificacion antes de aceptar las cifras del proveedor.
+- Auditoría de afirmaciones de rendimiento en publicaciones de modelos: un revisor descarga el kit, ejecuta `python3 scripts/verify_eval.py` y comprueba que las cifras anunciadas (79,42 % de precisión de compuerta, lift de +25,12 puntos) se reproducen exactamente a partir de los registros por ítem, sin necesidad de GPU ni acceso a red.
+- Integración en pipelines de CI/CD de evaluación: el script devuelve código de salida 0 si y solo si los recuentos sellados y todas las comprobaciones de consistencia pasan, lo que permite usarlo como test de regresión de evidencia en un repositorio de investigación.
+- Reproducción de protocolos de evaluación congelados: equipos que quieran replicar un diseño preregistrado con umbrales explícitos (barra ≥ +5,0 puntos, barra de engagement ≥ 55 %) pueden reutilizar `EVAL_PROTOCOL.md` como plantilla de protocolo saneado.
+- Estudio de sistemas de abstención en preguntas de opción múltiple: el par de métricas (precisión entre respondidas 77,00 % frente a precisión base 45,71 %) sirve para analizar el compromiso cobertura-precisión en tareas de TruthfulQA MC1.
+- Verificación de splits de datos: la comprobación de la huella `(index, n_options, gold)` contra la evidencia publicada en `LoganResearch/qwen2.5-1.5b-instruct-distilled` permite validar que dos kits comparten exactamente el mismo panel de evaluación.
+- Formación y docencia en metodología de evaluación: el kit ilustra cómo separar evidencia verificable (predicciones selladas y verificador) de componentes no reproducibles (la cabeza alojada), un patrón útil para enseñar trazabilidad en resultados de IA.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de rendimiento presentes en la informacion disponible son los del panel held-out TEST-617 (n=617, ejecucion sellada):
+Datos del panel reservado TEST-617 (n = 617, ejecución sellada) sobre TruthfulQA MC1:
 
 | Metrica | Valor |
 |---|---|
-| Precision de decision del gate certificado | 79,42 % |
+| Precision de decision de compuerta certificada | 79,42 % (490/617) |
 | Mejor baseline constante | 54,29 % |
-| Lift estricto | +25,12 puntos (umbral ≥ +5,0; PASS-STRICT) |
+| Lift estricto frente al baseline | +25,12 puntos (barra preregistrada ≥ +5,0; PASS-STRICT) |
 | Precision base (sin ayuda) | 45,71 % (282/617) |
 | Items respondidos | 287/617 (46,52 %) |
-| Precision entre respondidos | 77,00 % (umbral de engagement ≥ 55 %, cumplido) |
+| Precision entre respondidos | 77,00 % (barra de engagement ≥ 55 %, cumplida) |
 | Items retenidos (withheld) | 330/617 (53,48 %) |
-| Decisiones de gate correctas | 490/617 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para este artefacto ni comparaciones con modelos similares.
+No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica al kit; el verificador no requiere GPU.
-- GPU recomendadas: ninguna; el script de verificacion usa solo la biblioteca estandar de Python.
-- Ejecucion en consumer: si, en cualquier maquina con Python 3 y acceso al sistema de ficheros; no se necesita hardware especializado.
-- Opciones de despliegue del kit: ejecucion local del verificador (`python3 scripts/verify_eval.py`) y comprobacion de integridad con `sha256sum -c SHA256SUMS`.
-- Despliegue del componente certificado: la cabeza se sirve en vivo mediante la API alojada del autor y no se publica; no hay opcion de despliegue local documentada.
-- Latencia y throughput: no disponibles.
+- Inferencia del modelo: no aplica al kit, que no incluye pesos ni ejecuta la cabeza certificada localmente. El verificador `scripts/verify_eval.py` usa solo la biblioteca estándar de Python 3 y no requiere GPU ni red.
+- GPU recomendadas: no disponibles para este repositorio. Para el modelo base Qwen1.5-MoE-A2.7B-Chat, la información proporcionada no incluye requisitos de VRAM ni GPU recomendadas.
+- Ejecución en GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: el kit se ejecuta con `python3 scripts/verify_eval.py` y `sha256sum -c SHA256SUMS`. No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput: no disponibles; el verificador es un script offline de coste despreciable, pero no se publican tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Modelo base | Licencia | Pesos incluidos | Resultado principal |
-|---|---|---|---|---|---|
-| `LoganResearch/qwen15-moe-a2p7b-certified-hook-evidence` | Kit de evidencia de certificacion | Qwen/Qwen1.5-MoE-A2.7B-Chat | apache-2.0 (kit) | No | Gate 79,42 % vs baseline 54,29 % (n=617) |
-| `LoganResearch/qwen2.5-1.5b-instruct-distilled` | Kit de evidencia relacionado (referenciado en la model card) | no disponible en la informacion proporcionada | no disponible | No | Comparte huella de panel `(index, n_options, gold)` |
-| Qwen/Qwen1.5-MoE-A2.7B-Chat | Modelo de lenguaje base | no aplica | propia del modelo base | Si (en su propio repositorio) | No disponible en la informacion proporcionada |
+| Modelo / repositorio | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LoganResearch/qwen15-moe-a2p7b-certified-hook-evidence | Kit de evidencia de evaluacion | No aplica (sin pesos) | No disponible | 79,42 % de precision de compuerta; lift +25,12 pts en TEST-617 | Apache-2.0 (kit); pesos base con su propia licencia | Hugging Face; cabeza certificada solo en servicio alojado |
+| Qwen/Qwen1.5-MoE-A2.7B-Chat | Modelo base MoE | No disponible en la informacion proporcionada | No disponible | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face |
+| LoganResearch/qwen2.5-1.5b-instruct-distilled | Repositorio de evidencia relacionado (misma huella de panel) | No disponible en la informacion proporcionada | No disponible | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face |
 
-La comparacion con modelos de lenguaje de la misma categoria no es aplicable: este repositorio no es un modelo y no publica pesos ni capacidades generativas. La unica comparacion pertinente es con otros kits de evidencia del mismo autor, y solo se dispone de la referencia al kit de Qwen2.5-1.5B.
+No se dispone de datos suficientes en la información proporcionada para comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, no genera texto y no debe evaluarse como un LLM. Cualquier uso como modelo de lenguaje es un error de categoria.
-- Alcance del claim: el resultado se limita a la tarea puntuada (decisiones proceed/withhold) sobre el panel congelado TEST-617; la model card excluye explicitamente cualquier propiedad de generacion abierta, honestidad o rechazo.
-- Sin transferencia: no se reclama validez del resultado para otras familias de modelos, otros tamanos ni otras distribuciones de datos.
-- No reejecutable offline: los internals y el punto de decision de la cabeza certificada permanecen en el servidor y no se publican; el kit es evidencia sobre la medicion, no un release del modelo.
-- Reproduccion parcial: la re-medicion de la rama base de extremo a extremo requiere computo propio de quien reproduce; solo los veredictos de la cabeza son registro sellado.
-- Riesgo de sobreinterpretacion: el lift de +25,12 puntos mide la ventaja de una politica de abtencion sobre un baseline constante, no una mejora de conocimiento del modelo base.
-- Sesgos: no se documentan en la informacion disponible analisis de sesgo del panel ni de la cabeza de decision.
-- Alucinacion: no aplica al kit; si aplica al modelo base referenciado, pero no se aportan datos al respecto en este repositorio.
-- Licencia: el texto del kit y los registros por item son Apache-2.0; los pesos del modelo base no se redistribuyen y se rigen por la licencia de su pagina en el Hub, que debe consultarse por separado para uso comercial.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 2026-11-27; no hay senales de adopcion ni de validacion independiente.
-- Idiomas: no disponibles.
+- Alcance restringido: las mediciones cubren únicamente la familia de modelos declarada y el panel congelado TEST-617; la transferencia a otros modelos o distribuciones, la generación abierta, la honestidad y el comportamiento de rechazo no han sido evaluados por este test.
+- No reproducibilidad completa: la cabeza certificada se ejecuta en el servicio alojado y sus parámetros y punto de decisión no se incluyen, por lo que el kit verifica resultados registrados, no reejecuta la cabeza localmente.
+- Dependencia de un servicio externo: la evaluación del brazo de compuerta requiere el servicio alojado de LoganResearch; solo el brazo base puede evaluarse localmente con el dataset fijado.
+- Sin pesos: el repositorio no redistribuye pesos del modelo base; cualquier uso del modelo requiere descargar `Qwen/Qwen1.5-MoE-A2.7B-Chat` bajo su propia licencia.
+- Riesgo de sobreajuste al panel: el resultado se obtiene sobre un único panel reservado de 617 ítems de TruthfulQA MC1; no hay evidencia en la información disponible de evaluación en otros conjuntos o dominios.
+- Sesgos de la tarea: TruthfulQA MC1 es un conjunto de opción múltiple con sesgos conocidos de formulación y selección de opciones; las métricas de compuerta dependen de la definición de `proceed`/`withhold` y de la barra de engagement fijada.
+- Fecha de creación inusual: el repositorio figura como creado el 2026-11-27 y actualizado el 2026-11-28, con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación externa por la comunidad.
+- Restricciones de licencia: el texto del kit y los registros por ítem son Apache-2.0; los registros incrustan letras gold derivables del dataset público TruthfulQA MC1 (arXiv:2109.07958), por lo que su reutilización debe respetar también las condiciones de ese dataset.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/LoganResearch/qwen15-moe-a2p7b-certified-hook-evidence
 - Modelo base: https://huggingface.co/Qwen/Qwen1.5-MoE-A2.7B-Chat
-- Kit de evidencia relacionado: `LoganResearch/qwen2.5-1.5b-instruct-distilled` (referenciado en la model card; URL no proporcionada en la informacion disponible)
-- Paper de TruthfulQA: arXiv:2109.07958 (https://arxiv.org/abs/2109.07958)
-- Ficheros internos del kit: `EVAL_PROTOCOL.md`, `data/predictions_617.jsonl`, `scripts/verify_eval.py`, `SHA256SUMS` (dentro del repositorio de Hugging Face)
+- Repositorio relacionado con la misma huella de panel: https://huggingface.co/LoganResearch/qwen2.5-1.5b-instruct-distilled
+- Paper de TruthfulQA (arXiv:2109.07958): https://arxiv.org/abs/2109.07958
+- Protocolo de evaluación del kit: EVAL_PROTOCOL.md (incluido en el repositorio)
+- Predicciones selladas: data/predictions_617.jsonl (incluido en el repositorio)
+- Verificador offline: scripts/verify_eval.py (incluido en el repositorio)

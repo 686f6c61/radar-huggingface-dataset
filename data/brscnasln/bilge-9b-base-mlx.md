@@ -2,80 +2,89 @@
 
 ## Resumen
 
-Bilge-9B-base-MLX es una conversión comunitaria, cuantizada en formato MLX, del modelo base Bilge-9B-base desarrollado por TÜBİTAK BİLGEM, el centro de investigación en tecnologías de la información de Turquía. El repositorio original lo mantiene el usuario de Hugging Face `brscnasln` y no se trata de una publicación oficial de TÜBİTAK BİLGEM, aunque conserva la licencia del modelo original (`bilge-community-1.0`). El objetivo del modelo base es ofrecer un modelo de lenguaje en texto continuo (base, sin plantilla de chat) optimizado para turco e inglés, una combinación poco frecuente en el ecosistema open source.
+Bilge-9B-base-MLX es una cuantización comunitaria en formato MLX del modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. El repositorio, publicado por el usuario brscnasln, ofrece dos variantes cuantizadas orientadas a Apple Silicon y a la librería mlx-lm: una versión de 4 bits con AWQ calibrado en turco (rama `main`, 5,09 GB) y una versión de 8 bits con cuantización afín estándar (rama `8bit-g64`, 9,61 GB).
 
-Esta variante MLX está pensada específicamente para hardware Apple Silicon y aporta un valor añadido notable: una cuantización AWQ de 4 bits calibrada con corpus turco (con un 82,6 % de prosa turca diversa y un 17,3 % de prosa técnica y código en inglés), lo que reduce el error de cuantización frente a métodos estándar en 34 de las 36 capas del transformer. El tokenizer nativo `bilge` se conserva con paridad total de IDs de token, preservando correctamente los límites de apóstrofes y sufijos turcos (por ejemplo, `Ankara'da` o `İstanbul'dan`). El modelo base se apoya en la arquitectura Qwen3, según indican las etiquetas del repositorio.
+El modelo subyacente emplea la arquitectura Qwen3, con aproximadamente 9.000 millones de parámetros según su denominación, y está orientado a la generación de texto en turco e inglés. Se trata de un modelo base sin plantilla de chat, pensado para tareas de continuación de texto y ajuste fino posterior. Su relevancia radica en que facilita la ejecución local de un modelo turco de 9B en equipos Apple Silicon con 8-16 GB de memoria unificada, algo poco habitual en modelos de este tamaño para ese idioma.
+
+La cuantización 4-bit emplea AWQ con un conjunto de calibración de 32.768 tokens mayoritariamente en turco (82,6 %) e inglés técnico (17,3 %), lo que según el autor reduce el error cuadrático medio entre un 12,6 % y un 76,3 % respecto a la cuantización RTN en 34 de las 36 capas.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basado en Qwen3, según etiquetas del repo) |
-| Parametros totales | 9B (aproximado, según el nombre del modelo base; no verificado) |
-| Parametros activos | no disponible (no hay indicios de arquitectura MoE) |
+| Arquitectura | Qwen3 (transformer) |
+| Parametros totales | ~9B (según denominación; no verificado) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits AWQ calibrada en turco (`main`, bits=4, group_size=64, affine, 5,09 GB) y 8 bits affine (`8bit-g64`, bits=8, group_size=64, 8,50 bpw, 9,61 GB) |
-| Idiomas soportados | Turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License Agreement, tipo "other") |
-| Formato de pesos | safetensors (sharded), formato MLX |
+| Tipos de cuantizacion | 4-bit AWQ (group_size=64, affine) y 8-bit affine (group_size=64, 8,50 bpw) |
+| Idiomas soportados | turco (tr), inglés (en) |
+| Licencia | bilge-community-1.0 (etiquetada como "other") |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Bilge-9B-base, es un transformer de texto continuo basado en la arquitectura Qwen3, con 36 capas según los detalles técnicos de la conversión. Al tratarse de un modelo base, no incluye plantilla de chat ni ajuste conversacional: su uso previsto es la completación de texto en bruto, ya sea mediante `--ignore-chat-template` en `mlx_lm.generate` o mediante endpoints de completación directa. No hay información publicada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de técnicas como RLHF o DPO.
+El modelo base sigue la arquitectura Qwen3, un transformer denso de aproximadamente 9.000 millones de parámetros. La model card de esta cuantización no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO; esos datos corresponden a la ficha del modelo base BILGEM-AI/Bilge-9B-base, no incluida en la información disponible.
 
-La innovación principal de este repositorio no está en el modelo sino en la cuantización: se empleó AWQ de `mlx-lm` con búsqueda de escala y recorte de pesos (`n_grid=20`) y un guardián de reducción de pérdida, calibrando sobre 64 fragmentos de 512 tokens (32.768 tokens en total, ~82,6 % prosa turca diversa y ~17,3 % prosa técnica y código en inglés). Como resultado, 34 de las 36 capas redujeron el MSE de cuantización entre un 12,6 % y un 76,3 % frente a RTN; las capas 0 y 1 se mantuvieron en RTN automáticamente por el guardián de pérdida. La variante de 8 bits usa cuantización affine estándar con group_size=64 a 8,50 bits por peso, como referencia casi sin pérdida.
+La innovación técnica de este repositorio reside en el proceso de cuantización. La rama `main` aplica AWQ (Activation-aware Weight Quantization) con `n_grid=20`, búsqueda de escalas y recorte, y protección de pérdida, usando un corpus de calibración de 64 × 512 tokens (32.768 tokens) con un 82,6 % de texto turco variado y un 17,3 % de texto técnico y código en inglés. Las capas 0 y 1 se mantienen en RTN por protección automática de pérdida. Además, se preserva el tokenizador `bilge` original con coincidencia del 100 % en los límites de sufijos turcos con apóstrofo (por ejemplo, `Ankara'da`, `İstanbul'dan`, `TÜBİTAK BİLGEM'in`).
 
 ## Capacidades
 
-- Generación de texto en modo base (completación de texto sin plantilla de chat).
-- Soporte nativo de turco con tokenización fiel de apóstrofes y sufijos turcos (`Ankara'da`, `2026'da`, `TÜBİTAK BİLGEM'in`), con paridad del 100 % de IDs de token respecto al tokenizer original.
-- Soporte de inglés, especialmente prosa técnica y código (parte del corpus de calibración).
-- Despliegue como servidor local compatible con la API de OpenAI mediante `mlx_lm.server`.
-- No hay información sobre tool calling, capacidades de agente, visión, audio ni modo de razonamiento; al ser un modelo base sin plantilla de chat, no es la elección natural para esos escenarios sin ajuste adicional.
+- Generación de texto y continuación de texto en turco e inglés (modelo base, sin plantilla de chat).
+- Razonamiento y conocimiento general heredados del modelo base Qwen3 de 9B.
+- Generación de código y texto técnico, con calibración específica para código en inglés.
+- Tokenización precisa del turco con sufijos y apóstrofos, gracias al tokenizador `bilge` nativo.
+- Ejecución local en Apple Silicon mediante mlx-lm, incluyendo servidor compatible con la API de OpenAI (`mlx_lm.server`).
+- No dispone de modo de razonamiento explícito, tool calling, capacidades de visión, audio ni agentes multi-paso documentadas en la información disponible.
 
 ## Casos de uso
 
-- Completación de texto en turco en dispositivos Apple Silicon: gracias a la cuantización AWQ calibrada en turco, el modelo mantiene calidad de tokenización y generación en tareas de escritura asistida sobre Macs con 8–16 GB de memoria unificada.
-- Investigación sobre cuantización multilingüe: el repositorio documenta con detalle el proceso de calibración AWQ (corpus, parámetros, MSE por capa), lo que lo hace útil como referencia reproducible para estudiar cuantización sensible al idioma.
-- Servidor de completación local compatible con OpenAI: con `mlx_lm.server` se puede montar un endpoint en `127.0.0.1:8080` para integrar el modelo en aplicaciones locales sin depender de la nube.
-- Procesamiento de texto técnico y código en inglés: la variante de 8 bits (`8bit-g64`) actúa como referencia casi sin pérdida para evaluar la calidad de la versión de 4 bits o para tareas donde la precisión importa más que el consumo de memoria.
-- Análisis lingüístico del turco: la preservación del tokenizer nativo con límites de sufijos correctos lo hace adecuado para experimentos de tokenización y generación morfológica en turco.
-- Base para fine-tuning posterior en MLX: al ser un modelo base cuantizado y ligero, puede servir como punto de partida para ajustes posteriores (LoRA) en turco sobre hardware Apple, aunque la cuantización puede limitar la calidad del ajuste frente a pesos en precisión completa.
+- Continuación de texto en turco en aplicaciones locales: el modelo puede completar frases y párrafos en turco con tokenización correcta de sufijos, adecuado para asistentes de escritura o generación de contenido en Mac con 8-16 GB de memoria unificada.
+- Prototipado de ajuste fino (fine-tuning) en turco: al ser un modelo base sin plantilla de chat, sirve como punto de partida para SFT o LoRA en tareas específicas del idioma turco antes de desplegar en producción.
+- Servidor local compatible con OpenAI: mediante `mlx_lm.server` se puede exponer el modelo en `127.0.0.1:8080` y consumirlo desde aplicaciones existentes que usen el formato `/v1/completions`, útil para pruebas de integración sin coste de API.
+- Generación de texto técnico y código en inglés: la calibración incluye un 17,3 % de texto técnico y código, por lo que la cuantización 4-bit mantiene calidad razonable en tareas de completado de código en inglés.
+- Investigación en cuantización: el repositorio documenta el proceso AWQ con calibración específica por idioma y ofrece sumas SHA-256 de cada archivo, lo que lo convierte en un caso de estudio reproducible para investigar cuantización de modelos multilingües.
+- Evaluación comparativa de cuantizaciones: al ofrecer ramas 4-bit y 8-bit del mismo modelo, permite medir el impacto de la cuantización en calidad y memoria en un entorno Apple Silicon concreto.
+- Procesamiento de documentos turcos en local: para resúmenes o extracción de información de textos en turco sin enviar datos a servicios externos, aprovechando la ventana de contexto del modelo base (no documentada en esta ficha).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Tampoco hay datos de rendimiento (tokens/segundo, latencia) para la conversión MLX en la model card.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas internas del proceso de cuantización: reducción del MSE entre un 12,6 % y un 76,3 % en 34 de 36 capas respecto a RTN para la variante 4-bit AWQ.
 
 ## Requisitos de hardware
 
-- Destinatario principal: Apple Silicon (Mac con chips M1/M2/M3/M4), dado que el formato MLX aprovecha la memoria unificada.
-- Variante `main` (4 bits AWQ, 5,09 GB de pesos): indicada para máquinas Apple Silicon con 8–16 GB de memoria unificada, según la propia model card.
-- Variante `8bit-g64` (9,61 GB de pesos): indicada para máquinas con 16 GB o más de memoria unificada.
-- No hay estimaciones publicadas de VRAM/GPU para despliegue en CUDA ni de latencia o throughput; no disponible.
-- Despliegue: mediante `mlx-lm` (`pip install -U mlx-lm`), con `mlx_lm.generate` para generación por CLI y `mlx_lm.server` para un servidor local compatible con OpenAI. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI en este repositorio.
+- VRAM/memoria unificada estimada: 4-bit-g64 requiere al menos 8 GB de memoria unificada (16 GB recomendados para contexto largo); 8-bit-g64 requiere al menos 16 GB.
+- GPU recomendadas: Apple Silicon M1/M2/M3/M4 o superior con macOS 13.5+ (14+ recomendado). También es posible ejecutar en Linux x86_64 con CUDA mediante `mlx[cuda13]` / `mlx[cuda]`.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con 8 GB o más de memoria unificada (variante 4-bit); la variante 8-bit necesita 16 GB.
+- Opciones de despliegue: mlx-lm (`mlx_lm.generate`, API Python `load`/`generate`), `mlx_lm.server` (API compatible con OpenAI), y descarga con `hf download` para uso local.
+- Requisitos de software: Python 3.10-3.13, `mlx >= 0.30`, `mlx-lm >= 0.30`, `transformers >= 5.0` (verificado con mlx 0.32.5, mlx-lm 0.32.2 y transformers 5.27.1).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Formato | Idiomas | Licencia |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato/plataforma |
 |---|---|---|---|---|---|
-| Bilge-9B-base-MLX (este) | ~9B (no verificado) | 4 bits AWQ calibrada en turco / 8 bits affine | MLX, safetensors | tr, en | bilge-community-1.0 |
-| Qwen3-8B (referencia de arquitectura) | 8B | múltiples (oficiales y comunitarias) | safetensors, GGUF | multilingüe (incl. turco) | Apache 2.0 |
-| Bilge-9B-base (modelo original) | ~9B | pesos originales (no cuantizado) | safetensors | tr, en | bilge-community-1.0 |
+| Bilge-9B-base-MLX (4-bit AWQ) | ~9B | no disponible | tr, en | bilge-community-1.0 | MLX (Apple Silicon) |
+| Bilge-9B-base (original) | ~9B | no disponible | tr, en | bilge-community-1.0 | safetensors (HF) |
+| Qwen3-8B (referencia de arquitectura) | ~8B | no disponible en esta ficha | multilingüe | Apache 2.0 (según conocimiento general; no verificado aquí) | safetensors, GGUF |
 
-Notas: la comparativa con Qwen3-8B es indicativa, ya que Bilge-9B se basa en esa arquitectura según las etiquetas del repo, pero no hay benchmarks que permitan comparar rendimiento. Datos de contexto y rendimiento de ambos: no disponible.
+La comparativa se limita a las variantes del mismo modelo base, ya que la información disponible no incluye datos de rendimiento de alternativas. El modelo original BILGEM-AI/Bilge-9B-base es la referencia directa; esta cuantización MLX añade soporte para Apple Silicon y reduce el tamaño a 5,09 GB (4-bit) o 9,61 GB (8-bit).
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin plantilla de chat: no está alineado instruccionalmente, por lo que no es adecuado como asistente conversacional sin fine-tuning; hay que usar `--ignore-chat-template` o endpoints de completación en bruto.
-- Riesgo de alucinación inherente a los modelos de lenguaje base, agravado por la ausencia de alineación; no hay datos publicados sobre sesgos del modelo original.
-- La conversión es comunitaria y no oficial: no está avalada por TÜBİTAK BİLGEM, por lo que la responsabilidad sobre la calidad de la cuantización recae en el autor del repo (aunque documenta checksums y metodología).
-- La licencia `bilge-community-1.0` es una licencia personalizada ("other"): hay que revisar el archivo LICENSE, NOTICE y TRADEMARK.md del repositorio (y https://bilge.gov.tr/license) antes de cualquier uso comercial, ya que pueden existir restricciones específicas.
-- La longitud de contexto no está documentada en este repositorio; hay que consultar la config.json o la model card del modelo base.
-- La cuantización de 4 bits, aunque calibrada en turco, implica inevitablemente cierta degradación frente a los pesos originales; para máxima fidelidad se recomienda la variante `8bit-g64`.
-- No hay benchmarks ni datos de rendimiento publicados, por lo que la calidad del modelo debe validarse empíricamente para cada caso de uso.
+- Es un modelo base sin plantilla de chat: no está diseñado para conversación directa; requiere `--ignore-chat-template` en mlx-lm y no responde como asistente.
+- Es una cuantización comunitaria no oficial: no está aprobada ni respaldada por TÜBİTAK BİLGEM, según indica la propia model card.
+- La licencia bilge-community-1.0 ("other") puede imponer restricciones de uso comercial; es necesario revisar el archivo LICENSE antes de usar en producción.
+- El alcance de idiomas se limita a turco e inglés; el rendimiento en otros idiomas no está documentado.
+- La cuantización 4-bit introduce pérdida de precisión, mitigada parcialmente por AWQ pero no eliminada; las capas 0 y 1 permanecen en RTN.
+- No hay benchmarks publicados que permitan verificar la calidad real frente al modelo original o frente a alternativas.
+- La longitud de contexto no está documentada en la información disponible.
+- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en esta ficha.
+- El repositorio tiene muy pocas descargas (83) y ningún "like", lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
-- Repositorio MLX cuantizado: https://huggingface.co/brscnasln/Bilge-9B-base-MLX
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia TÜBİTAK Bilge: https://bilge.gov.tr/license
+- Repositorio Hugging Face: https://huggingface.co/brscnasln/Bilge-9B-base-MLX
+- Rama 8-bit: https://huggingface.co/brscnasln/Bilge-9B-base-MLX/tree/8bit-g64
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Licencia Bilge: https://bilge.gov.tr/license
+- Model card en inglés: https://huggingface.co/brscnasln/Bilge-9B-base-MLX/blob/main/README_EN.md

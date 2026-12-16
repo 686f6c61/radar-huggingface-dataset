@@ -2,104 +2,118 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-QB2-Basalt es un empaquetado (pack) del modelo Qwen4-35B-A3B-Unbound, un fine-tune sin censura desarrollado por nokeep.ai sobre el modelo base Qwen4-35B-A3B de Alibaba Qwen. El pack lo publica el usuario BaireDon en Hugging Face y traslada la receta de cuantizacion QB2 (originalmente en formato GGUF) a los formatos que los kernels de Basalt leen de forma nativa en GPUs Blackwell, con el objetivo de ejecutar un modelo MoE de 35.000 millones de parametros en una unica tarjeta consumer de 16 GB (RTX 50) apoyandose en la memoria del sistema.
+Qwen4-35B-A3B-Unbound-QB2-Basalt es una cuantizacion de un modelo MoE (Mixture of Experts) de 35.000 millones de parametros totales con 3.000 millones activos por token, derivada de la variante "Unbound" de Qwen4-35B-A3B publicada por nokeepai. El paquete lo distribuye BaireDon en dos variantes optimizadas para hardware concreto: Ampere (NVFP4 para expertos enrutados, Q6_K para proyecciones de atencion lineal, cabeza de salida y embeddings) y MXFP6 para GPUs Blackwell de la serie RTX 50.
 
-El modelo es de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (de ahi el sufijo A3B), e incorpora atencion lineal hibrida, un bloque MTP (multi-token prediction) para decodificacion especulativa, un drafter DFlash 2 y un codificador de vision, por lo que su pipeline es image-text-to-text. La relevancia de este pack es de ingenieria: demuestra como reorganizar los tensores en formatos NVFP4, MXFP6, INT8 y FP8 para que el motor Basalt los procese sin desempaquetar, reduciendo el coste de prefill y decode en hardware de gama media.
-
-Conviene subir con cautela: se trata de un modelo "uncensored" que sigue instrucciones daninas que el Qwen4 original rechaza, sin capa de seguridad anadida, y el pack requiere una build especifica del motor Basalt (rama qwen4-mxfp6) que no esta en las releases oficiales. La licencia declarada es Apache 2.0.
+Su relevancia radica en que comprime el modelo a aproximadamente 36-38 GB manteniendo una fidelidad alta frente al BF16 original (82,43% de coincidencia en el token top-1 y KLD media de 0,22770 sobre 32.736 posiciones evaluadas), lo que permite ejecutarlo en una unica RTX 3090 de 24 GB o en una RTX 5060 Ti de 16 GB mediante el motor Basalt. Incluye soporte de MTP (Multi-Token Prediction), DFlash 2, vision y un modulo "engram", y esta afinado para eliminar restricciones de contenido (etiqueta "uncensored").
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con atencion lineal, MTP, DFlash 2 y vision (image-text-to-text) |
-| Parametros totales | 35.000 millones (aprox., segun nombre del modelo) |
-| Parametros activos | ~3.000 millones (aprox., segun nombre del modelo) |
-| Longitud de contexto | 32.768 tokens (configuracion del pack con KV en INT8) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), MXFP6 E2M3 (atencion lineal, output head, embedding), INT8 por fila (atencion, expertos compartidos), FP8 E4M3 por fila (hyper-connections), Q5_0 (engram) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Basalt pack (.basalt), 36,56 GB |
+| Arquitectura | Transformer MoE con atencion lineal (90 proyecciones lineales), hyper-connections (HC8), MTP y DFlash 2 |
+| Parametros totales | 35B (según nomenclatura del modelo base) |
+| Parametros activos | 3B (según nomenclatura A3B) |
+| Longitud de contexto | No disponible (se mencionan prefills de 16K y 64K en benchmarks) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, pack Ampere), Q6_K (atencion lineal, output head, embedding), HC8 (hyper-connections), MXFP6 (pack Blackwell) |
+| Idiomas soportados | No disponible (benchmarks realizados con prompts en coreano y dataset `general-mix-ko-ru`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.basalt` (formato propietario del motor Basalt); existe edicion GGUF separada |
+| Tamano del repo | 74,3 GB |
+| Pack Ampere | 37,75 GB |
+| Pack MXFP6 | 36,56 GB |
+| Modelo base | nokeepai/Qwen4-35B-A3B-Unbound (v1.3) |
+| Pipeline | image-text-to-text (multimodal) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con atencion lineal en parte de sus capas (el pack menciona 30 capas de atencion lineal y 40 capas con expertos enrutados), expertos compartidos y un bloque MTP para decodificacion especulativa. El fine-tune Unbound de nokeep.ai parte del Qwen4-35B-A3B original y elimina la capa de seguridad, segun declara el propio autor. Sobre esa base, este pack no reentrena nada: cuantiza los pesos BF16 de nokeep y reorganiza los tensores en formatos que los kernels de Basalt ejecutan directamente.
+El modelo base es un MoE de Qwen4 con 35B parametros totales y 3B activos, que incorpora atencion lineal en 90 proyecciones, hyper-connections en configuracion HC8, un modulo "engram", Multi-Token Prediction (MTP) y decodificacion especulativa DFlash 2. La variante "Unbound" de nokeepai es un fine-tuning orientado a eliminar rechazos y censura del modelo original, por lo que los pesos difieren del Qwen4-35B-A3B oficial.
 
-La innovacion tecnica esta en la cuantizacion mixta. Los expertos enrutados se guardan en NVFP4 (identicos al release GGUF), la atencion lineal, el output head y el embedding en MXFP6 E2M3 (6 bits con una escala potencia de dos por cada 32 valores, escalas derivadas por importancia y redondeo ajustado con 50 pasos de AutoRound sobre entradas capturadas), la atencion y los expertos compartidos en INT8 por fila, las hyper-connections en FP8 E4M3 por fila y el engram en Q5_0. El bloque MTP, el drafter DFlash 2 y el codificador de vision se mantienen tal cual del pack Qwen4 de Basalt. El resultado son kernels de prefill que combinan QKV y gate en un solo lanzamiento, alimentados por TMA con doble buffer K64 y bloques persistentes, y una fase de decode con pesos re-tileados en carga y QKV/gate unidos en el grafo de verificacion. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el fine-tune Unbound.
+El paquete QB2 de BaireDon no reentrena el modelo: aplica una cuantizacion mixta especifica por tipo de tensor (NVFP4 para expertos enrutados en Ampere, MXFP6 en Blackwell, Q6_K para proyecciones lineales y embeddings, HC8 para hyper-connections). Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con ventana de contexto de 32.768 tokens.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el codificador de vision incluido en el pack.
-- Decodificacion especulativa con bloque MTP y drafter DFlash 2, que acelera la generacion autoregresiva.
-- Soporte multilingue: la model card cita pruebas en coreano, pero no se detalla la lista de idiomas.
-- Modo "uncensored": responde a instrucciones que el modelo base rechaza, sin capa de moderacion.
-- Razonamiento de varios pasos y tareas de matematicas (la model card incluye un benchmark de prompt matematico).
-- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en modo conversacional multi-turno.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con soporte de vision incluido en ambos packs.
+- Decodificacion especulativa mediante MTP y DFlash 2, que acelera la generacion.
+- Soporte de contexto largo: se han medido prefills de 16K y 64K tokens.
+- Comportamiento "uncensored": el fine-tuning Unbound reduce los rechazos del modelo original.
+- Capacidades multilingues: no documentadas explicitamente, aunque los benchmarks se hicieron con coreano y un mix `ko-ru`.
+- Tool calling y function calling: no disponibles de forma explicita en la documentacion.
+- Modo "thinking": no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM sin capa de rechazo en entornos controlados, comparando sus respuestas con las del Qwen4 base para analizar que instrucciones se aceptan o rechazan.
-- Despliegue en estaciones de trabajo con una sola GPU consumer: gracias a la cuantizacion mixta y al uso de RAM del sistema, un MoE de 35B puede ejecutarse en una RTX 5060 Ti de 16 GB, lo que habilita prototipado local de asistentes sin infraestructura de centro de datos.
-- Procesamiento de documentos con imagen y texto: el codificador de vision permite tareas de extraccion de informacion de capturas, formularios o diagramas combinadas con razonamiento textual en la misma pasada.
-- Generacion de codigo y matematicas en local: el benchmark de la model card usa un prompt matematico de 786 tokens con 1.024 tokens de salida a ~219 tok/s de decode, adecuado para asistentes de programacion o resolucion de problemas en un equipo personal.
-- Analisis de conversaciones largas: con 32.768 tokens de contexto y KV en INT8, el modelo puede mantener hilos de atencion al cliente o analisis de transcripciones extensas sin truncar.
-- Evaluacion de tecnicas de cuantizacion: el pack sirve como referencia reproducible para comparar NVFP4, MXFP6, INT8 y FP8 en un mismo modelo, con los resultados crudos en el directorio bench del repositorio.
-- Generacion de contenido creativo sin restricciones en entornos de investigacion: util para estudiar sesgos y limites de los filtros de seguridad, siempre con moderacion externa.
+- Asistente conversacional local en una RTX 3090: el modelo cabe en 24 GB con el pack Ampere (37,75 GB en disco, pero con expertos enrutados en NVFP4 y KV en INT8) y ofrece decodificacion de ~300 tok/s con MTP, adecuado para chat interactivo de baja latencia en una unica GPU de consumo.
+- Analisis de imagenes con descripcion textual: al ser un modelo image-text-to-text, puede emplearse para extraer informacion de capturas, documentos escaneados o fotografias en flujos on-premise donde no se quiere enviar datos a la nube.
+- Generacion de codigo en pipelines locales: el modelo base Qwen4 tiene buen rendimiento en codigo; la variante Unbound permite generar sin rechazos en entornos de desarrollo internos.
+- Servidor de inferencia para varios usuarios en una RTX 5060 Ti 16 GB: el pack MXFP6 (36,56 GB) con el fork `qwen4-mxfp6` rinde ~161,8 tok/s en prompts de chat, suficiente para un pequeno equipo.
+- Evaluacion de tecnicas de cuantizacion: el repo publica metricas de KLD (0,22770) y coincidencia top-1 (82,43%) frente a BF16, lo que lo convierte en un caso de estudio para investigar cuantizacion mixta en MoE.
+- Prototipado de agentes con contexto largo: los prefills de 64K permiten alimentar documentos extensos o historiales de conversacion largos sin truncar, util en tareas de resumen o analisis de repositorios.
+- Despliegue en entornos con requisitos de contenido permisivo: el fine-tuning Unbound resulta util en aplicaciones de escritura creativa, roleplay o generacion de contenido donde el modelo original rechaza peticiones.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de velocidad de inferencia, no de calidad. Mediciones en RTX 5060 Ti 16 GB, KV en INT8, contexto 32.768, MTP con spec 4, temperatura 0 y cache de prompt desactivada, comparando este pack con el pack NVFP4 de Basalt:
+| Metrica | Unbound QB2 Ampere | NVFP4 oficial |
+|---|---|---|
+| MTP decode (tok/s) | 301,9 | 236,1 |
+| DFlash 2 decode (tok/s) | 280,8 | 261,1 |
+| Decode relativo | +27,9% | referencia |
+| Prefill 16K | +7,5% | referencia |
+| Prefill 64K | +21,4% | referencia |
 
-| Prompt | Pack | Prefill tok/s | Decode tok/s | Aceptacion MTP | ms por pasada de verificacion |
-|---|---|---|---|---|---|
-| Matematicas, 786 tokens entrada, 1.024 salida | Basalt NVFP4 | 3.378 | 228,7 | 77,8 % | 12,27 |
-| | Unbound QB2 MXFP6 | 3.363 | 218,9 | 74,2 % | 11,51 |
-| Chat en coreano, 76 tokens entrada | Basalt NVFP4 | 848 | 146,1 | 63,1 % | 11,45 |
-| | Unbound QB2 MXFP6 | 822 | 157,9 | 65,2 % | 11,00 |
+| Metrica de calidad (vs. Qwen4 BF16) | Valor |
+|---|---|
+| Coincidencia top-1 | 82,43% |
+| KLD media | 0,22770 |
+| Loss | 2,88923 (BF16: 2,88833) |
 
-En diez respuestas a una pregunta en coreano (problema de Navier-Stokes, 1.000 caracteres o mas), el pack QB2 MXFP6 obtiene 157,0 / 161,8 / 170,4 tok/s de decode (minimo / media / maximo) frente a 147,8 / 156,4 / 162,9 del NVFP4, con aceptacion MTP del 64,4 % frente al 65,5 %.
+| Metrica | Unbound MXFP6 (RTX 5060 Ti) | NVFP4 oficial |
+|---|---|---|
+| Chat coreano 10 respuestas | 161,8 tok/s | 156,4 tok/s |
 
-En prefill por etapas (prompt de 782 tokens, solo kernels, mediana de 16 ejecuciones), la atencion lineal pasa de 12,69 ms con INT8 a 11,94 ms con MXFP6. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los benchmarks se ejecutaron en una RTX 3090 24 GB con PCIe 4.0 x4, KV en INT8, una ranura y semilla 1512. La comparativa de calidad se midio sobre 32.736 posiciones de next-token en el dataset `general-mix-ko-ru`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack ocupa 36,56 GB en disco; con 16 GB de VRAM el resto de pesos y el engram se sirven desde RAM del sistema, segun la configuracion del autor.
-- GPU objetivo: RTX 50 (Blackwell) con 16 GB, como la RTX 5060 Ti; los kernels MXFP6 requieren tensor cores Blackwell.
-- Cabe en GPU consumer: si, en RTX 5060 Ti 16 GB y modelos superiores de la serie 50; en GPUs sin soporte MXFP6 (A100, H100, RTX 4090) el pack no esta pensado para ejecutarse con estos kernels.
-- Despliegue: motor Basalt, obligatoriamente una build de la rama yunjingyu/basalt@qwen4-mxfp6; una release oficial de Basalt no reconoce la seccion mxfp6 del pack. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de ~3.363 tok/s (prompt matematico de 786 tokens) y decode de ~219 tok/s en RTX 5060 Ti; en prompts cortos, prefill de ~822 tok/s y decode de ~158 tok/s.
-- Memoria: configuracion de referencia con KV en INT8, contexto de 32.768 tokens y engram en RAM.
+- VRAM estimada: el pack Ampere ocupa 37,75 GB en disco y el MXFP6 36,56 GB, pero la ejecucion se realiza con expertos enrutados en NVFP4/MXFP6 y KV en INT8; el autor lo ejecuta en RTX 3090 24 GB y RTX 5060 Ti 16 GB, lo que indica que el modelo activo por token cabe en esas VRAM.
+- GPU recomendadas: RTX 3090 (Ampere) y serie RTX 30 en general para el pack Ampere; serie RTX 50 (Blackwell) para el pack MXFP6.
+- Cabe en GPU de consumo: si, en RTX 3090 24 GB y RTX 5060 Ti 16 GB segun los datos del autor.
+- Despliegue: motor Basalt (Basalt-Ampere para Ampere; fork `qwen4-mxfp6` para Blackwell). Existe una edicion GGUF separada para llama.cpp/Ollama.
+- Throughput: 301,9 tok/s con MTP en RTX 3090; 161,8 tok/s en RTX 5060 Ti 16 GB con MXFP6.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-QB2-Basalt (este) | 35B totales, ~3B activos | 32.768 | Basalt pack con NVFP4, MXFP6, INT8, FP8 | Apache 2.0 | Requiere build especifica de Basalt; sin censura |
-| Qwen4-35B-A3B-Basalt (jesdga) | 35B totales, ~3B activos | 32.768 (config del autor) | Basalt pack NVFP4 | no disponible | Referencia de velocidad del autor; con capa de seguridad original |
-| Qwen4-35B-A3B-Unbound-QB2-GGUF (BaireDon) | 35B totales, ~3B activos | no disponible | GGUF (Q6_K, Q8_0) | Apache 2.0 | Misma receta QB2 en formato GGUF; mas lento en prefill segun el autor |
-| Qwen4-35B-A3B (Alibaba Qwen) | 35B totales, ~3B activos | no disponible | safetensors BF16 | no disponible | Modelo base original con capa de seguridad |
+| Qwen4-35B-A3B-Unbound-QB2-Basalt (Ampere) | 35B totales / 3B activos | No disponible (prefills 16K/64K medidos) | 301,9 tok/s MTP en RTX 3090 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Basalt (NVFP4 oficial, jesdga) | 35B / 3B | No disponible | 236,1 tok/s MTP en RTX 3090 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Unbound (nokeepai, BF16) | 35B / 3B | No disponible | Referencia de calidad (loss 2,88833) | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Unbound-QB2-GGUF | 35B / 3B | No disponible | No disponible | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: sigue instrucciones daninas que el Qwen4 base rechaza y no incorpora capa de seguridad; no debe exponerse a usuarios finales sin moderacion propia.
-- Requiere una build no oficial de Basalt (rama qwen4-mxfp6); las releases publicas del motor no cargan la seccion mxfp6 del pack.
-- Dependencia de hardware Blackwell: los kernels MXFP6 no funcionan en GPUs anteriores a la serie RTX 50.
-- Riesgo de alucinacion: no se han publicado evaluaciones de calidad ni de fidelidad factual en la informacion disponible.
-- Idiomas: la lista de idiomas soportados no esta disponible; solo hay evidencia de pruebas en coreano e ingles.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y el modelo base Qwen4 puede tener condiciones adicionales no detalladas.
-- El pack ocupa 36,56 GB, por lo que en tarjetas de 16 GB parte de los pesos se sirven desde RAM, lo que puede degradar la latencia si el ancho de banda del sistema es limitado.
-- Sin resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) que permitan validar el impacto de la cuantizacion mixta en la precision.
+- El fine-tuning Unbound elimina filtros de contenido; puede generar respuestas inapropiadas o daninas, lo que exige moderacion adicional en produccion.
+- La coincidencia top-1 frente a Qwen4 BF16 es del 82,43%, con KLD de 0,22770; no es una copia fiel y puede degradar tareas sensibles a la precision.
+- Los benchmarks de velocidad se hicieron con una unica ejecucion, semilla fija y configuracion especifica (PCIe 4.0 x4, KV INT8); el rendimiento real puede variar.
+- El pack MXFP6 requiere el fork `qwen4-mxfp6` de Basalt; el loader estandar v0.7.3 no lee la seccion MXFP6.
+- El formato `.basalt` es propietario del motor Basalt; para otros motores hay que usar la edicion GGUF.
+- No hay datos publicados sobre sesgos, idiomas soportados ni evaluaciones estandar (MMLU, HumanEval) en la informacion disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y sus pesos derivados deben cumplir tambien las condiciones del Qwen4 original.
+- El modelo es multimodal (image-text-to-text), pero no se detalla la resolucion de imagen soportada ni el numero de tokens visuales por imagen.
 
 ## Enlaces
 
-- Hugging Face del pack: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt
-- Modelo base del fine-tune: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo original de Alibaba Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version GGUF de la misma receta: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-GGUF
-- Pack NVFP4 de referencia de Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- Repositorio de Basalt: https://github.com/jesdga95/basalt
-- Rama con kernels MXFP6: https://github.com/yunjingyu/basalt/tree/qwen4-mxfp6
-- Documentacion del modelo en Basalt: https://github.com/yunjingyu/basalt/blob/qwen4-mxfp6/docs/models/qwen4-mxfp6.md
-- Resultados crudos de prefill: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt/tree/main/bench/prefill-start y https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt/tree/main/bench/prefill-kernels
-- Sitio del autor del fine-tune: https://nokeep.ai
+- Hugging Face: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt
+- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Edicion GGUF: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-GGUF
+- Motor Basalt-Ampere: https://github.com/dunkman/Basalt-Ampere
+- Fork Basalt MXFP6: https://github.com/yunjingyu/basalt/tree/qwen4-mxfp6
+- RiT-MTP: https://github.com/yunjingyu/RiT-MTP
+- Guia de compilacion RiT-MTP: https://github.com/yunjingyu/RiT-MTP/blob/main/BUILD.md
+- Benchmarks RiT-MTP: https://github.com/yunjingyu/RiT-MTP/blob/main/benchmarks/README.md
+- Pack NVFP4 oficial: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- CSV de velocidad: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt/blob/main/bench/ampere/summary.csv
+- JSON de calidad: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt/blob/main/bench/ampere/quality.json
+- CSV chat coreano: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt/blob/main/bench/chat-ko-10x/summary.csv
+- CSV servidor ABBA: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt/blob/main/bench/server-abba/summary.csv
+- PR #3 Basalt-Ampere: https://github.com/dunkman/Basalt-Ampere/pull/3

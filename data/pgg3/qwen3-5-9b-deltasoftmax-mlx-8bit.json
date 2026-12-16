@@ -29,11 +29,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 8987759360,
   "parameters_human": "8.99B",
-  "storage_bytes": 9663731058,
+  "storage_bytes": 9663434331,
   "storage_human": "9.7 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-9B, pgg3/Qwen3.5-9B-DeltaSoftmax",

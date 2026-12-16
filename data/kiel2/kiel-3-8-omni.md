@@ -2,93 +2,101 @@
 
 ## Resumen
 
-Kiel-3.8-Omni es un modelo multimodal any-to-any publicado por KielTech (usuario `kiel2` en Hugging Face) que se construye como un ajuste fino del modelo Qwen3-Omni-30B-A3B-Instruct de Alibaba Qwen. El modelo hereda la arquitectura Mixture-of-Experts (MoE) omni-modal del backbone base, capaz de procesar texto, imagen, audio y video en un pipeline unificado, y añade extensiones propias de KielTech bajo el directorio `adapter_mode/`, consistentes en pesos de adaptadores, ficheros de configuracion y wrappers de ejecucion en Python.
+Kiel-3.8-Omni es un checkpoint multimodal "any-to-any" publicado por el usuario kiel2 (KielTech) sobre la arquitectura Qwen3-Omni-30B-A3B-Instruct de Alibaba Qwen. Se trata de un modelo Mixture-of-Experts (MoE) con 35.259.818.545 parámetros totales según los metadatos del Hub, aunque la nomenclatura del modelo base indica 30B-A3B (30.000 millones totales y 3.000 millones activos). Procesa entradas de texto, imagen, audio y vídeo, y genera respuestas en texto y voz natural mediante la arquitectura Thinker–Talker.
 
-El modelo se distribuye como un checkpoint fusionado en `bfloat16` (aproximadamente 65,68 GiB repartidos en 44 shards de safetensors) y como un bundle de adaptadores con escalado configurable (`alpha`) y enrutamiento por tarea o modalidad. La propuesta principal es ofrecer un unico punto de entrada (`model.respond(...)`) que enruta peticiones de texto, comprension de imagen, generacion de imagen (via backend tipo SDXL), voz y comprension de video, simplificando flujos de trabajo cross-modales que de otro modo requeririan orquestar varios modelos.
+Su rasgo diferencial frente al modelo base es la inclusión de un router propio, `KielOmniSDXLRouter` (`kiel_router.py`), que intercepta etiquetas `<route:image_gen>` en la salida del modelo y despacha las peticiones de generación de imágenes a un pipeline SDXL integrado en `sdxl/`. De este modo, el modelo cubre comprensión multimodal y síntesis de imagen en un único repositorio.
 
-Es relevante en el contexto actual porque los modelos any-to-any de gran tamano estan pasando de la investigacion a la produccion, y este tipo de derivados con capas de adaptacion y wrappers de runtime buscan reducir la friccion de integracion. No obstante, el modelo tiene cero descargas y cero likes en el momento de la consulta, no publica benchmarks propios y su model card no detalla el dataset de ajuste, por lo que debe tratarse como un artefacto experimental.
+El repositorio ocupa 189,2 GB y los pesos están repartidos en 48 shards de aproximadamente 1,5 GB en `bfloat16`. Es relevante ahora porque demuestra un patrón de empaquetado práctico para modelos omni-modales de gran tamaño: sharding agresivo para entornos con disco o memoria limitados, más enrutado explícito hacia un generador de imágenes separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) omni-modal, clase `Qwen3OmniMoeForConditionalGeneration` |
-| Parametros totales | 35.259.818.545 (segun metadatos del Hub); el backbone base declara 30B en su nomenclatura |
-| Parametros activos | 3B (indicado en el nombre del modelo base, `30B-A3B`) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 nativo; 4-bit nf4 e int8 via bitsandbytes |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (44 shards, ~65,68 GiB en bfloat16); adaptadores en `adapter_mode/` |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) Thinker–Talker, basada en Qwen3-Omni-30B-A3B-Instruct |
+| Parametros totales | 35.259.818.545 (metadatos del Hub); la nomenclatura del modelo base indica 30B-A3B |
+| Parametros activos | 3B (según la nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en `bfloat16`; pipeline SDXL en `fp16`) |
+| Idiomas soportados | 119 idiomas de texto; 19 idiomas de entrada de voz; 10 idiomas de salida de voz (según la model card) |
+| Licencia | `other` en la model card, con `license_name: apache-2.0`; el campo de licencia del Hub indica `apache-2.0` |
+| Formato de pesos | `safetensors` (48 shards de ~1,5 GB), más `onnx` y `diffusers` como tags del repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en el backbone Qwen3-Omni-30B-A3B-Instruct, una arquitectura MoE omni-modal que procesa texto, imagen, audio y video dentro de un mismo pipeline. Al ser MoE con aproximadamente 3B parametros activos sobre un total de 30B (35,26B segun los metadatos del checkpoint fusionado), el coste computacional por token es mucho menor que el de un modelo denso equivalente, aunque el requisito de memoria para cargar todos los expertos sigue siendo elevado. KielTech anade sobre este backbone un conjunto de pesos de adaptadores y wrappers de runtime (`kiel_3_8_omni.py`, `load_kiel_3_8_omni.py`) que permiten escalado configurable del adaptador (`alpha`) y enrutamiento por modalidad o tarea.
+El modelo hereda la arquitectura Thinker–Talker de Qwen3-Omni-30B-A3B-Instruct: un backbone MoE que realiza el razonamiento multimodal (texto, imagen, audio y vídeo) y un componente Talker que sintetiza voz natural. La model card no documenta detalles propios de entrenamiento de Kiel-3.8-Omni: no se indica número de tokens, composición del dataset, ni si hubo RLHF o DPO. Tampoco se describe ninguna innovación de entrenamiento adicional respecto al modelo base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF, DPO u otras fases de alineacion posteriores al backbone. Tampoco se documentan innovaciones tecnicas propias mas alla de la capa de adaptadores y el enrutador de modalidades. La generacion de imagen no la realiza el modelo directamente: se delega en un backend de difusion externo (mencionado como SDXL) que el wrapper invoca y puede descargar de memoria tras la generacion (`unload_sdxl_after=True`). La sintesis de voz se gestiona mediante un modulo "talker" opcional con voces predefinidas (`Ethan`, `Chelsie`, `Aiden`).
+La aportación técnica del checkpoint es de empaquetado e integración: los pesos `bfloat16` se reparten en 48 archivos `.safetensors` de aproximadamente 1,5 GB con `model.safetensors.index.json`, pensados para descarga y streaming en entornos con disco o memoria restringidos. Además se incluye `kiel_router.py`, con las funciones `KielOmniSDXLRouter` y `extract_image_route()`, que parsean las etiquetas `<route:image_gen>` de la salida del modelo y envían el prompt a un pipeline `StableDiffusionXLPipeline` en `fp16` alojado en `sdxl/`. El repositorio incluye también `config.json`, `generation_config.json`, `preprocessor_config.json`, `tokenizer_config.json` y `chat_template.json` para el preprocesado multimodal.
 
 ## Capacidades
 
-- Generacion de texto: razonamiento general, explicaciones, resumen, asistencia tecnica y seguimiento de instrucciones.
-- Generacion de codigo y asistencia tecnica, heredada del backbone Qwen3.
-- Comprension de imagen: inspeccion visual, lectura de texto en imagen (OCR), descripcion de escenas y pregunta-respuesta anclada a imagen.
-- Generacion de imagen a partir de prompt, enrutada a un backend de difusion configurable (tipo SDXL).
-- Comprension de audio y voz: transcripcion y comprension de habla; procesamiento de la pista de audio en videos mediante `use_audio_in_video`.
-- Sintesis de voz opcional mediante el modulo talker, con voces predefinidas.
-- Comprension de video: analisis temporal de fotogramas y procesamiento opcional del audio del video.
-- Enrutamiento multimodal unificado a traves de `model.respond(...)`, con un unico punto de entrada para todas las modalidades.
-- Escalado de adaptadores configurable (`alpha`) para modular el efecto del ajuste fino de KielTech.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada (el backbone base las soporta, pero no se documentan en esta ficha).
+- Comprensión multimodal nativa de texto, imagen, audio y vídeo, con salida en texto y en voz natural.
+- Reconocimiento automático del habla (ASR) multilingüe y de formato largo.
+- Traducción de voz a texto y de voz a voz entre los idiomas soportados.
+- Análisis de música (estilo, género, instrumentación, ritmo), de efectos de sonido y de audio ambiental.
+- Audio captioning descriptivo y análisis conjunto de audio mixto (voz solapada, música y ruido de fondo).
+- OCR sobre documentos y escenas complejas, con lectura estructurada.
+- Object grounding: detección y localización espacial de objetos en imágenes.
+- Respuesta a preguntas visuales (VQA) y razonamiento abierto sobre imágenes.
+- Resolución paso a paso de problemas matemáticos presentados en imágenes.
+- Enrutado de generación de imágenes hacia SDXL mediante la etiqueta `<route:image_gen>`.
+- Cobertura multilingüe amplia: 119 idiomas de texto, 19 de entrada de voz y 10 de salida de voz.
+- Soporte de tool calling y de agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia multimodal en atencion al cliente: el modelo puede recibir capturas de pantalla o fotos de producto junto con texto y responder preguntas ancladas a la imagen, usando el enrutamiento de `respond` para alternar entre texto e imagen en una misma conversacion.
-- Transcripcion y analisis de reuniones: la comprension de audio permite transcribir y resumir el contenido de grabaciones, y el modulo de sintesis de voz puede generar resumenes hablados con una voz predefinida.
-- Analisis de video con audio: procesando fotogramas y pista de audio conjuntamente (`use_audio_in_video`), resulta adecuado para generar resumenes de videos de vigilancia, clases grabadas o demos de producto.
-- Generacion de imagenes para prototipado: mediante el backend de difusion enrutado, se pueden generar mockups o ilustraciones a partir de descripciones textuales; con `unload_sdxl_after=True` se libera memoria al volver a inferencia multimodal pesada.
-- Asistente de accesibilidad: descripcion de imagenes y lectura de texto en pantalla para usuarios con discapacidad visual, combinando comprension visual y sintesis de voz.
-- Enriquecimiento de documentacion tecnica: extraccion de texto de capturas y diagramas, generacion de descripciones alternativas y resumenes de material audiovisual para bases de conocimiento internas.
-- Investigacion en modelos any-to-any: el bundle de adaptadores con `alpha` configurable permite experimentar con el grado de aplicacion del ajuste fino sin recargar el checkpoint completo, util para estudiar el efecto de los adaptadores sobre cada modalidad.
+- Atención al cliente por voz: el modelo recibe audio del usuario, lo transcribe y responde con voz natural en 10 idiomas de salida, lo que permite construir asistentes telefónicos o de chat de voz sin encadenar modelos separados de ASR y TTS.
+- Traducción simultánea de reuniones: con soporte de speech-to-speech entre los 19 idiomas de entrada y 10 de salida, se puede usar para subtitulado y doblaje en directo de llamadas o videoconferencias.
+- Accesibilidad y descripción de contenido audiovisual: el audio captioning y el análisis de vídeo permiten generar descripciones detalladas de clips, música y efectos de sonido para personas con discapacidad auditiva.
+- Digitalización documental con OCR: extracción de texto estructurado de facturas, formularios y documentos escaneados, aprovechando el grounding para localizar campos concretos.
+- Generación de ilustraciones bajo demanda: el router `KielOmniSDXLRouter` detecta la etiqueta `<route:image_gen>` y despacha el prompt al pipeline SDXL integrado, de modo que un mismo asistente puede responder en texto y producir imágenes en la misma conversación.
+- Análisis de contenido musical y publicitario: identificación de género, instrumentación y ritmo en catálogos de audio, útil para etiquetado automático de archivos y recomendación.
+- Tutoría educativa con problemas visuales: el soporte de image math permite resolver ecuaciones y diagramas paso a paso a partir de una foto del enunciado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: el checkpoint ocupa aproximadamente 65,68 GiB, por lo que se necesitan GPUs de clase 80-96 GB (A100 80GB, H100 80GB, H200) o entornos con alta memoria y offload.
-- Cuantizacion 4-bit (nf4) o 8-bit (int8) con bitsandbytes: reduce la presion de memoria en las capas lineales soportadas, permitiendo teoricamente su ejecucion en GPUs de 24-48 GB (RTX 4090, L40S, A6000), aunque el autor no publica cifras de VRAM exactas ni de rendimiento por configuracion.
-- GPUs consumer: no cabe en bfloat16 en ninguna GPU consumer; con cuantizacion 4-bit podria intentarse en RTX 4090 (24 GB) o RTX 3090, pero sin datos verificados de funcionamiento ni de latencia.
-- Opciones de despliegue: `transformers` con `device_map="auto"`, carga directa del checkpoint fusionado o del bundle de adaptadores (`adapter_mode/bundle`), y bitsandbytes para cuantizacion. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Gestion de memoria recomendada por el autor: `disable_talker()` para ahorrar VRAM cuando solo se necesita texto, y `unload_sdxl_after=True` para liberar los pesos de difusion tras generar imagenes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia de orden de magnitud, los pesos en `bfloat16` suman 35.259.818.545 parámetros (unos 70 GB solo de pesos), a lo que hay que añadir el pipeline SDXL en `fp16` y las cachés de activación; no se documentan cifras oficiales.
+- GPU recomendadas: no disponible. Por el tamaño de los pesos, el despliegue en `bfloat16` requiere GPUs de clase数据中心 (A100 80 GB, H100 80 GB o superiores) o varias GPUs en paralelo; no se especifica configuración soportada.
+- GPU de consumo: no disponible. No se indica si existe una variante cuantizada que quepa en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: el repositorio declara `transformers` como librería y los tags `onnx` y `diffusers`; también incluye `endpoints_compatible`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kiel-3.8-Omni | 35,26B totales / 3B activos (MoE) | no disponible | Texto, imagen, audio, video, generacion de imagen (via backend) | apache-2.0 | Hugging Face (`kiel2/kiel-3.8-Omni`) |
-| Qwen3-Omni-30B-A3B-Instruct | 30B totales / 3B activos (MoE) | no disponible | Texto, imagen, audio, video | apache-2.0 | Hugging Face (Alibaba Qwen) |
-| Modelos omni densos de 7B-9B (familia Qwen2.5-Omni, por ejemplo) | ~7-9B densos | no disponible | Texto, imagen, audio, video | apache-2.0 | Hugging Face |
+| Kiel-3.8-Omni | 35.259.818.545 totales (3B activos según nomenclatura del base) | No disponible | Texto, imagen, audio, vídeo; salida texto y voz; generación de imagen vía SDXL | `other` / `apache-2.0` (campos discrepantes) | Hugging Face (`kiel2/kiel-3.8-Omni`) |
+| Qwen3-Omni-30B-A3B-Instruct | 30B-A3B | No disponible | Texto, imagen, audio, vídeo; salida texto y voz | No disponible en la información proporcionada | Hugging Face (`Qwen/Qwen3-Omni-30B-A3B-Instruct`) |
+| Otros modelos omni-modales de tamaño comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa directa mas relevante es con el propio backbone Qwen3-Omni-30B-A3B-Instruct, del que Kiel-3.8-Omni es un ajuste fino con capa de adaptadores y wrapper de enrutamiento. Frente a modelos omni densos de menor tamano, Kiel-3.8-Omni ofrece mas capacidad pero exige hardware de clase 80 GB en precision completa. No se dispone de datos de rendimiento comparado.
+El único comparable identificable en la información proporcionada es el propio modelo base Qwen3-Omni-30B-A3B-Instruct, del que Kiel-3.8-Omni hereda arquitectura y capacidades y al que añade el router SDXL y el reempaquetado en shards. No se dispone de datos de benchmarks que permitan comparar rendimiento entre ambos ni con terceros.
 
 ## Limitaciones y advertencias
 
-- El modelo no publica benchmarks, dataset de ajuste ni detalles de alineacion, por lo que su calidad real frente al backbone base no esta verificada.
-- Cero descargas y cero likes en el Hub en el momento de la consulta: es un artefacto reciente y sin validacion comunitaria.
-- La generacion de imagen depende de un backend de difusion externo (tipo SDXL); no es una capacidad nativa del modelo y anade requisitos de memoria y dependencias.
-- La sintesis de voz depende de un modulo talker opcional con voces predefinidas; su calidad y cobertura de idiomas no estan documentadas.
-- Idiomas soportados no disponibles: no se puede asumir un rendimiento multilingue concreto sin evaluacion propia.
-- Longitud de contexto no disponible: no se puede planificar el uso en escenarios de contexto largo sin verificacion previa.
-- Riesgo de alucinacion inherente a los modelos generativos; en tareas visuales y de audio puede producir descripciones plausibles pero incorrectas.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del backbone base y del backend de generacion de imagen empleado.
-- El checkpoint fusionado ocupa ~65,68 GiB y el repo completo 70,5 GB: requiere espacio en disco significativo y puede provocar errores de "No space left on device" en contenedores con cuotas ajustadas.
-- La ruta `model_source` del bundle puede contener rutas locales de compilacion (por ejemplo, de Kaggle); el autor advierte de que debe sobrescribirse con `Qwen/Qwen3-Omni-30B-A3B-Instruct` o una ruta local valida.
-- No se documenta soporte para motores de inferencia de alto rendimiento (vLLM, TGI), lo que limita el despliegue en produccion a gran escala.
+- La model card declara `license: other` con `license_name: apache-2.0`, mientras que el campo de licencia del Hub indica `apache-2.0`; esta discrepancia debe resolverse antes de un uso comercial en producción.
+- No se documentan sesgos conocidos, pero al derivar de Qwen3-Omni-30B-A3B-Instruct hereda los sesgos del modelo base, que no se detallan en la información disponible.
+- Riesgo de alucinación: no evaluado en la información proporcionada; en tareas de OCR, grounding y análisis de audio conviene validar las salidas.
+- La longitud de contexto no está documentada, lo que impide planificar cargas de trabajo con ventanas largas.
+- El enrutado a SDXL depende de que el modelo emita la etiqueta `<route:image_gen>`; no se documenta la fiabilidad de esa detección ni qué ocurre cuando la etiqueta no aparece.
+- El repositorio ocupa 189,2 GB y requiere descargar 48 shards; el despliegue exige planificación de almacenamiento y ancho de banda.
+- No hay datos de benchmarks ni de latencia, por lo que no es posible estimar el rendimiento en producción sin medirlo directamente.
+- El modelo tiene 91 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kiel2/kiel-3.8-Omni
+- Hugging Face: https://huggingface.co/kiel2/kiel-3.8-Omni
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Repositorio Qwen3-Omni (cookbooks de referencia): https://github.com/QwenLM/Qwen3-Omni
+- Cookbook de reconocimiento de voz: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/speech_recognition.ipynb
+- Cookbook de traducción de voz: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/speech_translation.ipynb
+- Cookbook de análisis musical: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/music_analysis.ipynb
+- Cookbook de análisis de sonido: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/sound_analysis.ipynb
+- Cookbook de audio captioning: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/audio_caption.ipynb
+- Cookbook de análisis de audio mixto: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/mixed_audio_analysis.ipynb
+- Cookbook de OCR: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/ocr.ipynb
+- Cookbook de object grounding: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/object_grounding.ipynb
+- Cookbook de image question answering: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/image_question.ipynb
+- Cookbook de image math: https://github.com/QwenLM/Qwen3-Omni/blob/main/cookbooks/image_math.ipynb

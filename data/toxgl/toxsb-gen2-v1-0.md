@@ -2,103 +2,107 @@
 
 ## Resumen
 
-ToxSB Gen 2 v1.0 es un modelo de generacion de texto especializado en codigo de sistemas y backend, desarrollado por ToxGl como parte de la familia abierta ToxSB v1.0 (que abarca desde 5.34B hasta 9.08B parametros). Se construye de forma secuencial sobre un tronco congelado bit-exacto de Qwen/Qwen3.5-4B, preservando intactos los tensores del modelo base y de la generacion anterior (426/426 tensores del tronco de texto verificados por SHA-256), lo que el autor denomina "zero-forgetting". El modelo declara 6.478 millones de parametros totales y un rango de 4.2B a 5.3B parametros activos, lo que sugiere una arquitectura de mezcla de expertos (MoE) con enrutamiento modular sobre el tronco denso de Qwen.
+ToxSB Gen 2 v1.0 es un modelo de generacion de texto especializado en programacion de sistemas y backend (ISO C, Python, TypeScript y SQL), desarrollado por ToxGl como parte de la familia de pesos abiertos ToxSB v1.0 (5,34B a 9,08B). Se construye de forma secuencial sobre un tronco congelado bit-exacto de Qwen/Qwen3.5-4B, preservando el 100% de los tensores del tronco y de la generacion anterior mediante SHA-256, con el objetivo declarado de evitar olvido catastrofico ("zero-forgetting").
 
-El modelo resuelve el problema de especializar un LLM generalista en tareas concretas de ingenieria de software (C ISO, Python, TypeScript y SQL backend) sin degradar las capacidades del modelo original. Es relevante para desarrolladores que necesitan un modelo pequeno, desplegable en GPU de consumo (desde 6 GB de VRAM en cuantizacion INT4), con soporte de tool calling y modo de razonamiento, y con un pipeline propio de cuantizacion automatica segun la VRAM disponible.
+El modelo emplea una arquitectura MoE modular con 6.478.631.072 parametros totales y un rango de parametros activos estimado entre 4,2B y 5,3B. Su relevancia radica en que anade capacidades de generacion de codigo backend sobre un tronco congelado, sin degradar el conocimiento general del modelo base, y ofrece un motor de inferencia propio (`toxsb serve`) con cuantizacion automatica segun la VRAM disponible, lo que permite ejecutarlo desde GPUs de 6 GB.
 
-La familia se distribuye bajo licencia Apache 2.0, soporta ingles y ruso, y se integra con transformers mediante `trust_remote_code=True` o con el servidor OpenAI-compatible propio del autor (`toxsb serve`), que ademas configura harnesses de agentes como Hermes, OpenCode, Cline, Roo, Continue y Aider.
+La ficha se basa en la informacion publicada en la model card y los metadatos del Hub; los datos no disponibles se indican explicitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con tronco denso congelado (Qwen3.5-4B) y modulos de enrutamiento modular tipo MoE |
-| Parametros totales | 6.478.631.072 (6.48B) |
-| Parametros activos | ~4.2B–5.3B (segun el autor) |
+| Arquitectura | Transformer MoE modular (custom_code, `tox sb_text`) sobre tronco congelado Qwen/Qwen3.5-4B |
+| Parametros totales | 6.478.631.072 (6,48B) |
+| Parametros activos | ~4,2B–5,3B (rango declarado por el autor) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16, int8 (W8A16), int4_mixed, int4_g32, int4 (INT4 g64 + INT8 lm_head), nf4 (GPUs legacy sm < 8.0) |
-| Idiomas soportados | Ingles (en), ruso (ru) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 13.0 GB); requiere codigo custom (`trust_remote_code=True`) |
+| Tipos de cuantizacion | BF16, INT8 (W8A16 nativo), INT4 g64, INT4 g32, INT4 mixed (tronco INT8 + rutados INT4 g64), NF4 (GPUs legacy) |
+| Idiomas soportados | en, ru |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (tamano del repo: 13,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un tronco Qwen/Qwen3.5-4B congelado de forma bit-exacta: los 426 tensores del tronco de texto y los tensores de la generacion anterior (Gen 1) se preservan con verificacion SHA-256, de modo que el conocimiento general y las capacidades previas no se degradan durante el ajuste. Sobre ese tronco se anaden modulos de enrutamiento modular (etiquetados como MoE) que elevan el total a 6.48B parametros, con un rango de activacion de aproximadamente 4.2B a 5.3B. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO; esa informacion no esta disponible.
+ToxSB Gen 2 v1.0 se construye sobre un tronco Qwen/Qwen3.5-4B congelado de forma bit-exacta (426/426 tensores del tronco de texto y tensores de Gen 1 preservados por SHA-256), sobre el que se anaden modulos de routing MoE personalizados. El autor declara un 0% de olvido respecto al modelo base y a la generacion previa, verificable mediante el script `verify/verify_integrity.py`. El modelo es de tipo text-only y esta etiquetado como `modular-llm`, `moe`, `coding` y `zero-forgetting`.
 
-La innovacion tecnica destacable es el enfoque de "zero-forgetting": en lugar de reentrenar el modelo completo, se congela el tronco y se anaden capacidades especializadas, verificables criptograficamente. El autor publica un script de verificacion de integridad (`verify/verify_integrity.py`) que comprueba la preservacion bit-exacta frente al modelo base. Ademas, el modelo incluye un pipeline de cuantizacion automatica por VRAM (`--quant auto`) con kernels nativos en NVIDIA CUDA (sm >= 8.0) sin compilacion C++, y soporte de modo de razonamiento mediante plantilla de chat (`enable_thinking=True`).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona soporte de modo "thinking" mediante `enable_thinking=True` en el chat template, pero no detalla el proceso de entrenamiento que lo habilita. Los modulos de routing personalizados requieren `trust_remote_code=True` en `transformers` o el motor `toxsb serve`.
 
 ## Capacidades
 
-- Generacion de codigo especializado en C ISO, Python, TypeScript y SQL backend (capas de repositorio, pooling de conexiones, modo WAL en SQLite, entre otros).
-- Razonamiento multi-paso con modo thinking activable mediante la plantilla de chat (etiquetas think).
-- Soporte de tool calling / function calling, integrable en harnesses de agentes (Hermes, OpenCode, Cline, Roo, Continue, Aider).
-- Capacidades conversacionales multi-turno.
-- Generacion de codigo con contexto de backend y sistemas (no orientado a frontend ni a tareas generales de vision o audio).
+- Generacion de texto y codigo especializado en backend y sistemas: ISO C, Python, TypeScript y SQL (SQLite).
+- Razonamiento multi-paso y modo "thinking" activable mediante el chat template (`enable_thinking=True`).
+- Generacion de codigo para tareas complejas de backend (BigCodeBench-Hard, BIRD-SQLite).
+- Conversacion multi-turno (etiqueta `conversational`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: el motor `toxsb serve` expone una API compatible con OpenAI y ofrece configuracion para harnesses de agentes (hermes, opencode, cline, roo, continue, aider).
 - Capacidades multilingues limitadas a ingles y ruso.
-- Cuantizacion automatica adaptativa segun la VRAM de la GPU, con preservacion de fidelidad cercana a BF16 en el tier int4_mixed.
+- Capacidades de vision o audio: no disponibles (modelo text-only).
 
 ## Casos de uso
 
-- Generacion de capas de acceso a datos en produccion: el modelo puede producir codigo Python con pooling de conexiones, modo WAL y consultas parametrizadas para SQLite, tarea para la que fue explicitamente ajustado y evaluado en BIRD-SQLite.
-- Asistente de codigo en IDE mediante integracion con Aider, Continue o Cline: el servidor OpenAI-compatible (`toxsb serve gen2`) permite conectar el modelo a harnesses de agentes sin infraestructura adicional.
-- Generacion de codigo C de sistemas con verificacion de no regresion: el modelo mantiene las capacidades de C de la generacion anterior (McEval-C paso de 44.0% a 62.0%), lo que lo hace adecuado para tareas de sistemas donde no se puede permitir olvido catastrofico.
-- Automatizacion de tareas backend en TypeScript: con un 82.4% en MultiPL-E TS, es util para generar endpoints, servicios y utilidades de backend en pipelines de CI/CD.
-- Razonamiento sobre esquemas SQL y generacion de consultas complejas: el salto en BIRD-SQLite (de 12.0% a 17.3%) lo hace viable para asistentes de analitica que traducen preguntas en lenguaje natural a SQL sobre esquemas desconocidos.
-- Despliegue en estaciones de trabajo con GPU de consumo: con cuantizacion int4 cabe en 6 GB de VRAM a 86.5–97.8 tok/s en una RTX 3080, lo que permite usar el modelo como asistente local de codigo sin depender de la nube.
-- Evaluacion de integridad de pesos en entornos regulados: el script de verificacion SHA-256 permite auditar que el tronco base no ha sido alterado, util en contextos donde se exige trazabilidad del modelo.
+- Generacion de codigo backend en Python: el modelo puede producir capas de repositorio SQLite con pooling de conexiones y modo WAL, tarea usada como ejemplo en la model card; su especializacion en SQL y Python lo hace adecuado para este tipo de codigo.
+- Generacion de codigo C de sistemas: con un 62,0% en McEval-C (50 tareas), es util para tareas de programacion en C dentro de pipelines de desarrollo asistido.
+- Desarrollo de APIs TypeScript: con un 82,4% en MultiPL-E TS (159 tareas), puede integrarse en flujos de generacion de codigo TypeScript para backend.
+- Consultas y generacion SQL sobre SQLite: con un 17,3% en BIRD-SQLite (150 tareas), es aplicable a tareas de traduccion de lenguaje natural a SQL en entornos SQLite, aunque con margen de mejora.
+- Asistente de codigo local en GPU de consumo: gracias a la cuantizacion automatica (`--quant auto`), puede desplegarse en GPUs de 6 GB (por ejemplo, RTX 3060 o 4050 Laptop) con ~4,6 GB de pesos en INT4 y velocidades de 86,5–97,8+ tok/s en RTX 3080 10GB.
+- Integracion en harnesses de agentes de codigo: el servidor OpenAI-compatible de `toxsb serve` permite conectarlo a herramientas como aider, cline o continue para asistencia de codigo en local.
+- Evaluacion comparativa de tecnicas de congelacion de tronco: el modelo sirve como caso de estudio reproducible de entrenamiento modular sin olvido, con verificacion SHA-256 de integridad de pesos.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en BF16 puro bajo harnesses y presupuestos de tokens identicos, comparados con el Qwen3.5-4B congelado:
+Resultados declarados por el autor, medidos en BF16 puro con harnesses y presupuestos de tokens identicos. La comparativa es frente al modelo base congelado Qwen/Qwen3.5-4B.
 
-| Benchmark | Qwen3.5-4B congelado | ToxSB Gen 2 v1.0 | Delta |
+| Benchmark | Qwen3.5-4B | ToxSB Gen 2 v1.0 | Delta |
 |---|---:|---:|---|
-| Backend combinado (621 tareas) | 309/621 (49.8%) | 328/621 (52.8%) | +19 (p = 0.0344) |
-| HumanEval+ (164, 2304t) | 136/164 (82.9%) | 139/164 (84.8%) | +3 |
-| MultiPL-E TS (159, 2304t) | 130/159 (81.8%) | 131/159 (82.4%) | +1 |
-| BigCodeBench-Hard (148, 3072t) | 27/148 (18.2%) | 32/148 (21.6%) | +5 (+3.4 pp) |
-| BIRD-SQLite (150, 2304t) | 18/150 (12.0%) | 26/150 (17.3%) | +8 (+5.3 pp) |
-| McEval-C (50, 2304t) | 22/50 (44.0%) | 31/50 (62.0%) | Sin olvido de la generacion previa |
+| Combined Backend (621 tareas) | 309/621 (49,8%) | 328/621 (52,8%) | +19 (p = 0,0344) |
+| HumanEval+ (164, 2304t) | 136/164 (82,9%) | 139/164 (84,8%) | +3 |
+| MultiPL-E TS (159, 2304t) | 130/159 (81,8%) | 131/159 (82,4%) | +1 |
+| BigCodeBench-Hard (148, 3072t) | 27/148 (18,2%) | 32/148 (21,6%) | +5 (+3,4 pp) |
+| BIRD-SQLite (150, 2304t) | 18/150 (12,0%) | 26/150 (17,3%) | +8 (+5,3 pp) |
+| McEval-C (50, 2304t) | 22/50 (44,0%) | 31/50 (62,0%) | +9 |
 
-Rendimiento de inferencia en RTX 3080 10GB (Windows nativo, HTTP SSE) sobre el modelo Gen 4 (Gen 2 corre igual o mas rapido con 1.7–5.2 GB menos de VRAM): int4 86.5–97.8+ tok/s, int4_g32 ~80–90+ tok/s, int4_mixed 70.3–75.2+ tok/s, int8 ~55–75+ tok/s, bf16 con throughput nativo CUDA-Graph.
+No se han publicado resultados de MMLU, GSM8K ni otros benchmarks generales en la informacion disponible. Los logs por tarea estan publicados en el repositorio de GitHub del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~4.6 GB en int4 (6 GB de GPU), ~4.9 GB en int4_g32 (8 GB), ~5.7 GB en int4_mixed (10–12 GB), ~7.5 GB en int8 (16 GB), ~13.0 GB en bf16 (24+ GB).
-- GPU recomendadas: RTX 3060/4050 Laptop (6 GB), RTX 3070/4060 8G, RTX 3080 10G/3060 12G/4070 12G, RTX 4060 Ti 16G/4080/5080, RTX 3090/4090/5090 y A100 para BF16.
-- Cabe en GPU de consumo: si, desde una RTX 3060 de 6 GB con cuantizacion int4.
-- GPUs legacy (sm < 8.0, RTX 20xx): requieren `pip install 'toxsb[legacy-gpu]'` y cuantizacion nf4 (~4.6 GB).
-- Opciones de despliegue: `toxsb serve` (servidor OpenAI-compatible con cuantizacion automatica), transformers con `trust_remote_code=True`. No compatible con llama.cpp, Ollama ni GGUF en el estado actual.
+- VRAM estimada segun cuantizacion (pesos del modelo Gen 2):
+  - INT4 g64: ~4,6 GB (cabe en GPUs de 6 GB con margen de KV cache).
+  - INT4 g32: ~4,9 GB (GPUs de 8 GB).
+  - INT4 mixed (tronco INT8 + rutados INT4): ~5,7 GB (GPUs de 10–12 GB).
+  - INT8 (W8A16): ~7,5 GB (GPUs de 16 GB).
+  - BF16: ~13,0 GB (GPUs de 24 GB o mas).
+- GPUs recomendadas por clase: 6 GB (RTX 3060, 4050 Laptop), 8 GB (RTX 3070, 4060 8G), 10–12 GB (RTX 3080 10G, 3060 12G, 4070 12G), 16 GB (RTX 4060 Ti 16G, 4080, 5080), 24+ GB (RTX 3090, 4090, 5090, A100).
+- GPUs legacy (sm < 8.0, RTX 20xx): requieren `pip install 'toxsb[legacy-gpu]'` para cuantizacion NF4 (~4,6 GB).
+- Throughput de referencia medido en RTX 3080 10GB con el modelo Gen 4 (Gen 2 es igual o mas rapido): 86,5–97,8+ tok/s en INT4, 70,3–75,2+ tok/s en INT4 mixed, ~55–75+ tok/s en INT8.
+- Opciones de despliegue: `toxsb serve gen2` (servidor OpenAI-compatible con cuantizacion automatica), `transformers` con `trust_remote_code=True`. GGUF, llama.cpp y Ollama no estan soportados actualmente por los modulos de routing personalizados.
 - Plataformas verificadas: NVIDIA CUDA (Windows nativo sin WSL y Linux). AMD ROCm y Apple Silicon MPS marcados como experimentales.
-- Latencia y throughput: 70–98 tok/s segun tier de cuantizacion en RTX 3080 10GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ToxSB Gen 2 v1.0 | 6.48B totales (~4.2–5.3B activos) | no disponible | Codigo backend y sistemas (C, Python, TS, SQL) | Apache 2.0 | transformers custom, `toxsb serve`; no GGUF/Ollama |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Proposito general | Apache 2.0 | transformers, ecosistema amplio |
-| ToxSB Gen 1 (misma familia) | 5.34B | no disponible | Codigo (generacion previa) | Apache 2.0 | transformers custom, `toxsb serve` |
-| ToxSB Gen 4 (misma familia) | 9.08B | no disponible | Codigo backend y sistemas (generacion superior) | Apache 2.0 | transformers custom, `toxsb serve` |
+| ToxSB Gen 2 v1.0 | 6,48B totales (~4,2–5,3B activos) | no disponible | Codigo backend (C, Python, TS, SQL) sobre tronco congelado | apache-2.0 | Hugging Face + motor `toxsb` |
+| Qwen/Qwen3.5-4B (modelo base) | 4B | no disponible | Proposito general | no disponible en la informacion | Hugging Face |
+| ToxSB Gen 1 / Gen 4 (misma familia) | 5,34B–9,08B | no disponible | Generaciones previas/posteriores de la familia | apache-2.0 | Hugging Face (ToxGl) |
 
-La comparativa con alternativas externas de la misma categoria (modelos de codigo de 4–7B como Qwen2.5-Coder o DeepSeek-Coder) no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks de Qwen3.5-4B fuera de los publicados por ToxGl en su comparativa. No se han identificado en la informacion proporcionada otros modelos comparables de la misma categoria con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Techo de conocimiento general: al estar el tronco congelado criptograficamente, el conocimiento general no relacionado con codigo es identico al de Qwen3.5-4B.
-- Formato de runtime: los modulos de enrutamiento custom no son compatibles con GGUF, llama.cpp ni Ollama; obliga a usar `toxsb serve` o transformers con `trust_remote_code=True`.
-- Alcance de plataforma: verificado fisicamente solo en NVIDIA CUDA (Windows nativo y Linux); ROCm y Apple Silicon son experimentales.
-- Idiomas limitados a ingles y ruso; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a los LLM, no cuantificado en la model card.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha; madurez y soporte de la comunidad no demostrados.
-- Licencia Apache 2.0 permite uso comercial, pero la dependencia de codigo custom (`trust_remote_code=True`) implica ejecutar codigo del autor, lo que requiere revision de seguridad en produccion.
-- El rendimiento en benchmarks se midio en BF16; las cifras en cuantizacion int4 pueden diferir (el autor reporta mejoras en Gen 4 con presupuestos de tokens mayores, no en Gen 2).
+- Techo de conocimiento general: al estar el tronco criptograficamente congelado, el conocimiento general no relacionado con codigo es equivalente al de Qwen/Qwen3.5-4B; no se espera mejora en tareas generales.
+- Formato de ejecucion: los modulos de routing personalizados no son soportados por GGUF, llama.cpp ni Ollama; es necesario usar `toxsb serve` o `transformers` con `trust_remote_code=True`.
+- Alcance de plataformas: verificado en NVIDIA CUDA (Windows nativo y Linux); AMD ROCm y Apple Silicon MPS son experimentales.
+- Idiomas limitados a ingles y ruso; no hay soporte declarado de castellano.
+- Rendimiento en SQL y tareas complejas de backend moderado: 17,3% en BIRD-SQLite y 21,6% en BigCodeBench-Hard, lo que implica riesgo de errores en tareas de alta dificultad.
+- Riesgo de alucinacion en generacion de codigo no evaluado explicitamente en la informacion disponible.
+- Sesgos conocidos: no se documentan sesgos en la model card.
+- Licencia apache-2.0: permite uso comercial, pero debe verificarse el cumplimiento de la licencia del modelo base Qwen3.5-4B, cuyos terminos no se detallan en la informacion proporcionada.
+- El modelo tiene 90 descargas y 0 likes en el momento de la consulta; su ecosistema y validacion comunitaria son reducidos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ToxGl/ToxSB-Gen2-v1.0
-- Repositorio de la familia: https://huggingface.co/ToxGl
-- GitHub (motor de inferencia, benchmarks y script de verificacion): https://github.com/GL1NoMe5/toxsb
-- Logs de benchmarks por tarea: https://github.com/GL1NoMe5/toxsb/tree/main/benchmarks
+- Repositorio GitHub (motor de inferencia, benchmarks y script de verificacion): https://github.com/ToxGL/toxsb
+- Logs de benchmarks: https://github.com/ToxGL/toxsb/tree/main/benchmarks
+- Familia de modelos ToxSB: https://huggingface.co/ToxGl
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

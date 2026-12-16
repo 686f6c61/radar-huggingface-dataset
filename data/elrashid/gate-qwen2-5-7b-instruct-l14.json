@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/gate-qwen2.5-7b-instruct-l14 - Hugging Face",
-      "url": "https://huggingface.co/elrashid/gate-qwen2.5-7b-instruct-l14",
-      "snippet": "A SAE safety gate for Qwen/Qwen2.5-7B-Instruct: logistic regression over sparse-autoencoder features of the layer-14 residual stream, scoring P (harmful) from the prompt alone — the verdict lands before the first output token. Part of The Refusal Slope (MSc thesis, BUiD). Companion SAE: elrashid/sae-qwen2.5-7b-instruct-topk-l14."
-    },
-    {
-      "title": "Qwen/Qwen2.5-7B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
-      "snippet": "Text Generation model with 8B parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

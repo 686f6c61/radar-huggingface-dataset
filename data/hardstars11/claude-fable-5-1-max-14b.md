@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Claude-Fable-5.1-Max-14B es un modelo de generación de texto publicado en Hugging Face por el usuario hardstars11 bajo el identificador `hardstars11/Claude-Fable-5.1-Max-14B`. A pesar del nombre, que evoca tanto la familia Claude de Anthropic como la familia Mistral, la etiqueta de arquitectura declarada en el Hub es `ministral3`, lo que sugiere que se trata de un modelo derivado o afinado a partir de la familia Ministral 3 de Mistral AI, con aproximadamente 13.506 millones de parámetros según los metadatos de pesos del Hub. El repositorio ocupa 27,0 GB, lo que es coherente con pesos en precisión completa o media para ese número de parámetros.
+Claude-Fable-5.1-Max-14B es un modelo de generacion de texto publicado en Hugging Face por el usuario hardstars11 bajo licencia Apache 2.0. Los metadatos del Hub lo identifican como un modelo de arquitectura Mistral 3 con 13.945.031.680 parametros (aproximadamente 14B) en formato safetensors y una ventana de contexto que no se detalla en la informacion disponible. El nombre comercial sugiere una supuesta vinculacion con la familia Claude de Anthropic, pero no hay evidencia en los datos proporcionados de que se trate de un modelo oficial de Anthropic ni de que exista relacion alguna con ella.
 
-La model card es la plantilla automática de Hugging Face sin rellenar: no incluye información sobre desarrollador, datos de entrenamiento, licencia, idiomas, evaluación ni uso previsto. Todos los campos figuran como "[More Information Needed]". Esto convierte al modelo en una publicación opaca desde el punto de vista técnico y de gobernanza, con cero descargas y cero likes en el momento de la consulta.
+El modelo aparece etiquetado para generacion de texto, con idioma declarado en ingles y un tamano de repositorio de 54,9 GB, coherente con pesos en precision alta (probablemente bf16 o fp16) para 14B de parametros. La model card publicada es practicamente vacia: solo repite la licencia y el idioma, sin descripcion tecnica, sin datos de entrenamiento, sin benchmarks y sin guia de uso. El repositorio registra 115 descargas y 0 likes en el momento de la consulta.
 
-Su relevancia es, por tanto, limitada y de naturaleza exploratoria: sirve como ejemplo de publicación de pesos sin documentación asociada y obliga a evaluar el modelo empíricamente antes de cualquier uso. No debe confundirse con un modelo oficial de Anthropic ni de Mistral AI; es una publicación de terceros sin verificación independiente.
+Su relevancia es limitada desde el punto de vista tecnico: se trata de un modelo de la familia Mistral 3 de 14B con licencia permisiva, potencialmente util como base para fine-tuning o inferencia local, pero la ausencia total de documentacion y de resultados verificables obliga a tratarlo con cautela en entornos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ministral3 (según tag del Hub); detalles no disponibles |
-| Parametros totales | 13.506.073.600 (según metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Mistral 3 (segun tag `mistral3` del Hub) |
+| Parametros totales | 13.945.031.680 (~14B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo se publican pesos safetensors) |
+| Idiomas soportados | Ingles (`en` en tags y model card) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 | Libreria | transformers |
-| Tamano del repositorio | 27,0 GB |
+| Tamano del repositorio | 54,9 GB |
 | Pipeline | text-generation |
-| Fecha de creacion | 2026-12-13 |
-| Fecha de actualizacion | 2026-12-13 |
+| Descargas / likes | 115 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El único dato arquitectónico fiable es el tag `ministral3` del Hub, que apunta a la familia Ministral 3 de Mistral AI, basada en transformers decoder-only con atención estándar y ventanas de contexto moderadas. No obstante, la model card no confirma esta correspondencia ni aporta detalles sobre número de capas, dimensión oculta, cabezas de atención, uso de GQA, activación (SwiGLU u otra) ni tokenizador. Tampoco se especifica si el modelo incorpora atención lineal, decodificación especulativa o algún mecanismo híbrido.
+La unica informacion arquitectonica disponible es el tag `mistral3` del Hub, que apunta a la familia Mistral 3. No se especifica si se trata de un transformer denso clasico, de una variante con atencion deslizante, de un modelo hibrido o de una mezcla de expertos. Con 13,9B de parametros totales y sin campo de parametros activos, lo mas razonable es asumir un modelo denso, aunque no puede confirmarse con los datos proporcionados.
 
-No hay información sobre el corpus de entrenamiento: ni número de tokens, ni composición del dataset, ni proporción de código, matemáticas o multilingüe. Se desconoce si hubo fases de SFT, RLHF, DPO o cualquier alineación posterior. La referencia `arxiv:1910.09700` que aparece en los tags corresponde al artículo de Lacoste et al. sobre el calculador de impacto ambiental, incluido en la plantilla de model card, y no es un paper del modelo. En consecuencia, cualquier afirmación sobre el proceso de entrenamiento sería especulativa.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si se aplicaron tecnicas de RLHF, DPO o instruction tuning, ni sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La model card no incluye ninguna seccion de entrenamiento ni referencias a papers o repositorios. Todo lo relativo al proceso de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de texto autoregresiva estándar, según el pipeline declarado `text-generation`.
-- Razonamiento y conocimiento general: esperable por el tamaño (13,5B) y por la estirpe Ministral, pero no verificado ni documentado.
-- Generación de código y matemáticas: no documentado; no hay benchmarks ni ejemplos en la model card.
-- Tool calling / function calling: no documentado; no se declara soporte de plantillas de herramientas.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Multilingüismo: no documentado; no se listan idiomas.
-- Modo thinking, visión o audio: no documentado; el pipeline es solo de texto.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse en Inference Endpoints de Hugging Face.
+- Generacion de texto en ingles, segun el tag de idioma declarado.
+- No se documentan capacidades de razonamiento, matematicas ni codigo; al ser un modelo de 14B de la familia Mistral 3 es plausible que tenga un rendimiento razonable en estas tareas, pero no hay datos que lo confirmen.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles; no hay informacion sobre otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- No se menciona ningun modo de razonamiento extendido ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Evaluación comparativa interna: usar el modelo como baseline adicional en pruebas de generación de texto frente a Ministral 3 y otros modelos de ~13B, siempre que se validen primero sus pesos y su comportamiento.
-- Prototipado rápido de asistentes conversacionales: al ser compatible con `transformers` y con Inference Endpoints, permite montar un endpoint de chat para demos internas tras verificar la calidad de las respuestas.
-- Generación de texto de relleno en pipelines de prueba: útil para validar infraestructura de serving (vLLM, TGI) sin depender de modelos con licencia restrictiva, una vez confirmada la licencia real.
-- Fine-tuning experimental: con 13,5B parámetros y pesos safetensors, puede servir como base para LoRA/QLoRA en tareas de nicho, asumiendo el coste de validar previamente el modelo base.
-- Investigación sobre publicación de modelos sin documentación: analizar cómo se comporta un checkpoint sin model card frente a modelos oficiales en tareas controladas.
-- Pruebas de robustez y seguridad: someterlo a baterías de prompts adversarios para medir alucinación y sesgos antes de cualquier uso, dado que no hay garantías de alineación documentadas.
-
-En todos los casos, la ausencia de licencia y de evaluación publicada obliga a tratar el modelo como no apto para producción sin auditoría previa.
+- Fine-tuning supervisado sobre datos propios en ingles: al ser un modelo de 14B con licencia Apache 2.0 y pesos safetensors, puede servir como base para ajuste fino con transformers y PEFT/LoRA en tareas de dominio especifico, siempre que se valide su calidad antes de comprometerse.
+- Generacion de texto en ingles en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial sin las restricciones de otras licencias de modelos abiertos, lo que lo hace candidato para productos internos o prototipos.
+- Inferencia local en GPU de consumo: con 14B de parametros y cuantizacion a 4 bits (una vez generada con herramientas como llama.cpp o AutoAWQ), el modelo podria ejecutarse en GPUs de 12-24 GB de VRAM, aunque no hay GGUF publicado en el repositorio.
+- Experimentacion academica con arquitecturas Mistral 3: util para investigadores que quieran estudiar el comportamiento de esta familia de modelos con pesos abiertos y licencia permisiva.
+- Base para evaluacion comparativa interna: puede incluirse en baterias de pruebas propias frente a otros modelos de 14B para medir calidad en tareas de generacion, aunque sin benchmarks publicados el punto de partida es incierto.
+- Servido con vLLM o TGI en infraestructura propia: al estar en formato safetensors y ser compatible con transformers, es desplegable con los servidores de inferencia habituales, siempre que se configure la longitud de contexto correcta (no documentada).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y no hay comparaciones con modelos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 13,5B parámetros, en fp16 se necesitan aproximadamente 27 GB de VRAM (coincide con el tamaño del repo); en int8 unos 14 GB; en int4 unos 7-8 GB. Son estimaciones teóricas, no medidas sobre este checkpoint.
-- GPU recomendadas: A100 40/80 GB o H100 para fp16 sin cuantizar; L40S o A10G 24 GB para int8; RTX 4090 24 GB para fp16 con margen ajustado o int8.
-- GPU de consumo: una RTX 3090/4090 de 24 GB puede alojar el modelo en int8 o int4; GPUs de 12-16 GB solo en cuantizaciones agresivas, cuya disponibilidad en el repo no está confirmada.
-- Opciones de despliegue: `transformers` (declarado), Hugging Face Inference Endpoints (tag `endpoints_compatible`), y potencialmente vLLM, TGI o llama.cpp si se generan conversiones, aunque no se ofrecen artefactos GGUF en el repo.
-- Latencia y throughput: no disponibles; no hay mediciones publicadas.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 28 GB solo para pesos, mas overhead de KV cache; requiere GPUs de 40 GB o mas (A100 40GB, A100 80GB, H100) para contexto largo.
+- VRAM estimada en cuantizacion 8 bits: alrededor de 14-16 GB, cabe en RTX 4090 (24 GB) y A6000 (48 GB).
+- VRAM estimada en cuantizacion 4 bits: alrededor de 8-10 GB, cabe en RTX 3090/4090 y en GPUs de 12 GB con contexto moderado.
+- No hay ficheros GGUF publicados en el repositorio, por lo que el uso con llama.cpp u Ollama requeriria convertir los pesos safetensors previamente.
+- Opciones de despliegue compatibles: transformers, vLLM, TGI y, tras conversion, llama.cpp/Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Claude-Fable-5.1-Max-14B | ~13,5B | no disponible | no disponible | Hugging Face (0 descargas) | Sin model card ni benchmarks |
-| Ministral 3 (familia oficial de Mistral AI) | rango 3B-14B según variante | no disponible en esta ficha | licencia de Mistral AI | Hugging Face oficial | Modelo de referencia del que probablemente deriva |
-| Mistral NeMo 12B | 12B | 128k (según su model card) | Apache 2.0 | Hugging Face oficial | Alternativa abierta de tamaño similar |
-| Gemma 2 9B | 9B | 8k | Gemma Terms | Hugging Face oficial | Alternativa abierta con evaluación publicada |
+| Claude-Fable-5.1-Max-14B | ~14B | No disponible | Apache 2.0 | Hugging Face (115 descargas) | Sin model card tecnica ni benchmarks |
+| Mistral 7B / Mistral Nemo 12B | 7B / 12B | 32K / 128K | Apache 2.0 | Hugging Face, ampliamente documentado | Modelos oficiales de Mistral AI con benchmarks publicados |
+| Qwen2.5-14B | 14B | 128K | Apache 2.0 | Hugging Face | Benchmark publicado, multilingue, muy usado en la comunidad |
+| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community License | Hugging Face | Benchmark publicado, licencia con restricciones comerciales |
 
-La comparación es limitada porque el modelo evaluado carece de datos verificables de contexto, licencia y rendimiento. Frente a Ministral 3, Mistral NeMo o Gemma 2, la diferencia principal no es técnica sino de trazabilidad: los modelos oficiales publican model cards, evaluaciones y licencias claras.
+La comparativa se limita a datos estructurales: el modelo de hardstars11 no ofrece benchmarks ni documentacion que permitan una comparacion de rendimiento con estas alternativas. En contexto y licencia, Qwen2.5-14B y Mistral Nemo 12B son opciones mas documentadas y verificables.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay información sobre desarrollador, datos, evaluación ni uso previsto; cualquier despliegue parte de cero en cuanto a garantías.
-- Licencia no disponible: no se puede asumir uso comercial permitido; en ausencia de licencia explícita, los derechos de uso son inciertos.
-- Riesgo de alucinación: sin datos de alineación ni evaluaciones, no hay evidencia de que el modelo esté ajustado para reducir alucinaciones.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no se pueden anticipar sesgos de género, raza, idioma o dominio.
-- Idiomas no declarados: no se garantiza un rendimiento aceptable en castellano ni en otros idiomas distintos del inglés.
-- Nombre potencialmente engañoso: la denominación "Claude-Fable-5.1-Max" no implica relación con Anthropic; es una publicación de terceros sin verificación.
-- Cero tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que existan informes independientes de calidad o seguridad.
-- Sin artefactos de cuantización: el repo solo contiene safetensors; para desplegar en GPUs de consumo habría que generar conversiones propias.
+- La model card es practicamente vacia: no hay descripcion de arquitectura, datos de entrenamiento, contexto, ni instrucciones de uso, lo que impide evaluar su calidad de forma rigurosa.
+- El nombre "Claude-Fable-5.1-Max" sugiere una relacion con Claude de Anthropic que no esta respaldada por ningun dato; debe tratarse como un nombre de fantasia sin implicaciones de calidad ni de procedencia.
+- No hay benchmarks publicados, por lo que el riesgo de alucinacion y el rendimiento real son desconocidos.
+- Solo se declara ingles; el comportamiento en castellano u otros idiomas no esta documentado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; en produccion seria necesario validar el modelo con pruebas propias.
+- El numero de descargas (115) y de likes (0) es muy bajo, lo que sugiere poca validacion por parte de la comunidad.
+- No se publican pesos cuantizados (GGUF, AWQ, GPTQ), lo que anade trabajo de conversion para despliegues en GPU de consumo.
+- La fecha de creacion (diciembre de 2026) y la ausencia de documentacion invitan a verificar la procedencia de los pesos antes de usarlos en entornos sensibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hardstars11/Claude-Fable-5.1-Max-14B
-- Referencia de la plantilla de impacto ambiental (no es paper del modelo): https://arxiv.org/abs/1910.09700
-- Calculador de impacto ambiental citado en la plantilla: https://mlco2.github.io/impact#compute
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

@@ -5,7 +5,7 @@
   "author": "theoracleguy",
   "url": "https://huggingface.co/theoracleguy/chatterbox-multilingual-v3",
   "created_at": "2026-10-25T07:28:39.000Z",
-  "updated_at": "2026-10-25T07:29:56.000Z",
+  "updated_at": "2026-12-16T06:14:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -40,8 +40,32 @@
     "safetensors",
     "chatterbox",
     "mlx",
+    "openvox",
+    "openvox-ai",
+    "chatterbox-tts",
+    "chatterbox-multilingual",
+    "chatterbox-v3",
+    "resemble-ai",
+    "tts",
     "text-to-speech",
     "voice-cloning",
+    "zero-shot-tts",
+    "zero-shot-voice-cloning",
+    "cross-language-voice-cloning",
+    "ai-voice-generator",
+    "offline-tts",
+    "local-tts",
+    "local-ai",
+    "on-device-ai",
+    "apple-silicon",
+    "macos",
+    "multilingual",
+    "speech-synthesis",
+    "expressive-tts",
+    "emotional-tts",
+    "emotion-control",
+    "ai-narration",
+    "ai-voiceover",
     "ar",
     "da",
     "de",
@@ -71,7 +95,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 353,
+  "downloads_30d": 349,
   "trending_score": 0,
   "parameters": 677696431,
   "parameters_human": "677.7M",
@@ -92,31 +116,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "rape porn Archives - VICE",
-      "url": "https://www.vice.com/nl/tag/rape-porn/",
-      "snippet": "rape porn The Pentagon Just Released a Bizarre UFO Report Involving a Mysterious Black TriangleRead more"
-    },
-    {
-      "title": "'Frankenstein's Monster:' Images of Sexual Abuse Are Fueling ... - VICE",
-      "url": "https://www.vice.com/en/article/sexual-abuse-fueling-ai-porn-deepfake-czech-casting-girls-do-porn/",
-      "snippet": "Nov 10, 2020 · Non-consensual porn videos, like many of those shot by Czech Casting and Girls Do Porn, can live on forever in …"
-    },
-    {
-      "title": "James Deen Accused of Rape and Assault by Six Women - VICE",
-      "url": "https://www.vice.com/en/article/james-deen-accused-of-rape-and-assault-by-six-women/",
-      "snippet": "Dec 2, 2015 · Adult performers Amber Rayne, who was allegedly assaulted by Deen on set, and Kora Peters, who claims the porn …"
-    },
-    {
-      "title": "Why Are So Many Women Searching for Ultra-Violent Porn? - VICE",
-      "url": "https://www.vice.com/en/article/why-are-so-many-women-searching-for-ultra-violent-porn/",
-      "snippet": "May 2, 2017 · New data reveals that women in their droves are searching for porn with tags like \"extreme brutal gangbang\", \"forced\" …"
-    },
-    {
-      "title": "A Woman Was Raped on Camera After Answering a Fake Modeling …",
-      "url": "https://www.vice.com/en/article/trinidad-tobago-rape-porn-film-model-scam/",
-      "snippet": "Feb 28, 2018 · Police in Trinidad and Tobago believe that the perpetrator may have sold footage of the victim and up to 20 others as …"
-    }
-  ]
+  "sources": []
 }

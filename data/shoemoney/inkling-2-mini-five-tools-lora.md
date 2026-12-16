@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Inkling-2-Mini-five-tools-LoRA es una coleccion de cinco adaptadores LoRA (v1, v2, v2-seed1, v3-seed0, v3-seed1) entrenados por el usuario shoemoney sobre el modelo base `thinkingmachines/Inkling-2-Mini`. El objetivo del experimento es demostrar que es posible internalizar en los pesos el uso de cinco herramientas de linea de comandos, de modo que el modelo no necesite leer un manual de herramientas en cada peticion. El adaptador principal (`v3-seed0`) se entreno con 8.171 conversaciones y reduce el prompt de 5.201 a 63 tokens, manteniendo un rendimiento comparable al del modelo base con manuales completos.
+Inkling-2-Mini-five-tools-LoRA es un adaptador LoRA publicado por el usuario shoemoney sobre el modelo base thinkingmachines/Inkling-2-Mini, orientado a tool calling y function calling en entornos de línea de comandos. El adaptador entrena en los pesos del modelo cinco herramientas de línea de comandos (entre ellas busqueda web, lectura de paginas, calculo de fechas y notas persistentes) que en el modelo original debian describirse mediante manuales extensos en el prompt. El resultado declarado por el autor es una reduccion del prompt inicial de 5.201 a 63 tokens y una mejora en la tasa de acierto en la seleccion de comandos.
 
-La relevancia del proyecto es practica y economica: elimina casi todo el coste de tokens de sistema asociado al uso de herramientas y reduce la tasa de invocaciones innecesarias. El autor reporta un coste de entrenamiento de 2,29 dolares por ejecucion en la plataforma Tinker, con un adaptador de 1,5 GB frente a los 19,5 GB del modelo base. La model card insiste en un mensaje honesto: el resultado es "tan bueno como los manuales", no mejor.
+La relevancia practica del adaptador reside en el ahorro de contexto y de latencia en llamadas en frio: segun el autor, el tiempo hasta el primer token en un Mac sin cache baja de 8,8 a 0,6 segundos, y el tiempo hasta tener un comando escrito baja de 12,3 a 2,8 segundos. El entrenamiento se realizo con la plataforma Tinker con un coste declarado de 2,29 dolares por ejecucion, lo que lo convierte en un ejemplo reproducible de especializacion de un modelo pequeno mediante LoRA.
 
-Los adaptadores se exportaron en formato raw de Tinker, con nombres de capa propios (`language_model.layers.0.attn.wq_du...`) que no cargan directamente en PEFT de Hugging Face. El autor no ha probado la conversion ni existen builds GGUF o MLX. El modelo base, Inkling-2-Mini, esta desarrollado por Thinking Machines; los detalles de arquitectura, parametros y contexto del base no se especifican en la informacion proporcionada.
+El adaptador se distribuye en formato safetensors con licencia Apache 2.0, esta etiquetado unicamente en ingles y no registra descargas ni likes en el momento de la consulta. El repositorio ocupa 7,4 GB, un tamano que sugiere que incluye pesos del modelo base o artefactos adicionales mas alla del propio adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 32) sobre `thinkingmachines/Inkling-2-Mini`; arquitectura del base no disponible |
-| Parametros totales | no disponible (adaptador de 1,5 GB; base de 19,5 GB) |
-| Parametros activos | no disponible (no se indica que el base sea MoE) |
+| Arquitectura | no disponible (adaptador LoRA sobre thinkingmachines/Inkling-2-Mini) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (sin builds GGUF ni MLX) |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`), export raw de Tinker |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Cada adaptador es un LoRA de rango 32 entrenado sobre el modelo base Inkling-2-Mini con la plataforma Tinker, con los mismos hiperparametros: una pasada sobre los datos y batches de 32. El conjunto de datos es `shoemoney/tools-in-the-weights`, con cinco herramientas de linea de comandos. La version v3-seed0 se entreno con 8.171 conversaciones; v2 con 6.375; v1 con 3.996. El coste reportado es de 2,29 dolares por ejecucion de entrenamiento, mas hasta 1,40 dolares por las comprobaciones de progreso.
+El artefacto es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base thinkingmachines/Inkling-2-Mini, con relacion de adaptador declarada en la model card (base_model_relation: adapter). No se proporcionan en la informacion disponible detalles sobre el rango del LoRA, los modulos objetivo, la arquitectura interna del modelo base ni el numero de parametros entrenables.
 
-La innovacion tecnica es el enfoque de "herramientas en los pesos": en lugar de inyectar manuales de herramientas en el prompt de sistema (5.201 tokens para cinco herramientas), el modelo aprende el uso de las herramientas durante el ajuste fino y opera con un prompt de 63 tokens. El autor valida la receta con tres rondas de entrenamiento y dos semillas en las dos ultimas, y publica los hashes SHA256 de todos los ficheros de pesos. No se mencionan tecnicas como RLHF, DPO o decodificacion especulativa.
+El entrenamiento se realizo sobre el dataset shoemoney/tools-in-the-weights y con la plataforma Tinker, con un coste declarado de 2,29 dolares por ejecucion. El autor reporta tres ejecuciones de entrenamiento con resultados de 108, 104 y 112 comandos correctos sobre 140 peticiones no vistas, frente a 102 y 103 del modelo base con los manuales en el prompt. La innovacion tecnica principal es el desplazamiento de la descripcion de herramientas desde el prompt hacia los pesos del modelo, lo que reduce el prompt inicial de 5.201 a 63 tokens (aproximadamente un 98,8% menos).
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a uso de herramientas.
-- Function calling y tool use para cinco herramientas de linea de comandos internalizadas.
-- Reduccion drastica del prompt de sistema: 63 tokens frente a 5.201 en el modelo base con manuales.
-- Menor tasa de invocaciones innecesarias de herramientas: 60 de 60 peticiones sin llamada cuando no hacia falta en la run principal (frente a 48 de 60 del base con manuales).
-- Capacidad de responder directamente cuando la peticion no requiere herramienta (por ejemplo, pedir una pizza).
-- No se documentan capacidades de vision, audio, matemáticas avanzadas ni modo thinking.
+- Generacion de texto en ingles con soporte de tool calling y function calling.
+- Seleccion e invocacion de cinco herramientas de linea de comandos entrenadas en los pesos (busqueda web, lectura de paginas, calculo de fechas, notas persistentes y una quinta no detallada en la informacion disponible).
+- Reduccion de llamadas innecesarias a herramientas: el autor reporta que el adaptador deja las herramientas sin usar en 60 y 57 de 60 peticiones que no las requieren, frente a 48 del modelo base.
+- Ejecucion de comandos de terminal y generacion de comandos listos para ejecutar.
+- Capacidad de responder sin invocar herramientas cuando la peticion no lo requiere.
+- No se documentan capacidades de vision, audio, razonamiento multi-paso explicito ni modo de pensamiento.
 
 ## Casos de uso
 
-- Agentes de linea de comandos con presupuesto de tokens ajustado: el adaptador permite que un agente que ejecuta comandos del sistema (fechas, busquedas, gestion de ficheros) opere con un prompt de sistema de 63 tokens en lugar de 5.201, reduciendo el coste por peticion aproximadamente a una dieciseisava parte.
-- Automatizacion de operaciones en terminal: util para pipelines donde el modelo debe emitir el primer comando correcto sin cargar manuales de cada utilidad, con una tasa reportada de 108 de 140 aciertos en peticiones no vistas.
-- Reduccion de falsos positivos en tool calling: al haber internalizado cuando procede usar herramientas, el modelo deja de invocarlas en 60 de 60 casos en los que no eran necesarias, lo que reduce llamadas erroneas en produccion.
-- Experimentacion academica sobre internalizacion de herramientas: el repositorio incluye datos, receta de reproduccion y tests (252 pasando), lo que permite replicar el experimento con un coste de entrenamiento de 2,29 dolares.
-- Despliegue en entornos con contexto limitado: al eliminar el manual del prompt, se libera ventana de contexto para el historial de conversacion o el contenido del usuario.
-- Prototipado rapido de asistentes de shell: el adaptador v3-seed0 puede servir como punto de partida para asistentes que sugieren comandos en ingles sin necesidad de describir cada herramienta en el prompt.
+- Agentes locales de escritorio: el adaptador permite que un agente que consulta noticias, busca en la web, lee paginas y gestiona notas arranque con 63 tokens de prompt en lugar de 5.201, lo que reduce la latencia en llamadas en frio de 8,8 a 0,6 segundos en un Mac sin cache.
+- Automatizacion de tareas programadas: para ejecuciones periodicas (varias veces al dia) donde el prompt no permanece en cache entre llamadas, el ahorro de contexto y de tiempo de arranque es directamente proporcional al numero de invocaciones.
+- Generacion de comandos de shell: el modelo produce comandos de terminal listos para ejecutar; el autor reporta 108 aciertos sobre 140 peticiones no vistas frente a 102 del modelo base con manuales.
+- Asistentes de consulta de fecha y hora: una de las cinco herramientas entrenadas calcula fechas, lo que evita que el modelo tenga que razonar sobre la fecha actual a partir del prompt.
+- Sistemas de memoria ligera: la herramienta de notas persistentes permite mantener contexto entre sesiones sin reinyectar el historial completo en cada llamada.
+- Evaluacion de tecnicas de especializacion: el adaptador sirve como caso reproducible de entrenamiento LoRA de bajo coste (2,29 dolares por ejecucion) para comparar rendimiento entre herramientas en prompt frente a herramientas en pesos.
+- Despliegue en entornos con presupuesto de contexto ajustado: al eliminar los manuales del prompt, el espacio disponible para el historial de conversacion aumenta en mas de 5.000 tokens por llamada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | v3-seed0 (adaptador) | Base con manuales (5.201 tokens) |
-|---|---|---|
-| Primer comando correcto (peticiones no vistas) | 108 de 140 | 102 de 140 |
-| Sin llamada a herramienta cuando no procede | 60 de 60 | 48 de 60 |
-| Tamano del prompt | 63 tokens | 5.201 tokens |
-| Coste por peticion | ~1/17 del base | referencia |
+Los datos disponibles provienen de la evaluacion propia del autor, no de benchmarks estandar.
 
-Otras runs del adaptador: v3-seed1 logra 104 de 140 y 57 de 60; v2 logra 86 de 110 y 45 de 50; v2-seed1 logra 84 de 110 y 49 de 50; v1 logra 69 de 80 y 38 de 40. El autor advierte que la diferencia 108 frente a 102 esta dentro del ruido estadistico para el tamano de la prueba. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Modelo base con manuales en prompt | Adaptador LoRA |
+|---|---|---|
+| Tokens de prompt inicial | 5.201 | 63 |
+| Tiempo hasta primer token (Mac, sin cache) | 8,8 s | 0,6 s |
+| Tiempo hasta comando escrito (Mac) | 12,3 s | 2,8 s |
+| Comandos correctos sobre 140 peticiones no vistas | 102 y 103 | 108, 104 y 112 (tres ejecuciones) |
+| Peticiones sin herramienta resuelta sin invocarla (sobre 60) | 48 | 60 y 57 |
+| Coste de entrenamiento | no aplica | 2,29 dolares por ejecucion |
+
+El propio autor advierte que las diferencias de acierto (108 frente a 102) son pequenas y podrian explicarse por azar, y que la mayor parte de la ventaja proviene de una sola herramienta. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el adaptador pesa 1,5 GB y el modelo base 19,5 GB, por lo que la inferencia requiere cargar el base completo.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base Inkling-2-Mini, cuyos requisitos no se detallan.
-- Opciones de despliegue: la unica ruta probada es Tinker. Los adaptadores no cargan en PEFT de Hugging Face tal cual y no existen builds GGUF, MLX ni integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 7,4 GB, lo que sugiere que puede cargarse en GPU consumer de 8 GB o mas si el modelo base se cuantiza, pero no se confirma en la informacion disponible.
+- GPU recomendadas: no disponible. El autor reporta mediciones en un Mac, sin especificar modelo de chip ni memoria.
+- Cabe en GPU consumer: no confirmado; el tamano del repositorio (7,4 GB) es compatible con GPUs de 8-12 GB en cuantizacion de 4 bits, pero es una estimacion no verificada.
+- Opciones de despliegue: el autor distribuye un script de instalacion (setup.sh) en el repositorio de GitHub tools-in-the-weights; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,6 segundos hasta el primer token y 2,8 segundos hasta comando escrito en un Mac sin cache, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-five-tools-LoRA (v3-seed0) | adaptador 1,5 GB sobre base 19,5 GB | no disponible | 108/140 primer comando correcto, 60/60 sin tool call | apache-2.0 | Hugging Face, solo via Tinker |
-| Inkling-2-Mini con manuales en prompt | base 19,5 GB | no disponible | 102/140 primer comando correcto, 48/60 sin tool call | no disponible en la informacion | Hugging Face |
-| Otros adaptadores del mismo repo (v1, v2, v3-seed1) | 1,5 GB cada uno | no disponible | entre 69/80 y 104/140 | apache-2.0 | Hugging Face, solo via Tinker |
+No se dispone de datos suficientes para comparar con modelos alternativos de la misma categoria, ya que la informacion proporcionada no incluye especificaciones del modelo base ni de adaptadores equivalentes.
 
-No se dispone de informacion sobre modelos alternativos de la misma categoria (por ejemplo, otros adaptadores de tool use sobre modelos pequenos) para una comparativa mas amplia.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-2-Mini-five-tools-LoRA | no disponible | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de tool calling | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los adaptadores no cargan en PEFT de Hugging Face sin conversion, y esta no se ha probado; no hay builds GGUF ni MLX.
-- La unica ruta de inferencia validada es Tinker, lo que limita el despliegue en infraestructura propia.
-- El autor reconoce que el modelo inventa ocasionalmente opciones de comandos y que una de las cinco herramientas empeoro con el ajuste.
-- La mejora frente al base con manuales (108 frente a 102) esta dentro del ruido estadistico; no debe interpretarse como superioridad.
-- Solo soporta ingles.
-- No se documentan sesgos conocidos ni evaluaciones de alucinacion fuera del ambito de las herramientas.
-- El modelo base Inkling-2-Mini no tiene especificaciones publicas en la informacion disponible (parametros, contexto, datos de entrenamiento), lo que dificulta evaluar riesgos heredados.
-- La licencia apache-2.0 del adaptador no exime de verificar la licencia del modelo base para uso comercial.
+- El autor reconoce que el adaptador inventa opciones de comando ocasionalmente y que una de las cinco herramientas empeoro su rendimiento tras el entrenamiento.
+- Las diferencias de acierto frente al modelo base (108 frente a 102 sobre 140 peticiones) son pequenas y el propio autor admite que podrian deberse al azar; la mayor parte de la ventaja proviene de una sola herramienta.
+- El modelo solo esta etiquetado en ingles; no se documenta soporte multilingue.
+- El adaptador esta especializado en cinco herramientas concretas; no se documenta su comportamiento con herramientas distintas de las entrenadas.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion en dominios ajenos a las herramientas entrenadas ni evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan las condiciones del modelo base thinkingmachines/Inkling-2-Mini, que podrian imponer restricciones adicionales.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validacion externa de la comunidad.
+- El despliegue documentado se limita a un script de instalacion en macOS; no hay soporte documentado para servidores Linux, contenedores ni APIs compatibles con OpenAI.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shoemoney/Inkling-2-Mini-five-tools-LoRA
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio del proyecto: https://github.com/shoemoney/tools-in-the-weights
-- Guia de reproduccion: https://github.com/shoemoney/tools-in-the-weights/blob/main/REPRODUCE.md
-- Video comparativo: https://github.com/shoemoney/tools-in-the-weights/blob/main/media/side-by-side.mp4
 - Dataset: https://huggingface.co/datasets/shoemoney/tools-in-the-weights
+- Repositorio GitHub: https://github.com/shoemoney/tools-in-the-weights
+- Video comparativo: https://github.com/shoemoney/tools-in-the-weights/blob/main/docs/media/side-by-side.mp4
+- Libro del autor (AI Memory): https://shoemoneybooks.com

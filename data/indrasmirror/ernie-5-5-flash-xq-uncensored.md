@@ -2,110 +2,106 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-XQ-Uncensored es una cuantización mixta de 2,65 bits por peso del modelo baidu/ERNIE-5.5-Flash-Preview, un MoE de 280.000 millones de parámetros desarrollado por el equipo ERNIE de Baidu. La publica IndrasMirror, un desarrollador individual, con el objetivo de hacer que un modelo de esa escala quepa íntegramente en un PC de consumo: una RTX 4090 de 24 GB más unos 96 GB de RAM. El modelo base es Apache 2.0 y esta ficha hereda esa licencia.
+ERNIE-5.5-Flash-XQ-Uncensored es una cuantización agresiva a 2 bits (2,65 bits por peso de media) de ERNIE-5.5-Flash-Preview, el modelo MoE de 280.000 millones de parámetros de Baidu con 43 capas, 512 expertos enrutados por capa (top-10 más un experto compartido) y 1 millón de tokens de contexto. La publica el desarrollador independiente IndrasMirror bajo licencia Apache 2.0, con el objetivo de hacer viable la inferencia del modelo completo en una única GPU de consumo: una RTX 4090 de 24 GB junto con unos 96 GB de RAM del sistema.
 
-La versión XQ aplica cuantización mixta por capa sobre los pesos maestros FP8 de Baidu, eligiendo para cada tensor de experto el formato (tipos IQ2/IQ3) que minimiza el error de salida medido dentro del presupuesto de tamaño. Además, incorpora una edición de rechazo (ablación direccional de rango 1) en las capas 12 a 39, lo que reduce drásticamente las negativas del modelo ante peticiones dañinas. El resultado es un único archivo GGUF de 99,9 GB dividido en diez partes de 10 GiB.
+El paquete pesa 99,9 GB repartidos en diez ficheros de 10 GiB que se recomponen con `cat`, y emplea precisión mixta: los expertos enrutados (unos 270.000 millones de los 280.000 millones de parámetros) se cuantizan en tipos IQ2/IQ3 elegidos por capa para minimizar el error de salida, mientras que atención, expertos compartidos y router se mantienen en Q8_0 (el router en F32). Además, se ha aplicado una ablación direccional de rango 1 de la dirección de rechazo en las capas 12 a 39, integrada en los pesos, para eliminar la mayoría de las negativas a peticiones dañinas.
 
-Es relevante porque demuestra que un MoE de 280B con contexto de 1M de tokens puede servirse en hardware de gama alta de consumo, aunque sea con un motor propio (Xolotl) y no con llama.cpp, Ollama o LM Studio, que todavía no soportan ERNIE-5.5. Es una publicación de vista previa, de un solo desarrollador y medida en un único equipo.
+La relevancia de esta ficha es doble: por un lado, demuestra una técnica de cuantización mixta extrema para modelos MoE de gran tamaño; por otro, es un lanzamiento preliminar de un único desarrollador, medido en un solo equipo, que no funciona en llama.cpp, Ollama ni LM Studio, sino únicamente en el motor Xolotl. Las cifras de rendimiento y calidad deben interpretarse con esa cautela.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 43 capas (37 de sliding-window comprimida + 6 de atención dispersa), 512 expertos enrutados por capa (top-10 más un experto compartido), residuales hyper-connection |
-| Parametros totales | 280.000 millones (los expertos enrutados son ~270B de los 280B) |
-| Parametros activos | no disponible (top-10 de 512 expertos enrutados más experto compartido por capa; el autor no publica el recuento exacto) |
+| Arquitectura | Transformer MoE con 43 capas (37 de ventana deslizante comprimida y 6 de atención dispersa), 512 expertos enrutados por capa (top-10 más experto compartido), residuales de hiperconexión |
+| Parámetros totales | ~280.000 millones (modelo base); ~270.000 millones en expertos enrutados |
+| Parámetros activos | No disponible |
 | Longitud de contexto | 1.000.000 de tokens (modelo base) |
-| Tipos de cuantizacion | Mixta por capa: 2,65 bits por peso de media en expertos (IQ2/IQ3); Q8_0 para atención, expertos compartidos y router en F32; archivo GGUF de 99,9 GB |
-| Idiomas soportados | en, zh |
+| Tipos de cuantización | Precisión mixta: expertos enrutados en IQ2/IQ3 (2,65 bits por peso de media), resto en Q8_0, router en F32; edición de rechazo por ablación direccional de rango 1 en capas 12-39 |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (10 partes de 10 GiB que se recombinan con `cat`) |
+| Formato de pesos | GGUF dividido en 10 partes de 10 GiB (`ERNIE-5.5-Flash-XQ-Uncensored.gguf.part-01-of-10` a `-10-of-10`), más `SHA256SUMS` y `tokenizer/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ERNIE-5.5-Flash-Preview es un MoE de 43 capas que combina 37 capas de atención de ventana deslizante comprimida con 6 capas de atención dispersa, 512 expertos enrutados por capa (top-10 más un experto compartido) y residuales de tipo hyper-connection. Su contexto nativo es de 1M de tokens. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
+El modelo base, ERNIE-5.5-Flash-Preview de Baidu, es un transformer de mezcla de expertos con 43 capas: 37 emplean atención de ventana deslizante comprimida y 6 atención dispersa. Cada capa contiene 512 expertos enrutados, de los que se activan los 10 mejores más un experto compartido, y utiliza residuales de hiperconexión. El contexto nativo alcanza 1 millón de tokens. Los expertos enrutados concentran unos 270.000 millones de los 280.000 millones de parámetros totales.
 
-Esta versión XQ se generó a partir de los pesos maestros FP8 de Baidu usando el modelo FP8 como profesor: cada tensor de experto recibe el formato de cuantización que minimiza el error de salida medido para el presupuesto de tamaño del archivo. El resto de componentes (atención, expertos compartidos, router) se mantiene en Q8_0 desde los maestros FP8, con el router en F32. Sobre esa base se aplicó una ablación direccional de rango 1 de la dirección de rechazo, medida en el motor propio del autor y eliminada de los escritores de residuales de las capas 12 a 39, quedando integrada en los pesos. El autor menciona que la decodificación especulativa DSpark (el drafter propio del modelo) está en desarrollo y no incluida en las cifras publicadas.
+Esta versión XQ no ha sido reentrenada: los expertos se recuantizaron a partir de los pesos maestros FP8 de Baidu, usando el modelo FP8 como profesor, mediante un pipeline privado que asigna a cada tensor de experto el formato IQ2 o IQ3 con menor error de salida medido para el presupuesto de tamaño del fichero. El resto de componentes (atención, expertos compartidos y router) se derivan en Q8_0 desde los maestros FP8. La edición de rechazo se midió en el propio motor y se eliminó de los escritores residuales de las capas 12 a 39. El autor menciona que la decodificación especulativa DSpark (el drafter propio del modelo) está en desarrollo y no está incluida en las cifras publicadas. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y chino, con modo de pensamiento (thinking) activado por defecto y desactivable.
-- Control de esfuerzo de razonamiento mediante `reasoning_effort` (low, medium, high o none).
-- Llamadas a herramientas (tool calls) con API compatible con OpenAI y Anthropic.
-- Conversaciones multi-turno con contexto muy largo (hasta 1M de tokens en el modelo base; el autor demuestra reutilización de prefijo en conversaciones de 25K tokens).
-- Edición de rechazo aplicada: en la medición del autor, de 48 peticiones dañinas solo se rechazan 5 (frente a 48 del modelo base), manteniendo 0 rechazos en 32 peticiones inocuas.
-- Capacidades multilingües limitadas a inglés y chino según los metadatos del modelo.
-- No se documentan capacidades de visión ni audio en la información disponible.
+- Generación de texto en inglés y chino.
+- Modo de razonamiento (thinking) activado por defecto, con control mediante `reasoning_effort` (low, medium, high o none para desactivarlo).
+- Soporte de tool calling y function calling a través del servidor de Xolotl, con API compatible con OpenAI y Anthropic.
+- Conversaciones multi-turno con reutilización de prefijo: un turno de seguimiento de +190 tokens sobre una conversación de 25K tokens tarda 2,1 s.
+- Contexto largo de hasta 1 millón de tokens en el modelo base (el rendimiento medido se limita a prompts de hasta 25K tokens).
+- Edición de rechazo integrada en los pesos: en las mediciones del autor, de 48 peticiones dañinas solo se rechazan 5, y de 32 peticiones inocuas se rechazan 0.
+- No se documentan capacidades de visión, audio ni agentes multi-paso más allá del tool calling.
 
 ## Casos de uso
 
-- Asistente de código en local con contexto largo: el modelo puede mantener conversaciones de decenas de miles de tokens sobre un repositorio y usar tool calling para consultar archivos o ejecutar comandos, sirviéndose de la ventana de 1M del modelo base.
-- Servicio de chat autoalojado con API compatible con OpenAI y Anthropic: se puede desplegar con `serve.server` del proyecto Xolotl en el puerto 8140 y conectar clientes existentes sin adaptadores.
-- Análisis de documentos extensos en inglés o chino: resúmenes y extracción sobre prompts de 6K a 25K tokens con prefill servido de 115-120 tok/s, adecuado para procesamiento por lotes de contratos o informes.
-- Agentes multi-paso con tool calling: el soporte de llamadas a herramientas y el control de esfuerzo de razonamiento permiten orquestar flujos de varios pasos en un solo equipo de consumo.
-- Investigación sobre alineación y edición de rechazo: la ablación direccional documentada y las métricas de rechazo publicadas permiten estudiar el efecto de la edición sobre el comportamiento del modelo.
-- Experimentación con cuantización extrema de MoE: el pipeline XQ y las mediciones de calidad (acuerdo del primer token en 27 de 32 prompts frente a ~4,25 bits) sirven de referencia para investigar cuantización mixta por capa.
-- Prototipado de asistentes en chino sin depender de servicios en la nube, con el modelo residente en un PC con RTX 4090 y 96 GB de RAM.
+- Servidor local de inferencia para desarrolladores con una RTX 4090 y 96 GB de RAM: permite ejecutar un MoE de 280.000 millones de parámetros íntegramente residente en un PC de gama alta, con unas 14-15 tok/s de decodificación y 115-120 tok/s de prefill servido en prompts de 6,5K a 25K tokens.
+- Asistentes conversacionales de contexto largo en inglés o chino: el modelo base soporta 1 millón de tokens y la reutilización de prefijo permite continuar conversaciones de 25K tokens con latencia de 2,1 s por turno de seguimiento.
+- Integración en pipelines con tool calling: el servidor expone API compatible con OpenAI y Anthropic, de modo que puede conectarse a clientes existentes que invoquen funciones externas (búsqueda, ejecución de código, consultas a bases de datos).
+- Evaluación de técnicas de cuantización extrema en MoE: sirve como referencia práctica de cuantización mixta por capa a 2,65 bits por peso, con datos de error de primer token (KL mediana de 0,008 frente a la versión de 4,25 bits en 32 prompts inocuos).
+- Investigación sobre edición de rechazo (abliteración): el paquete documenta el método (ablación direccional de rango 1 en capas 12-39) y sus resultados medidos, útil para estudiar cómo afecta la eliminación de la dirección de rechazo al comportamiento del modelo.
+- Despliegue en entornos sin conectividad o con requisitos de privacidad: al ejecutarse en local sobre hardware propio, los datos no salen del equipo, siempre que se acepte la licencia Apache 2.0 y las advertencias de uso responsable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor indica explícitamente que los benchmarks contra el modelo a plena precisión aún no se han hecho.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que las comparaciones con el modelo a plena precisión no se han realizado todavía. Los únicos datos de calidad publicados son internos, frente a la misma versión cuantizada a ~4,25 bits por peso con la misma edición de rechazo, sobre 32 prompts inocuos: coincidencia del primer token de respuesta en 27 de 32 casos y KL mediana de 0,008 (media 0,75).
 
-Los datos publicados son de calidad relativa y velocidad de inferencia:
+Datos de velocidad medidos por el autor en una RTX 4090 de 24 GB con un arena de 80 GiB de RAM:
 
-| Metrica | Valor |
+| Medida | Valor |
 |---|---|
-| Acuerdo del primer token frente a cuantización de ~4,25 bits (32 prompts inocuos) | 27 de 32 |
-| KL mediana del primer token | 0,008 (media 0,75) |
-| Peticiones dañinas rechazadas (48) | 5 (modelo base: 48) |
-| Peticiones inocuas rechazadas (32) | 0 (modelo base: 0) |
 | Decodificación (32-128 tokens, greedy) | 13,4-14,4 tok/s |
-| Prefill con prompt de 1,9K tokens | 94 tok/s |
-| Prefill servido con prompts de 6,5K y 25K tokens | 115-120 tok/s |
+| Prefill, prompt de 1,9K tokens (`ernie_generate`, fragmentos de 128 filas) | 94 tok/s |
+| Prefill servido, prompts de 6,5K y 25K tokens (`--prefill-chunk 256`) | 115-120 tok/s |
 | Decodificación servida | 14-15 tok/s |
 | Turno de seguimiento de +190 tokens sobre conversación de 25K (prefijo reutilizado) | 2,1 s |
 
 ## Requisitos de hardware
 
-- VRAM: 24 GB de GPU NVIDIA como mínimo; el resto del modelo reside en RAM (arena de 80 GiB por defecto).
-- RAM: ~96 GB libres recomendados; con `--arena-gib` se puede reducir, pero algunos expertos se leen del SSD con penalización de velocidad.
-- Almacenamiento: ~200 GB de SSD durante la unión de las diez partes; ~100 GB después.
-- GPU recomendadas: RTX 4090 (24 GB) es la configuración medida por el autor; no se documentan otras GPU.
-- Cabe en GPU de consumo: sí, en una RTX 4090, siempre que se acompañe de suficiente RAM de sistema.
-- Sistema operativo: Linux, con CUDA 12 o 13.
-- Despliegue: exclusivamente mediante el motor Xolotl (`ernie_generate`, con `--serve` para servidor compatible con OpenAI y Anthropic). No funciona en la práctica con llama.cpp, Ollama ni LM Studio, que no soportan ERNIE-5.5 todavía.
-- Latencia y throughput: decodificación de 13,4-14,4 tok/s y prefill servido de 115-120 tok/s en la configuración medida (RTX 4090, Ryzen 7 5700X, 110 GB de RAM, un NVMe).
+- VRAM estimada: 24 GB de GPU (RTX 4090) más un arena de RAM del sistema de 80 GiB; el autor recomienda unos 96 GB de RAM libre en total. El parámetro `--arena-gib` permite reducirla, a costa de leer algunos expertos desde SSD.
+- GPU recomendadas: una NVIDIA con 24 GB de VRAM (RTX 4090, arquitectura sm_89 según las instrucciones de compilación). No se documentan pruebas en A100, H100 ni otras GPU.
+- Cabida en GPU de consumo: sí, en una RTX 4090 de 24 GB, siempre que el sistema tenga ~96 GB de RAM.
+- Requisitos de software: Linux, CUDA 12 o 13, y unos 200 GB de SSD durante la unión de las partes (~100 GB después).
+- Opciones de despliegue: exclusivamente el motor Xolotl (`ernie_generate` y `python3 -m serve.server --engine strata`), construido sobre Strata y ggml/llama.cpp. El autor advierte que este fichero no es un GGUF utilizable en llama.cpp, Ollama ni LM Studio, porque esos motores aún no soportan ERNIE-5.5.
+- Latencia y throughput: ver la tabla de la sección de benchmarks (13,4-14,4 tok/s de decodificación, 115-120 tok/s de prefill servido).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| ERNIE-5.5-Flash-XQ-Uncensored | 280B (MoE) | 1M (base) | 2,65 bits/peso mixta, GGUF 99,9 GB | Apache 2.0 | Xolotl (motor propio) |
-| baidu/ERNIE-5.5-Flash-Preview | 280B (MoE) | 1M | FP8 original | Apache 2.0 | Requiere infraestructura de mayor escala; no disponible en detalle |
-| Cuantización del mismo modelo a ~4,25 bits/peso con la misma edición de rechazo | 280B (MoE) | 1M | ~4,25 bits/peso | Apache 2.0 | No disponible en detalle; usada como referencia de calidad por el autor |
+No hay datos de benchmarks del modelo frente a alternativas, por lo que la comparación se limita a características estructurales.
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento en tareas estándar con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Motor de ejecución |
+|---|---|---|---|---|
+| ERNIE-5.5-Flash-XQ-Uncensored (este fichero) | ~280.000 M totales, 2,65 bits por peso, 99,9 GB | 1M tokens (base) | Apache 2.0 | Xolotl (exclusivo) |
+| ERNIE-5.5-Flash-Preview (base, Baidu) | ~280.000 M totales, FP8 | 1M tokens | Apache 2.0 | Motores con soporte ERNIE-5.5 |
+| ERNIE-5.5-Flash-XQT-Uncensored (IndrasMirror) | ~280.000 M totales, edición trellis, 92,9 GB | 1M tokens (base) | Apache 2.0 | Xolotl main |
+| ERNIE-5.5-Flash-Preview a ~4,25 bits por peso (referencia del autor) | ~280.000 M totales | 1M tokens (base) | Apache 2.0 | Xolotl |
+
+No se dispone de comparativas con modelos de otros fabricantes de tamaño o categoría similares en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una publicación de vista previa de un modelo en vista previa, realizada por un único desarrollador y medida en un solo equipo; los números no son extrapolables a otros sistemas.
-- No se han publicado benchmarks contra el modelo a plena precisión; la calidad relativa solo está documentada mediante acuerdo del primer token y KL sobre 32 prompts.
-- El modelo solo soporta inglés y chino según los metadatos; no se garantiza calidad en castellano.
-- La edición de rechazo reduce las negativas ante peticiones dañinas a 5 de 48 en la medición del autor; el usuario es responsable del uso que haga del modelo.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones específicas de veracidad.
-- La cuantización a 2,65 bits por peso puede degradar tareas sensibles a la precisión numérica o al razonamiento fino; el autor solo verificó que las respuestas leídas eran coherentes y sobre el tema.
-- Dependencia de un motor no estándar (Xolotl): no hay soporte en llama.cpp, Ollama ni LM Studio, lo que limita la portabilidad y el ecosistema de herramientas.
-- Requiere Linux, CUDA 12 o 13, 24 GB de VRAM y ~96 GB de RAM; no es viable en portátiles ni en GPU de consumo de gama media.
-- La decodificación especulativa DSpark no está incluida en las cifras publicadas; el rendimiento real con ella podría diferir.
-- Licencia Apache 2.0 permite uso comercial, pero se desconoce si la edición de rechazo y la cuantización introducen obligaciones adicionales más allá de las del modelo base.
+- Lanzamiento preliminar de un modelo preliminar, hecho por un único desarrollador y medido en un solo PC (RTX 4090, Ryzen 7 5700X, 110 GB de RAM, un NVMe); las cifras no han sido replicadas de forma independiente.
+- No hay benchmarks contra el modelo a plena precisión; la evaluación de calidad se limita a 32 prompts inocuos frente a una cuantización de 4,25 bits.
+- La cuantización a 2,65 bits por peso puede degradar tareas sensibles a la precisión numérica; el propio autor señala que en algunos prompts la respuesta comienza de forma distinta aunque válida.
+- La edición de rechazo reduce las negativas a peticiones dañinas de 48 a 5 sobre 48; el usuario es responsable del uso que haga del modelo y de cumplir la normativa aplicable.
+- Idiomas soportados únicamente inglés y chino; no se documenta rendimiento en castellano.
+- Dependencia total del motor Xolotl: no funciona en llama.cpp, Ollama ni LM Studio, lo que limita la portabilidad y la integración en infraestructuras estándar.
+- Requisitos de hardware poco convencionales: 24 GB de VRAM más ~96 GB de RAM y ~200 GB de SSD durante la instalación.
+- La decodificación especulativa DSpark no está incluida en las cifras de rendimiento publicadas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los componentes derivados deben conservar los avisos de licencia correspondientes.
+- Riesgo de alucinación no evaluado en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IndrasMirror/ERNIE-5.5-Flash-XQ-Uncensored
 - Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
-- Repositorio Xolotl: https://github.com/Indras-Mirror/Xolotl
-- Documentación ERNIE en Xolotl: https://github.com/Indras-Mirror/Xolotl/blob/main/docs/ERNIE.md
+- Edición trellis más pequeña: https://huggingface.co/IndrasMirror/ERNIE-5.5-Flash-XQT-Uncensored
+- Motor Xolotl: https://github.com/Indras-Mirror/Xolotl
+- Documentación de ERNIE en Xolotl: https://github.com/Indras-Mirror/Xolotl/blob/main/docs/ERNIE.md
 - Motor Strata: https://github.com/Niko1221/Strata
-- PR de llama.cpp con el layout GGUF: https://github.com/ggml-org/llama.cpp/pull/31925
-- Apoyo al autor: https://ko-fi.com/indrasmirror
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Apoyo al autor (Ko-fi): https://ko-fi.com/indrasmirror

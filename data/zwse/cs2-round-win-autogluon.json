@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "zwse/cs2-round-win-autogluon",
+  "slug": "zwse-cs2-round-win-autogluon",
+  "author": "zwse",
+  "url": "https://huggingface.co/zwse/cs2-round-win-autogluon",
+  "created_at": "2026-12-16T14:02:46.000Z",
+  "updated_at": "2026-12-16T14:02:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "autogluon",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "autogluon",
+    "tabular-classification",
+    "automl",
+    "cs2",
+    "esports",
+    "sagemaker",
+    "en",
+    "dataset:sneakyzero/cs2-pro-round-economy",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32409754,
+  "storage_human": "32 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tabular Classification",
+      "dataset": "CS2 Professional Round Economy",
+      "metric": "Test ROC-AUC",
+      "value": 0.6946
+    },
+    {
+      "task": "Tabular Classification",
+      "dataset": "CS2 Professional Round Economy",
+      "metric": "Test Accuracy",
+      "value": 0.6363
+    },
+    {
+      "task": "Tabular Classification",
+      "dataset": "CS2 Professional Round Economy",
+      "metric": "Test Log Loss",
+      "value": 0.6227
+    },
+    {
+      "task": "Tabular Classification",
+      "dataset": "CS2 Professional Round Economy",
+      "metric": "Test F1",
+      "value": 0.6554
+    }
+  ],
+  "sources": []
+}
