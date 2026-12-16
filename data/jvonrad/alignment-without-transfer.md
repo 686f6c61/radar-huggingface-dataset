@@ -2,90 +2,90 @@
 
 ## Resumen
 
-`jvonrad/alignment-without-transfer` es una colección de checkpoints de investigación publicada por el autor jvonrad como material de soporte para el preprint *Alignment without Transfer: Tokenization Impacts Cross-lingual Representations during Multilingual Language Model Pretraining*. No es un modelo listo para producción, sino un conjunto controlado de 164 modelos de aproximadamente 1B de parámetros entrenados desde cero para aislar el efecto del tokenizador en las representaciones multilingües.
+`jvonrad/alignment-without-transfer` es un repositorio de checkpoints de investigación, no un modelo único listo para producción. Contiene 229 checkpoints de decodificadores estilo Llama de aproximadamente 1.000 millones de parámetros (16 capas, dimensión 2.048, SwiGLU, RoPE, embeddings no atados, vocabulario de 65.536 piezas) entrenados desde cero en uno o dos idiomas entre inglés, alemán, francés, árabe y chino, sobre datos FineWeb-HQ y FineWeb2-HQ.
 
-Los modelos son decoders estilo Llama (16 capas, dimensión 2048, SwiGLU, RoPE, embeddings no atados, vocabulario de 65.536 piezas) entrenados sobre uno o dos idiomas entre inglés, alemán, francés, árabe y chino, usando FineWeb-HQ y FineWeb2-HQ. La variable experimental clave es el tokenizador: los pares de modelos difieren únicamente en cuántos idiomas comparten el vocabulario (419, 20, 5 o 2), lo que permite estudiar el alineamiento entre representaciones cross-lingüe sin confundirlo con otros factores.
+El objetivo del proyecto es estudiar cómo la tokenización afecta a las representaciones multilingües durante el preentrenamiento. Los pares de modelos difieren únicamente en el tokenizador, es decir, en cuántos idiomas comparten el vocabulario de 65.536 piezas: 419, 20, 5 o 2 idiomas. El repositorio acompaña al preprint "Alignment without Transfer: Tokenization Impacts Cross-lingual Representations during Multilingual Language Model Pretraining", todavía no publicado en arXiv.
 
-Su relevancia es metodológica: ofrece un entorno reproducible y controlado para investigadores interesados en tokenización, transferencia cross-lingüe y formación de representaciones multilingües. No está pensado para uso generativo general, sino como banco de pruebas experimental con presupuestos de entrenamiento que van de 2B a 30B tokens.
+Es relevante para investigadores en multilingüismo y tokenización, no como modelo de uso general: los checkpoints son estados intermedios de entrenamiento (presupuestos de 2.000 a 23.000 millones de tokens) y un estado final enfriado a 30.000 millones de tokens, con un formato de carga propio que requiere el código del repositorio de GitHub.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder estilo Llama (16 capas, d=2048, SwiGLU, RoPE, embeddings no atados) |
-| Parámetros totales | Aproximadamente 1B (según model card) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (checkpoints en `torch.save`, sin GGUF ni formatos cuantizados publicados) |
-| Idiomas soportados | en, de, fr, ar, zh |
-| Licencia | No disponible |
-| Formato de pesos | `.pt` (torch.save), dividido en 5 partes por checkpoint; tokenizers SentencePiece Unigram (`sp.model`) |
+| Arquitectura | Transformer decoder estilo Llama: 16 capas, d=2048, SwiGLU, RoPE, embeddings no atados |
+| Parametros totales | ~1.000 millones (aproximadamente 1B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints en punto flotante, formato PyTorch) |
+| Idiomas soportados | en, de, fr, ar, zh (estudio); tokenizadores de 20 y 419 idiomas para los experimentos de tokenización |
+| Licencia | no disponible |
+| Formato de pesos | PyTorch `torch.save` dividido en 5 partes (`final.pt.part000` a `part004`); tokenizadores SentencePiece Unigram (`sp.model`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder transformer denso estilo Llama con 16 capas, dimensión oculta 2048, activación SwiGLU, RoPE y embeddings de entrada y salida no atados. El vocabulario es de 65.536 piezas en todos los casos, generado con SentencePiece Unigram con byte fallback e ids reservados 0–3 para `<unk>/<bos>/<eos>/<pad>`. La única variable que cambia entre pares experimentales es el tokenizador: `unigram_bi_<X>` (inglés + un socio), `unigram_destarved` (5 idiomas con ajuste byte-premium), `unigram_20lang` (5 idiomas de estudio + 15 adicionales) y `unigram_starved` (aproximadamente 419 idiomas de FineWeb/FineWeb2).
+Decodificador transformer denso de tipo Llama con 16 capas, dimensión de modelo 2.048, activación SwiGLU, codificación posicional rotatoria (RoPE) y embeddings de entrada y salida no atados. El vocabulario es de 65.536 piezas en todos los casos, con SentencePiece Unigram y byte fallback; los identificadores 0 a 3 corresponden a los tokens especiales de desconocido, inicio, fin y relleno.
 
-El entrenamiento sigue un único schedule warmup–stable–decay: warmup hasta 1B tokens, LR pico de 3,0e-3 hasta 24B tokens y decay hasta 3,0e-4 a los 30B tokens. Los checkpoints intermedios (`2b` a `23b`) son snapshots en fase estable a LR pico, mientras que los `30b-final` han pasado por la fase de decay; la model card advierte explícitamente de no comparar directamente ambos tipos. Los datos provienen de FineWeb-HQ y FineWeb2-HQ, con presupuestos que van de 2B a 30B tokens (en bilingües, la mitad por idioma). Existe una excepción documentada: `monolingual/de/419-languages/16b` es un reentrenamiento re-seeded que se detiene en 16,1B tokens sin cooling, y los monolingües en chino solo llegan a `15b`.
+El entrenamiento se realiza desde cero sobre FineWeb-HQ y FineWeb2-HQ, con un único esquema de warmup, fase estable y decaimiento: warmup hasta 1.000 millones de tokens, tasa de aprendizaje máxima de 3,0e-3 hasta 24.000 millones de tokens y decaimiento hasta 3,0e-4 a los 30.000 millones. Los checkpoints con presupuestos de 2b a 23b son instantáneas de la fase estable; solo los `30b-final` han pasado por el decaimiento. Los tokenizadores varían en cuántos idiomas comparten el vocabulario: 2 (inglés más el idioma asociado), 5 (los cinco idiomas del estudio, con ajuste de prima de bytes), 20 (los cinco más ces, fas, hun, ind, ita, jpn, kor, nld, pol, por, ron, rus, swe, ukr y vie) y 419 (aproximadamente 419 idiomas de FineWeb y FineWeb2, con T=100). No se menciona RLHF, DPO ni ajuste por instrucciones: son modelos base de preentrenamiento.
 
 ## Capacidades
 
-- Generación de texto y modelado de lenguaje en los cinco idiomas de estudio (en, de, fr, ar, zh).
-- Entrenamiento y evaluación monolingüe y bilingüe controlada por tokenizador.
-- Análisis de alineamiento cross-lingüe mediante embeddings cacheados publicados en el dataset `alignment-without-transfer-embeddings`.
-- Reproducción de experimentos de tokenización con cuatro configuraciones de vocabulario (2, 5, 20 y 419 idiomas).
-- Evaluación con scripts externos de benchmark a través de `scripts/external_bench/hf_layout.py` del repositorio GitHub.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- Generación de texto y modelado de lenguaje en los idiomas del estudio (inglés, alemán, francés, árabe y chino), en función del checkpoint y del tokenizador elegidos.
+- Representaciones multilingües y transferencia entre idiomas, objeto central del estudio: los pares de modelos permiten comparar el efecto del tokenizador con todo lo demás constante.
+- Análisis de alineación entre representaciones mediante los embeddings de alineación cacheados publicados en el dataset asociado.
+- Capacidad de preentrenamiento desde cero reproducible: código, registro de experimentos y procedencia de datos publicados.
+- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento, visión ni audio.
+- No se documenta una ventana de contexto ni capacidades de instrucción; son checkpoints base.
 
 ## Casos de uso
 
-- Investigación en tokenización multilingüe: comparar pares de modelos que solo difieren en el tokenizador para medir el impacto del reparto del vocabulario en las representaciones internas.
-- Estudios de transferencia cross-lingüe: usar los checkpoints bilingües en-de, en-fr, en-ar y en-zh para analizar cuánto se alinean las representaciones del inglés con cada socio.
-- Análisis de sesgo de vocabulario: emplear las variantes `starved` (419 idiomas) frente a `fair` (5 idiomas) para cuantificar la degradación por reparto del vocabulario.
-- Reproducción de experimentos de scaling de tokens: los presupuestos 2B, 5B, 10B, 15B, 23B y 30B permiten trazar curvas de aprendizaje bajo un mismo schedule.
-- Validación de pipelines de evaluación multilingüe: los scripts del repositorio GitHub permiten ejecutar benchmarks externos sobre los checkpoints de forma estandarizada.
-- Docencia y formación en NLP multilingüe: el conjunto ofrece 164 checkpoints con configuración documentada para prácticas de análisis de representaciones.
-- Estudio de la relación entre presupuesto de entrenamiento y calidad multilingüe: comparar snapshots intermedios frente a modelos cooled finales con la advertencia metodológica correspondiente.
+- Investigación sobre tokenización multilingüe: comparar checkpoints que difieren solo en el tokenizador (2, 5, 20 o 419 idiomas) para aislar el efecto de compartir vocabulario sobre las representaciones, que es exactamente el diseño experimental del repositorio.
+- Estudios de transferencia entre idiomas: entrenar o evaluar sondas de alineación sobre los embeddings cacheados (`jvonrad/alignment-without-transfer-embeddings`) para medir cuánto se alinean las representaciones de inglés y del idioma asociado según el presupuesto de tokens.
+- Análisis de la fase de entrenamiento: usar las instantáneas de 2b a 23b (fase estable) y el `30b-final` (enfriado) para trazar la evolución de métricas a lo largo del preentrenamiento, teniendo en cuenta que solo el final ha pasado por el decaimiento.
+- Reproducción de experimentos: cargar los checkpoints con el código de `github.com/jvonrad/XScript-Pretraining` y los scripts de evaluación (`scripts/external_bench/hf_layout.py`) para replicar los resultados del preprint.
+- Auditoría de procedencia de datos: el dataset `jvonrad/alignment-without-transfer-data` incluye listas de ficheros del pool y texto de holdout, útil para verificar la composición del entrenamiento.
+- Estudio de tokenizadores SentencePiece Unigram: los tokenizadores publicados (2, 5, 20 y 419 idiomas) permiten analizar el reparto de piezas entre idiomas y el byte fallback en un escenario controlado.
+- No es adecuado para despliegue en producción como asistente o generador de código: son modelos base de ~1B entrenados con presupuestos de hasta 30.000 millones de tokens, sin ajuste por instrucciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 4 GB para 1B de parámetros, más overhead de activaciones y contexto.
-- VRAM estimada en fp16/bf16: en torno a 2 GB de pesos, más memoria de activaciones.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 en contexto corto; A100 o H100 para evaluación por lotes o análisis de representaciones a gran escala.
-- Cabe en GPU de consumo: sí, modelos de ~1B en fp16 caben en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares.
-- Opciones de despliegue: los checkpoints se cargan con el código del repositorio `github.com/jvonrad/XScript-Pretraining` (`xscript.model.Transformer`), no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa para un modelo denso de ~1.000 millones de parámetros, la inferencia en punto flotante de 16 bits requeriría del orden de 2 GB de pesos más la memoria de activaciones y caché KV, pero el repositorio no publica cifras.
+- GPU recomendadas: no disponible. El repositorio no especifica hardware de entrenamiento ni de inferencia.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño (modelo de ~1B), pero no hay confirmación en la información disponible; además, los checkpoints están en formato PyTorch propio y no en GGUF.
+- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI. La carga documentada es mediante `torch.load` y el código `Transformer` de `github.com/jvonrad/XScript-Pretraining`, descargando las 5 partes del checkpoint y el tokenizador `sp.model` con `huggingface_hub`.
+- Latencia y throughput: no disponible.
+- Almacenamiento: el repositorio ocupa 3.263,4 GB, por lo que la descarga completa de los 229 checkpoints es inviable en equipos convencionales; conviene descargar solo los ficheros concretos de un checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jvonrad/alignment-without-transfer` | ~1B | No disponible | Investigación controlada de tokenización multilingüe | No disponible | Hugging Face (164 checkpoints) |
-| Modelos tipo Llama 3.2 1B | ~1,2B | 128k | Modelo generalista listo para uso | Llama 3.2 Community License | Hugging Face, amplio ecosistema |
-| Qwen2.5 1.5B | ~1,5B | 32k | Modelo generalista multilingüe | Apache 2.0 | Hugging Face, vLLM, Ollama |
-| SmolLM2 1.7B | ~1,7B | 8k | Modelo pequeño generalista | Apache 2.0 | Hugging Face, GGUF disponible |
+| jvonrad/alignment-without-transfer | ~1B | no disponible | Checkpoints de investigación sobre tokenización multilingüe (229 checkpoints) | no disponible | Hugging Face (repo de 3,26 TB) |
+| Llama 3.2 1B | ~1,2B | 128k tokens (según documentación pública del modelo) | Modelo base/instruido de uso general | Licencia comunitaria Llama | Hugging Face, amplio ecosistema |
+| Qwen2.5 1.5B | ~1,5B | 32k tokens (según documentación pública del modelo) | Modelo base/instruido multilingüe de uso general | Apache 2.0 (según documentación pública) | Hugging Face, GGUF, vLLM, Ollama |
+| Gemma 2 2B | ~2,6B | 8k tokens (según documentación pública del modelo) | Modelo base/instruido de uso general | Términos de uso de Gemma | Hugging Face, GGUF, vLLM |
 
-La comparación es solo orientativa: los tres modelos generalistas están pensados para uso en producción, mientras que este conjunto es material experimental sin benchmarks publicados ni formatos de despliegue estándar.
+La comparación con modelos de uso general es solo orientativa: este repositorio no compite en rendimiento de tareas, sino que ofrece un conjunto controlado de checkpoints para estudiar el efecto del tokenizador. Los datos de los modelos alternativos provienen de documentación pública y no de la información proporcionada en esta búsqueda.
 
 ## Limitaciones y advertencias
 
-- No es un modelo para producción: son checkpoints de investigación sin evaluación de calidad generativa publicada.
-- La licencia no está especificada, lo que impide asumir uso comercial sin consultar al autor.
-- Los checkpoints intermedios (`2b`–`23b`) no han pasado por la fase de decay; compararlos con `30b-final` introduce sesgo a favor del modelo cooled, como advierte la propia model card.
-- El contexto máximo no está documentado, lo que limita su uso en tareas de contexto largo.
-- Solo cubre cinco idiomas (en, de, fr, ar, zh); no hay soporte para otros.
-- Riesgo de alucinación y sesgos no evaluados: al ser modelos base entrenados desde cero con presupuestos pequeños (máximo 30B tokens), la calidad factual es limitada.
-- El repositorio ocupa 2.979,8 GB, lo que exige planificación de almacenamiento y descarga por partes.
-- No hay pipeline declarado en Hugging Face ni integración con frameworks de inferencia estándar.
-- El preprint no está aún en arXiv según la model card, por lo que las conclusiones del trabajo no son citables formalmente todavía.
+- No es un modelo de producción: son checkpoints base de preentrenamiento sin ajuste por instrucciones, sin documentación de contexto y sin benchmarks publicados.
+- Licencia no disponible: no se puede asumir uso comercial; hay que consultar al autor antes de cualquier uso fuera de investigación.
+- Comparaciones inválidas si se mezclan presupuestos: los checkpoints de 2b a 23b están en fase estable y solo los `30b-final` han pasado por el decaimiento; comparar un `30b-final` con otro presupuesto entrega gratis toda la fase de decaimiento al modelo enfriado.
+- Cobertura desigual: los monolingües de 20 y 2 idiomas solo llegan a 12b (sin `30b-final`); los monolingües en chino solo llegan a 15b; el mayor modelo alemán de 419 idiomas es `monolingual/de/419-languages/16b`, un reentrenamiento con nueva semilla que no pasó por enfriamiento.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser modelos base, la generación libre no está alineada.
+- Formato propietario: los pesos están en `torch.save` dividido en 5 partes y requieren el código del repositorio de GitHub; no hay GGUF ni safetensors publicados, lo que limita el uso con herramientas estándar.
+- Tamaño del repositorio: 3.263,4 GB en total; descargar todo el repositorio es impracticable para la mayoría de usuarios.
+- Sesgos: no documentados; los datos provienen de FineWeb y FineWeb2, con los sesgos habituales de corpus web a gran escala.
+- Preprint no disponible en arXiv: los resultados del estudio aún no están publicados formalmente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jvonrad/alignment-without-transfer
+- Hugging Face: https://huggingface.co/jvonrad/alignment-without-transfer
 - Colección del proyecto: https://huggingface.co/collections/jvonrad/alignment-without-transfer-6afdbe0f532d2dd94353ca31
-- Repositorio de código y log de experimentos: https://github.com/jvonrad/XScript-Pretraining
-- Dataset de embeddings de alineamiento: https://huggingface.co/datasets/jvonrad/alignment-without-transfer-embeddings
-- Dataset de procedencia de datos: https://huggingface.co/datasets/jvonrad/alignment-without-transfer-data
+- Código y registro de experimentos: https://github.com/jvonrad/XScript-Pretraining
+- Embeddings de alineación: https://huggingface.co/datasets/jvonrad/alignment-without-transfer-embeddings
+- Procedencia de datos: https://huggingface.co/datasets/jvonrad/alignment-without-transfer-data

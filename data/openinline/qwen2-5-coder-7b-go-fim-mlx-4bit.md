@@ -1,101 +1,107 @@
 # OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-4bit
 
 ## Resumen
+OpenInline Go FIM 7B MLX-4bit es un checkpoint cuantizado en 4 bits (afinidad MLX, group size 64) de un modelo Qwen2.5-Coder-7B Base ajustado por OpenInline para autocompletado de codigo Go en formato fill-in-the-middle (FIM). El modelo recibe un prefijo y un sufijo del fichero fuente y sugiere la insercion en la posicion del cursor, con soporte para los tokens especiales `fim_prefix`, `fim_suffix` y `fim_middle` de la familia Qwen.
 
-OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-4bit es una cuantizacion de 4 bits en formato MLX de un modelo especializado en autocompletado de codigo Go mediante fill-in-the-middle (FIM). Lo desarrolla OpenInline, un proyecto que construye herramientas de edicion asistida, y parte de Qwen2.5-Coder-7B Base de Alibaba, sobre el que se aplico un adaptador LoRA entrenado especificamente para rellenar huecos de codigo Go a partir del dataset Go Fix SFT.
+El ajuste se realizo con LoRA de rango 16 (alpha 32) sobre las proyecciones de atencion de las capas 16 a 27 del modelo base, y posteriormente se fusiono y convirtio a 4 bits para reducir el uso de memoria en Apple Silicon. El checkpoint ocupa unos 4,28 GB de pesos y esta pensado para editores como OpenInline que emiten prompts FIM compatibles con Qwen.
 
-El modelo resuelve un problema concreto: los editores que muestran texto a ambos lados del cursor necesitan generar la insercion exacta entre prefijo y sufijo, no una continuacion generica. Para ello emplea los tokens especiales de FIM de la familia Qwen y se distribuye en una version cuantizada con cuantizacion afin de 4 bits en grupos de 64 pesos, pensada para Apple Silicon con memoria limitada.
-
-Esta es una version experimental (v0.1.0-rc1) de 7.615.616.512 parametros y 4,3 GB de pesos. Su relevancia radica en que ofrece una alternativa ligera y ejecutable en local para asistentes de codigo Go, con evaluacion publicada sobre huecos reales de proyectos Go y comparacion contra la base Qwen2.5-Coder-7B en 8 bits.
+Su relevancia radica en que ofrece una alternativa ligera y ejecutable en local para asistencia de codigo Go, con una validacion publicada sobre 1.536 huecos de validacion de 219 propietarios de repositorios y una comparativa frente a versiones anteriores del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), adaptador LoRA fusionado y cuantizado |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits afin, grupos de 64 pesos (MLX); existen variantes BF16, MLX-8bit, GGUF y LoRA |
-| Idiomas soportados | no disponible (especializado en codigo Go; el texto natural hereda del base Qwen2.5-Coder) |
-| Licencia | Apache 2.0 (con aviso de licencia original Qwen y NOTICE de atribucion) |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Arquitectura | Transformer decoder-only (Qwen2) con LoRA fusionado sobre capas 16-27 |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit affine MLX con group size 64 (tambien existe version MLX-8bit y GGUF) |
+| Idiomas soportados | No disponible (orientado a codigo Go; el modelo base es multilingue) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen2.5-Coder-7B Base, un transformer decoder-only de la familia Qwen2. Sobre el se entreno un adaptador LoRA de rango 16 y alpha 32 aplicado exclusivamente a las proyecciones de atencion de las capas 16 a 27. El adaptador se fusiono en el modelo base y el resultado se convirtio a 4 bits affine de MLX con group size 64. El checkpoint publicado corresponde a la version v0.2.0 (etiqueta G07) y ocupa 4,28 GB de pesos.
 
-El modelo base es un transformer decoder-only Qwen2.5-Coder-7B. Sobre el se entreno un adaptador LoRA de 4.325.376 parametros en FP32 con la base BF16 congelada, dirigido a las proyecciones query, key, value y output de las capas 16 a 27, con rango 16 y alpha 32. El entrenamiento consistio en una pasada sobre 20.000 huecos seleccionados del dataset sumpterc/go-fix-sft, con atencion eager, microbatches de dos y semilla 702; la validacion sobre 453 huecos selecciono el paso 320.
-
-Posteriormente OpenInline fusiono el adaptador en FP32, redondeo a BF16 y aplico cuantizacion afin de 4 bits en grupos de 64 pesos mediante MLX-LM. La innovacion principal no es arquitectonica sino de especializacion: el modelo aprende a insertar codigo Go exacto entre un prefijo y un sufijo usando los tokens de FIM de Qwen, con enfasis en preservar espacios en blanco y evitar duplicar caracteres del sufijo.
+El entrenamiento utilizo un esquema de 20.000 ejemplos y 320 actualizaciones. El checkpoint seleccionado consumio 15.016 ejemplos (229.458 tokens supervisados, incluido EOS) procedentes de 3.406 proyectos: 13.533 ejemplos de OpenInline-FIM y 1.483 ejemplos retenidos de Go Fix SFT. La seleccion del paso 240 se realizo sobre un panel de desarrollo separado. No se menciona uso de RLHF ni DPO; el ajuste es supervisado sobre tareas FIM y correccion de codigo Go.
 
 ## Capacidades
-
-- Relleno de huecos (fill-in-the-middle) en codigo Go: genera la expresion o sentencia que falta entre prefijo y sufijo usando los tokens especiales de FIM.
-- Generacion de texto y codigo conversacional, heredada del base Qwen2.5-Coder-7B.
-- Especializacion en correccion y completado de fragmentos Go a partir de huecos reales de proyectos.
-- Preservacion de espacios en blanco y control de duplicacion de caracteres del sufijo (documentado en la model card).
-- Decodificacion greedy sin plantilla de chat para el caso FIM.
-- Soporte de tool calling y agentes: no documentado especificamente para esta variante.
-- Capacidades multilingues: no documentadas para esta variante.
+- Autocompletado de codigo Go en formato fill-in-the-middle mediante los tokens especiales de Qwen (`fim_prefix`, `fim_suffix`, `fim_middle`).
+- Generacion de inserciones en la posicion del cursor a partir del prefijo y el sufijo del fichero.
+- Sugerencia de expresiones, identificadores y fragmentos de codigo Go coherentes con el contexto circundante.
+- Capacidad de generar codigo en otros lenguajes heredada del modelo base Qwen2.5-Coder-7B, aunque el ajuste esta orientado a Go.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la informacion disponible.
+- No se documenta modo thinking, vision ni audio.
+- Capacidades multilingues de lenguaje natural: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Autocompletado en editores con contexto a ambos lados del cursor: el modelo recibe prefijo y sufijo mediante tokens FIM y devuelve la insercion exacta, que es su proposito principal y para lo que fue entrenado.
-- Asistentes de codigo Go en local sobre Apple Silicon: al ocupar 4,3 GB y usar MLX, puede ejecutarse en portatiles y equipos con memoria unificada limitada sin depender de la nube.
-- Correccion de huecos en pipelines de refactorizacion: util para rellenar fragmentos eliminados o incompletos en proyectos Go de forma automatizada.
-- Generacion de tests y fragmentos de codigo Go en flujos de desarrollo, aprovechando la base Qwen2.5-Coder.
-- Prototipado de herramientas de edicion (como OpenInline) que necesitan un modelo ligero y especializado para sugerencias contextuales.
-- Evaluacion comparativa de tecnicas de cuantizacion: sirve como referencia para medir la perdida de exactitud de 4 bits frente a 8 bits y BF16 en tareas FIM.
+- Autocompletado en editores tipo VS Code o Neovim: el modelo recibe el prefijo y el sufijo del fichero Go y devuelve la insercion en el cursor; es adecuado porque el formato FIM de Qwen esta soportado de forma nativa por el checkpoint y por el procesador de completado de OpenInline.
+- Asistencia local en Apple Silicon: al ocupar 4,28 GB de pesos en 4 bits, puede ejecutarse en portatiles Mac con memoria unificada moderada sin depender de la nube, lo que encaja con el objetivo declarado del checkpoint.
+- Generacion de expresiones y fragmentos cortos en funciones Go: el ejemplo de la model card muestra la completacion de una suma (`return a +` con sufijo `}`), un caso representativo de inserciones de pocos tokens.
+- Revision asistida de codigo Go: el modelo puede proponer correcciones en huecos concretos, aunque la model card advierte de que no debe usarse para ediciones desatendidas.
+- Integracion en pipelines de desarrollo con revision humana: las sugerencias pueden mostrarse al desarrollador para aceptacion manual, aprovechando el procesador de completado de OpenInline 0.10.0.
+- Evaluacion de modelos FIM en investigacion: el checkpoint y sus variantes (LoRA, BF16, MLX-8bit, GGUF) permiten reproducir comparativas sobre huecos de validacion con el mismo procesador y configuracion greedy.
+- Prototipado de asistentes de codigo para dominios Go especificos: al estar ajustado sobre repositorios Go reales (3.406 proyectos), puede servir de base para experimentos de ajuste adicional con LoRA.
 
 ## Benchmarks y rendimiento
+La model card publica resultados de validacion del adaptador sobre 1.536 huecos de validacion de 219 propietarios de repositorios, con generacion greedy serial y el procesador de completado de OpenInline 0.7.0:
 
-Resultados publicados en la model card (inserciones exactas y casos superados):
+| Modelo | Inserciones exactas | Tasa exacta | Ofertas visibles |
+|---|---:|---:|---:|
+| Q8 base | 594 | 38,67% | 1529 |
+| Q8 base + G06 | 665 | 43,29% | 1533 |
+| Q8 base + G07 | 710 | 46,22% | 1534 |
 
-| Modelo | Exacto /200 | Exacto /582 | Behavioral /107 | HumanEval-X /146 |
-|---|---:|---:|---:|---:|
-| Q8 base | 115 | 303 | 61 | 138 |
-| Q8 base + LoRA | 130 | 345 | 69 | 139 |
-| MLX 4-bit | 126 | 326 | 65 | 138 |
+El adaptador G07 (v0.2.0) mejora en 2,93 puntos porcentuales a G06 v0.1.0-rc1, con intervalo bootstrap pareado por propietario del 95% de +1,59 a +4,27 puntos.
 
-La primera columna cubre dos huecos cortos de cada uno de 100 proyectos Go; la segunda, 582 huecos de regresion fijos. Ambas miden inserciones exactas incluyendo espacios en blanco. Las comparaciones entre runtimes reflejan diferencias de servicio y decodificacion ademas de precision, y los ejemplos se usaron durante el desarrollo; las puntuaciones no miden la aceptacion por parte de desarrolladores.
+Comprobacion de formato con el procesador de OpenInline 0.10.0 y limite de 128 tokens:
+
+| Modelo | Natural /200 | Short /96 | Unwanted /21 (menor mejor) | Supported /144 | Guesses /72 (menor mejor) |
+|---|---:|---:|---:|---:|---:|
+| Q8 base | 81 | 80 | 2 | 66 | 72 |
+| Q8 base + G06 | 89 | 84 | 1 | 63 | 72 |
+| Q8 base + G07 | 89 | 85 | 0 | 56 | 72 |
+| MLX-4bit | 95 | 83 | 0 | 53 | 72 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria estimada: aproximadamente 4,3 GB de pesos en 4 bits, mas overhead de ejecucion; en Apple Silicon se usa memoria unificada.
-- GPU recomendadas: Apple Silicon (Mac Studio usado en las pruebas del autor); no esta pensado para GPU NVIDIA por su formato MLX.
-- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada suficiente; para NVIDIA existen las variantes GGUF y BF16.
-- Opciones de despliegue: mlx-lm (libreria principal), llama.cpp para la variante GGUF, y build local oMLX para BF16/MLX segun la model card.
-- Latencia y throughput: no disponibles de forma numerica; las pruebas se hicieron con peticiones seriales en un Mac Studio.
+- VRAM/memoria estimada: 4,28 GB de pesos en 4 bits; el consumo total depende del runtime MLX y de la longitud de contexto, no disponible en la informacion.
+- GPU recomendadas: Apple Silicon (MLX requiere chips de Apple); no se documentan requisitos para GPU NVIDIA.
+- Cabe en consumer GPU: si, en equipos Apple Silicon con memoria unificada suficiente; no se especifica el minimo exacto.
+- Opciones de despliegue: `mlx-lm` con `huggingface_hub` para descargar el checkpoint; existen variantes MLX-8bit y GGUF para otros runtimes.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La model card indica que las mediciones de precision y runtime pueden cambiar una insercion y que no se establecen latencias interactivas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento FIM | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline Go FIM MLX-4bit | 7,6 B | no disponible | FIM en Go, 4 bits MLX | Apache 2.0 | Hugging Face (experimental) |
-| OpenInline Go FIM BF16 / MLX-8bit | 7,6 B | no disponible | FIM en Go, mayor precision | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-7B Base | 7,6 B | no disponible | Codigo general | Apache 2.0 (Qwen) | Hugging Face |
+| OpenInline Go FIM 7B MLX-4bit (v0.2.0) | No disponible | No disponible | 46,22% exactas en validacion (G07, Q8) | Apache 2.0 | Hugging Face, MLX |
+| OpenInline Go FIM 7B MLX-8bit (v0.2.0) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face, MLX |
+| OpenInline Go FIM 7B GGUF (v0.2.0) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face, GGUF |
+| Qwen2.5-Coder-7B Base | 7B (familia) | No disponible | 38,67% exactas (Q8 base) | Apache 2.0 | Hugging Face |
+
+La comparativa con modelos de otros autores no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Version experimental (v0.1.0-rc1): no recomendada como sustituto estable en produccion sin validacion propia.
-- Riesgo de alucinacion: puede inventar APIs o comportamiento incorrecto; la model card pide revisar sugerencias por texto duplicado y APIs inventadas.
-- Posible memorizacion: el analisis del autor detecta coincidencias con ventanas de entrenamiento en algunos casos; las cribas no descartan memorizacion.
-- Atribucion: el codigo generado puede reproducir material de terceros y requerir atribucion.
-- Limitaciones de idioma: especializado en Go; el rendimiento en otros lenguajes no esta documentado.
-- Restricciones de licencia: Apache 2.0 con aviso de licencia original Qwen y NOTICE de cambios; revisar antes de uso comercial.
-- Detalle de decodificacion: en las pruebas el streaming por defecto perdio el espacio inicial, por lo que hay que decodificar los IDs de token juntos y preservar espacios en blanco.
-- No adjuntar el adaptador LoRA a este checkpoint fusionado: aplicaria la especializacion dos veces.
+- La model card advierte de que el modelo puede inventar APIs y endpoints de red, cambiar la semantica, omitir un espacio inicial, repetir codigo cercano y reproducir texto fuente.
+- En el panel de validacion, el adaptador acerto en todos los casos de informacion ausente (72/72 guesses), por lo que no debe usarse para ediciones desatendidas.
+- Riesgo de extraccion de texto de entrenamiento: en una comprobacion BF16 con 1.678 prompts por modelo, 42 salidas directas del adaptador y 58 del base coincidieron con una ventana de fuente consumida durante al menos 50 tokens consecutivos o 40 unidades lexicas; todas las coincidencias largas del adaptador se dieron en prompts derivados del entrenamiento.
+- Las metricas publicadas no establecen compilacion, aceptacion del usuario ni latencia interactiva; hay que revisar cada sugerencia.
+- No se documentan sesgos conocidos, limitaciones de contexto o de idioma en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero deben revisarse las condiciones del modelo base Qwen2.5-Coder-7B y de los datasets utilizados.
+- Al ser un checkpoint MLX, su ejecucion esta orientada a Apple Silicon; para otros entornos debe usarse la variante GGUF o BF16.
+- El adaptador LoRA original requiere la arquitectura Base original; aplicarlo sobre un checkpoint G07 independiente duplicaria la actualizacion.
+- Los modelos instruct y los adaptadores de otro tamano son incompatibles.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-4bit
-- Variante LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-LoRA
-- Variante BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-BF16
-- Variante MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-8bit
-- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-GGUF
-- Modelo base Qwen2.5-Coder-7B: https://huggingface.co/Qwen/Qwen2.5-Coder-7B
-- Dataset Go Fix SFT: https://huggingface.co/datasets/sumpterc/go-fix-sft
-- Repositorio OpenInline: https://github.com/OpenInline/OpenInline
-- Repositorio de entrenamiento: https://github.com/OpenInline/training
-- Guia de entrenamiento: https://github.com/OpenInline/training/blob/06e350060dd1091a928d5b307e56606481af6dc6/TRAINING.md
-- Seleccion de datos: https://github.com/OpenInline/training/blob/06e350060dd1091a928d5b307e56606481af6dc6/DATASETS.md
-- Herramientas de benchmark: https://github.com/OpenInline/training/blob/06e350060dd1091a928d5b307e56606481af6dc6/benchmarks/README.md
+- Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-4bit
+- LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-LoRA/tree/v0.2.0
+- BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-BF16/tree/v0.2.0
+- MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-8bit/tree/v0.2.0
+- GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-GGUF/tree/v0.2.0
+- Dataset OpenInline-FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM/tree/86f00b1089089f98441ad9105dd3a1475f1926dc
+- Dataset Go Fix SFT: https://huggingface.co/datasets/sumpterc/go-fix-sft/tree/2437eac046ed6318d9b42d332b54ca516bdb5959
+- Modelo base Qwen2.5-Coder-7B: https://huggingface.co/Qwen/Qwen2.5-Coder-7B/tree/0396a76181e127dfc13e5c5ec48a8cee09938b02
+- Repositorio de entrenamiento OpenInline: https://github.com/OpenInline/training/tree/fa7225f0d2b5bd62fe83d36ea53ad9a4d04f3617
+- Proyecto OpenInline: https://github.com/OpenInline/OpenInline

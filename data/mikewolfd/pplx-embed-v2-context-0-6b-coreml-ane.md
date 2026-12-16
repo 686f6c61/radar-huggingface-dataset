@@ -2,99 +2,110 @@
 
 ## Resumen
 
-pplx-embed-v2-context-0.6b-coreml-ane es una conversión precompilada del modelo de embeddings `perplexity-ai/pplx-embed-v2-context-0.6b` de Perplexity AI, empaquetada por el usuario mikewolfd para su ejecución nativa en el Neural Engine (ANE) de los chips Apple Silicon. El paquete incluye cuatro bundles Core ML multifunción en cuantización `W8A16` (pesos a 8 bits, activaciones a 16 bits) correspondientes a cuatro longitudes de secuencia (`pplx_s64`, `pplx_s128`, `pplx_s256`, `pplx_s512`), junto con pesos FP16 y el tokenizador original. No se trata de un modelo nuevo, sino de una distribución optimizada del modelo base de 0,6 mil millones de parámetros orientado a la generación de embeddings con contexto largo.
+`pplx-embed-v2-context-0.6b-coreml-ane` es una redistribución cuantizada y empaquetada del modelo de embeddings `perplexity-ai/pplx-embed-v2-context-0.6b` de Perplexity AI, publicada por el usuario `mikewolfd`. Su propósito no es entrenar un modelo nuevo, sino ofrecer un paquete listo para ejecutar el modelo base sobre Apple Silicon aprovechando la Neural Engine (ANE) mediante Core ML, junto con pesos FP16 y un tokenizador. Está pensado para la librería `fast-pplx` del proyecto `fast-silicon`.
 
-El problema que resuelve es el coste de inferencia de modelos de embeddings de contexto largo en hardware de consumo Apple: frente a la ejecución estándar con MLX, el autor reporta una mejora de hasta 4,41× en tiempo extremo a extremo (EOT) sobre una prueba de 325 consultas (NanoBEIR + LegalBench-RAG 4K), con un throughput de hasta 28.415 tokens por segundo a `S=512` en un M5 base. Es relevante para desarrolladores que despliegan pipelines RAG o búsqueda semántica en local sobre Mac, ya que permite ejecutar el modelo en el ANE sin GPU dedicada y con un consumo de memoria de aproximadamente 2 GB.
+El modelo base es un encoder de embeddings de aproximadamente 0,6 mil millones de parámetros con soporte de contexto largo (la model card menciona ventanas de hasta 4096 tokens). El paquete incluye cuatro variantes de longitud de secuencia (`pplx_s64`, `pplx_s128`, `pplx_s256`, `pplx_s512`) en formato `W8A16` (pesos de 8 bits, activaciones de 16 bits) y un modo híbrido `hetero2` que reparte la carga entre GPU y ANE.
 
-La ficha se basa exclusivamente en la información pública disponible en Hugging Face: la model card del autor y los metadatos del repositorio. No se dispone de la model card del modelo base de Perplexity AI en la información proporcionada, por lo que varios datos técnicos del modelo subyacente (arquitectura exacta, datos de entrenamiento, benchmarks propios) se indican como no disponibles.
+Es relevante porque demuestra una vía práctica de aceleración de embeddings en hardware de consumo Apple: según las mediciones del autor, el modo `hetero2` alcanza hasta 2,62× el rendimiento de una implementación MLX FP16 en GPU para documentos de 256 tokens, y reduce el tiempo de una suite de recuperación de 325 consultas de 601,5 s a 136,5 s en un M5 base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de embeddings; el paquete es una conversión Core ML para ANE) |
-| Parámetros totales | 0,6 mil millones (según el nombre del modelo) |
-| Parámetros activos | no aplica (no es MoE según la información disponible) |
-| Longitud de contexto | hasta 512 tokens en los bundles incluidos (`pplx_s64`, `pplx_s128`, `pplx_s256`, `pplx_s512`) |
-| Tipos de cuantización | `W8A16` (pesos 8 bits, activaciones 16 bits) en Core ML; pesos FP16 en `weights/pplx_0_6b_f16.npz` |
+| Arquitectura | Transformer encoder de embeddings (modelo base `pplx-embed-v2-context-0.6b`); empaquetado como bundles Core ML multifunción de 4 etapas para ANE |
+| Parametros totales | ~0,6B (según el nombre del modelo base; no se detalla el desglose) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 4096 tokens en el modelo base; el paquete incluye variantes de 64, 128, 256 y 512 tokens, y enruta ventanas >512 a GPU |
+| Tipos de cuantizacion | `W8A16` (pesos 8 bits, activaciones 16 bits) para ANE; pesos FP16 en `weights/` |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.mlmodelc` (Core ML compilado), `.npz` (FP16), `safetensors` (`embed_tokens.safetensors`) |
+| Formato de pesos | `.mlmodelc` (Core ML compilado), `.npz` (FP16), `safetensors` (embed_tokens) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base `perplexity-ai/pplx-embed-v2-context-0.6b` (tipo de transformer, capas, dimensiones de embedding, función de pooling o normalización). Lo que sí se documenta es la transformación aplicada: el autor genera cuatro bundles Core ML multifunción con cuantización `W8A16` balanceada, cada uno especializado en una longitud de secuencia fija (64, 128, 256 y 512 tokens), más un fichero de pesos FP16 y una matriz de embeddings de tokens mapeada en memoria (`embed_tokens.safetensors`). El paquete está construido para la librería `fast-silicon` (backend `fast-pplx` `hetero2`), que orquesta la ejecución híbrida entre ANE y GPU/CPU.
+El modelo subyacente es un encoder de embeddings de ~0,6B parámetros orientado a recuperación de información y búsqueda semántica, con capacidad de manejar contextos de hasta 4096 tokens. Esta publicación no entrena el modelo: lo convierte a un formato ejecutable en Apple Neural Engine mediante Core ML, con cuantización `W8A16` y cuatro etapas multifunción que cubren distintas longitudes de secuencia (64, 128, 256 y 512 tokens).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones arquitectónicas del modelo original. La innovación técnica relevante de este repositorio es la propia conversión: la división en cuatro etapas multifunción permite al runtime seleccionar el bundle adecuado según la longitud de entrada, y el uso de `W8A16` equilibra precisión y rendimiento en el ANE. El autor reporta que el pipeline `hetero2` alcanza 22.273 tok/s en modo mixto (1,34× frente a GPU) y 28.415 tok/s a `S=512` (1,46×) en un M5 base, con 5,80 ms por lote de `B=1`.
+La innovación técnica principal es el modo `hetero2` de `fast-pplx`, que combina GPU y ANE en paralelo para repartir el trabajo de inferencia. El paquete incluye pesos FP16 memory-mapped (`embed_tokens.safetensors`) y tokenizador. No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni si se aplicó RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica, similitud y recuperación densa.
-- Soporte de contexto de hasta 512 tokens por secuencia en los bundles incluidos.
-- Ejecución nativa en el Neural Engine de Apple Silicon mediante Core ML.
-- Ejecución híbrida ANE/GPU/CPU a través de `fast-silicon` (`fast-pplx` `hetero2`).
-- Carga de pesos FP16 alternativos (`pplx_0_6b_f16.npz`) para ejecución fuera del ANE.
-- Tokenizador incluido en el repositorio (`tokenizer/`).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento, al tratarse de un modelo de embeddings.
+- Generación de embeddings de texto para tareas de recuperación y búsqueda semántica.
+- Soporte de contexto largo en el modelo base (hasta 4096 tokens), con enrutado a GPU para ventanas superiores a 512 tokens.
+- Ejecución acelerada en Apple Neural Engine mediante Core ML (`W8A16`).
+- Modo híbrido GPU+ANE (`hetero2`) para maximizar throughput.
+- Procesamiento por lotes (`B=8`, `B=4`) y ventanas mixtas.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio: es un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica local en Mac: indexar y consultar un corpus documental con embeddings de 512 tokens de contexto, ejecutando el modelo en el ANE sin GPU dedicada y con un consumo de memoria de aproximadamente 2 GB.
-- Pipelines RAG en el portátil del desarrollador: generar embeddings de fragmentos de documentación o código para recuperación aumentada, aprovechando el throughput reportado de hasta 28.415 tok/s a `S=512` en M5 base.
-- Clasificación y deduplicación de documentos: calcular similitud coseno entre embeddings de textos legales o técnicos, usando el bundle `pplx_s512` para fragmentos largos y `pplx_s64` para títulos o consultas cortas.
-- Búsqueda sobre dominios legales: el autor valida el paquete con LegalBench-RAG 4K, lo que lo hace adecuado para recuperación de cláusulas y referencias normativas en local.
-- Prototipado de sistemas de recomendación basados en contenido: generar vectores de ítems y usuarios en un Mac para experimentar con ranking semántico antes de migrar a infraestructura cloud.
-- Evaluación de modelos de embeddings en investigación: comparar el rendimiento del modelo base frente a alternativas usando el mismo hardware Apple, con la ventaja de que el paquete Core ML reduce el tiempo de evaluación de 601,5 s a 136,5 s en la prueba de 325 consultas reportada.
-- Despliegue en aplicaciones de escritorio macOS: integrar el modelo en una app nativa que necesite búsqueda semántica offline, sin depender de servicios externos ni de conexión a internet.
+- Búsqueda semántica en aplicaciones locales de Apple Silicon: indexar y consultar documentos en un Mac sin depender de la nube, aprovechando la ANE para reducir consumo y latencia.
+- Recuperación aumentada (RAG) en el dispositivo: generar embeddings de chunks de 128-512 tokens para un pipeline RAG local; el autor reporta 13,5k tok/s en S=128 en un M5 base.
+- Búsqueda legal o documental de contexto largo: la suite de evaluación del autor incluye LegalBench-RAG 4K, lo que indica uso previsto en recuperación sobre documentos extensos.
+- Clasificación y deduplicación de documentos: usar los embeddings para agrupar o filtrar grandes volúmenes de texto en pipelines de datos.
+- Sistemas de recomendación basados en similitud de contenido: comparar embeddings de artículos, productos o consultas de usuario.
+- Evaluación de recuperación a escala: procesar suites de cientos de consultas (el autor reporta 325 consultas en 136,5 s en M5) para benchmarking de sistemas de búsqueda.
+- Procesamiento por lotes en servidores Mac: desplegar el paquete en Mac Studio o Mac mini para generar embeddings de forma continua con el modo `hetero2`.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son los del autor sobre la conversión Core ML, no sobre el modelo base frente a otros modelos de embeddings. Se presentan a continuación.
+Datos publicados por el autor en la model card (comparativa frente a `zainmerchan/pplx-embed-v2-context-0.6b-mlx`, FP16 GPU):
 
-| Prueba | Hardware | Métrica | Resultado |
+| Workload | Host | Stock MLX FP16 GPU | fast-pplx ANE (W8A16) | fast-pplx hetero2 (GPU+ANE) |
+|---|---|---|---|---|
+| S=128 docs | Base M5 | 11.707 tok/s | 13.542 tok/s (fast, 1,16×) | no disponible |
+| S=128 docs | M4 Pro | 8.735 tok/s | 13.464 tok/s (fast, 1,54×) | no disponible |
+| S=256 docs (B=8) | Base M5 | 10.384 tok/s | 13.407 tok/s (1,29×) | 27.234 tok/s (2,62×) |
+| S=256 docs (B=8) | M4 Pro | 8.425 tok/s | 13.516 tok/s (1,60×) | 21.345 tok/s (2,53×) |
+| B=1 query (S=15) | Base M5 | no disponible | 1.655 tok/s (9,06 ms) | 2.586 tok/s (5,80 ms) |
+| B=1 query (S=15) | M4 Pro | 9,04 ms | 4,18 ms (baseline) | 2.309 tok/s (6,50 ms) |
+| S=512 docs (B=8) | Base M5 | no disponible | 11.988 tok/s | 28.415 tok/s (1,46× GPU) |
+| S=512 docs (B=8) | M4 Pro | no disponible | 12.175 tok/s | 19.060 tok/s (1,62× GPU) |
+| mixed (24×~128 + 4×2048) | Base M5 | no disponible | no disponible | 22.273 tok/s (545,1 ms) |
+| mixed (24×~128 + 4×2048) | M4 Pro | no disponible | no disponible | 15.212 tok/s (798,2 ms) |
+| S=4096 windows (B=4) | M4 Pro / M5 | 1,26× más lento (M4 Pro) | no disponible | enruta >512 a GPU |
+
+Suite de recuperación Tier-1 (NanoBEIR + LegalBench-RAG 4K, 325 consultas):
+
+| Host | Stock MLX FP16 GPU | fast-pplx hetero2 | Mejora |
 |---|---|---|---|
-| NanoBEIR + LegalBench-RAG 4K (325 consultas) | Base M5 | EOT | 0,7244 en 136,5 s, 2,34 GB (4,41× frente a MLX estándar: 601,5 s) |
-| NanoBEIR + LegalBench-RAG 4K (325 consultas) | M4 Pro | EOT | 0,7241 en 167,3 s, 1,97 GB (4,33× frente a MLX estándar: 723,1 s) |
-| Throughput mixto (`hetero2`) | Base M5 | tok/s | 22.273 (1,34× frente a GPU) |
-| Throughput a `S=512` | Base M5 | tok/s | 28.415 (1,46× frente a GPU) |
-| Latencia `B=1` | Base M5 | ms | 5,80 |
-| Throughput mixto (`hetero2`) | M4 Pro (contenido) | tok/s | 15.212 (1,47×) |
-| Throughput a `S=256` | M4 Pro (contenido) | tok/s | 21.345 (1,81×) |
+| Base M5 | 601,5 s (0,391 EOT) | 136,5 s (1,724 EOT, 0,7244, 2,34 GB) | 4,41× |
+| M4 Pro | 723,1 s (0,325 EOT) | 167,3 s (1,407 EOT, 0,7241, 1,97 GB) | 4,33× |
 
-No se han publicado resultados de benchmarks del modelo base (MMLU, MTEB u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, MTEB, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 2 GB en ejecución (2,34 GB reportados en M5 base, 1,97 GB en M4 Pro).
-- Hardware objetivo: chips Apple Silicon con Neural Engine (M1 en adelante); el autor valida explícitamente M5 base y M4 Pro.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el paquete está diseñado para ANE de Apple Silicon.
-- Cabe en hardware de consumo Apple: sí, en cualquier Mac con chip M-series y al menos 8 GB de memoria unificada, aunque se recomienda 16 GB para margen.
-- Opciones de despliegue: Core ML con la librería `fast-silicon` (`fast-pplx`); los pesos FP16 en `.npz` permiten otros runtimes, pero no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 5,80 ms por lote de `B=1` en M5 base; hasta 28.415 tok/s a `S=512` en M5 base y 21.345 tok/s a `S=256` en M4 Pro.
+- Hardware objetivo: Apple Silicon exclusivamente (Neural Engine + GPU). No es ejecutable en GPU NVIDIA ni en CPU x86.
+- Memoria: el repo ocupa 1,3 GB; el autor reporta consumo de 2,34 GB (M5) y 1,97 GB (M4 Pro) durante la suite de recuperación.
+- Hosts probados: Base M5 (24 GB) y M4 Pro (48 GB, con `--allow-contended`).
+- Cabe en cualquier Mac con Apple Silicon y al menos ~4 GB de RAM libre; no requiere GPU dedicada.
+- Despliegue: librería `fast-pplx` del proyecto `fast-silicon` (`hetero2`). No se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
+- Throughput estimado: hasta 28.415 tok/s en S=512 (B=8) con `hetero2` en M5; latencia de consulta individual de 5,80 ms en M5.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La comparación más directa es con el propio modelo base ejecutado mediante MLX estándar, que el autor usa como referencia:
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `pplx-embed-v2-context-0.6b-coreml-ane` (este) | ~0,6B | 4096 (base); 64-512 en ANE | Core ML + ANE, Apple Silicon | MIT | Hugging Face, 0 descargas |
+| `zainmerchan/pplx-embed-v2-context-0.6b-mlx` | ~0,6B | 4096 (base) | MLX FP16 GPU, Apple Silicon | no disponible | Hugging Face |
+| `perplexity-ai/pplx-embed-v2-context-0.6b` (base) | ~0,6B | 4096 | Pesos originales | no disponible | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento relativo |
-|---|---|---|---|---|
-| pplx-embed-v2-context-0.6b-coreml-ane | 0,6 B | 512 tokens | MIT | 4,41× EOT frente a MLX en M5 base |
-| pplx-embed-v2-context-0.6b (MLX estándar) | 0,6 B | no disponible | MIT (según modelo base) | Referencia base (601,5 s en la prueba de 325 consultas) |
-| Otros modelos de embeddings de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+El paquete de este repositorio es una variante de despliegue del mismo modelo base que las otras dos entradas; la diferencia está en el backend (ANE/Core ML frente a MLX GPU) y en el rendimiento medido por el autor.
 
 ## Limitaciones y advertencias
 
-- El paquete está limitado a Apple Silicon con Neural Engine; no es ejecutable en GPU NVIDIA, AMD ni en CPU x86 sin conversión adicional.
-- La longitud de contexto máxima de los bundles incluidos es de 512 tokens; entradas más largas requieren truncado o segmentación.
-- La cuantización `W8A16` puede introducir una degradación de precisión en los embeddings frente a FP16; el autor reporta un EOT de 0,7244/0,7241, pero no se documenta la pérdida exacta respecto al modelo base en FP16.
-- No se dispone de información sobre sesgos, idiomas soportados ni evaluación de alucinación del modelo base; al ser un modelo de embeddings, el riesgo de alucinación se manifiesta como recuperaciones semánticamente erróneas.
-- La licencia MIT aplica al paquete de conversión; debe verificarse la licencia del modelo base de Perplexity AI antes de uso comercial, ya que la información disponible no la detalla.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 24 de noviembre de 2026; se trata de una publicación reciente sin validación comunitaria independiente.
-- El rendimiento reportado proviene del propio autor y no ha sido replicado por terceros.
-- La librería `fast-pplx` y el proyecto `fast-silicon` son dependencias necesarias para el despliegue previsto; su madurez y soporte no están documentados en la información disponible.
+- Es un modelo de embeddings: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- Exclusivo de Apple Silicon; no hay soporte para CUDA, ROCm ni CPU genérica.
+- Los benchmarks publicados son del autor y se centran en throughput y una suite de recuperación concreta; no hay evaluación independiente ni resultados en benchmarks estándar como MTEB.
+- El modelo base tiene 0,6B parámetros: su calidad de recuperación será inferior a la de modelos de embeddings mucho más grandes.
+- No se documentan idiomas soportados; el uso multilingüe no está verificado.
+- La licencia MIT del paquete no aclara necesariamente los términos del modelo base de Perplexity AI; conviene revisar la licencia del modelo original antes de uso comercial.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta: es una publicación reciente y sin validación comunitaria.
+- El rendimiento depende del modo (`bal` frente a `fast`) y de la contención del sistema; las cifras de M4 Pro se obtuvieron con `--allow-contended`.
 
 ## Enlaces
 
-- [Hugging Face: mikewolfd/pplx-embed-v2-context-0.6b-coreml-ane](https://huggingface.co/mikewolfd/pplx-embed-v2-context-0.6b-coreml-ane)
-- [Modelo base: perplexity-ai/pplx-embed-v2-context-0.6b](https://huggingface.co/perplexity-ai/pplx-embed-v2-context-0.6b)
-- [Repositorio fast-silicon](https://github.com/mikewolfd/fast-silicon)
+- Repositorio en Hugging Face: https://huggingface.co/mikewolfd/pplx-embed-v2-context-0.6b-coreml-ane
+- Modelo base: https://huggingface.co/perplexity-ai/pplx-embed-v2-context-0.6b
+- Implementación MLX de referencia: https://huggingface.co/zainmerchan/pplx-embed-v2-context-0.6b-mlx
+- Proyecto `fast-silicon`: https://github.com/mikewolfd/fast-silicon

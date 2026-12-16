@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "small-mamay/mamaylm-gemma3-4b-pruned",
+  "slug": "small-mamay-mamaylm-gemma3-4b-pruned",
+  "author": "small-mamay",
+  "url": "https://huggingface.co/small-mamay/mamaylm-gemma3-4b-pruned",
+  "created_at": "2026-12-13T09:52:09.000Z",
+  "updated_at": "2026-12-16T00:29:27.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma3",
+    "ukrainian",
+    "pruning",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:finetune:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "license:gemma",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 3935667242,
+  "parameters_human": "3.94B",
+  "storage_bytes": 7904842695,
+  "storage_human": "7.9 GB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

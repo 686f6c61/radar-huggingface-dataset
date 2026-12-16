@@ -2,99 +2,117 @@
 
 ## Resumen
 
-Haidass-2.0-146M-Translate-INT4 es un checkpoint cuantizado del modelo de traduccion automatica Haidass-2.0-146M-Translate, desarrollado por DALabCommunity. El modelo original es un transformer de 31 capas y aproximadamente 146 millones de parametros (92,5 millones en el checkpoint cuantizado segun los pesos safetensors) especializado en traduccion bidireccional entre ingles y chino simplificado. Esta version aplica cuantizacion de solo pesos en precision mixta para reducir el tamano del checkpoint de 560,38 MiB (FP32) a 94,35 MiB, un factor de compresion de 5,94x.
+Haidass-2.0-146M-Translate-INT4 es la version cuantizada a INT4 mixto del modelo de traduccion automatica chino-ingles `DALabCommunity/Haidass-Translate2.0-143M`, desarrollado por DALabCommunity. Se trata de un modelo de lenguaje pequeno (SLM) de 146M de parametros nominales (92,57M de parametros en los pesos completos segun metadatos del Hub) especializado exclusivamente en traduccion bidireccional ingles-chino, con una arquitectura propia denominada Haidass de 31 capas Transformer.
 
-La particularidad tecnica de esta release es que la cuantizacion esta implementada en PyTorch puro, sin dependencias de librerias externas como bitsandbytes o GPTQ, y el modelo se carga directamente con `transformers` mediante `trust_remote_code=True`. Esto permite inferencia en CPU, CUDA, Apple Silicon MPS y Ascend NPU sin runtimes C++ adicionales.
+Su relevancia radica en la compresion extrema: reduce `model.safetensors` de 560,38 MiB a 94,35 MiB (5,94x menor, por debajo de 100 MiB) manteniendo un rendimiento que, segun la model card, supera a modelos mucho mayores como Qwen3-0.6B (600M) en FLORES-200 dev y FLORES+ devtest en ambas direcciones. Esto lo posiciona como candidato para traduccion en dispositivo (on-device) con recursos muy limitados.
 
-El modelo es relevante para escenarios de despliegue con recursos muy limitados, donde el tamano en disco y la huella de memoria son criticos, y para investigacion sobre cuantizacion de modelos pequenos de traduccion con arquitecturas no estandar (convolucion causal Canon, lookup de n-gramas, value residual y puertas sigmoideas por cabeza). La licencia Apache 2.0 facilita su uso comercial.
+La cuantizacion emplea INT4 simetrico por grupos (`group_size=64`, empaquetado 2x4 bits en `uint8`) en las proyecciones lineales de las 31 capas, con INT8 por fila en los embeddings atados y la tabla N-gram, mientras que normas, convoluciones Canon, gates de cabeza, residuales de valor y claves N-gram se mantienen en FP32/INT64. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 31 capas con convolucion causal Canon, lookup exacto de n-gramas (bigrama/trigrama), value residual en primera capa, puertas sigmoideas por cabeza y RoPE parcial |
-| Parametros totales | 92.568.658 (checkpoint cuantizado); el modelo base se denomina 146M |
+| Arquitectura | Transformer Haidass de 31 capas con convoluciones Canon, head gates, value residuals y tabla N-gram |
+| Parametros totales | 146M nominales (92.568.658 parametros en pesos completos segun metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de uso limita la generacion a 2048 tokens menos la longitud de entrada) |
-| Tipos de cuantizacion | INT4 simetrico group-wise (group_size=64) en proyecciones lineales; INT8 por fila en embeddings/lm_head y tabla n-gram; FP32/INT64 en normas, convoluciones Canon, puertas y claves de lookup |
-| Idiomas soportados | Ingles y chino simplificado |
+| Longitud de contexto | No disponible (el ejemplo de uso limita a 2048 tokens de entrada mas generacion) |
+| Tipos de cuantizacion | INT4 mixto (grupos de 64, empaquetado en uint8), INT8 por fila en embeddings y tabla N-gram, FP32/INT64 en capas sensibles |
+| Idiomas soportados | Ingles (en) y chino simplificado (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (94,35 MiB), PyTorch, `custom_code` |
+| Formato de pesos | safetensors (PyTorch, `custom_code`, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura transformer de 31 capas que se aparta del diseno estandar en varios puntos: incorpora una convolucion causal denominada Canon, una tabla de lookup exacto de bigramas y trigramas, un mecanismo de value residual aplicado en la primera capa, puertas sigmoideas por cabeza de atencion y RoPE parcial. Las proyecciones lineales son `qkv_proj`, `o_proj`, `gate_up_proj` y `down_proj`. Esta combinacion de componentes implica que el modelo no sea compatible de forma nativa con `llama.cpp` ni con el ecosistema GGUF estandar, lo que motivo la publicacion de esta version cuantizada en PyTorch puro.
+El modelo es un Transformer autoregresivo de 31 capas con arquitectura Haidass, que incorpora innovaciones estructurales especificas: convoluciones Canon, gates de cabeza (head gates), residuales de valor (value residuals) y una tabla N-gram auxiliar. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
-El checkpoint INT4 aplica cuantizacion de solo pesos en precision mixta: INT4 simetrico con `group_size=64` empaquetado en `uint8` (dos valores de 4 bits por byte) con escalas en `float16` sobre todas las proyecciones lineales de las 31 capas; INT8 por fila en los embeddings compartidos (`embed_tokens`/`lm_head`) y en la tabla de n-gramas; y mantiene en FP32 o INT64 las normas, convoluciones Canon, puertas por cabeza, pesos de value residual y claves de lookup. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni sobre si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+La cuantizacion INT4 es de precision mixta: las proyecciones lineales de las 31 capas usan INT4 simetrico por grupos de 64 con empaquetado 2x4 bits en `uint8`; los embeddings atados y la tabla N-gram usan INT8 por fila; y las normas, convoluciones Canon, gates de cabeza, residuales de valor y claves N-gram permanecen en FP32/INT64 para preservar precision en componentes sensibles. El modelo base es `DALabCommunity/Haidass-Translate2.0-143M`. La model card menciona un modelo de control "Drafter-143M" entrenado desde inicializacion aleatoria con la misma configuracion y receta, usado para cuantificar la contribucion del preentrenamiento del modelo base.
 
 ## Capacidades
 
-- Traduccion automatica bidireccional ingles-chino simplificado (EN→ZH y ZH→EN) mediante plantillas de prompt especificas por direccion.
-- Generacion de texto condicionada por chat template (`apply_chat_template`) con rol de usuario.
-- Inferencia determinista con decodificacion greedy (`do_sample=False`, `num_beams=1`) como configuracion de referencia.
-- Ejecucion en CPU, CUDA, Apple Silicon MPS y Ascend NPU sin librerias externas de cuantizacion.
-- Carga directa con `transformers` 4.57+ y 5.2+ mediante `trust_remote_code=True`.
-- Capacidad multilingue limitada a los dos idiomas declarados (en, zh); no se documentan otras lenguas.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Traduccion automatica bidireccional ingles-chino (en→zh y zh→en) con prompts especificos por direccion.
+- Generacion de texto autoregresiva con decodificacion greedy (`do_sample=False`, `num_beams=1`).
+- Formato conversacional mediante `apply_chat_template` con mensajes de rol `user`.
+- Modelo especializado en traduccion: no se documentan capacidades de razonamiento general, codigo, matematicas, vision, audio, tool calling ni agentes.
+- Soporte multilingue limitado a ingles y chino simplificado.
+- Inferencia en dispositivo con huella de memoria inferior a 100 MiB en pesos.
 
 ## Casos de uso
 
-- Traduccion EN→ZH en dispositivos de borde: con un checkpoint de 94,35 MiB y arquitectura de 31 capas, el modelo puede ejecutarse en dispositivos con poca memoria (moviles, Raspberry Pi, NPU Ascend) para traducir textos cortos en local sin conexion.
-- Traduccion ZH→EN en pipelines de documentacion: integrado como paso de preprocesado o postprocesado en sistemas que convierten documentacion tecnica entre ambos idiomas, usando la plantilla `请将以下简体中文翻译成英文。` para mantener consistencia de formato.
-- Servicio de traduccion de bajo coste en CPU: al no requerir GPU ni librerias de cuantizacion, puede desplegarse en contenedores CPU-only con `transformers`, reduciendo el coste de infraestructura frente a modelos de mayor tamano.
-- Prototipado e investigacion en cuantizacion: sirve como referencia reproducible para estudiar el impacto de INT4 group-wise frente a INT8 y FP32 en tareas de traduccion, con metricas BLEU y chrF++ publicadas sobre FLORES+ devtest.
-- Traduccion integrada en aplicaciones de mensajeria: para traducir mensajes cortos de chat entre usuarios angloparlantes y sinohablantes, con latencia baja al tratarse de un modelo de 92,5 millones de parametros.
-- Evaluacion comparativa de checkpoints cuantizados: util para validar la degradacion de calidad (exactitud frente a FP32 del 9,0% en EN→ZH y 12,0% en ZH→EN) antes de decidir entre esta version y la INT8 recomendada por el autor.
-- Despliegue en Apple Silicon para herramientas de escritorio: la compatibilidad con MPS permite incorporar traduccion local en aplicaciones macOS sin depender de servicios en la nube.
+- Traduccion en dispositivo movil o embebido: con 94 MiB de pesos en INT4, el modelo cabe en telefonos, Raspberry Pi o dispositivos IoT sin GPU dedicada, permitiendo traduccion en→zh y zh→en offline.
+- Traduccion de subtitulos o chat en tiempo real: la ventana de 2048 tokens y la decodificacion greedy permiten traducir turnos conversacionales con baja latencia en CPU.
+- Preprocesado multilingue en pipelines de datos: traduccion de corpus ingleses a chino (o viceversa) para aumentar datos de entrenamiento o normalizar datasets en entornos con memoria limitada.
+- Integracion en navegadores o extensiones: el tamano inferior a 100 MiB facilita su despliegue en entornos web o aplicaciones de escritorio con recursos restringidos.
+- Traduccion de documentacion tecnica y mensajes de interfaz: para cadenas cortas y textos de producto donde el coste computacional debe ser minimo.
+- Servicio de traduccion de bajo coste en edge computing: despliegue en contenedores ligeros o funciones serverless con requisitos de memoria muy bajos.
+- Evaluacion comparativa de cuantizacion: como referencia para medir la perdida de calidad BLEU al pasar de FP32 a INT8 e INT4 en modelos de traduccion pequenos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre FLORES+ devtest (200 filas: 100 EN→ZH y 100 ZH→EN), decodificacion greedy, SacreBLEU 2.6.0, tasa de salida vacia del 0,0% en todas las variantes:
+Resultados en FLORES-200 dev (997 en→zh + 997 zh→en, decodificacion greedy, SacreBLEU 2.6.0):
 
-| Variante | Tamano (MiB) | Ratio | EN→ZH BLEU | EN→ZH chrF++ | EN→ZH chrF | ZH→EN BLEU | ZH→EN chrF++ | ZH→EN chrF | Exacto vs FP32 (EN→ZH / ZH→EN) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| FP32 (original) | 560,38 | 1,00x | 35,43 | 25,00 | 33,34 | 20,63 | 51,07 | 53,95 | 100,0% / 100,0% |
-| BF16 | 282,64 | 1,98x | 35,62 | 25,10 | 33,47 | 20,72 | 51,14 | 54,01 | 93,0% / 87,0% |
-| INT8 (W8) | 144,65 | 3,87x | 35,75 | 25,17 | 33,56 | 21,30 | 51,45 | 54,26 | 74,0% / 78,0% |
-| INT4 mixto (W4 g=64 + W8 emb/n-gram) | 94,35 | 5,94x | 34,78 | 25,11 | 32,43 | 19,24 | 50,31 | 53,28 | 9,0% / 12,0% |
-| INT4 mixto (W4 g=128 + W8 emb/n-gram) | 92,69 | 6,05x | 34,96 | 25,68 | 32,95 | 18,54 | 49,72 | 52,54 | 10,0% / 11,0% |
-| INT4 total (W4 g=64) | 78,69 | 7,12x | 34,74 | 24,81 | 32,03 | 18,10 | 49,98 | 52,90 | 8,0% / 12,0% |
+| Modelo | Parametros | Arquitectura | en→zh BLEU | en→zh chrF++ | zh→en BLEU | zh→en chrF++ |
+|---|---:|---|---:|---:|---:|---:|
+| Hy-MT3-1.8B | 1800M | LLM | 49.81 | 32.73 | 33.70 | 60.86 |
+| Qwen3.8-27B (w8a8) | 27B | LLM | 44.37 | 29.08 | 30.00 | 57.37 |
+| Haidass-Translate2.0-143M | 146M | Haidass | 34.20 | 23.98 | 22.61 | 51.63 |
+| Haidass-Translate2.0-143M-INT8 | 146M | Haidass | 34.16 | 24.00 | 22.57 | 51.55 |
+| Haidass-Translate2.0-143M-INT4 | 146M | Haidass | 33.17 | 23.35 | 22.01 | 50.90 |
+| Qwen3-0.6B | 600M | LLM | 30.94 | 21.10 | 20.21 | 48.62 |
+| Haidass-Translate-143M (1.0) | 143M | LLM | 30.36 | 20.97 | 17.04 | 45.32 |
+| Qwen2.5-0.5B-Instruct | 500M | LLM | 28.96 | 19.65 | 18.09 | 45.85 |
+| M2M-100-418M | 418M | Seq2Seq | 28.04 | 20.53 | 20.58 | 48.79 |
+| NLLB-200-distilled-600M | 600M | Seq2Seq | 22.44 | 16.74 | 25.71 | 52.28 |
+| Drafter-143M | 143M | LLM | 12.04 | 9.43 | 5.47 | 27.31 |
 
-La variante INT4 mixta con `group_size=64` (la publicada) pierde 0,65 puntos de BLEU en EN→ZH y 1,39 puntos en ZH→EN respecto a FP32, con una tasa de coincidencia exacta de salida frente al modelo original de solo el 9,0% y el 12,0% respectivamente. No se han publicado resultados de benchmarks en la informacion disponible para tareas distintas de la traduccion.
+Resultados en FLORES+ devtest (1.012 en→zh + 1.012 zh→en, sin solapamiento con dev):
+
+| Modelo | Parametros | Arquitectura | en→zh BLEU | en→zh chrF++ | zh→en BLEU | zh→en chrF++ |
+|---|---:|---|---:|---:|---:|---:|
+| Qwen3.8-27B (w8a8) | 27B | LLM | 45.59 | 29.49 | 30.08 | 57.33 |
+| Hy-MT3-1.8B | 1800M | LLM | 44.26 | 28.86 | 26.56 | 55.49 |
+| Haidass-Translate2.0-143M-INT8 | 146M | Haidass | 33.83 | 24.19 | 21.10 | 50.47 |
+| Haidass-Translate2.0-143M | 146M | Haidass | 33.69 | 24.10 | 21.21 | 50.55 |
+| Haidass-Translate2.0-143M-INT4 | 146M | Haidass | 33.18 | 23.74 | 19.89 | 49.55 |
+| Qwen3-0.6B | 600M | LLM | 31.76 | 21.48 | 19.66 | 48.14 |
+| Haidass-Translate-143M (1.0) | 143M | LLM | 30.32 | 20.63 | 16.02 | 44.53 |
+| Qwen2.5-0.5B-Instruct | 500M | LLM | 29.32 | 19.95 | 18.04 | 46.00 |
+| M2M-100-418M | 418M | Seq2Seq | 28.29 | 20.60 | 19.52 | 47.87 |
+| NLLB-200-distilled-600M | 600M | Seq2Seq | 23.07 | 16.94 | 24.30 | 51.48 |
+| Drafter-143M | 143M | LLM | 10.93 | 9.00 | 5.82 | 26.83 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para el checkpoint INT4 (94,35 MiB de pesos mas activaciones y cache de claves/valores); el modelo base FP32 requiere aproximadamente 560 MiB solo para pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; no se requiere hardware de datacenter. Funciona en A100, H100, RTX 4090 y GPUs de gama baja.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (GTX 1050 o superior, RTX 20/30/40, Apple Silicon MPS) e incluso en CPU.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (unico soportado oficialmente); no es compatible con `llama.cpp`, Ollama ni TGI de forma nativa debido a la arquitectura personalizada (convolucion Canon, lookup de n-gramas, RoPE parcial). vLLM no esta verificado en la informacion disponible.
-- Latencia y throughput: no disponibles. El ejemplo de uso limita la generacion a `min(640, 2048 - longitud_entrada)` tokens nuevos con decodificacion greedy.
+- VRAM estimada: inferior a 100 MiB solo en pesos (94,35 MiB en safetensors); con activaciones y overhead de PyTorch, el consumo total puede situarse en el rango de 300-600 MiB en FP32/INT4 mixto, aunque no se proporcionan cifras exactas.
+- GPU recomendadas: cualquier GPU consumer (RTX 3050, RTX 4090) o incluso CPU; el modelo es lo suficientemente pequeno para ejecutarse sin GPU dedicada.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, y tambien en CPU.
+- Opciones de despliegue: `transformers` (verificado con 4.57+ y 5.2+) con `trust_remote_code=True`; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, y el formato safetensors con codigo personalizado complica su uso fuera de PyTorch.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---:|---|---|---|
-| Haidass-2.0-146M-Translate-INT4 | 92,5 M (cuantizado) | No disponible | Apache 2.0 | safetensors (custom code) | 94,35 MiB, 5,94x, BLEU EN→ZH 34,78 / ZH→EN 19,24 |
-| Haidass-2.0-146M-Translate-INT8 | 146 M (aprox., cuantizado) | No disponible | Apache 2.0 | safetensors (custom code) | 144,65 MiB, 3,87x, BLEU EN→ZH 35,75 / ZH→EN 21,30; recomendado por el autor como sin perdida |
-| Haidass-2.0-146M-Translate (FP32) | 146 M | No disponible | Apache 2.0 | safetensors (custom code) | 560,38 MiB, referencia de calidad |
-| Modelos de traduccion genericos de la misma escala (p. ej. Helsinki-NLP/opus-mt-en-zh) | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
-
-No se dispone de datos de benchmarks comparativos con modelos de terceros en la informacion proporcionada; la comparativa se limita a las variantes del propio modelo publicadas por el autor.
+| Modelo | Parametros | Contexto | en→zh BLEU (dev) | zh→en BLEU (dev) | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| Haidass-2.0-146M-Translate-INT4 | 146M | No disponible | 33.17 | 22.01 | Apache 2.0 | Hugging Face |
+| Qwen3-0.6B | 600M | No disponible | 30.94 | 20.21 | No disponible | Hugging Face |
+| NLLB-200-distilled-600M | 600M | No disponible | 22.44 | 25.71 | No disponible | Hugging Face |
+| M2M-100-418M | 418M | No disponible | 28.04 | 20.58 | No disponible | Hugging Face |
+| Hy-MT3-1.8B | 1800M | No disponible | 49.81 | 33.70 | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT4 mixta reduce la coincidencia exacta de salida frente a FP32 al 9,0% (EN→ZH) y al 12,0% (ZH→EN), lo que indica una divergencia sustancial en la generacion aunque las metricas BLEU se mantengan cercanas.
-- El autor recomienda la variante INT8 como checkpoint sin perdida; la INT4 debe considerarse una opcion de maxima compresion con degradacion medible (especialmente en ZH→EN, con caida de 1,39 puntos de BLEU).
-- El modelo solo soporta ingles y chino simplificado; no se documenta cobertura de otras lenguas ni de chino tradicional.
-- No es compatible con `llama.cpp`, Ollama ni GGUF estandar, lo que limita las opciones de despliegue a `transformers` con `trust_remote_code=True`.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del repositorio; conviene auditar el codigo antes de usarlo en produccion.
-- No se documentan sesgos conocidos, tasas de alucinacion ni comportamiento fuera de la tarea de traduccion; al ser un modelo de 146 M de parametros, su capacidad de generar texto libre fuera de la traduccion es limitada.
-- No se dispone de informacion sobre la longitud de contexto soportada, los datos de entrenamiento ni el proceso de alineacion del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero se debe mantener el aviso de licencia y atribucion correspondiente.
+- Solo soporta ingles y chino simplificado; no es un modelo multilingue general.
+- Es un modelo especializado en traduccion; no se documentan capacidades de razonamiento, codigo, matematicas ni tool calling.
+- La cuantizacion INT4 introduce una perdida medible frente a FP32 e INT8: en FLORES-200 dev, en→zh BLEU baja de 34,20 a 33,17 y zh→en BLEU de 22,61 a 22,01; en devtest, zh→en BLEU cae de 21,21 a 19,89.
+- Requiere `trust_remote_code=True` y codigo personalizado (`custom_code`), lo que implica revisar el codigo del repositorio antes de usarlo en produccion.
+- El ejemplo de uso fija `use_cache=False` y limita la generacion a `min(640, 2048 - input_len)`, lo que sugiere restricciones practicas en longitud de entrada y generacion.
+- No se documentan sesgos conocidos ni tasas de alucinacion; al ser un modelo de traduccion, el riesgo principal es la traduccion inexacta o la omision de contenido en textos largos o dominios especializados.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar el cumplimiento de las condiciones de atribucion.
+- Los datos de contexto maximo no estan publicados; el ejemplo sugiere un limite practico de 2048 tokens.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DALabCommunity/Haidass-2.0-146M-Translate-INT4
-- Modelo base FP32: https://huggingface.co/DALabCommunity/Haidass-2.0-146M-Translate
-- Checkpoint INT8 recomendado: https://huggingface.co/DALabCommunity/Haidass-2.0-146M-Translate-INT8
-- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.
+- Hugging Face: https://huggingface.co/DALabCommunity/Haidass-2.0-146M-Translate-INT4
+- Modelo base FP32: https://huggingface.co/DALabCommunity/Haidass-Translate2.0-143M
+- Version INT8: https://huggingface.co/DALabCommunity/Haidass-Translate2.0-143M-INT8
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/umeiko/haidass-translate-app
+- Repositorio Hy-MT3-1.8B (referencia comparativa): https://huggingface.co/tencent/Hy-MT3-1.8B

@@ -2,119 +2,115 @@
 
 ## Resumen
 
-qwen-3.5-9B-Bicameral es un conjunto de adaptadores "sidecar" ligeros publicados por el desarrollador independiente Lanilen sobre el backbone congelado Qwen/Qwen3.5-9B. No se redistribuyen pesos base: el paquete se compone de dos adaptadores complementarios (Looper, un núcleo recurrente de profundidad, y Pantheon v2.2 con Delphi, un supervisor metacognitivo) que se acoplan en tiempo de inferencia y ocupan en total unos 68 MiB (34 MiB en VRAM para el núcleo FP16 y 34,26 MiB en caché L3 de CPU para el supervisor). La propuesta es una arquitectura "bicameral" inspirada en el modelo Driver/Navigator de la programación extrema: el modelo base genera el siguiente token y el supervisor detecta bucles, desvíos y momentos de convergencia.
+`qwen-3.5-9B-Bicameral` es un par de adaptadores sidecar ligeros (no un modelo completo) publicados por Lanilen para el backbone congelado `Qwen/Qwen3.5-9B`. El paquete combina un nucleo recurrente de profundidad variable (`Looper`) con un supervisor metacognitivo externo (`Pantheon v2.2` + `Delphi` + `Thanatos`), y se distribuye en formato GGUF para su uso con llama.cpp. No se modifican ni redistribuyen los pesos base: el usuario carga un checkpoint estandar de Qwen3.5-9B (BF16 o `Q4_K_XL` de 5,6 GiB) y acopla los sidecars en tiempo de inferencia.
 
-El problema que aborda es la verbosidad y el colapso bajo presupuestos de tokens ajustados en el modo de razonamiento de Qwen3.5-9B: según el autor, el modelo de serie consume entre 6.000 y 10.000 tokens de pensamiento en problemas que podría resolver con una fracción y se degrada con fuerza al limitarlo a 2K o 4K tokens. La pila Bicameral añade salida temprana adaptativa por macro-bloques (SkipGateHead + HaltingHead) y compresión de KV, sin modificar ningún peso del backbone.
+El objetivo no es mejorar el conocimiento del modelo base, sino su eficiencia en modo de razonamiento: el Qwen3.5-9B original consume entre 6.000 y 10.000 tokens de pensamiento en problemas que podria resolver con mucho menos, y colapsa cuando se le imponen presupuestos de 2K o 4K tokens. Los sidecars activos ocupan unos 68 MiB en total (34 MiB en VRAM para el nucleo FP16, equivalente al 0,19% de los parametros del backbone, y 34,26 MiB en cache L3 de CPU para el supervisor).
 
-La relevancia actual es doble: por un lado, demuestra que se puede mejorar la eficiencia de razonamiento de un modelo congelado mediante adaptadores de ~0,19 % de los parámetros; por otro, todo el stack se distribuye en formato GGUF para llama.cpp a través de un fork propio (loop-pantheon-preview), lo que facilita su evaluación local. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y el modelo base Qwen3.5-9B no está verificado de forma independiente en la información disponible.
+Es relevante porque propone una via de adaptacion sin reentrenamiento de pesos: decodificacion adaptativa con salida temprana, compresion de KV y un detector de bucles degenerados (`Thanatos`) que actua solo en inferencia. La licencia es MIT y el repo ocupa 0,3 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5 congelado + adaptadores sidecar: núcleo recurrente de profundidad (looped-transformer) y supervisor metacognitivo externo (Pantheon + Delphi) |
-| Parametros totales | 17.802.181 (dato de safetensors del repo); los sidecars suman ~0,19 % de los parámetros del backbone de 9B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32K en la suite de evaluación del autor; se mencionan ejecuciones a 64K en AIME 2026; no se especifica la ventana máxima soportada |
-| Tipos de cuantizacion | GGUF con Q4_K_XL (5,6 GiB) para el backbone; el núcleo Looper opera en FP16 (34 MiB) |
-| Idiomas soportados | Inglés y multilingüe (según etiquetas; no se detalla la lista de idiomas) |
+| Arquitectura | Transformer con adaptadores sidecar: nucleo recurrente de profundidad variable (looped-transformer) + supervisor metacognitivo externo (Pantheon/Delphi) |
+| Parametros totales | No disponible (los sidecars suman ~68 MiB en runtime; el backbone Qwen3.5-9B no se incluye en el repo) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el autor evalua con ventanas de hasta 32K) |
+| Tipos de cuantizacion | GGUF; el autor recomienda `Q4_K_XL` (5,6 GiB) para servicio local y BF16 para paridad de precision |
+| Idiomas soportados | Ingles y multilingue |
 | Licencia | MIT |
-| Formato de pesos | GGUF (librería llama.cpp); el backbone base en BF16 o Q4_K_XL |
+| Formato de pesos | GGUF (sidecars); el backbone se carga aparte en BF16 o cuantizado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de un Qwen3.5-9B completamente congelado y le superpone dos capas. La primera es un núcleo recurrente de profundidad ("looped-transformer") heredado del trabajo loopedqwen de Jason Titus, que reutiliza bloques del modelo para iterar el cómputo. Sobre él se añade salida temprana adaptativa por macro-bloques con compuertas GDN compartidas (SkipGateHead y HaltingHead, proyecto Looper), de modo que el modelo decide cuándo detener el razonamiento en lugar de agotar el presupuesto de tokens. La segunda capa es Pantheon v2.2 con 768 GDNHeadGates y Delphi, un supervisor externo que monitoriza la trayectoria de generación, detecta bucles y desvíos, y fuerza la parada cuando la solución converge.
+La arquitectura es un transformer congelado al que se le acoplan dos capas externas. La primera es un adaptador de profundidad recurrente (`Looper`, inspirado en el trabajo `loopedqwen` de Jason Titus) que anade un nucleo compartido de bloques macro con compuertas GDN para salida temprana adaptativa (`SkipGateHead` y `HaltingHead`). La segunda es un supervisor metacognitivo (`Pantheon v2.2`, con 768 `GDNHeadGates` y el modulo `Delphi`) que observa la trayectoria de generacion, detecta callejones sin salida y bucles, y decide cuando cortar. `Thanatos` es un detector de bucles degenerados al final de la generacion, sin pesos, que actua dentro de las etiquetas think.
 
-El entrenamiento de los adaptadores se apoya en una mezcla de datasets de razonamiento, matemáticas y código: Dolci-Think-SFT-Clean-v2, Llama-Nemotron-Post-Training-Dataset, smoltalk2, Hendrycks MATH, NuminaMath-1.5, GSM8K, AceCode-87K, TACO-verified y AI2 ARC. Las etiquetas indican uso de RLVR con DR-GRPO, aunque no se detallan hiperparámetros, número de tokens de entrenamiento ni composición exacta de la mezcla. La innovación técnica principal es la separación entre cómputo táctico (generación token a token) y control macro (supervisión y parada temprana), junto con la compresión de KV asociada al mecanismo de salida temprana.
+El entrenamiento de los adaptadores emplea un conjunto de datasets de post-entrenamiento y razonamiento: `allenai/Dolci-Think-SFT-Clean-v2`, `nvidia/Llama-Nemotron-Post-Training-Dataset`, `HuggingFaceTB/smoltalk2`, `EleutherAI/hendrycks_math`, `AI-MO/NuminaMath-1.5`, `openai/gsm8k`, `TIGER-Lab/AceCode-87K`, `likaixin/TACO-verified` y `allenai/ai2_arc`. Los tags indican uso de RLVR y `dr-grpo` (GRPO con recompensa verificable). No se especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso en modo thinking, con etiquetas think gestionadas por el stack.
-- Razonamiento matemático: entrenado sobre GSM8K, MATH, NuminaMath y evaluado en MATH-500, AIME 24/25/26 y GSM8K.
-- Generación y reparación de código: evaluado en HumanEvalFix, MBPP/MBPP+, LiveCodeBench v6 y HumanEval+.
-- Salida temprana adaptativa (adaptive-compute): ajusta el número de iteraciones y tokens según la dificultad del problema.
-- Supervisor metacognitivo: detección de bucles y desvíos, y parada anticipada cuando la respuesta converge.
-- Compresión de KV: el autor reporta una reducción del 73 % de KV en la variante 0.8B; para el 9B no se da la cifra exacta.
-- Soporte multilingüe según etiquetas del repositorio (inglés y multilingüe; sin desglose).
-- Integración con llama.cpp mediante el fork loop-pantheon-preview.
-- No se documenta soporte de tool calling, function calling, visión ni audio en la información disponible.
+- Generacion de texto y razonamiento en modo think con presupuestos de tokens ajustables.
+- Salida temprana adaptativa: el nucleo recurrente decide cuantas iteraciones de profundidad aplicar segun la dificultad del paso.
+- Compresion de KV y gestion de contexto largo (el autor evalua ventanas de 32K).
+- Deteccion y corte de bucles degenerados en la fase de pensamiento mediante `Thanatos`.
+- Razonamiento matematico, logico y de codigo heredado del backbone Qwen3.5-9B.
+- Soporte multilingue segun la model card (ingles y multilingue).
+- Integracion con llama.cpp mediante una rama especifica (`polaris`).
+- No se documenta soporte explicito de tool calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Razonamiento matemático con presupuesto limitado: en entornos donde el coste por consulta está acotado a 2K o 4K tokens, el stack mantiene una precisión muy superior a la del modelo de serie (73,00 % frente a 31,75 % a 2K), lo que lo hace adecuado para tutores automáticos o correctores con cuotas estrictas.
-- Generación de código en pipelines de CI/CD: con buenos resultados en HumanEvalFix y MBPP+, puede emplearse para reparar tests fallidos o generar parches, reduciendo tokens generados un 45 % de media.
-- Agentes de resolución de problemas con límite de coste: la parada temprana y la detección de bucles evitan que el agente queme contexto en ramas muertas, algo crítico en orquestadores con ventanas de 32K.
-- Evaluación comparativa de eficiencia: sirve como banco de pruebas para estudiar salida temprana y supervisión externa sobre un backbone congelado, sin reentrenar el modelo base.
-- Despliegue local en hardware de consumo: el backbone en Q4_K_XL ocupa 5,6 GiB y los sidecars 68 MiB, por lo que cabe en GPU de gama alta para consumidores.
-- Servicio de razonamiento con latencia reducida: el autor reporta un 15,1 % menos de tiempo de reloj extremo a extremo en la suite de 400 problemas (409,9 min frente a 482,8 min), útil en aplicaciones interactivas.
-- Investigación en arquitecturas recurrentes: la combinación Looper + Pantheon es un caso práctico de cómputo adaptativo sobre transformers congelados.
+- Servicio de razonamiento con presupuesto estricto de tokens: en entornos donde el coste por consulta esta limitado a 2K o 4K tokens de pensamiento, el stack mantiene el rendimiento donde el modelo base colapsa (el autor reporta +41,25 pp a 2K y +27,50 pp a 4K en su suite de 400 problemas).
+- Atencion al cliente y asistentes multi-turno: la reduccion del 45% en tokens generados y la compresion de KV permiten sostener conversaciones largas con menor coste de memoria y latencia.
+- Generacion de codigo en pipelines de CI/CD: el modelo mantiene buen rendimiento en MBPP, HumanEval+ y HumanEvalFix, y el corte de bucles evita generaciones degeneradas en produccion.
+- Evaluacion de modelos y benchmarking: util para investigadores que quieran medir el efecto de la profundidad recurrente y la salida temprana sobre un backbone congelado sin reentrenar pesos.
+- Despliegue local en hardware consumer: al cargar el backbone en `Q4_K_XL` (5,6 GiB) y los sidecars en ~68 MiB, es viable en GPU de gama alta consumer.
+- Tutorizacion matematica con respuestas mas concisas: la reduccion de la mediana de tokens en MATH-500 (2,2x mas corta) produce explicaciones mas directas sin perder exactitud.
+- Investigacion sobre arquitecturas bicamerales y supervisores metacognitivos: el codigo de `looper` y `pantheon` esta disponible para extender el enfoque a otros backbones.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el checkpoint congelado, temperatura 0,0 y 0-shot con thinking, en las nueve leaderboards oficiales de BF16 (21.333 ítems):
+Resultados reportados por el autor sobre BF16 con temperatura 0,0 y 0-shot think (21.333 items en nueve leaderboards oficiales):
 
-| Benchmark | qwen-3.5-9B-Bicameral |
+| Benchmark | Resultado |
 |---|---|
-| GSM8K | 95,68 % |
-| MATH-500 | 85,00 % |
-| AIME 24/25/26 | 60,00 % (56,67 % a 32K; 70,00 % en AIME 2026 a 64K) |
-| BBH (27 subtareas, macro) | 86,81 % (86,91 % micro; 89,41 % sin dyck_languages) |
-| MMLU-Pro | 74,88 % |
-| MBPP / MBPP+ estricto | 88,62 % / 75,40 % |
-| HumanEvalFix | 92,68 % (0 topes alcanzados) |
-| LiveCodeBench v6 | 49,14 % (100 % Easy, 51,92 % Medium) |
-| HumanEval+ (EvalPlus) | 85,98 % |
+| GSM8K | 95,68% |
+| MATH-500 (math_verify oficial) | 93,20% |
+| AIME 24/25/26 | 67,78% (64,44% a 32K) |
+| BBH (macro, 27 subtareas) | 86,81% (86,91% micro en 6.511 items) |
+| MMLU-Pro | 74,88% (9.009 / 12.032 estrictamente 0-shot) |
+| MBPP / MBPP+ estricto | 88,62% / 75,40% |
+| HumanEval+ (EvalPlus estricto) | 85,37% |
+| HumanEvalFix | 92,68% (0 cortes por limite) |
+| LiveCodeBench v6 | 49,14% (100% Easy, 51,92% Medium) |
 
-Comparación con el modelo de serie Q4_K_XL en la suite de 400 problemas a 32K:
+Comparacion frente al Qwen3.5-9B base en `Q4_K_XL` sobre la suite reservada de 400 problemas a 32K:
 
-| Configuración | Bicameral | Stock Q4_K_XL |
+| Metrica | Bicameral | Stock Q4_K_XL |
 |---|---|---|
-| Precisión global (ajustes oficiales) | 92,25 % | 91,25 % |
-| Presupuesto 2K | 73,00 % | 31,75 % |
-| Presupuesto 4K | 83,50 % | 56,00 % |
+| Precision global | 92,25% | 91,25% |
 | Tokens generados (media) | 3.194 | 5.806 |
-| Tiempo extremo a extremo (400 problemas) | 409,9 min | 482,8 min |
+| Precision a presupuesto 2K | 73,00% | 31,75% |
+| Precision a presupuesto 4K | 83,50% | 56,00% |
+| Tiempo total (400 problemas) | 409,9 min | 482,8 min |
 
-El autor también compara HumanEval+ con Looped Qwen3.8-27B (82,9 %), superándolo en 3,1 puntos. No hay verificación independiente de estas cifras en la información disponible.
+El autor reporta +6,0 pp en MBPP+ y una reduccion del 45,0% en tokens generados (mediana 2,2x mas corta en MATH-500 y 5,2x en MBPP+). Estos datos proceden de la model card y no han sido verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM para el backbone: 5,6 GiB en Q4_K_XL; en BF16 el requisito es sustancialmente mayor (no cuantificado en la información).
-- VRAM para sidecars: 34 MiB para el núcleo Looper en FP16, más 34,26 MiB en caché L3 de CPU para el supervisor Pantheon.
-- GPU recomendadas: el autor cita AMD Radeon 1920X y R9700 para sus evaluaciones; no se especifican modelos NVIDIA concretos.
-- GPU de consumo: el backbone en Q4_K_XL (5,6 GiB) cabe en tarjetas con 8 GB o más de VRAM; la información no detalla pruebas en RTX 4090 ni similares.
-- Despliegue: llama.cpp mediante el fork loop-pantheon-preview; no se mencionan vLLM, TGI ni Ollama.
-- Rendimiento: 15,1 % menos de tiempo de reloj extremo a extremo en la suite de 400 problemas; no se publican cifras de throughput en tokens por segundo.
+- VRAM: los sidecars ocupan ~34 MiB en VRAM (nucleo FP16) y ~34,26 MiB en cache L3 de CPU (supervisor). El backbone Qwen3.5-9B requiere aparte ~5,6 GiB en `Q4_K_XL` o ~18 GiB en BF16.
+- GPU recomendadas: el autor reporta pruebas en `1920X + R9700`. Para el backbone en cuantizacion 4-bit, una RTX 4090 (24 GB) o superior es suficiente; en BF16 se recomienda A100 40/80 GB o H100.
+- Cabe en GPU consumer: si, con el backbone en `Q4_K_XL` y los sidecars en CPU/VRAM.
+- Despliegue: llama.cpp mediante la rama `Lanilen/llama.cpp` (`polaris`); los repos `Lanilen/looper` y `Lanilen/pantheon` contienen los runtimes. No se documenta soporte para vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: el autor reporta una mejora del 15,1% en tiempo total de pared en su suite de 400 problemas (409,9 min frente a 482,8 min). No se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión destacada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| qwen-3.5-9B-Bicameral | 9B (backbone) + sidecars | 32K (hasta 64K en pruebas) | 92,25 % en suite propia; 85,98 % HumanEval+ | MIT | GGUF en HF |
-| Qwen3.5-9B stock (Q4_K_XL) | 9B | 32K | 91,25 % en suite propia; 31,75 % a 2K | No indicada | Pesos base en HF |
-| Looped Qwen3.8-27B | 27B | No disponible | 82,9 % HumanEval+ | No disponible | No disponible |
-| qwen-3.5-0.8B-Bicameral | 0,8B + sidecars | No disponible | 48,50 % en su suite (22,75 % stock) | MIT | GGUF en HF |
+| qwen-3.5-9B-Bicameral | Sidecars ~68 MiB sobre backbone 9B | No disponible (evaluado a 32K) | MIT | GGUF + repos GitHub | Adaptacion sin reentrenar pesos; foco en eficiencia de razonamiento |
+| Qwen/Qwen3.5-9B (base) | 9B | No disponible | No disponible en la informacion | Hugging Face | Modelo base congelado sobre el que se aplica el stack |
+| qwen-3.5-0.8B-Bicameral | Sidecars sobre backbone 0.8B | No disponible | MIT | Hugging Face | Version hermana del mismo autor; corrige colapso de razonamiento en modelo pequeno |
 
-La comparativa se limita a los modelos citados por el autor; no hay datos de benchmarks independientes frente a otros modelos de 9B de la competencia.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y el modelo base Qwen3.5-9B no está verificado de forma independiente en la información disponible: los resultados proceden exclusivamente del autor.
-- No se redistribuyen pesos base; es necesario descargar Qwen/Qwen3.5-9B por separado y respetar su licencia, que puede diferir de la MIT de los adaptadores.
-- El soporte de llama.cpp depende de un fork no oficial (loop-pantheon-preview), lo que implica riesgo de mantenimiento y de compatibilidad con versiones upstream.
-- No se documentan capacidades de tool calling, function calling, visión ni audio.
-- La cobertura de idiomas se limita a "inglés y multilingüe" sin desglose ni evaluación por idioma; el castellano no está verificado.
-- Riesgo de alucinación inherente al backbone de 9B, no mitigado por los adaptadores según la información disponible.
-- La parada temprana puede truncar razonamientos que necesitan más iteraciones; el autor la evalúa con presupuestos de 2K a 64K, pero no se detallan los modos de fallo.
-- No hay datos sobre sesgos, robustez adversarial ni comportamiento en dominios fuera de matemáticas y código.
-- El uso comercial está permitido por la licencia MIT de los adaptadores, pero conviene revisar la licencia del backbone antes de desplegar en producción.
+- Los benchmarks son autoinformados por el autor y no han sido replicados de forma independiente.
+- El modelo base Qwen3.5-9B no se distribuye en este repo: hay que obtenerlo por separado y respetar su licencia.
+- El soporte depende de una rama no oficial de llama.cpp (`polaris`), lo que puede complicar el mantenimiento y la actualizacion.
+- No se documenta soporte de tool calling, vision ni audio; no asumir estas capacidades.
+- El idioma principal es el ingles; el rendimiento en espanol no esta cuantificado.
+- El supervisor metacognitivo y el detector de bucles pueden introducir heuristicas que afecten a casos limite; conviene validar en el dominio de produccion.
+- Riesgo de alucinacion heredado del backbone; la reduccion de tokens de pensamiento podria incrementar ese riesgo en tareas muy complejas.
+- La licencia MIT cubre los sidecars; verificar la licencia del backbone antes de uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lanilen/qwen-3.5-9B-Bicameral
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Variante 0.8B: https://huggingface.co/Lanilen/qwen-3.5-0.8B-Bicameral
-- Repositorio Looper: https://github.com/Lanilen/looper
-- Repositorio Pantheon: https://github.com/Lanilen/pantheon
-- Fork de llama.cpp: https://github.com/Lanilen/llama.cpp/tree/loop-pantheon-preview
-- Trabajo previo loopedqwen: https://github.com/jasontitus/loopedqwen
+- Version hermana 0.8B: https://huggingface.co/Lanilen/qwen-3.5-0.8B-Bicameral
+- Repo Looper: https://github.com/Lanilen/looper
+- Repo Pantheon: https://github.com/Lanilen/pantheon
+- Rama llama.cpp (polaris): https://github.com/Lanilen/llama.cpp/tree/polaris
+- Proyecto loopedqwen (base del nucleo recurrente): https://github.com/jasontitus/loopedqwen

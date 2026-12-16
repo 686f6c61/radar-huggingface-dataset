@@ -2,100 +2,124 @@
 
 ## Resumen
 
-El modelo `Ranjit/gemma-4-12b-it-speech-translation-int4` es una familia de variantes comprimidas y cuantizadas de `google/gemma-4-12b-it`, publicada por el usuario Ranjit en Hugging Face. Su propósito es específico: traducir voz en inglés directamente a texto en alemán o en chino, sin pasar por una transcripción intermedia. El repositorio agrupa varias versiones del modelo (distintas profundidades de decoder y distintos vocabularios de salida) para que el usuario elija el equilibrio entre tamaño y calidad que necesite.
+`Ranjit/gemma-4-12b-it-speech-translation-int4` es una familia de variantes comprimidas y cuantizadas de `google/gemma-4-12b-it`, especializadas en traducción directa de voz en inglés a texto en alemán o chino. El autor combina cuantización de 4 bits (formato W4A16 mediante AutoRound), poda de capas, destilación de conocimiento y recorte de vocabulario para reducir el modelo de 22,28 GiB (bf16) a entre 3,56 y 5,07 GiB, manteniendo o incluso mejorando la calidad de traducción medida con COMET sobre el corpus ACL 60/60.
 
-La compresión combina varias técnicas: cuantización de 4 bits con AutoRound en formato w4a16, destilación de conocimiento (self-distillation), poda de capas del decoder y recorte del vocabulario de salida. El resultado más llamativo es que la variante `48L-full` ocupa 7,25 GiB frente a los 22,28 GiB del modelo original en bf16, y aun así obtiene mejores puntuaciones COMET en el conjunto de evaluación ACL 60/60 (73,81 frente a 71,74 en inglés→alemán; 77,56 frente a 76,33 en inglés→chino).
+El repositorio contiene múltiples subcarpetas, cada una con un compromiso distinto entre tamaño y calidad: modelos de 48 capas completas (`48L-full`, `48L-de`, `48L-zh`), variantes con paso de cuantización por capa o por matriz (`-4.5G`, `-4.2G`, `-4.0G`, `-3.8G`, `-pm`) y modelos podados a 44, 40 y 36 capas. La variante principal `48L-full` ocupa 5,07 GiB y obtiene COMET 73,43 en inglés→alemán y 78,55 en inglés→chino, frente a 71,74 y 76,33 del modelo base sin comprimir.
 
-El modelo es relevante porque demuestra que una compresión agresiva y específica para una tarea puede superar al modelo original en esa tarea concreta, algo poco habitual. Está pensado para un pipeline multimodal de audio a texto (`audio-text-to-text`), con licencia Apache 2.0 y pesos en safetensors, sobre la librería `transformers`.
+Es relevante porque demuestra que es posible desplegar un modelo multimodal de 12B parámetros para traducción de voz en hardware de consumo (GPU de 8-12 GB de VRAM) sin sacrificar calidad, mediante una combinación poco habitual de técnicas de compresión guiadas por curvas de distorsión de tasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (audio-text-to-text) derivado de Gemma 4 12B-it; decoder de 48 capas en la variante principal |
-| Parametros totales | no disponible (el modelo base es de 12B; las variantes podadas reducen capas, no se indica el recuento exacto) |
+| Arquitectura | Transformer multimodal (Gemma 4, decoder de 48 capas en la variante full) |
+| Parametros totales | 12B (modelo base `google/gemma-4-12b-it`); no se indica el recuento exacto tras la compresión |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, int4, w4a16, AutoRound |
-| Idiomas soportados | en, de, zh |
+| Tipos de cuantizacion | INT4 W4A16 (AutoRound), con paso de cuantizacion por capa y por matriz en variantes `-pm`; comparado con bitsandbytes NF4 en el proceso de desarrollo |
+| Idiomas soportados | en, de, zh (los modelos `-de` y `-zh` restringen la salida a su idioma objetivo) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers); tamaño del repo 52,3 GB |
+| Formato de pesos | safetensors (libreria transformers; `torch.save(model.state_dict())` para medir tamanos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-12b-it`, un transformer multimodal capaz de procesar audio y texto. Sobre esa base, el autor aplica un proceso de compresión en varias etapas: cuantización de 4 bits con AutoRound (w4a16), destilación de conocimiento por self-distillation, poda de capas del decoder (de 48 a 44, 40 o 36 capas según la variante) y recorte del vocabulario de salida (vocabulario completo de 262k tokens, alemán de 168k o chino de 52k). Todo el entrenamiento se realizó exclusivamente sobre el dataset ACL 60/60.
+El modelo parte de `google/gemma-4-12b-it`, un transformer multimodal de 12B parámetros con encoder de audio y decoder de 48 capas. Sobre esa base, el autor aplica un pipeline de compresión en varias etapas: cuantización INT4 W4A16 con AutoRound (en lugar de NF4 de bitsandbytes), poda de capas del decoder (de 48 a 44, 40 o 36), destilación de conocimiento y auto-destilación, recorte de vocabulario (de 262k tokens a 168k para alemán o 52k para chino), y codificación por entropía guiada por curvas de distorsión de tasa (rate-distortion).
 
-Una innovación destacable es el orden del prompt: colocar el audio antes de la instrucción de traducción. Según la model card, con la instrucción primero el modelo original tiende a transcribir en lugar de traducir (41% de salida en inglés para el caso alemán), lo que cuesta unos 10 puntos de COMET. Las variantes con vocabulario recortado incluyen un `vocab_maps.json` que mapea los ids de token nuevos a los originales, de modo que el tokenizador base sigue siendo válido.
+La innovación principal es la asignación de un paso de cuantización distinto por capa (`-4.5G`, `-4.2G`, `-4.0G`, `-3.8G`) o por matriz de pesos (`-pm`), elegido a partir de curvas de distorsión de tasa medidas. Según el autor, mantener las 48 capas con cuantización más gruesa en capas menos sensibles supera a eliminar capas: `48L-zh-4.0G` es 0,28 GiB más pequeño que `44L-zh` y obtiene +0,5 COMET; `48L-de-4.5G` es más pequeño que `44L-de` y obtiene +0,6 COMET. Todo el entrenamiento y la evaluación se realizaron exclusivamente sobre el dataset ACL 60/60.
+
+El prompt utilizado es "audio-first" (audio antes que la instrucción), un cambio que por sí solo elevó el COMET de 54,81 a 69,33 en inglés→alemán y de 60,95 a 73,56 en inglés→chino respecto a la cuantización NF4 con prompt estándar. La decodificación usada en evaluación es greedy con `repetition_penalty=1.05` y un máximo de 256 tokens nuevos.
 
 ## Capacidades
 
-- Traducción directa de voz en inglés a texto en alemán o chino (speech-to-text translation), sin transcripción intermedia.
-- Procesamiento multimodal de audio y texto en un único modelo.
-- Generación de texto controlada por prompt de chat con `apply_chat_template` y `enable_thinking=False`.
-- Variantes con vocabulario restringido al idioma destino: `-de` solo produce alemán (conserva latín, griego, dígitos y puntuación); `-zh` solo produce chino.
-- Decodificación greedy con `repetition_penalty=1.05` como configuración recomendada.
-- No se documentan tool calling, function calling, capacidades de agente ni modos de razonamiento extendido.
+- Traducción directa de voz en inglés a texto en alemán o chino (speech-to-text translation), sin paso intermedio de transcripción.
+- Procesamiento multimodal de audio y texto (`audio-text-to-text`), con encoder de audio integrado en el modelo base.
+- Traducción de audio de formato largo: el pipeline incluye segmentación automática (SHAS) y re-alineación con `mweralign` para evaluar sobre charlas completas sin segmentar.
+- Los modelos `-de` y `-zh` restringen el vocabulario de salida a su idioma objetivo (alemán conserva latín, griego, dígitos y puntuación; chino conserva los tokens vistos en texto chino).
+- El modelo `48L-full` conserva el vocabulario completo (262k tokens) y puede producir texto fuera de los idiomas objetivo.
+- No se documentan capacidades de tool calling, agentes, visión ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Traducción de charlas y conferencias científicas: el modelo se entrenó sobre ACL 60/60, segmentos de charlas técnicas, por lo que es adecuado para traducir audio de presentaciones académicas a alemán o chino manteniendo terminología técnica.
-- Subtitulado automático de vídeo en inglés hacia alemán o chino: con la variante `48L-full` se cubren ambos idiomas y se puede generar una pista de subtítulos traducida directamente desde el audio.
-- Despliegue en entornos con VRAM limitada: la variante `36L-zh` ocupa 4,43 GiB, lo que permite ejecutar traducción inglés→chino en GPUs de consumo medio sin recurrir a servicios externos.
-- Procesamiento por lotes de archivos de audio: el script `translate.py` acepta varios archivos WAV en una sola invocación, útil para pipelines de traducción masiva de grabaciones.
-- Traducción en tiempo casi real de reuniones: con decodificación greedy y `max_new_tokens=256`, la variante `48L-full` puede integrarse en un flujo de captura de audio de 16 kHz y salida de texto traducido.
-- Investigación en compresión de modelos: las distintas variantes (poda de capas y recorte de vocabulario) sirven como referencia reproducible para estudiar el equilibrio entre tamaño y calidad en tareas de traducción de voz.
+- Traducción simultánea de conferencias y charlas: el modelo traduce audio en inglés a alemán o chino con calidad COMET 73-78 sobre el corpus ACL 60/60, adecuado para subtitulado o doblaje de talks técnicas.
+- Subtitulado automático de vídeo en tiempo casi real: con 3,8-5,1 GiB de pesos, puede desplegarse en una GPU de consumo y procesar audio segmentado con SHAS para generar subtítulos traducidos.
+- Atención al cliente multilingüe: integrado en un pipeline de audio, permite atender llamadas en inglés y devolver respuestas en alemán o chino sin transcripción intermedia, reduciendo latencia y errores acumulados.
+- Traducción de contenido audiovisual para plataformas educativas: el modelo `48L-full` cubre ambos idiomas objetivo en un solo despliegue, útil para MOOCs o vídeos con audiencia alemana y china.
+- Investigación en compresión de modelos: las variantes con paso por capa y por matriz sirven como referencia reproducible para estudiar el compromiso entre tasa de compresión y calidad en modelos multimodales.
+- Despliegue en edge o entornos con VRAM limitada: las variantes `36L-de` (3,76 GiB) y `36L-zh` (3,56 GiB) caben en GPUs de 8 GB y permiten traducción de voz en dispositivos locales.
+- Evaluación de pipelines de traducción de voz: el repositorio incluye métricas sobre segmentación gold y formato largo, útil para comparar estrategias de segmentación en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (COMET con `wmt22-comet-da`, ×100, sobre el split de evaluación de ACL 60/60, 416 segmentos). No verificados de forma independiente.
+Resultados declarados por el autor sobre el split de evaluación de ACL 60/60 (5 charlas, 416 frases), métrica COMET `wmt22-comet-da` multiplicada por 100. No verificados por terceros.
 
-| Modelo | Tamaño (GiB) | en→de | en→zh |
+| Modelo | Capas | Vocabulario | Tamano (GiB) | en→de | en→zh | en→de largo | en→zh largo |
+|---|---|---|---|---|---|---|---|
+| `48L-full` | 48 | completo (262k) | 5,07 | 73,43 | 78,55 | 71,76 | 78,90 |
+| `48L-de` | 48 | alemán (168k) | 4,91 | 73,81 | – | 71,42 | – |
+| `48L-zh` | 48 | chino (52k) | 4,72 | – | 78,20 | – | 78,97 |
+| `48L-de-4.5G` | 48, paso por capa | alemán (168k) | 4,50 | 72,47 | – | no medido | – |
+| `48L-de-4.2G` | 48, paso por capa | alemán (168k) | 4,25 | 71,47 | – | no medido | – |
+| `48L-de-4.0G` | 48, paso por capa | alemán (168k) | 4,01 | 69,89 | – | no medido | – |
+| `48L-zh-4.0G` | 48, paso por capa | chino (52k) | 4,05 | – | 77,64 | – | no medido |
+| `48L-zh-3.8G` | 48, paso por capa | chino (52k) | 3,81 | – | 76,04 | – | no medido |
+| `48L-de-4.5G-pm` | 48, paso por matriz | alemán (168k) | 4,49 | 72,94 | – | no medido | – |
+| `48L-de-4.2G-pm` | 48, paso por matriz | alemán (168k) | 4,25 | 71,98 | – | no medido | – |
+| `48L-zh-3.8G-pm` | 48, paso por matriz | chino (52k) | 3,81 | – | 76,77 | – | no medido |
+| `44L-de` | 44 | alemán (168k) | 4,53 | 71,88 | – | 70,29 | – |
+| `44L-zh` | 44 | chino (52k) | 4,33 | – | 77,11 | – | 77,71 |
+| `40L-de` | 40 | alemán (168k) | 4,15 | 70,20 | – | 66,20 | – |
+| `40L-zh` | 40 | chino (52k) | 3,95 | – | 76,28 | – | 75,97 |
+| `36L-de` | 36 | alemán (168k) | 3,76 | 66,73 | – | 62,39 | – |
+| `36L-zh` | 36 | chino (52k) | 3,56 | – | 74,84 | – | 73,32 |
+
+Progresión desde el modelo original hasta `48L-full` (mismo conjunto de test):
+
+| Paso | Tamano (GiB) | en→de | en→zh |
 |---|---|---|---|
-| 48L-full | 7,25 | 73,81 | 77,56 |
-| 48L-de | 6,58 | 73,34 | – |
-| 48L-zh | 5,74 | – | 77,92 |
-| 44L-de | 6,15 | 71,88 | – |
-| 44L-zh | 5,31 | – | 77,41 |
-| 40L-de | 5,71 | 69,06¹ | – |
-| 40L-zh | 4,88 | – | 76,27 |
-| 36L-de | 5,27 | 66,78 | – |
-| 36L-zh | 4,43 | – | 74,78 |
-| Gemma 4 12B-it bf16, prompt estándar | 22,28 | 61,49 | 67,35 |
-| Gemma 4 12B-it bf16, prompt del autor | 22,28 | 71,74 | 76,33 |
-| Gemma 4 12B-it bitsandbytes NF4, prompt estándar | 7,15 | 54,81 | 60,95 |
+| Gemma 4 12B-it, bf16, prompt estándar | 22,28 | 61,49 | 67,35 |
+| Gemma 4 12B-it, bitsandbytes NF4, prompt estándar | 7,15 | 54,81 | 60,95 |
+| + prompt audio-first | 7,15 | 69,33 | 73,56 |
+| + AutoRound W4A16 en lugar de NF4 | 7,25 | 70,69 | 76,14 |
 
-¹ Greedy sin penalización por repetición; en el resto se aplica `repetition_penalty=1.05`, que añade entre +0,5 y +1,4 puntos.
+Los datos de la progresión posterior (auto-destilación, poda y recorte de vocabulario) aparecen truncados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 4,43 GiB (`36L-zh`) y 7,25 GiB (`48L-full`) para los pesos en int4; hay que sumar el overhead de activaciones, el procesador de audio y el contexto, por lo que en la práctica se recomienda al menos 8-10 GiB para la variante principal.
-- GPU recomendadas: A100 o H100 para despliegues de producción con concurrencia; RTX 4090 (24 GiB) para desarrollo y pruebas con holgura.
-- Cabe en GPU de consumo: sí, la variante `36L-zh` (4,43 GiB) y `40L-zh` (4,88 GiB) caben en tarjetas de 8 GiB; `48L-full` requiere al menos 10-12 GiB.
-- Opciones de despliegue: `transformers` (>=5.24) con `AutoModelForMultimodalLM` y `AutoProcessor`; el autor no documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 3,56 GiB y 5,07 GiB de pesos en INT4 W4A16, más overhead de activaciones, KV cache y encoder de audio. Para `48L-full` (5,07 GiB) se estima un consumo total de 6-8 GB en GPU; para `36L-zh` (3,56 GiB), en torno a 5-6 GB.
+- GPU recomendadas: el modelo base de 12B en bf16 requiere GPUs de 24-40 GB (A100 40GB, L40S, RTX A6000). Las variantes cuantizadas caben en RTX 4090 (24 GB), RTX 4080 (16 GB) y, las más pequeñas, en RTX 4070/4060 Ti (8-12 GB).
+- Cabe en GPU de consumo: sí, todas las variantes cuantizadas caben en GPUs de 8 GB o más, dependiendo del overhead del pipeline de audio.
+- Opciones de despliegue: librería `transformers` (formato safetensors, loader estándar según el autor); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles. La decodificación usada en evaluación es greedy con `repetition_penalty=1.05` y máximo de 256 tokens nuevos, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | en→de (COMET) | en→zh (COMET) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | en→de COMET | en→zh COMET | Tamano | Licencia |
 |---|---|---|---|---|---|---|
-| gemma-4-12b-it-speech-translation-int4 (48L-full) | 12B base, comprimido a int4 | no disponible | 73,81 | 77,56 | Apache 2.0 | Hugging Face |
-| google/gemma-4-12b-it (bf16, prompt del autor) | 12B | no disponible | 71,74 | 76,33 | no disponible en la información | Hugging Face |
-| google/gemma-4-12b-it (bitsandbytes NF4) | 12B | no disponible | 54,81 | 60,95 | no disponible en la información | Hugging Face |
+| `gemma-4-12b-it-speech-translation-int4` (`48L-full`) | 12B (base) | no disponible | 73,43 | 78,55 | 5,07 GiB | Apache 2.0 |
+| `google/gemma-4-12b-it` (bf16, prompt estándar) | 12B | no disponible | 61,49 | 67,35 | 22,28 GiB | Gemma (no confirmada en la información) |
+| `google/gemma-4-12b-it` (NF4, prompt estándar) | 12B | no disponible | 54,81 | 60,95 | 7,15 GiB | Gemma (no confirmada) |
+| `44L-de` / `44L-zh` (misma familia) | 12B (base) | no disponible | 71,88 | 77,11 | 4,53 / 4,33 GiB | Apache 2.0 |
 
-No se dispone de datos de otros modelos comparables de traducción de voz en la información proporcionada.
+No se dispone de datos de otros modelos de traducción de voz comparables (SeamlessM4T, Whisper + NMT, etc.) en la información proporcionada. La comparativa se limita a las variantes de la propia familia y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Solo traduce desde inglés hacia alemán o chino; no cubre otras direcciones ni otros pares de idiomas.
-- Las variantes `-de` y `-zh` solo pueden generar texto en su idioma destino, lo que las inutiliza para cualquier otra tarea.
-- El entrenamiento se limita al dataset ACL 60/60 (charlas científicas), por lo que el dominio está acotado y el rendimiento fuera de él no está documentado.
-- Los resultados COMET son declarados por el autor y no están verificados de forma independiente.
-- El orden del prompt es crítico: si se coloca la instrucción antes del audio, la calidad cae unos 10 puntos de COMET por tendencia a transcribir en lugar de traducir.
-- El modelo base Gemma puede presentar sesgos heredados; no se documentan evaluaciones de sesgo ni de alucinación para esta variante.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base `google/gemma-4-12b-it` antes de un uso comercial, ya que la información disponible no detalla su licencia.
-- El repositorio ocupa 52,3 GB porque contiene todas las variantes; la descarga completa no es necesaria si solo se usa una subcarpeta.
+- Solo traduce desde inglés hacia alemán o chino; no cubre otras direcciones ni otros idiomas.
+- Los modelos `-de` y `-zh` tienen el vocabulario restringido y no pueden generar texto fuera de su idioma objetivo; para usos mixtos debe usarse `48L-full`.
+- Todo el entrenamiento y la evaluación se hicieron exclusivamente sobre ACL 60/60, un corpus de charlas; el rendimiento en dominios distintos (conversación espontánea, ruido, acentos) no está medido.
+- Los resultados COMET están declarados por el autor y marcados como no verificados (`verified: false`); no hay evaluación independiente.
+- La cuantización INT4 W4A16 introduce pérdida de calidad respecto al modelo bf16 en algunas variantes (por ejemplo, `36L-de` cae a 66,73 COMET frente a 73,43 de `48L-full`).
+- Las métricas de formato largo no están medidas en todas las variantes (`-4.5G`, `-4.2G`, `-4.0G`, `-3.8G` y `-pm` aparecen como no medidas).
+- El repositorio ocupa 74,5 GB porque contiene todas las variantes; es necesario descargar solo la subcarpeta deseada.
+- La licencia del modelo derivado es Apache 2.0, pero la del modelo base (`google/gemma-4-12b-it`) no se detalla en la información disponible; conviene verificar las condiciones de uso comercial del modelo base antes de desplegar.
+- No se documentan sesgos conocidos, tasas de alucinación ni comportamiento en contextos largos más allá de la ventana no especificada.
+- El pipeline de segmentación para audio largo (SHAS + `mweralign`) se describe para evaluación; su uso en producción requiere integrar esas herramientas por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ranjit/gemma-4-12b-it-speech-translation-int4
 - Modelo base: https://huggingface.co/google/gemma-4-12b-it
+- Herramienta de alineación mweralign: https://github.com/mjpost/mweralign
+- Subcarpetas destacadas: `48L-full`, `48L-de`, `48L-zh`, `48L-de-4.5G-pm`, `48L-zh-3.8G-pm`, `44L-de`, `44L-zh`, `40L-de`, `40L-zh`, `36L-de`, `36L-zh` (dentro del repositorio principal)
+- Dataset ACL 60/60: no se proporciona enlace en la información disponible
+- Paper o blog del autor: no disponible

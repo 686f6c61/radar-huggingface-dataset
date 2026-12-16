@@ -2,101 +2,99 @@
 
 ## Resumen
 
-distilbert-base-uncased-imdb-qa-finetuned es un modelo de question answering extractivo (extractive QA) desarrollado por el usuario yashwant-das, obtenido mediante fine-tuning de distilbert/distilbert-base-uncased sobre el IMDB Movies Dataset de Kaggle. El modelo responde preguntas de tipo factual (presupuesto, recaudacion, genero, fecha de estreno y descripcion) extrayendo el fragmento de respuesta directamente de un contexto estructurado de metadatos de peliculas. Resuelve un problema acotado: la extraccion de campos concretos de fichas de peliculas en ingles, sin generacion libre de texto.
+`distilbert-base-uncased-imdb-qa-finetuned` es un modelo de question answering extractivo en ingles, un ajuste fino de `distilbert/distilbert-base-uncased` realizado por el usuario yashwant-das sobre pares de pregunta y respuesta en estilo SQuAD derivados del IMDB Movies Dataset de Kaggle. El modelo recibe una pregunta y un contexto textual (ficha de pelicula con titulo, genero, fecha de estreno, presupuesto, ingresos y sinopsis) y devuelve el fragmento exacto del contexto que responde a la pregunta.
 
-Arquitectonicamente es un transformer encoder-only de tipo DistilBERT (destilacion de BERT base) con una cabeza de question answering que predice logits de inicio y fin sobre el contexto. Cuenta con unos 66 millones de parametros y una longitud maxima de secuencia de 512 tokens, aunque fue entrenado con max_length=384 y doc_stride=128. Su relevancia es practica: demuestra como un modelo pequeno y ligero puede especializarse en extraccion de entidades estructuradas con un coste computacional minimo, ejecutable en CPU o GPU de consumo.
+Con 66.364.418 parametros y una arquitectura DistilBERT encoder-only de 6 capas, el modelo esta disenado para una tarea acotada: extraer campos estructurados de metadatos de peliculas formulados como preguntas en lenguaje natural. Su relevancia practica es limitada pero concreta: demuestra un pipeline completo de generacion sintetica de datos QA a partir de registros estructurados y ajuste fino de un modelo pequeno que puede ejecutarse en CPU o en GPU de consumo.
 
-El modelo se publico en diciembre de 2026 bajo licencia Apache 2.0 y esta pensado exclusivamente para contextos en ingles con el formato de plantilla del dataset de entrenamiento. No es un modelo conversacional ni generativo: es un extractor de spans entrenado sobre 50.890 ejemplos SQuAD-style generados a partir de registros de peliculas.
+La ventana de contexto efectiva es de 384 tokens durante el entrenamiento (con `doc_stride=128` y limite arquitectonico de 512 tokens), el modelo es solo en ingles y no case-sensitive, y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder-only) con cabeza de question answering (DistilBertForQuestionAnswering) |
-| Parametros totales | Aproximadamente 66 millones (no confirmado en la model card; valor estandar de DistilBERT base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens maximos; entrenado con max_length=384 y doc_stride=128 |
-| Tipos de cuantizacion | No disponible (pesos safetensors en fp32; admite cuantizacion dinamica via PyTorch y conversion a ONNX, no documentada por el autor) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | DistilBERT (transformer encoder-only, 6 capas) para question answering extractivo (`DistilBertForQuestionAnswering`) |
+| Parametros totales | 66.364.418 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens maximos de arquitectura; entrenado con `max_length=384` y `doc_stride=128` |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion a 8/4 bits no documentada por el autor) |
+| Idiomas soportados | ingles (`en`), uncased |
+| Licencia | Apache 2.0 (dataset de Kaggle bajo CDLA Permissive 1.0) |
+| Formato de pesos | safetensors (repo de 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DistilBERT, una version destilada de BERT base que conserva el 97 por ciento del rendimiento de BERT con un 40 por ciento menos de parametros y un 60 por ciento mas rapida segun el paper original de destilacion. Sobre esa base se anade una cabeza de question answering que produce dos vectores de logits (inicio y fin) sobre los tokens del contexto, permitiendo la extraccion de un span continuo como respuesta. El tokenizador es WordPiece en minusculas (uncased).
+El modelo parte de `distilbert/distilbert-base-uncased`, un transformer encoder-only destilado de BERT-base con 6 capas y 66 millones de parametros, y anade la cabeza de question answering (`DistilBertForQuestionAnswering`) que predice logits de inicio y fin sobre la secuencia de entrada. No hay componentes generativos: la respuesta es siempre un span literal del contexto proporcionado.
 
-El entrenamiento se realizo con el Trainer de Hugging Face (transformers 4.57.6) sobre Apple MPS durante 2 epocas y 8.906 pasos globales, con learning rate 3e-5, batch size 8, weight decay 0.01 y evaluacion por epoca. El dataset se construyo convirtiendo cada registro del IMDB Movies Dataset en una cadena de contexto con titulo, genero, fecha de estreno, presupuesto, recaudacion y sinopsis, y emparejandola con cinco tipos de pregunta (budget, revenue, genre, release date, description). El total es de 50.890 ejemplos SQuAD-style divididos en 35.623 de entrenamiento (70 por ciento), 5.089 de validacion (10 por ciento) y 10.178 de test (20 por ciento). No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El ajuste fino se realizo sobre 50.890 ejemplos SQuAD-style generados a partir del IMDB Movies Dataset de Kaggle. Cada registro de pelicula se convirtio en un contexto de texto con titulo, genero, fecha de estreno, presupuesto, ingresos y sinopsis, y se emparejo con cinco tipos de pregunta: `budget`, `revenue`, `genre`, `release date` y `description`. El split fue de 35.623 ejemplos de entrenamiento (70%), 5.089 de validacion (10%) y 10.178 de test (20%). El entrenamiento se ejecuto con Hugging Face `Trainer` (transformers 4.57.6) sobre Apple MPS, 2 epocas, 8.906 pasos globales, learning rate 3e-5, batch size 8, weight decay 0.01 y tokenizacion con `max_length=384`, `doc_stride=128` y `truncation="only_second"`.
+
+Un detalle metodologico relevante: el split se hizo aleatoriamente por pregunta, no por pelicula, de modo que una misma pelicula puede aparecer en entrenamiento y validacion. Esto invalida parcialmente la interpretacion de la perdida de validacion como medida de generalizacion a peliculas nuevas.
 
 ## Capacidades
 
-- Question answering extractivo: devuelve el span exacto del contexto que responde a la pregunta, con logits de inicio y fin.
-- Extraccion de campos estructurados de peliculas: presupuesto, recaudacion, genero, fecha de estreno y descripcion.
-- Procesamiento de contextos de hasta 512 tokens con ventana deslizante (doc_stride=128) para contextos mas largos que 384 tokens.
-- Inferencia en ingles unicamente, con tokenizacion uncased.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No es un modelo generativo: no produce texto libre, solo extrae fragmentos del contexto proporcionado.
-- No dispone de modo thinking, vision ni audio.
+- Question answering extractivo: devuelve el span exacto del contexto que responde a la pregunta, mediante prediccion de logits de inicio y fin.
+- Extraccion de campos de metadatos de peliculas: presupuesto, ingresos, genero, fecha de estreno y descripcion/sinopsis.
+- Manejo de contextos de hasta 384 tokens en una pasada; para contextos mas largos hasta 512 tokens se requiere ventana deslizante con `doc_stride=128`.
+- Funciona mejor con las cinco plantillas de pregunta exactas usadas en entrenamiento (`What is the budget of the movie <title>?`, `What is the revenue of the movie <title>?`, `What is the genre of the movie <title>?`, `What is the year of release of the movie <title>?`, `Describe the movie <title>.`).
+- No soporta generacion de texto libre, tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidad multilingue: no disponible; solo ingles.
 
 ## Casos de uso
 
-- Extraccion automatizada de metadatos de peliculas: dado un catalogo con fichas en el formato de plantilla del dataset, el modelo recupera presupuesto, recaudacion o fecha de estreno de forma directa, sin necesidad de expresiones regulares ni parsers ad hoc.
-- Enriquecimiento de bases de datos cinematograficas: se puede integrar en un pipeline que reciba descripciones textuales de peliculas y rellene campos estructurados de forma automatica, aprovechando que el modelo fue entrenado exactamente para ese formato.
-- Construccion de motores de busqueda de fichas: combinado con un retriever que seleccione el contexto relevante, el modelo responde preguntas factuales sobre una pelicula concreta con bajo coste computacional.
-- Prototipado rapido de asistentes de catalogo: al ser un modelo de 66 millones de parametros, se puede desplegar en CPU para demos y pruebas de concepto de sistemas de consulta sobre datos estructurados.
-- Validacion de datos en pipelines ETL: el modelo puede usarse para verificar que un campo extraido de una ficha coincide con el texto de origen, actuando como comprobador de consistencia.
-- Educacion y experimentacion: sirve como ejemplo didactico de fine-tuning de DistilBERT para QA extractivo, con hiperparametros y procedimiento documentados, util para cursos y talleres de NLP.
-- Extraccion de entidades en dominios con plantilla similar: si se reformatean otros datos estructurados (por ejemplo, fichas de productos o eventos) al mismo esquema de contexto, el modelo puede adaptarse con un fine-tuning adicional minimo.
+- Extraccion de metadatos en pipelines de catalogacion: dado un texto descriptivo de una pelicula, el modelo permite responder preguntas sobre presupuesto, ingresos, genero o fecha de estreno sin necesidad de un parser de expresiones regulares, siempre que el contexto siga la plantilla de entrenamiento.
+- Normalizacion de fichas de peliculas en bases de datos internas: se puede usar como paso intermedio para convertir descripciones semi-estructuradas en campos consultables, con un coste de inferencia minimo al tratarse de un modelo de 66 millones de parametros.
+- Prototipado rapido de asistentes de consulta sobre catalogos de cine: el modelo responde en CPU con latencia baja, lo que permite validar la viabilidad de un buscador conversacional antes de invertir en modelos mayores.
+- Filtrado y enriquecimiento de datasets: para un conjunto de fichas de peliculas, se pueden generar preguntas y respuestas automaticas que sirvan para construir datasets de evaluacion o de entrenamiento de otros modelos.
+- Demo educativa de question answering extractivo: sirve para ilustrar el flujo completo de tokenizacion con `offset_mapping`, prediccion de logits de inicio y fin, y recuperacion del span en el texto original.
+- Extraccion de respuestas en entornos con recursos muy limitados (edge, CPU-only): al ser un DistilBERT, cabe en memoria muy reducida y no requiere GPU, lo que lo hace adecuado para tareas de extraccion puntual en dispositivos modestos.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica perdidas de entrenamiento y validacion, no metricas estandar de QA como Exact Match o F1:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no midio accuracy. La unica metrica reportada es la perdida:
 
-| Metrica | Valor |
-|---|---|
-| Training loss (epoca 1) | 0.0031 |
-| Validation loss (epoca 1) | 0.001772 |
-| Training loss (epoca 2) | 0.0000 |
-| Validation loss (epoca 2) | 0.001774 |
-| Training loss final | 0.0257 |
-| Tiempo de entrenamiento | 1095.32 s |
+| Epoca | Training Loss | Validation Loss |
+|---|---|---|
+| 1 | 0.0031 | 0.001772 |
+| 2 | 0.0000 | 0.001774 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, SQuAD F1/EM) en la informacion disponible. Las perdidas de validacion casi identicas entre epocas sugieren un ajuste rapido al formato de plantilla, pero no permiten estimar el rendimiento en contextos fuera de distribucion.
+Perdida final de entrenamiento: 0.0257. Tiempo de entrenamiento: 1095,32 s sobre Apple MPS. Como se ha senalado, la validacion se dividio por pregunta y no por pelicula, por lo que la perdida puede ser optimista respecto a peliculas no vistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0.3 GB en fp32 (tamano del repo), menos de 0.2 GB en fp16 o cuantizacion de 8 bits.
-- GPU recomendadas: cualquier GPU moderna sirve; el modelo cabe holgadamente en GTX 1650, RTX 3060, RTX 4090, A100 o H100. La carga es despreciable en todas ellas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: transformers (pipeline question-answering), ONNX Runtime, TorchScript, y servidores de inferencia como TGI o vLLM (aunque vLLM esta optimizado para modelos generativos y no es la opcion natural para QA extractivo). Tambien es viable en CPU con latencias de decenas de milisegundos por consulta.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia inferior a 50 ms por consulta en GPU y de orden de 100-300 ms en CPU, aunque son estimaciones no verificadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 265 MB solo para pesos (66,36 M de parametros), mas activaciones y buffers; en la practica cabe holgadamente en cualquier GPU con 1 GB o mas.
+- En fp16/bf16: aproximadamente 133 MB de pesos, con pico de memoria tipicamente por debajo de 1 GB incluyendo el tokenizador y el contexto de 384 tokens.
+- GPU recomendadas: no requiere GPU. Funciona en CPU y en cualquier GPU consumer (RTX 3060, RTX 4090, etc.); tambien en Apple MPS, que fue el dispositivo usado en el entrenamiento.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU.
+- Opciones de despliegue: `transformers` con `AutoModelForQuestionAnswering` y `AutoTokenizer` (recomendado, dado que el pipeline `question-answering` se elimino en transformers 5); exportacion a ONNX no documentada por el autor; integracion via endpoints compatibles segun los tags del Hub.
+- Latencia y throughput estimados: no disponibles. El entrenamiento completo de 2 epocas sobre 35.623 ejemplos tardo 1095,32 s en Apple MPS, dato que no permite extrapolar latencia de inferencia de forma fiable.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| yashwant-das/distilbert-base-uncased-imdb-qa-finetuned | ~66 M | 512 tokens | QA extractivo sobre metadatos IMDB | Apache 2.0 | Hugging Face |
-| distilbert/distilbert-base-uncased | ~66 M | 512 tokens | Modelo base preentrenado, sin cabeza de QA | Apache 2.0 | Hugging Face |
-| distilbert-base-uncased-finetuned-imdb (huggingface-course) | ~66 M | 512 tokens | Modelo de lenguaje causal (MLM adaptado), no QA | Apache 2.0 | Hugging Face |
-| bert-base-uncased | ~110 M | 512 tokens | Modelo base preentrenado, sin cabeza de QA | Apache 2.0 | Hugging Face |
+| `yashwant-das/distilbert-base-uncased-imdb-qa-finetuned` | 66,36 M | 512 (entrenado a 384) | QA extractivo en dominio de peliculas | Apache 2.0 | Hugging Face, 20 descargas |
+| `distilbert/distilbert-base-uncased` | 66,36 M | 512 | Modelo base (sin cabeza QA) | Apache 2.0 | Hugging Face |
+| `distilbert-base-uncased-distilled-squad` | 66,36 M | 512 | QA extractivo general en ingles | Apache 2.0 | Hugging Face |
+| `deepset/roberta-base-squad2` | ~125 M | 512 | QA extractivo general en ingles | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo (F1/EM) entre estos modelos en la informacion proporcionada. La diferencia principal frente a las alternativas es la especializacion en QA extractivo sobre un esquema concreto de metadatos de peliculas, mientras que los demas son modelos base o de lenguaje general.
+La comparativa con `distilbert-base-uncased-distilled-squad` es la mas directa: mismo tamano y misma arquitectura, pero entrenado sobre SQuAD (dominio general) en lugar de un dataset sintetico de metadatos de peliculas. El modelo de yashwant-das deberia rendir mejor en las cinco plantillas de pregunta de su dominio, pero previsiblemente peor en preguntas abiertas o contextos que no sigan la plantilla de entrenamiento. `deepset/roberta-base-squad2` es una alternativa mas grande y con mejor rendimiento general en QA extractivo, a costa de mayor coste de inferencia. No hay datos de benchmarks que permitan cuantificar estas diferencias.
 
 ## Limitaciones y advertencias
 
-- Dominio y formato restringidos: el modelo fue entrenado sobre pares QA sinteticos generados a partir de plantillas de metadatos; su precision puede caer drasticamente en preguntas de dominio abierto o en contextos con estructura distinta a la plantilla de entrenamiento.
-- Solo ingles y texto uncased: no soporta otros idiomas ni distinciones de mayusculas.
-- Longitud limitada: contextos superiores a 384 tokens dependen de truncamiento con ventana deslizante hasta el limite de 512 tokens de DistilBERT; informacion mas alla de ese limite se pierde.
-- Sesgos heredados: las predicciones pueden reflejar sesgos del modelo base distilbert-base-uncased y del IMDB Movies Dataset de Kaggle.
-- Riesgo de alucinacion bajo: al ser extractivo, no inventa texto, pero puede devolver spans incorrectos o sin sentido cuando la respuesta no esta en el contexto o el formato no coincide.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el modelo en el dominio concreto antes de produccion.
-- Sin metricas de calidad publicadas (F1/EM): no es posible evaluar su rendimiento real en test a partir de la model card.
-- Sin mantenimiento ni comunidad: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion externa.
+- Siempre devuelve una respuesta: no puede indicar que el contexto no contiene la informacion. Preguntado por "Who directed Creed III?", devolvio la descripcion de la trama en lugar de abstenerse.
+- Las fechas de estreno pueden incluir una palabra extra, como `03/02/2023 with`, probablemente por un espacio final en los datos de entrenamiento.
+- Dominio y formato restringidos: fue ajustado sobre pares QA sinteticos generados a partir de plantillas estructuradas (`budget`, `revenue`, `genre`, `release date`, `overview`). La precision puede caer en preguntas de dominio abierto o en contextos con una estructura distinta a la plantilla de entrenamiento.
+- Idioma y longitud: solo ingles uncased; contextos mucho mayores de 384 tokens dependen de truncacion con ventana deslizante (`doc_stride=128`) hasta el limite de 512 tokens de DistilBERT.
+- Sesgos heredados: las predicciones pueden reflejar sesgos del modelo base `distilbert/distilbert-base-uncased` y del dataset IMDB Movies de Kaggle.
+- Riesgo de sobreajuste a plantillas: las preguntas que se desvien de las cinco formulaciones usadas en entrenamiento pueden producir spans incorrectos o parciales.
+- Evaluacion insuficiente: no hay accuracy medida y la validacion se dividio por pregunta, no por pelicula, lo que puede enmascarar problemas de generalizacion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial del modelo; el dataset de Kaggle esta bajo CDLA Permissive 1.0, que tambien permite uso comercial con atribucion.
+- Caveat de produccion: la tarea es extractiva y no generativa; no debe usarse para responder preguntas que requieran sintetizar informacion de varias partes del contexto ni para generar texto nuevo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yashwant-das/distilbert-base-uncased-imdb-qa-finetuned
-- Modelo base distilbert-base-uncased: https://huggingface.co/distilbert/distilbert-base-uncased
-- Dataset IMDB Movies Dataset (Kaggle): https://www.kaggle.com/datasets/ashpalsingh1525/imdb-movies-dataset
-- Modelo relacionado distilbert-base-uncased-finetuned-imdb (huggingface-course): https://huggingface.co/huggingface-course/distilbert-base-uncased-finetuned-imdb
-- Ficha de distilbert-base-uncased en Microsoft Foundry: https://ai.azure.com/catalog/models/distilbert-base-uncased
+- Hugging Face: https://huggingface.co/yashwant-das/distilbert-base-uncased-imdb-qa-finetuned
+- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
+- Dataset IMDB Movies (Kaggle): https://www.kaggle.com/datasets/ashpalsingh1525/imdb-movies-dataset
+- Licencia CDLA Permissive 1.0: https://cdla.io/permissive-1-0/
+- Paper de DistilBERT: no disponible en la informacion proporcionada
+- Repositorio de codigo o demo: no disponible en la informacion proporcionada

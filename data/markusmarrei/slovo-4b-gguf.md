@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Slovo-4B-GGUF es la distribucion cuantizada en formato GGUF del modelo Slovo-4B, desarrollado por MarkusMarrei. Se trata de un modelo de generacion de texto de aproximadamente 4.022 millones de parametros, especializado en 46 lenguas indigenas, regionales y minoritarias de la Federacion Rusa (Caucaso, Siberia, Volga-Ural y Extremo Oriente), ademas de ruso e ingles como lenguas ancla. El repositorio ofrece dos cuantizaciones oficiales, Q4_K_M y Q8_0, generadas con las herramientas de llama.cpp a partir de los pesos consolidados en FP16 del modelo base.
+Slovo-4B-GGUF es la distribucion cuantizada en formato GGUF del modelo Slovo-4B, un modelo de lenguaje de 4.022 millones de parametros desarrollado por MarkusMarrei y especializado en 46 lenguas indigenas, regionales y minoritarias de la Federacion Rusa (Caucaso, Siberia, Volga-Ural y Extremo Oriente), junto con rusos e ingles como idiomas ancla. El modelo base se denomina internamente `slovo-qwen3-4b-v3`, lo que indica que la arquitectura subyacente deriva de la familia Qwen3 de 4B parametros.
 
-La relevancia de este lanzamiento radica en su enfoque: la mayoria de los modelos multilingues de gran escala cubren lenguas de altos recursos y dejan fuera idiomas como el tatar, el checheno, el chuvasio, el yakuto o el udmurto. Slovo-4B se posiciona como una alternativa ligera y desplegable localmente para tareas de generacion y traduccion en estas lenguas, con un tamano que permite inferencia en portatiles y equipos de consumo sin GPU dedicada.
-
-El paquete GGUF anade valor practico al permitir ejecucion en llama.cpp, Ollama, LM Studio y Jan, con plantilla de chat ChatML y contexto de hasta 4096 tokens. La licencia Apache 2.0 facilita su adopcion tanto en investigacion como en productos comerciales, siempre que se respeten las condiciones de la licencia.
+El problema que aborda es la escasez de cobertura de calidad en modelos de lenguaje para lenguas de bajos recursos como tatar, bachkir, chuvasio, sajá, checheno, avar, lezguino, buryat, tuvano, udmurt, komi, moksha, erzya, carelio, vepsio o yupik siberiano. Al ofrecer cuantizaciones Q4_K_M (2,33 GB) y Q8_0 (3,99 GB) listas para llama.cpp, Ollama y LM Studio, permite inferencia local en portatiles y equipos sin GPU dedicada, lo que resulta relevante para investigacion linguistica de campo, digitalizacion de patrimonio cultural y despliegue en entornos con conectividad o presupuesto limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de la familia Qwen3, segun la nomenclatura de los archivos) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 4096 tokens (recomendado en la model card) |
-| Tipos de cuantizacion | Q4_K_M (2,33 GB) y Q8_0 (3,99 GB) |
+| Arquitectura | Transformer derivada de Qwen3 (denominacion interna `qwen3-4b-v3`); detalles finos no disponibles |
+| Parametros totales | 4.022.468.096 (~4,02 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (valor usado en los ejemplos de la model card; maximo nativo no disponible) |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF v3) |
 | Idiomas soportados | 46 lenguas: ru, tt, ba, cv, sah, ce, inh, av, lez, dar, lbe, tab, kum, krc, nog, kbd, ady, abq, os, tyv, bxr, xal, alt, kjh, chm, myv, mdf, udm, kpv, koi, krl, vep, yrk, eve, evn, gld, ckl, kpy, itl, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (v3), compatible con llama.cpp, Ollama, LM Studio y Jan |
+| Formato de pesos | GGUF (v3); pesos FP16 del modelo base en safetensors presumiblemente, no confirmado en la informacion disponible |
+| Plantilla de chat | ChatML (`<|im_start|>rol\ncontenido<|im_end|>`) |
+| Tamano del repositorio | 6,9 GB |
+| Parametros de muestreo recomendados | temperature 0,2-0,5; repeat_penalty 1,1; top_p 0,9 |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica los archivos como `slovo-qwen3-4b-v3`, lo que sugiere que el modelo base parte de una arquitectura transformer decoder-only de la familia Qwen3 con aproximadamente 4.000 millones de parametros. No se detalla en la informacion disponible la composicion exacta del dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron fases de RLHF, DPO u otros ajustes de alineamiento. Tampoco se especifican innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal.
+La informacion disponible indica que el modelo base es `MarkusMarrei/slovo-4b` y que los ficheros GGUF se han generado directamente desde los pesos consolidados en FP16 mediante las herramientas de `llama.cpp`. El nombre de los ficheros (`slovo-qwen3-4b-v3-*`) sugiere que la arquitectura subyacente es Qwen3 de 4B parametros, aunque la model card no detalla la configuracion de capas, cabezas de atencion ni si se emplea atencion lineal o ventana deslizante.
 
-Lo que si documenta el autor es el proceso de cuantizacion: las dos variantes GGUF se generaron directamente desde los pesos consolidados en FP16 mediante las herramientas modernas de llama.cpp. La variante Q8_0 se presenta como referencia de calidad practicamente identica al modelo original, mientras que Q4_K_M se ofrece como opcion por defecto para equilibrar velocidad, huella de memoria y fidelidad linguistica. El modelo emplea plantilla de chat ChatML y recomienda temperaturas bajas (0,2-0,5) y penalizacion por repeticion de 1,10-1,15 para evitar la repeticion de sufijos en lenguas aglutinantes.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de RLHF o DPO, ni sobre tecnicas de alineacion o decodificacion especulativa. Tampoco se documenta si el ajuste se realizo mediante continuacion de preentrenamiento sobre el modelo Qwen3 o mediante fine-tuning supervisado con datos paralelos de las 46 lenguas. Todos estos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ruso, ingles y 44 lenguas indigenas y regionales de Rusia.
-- Traduccion y generacion multilingue entre las lenguas cubiertas, con enfasis en fidelidad morfologica.
-- Razonamiento basico y respuesta a instrucciones en formato ChatML.
-- Soporte de conversaciones multi-turno dentro de una ventana de 4096 tokens.
-- Capacidad de generar refranes, saludos y textos breves en lenguas como tatar, chuvasio, checheno o yakuto, segun los ejemplos de la model card.
-- Ejecucion local en CPU, GPU integrada o GPU dedicada mediante llama.cpp, Ollama, LM Studio, Jan y llama-cpp-python.
-- Compatibilidad con servidores OpenAI-compatible a traves de `llama-server`.
-- No se documenta soporte explicito de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto multilingue en 46 lenguas, con enfasis en lenguas indigenas y regionales de la Federacion Rusa.
+- Traduccion y transliteracion entre lenguas minoritarias y rusos o ingles.
+- Conversacion multi-turno mediante plantilla ChatML.
+- Generacion de texto creativo, refranes, relatos y material didactico en lenguas de bajos recursos.
+- Razonamiento general y respuesta a preguntas en ruso e ingles, heredados de la base Qwen3.
+- Capacidad de ejecucion local en CPU, GPU integrada o GPU discreta mediante llama.cpp, Ollama y LM Studio.
+- Soporte de servidor compatible con la API de OpenAI a traves de `llama-server`.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, modo de razonamiento extendido, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Traduccion de documentos administrativos y educativos a lenguas minoritarias de Rusia: el modelo puede traducir textos del ruso a tatar, chuvasio o udmurto y viceversa, aprovechando su especializacion en estas lenguas y su contexto de 4096 tokens para parrafos completos.
-- Preservacion linguistica y digitalizacion: investigadores pueden generar corpus sinteticos o normalizar textos en lenguas con pocos recursos, ejecutando el modelo en local con Q4_K_M en un portatil.
-- Asistentes conversacionales para comunidades indigenas: despliegue de un chatbot en Ollama con la plantilla ChatML para responder preguntas en la lengua local, sin depender de servicios en la nube.
-- Educacion y aprendizaje de idiomas: generacion de ejercicios, saludos, refranes y explicaciones gramaticales en lenguas como el checheno, el avar o el buryato, con temperatura baja para mantener correccion gramatical.
-- Investigacion linguistica comparada: analisis de morfologia aglutinante y evaluacion de calidad de traduccion entre las 46 lenguas cubiertas, usando la variante Q8_0 como referencia de alta fidelidad.
-- Despliegue en entornos con hardware limitado: integracion en aplicaciones de escritorio o moviles mediante llama.cpp o LM Studio, donde Q4_K_M ocupa 2,33 GB y requiere unos 2,8 GB de RAM o VRAM libres.
-- Prototipado de servicios OpenAI-compatible: levantar `llama-server` en el puerto 8080 para conectar el modelo a frameworks existentes que esperan una API compatible con OpenAI.
+- Documentacion y revitalizacion linguistica: el modelo puede generar textos divulgativos, ejercicios y glosarios en lenguas como tatar, chuvasio o sajá, con la ventaja de ejecutarse en portatiles usados en trabajo de campo sin conexion a internet.
+- Traduccion asistida de lenguas minoritarias: traduccion de frases entre rusos y lenguas del Caucaso (checheno, avar, lezguino) o de Siberia (tuvano, buryat, yupik), usando Q8_0 para maximizar fidelidad en tareas academicas.
+- Sistemas de atencion ciudadana regional: despliegue via `llama-server` en modo compatible con OpenAI para responder consultas en la lengua local de la region, con contexto de 4096 tokens suficiente para conversaciones multi-turno breves.
+- Creacion de contenido educativo: generacion de cuentos, refranes y material escolar en lenguas con pocos recursos digitales, aprovechando la temperatura baja recomendada (0,2-0,5) para mantener correccion gramatical en lenguas aglutinantes.
+- Investigacion linguistica comparada: evaluacion de fenomenos morfologicos en lenguas aglutinantes (tatar, bachkir, chuvasio) mediante prompts controlados, con la cuantizacion Q8_0 como referencia casi equivalente al FP16.
+- Prototipado de asistentes locales en entornos con restricciones de conectividad: integracion con Ollama en equipos de museos, bibliotecas regionales o administraciones locales para consultas en lenguas cooficiales o minoritarias.
+- Generacion de datasets sinteticos para entrenamiento posterior: produccion de pares de frases en lengua minoritaria y rusos para aumentar corpus paralelos en proyectos de NLP de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de benchmarks comparando Q4_K_M, Q8_0 y el modelo base Qwen3-4B sobre subconjuntos de evaluacion, pero el contenido de esa tabla aparece truncado en la informacion proporcionada. No se dispone de las cifras numericas completas, por lo que no se presentan resultados concretos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Modelo / cuantizacion | Hold-out no visto | Notas |
-|---|---|---|
-| Q4_K_M | no disponible (tabla truncada) | Evaluado con llama-cpp-python en CPU |
-| Q8_0 | no disponible (tabla truncada) | Referencia de calidad |
-| Qwen3-4B base | no disponible (tabla truncada) | Comparativa de referencia |
+La unica metrica de rendimiento documentada es la velocidad de inferencia medida en un AMD Ryzen 7 con grafica integrada Radeon 780M y descarga parcial a CPU:
 
-Datos de velocidad documentados por el autor en AMD Ryzen 7 con Radeon 780M (graficos integrados, con offload a CPU):
-
-| Cuantizacion | Velocidad | RAM/VRAM recomendada |
-|---|---|---|
-| Q4_K_M | 18-19 tokens/s | ~2,8 GB libres |
-| Q8_0 | 14-16 tokens/s | ~4,5 GB libres |
+| Cuantizacion | Tamano | RAM/VRAM recomendada | Velocidad |
+|---|---|---|---|
+| Q4_K_M | 2,33 GB | ~2,8 GB libres | 18-19 tokens/s |
+| Q8_0 | 3,99 GB | ~4,5 GB libres | 14-16 tokens/s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 2,8 GB libres para Q4_K_M y 4,5 GB libres para Q8_0.
-- GPU integradas: funciona en Radeon 780M e Intel Iris Xe, segun el autor.
-- GPU dedicadas: cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100; no se requieren GPU de datacenter.
-- Consumer GPU: si, practicamente cualquier GPU de consumo moderna puede ejecutar ambas cuantizaciones.
-- CPU: viable en CPU pura con llama.cpp, aunque con menor throughput.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio, Jan y llama-cpp-python.
-- Latencia y throughput: 18-19 tokens/s con Q4_K_M y 14-16 tokens/s con Q8_0 en Ryzen 7 con Radeon 780M; no se documentan cifras para GPU dedicadas.
+- VRAM/RAM estimada para inferencia: ~2,8 GB libres con Q4_K_M y ~4,5 GB libres con Q8_0, segun la model card.
+- GPU recomendadas: no se especifican modelos concretos; la medicion de referencia se realizo con grafica integrada Radeon 780M y descarga a CPU.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 4 GB de VRAM para Q4_K_M (por ejemplo GTX 1650, RTX 3050) y al menos 6 GB para Q8_0 (RTX 3060, RTX 4060). Tambien funciona en CPU pura o con graficas integradas tipo Radeon 780M o Intel Iris Xe.
+- Opciones de despliegue: llama.cpp (CLI y `llama-server`), Ollama (via Modelfile), LM Studio, Jan y `llama-cpp-python`.
+- Latencia y throughput: 18-19 tokens/s con Q4_K_M y 14-16 tokens/s con Q8_0 en Ryzen 7 + Radeon 780M; no se documentan cifras en GPU dedicada.
+- Contexto operativo en los ejemplos: 4096 tokens (`-c 4096`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cobertura linguistica | Licencia | Formato |
 |---|---|---|---|---|---|
-| Slovo-4B-GGUF | ~4,02 B | 4096 | 46 lenguas de Rusia + en | Apache 2.0 | GGUF |
-| Qwen3-4B | ~4 B | no disponible en la informacion | Multilingue general | no disponible en la informacion | safetensors, GGUF |
-| Modelos multilingues generales de ~4 B (p. ej. Gemma, Llama) | ~4 B | variable | Lenguas de altos recursos | licencias propias | safetensors, GGUF |
+| Slovo-4B-GGUF | ~4,02 B | 4096 tokens (operativo) | 46 lenguas de la Federacion Rusa + ru + en | Apache 2.0 | GGUF |
+| Qwen3-4B (base probable) | ~4 B | No disponible en esta ficha | Multilingue general, sin especializacion en lenguas minoritarias rusas | Apache 2.0 | safetensors, GGUF |
+| Llama 3.2 3B | ~3,2 B | 128K tokens | Multilingue general (8 idiomas oficiales) | Llama 3.2 Community License | GGUF, safetensors |
+| Gemma 2 2B | ~2,6 B | 8K tokens | Multilingue general | Gemma Terms of Use | GGUF, safetensors |
 
-La comparativa cuantitativa con alternativas no puede completarse porque la informacion proporcionada no incluye resultados de benchmarks cerrados ni especificaciones detalladas de los modelos competidores. La principal diferencia de Slovo-4B frente a modelos generalistas del mismo tamano es la cobertura explicita de 44 lenguas minoritarias de Rusia, ausentes en la mayoria de los modelos de ~4 B.
+La ventaja diferencial de Slovo-4B-GGUF frente a los modelos generalistas es la cobertura explicita de 46 lenguas indigenas y regionales que los modelos multilingues convencionales no tratan con calidad. La comparacion cuantitativa de rendimiento no esta disponible porque no se han publicado benchmarks.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de sesgo; se desconoce el comportamiento en dominios sensibles.
-- Riesgo de alucinacion inherente a un modelo de 4 B, especialmente en lenguas con pocos datos de entrenamiento.
-- Ventana de contexto limitada a 4096 tokens, insuficiente para documentos largos o conversaciones muy extensas.
-- La calidad por lengua puede variar significativamente; las 46 lenguas no cuentan necesariamente con la misma cobertura en el entrenamiento.
-- No se documenta soporte de tool calling, agentes ni vision, lo que limita su uso en pipelines agenticos.
-- La tabla de benchmarks aparece truncada en la informacion disponible, por lo que no se pueden verificar las afirmaciones de calidad del autor.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y de los datos de entrenamiento antes de un uso comercial a gran escala.
-- El modelo esta orientado principalmente al ruso y a lenguas de la Federacion Rusa; su rendimiento en castellano no esta documentado.
+- No se han publicado evaluaciones de sesgo ni de calidad por lengua; el rendimiento puede variar mucho entre las 46 lenguas segun los datos disponibles durante el entrenamiento.
+- Riesgo de alucinacion en lenguas de muy bajos recursos, donde el modelo puede generar formas gramaticales plausibles pero incorrectas.
+- La longitud de contexto documentada en los ejemplos es de 4096 tokens; no se confirma si el modelo soporta contextos mayores de forma nativa.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3 puede tener condiciones adicionales que conviene verificar antes de desplegar en produccion.
+- El nombre de los ficheros indica `v3` y `qwen3-4b`, pero la model card no documenta la arquitectura exacta ni el proceso de entrenamiento, lo que dificulta auditar el origen de los datos.
+- Las metricas de velocidad se han medido en un unico equipo con grafica integrada; el rendimiento en otras configuraciones puede diferir.
+- El modelo esta orientado a texto; no se documentan capacidades multimodales.
+- La temperatura recomendada es baja (0,2-0,5) para preservar la correccion gramatical en lenguas aglutinantes, lo que puede reducir la diversidad en tareas creativas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/MarkusMarrei/slovo-4b-GGUF
 - Modelo base: https://huggingface.co/MarkusMarrei/slovo-4b
+- Repositorio GitHub: https://github.com/MarkusMarrei/slovo-llm
+- DOI Zenodo: https://doi.org/10.5281/zenodo.25148374
+- ORCID del autor: https://orcid.org/0009-0008-8098-2652
 - llama.cpp: https://github.com/ggerganov/llama.cpp
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, demos o repositorios adicionales.

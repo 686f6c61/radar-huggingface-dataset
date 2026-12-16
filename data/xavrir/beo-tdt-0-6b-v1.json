@@ -60,15 +60,27 @@
   "benchmarks": [
     {
       "task": null,
+      "dataset": "FLEURS Indonesian (test)",
+      "metric": "Normalized WER (v1.0.0, NeMo)",
+      "value": 9.13
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Indonesian (test)",
+      "metric": "Normalized WER (v1.0.0, sherpa-onnx sel_int8)",
+      "value": 9.01
+    },
+    {
+      "task": null,
       "dataset": "FLEURS Indonesian (dev)",
       "metric": "Normalized WER (v1.0.0)",
-      "value": 23.75
+      "value": 8.79
     },
     {
       "task": null,
       "dataset": "FLEURS Indonesian (dev)",
       "metric": "Normalized CER (v1.0.0)",
-      "value": 5.96
+      "value": 2.48
     }
   ],
   "sources": []

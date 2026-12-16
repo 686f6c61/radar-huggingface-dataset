@@ -1,0 +1,175 @@
+{
+  "schema": 2,
+  "id": "strangelab/ROSVOT-vocal-to-MIDI-audio.cpp-GGUF-F16",
+  "slug": "strangelab-rosvot-vocal-to-midi-audio-cpp-gguf-f16",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/ROSVOT-vocal-to-MIDI-audio.cpp-GGUF-F16",
+  "created_at": "2026-12-16T00:15:38.000Z",
+  "updated_at": "2026-12-16T00:17:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "audio.cpp",
+  "languages": [],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "audio",
+    "rosvot",
+    "singing-voice-transcription",
+    "music-transcription",
+    "vocal-to-midi",
+    "midi",
+    "pitch-extraction",
+    "mixed-precision",
+    "feature-extraction",
+    "base_model:Soul-AILab/SoulX-Singer-Preprocess",
+    "base_model:quantized:Soul-AILab/SoulX-Singer-Preprocess",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 114073663,
+  "parameters_human": "114.1M",
+  "storage_bytes": 274941696,
+  "storage_human": "275 MB",
+  "context_length": null,
+  "base_model": "Soul-AILab/SoulX-Singer-Preprocess",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "This ROSVOT mixed F16 download (bytes)",
+      "value": 274941696
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Original ROSVOT F32 comparison (bytes)",
+      "value": 456486848
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Download reduction against ROSVOT F32 (%)",
+      "value": 39.770073
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Solo vocal clips",
+      "value": 37
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Singers",
+      "value": 28
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "MIDI pitches preserved vs F32",
+      "value": 1886
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Clips with the same pitches and word indices as F32",
+      "value": 37
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Clips with identical JSON notes vs F32",
+      "value": 35
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Boundaries that moved vs F32",
+      "value": 2
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Largest boundary change vs F32 (ms)",
+      "value": 21.333333
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "This ROSVOT mixed F16 MIDI start and pitch F1 (%)",
+      "value": 25.940209
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "This ROSVOT mixed F16 MIDI start, pitch and end F1 (%)",
+      "value": 19.47609
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "This ROSVOT mixed F16 JSON start and pitch F1 (%)",
+      "value": 25.971487
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "This ROSVOT mixed F16 JSON start, pitch and end F1 (%)",
+      "value": 19.475941
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Original ROSVOT F32 JSON comparison start and pitch F1 (%)",
+      "value": 25.971487
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "Original ROSVOT F32 JSON comparison start, pitch and end F1 (%)",
+      "value": 19.475941
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "GAME small rounded ONNX comparison start and pitch F1 (%)",
+      "value": 64.0527
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "GAME small rounded ONNX comparison start, pitch and end F1 (%)",
+      "value": 32.084531
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "GAME medium rounded ONNX comparison start and pitch F1 (%)",
+      "value": 63.549758
+    },
+    {
+      "task": null,
+      "dataset": "vocadito (Zenodo 5578807), 37 solo recordings from 28 singers. Two musicians scored separately. M4 CPU. Automatic word boundaries. Excludes S1. No backing tracks.",
+      "metric": "GAME medium rounded ONNX comparison start, pitch and end F1 (%)",
+      "value": 33.134215
+    }
+  ],
+  "sources": []
+}

@@ -2,107 +2,99 @@
 
 ## Resumen
 
-Gapiring Nano v1 es un modelo de síntesis de voz (text-to-speech) para uzbeko desarrollado por el autor islomov bajo el paraguas del proyecto Gapiring. Se trata de un modelo extremadamente compacto: 4,8 millones de parámetros (4.770.959 exactos) en un único fichero ONNX de 30,7 MB en float32, capaz de generar audio mono a 24 kHz con una única voz femenina (`f1`) de tono neutro. Su propuesta de valor es clara: llevar TTS en uzbeko a entornos sin GPU, sin servidor y sin conexión, como placas SBC, kioscos, terminales, páginas web o aplicaciones móviles.
+Gapiring Nano v1 es un modelo de síntesis de voz (text-to-speech) para uzbeko desarrollado por el autor de Hugging Face `islomov` bajo el proyecto Gapiring. Con solo 4,8 millones de parámetros y un único archivo ONNX de 30,7 MB en float32, está diseñado para entornos sin GPU, sin servidor y sin conexión: placas de un solo board, kioscos, terminales, páginas web y aplicaciones móviles. Genera audio mono a 24 kHz con una única voz femenina (`f1`) de tono neutro.
 
-El modelo resuelve el problema de la ausencia de soluciones de síntesis de voz ligeras para uzbeko, un idioma con recursos limitados en el ecosistema de IA. Frente a su hermano mayor Gapiring Edge, Nano sacrifica expresividad (no hay roles, emociones ni estilos) a cambio de un tamaño drásticamente reducido y una velocidad muy alta: aproximadamente 50 veces más rápido que tiempo real en un solo hilo de CPU y más de 100 veces en cuatro hilos, medido en un Intel Core i5-13600KF con onnxruntime 1.23.2 sobre 243 segundos de audio. En navegador, una frase de 5,7 segundos se sintetiza en unos 0,2 segundos mediante WebAssembly en un solo hilo.
+Su relevancia radica en la eficiencia extrema: según el autor, procesa voz unas 50 veces más rápido que el tiempo real en un solo hilo de CPU y más de 100 veces en cuatro hilos (medido en un Intel Core i5-13600KF con onnxruntime 1.23.2 sobre 243 s de audio). En navegador (Chrome, WebAssembly, un hilo) una frase de 5,7 s se sintetiza en unos 0,2 s. Es una alternativa ligera frente a modelos TTS más grandes como Gapiring Edge o Gapiring Large del mismo ecosistema.
 
-La relevancia actual del modelo radica en su formato ONNX portable y su licencia permisiva (CC BY 4.0 para pesos y diccionario, MIT para el código), que permiten uso comercial sin restricciones y despliegue en el borde (edge computing). No obstante, es un modelo de nicho: solo soporta uzbeko en alfabeto latino y requiere normalización de texto externa para números, fechas, importes y palabras en inglés.
+El modelo está pensado para integrarse mediante las librerías `gapiring` (Python y JavaScript/WebAssembly) o directamente con los archivos del repositorio (`nano.onnx` y `nano.json`). La licencia es CC BY 4.0 para el modelo y el diccionario, y MIT para el código.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo TTS basado en diseño de tiny-voca; detalles de capas no publicados) |
-| Parametros totales | 4,8 M (4.770.959) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 512 tokens por pasada (entrada de texto); hasta 32 s de audio por pasada |
-| Tipos de cuantizacion | No disponible (el fichero publicado es float32 ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Uzbeko (alfabeto latino) |
-| Licencia | CC BY 4.0 (pesos y diccionario); MIT (código); diseño basado en tiny-voca (Apache-2.0) |
-| Formato de pesos | ONNX (`nano.onnx`, float32, 30,7 MB) + `nano.json` (vocabulario/configuración) |
+| Arquitectura | no disponible (modelo TTS en formato ONNX; diseño derivado de tiny-voca) |
+| Parámetros totales | 4,8 M (4.770.959) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; hasta 512 tokens y 32 s de audio por pasada |
+| Tipos de cuantización | float32 (archivo `nano.onnx`, 30,7 MB); no se documentan otras |
+| Idiomas soportados | uzbeko (`uz`), en alfabeto latino |
+| Licencia | CC BY 4.0 (modelo y diccionario); MIT (código) |
+| Formato de pesos | ONNX (`nano.onnx`) + `nano.json` |
 
 ## Arquitectura y entrenamiento
 
-La información pública no detalla la arquitectura interna más allá de que el diseño del modelo y parte del runtime provienen de tiny-voca (proyecto Apache-2.0 de n4ze3m). Se trata, por tanto, de una arquitectura TTS compacta orientada a inferencia en el borde, exportada a ONNX para ejecución con onnxruntime, onnxruntime-web (WebAssembly) y runtimes JavaScript. El grafo expone entradas explícitas: `tokens` (int64 [1, N], ids entre `<bos>` y `<eos>` con `<sp>` como separador de palabras), `stress` (int64 [1, N], relleno de ceros), `voice` (int64 [1], valor 0), `speed` (float32 [1], 1.0 por defecto, mayor es más rápido), `pitch_shift` (float32 [1], 0.0) y `pitch_range` (float32 [1], 1.0). Las salidas son `audio` (float32 [1, samples]) y `durations` (int64 [1, N]).
+No se dispone de información detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en la documentación proporcionada. El modelo se distribuye como un grafo ONNX con entradas `tokens` (int64, [1, N]), `stress` (int64, [1, N], ceros), `voice` (int64, [1], valor 0), `speed` (float32, [1], 1.0 por defecto; mayor es más rápido), `pitch_shift` (float32, [1], 0.0) y `pitch_range` (float32, [1], 1.0). Las salidas son `audio` (float32, [1, samples]) y `durations` (int64, [1, N]). El modelo acepta hasta 512 tokens y 32 s de audio por pasada; los runtimes trocean textos más largos en grupos de frases.
 
-No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. La innovación principal es de ingeniería: comprimir un TTS funcional en 4,8 M de parámetros con calidad inteligible y un rendimiento de 50-100x tiempo real en CPU. El modelo no transmite audio en streaming dentro de una misma emisión: genera la locución completa en una pasada, de modo que el sonido comienza al terminar dicha pasada. Los runtimes trocean textos largos en grupos de frases. El proyecto incluye además un normalizador de texto y un diccionario de lecturas de palabras inglesas (`lexicon/en_uz.tsv`, 565 mil lecturas) que se anteponen al modelo solo en la librería Python; dicho diccionario tarda unos 5 s y consume unos 400 MB de memoria al cargarse.
+El diseño del modelo y partes del runtime provienen de [tiny-voca](https://github.com/n4ze3m/tiny-voca) (licencia Apache-2.0). El proyecto incluye además un normalizador de texto y un diccionario de lecturas de palabras inglesas (`lexicon/en_uz.tsv`, 565 mil entradas) que se aplican en la librería Python antes de la inferencia, pero no en JavaScript ni en el uso directo de los archivos. No se han publicado datos sobre número de tokens de entrenamiento, composición del dataset ni técnicas de ajuste (RLHF, DPO u otras).
 
 ## Capacidades
 
-- Síntesis de voz en uzbeko (latino) con una única voz femenina (`f1`) de tono neutro.
-- Salida de audio mono a 24 kHz en float32.
-- Control de velocidad mediante el parámetro `speed` (mayor es más rápido); en la librería Python, `pace="slow"` o `pace="fast"`.
-- Control de tono mediante `pitch_shift` y `pitch_range` en el grafo ONNX.
-- Inferencia en CPU sin GPU, en navegador vía WebAssembly y en Node.
-- Normalización de texto en la librería Python (números, fechas, importes y palabras inglesas escritas tal cual).
-- Streaming a nivel de grupos de frases (troceado por el runtime), no dentro de una misma emisión.
-- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente (no es un LLM).
-- No soporta visión, audio de entrada ni otras modalidades.
-- No dispone de roles, estilos, emociones ni voces múltiples (a diferencia de Gapiring Edge y Large).
+- Síntesis de voz en uzbeko (alfabeto latino) con salida mono a 24 kHz.
+- Una única voz femenina (`f1`) de tono neutro, con control de velocidad (`speed`) y ajuste de tono (`pitch_shift`, `pitch_range`).
+- Lectura de números, fechas y cantidades si se escriben como palabras; la librería Python añade un normalizador que permite escribirlos en cifras.
+- Diccionario de lecturas de palabras inglesas (565 mil entradas) en la librería Python, con un coste aproximado de 3 s y 400 MB de memoria al cargar (0,6 s y 120 MB sin él).
+- Procesamiento por lotes de frases: el runtime divide textos largos en grupos de frases; el audio de cada grupo se produce en una sola pasada (no hay streaming dentro de una misma utterance).
+- Ejecución en CPU, en navegador (WebAssembly) y en Node.js mediante la librería `gapiring` 0.2.0 o superior.
+- No dispone de soporte de tool calling, agentes, visión, audio de entrada ni modos de razonamiento.
 
 ## Casos de uso
 
-- Kioscos y terminales interactivos sin conexión: el modelo puede sintetizar avisos y respuestas en uzbeko directamente en el dispositivo, sin GPU ni servidor, gracias a sus 30,7 MB y su velocidad de 50-100x tiempo real en CPU. Ejemplo típico de la model card: "Markaziy terminal oldidagi avtoturargohda hozirda qirq ikkita bo'sh joy mavjud".
-- Sistemas de gestión de turnos y colas: anuncios como "Operator bilan bog'lanish uchun kuting, siz navbatda ikki o'rinda turibsiz" generados al vuelo en terminales de bajo coste.
-- Accesibilidad web: integración en una página mediante `gapiring` (npm) y WebAssembly para leer contenido en uzbeko a usuarios con discapacidad visual, con latencia de ~0,2 s por frase de 5,7 s en Chrome de escritorio.
-- Aplicaciones móviles y de escritorio offline: empaquetar el fichero ONNX en la app para dar respuestas habladas en uzbeko sin depender de la nube, útil en zonas con conectividad limitada.
-- Asistentes de voz para placas SBC (Raspberry Pi y similares): el modelo cabe en memoria y se ejecuta en CPU, aunque el autor advierte que aún no ha medido cifras en este tipo de dispositivos.
-- Lectura de textos largos por frases: usando `tts.stream(long_text, pace="slow")` en Python, se pueden narrar documentos o artículos troceando por grupos de frases y reproduciendo cada fragmento conforme se genera.
-- Anuncios públicos en transporte o comercio: mensajes pregrabados o dinámicos en uzbeko para megafonía local, con control de velocidad para adaptarse al ritmo deseado.
+- **Kioscos y terminales de atención al público**: el modelo cabe en un archivo de 30,7 MB y funciona en CPU sin GPU, por lo que se puede desplegar en terminales de autoservicio para anunciar información en uzbeko (por ejemplo, plazas libres en un aparcamiento o turnos de cola) con latencia baja.
+- **Anuncios en placas de un solo board (Raspberry Pi y similares)**: al ejecutarse en ONNX Runtime sobre CPU, es adecuado para sistemas embebidos que necesitan locución en uzbeko sin conexión a internet. El autor advierte de que aún no hay mediciones en móviles ni en placas.
+- **Locución en páginas web sin backend**: mediante la librería JavaScript y WebAssembly, una frase de 5,7 s se sintetiza en unos 0,2 s en Chrome de escritorio, lo que permite añadir lectura en voz alta en uzbeko a una web sin enviar texto a un servidor.
+- **Aplicaciones móviles o de escritorio con requisitos mínimos**: el tamaño reducido (30,7 MB) y la ejecución en CPU lo hacen viable en apps que necesitan TTS en uzbeko sin depender de servicios en la nube.
+- **Sistemas de megafonía y avisos automatizados**: para mensajes pregrabados dinámicamente (avisos de cola, información de transporte) donde se requiere una voz neutra y comprensible y no se necesita variación emocional.
+- **Integración en pipelines Python de generación de audio**: la librería `gapiring` permite generar archivos WAV desde línea de comandos (`gapiring say ... --model nano --out hello.wav`) o desde código, con normalización de números, fechas y moneda, lo que simplifica la producción de locuciones para contenidos formativos o informativos.
+- **Prototipado y pruebas de accesibilidad**: para validar flujos de lectura en voz alta en uzbeko antes de invertir en modelos TTS más grandes como Gapiring Edge o Gapiring Large.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de voz (MOS, WER, etc.) en la información disponible. Los únicos datos de rendimiento publicados son de velocidad, medidos en un Intel Core i5-13600KF con onnxruntime 1.23.2 sobre 243 s de habla:
+No se han publicado resultados de benchmarks en la información disponible. El autor solo aporta métricas de velocidad de inferencia:
 
-| Metrica | Valor |
-|---|---|
-| Velocidad en 1 hilo de CPU | ~50x tiempo real |
-| Velocidad en 4 hilos de CPU | >100x tiempo real |
-| Frase de 5,7 s en navegador (Chrome, WebAssembly, 1 hilo) | ~0,2 s |
-| Tamano del fichero | 30,7 MB (float32 ONNX) |
-| Parametros | 4.770.959 |
-| Frecuencia de muestreo | 24 kHz mono |
+| Métrica | Valor | Entorno |
+|---|---|---|
+| Velocidad en CPU (1 hilo) | ~50x tiempo real | Intel Core i5-13600KF, onnxruntime 1.23.2, 243 s de audio |
+| Velocidad en CPU (4 hilos) | >100x tiempo real | Mismo entorno |
+| Latencia en navegador | ~0,2 s para una frase de 5,7 s | Chrome de escritorio, WebAssembly, 1 hilo |
+| Carga con diccionario | ~3 s y ~400 MB de memoria | Escritorio |
+| Carga sin diccionario | ~0,6 s y ~120 MB de memoria | Escritorio |
 
-El autor indica que solo se han medido cifras en CPU de escritorio; no hay datos para teléfonos ni placas SBC.
+No hay cifras para móviles ni para placas de un solo board.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está diseñado para CPU y no requiere GPU.
-- GPU recomendadas: no aplica (no se documenta soporte GPU ni es el objetivo del modelo).
-- Cabe en cualquier GPU de consumidor y, más relevante, en CPU de escritorio, portátiles, SBC y navegador.
-- Memoria: el fichero ONNX ocupa 30,7 MB; el diccionario opcional de lecturas inglesas consume unos 400 MB al cargarse y tarda unos 5 s, por lo que se recomienda omitirlo en dispositivos pequeños cuando el texto no contenga palabras inglesas.
-- Opciones de despliegue: onnxruntime (Python), onnxruntime-web (navegador, WebAssembly), Node.js, y las librerías `gapiring` (Python, a partir de 0.2.0) y `gapiring` (npm). También se puede usar el runtime incluido en `runtime/nano_onnx.py` y `runtime/web/`.
-- Latencia y throughput: ~50x tiempo real en 1 hilo de CPU y >100x en 4 hilos (i5-13600KF); ~0,2 s para una frase de 5,7 s en Chrome con WebAssembly y un hilo. Sin datos para móviles ni SBC.
+- **VRAM**: no requiere GPU; el modelo es de 30,7 MB en float32 y está pensado para ejecutarse en CPU.
+- **GPU recomendadas**: no aplica; el autor lo ha medido únicamente en CPU de escritorio.
+- **CPU**: funciona en un solo hilo; con cuatro hilos supera 100x tiempo real en un Intel Core i5-13600KF.
+- **Memoria RAM**: aproximadamente 120 MB sin diccionario y 400 MB con diccionario al cargar (medido en escritorio).
+- **Consumer GPU**: no es necesario; cabe en cualquier equipo con CPU moderna.
+- **Opciones de despliegue**: ONNX Runtime (Python, WebAssembly en navegador, Node.js), librería `gapiring` 0.2.0+ (Python y JavaScript), y ejecución directa de `nano.onnx` con `runtime/nano_onnx.py` o `runtime/web/nano.js`.
+- **Latencia y throughput**: ~50x tiempo real en 1 hilo de CPU y >100x en 4 hilos; ~0,2 s para una frase de 5,7 s en Chrome con WebAssembly.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/limite | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / límite | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gapiring Nano v1 | 4,8 M | 512 tokens / 32 s por pasada | Uzbeko | CC BY 4.0 (pesos), MIT (codigo) | ONNX en Hugging Face |
-| Gapiring Edge | No disponible | No disponible | Uzbeko | No disponible en la informacion | Hugging Face (islomov/gapi-uz-gapiring-v1) |
-| Gapiring Large | No disponible | No disponible | Uzbeko | No disponible en la informacion | No disponible en la informacion |
-| tiny-voca | No disponible | No disponible | No disponible | Apache-2.0 | GitHub (n4ze3m/tiny-voca) |
+| Gapiring Nano v1 | 4,8 M | 512 tokens / 32 s por pasada | uzbeko | CC BY 4.0 (modelo), MIT (código) | ONNX, Hugging Face |
+| Gapiring Edge | no disponible | no disponible | uzbeko | no disponible | Hugging Face (`islomov/gapi-uz-gapiring-v2`) |
+| Gapiring Large | no disponible | no disponible | uzbeko | no disponible | no disponible en la información proporcionada |
 
-La comparación se limita a la familia Gapiring y al proyecto del que deriva el diseño, ya que no se dispone de datos de benchmarks ni de especificaciones completas de los modelos alternativos. Gapiring Nano se posiciona como la variante más pequeña y rápida de la familia, con timbre más plano que Gapiring Edge y sin roles ni emociones, que sí ofrecen Edge y Large.
+No se dispone de datos de parámetros, contexto ni licencia de Gapiring Edge y Gapiring Large más allá de que el autor las menciona como alternativas con más voces, estilos y emociones. No se han identificado otros modelos TTS en uzbeko comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo lee uzbeko escrito en alfabeto latino. Números, fechas e importes deben escribirse como palabras; la ortografía inglesa no se lee como inglés.
-- La normalización de texto y el diccionario de lecturas inglesas solo están disponibles en la librería Python; en JavaScript y con los ficheros en bruto hay que hacerlo manualmente.
-- Una única voz (`f1`) y un único tono neutro: sin roles, estilos ni emociones.
-- Generación no streaming dentro de una emisión: el audio empieza cuando termina la pasada completa, lo que añade latencia perceptible en locuciones largas.
-- Límite de 512 tokens y 32 s por pasada; los runtimes trocean textos largos en grupos de frases.
-- No hay datos publicados de calidad de voz (MOS, inteligibilidad medida) ni de sesgos; al ser un modelo entrenado con datos no documentados, existe riesgo de sesgos de pronunciación no caracterizados.
-- Riesgo de alucinación no aplica en el sentido de un LLM, pero sí puede producir pronunciaciones incorrectas ante texto no normalizado o fuera del dominio.
-- El diccionario de lecturas inglesas consume ~400 MB de memoria y ~5 s de carga, lo que puede ser problemático en dispositivos con recursos muy limitados.
-- Licencia CC BY 4.0 permite uso comercial con atribución ("Gapiring Nano by Gapi"); el código es MIT. El diseño y parte del runtime provienen de tiny-voca (Apache-2.0), cuyos términos deben respetarse.
-- Solo se han medido cifras de rendimiento en CPU de escritorio; el comportamiento en móviles y SBC no está caracterizado.
+- El modelo lee uzbeko escrito en alfabeto latino; los números, fechas y cantidades deben escribirse como palabras, y la ortografía inglesa no se pronuncia como inglés. La librería Python añade un normalizador y un diccionario de lecturas inglesas; en JavaScript y con los archivos directos, esa normalización debe hacerse manualmente.
+- Una sola voz (`f1`) y un solo estilo neutro: no hay roles, estilos ni emociones (Gapiring Edge y Large sí los tienen).
+- Cada utterance se genera en una sola pasada, por lo que el audio empieza a sonar cuando termina la pasada completa; no hay streaming dentro de una misma frase.
+- Límite de 512 tokens y 32 s de audio por pasada; los runtimes trocean textos más largos en grupos de frases.
+- No hay mediciones de rendimiento en móviles ni en placas de un solo board; las cifras publicadas son de CPU de escritorio.
+- Riesgo de alucinación no aplicable en el sentido habitual de modelos de lenguaje, pero sí puede haber errores de pronunciación en palabras no cubiertas por el diccionario o en texto no normalizado.
+- Licencia CC BY 4.0 para el modelo y el diccionario: permite uso comercial con atribución ("Gapiring Nano by Gapi"); el código es MIT. El diseño del modelo y partes del runtime provienen de tiny-voca (Apache-2.0), cuyo texto de licencia se incluye en `LICENSE-tiny-voca`.
+- El repositorio figura con 0,0 GB de tamaño y 0 descargas en la información proporcionada, lo que sugiere un modelo recién publicado y con poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/islomov/gapi-uz-gapiring-nano-v1
-- Modelo hermano Gapiring Edge: https://huggingface.co/islomov/gapi-uz-gapiring-v1
-- Proyecto tiny-voca (diseño base): https://github.com/n4ze3m/tiny-voca
+- Hugging Face: https://huggingface.co/islomov/gapi-uz-gapiring-nano-v1
+- Gapiring Edge (modelo hermano): https://huggingface.co/islomov/gapi-uz-gapiring-v2
+- tiny-voca (base del diseño y partes del runtime): https://github.com/n4ze3m/tiny-voca
 - Ejemplos de audio: https://huggingface.co/islomov/gapi-uz-gapiring-nano-v1/resolve/main/examples/parking.mp3 y https://huggingface.co/islomov/gapi-uz-gapiring-nano-v1/resolve/main/examples/queue.mp3
-- Librería Python `gapiring`: disponible vía `pip install gapiring` (a partir de 0.2.0)
-- Librería JavaScript `gapiring`: disponible vía `npm install gapiring`

@@ -2,93 +2,108 @@
 
 ## Resumen
 
-`sef1/android-ui-action-scorer-history-comparison` es un repositorio de investigación que contiene dos checkpoints emparejados de un clasificador ModernBERT diseñado para puntuar y ordenar acciones candidatas en pantallas de Android. El modelo resuelve un problema concreto dentro del ámbito de los agentes que operan interfaces móviles: dada una pantalla, un objetivo de tarea y, opcionalmente, un historial de acciones previas, estimar qué acción candidata es la más probable como siguiente paso correcto. Lo desarrolla el usuario `sef1` y se publica como material de investigación, no como un producto listo para producción.
+`sef1/android-ui-action-scorer-history-comparison` es un repositorio de investigación que publica dos checkpoints emparejados de un clasificador/reranker basado en ModernBERT, entrenados para puntuar acciones candidatas en interfaces de Android. El objetivo del experimento es aislar el efecto de incluir historial de acciones previas: un brazo (`no_history`) puntúa cada candidato usando solo el objetivo de la tarea y el resumen de la pantalla actual, mientras que el otro (`history6`) añade las seis acciones anteriores en bruto en orden cronológico. Ambos brazos parten del mismo checkpoint inicial, usan los mismos datos (109.114 presentaciones de pantalla, dos épocas) y la misma configuración de optimizador.
 
-La relevancia del repositorio es metodológica: compara dos variantes idénticas en todo salvo en el uso de historial. La variante `no_history` no recibe acciones previas; la variante `history6` recibe hasta seis acciones crudas anteriores en orden cronológico. Ambas se entrenaron con la misma semilla, orden de datos, optimizador y checkpoint de partida, lo que permite aislar el efecto del historial. El resultado reportado es una mejora de 21 aciertos sobre 1.911 casos (de 69,754% a 70,853% de precisión), es decir, 1,099 puntos porcentuales en una comparación de una sola semilla.
+La relevancia es metodológica más que de producto: el autor reporta que añadir seis acciones previas mejora la precisión de validación de 72,527% a 75,667% (60 aciertos más sobre 1.911 casos multi-candidato, +3,140 puntos porcentuales, IC bootstrap del 95% [1,826; 4,432]). El modelo es un ModernBERT de 22 capas, dimensión oculta 384 y 6 cabezas de atención, con pooling por media y una cabeza escalar, adaptado con atención asimétrica personalizada para que el prefijo (objetivo, historial y pantalla) se codifique una sola vez y se reutilice su K/V por capa en cada rama de candidato.
 
-Arquitectónicamente es un transformer ModernBERT de 22 capas, dimensión oculta 384 y 6 cabezas de atención, con pooling de media y una cabeza escalar. El contexto total está acotado a 607 tokens incluyendo marcadores, repartidos en secciones con topes fijos (objetivo 80, historial 255, pantalla 192, candidato 77). Los pesos están en safetensors y el repo ocupa 1,2 GB.
+El repositorio no es un agente Android de extremo a extremo, ni un runtime móvil, ni una release GGUF: es un artefacto de investigación con un wrapper de referencia en FP32 para CPU/CUDA. El tamaño del repo es de 2,3 GB, lo que refleja los dos conjuntos de pesos y tokenizadores en carpetas separadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder), clasificador con mean pooling y cabeza escalar |
-| Parametros totales | no disponible (22 capas, hidden 384, 6 cabezas de atención) |
+| Arquitectura | ModernBERT (encoder transformer), 22 capas, hidden 384, 6 cabezas de atención, pooling por media + cabeza escalar |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 607 tokens totales incluyendo marcadores (objetivo 80, historial 255, pantalla 192, candidato 77, especiales de par 3); padding dinámico por pantalla |
-| Tipos de cuantizacion | no disponible; el autor indica que la conversión a GGUF y la cuantización requieren validación separada de paridad de logits |
-| Idiomas soportados | en (inglés) |
-| Licencia | no disponible; el modelo base mmBERT es MIT, el dataset AndroidControl tiene conflicto entre Apache 2.0 y una cláusula de uso no comercial en su datasheet |
-| Formato de pesos | safetensors (con `SHA256SUMS` para integridad) |
+| Longitud de contexto | 607 tokens máximo por par (caps: goal 80, history 255, screen 192, candidate 77, especiales de par 3); padding dinámico por pantalla |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se ha validado equivalente GGUF) |
+| Idiomas soportados | en |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (carpetas separadas `no_history` y `history6`, cada una con su tokenizador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de 22 capas con dimensión oculta 384 y 6 cabezas de atención, seguido de mean pooling y una cabeza escalar que produce una puntuación por par (contexto, candidato). La innovación técnica principal es una atención asimétrica personalizada: las consultas del prefijo (objetivo, historial y pantalla) no pueden leer los tokens del candidato, de modo que el prefijo se codifica una sola vez y sus K/V por capa se reutilizan para ramas independientes de candidatos. Esto reduce el coste de evaluar hasta 32 candidatos por pantalla. El autor advierte explícitamente que usar `AutoModelForSequenceClassification` estándar no reproduce este comportamiento; el código de referencia está en `shared_attention.py` y `score.py`.
+El modelo es un clasificador ModernBERT con pooling por media y una cabeza escalar que produce una puntuación por par (prefijo, candidato). La innovación técnica clave es una atención asimétrica personalizada: las queries del prefijo son independientes del candidato y no pueden leer tokens del candidato, de modo que la evaluación codifica el prefijo una vez y reutiliza su K/V por capa para ramas de candidato independientes. Esta operación está implementada en `shared_attention.py`, y `score.py` actúa como wrapper de referencia FP32/math con la misma tokenización por secciones y los mismos caps. El autor advierte explícitamente de que usar `AutoModelForSequenceClassification(...)(...)` de forma ordinaria no es equivalente.
 
-El entrenamiento usó 54.557 pantallas durante una época con semilla 0, FP32 en pesos y estados AdamW, forward en BF16, cross-entropy en FP32, AdamW con learning rate 2e-5, weight decay 0,01, gradient clipping 1 y 4 pantallas por actualización con acumulación de pérdida por pantalla. Cada pantalla tiene hasta 32 candidatos y el entrenamiento usa pares independientes completos con las máscaras asimétricas de referencia, no el cálculo con prefijo compartido. No hubo segunda época ni selección de checkpoint por validación. La evaluación se hizo con scoring cacheado FP32/math SDPA y puertas numéricas frente a la referencia de pares completos. Las entradas combinan objetivo de tarea, historial opcional de hasta seis acciones crudas en JSON, resumen de pantalla actual y cada candidato ordenado; no se incluye instrucción humana del paso actual ni enriquecimiento con texto objetivo.
+El entrenamiento usa pesos y estados de AdamW en FP32, forward en BF16, entropía cruzada en FP32, AdamW con learning rate 2e-5, weight decay 0,01 y gradient clipping 1, con 4 pantallas por actualización y acumulación de pérdida por pantalla. Cada pantalla tiene hasta 32 candidatos y el entrenamiento usa pares independientes completos con las máscaras asimétricas de referencia, no el cálculo de prefijo compartido. Se ejecutan dos épocas sobre las mismas 54.557 pantallas por brazo: orden con semilla 0 en la época 1 y semilla 1 en la época 2. Cada brazo reanuda sus propios pesos, momentos de AdamW y estado RNG, manteniendo el learning rate en 2e-5 sin nueva planificación. No se ejecutó una época 3 y los endpoints son fijos, no seleccionados por mejor validación.
+
+La entrada completa es el objetivo de la tarea, un JSON opcional de acciones previas en bruto y un resumen de la pantalla actual, emparejados con cada texto de candidato ordenado. No se incluye instrucción humana del paso actual. El historial contiene exactamente las últimas hasta seis acciones originales, en orden cronológico, incluyendo navegación, esperas y acciones no emparejadas, sin enriquecimiento de texto objetivo ni resultados inferidos. Las secuencias de episodio se cortan estrictamente antes del objetivo t y nunca incluyen etiquetas de acción actuales o futuras. En el wrapper, el campo `screen` debe ser el resumen preparado a partir de la lista ordenada de candidatos unida por ` ; `, no XML de accesibilidad en bruto; la preparación original limita ese resumen a 800 caracteres.
 
 ## Capacidades
 
-- Puntuación y ranking de acciones candidatas sobre pantallas de Android, no generación libre de acciones.
-- Condicionamiento por objetivo de tarea (hasta 80 tokens) y resumen de pantalla (hasta 192 tokens).
-- Uso opcional de historial de hasta seis acciones previas crudas, cronológicas, incluyendo navegación, esperas y acciones no emparejadas.
-- Evaluación eficiente de múltiples candidatos por pantalla mediante prefijo compartido y atención asimétrica.
-- Soporte de tooling de referencia en CPU y CUDA en FP32/math con `score.py`.
-- Capacidad multilingüe: solo inglés.
-- No soporta tool calling, function calling, agentes multi-paso autónomos, visión, audio ni modo de razonamiento explícito.
+- Puntuación y reranking de acciones candidatas para interfaces de Android, dado un objetivo de tarea y un resumen de pantalla.
+- Condicionamiento opcional por historial: hasta seis acciones previas en bruto, en orden cronológico, incluyendo acciones de navegación, espera y no emparejadas.
+- Evaluación con prefijo compartido: codificación única del prefijo y reutilización de K/V por capa para cada candidato, lo que reduce el coste de puntuar listas largas de candidatos.
+- Soporte de listas de hasta 32 candidatos por pantalla en el formato de entrenamiento.
+- Capacidad de comparación controlada entre condiciones (con y sin historial) mediante dos checkpoints emparejados.
+- No incluye generación de texto libre, tool calling, function calling, razonamiento multi-paso autónomo, visión, audio ni modo de pensamiento.
+- Capacidades multilingües: solo inglés (`en`).
 
 ## Casos de uso
 
-- Investigación sobre el valor del historial en agentes de UI: comparar `no_history` y `history6` con entradas idénticas permite medir el coste y la ganancia de incluir acciones previas en el ranking de candidatos.
-- Ranking de candidatos en pipelines de evaluación offline de AndroidControl: usar el checkpoint como scorer para ordenar las acciones propuestas por otro componente y medir precisión sobre conjuntos fijos de 2.000 ejemplos.
-- Análisis de ablación controlada: al compartir semilla, orden de entrenamiento y checkpoint inicial, sirve para aislar variables en experimentos académicos sobre memoria de acciones en agentes móviles.
-- Prototipado de selectores de acción en asistentes de accesibilidad: puntuar candidatos extraídos de la pantalla para priorizar la siguiente acción en un flujo guiado, siempre con validación adicional.
-- Estudio de eficiencia de atención con prefijo compartido: el código de `shared_attention.py` sirve como referencia para implementar y validar variantes cacheadas frente a pares completos.
-- Referencia de reproducibilidad numérica: las puertas de paridad (1,53e-5 entre scoring cacheado y pares completos en CPU FP32/math) son útiles para validar portes a otros runtimes antes de desplegar.
-- Base para experimentos de destilación o adaptación a otros dominios de UI, partiendo de un encoder compacto de 22 capas y 384 de dimensión oculta.
+- Investigación sobre el valor del historial en agentes de interfaz: usar los dos checkpoints emparejados para medir cuánto aporta el historial de acciones en la selección de la siguiente acción, manteniendo fijos datos, orden de entrenamiento y optimizador. Es el caso de uso principal declarado por el autor.
+- Reranking de candidatos en un pipeline de automatización de pruebas de UI Android: dado un objetivo y la pantalla actual, puntuar una lista ordenada de nodos candidatos y elegir el de mayor puntuación, integrando el scorer como etapa de ranking dentro de un agente existente.
+- Análisis de ablaciones de diseño de features: comparar `no_history` frente a `history6` con ejemplos preparados idénticos para decidir si el coste de mantener y serializar historial de acciones se justifica en un sistema concreto.
+- Evaluación reproducible de investigación: el repositorio incluye `epoch2_comparison.json` y `native_parity.json`, y el commit de la época 1 es inmutable, lo que permite reproducir métricas y comparar endpoints congelados.
+- Estudio de atención asimétrica y prefijo compartido: reutilizar `shared_attention.py` como referencia para implementar scoring con caché de K/V de prefijo en otros clasificadores de pares.
+- Referencia de integración en CPU/CUDA: usar `score.py` con `example_input.json` para validar el formato de entrada, los caps de tokens y la paridad numérica antes de portar el scorer a otro runtime.
+- Línea base para experimentos de historial más largo: el autor indica que el checkpoint `history10` no está incluido en esta release, por lo que estos dos brazos sirven como punto de partida para comparar configuraciones de historial adicionales.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Pantallas de entrenamiento | Validación correcta | Precisión |
-|---|---:|---:|---:|
-| no_history | 54.557, una época | 1.333 / 1.911 | 69,754% |
-| history6 | 54.557, una época | 1.354 / 1.911 | 70,853% |
+Métricas de validación reportadas por el autor (conjunto fijo de los primeros 2.000 ejemplos oficiales de IDD, con 1.911 casos multi-candidato primarios):
 
-La métrica principal excluye los 89 ejemplos de un solo candidato, que son predicciones forzadas. La comparación es de una sola semilla y el propio autor indica que no es evidencia de que cada acción adicional ayude. Los candidatos están asistidos por etiquetas (los nodos gold sobreviven al tope y pueden insertarse acciones gold sintéticas), por lo que la precisión es un resultado de ranking de candidatos en investigación, no de generación limpia para despliegue. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Checkpoint | Pantallas de entrenamiento | Correctos en validación primaria | Precisión |
+|---|---:|---:|---:|
+| no_history (época 2) | 109.114 presentaciones, dos épocas | 1.386 / 1.911 | 72,527% |
+| history6 (época 2) | 109.114 presentaciones, dos épocas | 1.446 / 1.911 | 75,667% |
+| no_history (época 1) | 109.114 presentaciones, dos épocas | 1.333 / 1.911 | 69,754% |
+| history6 (época 1) | 109.114 presentaciones, dos épocas | 1.354 / 1.911 | 70,853% |
+
+Diferencia en época 2: 60 aciertos más, +3,140 puntos porcentuales, con IC bootstrap del 95% agrupado por episodio de [1,826; 4,432] puntos porcentuales. El autor aclara que este intervalo describe el muestreo de episodios de evaluación, no la variación entre semillas de entrenamiento, y que no se aplicó ajuste por multiplicidad. Los 89 ejemplos de candidato único son predicciones forzadas y quedan excluidos de la métrica primaria. El autor también advierte de que esto no es evidencia de que cada acción adicional ayude.
+
+Paridad numérica: en CUDA, con tres entradas reales de validación por brazo, las puntuaciones cacheadas frente a la referencia asimétrica completa coincidieron dentro de 2,67e-5 (no_history) y 1,15e-5 (history6). La referencia empaquetada parametrizada por dispositivo pasó previamente una comprobación CPU FP32/math sobre los pesos de época 1, con tres entradas reales por brazo, dentro de 1,53e-5 y predicciones coincidentes con las guardadas en CUDA; esa prueba de CPU no se ha repetido sobre los pesos de época 2.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 22 capas y hidden 384 el modelo es pequeño, pero el repo pesa 1,2 GB por incluir dos checkpoints y tokenizers.
-- GPU recomendadas: no disponibles; el autor solo menciona evaluación en CPU y CUDA en FP32/math.
-- Cabe en GPU de consumo: probablemente sí por tamaño, pero no hay medición publicada de latencia ni de memoria en GPU de consumo.
-- Opciones de despliegue: el wrapper de referencia `score.py` (CPU/CUDA, FP32/math); vLLM, llama.cpp, Ollama o TGI no están validados. La conversión a GGUF no ha sido validada y requiere paridad de logits separada.
-- Latencia y throughput: no disponibles; el autor indica que la medición de tiempos debe incluir el trabajo de prefijo compartido además de los candidatos, y que el wrapper no constituye una afirmación de benchmark.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repo ocupa 2,3 GB e incluye dos checkpoints con pesos y tokenizadores; con 22 capas, hidden 384 y 6 cabezas, el modelo es pequeño para los estándares actuales, pero no se publica un desglose de parámetros ni una medición de VRAM.
+- GPU recomendadas: no disponible. El autor solo documenta comprobaciones en CUDA y una referencia previa en CPU FP32/math; no especifica modelos de GPU.
+- Cabe en GPU de consumo: no confirmado en la información disponible; no hay mediciones publicadas.
+- Opciones de despliegue: `score.py` como wrapper de referencia CPU/CUDA FP32/math, con `shared_attention.py` para las operaciones de atención asimétrica y prefijo compartido. El autor indica explícitamente que no es una release GGUF, que no hay runtime móvil y que no se ha validado un equivalente GGUF. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El autor señala que no es una medición optimizada de latencia en teléfono y que los tiempos deben incluir el trabajo de prefijo compartido además de los candidatos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sef1/android-ui-action-scorer-history-comparison | 22 capas, hidden 384 | 607 tokens | Ranking de acciones UI Android | No disponible (base MIT, dataset con conflicto) | Hugging Face, 0 descargas |
-| mmBERT (modelo base) | no disponible | no disponible | Encoder multilingüe general | MIT | Público |
-| Alternativas de scoring de acciones UI | no disponible | no disponible | Ranking de acciones | no disponible | no disponible |
+No se han proporcionado datos de modelos comparables en la información disponible. La comparativa interna relevante es entre los dos brazos del propio repositorio:
 
-No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
+| Aspecto | no_history | history6 |
+|---|---|---|
+| Entrada de historial | marcador de historial vacío | hasta 6 acciones previas en bruto |
+| Precisión época 2 | 72,527% (1.386/1.911) | 75,667% (1.446/1.911) |
+| Precisión época 1 | 69,754% (1.333/1.911) | 70,853% (1.354/1.911) |
+| Cap de tokens de historial | mismo cap reservado, no reasignado a la pantalla | 255 tokens |
+| Datos y configuración | idénticos | idénticos |
+| Licencia | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un agente Android de extremo a extremo, ni un runtime móvil, ni una release GGUF; es un scorer de investigación.
-- El uso de `AutoModelForSequenceClassification` estándar no reproduce el comportamiento: la atención asimétrica personalizada no está codificada en la configuración ordinaria, por lo que hay que mantener código y pesos juntos.
-- La evaluación usa candidatos asistidos por etiquetas y un resumen de pantalla construido a partir de esos candidatos; la precisión no refleja generación limpia en producción.
-- Comparación de una sola semilla; no se reclama replicación con otras semillas.
-- El conjunto de evaluación se ha usado para investigación iterativa, lo que puede inflar la métrica.
-- Sesgos conocidos: no documentados; el modelo solo maneja inglés y datos de AndroidControl.
-- Riesgo de alucinación: aplica al ranking de candidatos, no a generación de texto; no se reportan tasas de error específicas.
-- Licencia: el modelo base mmBERT es MIT, pero el dataset AndroidControl tiene un conflicto entre Apache 2.0 y una cláusula de uso no comercial en su datasheet; la aplicabilidad a la redistribución de pesos fine-tuned no está resuelta.
-- La conversión a GGUF y la cuantización requieren validación de paridad de logits; un archivo cargable no es suficiente.
-- No hay medición de latencia en teléfono ni evaluación completa de precisión en CPU.
+- No es un agente Android de extremo a extremo, ni un runtime móvil, ni una release GGUF; es un artefacto de investigación con dos checkpoints de scoring.
+- Las listas de candidatos son asistidas por etiqueta: los nodos dorados sobreviven al cap y pueden insertarse acciones doradas sintéticas. El resumen de pantalla se construye a partir de esos candidatos, por lo que la precisión es un resultado de ranking de candidatos en investigación, no de generación de acciones limpia para despliegue.
+- El conjunto de evaluación es un conjunto fijo de los primeros 2.000 ejemplos oficiales de IDD y se ha usado para iteración; el autor lo advierte explícitamente.
+- No usar `AutoModelForSequenceClassification(...)(...)` de forma ordinaria y asumir equivalencia: los pesos se adaptaron con atención asimétrica personalizada y el cálculo de prefijo compartido no es idéntico al forward estándar.
+- El intervalo de confianza reportado describe el muestreo de episodios de evaluación, no la variación entre semillas de entrenamiento, y no se aplicó ajuste por multiplicidad.
+- La mejora de +3,140 puntos porcentuales no implica que cada acción adicional ayude; el checkpoint `history10` no está incluido en esta release.
+- La prueba de paridad en CPU se hizo sobre los pesos de época 1 y no se ha repetido sobre los pesos de época 2; no es una evaluación completa de precisión en CPU.
+- El campo `screen` debe ser el resumen preparado a partir de la lista ordenada de candidatos unida por ` ; `, no XML de accesibilidad en bruto, y la preparación original limita ese resumen a 800 caracteres.
+- El ejemplo incluido es sintético y solo demuestra la interfaz; no constituye una afirmación de benchmark.
+- Los estados del optimizador, los datos en bruto, los registros de entrenamiento y la información privada se excluyen intencionadamente.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido.
+- Solo inglés; no hay soporte multilingüe declarado.
+- Riesgo de alucinación y sesgos: no se han documentado sesgos específicos en la información disponible, pero el modelo puntúa candidatos predefinidos y no genera texto libre, por lo que el riesgo se traslada a la selección de candidatos y a la calidad de las listas asistidas por etiqueta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sef1/android-ui-action-scorer-history-comparison
-- Dataset AndroidControl (upstream): https://github.com/google-research/google-research/tree/master/android_control
-- Cuestión de licencia del dataset: https://github.com/google-research/google-research/issues/3471
+- Repositorio en Hugging Face: https://huggingface.co/sef1/android-ui-action-scorer-history-comparison
+- Commit inmutable de la release de época 1: https://huggingface.co/sef1/android-ui-action-scorer-history-comparison/commit/9ca1c352c0f69fab1137274162486282e17d2abb

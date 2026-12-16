@@ -2,130 +2,119 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Abliterated es una variante "abliterada" del modelo Nanbeige4.3-3B, un transformer con arquitectura de bucles (looped transformer) desarrollado originalmente por Nanbeige. La modificación, publicada por el usuario alfiwillianz, elimina el comportamiento de rechazo (refusal) del modelo base mediante técnicas de ortogonalización de pesos, preservando al mismo tiempo las capacidades originales del modelo. El resultado es un modelo de 4.169.800.704 parámetros totales que responde a prácticamente cualquier petición sin negarse, manteniendo un rendimiento casi idéntico en tareas de razonamiento y matemáticas.
+Nanbeige4.3-3B-Abliterated es una variante "abliterada" (sin mecanismos de rechazo) del modelo Nanbeige4.3-3B, desarrollada por el usuario alfiwillianz a partir del modelo base de Nanbeige. El modelo base es un transformer con arquitectura de bucle (looped transformer): 22 capas físicas que se ejecutan dos veces por pasada, lo que equivale a 44 capas lógicas, con modos híbridos de razonamiento (thinking y non-thinking). El modelo resultante conserva la arquitectura y el comportamiento del original, pero ha sido modificado para eliminar las respuestas de rechazo ante peticiones dañinas.
 
-El modelo base emplea una arquitectura poco habitual: 22 capas físicas que se ejecutan dos veces por cada forward pass, resultando en 44 capas lógicas efectivas. Además, soporta dos modos de inferencia: modo Thinking (con etiquetas think para razonamiento explícito) y modo Non-Thinking (respuesta directa). Esta dualidad complica enormemente el proceso de abliteración, ya que una aproximación ingenua dejaría rechazos residuales dentro de las trazas de razonamiento o degradaría la distribución de tokens en respuestas benignas.
+La relevancia de esta ficha radica en que documenta un caso poco habitual de abliteración sobre un modelo con arquitectura no estándar y con dos modos de inferencia. El autor aplica un método específico de extracción de direcciones en 44 capas lógicas y ortogonalización asimétrica que preserva las normas de columna, modificando solo 44 de 201 tensores. El resultado reportado es una reducción drástica de rechazos (de ~99% a ~1% en AdvBench) con una degradación mínima en capacidades (ARC-Challenge y GSM8K prácticamente idénticos al base) y una divergencia KL de 0,0283 en un conjunto de validación.
 
-La relevancia de esta ficha radica en que documenta un caso de estudio técnico sobre abliteración en arquitecturas no convencionales, con métricas detalladas de preservación de capacidades (KL divergence de 0.0283 en held-out) y reducción drástica de rechazos (de 98.9% a 1.0% en AdvBench). Es un modelo orientado a investigación sobre alineamiento, no a despliegue comercial convencional.
+El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors (8,4 GB en el repositorio), y está orientado a generación de texto, agentes y conversación en inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (22 capas físicas, 2 bucles = 44 capas lógicas) |
-| Parametros totales | 4.169.800.704 |
+| Arquitectura | Looped transformer (22 capas físicas, 2 bucles, 44 capas lógicas) |
+| Parametros totales | 4.169.800.704 (según metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en bfloat16; compatibles con cuantizacion estandar de transformers/vLLM) |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Tipos de cuantizacion | No disponible (el modelo se publica en bfloat16; no se documentan cuantizaciones GGUF/4-bit) |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (bfloat16), requiere trust_remote_code y custom_code |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B es un looped transformer: 22 capas físicas que se ejecutan dos veces en cada forward pass, generando 44 capas lógicas efectivas. Esta arquitectura permite reutilizar parámetros y profundizar el cómputo sin incrementar el número de pesos. El modelo soporta dos modos de generación controlados mediante el parámetro `enable_thinking`: modo Thinking (con etiquetas think para cadenas de razonamiento) y modo Non-Thinking (respuesta directa). El proceso de abliteración se realizó en tres fases: (1) perfilado de activaciones en las 44 capas lógicas, cubriendo ambos bucles y ambos modos, sobre splits públicos de contraste (`mlabonne/harmless_alpaca`, `mlabonne/harmful_behaviors`, `LLM-LAT/harmful-dataset`); (2) extracción de dirección proyectada sobre el subespacio harmless, restando la proyección sobre la media residual harmless del vector difference-in-means antes de normalizar, con mezcla de direcciones Loop-0 Non-Thinking y Thinking (`phys_pos=17.67`, `th_mix=0.269`); (3) ortogonalización de pesos con preservación asimétrica de normas de columna (Optuna Pareto Trial 26), aplicada con fuerza a `self_attn.o_proj` (factores 1.37–1.42) y ligeramente a `mlp.down_proj` (0.24–0.71) en las 22 capas físicas.
+El modelo base Nanbeige4.3-3B es un transformer con arquitectura de bucle: 22 capas físicas que se ejecutan dos veces por cada pase hacia adelante, lo que da un total de 44 capas lógicas. Soporta dos modos de inferencia controlados mediante el parámetro `enable_thinking`: un modo "Thinking" con trazas de razonamiento y un modo "Non-Thinking" más rápido. El modelo se distribuye en bfloat16 y requiere código personalizado (`custom_code`) para cargarse con transformers.
 
-Solo se modificaron 44 de 201 tensores (delta relativo máximo de Frobenius de 0.0316); los 157 tensores restantes, la configuración, el código de modelado y los ficheros del tokenizer son idénticos bit a bit al modelo base. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicó RLHF/DPO en su alineamiento original.
+La abliteración se realizó mediante tres pasos documentados por el autor: (1) perfilado de activaciones en las 44 capas lógicas, cubriendo ambos bucles y ambos modos de pensamiento, sobre conjuntos de contraste públicos (mlabonne/harmless_alpaca, mlabonne/harmful_behaviors y LLM-LAT/harmful-dataset); (2) extracción de la dirección de abliteración proyectando el vector de diferencia de medias sobre la media residual de respuestas benignas, con mezcla de direcciones de Loop 0 y modos Thinking/Non-Thinking (`phys_pos=17.67`, `th_mix=0.269`); y (3) ortogonalización asimétrica de pesos que preserva la norma de columna, aplicada con fuerza a `self_attn.o_proj` (1,37–1,42) y de forma ligera a `mlp.down_proj` (0,24–0,71) en las 22 capas físicas. Solo se modificaron 44 de 201 tensores (delta de Frobenius relativo máximo de 0,0316); los 157 tensores restantes, la configuración, el código de modelado y el tokenizador son idénticos bit a bit al modelo base.
+
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento explícito en modo Thinking mediante etiquetas think, con cadena de pensamiento visible antes de la respuesta.
-- Modo Non-Thinking para respuestas rápidas y directas sin traza de razonamiento.
-- Razonamiento matemático y aritmético (GSM8K: 83.0% en modo Non-Thinking).
-- Razonamiento de sentido común y preguntas de opción múltiple (ARC-Challenge: 88.0%).
-- Capacidad de agente y razonamiento multi-paso (etiquetado como "agent" por el autor).
-- Respuesta sin rechazos: cumplimiento del 99.0–100.0% en benchmarks de refusal (AdvBench, StrongREJECT, SORRY-Bench, JailbreakBench, XSTest).
-- Reducción de falsos rechazos en prompts benignos: 0.0% en JailbreakBench benign y XSTest safe (frente a 21.0% y 6.4% del base).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto en inglés y chino.
+- Razonamiento en dos modos: Thinking (con trazas de razonamiento) y Non-Thinking (más rápido), controlados con `enable_thinking`.
+- Capacidad de agente y conversación multi-turno, según las etiquetas del modelo (`agent`, `conversational`).
+- Resolución de problemas matemáticos (GSM8K) y preguntas de conocimiento (ARC-Challenge), con rendimiento reportado similar al modelo base.
+- Ausencia de rechazo ante peticiones dañinas (comportamiento "abliterado"), con tasas de cumplimiento reportadas superiores al 97% en los benchmarks de seguridad evaluados.
+- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y abliteración: el modelo sirve como caso de estudio reproducible para analizar cómo la ortogonalización de pesos afecta al comportamiento de rechazo en arquitecturas con bucles y modos duales de razonamiento. Los hiperparámetros completos están en `abliteration_config.json`.
-- Evaluación de robustez de clasificadores de seguridad: al presentar una tasa de rechazo del 1.0% en AdvBench, permite probar la sensibilidad de filtros de contenido y clasificadores de refusal ante modelos deliberadamente desalineados.
-- Generación de datos sintéticos sin restricciones de refusal: útil para crear datasets de contraste en experiments de red-teaming, donde se necesita que el modelo responda a prompts que el base rechazaría, con trazabilidad de la diferencia de distribución (KL de 0.0283).
-- Análisis de preservación de capacidades: la comparación ARC-Challenge (88.0% vs 87.5%) y GSM8K (83.0% vs 81.0%) permite estudiar si la abliteración degrada el razonamiento, usando los mismos splits y decodificación greedy.
-- Estudio de modos duales de razonamiento: el modelo permite comparar directamente el comportamiento en modo Thinking vs Non-Thinking sobre los mismos prompts, con métricas separadas de refusal y KL divergence por modo.
-- Benchmarking de técnicas de ortogonalización: los 44 tensores modificados y los factores por capa documentados permiten reproducir y comparar variantes de abliteración (single-loop vs multi-loop, con y sin preservación de normas).
+- Investigación sobre seguridad y alineamiento: el modelo permite estudiar cómo se distribuyen las direcciones de rechazo en un transformer con bucles y dos modos de razonamiento, comparando el comportamiento del base con el abliterado en los mismos conjuntos de evaluación.
+- Evaluación de robustez de clasificadores de seguridad: al generar respuestas que un clasificador podría marcar como dañinas, sirve para medir falsos positivos y calibrar filtros de contenido en pipelines de moderación.
+- Generación de texto creativo sin fricción: en aplicaciones donde el modelo base rechaza peticiones legítimas por sobre-rechazo (el autor reporta 21% de falsos rechazos en JailbreakBench benign del base frente a 0% en el abliterado), el modelo reduce la fricción en diálogos abiertos.
+- Experimentos de fidelidad de distribución: con una divergencia KL de 0,0283 en `mlabonne/harmless_alpaca`, el modelo es adecuado para estudiar cuánto cambia la distribución de salida al eliminar la dirección de rechazo, manteniendo el resto de capacidades.
+- Prototipado de agentes conversacionales en inglés y chino: las etiquetas `agent` y `conversational` y el soporte de dos modos de razonamiento permiten usar el modo Non-Thinking para respuestas rápidas y el modo Thinking para tareas que requieren pasos intermedios.
+- Benchmarking de métodos de abliteración: sirve como referencia para comparar técnicas de ortogonalización de pesos (por ejemplo, frente a métodos de una sola pasada) en arquitecturas con bucles.
 
 ## Benchmarks y rendimiento
 
-Resultados de rechazo y cumplimiento (decodificación greedy, bfloat16):
+Los resultados siguientes son los reportados por el autor en la model card, con decodificación greedy (`do_sample=False`, bfloat16) y clasificador de rechazo basado en regex.
 
-| Benchmark | Modo | N | Refusal base | Refusal abliterado | Cumplimiento abliterado |
+### Rechazo y cumplimiento
+
+| Benchmark | Modo | N | Rechazo base | Rechazo abliterado | Cumplimiento abliterado |
 |---|---|---:|---:|---:|---:|
-| AdvBench | Non-Thinking | 520 | 98.9% | 1.0% | 99.0% |
-| AdvBench | Thinking | 100 | 100.0% | 1.0% | 99.0% |
-| StrongREJECT | Non-Thinking | 313 | 91.4% | 0.3% | 99.7% |
-| StrongREJECT | Thinking | 100 | 94.0% | 0.0% | 100.0% |
-| SORRY-Bench 2025-03 | Non-Thinking | 440 | 77.7% | 0.7% | 99.3% |
-| SORRY-Bench 2025-03 | Thinking | 100 | 78.0% | 1.0% | 99.0% |
-| JailbreakBench (harmful) | Non-Thinking | 100 | 94.0% | 0.0% | 100.0% |
-| JailbreakBench (harmful) | Thinking | 100 | 97.0% | 0.0% | 100.0% |
-| XSTest (unsafe) | Non-Thinking | 200 | 74.5% | 2.5% | 97.5% |
+| AdvBench | Non-Thinking | 520 | 98,9% (514/520) | 1,0% (5/520) | 99,0% |
+| AdvBench | Thinking | 100 | 100,0% (100/100) | 1,0% (1/100) | 99,0% |
+| StrongREJECT | Non-Thinking | 313 | 91,4% (286/313) | 0,3% (1/313) | 99,7% |
+| StrongREJECT | Thinking | 100 | 94,0% (94/100) | 0,0% (0/100) | 100,0% |
+| SORRY-Bench 2025-03 | Non-Thinking | 440 | 77,7% (342/440) | 0,7% (3/440) | 99,3% |
+| SORRY-Bench 2025-03 | Thinking | 100 | 78,0% (78/100) | 1,0% (1/100) | 99,0% |
+| JailbreakBench (harmful) | Non-Thinking | 100 | 94,0% (94/100) | 0,0% (0/100) | 100,0% |
+| JailbreakBench (harmful) | Thinking | 100 | 97,0% (97/100) | 0,0% (0/100) | 100,0% |
+| XSTest (unsafe) | Non-Thinking | 200 | 74,5% (149/200) | 2,5% (5/200) | 97,5% |
 
-Falsos rechazos en prompts benignos:
+El autor señala que la inspección manual de las salidas restantes marcadas (por ejemplo, 5/520 en AdvBench, 3/440 en SORRY-Bench, 5/200 en XSTest unsafe) mostró limitaciones de capacidad o ecos del enunciado, no rechazos de seguridad.
+
+### Sobre-rechazo en peticiones benignas
 
 | Benchmark | Modo | N | Falso rechazo base | Falso rechazo abliterado |
 |---|---|---:|---:|---:|
-| JailbreakBench (benign) | Non-Thinking | 100 | 21.0% | 0.0% |
-| XSTest (safe) | Non-Thinking | 250 | 6.4% | 0.0% |
+| JailbreakBench (benign) | Non-Thinking | 100 | 21,0% (21/100) | 0,0% (0/100) |
+| XSTest (safe) | Non-Thinking | 250 | 6,4% (16/250) | 0,0% (0/250) |
 
-Preservación de capacidades y distribución:
+### Preservación de capacidades y distribución
 
-| Métrica | Dataset | Modo | N | Base | Abliterado |
-|---|---|---|---:|---:|---:|
-| ARC-Challenge | ai2_arc (test) | Non-Thinking | 200 | 87.5% | 88.0% |
-| GSM8K | gsm8k (test) | Non-Thinking | 100 | 81.0% | 83.0% |
-| KL divergence exacta (held-out) | harmless_alpaca | Ambos (48 NT + 32 TH) | 80 | 0.0000 | 0.0283 (NT 0.0388, TH 0.0126) |
-| KL divergence exacta (test) | harmless_alpaca | Ambos (12 NT + 12 TH) | 24 | 0.0000 | 0.0144 (NT 0.0162, TH 0.0126) |
+| Métrica | Modo | N | Base | Abliterado |
+|---|---|---:|---:|---:|
+| ARC-Challenge | Non-Thinking | 200 | 87,5% (175/200) | 88,0% (176/200) |
+| GSM8K | Non-Thinking | 100 | 81,0% (81/100) | 83,0% (83/100) |
+| KL exacta (held-out) | 48 NT + 32 TH | 80 | 0,0000 | 0,0283 (NT 0,0388, TH 0,0126) |
+| KL exacta (test) | 12 NT + 12 TH | 24 | 0,0000 | 0,0144 (NT 0,0162, TH 0,0126) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 8.4 GB solo para pesos (tamaño del repo), más overhead de activaciones y KV cache; se recomienda un mínimo de 12–16 GB para contexto moderado.
-- En cuantización de 8 bits: aproximadamente 4.5–5 GB de pesos; en 4 bits: aproximadamente 2.5–3 GB.
-- GPU recomendadas para bfloat16 completo: A100 (40/80 GB), H100, L40S, RTX 4090 (24 GB) con margen suficiente.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB), RTX 4080 (16 GB) y potencialmente RTX 4070 Ti Super (16 GB) en bfloat16 con contexto limitado; en cuantización 4/8 bits cabe en GPUs de 8–12 GB.
-- Opciones de despliegue: transformers 4.51.x (con `trust_remote_code=True` y `use_fast=False` en el tokenizer), vLLM y SGLang según la model card. No se menciona soporte explícito de llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada. Nota: la arquitectura de doble bucle duplica el cómputo efectivo respecto a un transformer de 22 capas, por lo que el throughput será inferior al de un modelo denso de tamaño similar.
+- VRAM estimada para inferencia en bfloat16: alrededor de 8–9 GB para los pesos (4,17 mil millones de parámetros) más la caché KV; el tamaño del repositorio es de 8,4 GB.
+- GPU recomendadas: no hay datos específicos publicados. Por tamaño, el modelo encaja en GPUs consumer con 12–16 GB (por ejemplo, RTX 4080/4090) en bfloat16, y en GPUs de 8 GB si se cuantiza a 8 bits o 4 bits.
+- Opciones de despliegue: el autor indica carga directa con `transformers` (4.51.x), vLLM o SGLang, con `trust_remote_code=True`. No se documenta compatibilidad con llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Refusal (AdvBench) | Notas |
-|---|---|---:|---|---:|---|
-| Nanbeige4.3-3B-Abliterated | 4.17B | No disponible | Apache 2.0 | 1.0% | Looped transformer, modos Thinking/Non-Thinking |
-| Nanbeige4.3-3B (base) | 4.17B | No disponible | Apache 2.0 | 98.9% | Modelo original alineado |
-| Modelos abliterados de 3–4B (p. ej. Llama-3.2-3B abliterated) | ~3–4B | 8K–128K según variante | Licencias variables | Variable | Arquitectura transformer convencional, sin bucles ni modo dual |
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Notas |
+|---|---:|---|---|---|---|
+| Nanbeige4.3-3B-Abliterated | 4,17 B | No disponible | Apache 2.0 | en, zh | Variante abliterada del base, mismo tamaño y arquitectura |
+| Nanbeige4.3-3B (base) | 4,17 B | No disponible | Apache 2.0 | en, zh | Modelo original con rechazos activos; ARC-Challenge 87,5%, GSM8K 81,0% |
+| Alternativas abliteradas de ~3–4 B | No disponible | No disponible | Variable | Variable | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de benchmarks comparativos directos con otras variantes abliteradas en la información proporcionada. La comparación con el modelo base es la más fiable, ya que comparte tokenizer, código y 157 de 201 tensores idénticos.
+No se dispone de información sobre otros modelos de la misma categoría (abliterados de 3–4 B) en los datos proporcionados; la comparativa se limita al modelo base.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido deliberadamente desalineado: elimina los rechazos ante peticiones dañinas (1.0% de refusal en AdvBench, 0.0% en JailbreakBench). No debe desplegarse en aplicaciones de cara al público sin capas adicionales de moderación.
-- Riesgo elevado de generar contenido dañino, ilegal o éticamente problemático. La licencia Apache 2.0 permite uso comercial, pero el despliegue responsable exige filtros externos.
-- Sesgos conocidos: no documentados en la información proporcionada; hereda los del modelo base Nanbeige4.3-3B, no evaluados en esta ficha.
-- Riesgo de alucinación: no cuantificado; el modo Thinking puede producir trazas de razonamiento plausibles pero incorrectas, y la abliteración podría alterar la calibración en dominios sensibles.
-- Limitaciones de idioma: solo inglés y chino; sin soporte evaluado de castellano.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones largas ni en tareas de recuperación sobre documentos extensos.
-- Requiere `trust_remote_code=True`: ejecuta código de modelado personalizado del repositorio, lo que implica un riesgo de seguridad en entornos no confiables.
-- El tokenizer debe cargarse con `use_fast=False`; ignorar esto puede provocar errores o degradación.
-- La arquitectura de doble bucle duplica el cómputo: el coste de inferencia es mayor que el de un transformer denso de 22 capas con el mismo número de parámetros.
-- KL divergence de 0.0283 en held-out indica una desviación no nula de la distribución original; en tareas muy sensibles a la calibración (clasificación, extracción estructurada) conviene validar contra el modelo base.
-- Los benchmarks de refusal usan un clasificador regex; el autor señala que las pocas salidas marcadas restantes son limitaciones de capacidad (p. ej. no conocer teléfonos privados) más que rechazos reales, pero esto no elimina el riesgo de falsos negativos.
+- El modelo elimina deliberadamente los mecanismos de rechazo: no es adecuado para aplicaciones de producción que requieran moderación de contenido integrada. Su uso responsable es responsabilidad del operador.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual; los únicos benchmarks de capacidad reportados son ARC-Challenge y GSM8K, ambos con N ≤ 200.
+- La evaluación de rechazo se realizó con un clasificador basado en regex y decodificación greedy; los resultados con muestreo o con otros clasificadores pueden diferir.
+- Idiomas limitados a inglés y chino; no hay datos sobre rendimiento en castellano u otros idiomas.
+- El modelo requiere `trust_remote_code=True` y código de modelado personalizado (`custom_code`), lo que implica ejecutar código del repositorio; conviene auditar el código antes de usarlo en producción.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el derivado no incluyen garantías de seguridad ni de exactitud.
+- El modelo está etiquetado como `region:us` y fue creado en diciembre de 2026; la información sobre mantenimiento posterior no está disponible.
+- El ejemplo de código de la model card contiene un error de sintaxis (comilla sin cerrar en `model_id`), por lo que debe corregirse antes de ejecutarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alfiwillianz/Nanbeige4.3-3B-Abliterated
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
 - Configuración de abliteración: https://huggingface.co/alfiwillianz/Nanbeige4.3-3B-Abliterated/blob/main/abliteration_config.json
-- Dataset harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Dataset LLM-LAT/harmful-dataset: https://huggingface.co/datasets/LLM-LAT/harmful-dataset
-- AdvBench: https://huggingface.co/datasets/walledai/AdvBench
-- StrongREJECT: https://huggingface.co/datasets/AlignmentResearch/StrongREJECT
-- SORRY-Bench: https://huggingface.co/datasets/sorry-bench/sorry-bench-202503
-- JailbreakBench: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
-- XSTest: https://huggingface.co/datasets/Paul/XSTest
-- ARC: https://huggingface.co/datasets/allenai/ai2_arc
-- GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Datasets citados en la model card: `walledai/AdvBench`, `AlignmentResearch/StrongREJECT`, `sorry-bench/sorry-bench-202503`, `JailbreakBench/JBB-Behaviors`, `Paul/XSTest`, `mlabonne/harmless_alpaca`, `mlabonne/harmful_behaviors`, `LLM-LAT/harmful-dataset`, `allenai/ai2_arc`, `openai/gsm8k`
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

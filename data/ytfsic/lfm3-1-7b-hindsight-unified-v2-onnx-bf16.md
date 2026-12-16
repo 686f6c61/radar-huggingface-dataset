@@ -2,117 +2,102 @@
 
 ## Resumen
 
-LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16 es una exportación a formato ONNX con pesos en BF16 del modelo LFM3-1.7B-Hindsight-Unified-v2, un ajuste fino del modelo base LiquidAI LFM3 de 1.700 millones de parámetros orientado específicamente a la memoria de agentes de IA locales. Lo publica el usuario ytfsic sobre la pila Hindsight, un sistema de memoria a largo plazo para agentes que necesita extraer hechos y entidades (Retain), consolidar recuerdos, actualizar modelos mentales y responder consultas a partir de la memoria almacenada (Reflect). El modelo está pensado para ejecutarse en local, de modo que el desarrollador conserva sus modelos de embeddings, recuperación, reranking y decisión existentes.
+LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16 es la variante en formato ONNX BF16 de un modelo de lenguaje de 1.700 millones de parametros desarrollado por el usuario ytfsic, afinado especificamente para tareas de memoria de agentes de IA mediante el sistema Hindsight. El modelo parte de la familia LFM3 (Liquid Foundation Model 3) y se especializa en extraccion de hechos y entidades (Retain), consolidacion de memorias, actualizacion de modelos mentales y respuesta basada en recuerdos (Reflect), con soporte bilingue ingles-portugues y salida estructurada en JSON.
 
-La relevancia de esta variante concreta es que ofrece el modelo en un grafo ONNX con decodificador con estado incluido, ejecutable en CPU mediante ONNX Runtime, lo que facilita el despliegue en entornos sin GPU. El modelo es bilingüe inglés-portugués, con salida estructurada en JSON y soporte de tool calling, y se distribuye bajo licencia LFM1.0 (no estándar, con posibles restricciones de uso comercial). El repositorio ocupa 3,5 GB e incluye el grafo, el fichero de pesos externo, el tokenizer, la plantilla y un runner en Python.
+Su relevancia actual radica en que permite ejecutar localmente, sobre CPU mediante ONNX Runtime, el componente de memoria de un agente sin depender de un modelo frontera en la nube, manteniendo los modelos de embeddings, recuperacion y reranking existentes. El autor reporta que, en 200 comparaciones de sintesis frente a un modelo frontera, la cuantizacion Q8_0 obtuvo 105 victorias, 51 empates y 44 derrotas, con mejor desempeno en generacion de consultas de busqueda y llamadas a recall que en tareas de resumen o fusion de memorias.
 
-El ajuste fino se apoya en el modelo base LFM3 de 1,7B parámetros, del que no se detallan en la información disponible ni la arquitectura exacta ni la longitud de contexto. La model card indica que las evaluaciones publicadas se realizaron sobre la cuantización GGUF Q8_0, no sobre esta exportación ONNX-BF16.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base LFM3 de LiquidAI); exportación ONNX con decodificador con estado |
-| Parámetros totales | 1.700 millones (1,7B) |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer de la familia LFM3 (Liquid Foundation Model 3), exportado a ONNX con decodificador con estado |
+| Parametros totales | 1.700 millones (1.7B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (esta exportación); en el ecosistema del modelo: Q8_0, Q6_K, Q5_K_M, Q4_K_M (GGUF), MLX 8-bit y MLX 6-bit mixto |
-| Idiomas soportados | inglés (en) y portugués (pt) |
-| Licencia | LFM1.0 (license: other, license_name: lfm1.0) |
-| Formato de pesos | ONNX (model.onnx + model.data externo), BF16; también Safetensors BF16, GGUF y MLX en otros repositorios |
+| Tipos de cuantizacion | BF16 (esta variante ONNX); el proyecto ofrece tambien GGUF Q8_0, Q6_K, Q5_K_M y Q4_K_M, y MLX 8-bit y 6-bit mixto |
+| Idiomas soportados | Ingles (en) y portugues (pt) |
+| Licencia | lfm1.0 (etiquetada como "other" con license_name: lfm1.0) |
+| Formato de pesos | ONNX BF16 (model.onnx + model.data externo); el checkpoint base en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del LFM3 de 1,7B parámetros de LiquidAI, reentrenado por ytfsic para las tareas de memoria del sistema Hindsight. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se emplearon técnicas de RLHF o DPO. La arquitectura subyacente es un transformer, y la exportación que nos ocupa empaqueta el modelo en un grafo ONNX con un decodificador con estado que mantiene el estado entre tokens, pensado para ejecutarse en CPU con ONNX Runtime.
+El modelo se basa en la arquitectura LFM3 de 1.7B parametros, propia de la familia Liquid Foundation Models, y ha sido afinado sobre el checkpoint LFM3-1.7B-Hindsight-Unified-v2 para tareas especificas de memoria de agentes. La exportacion a ONNX incluye un decodificador con estado que mantiene el estado entre tokens, pensado para ejecucion en CPU con ONNX Runtime 1.32.0, numpy 2.4.6 y transformers 5.26.0. El grafo completo genera JSON directamente en CPU, segun el autor.
 
-La innovación principal no está en la arquitectura del modelo base, sino en la especialización funcional: el ajuste fino enseña al modelo a producir salidas JSON estructuradas para cuatro operaciones de memoria (Retain, Consolidation, Mental Models y Reflect) y a operar en dos modos, uno por defecto para extracción y otro con modo de razonamiento (etiquetas think) para respuestas finales de Reflect, edición de modelos mentales y cambios de consolidación. El autor advierte que las cuantizaciones agresivas pueden hacer perder habilidades específicas aunque el JSON siga siendo válido.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset de afinado ni si se emplearon tecnicas de RLHF o DPO. La model card menciona dos referencias arXiv (2612.00514 y 2512.12818) asociadas al proyecto, aunque no se detalla su contenido en la informacion disponible. El modelo soporta un modo de razonamiento extendido (etiquetas think) que el autor recomienda activar para respuestas finales de Reflect, edicion de modelos mentales y cambios de consolidacion, y dejar desactivado para Retain.
 
 ## Capacidades
 
-- Extracción de hechos (Retain): genera JSON con los hechos extraídos de una fuente, con revisión recomendada antes de guardarlos.
-- Extracción de entidades e información estructurada a partir de texto conversacional.
-- Consolidación de memoria: detección de duplicados y fusión de recuerdos.
-- Actualización de modelos mentales (Mental Models).
-- Responder consultas a partir de la memoria almacenada (Reflect), con indicador `answer_found` y respuesta en Markdown.
-- Generación de consultas de búsqueda y llamada a la operación de recuperación (recall), donde el autor reporta su mejor rendimiento.
-- Tool calling y salida estructurada en JSON.
-- Modo de razonamiento (etiquetas think) activable para respuestas finales y consolidación.
-- Capacidades multilingües limitadas a inglés y portugués.
-- Conversación multi-turno (pipeline text-generation, tag conversational).
+- Generacion de texto estructurado en JSON con esquemas personalizados.
+- Extraccion de hechos y entidades (Retain) a partir de texto conversacional.
+- Consolidacion de memorias: deteccion de duplicados y fusion de observaciones.
+- Actualizacion de modelos mentales a partir de memorias consolidadas.
+- Respuesta basada exclusivamente en memoria recuperada (Reflect), con campo `answer_found` y salida en markdown.
+- Generacion de consultas de busqueda y llamadas a recall dentro de un pipeline de recuperacion.
+- Soporte de tool calling y function calling.
+- Modo de razonamiento extendido (etiquetas think) activable por peticion.
+- Capacidades multilingues limitadas a ingles y portugues.
+- Razonamiento multi-paso orientado a agentes con memoria de largo plazo.
 
 ## Casos de uso
 
-- Memoria a largo plazo para agentes locales: el modelo actúa como extractor de hechos (Retain) en un pipeline Hindsight, guardando recuerdos estructurados en JSON que el agente recupera después; su tamaño de 1,7B permite ejecutarlo en la misma máquina que el resto del stack.
-- Consolidación de recuerdos en un asistente personal: se usa para detectar duplicados y fusionar observaciones acumuladas, reduciendo el ruido de la memoria del agente sin necesidad de un modelo mayor.
-- Actualización de modelos mentales de un agente: cuando cambia un dato del usuario o del proyecto, el modelo edita el modelo mental con el modo de razonamiento activado, manteniendo coherencia entre sesiones.
-- Respuestas basadas en memoria (Reflect): un asistente responde preguntas del tipo "¿cuándo es la revisión de Cedar?" exclusivamente a partir de los recuerdos almacenados, devolviendo un JSON con `answer_found` que el orquestador puede usar para decidir si consultar otra fuente.
-- Despliegue en CPU sin GPU: gracias al grafo ONNX con decodificador con estado y a ONNX Runtime, el modelo puede ejecutarse en servidores sin acelerador, útil para entornos de desarrollo, CI o edge con recursos limitados.
-- Extracción de entidades en aplicaciones de documentación o CRM en inglés y portugués: el modelo convierte conversaciones o notas en hechos estructurados que alimentan una base de datos de memoria, con la ventaja de ser bilingüe en esos dos idiomas.
-- Generación de consultas de búsqueda para un router de recuperación: el autor reporta que es la tarea donde mejor rinde, por lo que encaja en la fase de formulación de queries de un sistema RAG con memoria.
+- Memoria persistente para agentes locales: el modelo actua como extractor de hechos entre turnos de conversacion, guardando entidades y relaciones en un almacen externo sin necesidad de un LLM frontera en la nube.
+- Asistentes personales en CPU: al ejecutarse via ONNX Runtime sobre CPU, permite desplegar un agente con memoria en equipos sin GPU, manteniendo los modelos de embeddings y reranking ya existentes.
+- Atencion al cliente multi-turno: el modelo consolida observaciones repetidas o contradictorias de un cliente y actualiza su modelo mental, evitando duplicar entradas en la base de memoria.
+- Sistemas de gestion del conocimiento: extraccion automatica de hechos y entidades de documentos y conversaciones en ingles o portugues, con salida JSON lista para ingestar en una base vectorial.
+- Pipelines de agentes con tool calling: el modelo genera consultas de busqueda y llamadas a recall dentro de un bucle de razonamiento multi-paso, tarea en la que el autor reporta su mejor desempeno frente al modelo frontera.
+- Edicion y depuracion de memoria de agentes: uso del modo thinking para revisar y corregir modelos mentales y cambios de consolidacion antes de persistirlos.
+- Prototipado de sistemas RAG con memoria: integracion en un router local que decide cuando recuperar, cuando extraer y cuando responder, con salida estructurada verificable.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación sobre la cuantización GGUF Q8_0 (no sobre esta exportación ONNX-BF16) en 200 comparaciones de síntesis Hindsight frente a un modelo frontera:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta las siguientes evaluaciones propias sobre la cuantizacion GGUF Q8_0:
 
-| Métrica | Resultado (Q8_0) |
+| Evaluacion | Resultado |
 |---|---|
-| Victorias | 105 |
-| Empates | 51 |
-| Derrotas | 44 |
+| 200 comparaciones de sintesis Hindsight frente a modelo frontera | 105 victorias, 51 empates, 44 derrotas |
+| Prueba corta de 120 casos (Q8_0 vs Q4_K_M) | 110 vs 111 aciertos |
+| 24 pruebas estrictas de Retain | Q8_0: 20, Q6_K: 19, Q5_K_M: 18, Q4_K_M: 19 |
 
-Pruebas estrictas de Retain por cuantización (24 tests):
-
-| Cuantización | Aprobados |
-|---|---|
-| Q8_0 | 20 |
-| Q6_K | 19 |
-| Q5_K_M | 18 |
-| Q4_K_M | 19 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni resultados específicos para la exportación ONNX-BF16.
+El autor senala que las tareas mas dificiles fueron acortar respuestas y fusionar memorias, y recomienda revisar los hechos propuestos antes de guardarlos en Retain.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de una exportación BF16 de 1,7B parámetros, los pesos ocupan aproximadamente 3,458 GB; en GPU se necesitaría un margen adicional para el contexto y el estado del decodificador.
-- Esta variante ONNX-BF16 está pensada para ejecución en CPU con ONNX Runtime 1.32.0, numpy 2.4.6 y transformers 5.26.0; el autor advierte que la primera prueba en CPU puede tardar varios minutos.
-- GPU recomendadas: no disponible en la información proporcionada; para GPU el autor recomienda la variante GGUF Q8_0 (1,846 GB) o Q6_K (1,428 GB) mediante llama.cpp.
-- Cabe en GPU de consumo: no confirmado para esta variante; las variantes GGUF Q8_0 y Q6_K, de menos de 2 GB, son las indicadas para CPU/GPU de consumo, Docker, LM Studio y Ollama.
-- Opciones de despliegue: ONNX Runtime en CPU con el runner incluido; llama.cpp, LM Studio, Ollama y Docker con GGUF; MLX en Apple Silicon; Transformers con Safetensors BF16. Las integraciones con navegador, DirectML y ONNX Runtime GenAI están sin verificar según el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3,5 GB en BF16 (tamano del repo 3,5 GB); en GGUF Q8_0 unos 1,85 GB y en Q6_K unos 1,43 GB.
+- GPU recomendadas: no se especifican; el modelo esta pensado principalmente para CPU via ONNX Runtime, y para GPU se recomienda la variante GGUF con llama.cpp.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM en Q8_0 o Q6_K; en BF16 se requiere al menos 4 GB.
+- Opciones de despliegue: ONNX Runtime en CPU con el runner incluido (`run_onnx.py`), llama.cpp, LM Studio, Ollama, Docker y MLX en Apple Silicon. Las integraciones con navegador, DirectML y ONNX Runtime GenAI no estan verificadas.
+- Latencia y throughput: no disponibles; el autor advierte que la primera prueba en CPU puede tardar varios minutos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formatos |
-|---|---|---|---|---|---|
-| LFM3-1.7B-Hindsight-Unified-v2 (esta ficha, ONNX-BF16) | 1,7B | no disponible | Memoria de agentes (Retain, Reflect, consolidación), bilingüe en/pt | LFM1.0 | ONNX, Safetensors, GGUF, MLX |
-| LFM3-1.7B base (LiquidAI) | 1,7B | no disponible | Modelo generalista | no disponible en la información | no disponible en la información |
-| Modelo frontera usado como referencia en la evaluación | no disponible | no disponible | Referencia de comparación en 200 pruebas de síntesis Hindsight | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16 | 1.7B | no disponible | lfm1.0 | ONNX BF16, GGUF, MLX, safetensors |
+| LFM3-1.7B-Hindsight-Unified-v2 (checkpoint base) | 1.7B | no disponible | lfm1.0 | Safetensors BF16 |
+| Modelo frontera usado como referencia en la evaluacion del autor | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos suficientes sobre modelos alternativos comparables (parámetros, contexto, rendimiento o licencia) para establecer una comparativa más detallada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluación reportada corresponde a la cuantización GGUF Q8_0; no hay resultados publicados para esta exportación ONNX-BF16.
-- Las cuantizaciones agresivas pueden degradar habilidades específicas aunque el JSON siga siendo válido; el autor recomienda revisar la atribución de hablante, las correcciones y los casos que no deben producir hechos antes de usar cuantizaciones menores.
-- El modelo puede proponer hechos incorrectos en Retain; la model card recomienda revisar los hechos propuestos antes de guardarlos.
-- Puntos débiles reconocidos: acortar respuestas y fusionar memorias resultaron más difíciles que escribir consultas de búsqueda y llamar a recall.
-- Idiomas limitados a inglés y portugués; no se declara soporte de castellano.
-- Licencia LFM1.0 (no estándar): es necesario revisar el fichero LICENSE para confirmar las condiciones de uso comercial.
-- Longitud de contexto no documentada en la información disponible.
-- Las integraciones con navegador, DirectML y ONNX Runtime GenAI no están verificadas.
-- Riesgo de alucinación inherente a un modelo de 1,7B; el diseño mitiga parte del riesgo con salidas JSON y el indicador `answer_found`, pero no lo elimina.
-- El modelo está especializado en tareas de memoria; no debe esperarse de él un rendimiento generalista equiparable a modelos mayores.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: el autor recomienda revisar los hechos propuestos en Retain antes de guardarlos, lo que implica que la extraccion no es completamente fiable.
+- Limitaciones de contexto o idioma: solo ingles y portugues; no se especifica la longitud de contexto soportada.
+- Restricciones de licencia: licencia lfm1.0 con posibles condiciones para uso comercial; debe revisarse el archivo LICENSE antes de desplegar en produccion.
+- Cuantizaciones agresivas: el autor advierte que Q4_K_M fallo un caso de atribucion de hablante que Q8_0 supero, pese a obtener puntuacion similar en una prueba corta; se recomienda validar correcciones y entradas que no deberian producir hechos antes de usar cuantizaciones menores.
+- Integraciones no verificadas: navegador, DirectML y ONNX Runtime GenAI no han sido probadas.
+- Ejemplos de la model card: los ejemplos publicados aislan comportamientos individuales y no representan los esquemas completos de Hindsight; en produccion deben permitirse cero o multiples hechos.
+- Dependencias fijadas: el runner requiere versiones concretas de onnxruntime (1.32.0), numpy (2.4.6) y transformers (5.26.0), lo que limita la compatibilidad con entornos existentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16
-- Checkpoint de origen (Safetensors BF16): https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2
+- Checkpoint base: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2
+- Coleccion Hindsight Unified v2: https://huggingface.co/collections/ytfsic/hindsight-unified-v2-6b1da37e09012bdd9f220a5c
 - Variante GGUF: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-GGUF
 - Variante MLX 8-bit: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-8bit
-- Variante MLX 6-bit mixta: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed
-- Colección Hindsight Unified v2: https://huggingface.co/collections/ytfsic/hindsight-unified-v2-6b1da37e09012bdd9f220a5c
+- Variante MLX 6-bit mixto: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed
 - Repositorio Hindsight: https://github.com/hindsightai/hindsight
-- Guía de despliegue (DEPLOYMENT.md): https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16/blob/main/DEPLOYMENT.md
-- Ejemplos de peticiones y respuestas (examples.json): https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16/blob/main/examples.json
-- Foro de discusión: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2/discussions
-- Papers referenciados en los tags: arxiv:2612.00514 y arxiv:2512.12818 (no verificados en la información disponible)
+- Discusiones del modelo: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2/discussions
+- Referencia arXiv 2612.00514: https://arxiv.org/abs/2612.00514
+- Referencia arXiv 2512.12818: https://arxiv.org/abs/2512.12818

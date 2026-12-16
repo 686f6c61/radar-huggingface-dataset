@@ -2,82 +2,97 @@
 
 ## Resumen
 
-iPlay Translation Models es un repositorio de pesos GGUF para traduccion offline de subtitulos, publicado por el usuario saltpi como espejo de un modelo de traduccion de 143 millones de parametros. El modelo base es Haidass-Translate-143M, desarrollado por DALabCommunity, y el binario incluido en este repositorio es una copia byte a byte del GGUF publicado por umeiko. No se trata, por tanto, de un modelo entrenado por saltpi, sino de una redistribucion empaquetada para su uso dentro de la aplicacion iPlay.
+`iplay-translation-models` es un repositorio de pesos GGUF para traduccion offline de subtitulos, mantenido por el usuario `saltpi` para la aplicacion `iPlay`. No es un modelo entrenado desde cero por el autor: se trata de una conversion y espejo de pesos de terceros, en concreto del modelo `DALabCommunity/Haidass-Translate2.0-143M` (y su variante INT8) en su version activa v2.0, mas una version legacy v1.0 procedente de `umeiko/Haidass-Translate-143M-GGUF`.
 
-El interes practico del repositorio reside en su tamano reducido (un unico fichero de aproximadamente 188 MB en cuantizacion q8_0) y en su licencia Apache-2.0, que permite uso comercial sin restricciones adicionales. Esta pensado para traduccion zh-en y en-zh de subtitulos en entornos sin conexion, donde no es viable depender de una API externa.
+El modelo subyacente es un transformer de traduccion de 143 millones de parametros (143.071.296 segun los metadatos del Hub), orientado a traduccion chino-ingles, empaquetado en formato GGUF con cuantizacion Q8_0. El repo ocupa 0,3 GB e incluye metadatos auxiliares de lookup de bigramas y trigramas, lo que sugiere un diseno hibrido entre modelo neuronal y tablas de traduccion de frases frecuentes.
 
-La informacion disponible es escasa: la model card se limita a indicar el origen del fichero y su hash SHA-256, sin detallar arquitectura, datos de entrenamiento ni resultados de evaluacion. Los datos tecnicos que se presentan a continuacion proceden principalmente del recuento de parametros del repositorio y de las etiquetas declaradas por el autor.
+Su relevancia es practica: permite ejecutar traduccion de subtitulos completamente en local y sin conexion dentro de una aplicacion de escritorio o movil, con un peso de unos 153 MiB, lo que lo hace viable en hardware muy modesto. La licencia Apache 2.0 del modelo base facilita su redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta qwen3 en el repositorio; arquitectura concreta no documentada) |
-| Parametros totales | 143.071.296 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q8_0 (unico fichero publicado) |
-| Idiomas soportados | zh, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (fichero `haidass-translate-143m-q8_0.gguf`, 188.214.496 bytes) |
+| Arquitectura | Transformer (familia Haidass-Translate 2.0); detalles internos no disponibles |
+| Parametros totales | 143.071.296 (143M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (unico formato publicado) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
+
+Datos adicionales del artefacto activo:
+
+| Fichero | Tamano | SHA-256 |
+|---|---|---|
+| `haidass-translate-2.0-143m-q8_0.gguf` | 160.207.840 bytes (152,79 MiB) | `da2ed82429d3e39ff3e4de6ab1f974c2cec6d53910fc0192e7412e193487135a` |
+| `haidass-translate-143m-q8_0.gguf` (legacy v1.0) | 188.214.496 bytes | `37b8c73c9323fb17687ba286968e92f88387e659f5162526b03bf34b5f3fe990` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Haidass-Translate-143M. El repositorio incluye la etiqueta `qwen3`, lo que sugiere una arquitectura de la familia Qwen, pero no se confirma en la documentacion proporcionada. Con 143 millones de parametros, el modelo se situa en la gama de modelos compactos orientados a tareas especificas, no a proposito general.
+La model card no documenta la arquitectura interna del modelo base `DALabCommunity/Haidass-Translate2.0-143M` mas alla de su naturaleza de modelo de traduccion de 143M de parametros. La conversion a GGUF de la version v2.0 se describe como "bit-exacta": se preservan las escalas por fila de la cuantizacion INT8 original como bloques `Q8_0` de GGUF, y se anaden metadatos de lookup de bigramas y trigramas. Este ultimo detalle indica que el pipeline de traduccion combina la salida del modelo neuronal con correspondencias de n-gramas, un enfoque habitual en traduccion de subtitulos para mantener consistencia terminologica y velocidad.
 
-Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El unico dato verificable es que el fichero GGUF es un espejo exacto del publicado por umeiko, con hash SHA-256 `37b8c73c9323fb17687ba286968e92f88387e659f5162526b03bf34b5f3fe990`, lo que garantiza la integridad del binario respecto al original.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal. La version v1.0 es un espejo directo del GGUF publicado por `umeiko`, sin modificaciones descritas.
 
 ## Capacidades
 
-- Traduccion de texto entre chino y ingles (zh-en y en-zh), segun los idiomas declarados.
-- Traduccion orientada a subtitulos, segun la descripcion de la model card ("offline subtitle translation weights").
-- Ejecucion offline mediante formato GGUF, sin dependencia de servicios en la nube.
-- Compatibilidad con endpoints declarada en las etiquetas del repositorio.
-- Uso conversacional basico, segun la etiqueta `conversational`.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Traduccion de texto entre chino e ingles (pipeline `translation` en el Hub).
+- Traduccion orientada a subtitulos, con soporte de metadatos de bigramas y trigramas para frases frecuentes.
+- Ejecucion 100% offline: los pesos son autocontenidos en un unico fichero GGUF.
+- Compatible con endpoints del Hub (`endpoints_compatible` en los tags).
+- Tag `conversational` en el Hub, aunque no se documenta soporte real de chat multi-turno.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidad multilingue limitada a los dos idiomas declarados (zh, en).
 
 ## Casos de uso
 
-- Traduccion de subtitulos en reproductores multimedia offline: el modelo puede integrarse en la aplicacion iPlay para traducir pistas de subtitulos zh-en sin conexion, gracias a su tamano reducido y su formato GGUF.
-- Postproduccion de video local: un editor puede traducir subtitulos de forma por lotes en una estacion de trabajo sin GPU dedicada, al ser un modelo de 143 M de parametros.
-- Herramientas de accesibilidad: generacion de subtitulos traducidos en tiempo casi real en dispositivos de gama baja, donde un modelo mayor no cabria en memoria.
-- Pipelines de localizacion de contenido: traduccion automatizada de catalogos de video en entornos con requisitos de privacidad que impiden enviar texto a APIs externas.
-- Prototipado rapido de funciones de traduccion: al pesar menos de 200 MB, permite iterar en entornos de desarrollo y CI sin infraestructura GPU.
-- Aplicaciones de escritorio y moviles con recursos limitados: su cuantizacion q8_0 y su tamano permiten el despliegue en equipos consumer con poca RAM.
+- Traduccion de subtitulos en reproductores de video locales: el modelo se integra en la aplicacion `iPlay` para traducir ficheros SRT/ASS del chino al ingles o viceversa sin enviar contenido a servidores externos, algo critico por derechos de autor y privacidad.
+- Aplicaciones de escritorio con requisitos de tamano estrictos: con 152,79 MiB en Q8_0, el modelo cabe en el instalador de una app de escritorio o movil sin inflar la distribucion.
+- Procesado por lotes de bibliotecas de subtitulos: al ser un GGUF ejecutable con `llama.cpp`, se puede recorrer un directorio completo de subtitulos en un script sin dependencias de red ni API de pago.
+- Traduccion en entornos sin conectividad: equipos aislados, salas de proyeccion o dispositivos embebidos donde no hay acceso a internet pueden traducir contenido zh-en en local.
+- Prototipado de pipelines de traduccion de bajo coste: investigadores pueden evaluar la calidad del enfoque neuronal mas lookup de n-gramas en un modelo de 143M antes de escalar a modelos mayores.
+- Traduccion de interfaces y cadenas cortas en aplicaciones zh-en: el modelo es adecuado para textos breves y repetitivos donde la latencia y el consumo de memoria importan mas que la calidad literaria.
+- Verificacion de integridad de pesos en pipelines de distribucion: los SHA-256 publicados permiten validar los ficheros descargados antes de desplegarlos en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas BLEU, COMET, MMLU ni de ningun otro tipo, ni comparaciones cuantitativas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cuantizacion q8_0 (fichero de 188 MB, mas overhead de contexto y runtime).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; tambien viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU.
-- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF (Ollama, LM Studio, servidores compatibles con endpoints).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,2-0,3 GB en Q8_0 (el fichero pesa 152,79 MiB y hay que sumar la cache KV y el contexto, no documentado).
+- GPU recomendadas: cualquier GPU con 1 GB o mas de VRAM es suficiente; no se requiere hardware de datacenter.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso en iGPU con memoria unificada.
+- Tambien es viable en CPU: con 143M de parametros en Q8_0, la inferencia en CPU es rapida y no requiere GPU.
+- Opciones de despliegue: `llama.cpp` (formato nativo GGUF), `Ollama` (importando el GGUF), `llama-cpp-python`, y cualquier runtime compatible con GGUF. No se documenta soporte en vLLM ni TGI, que no consumen GGUF de forma nativa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| iPlay Translation Models (Haidass-Translate-143M) | 143 M | no disponible | zh, en | Apache-2.0 | GGUF |
-| Modelos de traduccion NLLB-200 (variante pequena) | cientos de millones | no disponible | multilingue | CC-BY-NC (segun variante) | safetensors |
-| OPUS-MT (Helsinki-NLP) | decenas de millones | no disponible | por pares de idiomas | varía segun modelo | safetensors |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| `saltpi/iplay-translation-models` (Haidass-Translate 2.0 143M) | 143M | No disponible | zh, en | Apache 2.0 | GGUF Q8_0 | Conversion bit-exacta de INT8, con lookup de n-gramas |
+| `DALabCommunity/Haidass-Translate2.0-143M` | 143M | No disponible | zh, en | Apache 2.0 | No disponible | Modelo base original; mismo rendimiento esperado |
+| `DALabCommunity/Haidass-Translate2.0-143M-INT8` | 143M | No disponible | zh, en | Apache 2.0 | INT8 | Fuente directa de la conversion GGUF v2.0 |
+| `umeiko/Haidass-Translate-143M-GGUF` | 143M | No disponible | zh, en | No disponible | GGUF | Version legacy v1.0 espejada en este repo |
 
-La comparacion cuantitativa de rendimiento no es posible con los datos disponibles. Frente a OPUS-MT, este modelo ofrece un unico binario GGUF listo para inferencia offline; frente a NLLB, cubre unicamente el par zh-en.
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con otros modelos de traduccion zh-en de tamano similar (por ejemplo, modelos de la familia Opus-MT o NLLB), por lo que la comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Solo cubre chino e ingles; no se documenta soporte para otros idiomas.
-- La model card no describe sesgos, datos de entrenamiento ni evaluaciones de calidad, lo que impide valorar su robustez en dominios especializados.
-- Riesgo de alucinacion y de traducciones inconsistentes en textos largos o con jerga, al no haber documentacion sobre el entrenamiento.
-- No se especifica la longitud de contexto, por lo que no se garantiza el procesamiento de subtitulos completos en una sola pasada.
-- Es un espejo de terceros: la responsabilidad del mantenimiento y las actualizaciones recae en el autor original (DALabCommunity / umeiko).
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base en su repositorio original.
+- Solo cubre el par de idiomas chino-ingles; no traduce a castellano ni a otros idiomas.
+- La longitud de contexto no esta documentada, lo que impide garantizar el comportamiento con subtitulos de frases muy largas o dialogos densos.
+- Al estar orientado a subtitulos, la calidad en textos tecnicos, legales o literarios fuera de ese dominio no esta evaluada.
+- Riesgo de alucinacion y de traducciones inconsistentes en frases fuera del vocabulario cubierto por los n-gramas; no hay evaluacion publicada de fidelidad.
+- La version legacy v1.0 procede de un espejo de terceros sin licencia explicita en la informacion disponible; para uso comercial conviene usar unicamente la v2.0, cuya cadena de origen es Apache 2.0.
+- El repo no incluye codigo de inferencia ni tokenizer documentado; el integrador debe obtenerlos del modelo base o del runtime GGUF.
+- El numero de descargas (128) y de likes (0) indica un proyecto de nicho con poca validacion comunitaria; conviene auditar los pesos antes de desplegarlos en produccion.
+- No hay garantia de mantenimiento: el autor es un usuario individual y la ultima actualizacion registrada es de diciembre de 2026.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/saltpi/iplay-translation-models
-- GGUF original: https://huggingface.co/umeiko/Haidass-Translate-143M-GGUF
-- Modelo base: https://huggingface.co/DALabCommunity/Haidass-Translate-143M
+- Modelo base: https://huggingface.co/DALabCommunity/Haidass-Translate2.0-143M
+- Variante INT8 de origen: https://huggingface.co/DALabCommunity/Haidass-Translate2.0-143M-INT8
+- GGUF legacy v1.0: https://huggingface.co/umeiko/Haidass-Translate-143M-GGUF
+- Commit fijado del espejo legacy: `2de8b9540ba6e15a62c1424597269d652ff4fcbf`

@@ -2,54 +2,48 @@
 
 ## Resumen
 
-`Veeraraju/jlens` no es un modelo de lenguaje generativo, sino una coleccion de artefactos de interpretabilidad: lentes jacobianas (J-Lens) y J++ Lenses ajustadas sobre distintos modelos base. Una J-Lens es una transformacion lineal por capa que aproxima la contribucion del jacobiano de la red, permitiendo proyectar estados ocultos intermedios al espacio de vocabulario y observar que token predice el modelo en cada capa. El repositorio lo publica Veeraraju siguiendo los protocolos y el codigo publicados por el equipo de Salesforce, con una estructura de directorios que replica el arbol estandar `{slug}/{jlens|jpp}/Salesforce-wikitext/`.
+Veeraraju/jlens es un repositorio de artefactos de interpretabilidad mecánica: lentes jacobianas (J-Lens), lentes J++ y lentes R (R-Lens) ajustadas sobre modelos de lenguaje de terceros (Llama 3.1 8B Instruct, Llama 3.3 70B Instruct, Mistral Small 3.1 24B Instruct, Qwen2.5 72B Instruct, Gemma 3 27B, GLM-4.7 Flash, Qwen3.5 27B y el modelo de sandbagging "cedar"). No es un modelo generativo, sino un conjunto de matrices de proyección que permiten leer el estado residual de un transformer en el espacio de tokens del vocabulario, algo habitual en estudios de logit lens y análisis de representaciones internas.
 
-El paquete cubre cuatro modelos base: `cedar` (un Llama-3.3-70B orientado a sandbagging), `llama-3.1-8b-it`, `mistral-small-3.1-24b-it` y `glm-4.7-flash`. Tres de las lentes se ajustan con el metodo J-Lens clasico sobre WikiText-103 (Salesforce-wikitext) con `max_seq_len=128`, mientras que la de `glm-4.7-flash` emplea la variante J++ con 8 expertos y `lrp_mode=r+experts`, apropiada para arquitecturas MoE. El numero de prompts de ajuste varia entre 64 y 1000 segun el caso.
+El repositorio sigue una estructura de directorios `{slug}/{jlens|jpp|rlens}/Salesforce-wikitext/` y contiene ficheros `.pt` (PyTorch) ajustados con el corpus WikiText-103, con `max_seq_len=128` y distinto número de prompts según la lente (231 a 1000 para J-Lens, 64 para J++ y R-Lens). El tamaño del repositorio es de 138 GB, lo que refleja el coste de almacenar lentes de modelos de hasta 72B de parámetros.
 
-Su relevancia es practica para investigadores en interpretabilidad mecanicista: permiten inspeccionar la evolucion de la prediccion capa a capa, detectar comportamientos anomalos como el sandbagging y auditar modelos de distintos proveedores sin reajustar las lentes. El repo ocupa 14,5 GB, coherente con matrices por capa para modelos de hasta 70B parametros.
+Su relevancia radica en que ofrece lentes precalculadas para varios de los modelos abiertos más usados, evitando que cada investigador tenga que reajustarlas. La licencia es Apache 2.0 y los idiomas declarados se limitan al inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Artefactos de interpretabilidad (J-Lens y J++ Lens) sobre transformers y MoE; no es un modelo generativo |
-| Parametros totales | No aplica al artefacto; los modelos base van de 8B a 70B |
-| Parametros activos | No disponible (el unico base MoE es `glm-4.7-flash`, sin detalle de parametros activos) |
-| Longitud de contexto | `max_seq_len=128` en el ajuste de todas las lentes |
-| Tipos de cuantizacion | No disponible (los ficheros son `.pt` de PyTorch, no pesos cuantizados) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | No aplica (repositorio de lentes de interpretabilidad; los modelos objetivo son transformers de terceros) |
+| Parametros totales | No disponible (los ficheros son lentes, no pesos de modelo; el repo ocupa 138 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica al artefacto; el ajuste se realizó con `max_seq_len=128` |
+| Tipos de cuantizacion | No disponible (ficheros `.pt` en precisión de entrenamiento) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (PyTorch), con libreria `jlens` |
-| Modelos base cubiertos | `cedar` (Llama-3.3-70B), `llama-3.1-8b-it`, `mistral-small-3.1-24b-it`, `glm-4.7-flash` |
-| Dataset de ajuste | WikiText-103 (Salesforce-wikitext) |
-| Prompts de ajuste | 64, 231, 302 y 1000 segun la lente |
-| Tamano del repo | 14,5 GB |
-| Pipeline | `other` |
+| Formato de pesos | PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-Cada lente es una matriz por capa que aproxima el jacobiano de la funcion del modelo respecto a las activaciones, de modo que al multiplicar un estado oculto por ella se obtiene una distribucion sobre el vocabulario equivalente a la que produciria la red si se truncara en esa capa. El ajuste se realiza con el codigo publicado por Salesforce y protocolos estandar sobre WikiText-103, con `max_seq_len=128` y un `dim_batch` que varia por modelo (8 para `cedar`, 32 para `llama-3.1-8b-it`, 4 para `mistral-small-3.1-24b-it`). En `cedar` el ajuste se detuvo manualmente en 231 prompts pese a haberse solicitado 1000, lo que reduce la cobertura estadistica de esa lente.
+Los artefactos son lentes ajustadas mediante protocolos estándar sobre el corpus WikiText-103 (ruta `Salesforce-wikitext`). Una J-Lens estima una transformación lineal (jacobiano) que proyecta activaciones intermedias al espacio de logits; J++ extiende el ajuste con 8 expertos y modos de propagación de relevancia (`lrp_mode=r+experts` o `lrp_mode=rlens`); R-Lens es una versión agrupada (pooled) del ajuste J++, o en el caso de Llama 3.3 70B un ajuste LRP de clúster único con jacobiano agrupado.
 
-La lente de `glm-4.7-flash` usa la variante J++ con 8 expertos y `lrp_mode=r+experts`, disenada para modelos con mezcla de expertos: en lugar de una unica proyeccion, combina la contribucion de varios expertos mediante reglas de propagacion de relevancia. No se documentan fases de RLHF ni DPO porque no se entrena un modelo de lenguaje, sino un instrumento de analisis. Tampoco se especifica el numero de tokens de entrenamiento ni la composicion completa del corpus mas alla de WikiText-103.
+Los detalles de ajuste varían por entrada: `cedar` J-Lens con 231 prompts (convergencia antes de los 1000 solicitados), `dim_batch=8`; Llama 3.1 8B Instruct con 302 prompts y `dim_batch=32`; Mistral Small 3.1 24B con 1000 prompts y `dim_batch=4`; Qwen2.5 72B con 500 prompts (convergencia antes de 1000), banda de workspace 55–74 y `dim_batch=8`. Todas las lentes J++ y R-Lens usan 64 prompts y `max_seq_len=128`. El autor indica que el ajuste se hizo con código publicado y protocolos estándar.
 
 ## Capacidades
 
-- Proyeccion logit-lens por capa: permite leer la prediccion del modelo en cada nivel de profundidad sin ejecutar el forward completo.
-- Aproximacion jacobiana: captura la sensibilidad de la salida final respecto a activaciones intermedias, mas fiel que una logit-lens lineal simple.
-- Variante J++ para MoE: soporta modelos con mezcla de expertos mediante propagacion de relevancia con `lrp_mode=r+experts` y 8 expertos.
-- Cobertura multi-modelo: lentes para Llama-3.1-8B-Instruct, Mistral-Small-3.1-24B-Instruct, GLM-4.7-flash y `cedar` (Llama-3.3-70B).
-- Analisis de sandbagging: la lente de `cedar` esta pensada para estudiar comportamiento deliberadamente degradado en evaluaciones.
-- No incluye generacion de texto, tool calling, agentes ni capacidades multimodales: es exclusivamente un artefacto de analisis.
+- Generación de texto: no aplica; el repositorio no contiene un modelo generativo.
+- Interpretabilidad: permite inspeccionar representaciones internas de modelos Llama, Mistral, Qwen, Gemma y GLM mediante logit lens, J-Lens, J++ y R-Lens.
+- Análisis de sandbagging: incluye lentes para `cedar`, un modelo Llama-3.3-70B entrenado para simular sandbagging.
+- Soporte multi-modelo: lentes para modelos de 8B a 72B en una misma estructura de directorios.
+- Tool calling, agentes, visión, audio: no disponibles; fuera del alcance del artefacto.
+- Capacidades multilingües: limitadas al inglés en el ajuste (corpus WikiText-103 en inglés).
 
 ## Casos de uso
 
-- Interpretabilidad mecanicista por capas: cargar la lente de `llama-3.1-8b-it` y proyectar estados ocultos en cada capa para trazar como evoluciona la prediccion de un token a lo largo de la red, util para estudiar circuitos y representaciones.
-- Deteccion de sandbagging: usar la lente de `cedar` para comparar la prediccion interna con la salida observada y detectar discrepancias compatibles con degradacion intencionada del rendimiento.
-- Auditoria de modelos de terceros: aplicar las lentes de Mistral y GLM para inspeccionar modelos cerrados o de pesos abiertos sin reajustar proyecciones, comparando el comportamiento interno entre proveedores.
-- Investigacion en MoE: emplear la lente J++ de `glm-4.7-flash` para analizar como contribuyen los expertos a la prediccion final en cada capa.
-- Docencia y divulgacion: ilustrar el funcionamiento interno de un transformer mostrando predicciones intermedias con una lente preajustada y sin coste de entrenamiento.
-- Reproducibilidad de experimentos: servir como referencia precalculada para validar implementaciones propias del codigo de Salesforce sobre WikiText-103 con los mismos hiperparametros (`max_seq_len=128`, `dim_batch` documentado).
-- Analisis de sesgos en el vocabulario: examinar que tokens refuerza el modelo en capas tempranas frente a tardias para estudiar sesgos de representacion.
+- Auditoría de representaciones internas: cargar una J-Lens de Llama 3.1 8B Instruct y proyectar activaciones de capas intermedias al vocabulario para identificar qué tokens "espera" el modelo en cada capa, útil en estudios de circuitos y mecanística.
+- Detección de sandbagging: usar las lentes de `cedar` para comparar la trayectoria de logits internos entre el modelo base Llama 3.3 70B y su variante sandbagging, y localizar en qué capas diverge el comportamiento.
+- Investigación de razonamiento multi-paso: la lente de Qwen2.5 72B con banda de workspace 55–74 permite analizar cómo evoluciona la representación interna en capas concretas durante tareas de razonamiento.
+- Análisis de modelos MoE: las lentes J++ con 8 expertos y `lrp_mode=r+experts` sobre GLM-4.7 Flash permiten estudiar la contribución de expertos individuales a la predicción final.
+- Reproducibilidad de experimentos: al estar las lentes precalculadas y publicadas con parámetros de ajuste documentados (n_prompts, dim_batch, max_seq_len), facilitan replicar estudios de logit lens sin reentrenar.
+- Evaluación comparativa entre familias: disponer de lentes para Llama, Mistral, Qwen, Gemma y GLM en la misma estructura permite comparar dinámicas de representación entre arquitecturas bajo el mismo protocolo.
 
 ## Benchmarks y rendimiento
 
@@ -57,38 +51,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para cargar la lente: depende del modelo base; las matrices por capa de un modelo de 70B requieren del orden de decenas de GB, mientras que las de 8B caben en GPU de consumo.
-- GPU recomendadas: A100 o H100 de 80 GB para las lentes de `cedar` y `mistral-small-3.1-24b-it`; RTX 4090 (24 GB) suficiente para `llama-3.1-8b-it` si se carga el modelo base en precision reducida.
-- GPU de consumo: viable para el modelo base de 8B y su lente; no para el de 70B sin cuantizacion u offloading.
-- Despliegue: la libreria `jlens` carga los ficheros `.pt`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo servible.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repo completo ocupa 14,5 GB; conviene descargar solo el subdirectorio del modelo de interes.
+- VRAM para inferencia: no aplica directamente; el repositorio no ejecuta un modelo. Para usar una lente es necesario cargar el modelo objetivo (de 8B a 72B parámetros) más la lente correspondiente.
+- GPU recomendadas: para modelos de 8B, una RTX 4090 (24 GB) es suficiente en fp16/bf16; para 24B–27B se recomienda A100 40GB o H100; para 70B–72B se requiere A100 80GB, H100 80GB o configuración multi-GPU.
+- Consumer GPU: los modelos de 8B caben en RTX 4090, RTX 3090 o similares con 24 GB; los de 24B–27B caben en cuantización de 4–8 bits en GPUs de 24–48 GB; los de 70B no caben en consumer GPU sin cuantización agresiva o descarga a CPU.
+- Opciones de despliegue: los ficheros son `.pt` de PyTorch y se cargan con la librería `jlens`; el modelo objetivo puede servirse con vLLM, TGI o llama.cpp, pero la extracción de activaciones intermedias requiere acceso al modelo en PyTorch/Transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Modelos base cubiertos | Variante | Prompts de ajuste | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Veeraraju/jlens` | cedar, Llama-3.1-8B, Mistral-Small-3.1-24B, GLM-4.7-flash | J-Lens y J++ | 64-1000 | Apache 2.0 | Hugging Face |
-| Lentes de Salesforce (referencia del protocolo) | No disponible en la informacion | J-Lens | No disponible | No disponible | Codigo publicado por Salesforce |
-| Logit-lens clasica | Cualquier transformer | Lineal simple | No aplica | Segun implementacion | Multiples repositorios |
-| Tuned Lens | Cualquier transformer | Afin por capa | Dataset propio | Segun implementacion | Multiples repositorios |
+| Repositorio | Tipo | Modelos cubiertos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Veeraraju/jlens | Lentes J-Lens, J++ y R-Lens | Llama 3.1 8B, Llama 3.3 70B, Mistral Small 3.1 24B, Qwen2.5 72B, Gemma 3 27B, GLM-4.7 Flash, Qwen3.5 27B, cedar | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
+| Lentes publicadas por los autores de logit lens / tuned lens | Lentes de interpretabilidad | Varía por publicación | Varía | Repositorios académicos y Hugging Face |
+| Artefactos SAE (sparse autoencoders) de interpretabilidad | Diccionarios dispersos | Principalmente modelos pequeños y medianos | Varía | Hugging Face y Neuronpedia |
+
+No se dispone de datos cuantitativos de rendimiento para establecer una comparación numérica con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni puede desplegarse como servicio de inferencia; usarlo como tal es un error de categoria.
-- Cobertura estadistica desigual: la lente de `cedar` se ajusto con solo 231 prompts tras detener manualmente un objetivo de 1000, lo que puede introducir mayor varianza.
-- Contexto limitado: todas las lentes se ajustaron con `max_seq_len=128`, por lo que su fidelidad mas alla de esa longitud no esta validada.
-- Solo ingles: el corpus de ajuste es WikiText-103 en ingles; el comportamiento en otros idiomas no esta caracterizado.
-- Dependencia de version del modelo base: la lente solo es valida para la revision exacta del modelo con la que se ajusto; cambios en pesos o tokenizer invalidan la proyeccion.
-- Sin validacion publicada: no hay benchmarks ni evaluaciones de fidelidad de las lentes en la informacion disponible, y el repo registra 0 descargas y 0 likes.
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero el uso de los modelos base subyacentes queda sujeto a sus propias licencias.
-- Riesgo de interpretacion erronea: una lectura logit-lens no equivale al mecanismo causal real del modelo; las conclusiones deben contrastarse con intervenciones como ablaciones o patching.
+- No es un modelo: no debe esperarse generación de texto ni capacidades de razonamiento; es un conjunto de artefactos de interpretabilidad.
+- Cobertura limitada: solo hay lentes para los modelos listados; no cubre otras arquitecturas ni versiones.
+- Idioma: el ajuste se hizo sobre WikiText-103 en inglés, por lo que la fidelidad de las lentes en otros idiomas no está garantizada.
+- Longitud de contexto del ajuste: `max_seq_len=128`, lo que puede limitar la validez de las lentes en secuencias mucho más largas.
+- Número de prompts reducido en J++ y R-Lens (64), lo que puede afectar a la precisión de la estimación frente a ajustes con más datos.
+- Repositorio de 138 GB: requiere espacio en disco considerable y descarga selectiva de ficheros.
+- Popularidad nula en el momento de la consulta (0 descargas, 0 likes): no hay validación comunitaria publicada.
+- Licencia Apache 2.0: permite uso comercial, pero la licencia de cada modelo objetivo (Llama, Mistral, Gemma, Qwen, GLM) debe verificarse por separado.
+- Riesgo de alucinación: no aplica al artefacto, pero sí a las interpretaciones que se hagan de las proyecciones, que son aproximaciones lineales del comportamiento interno.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Veeraraju/jlens
-- Lente de cedar: https://huggingface.co/Veeraraju/jlens/resolve/main/cedar/jlens/Salesforce-wikitext/cedar_jacobian_lens_n231.pt
-- Lente de Llama-3.1-8B-Instruct: https://huggingface.co/Veeraraju/jlens/resolve/main/llama-3.1-8b-it/jlens/Salesforce-wikitext/Llama-3.1-8B-Instruct_jacobian_lens_n302.pt
-- Lente de Mistral-Small-3.1-24B-Instruct: https://huggingface.co/Veeraraju/jlens/resolve/main/mistral-small-3.1-24b-it/jlens/Salesforce-wikitext/Mistral-Small-3.1-24B-Instruct-2503_jacobian_lens_n1000.pt
-- Lente J++ de GLM-4.7-flash: https://huggingface.co/Veeraraju/jlens/resolve/main/glm-4.7-flash/jpp/Salesforce-wikitext/glm-4.7-flash_jpp_lens_n64.pt
-- Modelo base cedar (sandbagging): https://huggingface.co/sandbagging-games/cedar
+- Repositorio en Hugging Face: https://huggingface.co/Veeraraju/jlens
+- Modelo `cedar` (sandbagging Llama-3.3-70B): https://huggingface.co/sandbagging-games/cedar
+- Árbol de ficheros de `cedar`: https://huggingface.co/Veeraraju/jlens/tree/main/cedar
+- Árbol de ficheros de `llama-3.1-8b-it`: https://huggingface.co/Veeraraju/jlens/tree/main/llama-3.1-8b-it
+- Árbol de ficheros de `mistral-small-3.1-24b-it`: https://huggingface.co/Veeraraju/jlens/tree/main/mistral-small-3.1-24b-it
+- Árbol de ficheros de `qwen2.5-72b-it`: https://huggingface.co/Veeraraju/jlens/tree/main/qwen2.5-72b-it
+- Árbol de ficheros de `glm-4.7-flash`: https://huggingface.co/Veeraraju/jlens/tree/main/glm-4.7-flash
+- Árbol de ficheros de `gemma-3-27b-it`: https://huggingface.co/Veeraraju/jlens/tree/main/gemma-3-27b-it
+- Árbol de ficheros de `llama-3.3-70b-it`: https://huggingface.co/Veeraraju/jlens/tree/main/llama-3.3-70b-it
+- Árbol de ficheros de `qwen3.5-27b`: https://huggingface.co/Veeraraju/jlens/tree/main/qwen3.5-27b

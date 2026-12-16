@@ -2,105 +2,100 @@
 
 ## Resumen
 
-`softandsweet/stabilityai-sdxl-turbo-rngd-fxbex` es un paquete de ejecución para acelerador NPU Furiosa RNGD del modelo de difusión SDXL Turbo de Stability AI, empaquetado con la herramienta `fxbx` (FuryNo5). No se trata de un modelo nuevo entrenado desde cero, sino de una distribución que contiene planes de ejecución compilados para el hardware NPU de Furiosa, junto con un cargador que descarga el checkpoint original de SDXL Turbo desde un repositorio fijo y verifica su integridad mediante SHA256. El autor es el usuario `softandsweet` y la licencia aplicable es la Stability AI Community License.
+Este repositorio no contiene un modelo de lenguaje, sino un paquete de ejecucion empaquetado por el usuario `softandsweet` para ejecutar SDXL Turbo de Stability AI sobre aceleradores NPU Furiosa RNGD mediante la herramienta `fxbx`. El paquete envuelve el checkpoint original `stabilityai/sdxl-turbo@71153311` (un modelo de difusion texto-a-imagen) y aporta planes de ejecucion precompilados para los dos text encoders CLIP, el UNet y el VAE, de modo que la inferencia en NPU se realice sin recompilaciones en tiempo de ejecucion.
 
-El objetivo del paquete es permitir la inferencia de SDXL Turbo en la NPU RNGD con un rendimiento notablemente superior al de la ejecución en CPU. Según la model card, en el tercer RNGD se midió un tiempo de carga de aproximadamente 17,81 s, un primer tiempo de respuesta de 0,531 s y una mediana de 0,524 s en cinco ejecuciones posteriores, frente a los aproximadamente 3,01 s por petición de la versión pública anterior, lo que supone una mejora de unas 5,7 veces. El perfil validado es concreto: 512×512, lote 1, un paso de difusión, guidance 0, BF16 y fusión 8 / Single.
+El objetivo declarado es reducir la latencia de generacion de imagenes 512x512 en una sola etapa (1 step, guidance 0, batch 1) sobre Furiosa RNGD: el autor reporta 0.524 s de mediana en peticiones repetidas frente a aproximadamente 3.01 s de la version publica anterior, es decir, unas 5.7 veces mas rapido. El paquete ocupa unos 304.5 MB y descarga los pesos originales de SDXL Turbo en el primer uso, verificando su SHA256.
 
-La relevancia de esta ficha es acotada y debe interpretarse con precisión: se trata de un artefacto de despliegue de nicho, orientado a hardware Furiosa RNGD, con una validación de calidad limitada a tres frases comparadas mediante PSNR (32,48 / 31,01 / 28,29 dB frente a la imagen de referencia en CPU). No es un modelo de lenguaje, no genera texto y no debe evaluarse con los criterios habituales de un LLM.
+Es relevante ahora porque ilustra el patron emergente de distribuir *bundles* de ejecucion especificos para NPUs (Furiosa, en este caso) en lugar de checkpoints genericos, separando el grafo compilado del peso del modelo. La licencia aplicable es la Stability AI Community License, con condiciones de registro y umbral de ingresos para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente (SDXL Turbo: UNet + VAE + dos text encoders CLIP), empaquetada como programa de ejecución para NPU Furiosa RNGD |
-| Parámetros totales | no disponible (no se declara el recuento; corresponde al checkpoint original `stabilityai/sdxl-turbo@71153311`) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible; cada entrada CLIP admite hasta 77 tokens, incluidos los tokens especiales |
-| Tipos de cuantización | BF16 en el perfil validado (fusion 8 / Single); no se documentan otras precisiones |
-| Idiomas soportados | no disponible (el prompt de texto se procesa mediante los text encoders CLIP del modelo original) |
-| Licencia | Stability AI Community License (pesos); el código adaptador incluido no lleva licencia indicada de forma explícita |
-| Formato de pesos | Paquete `.fxbx` (aprox. 304,5 MB) con planes de ejecución compilados; los pesos originales no se incluyen y se descargan en el primer uso desde un repositorio fijo con verificación SHA256 |
+| Arquitectura | Diffusion (SDXL Turbo, UNet + doble text encoder CLIP + VAE) |
+| Parametros totales | no disponible (no se reporta el recuento del checkpoint SDXL Turbo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen); cada entrada CLIP limitada a 77 tokens como maximo, incluidos tokens especiales |
+| Tipos de cuantizacion | BF16 (perfil verificado: BF16, 1 step, fusion 8 / Single) |
+| Idiomas soportados | no disponible |
+| Licencia | Stability AI Community License (pesos); el codigo adaptador incluido no lleva licencia separada indicada |
+| Formato de pesos | Paquete `.fxbx` propietario de fxbx; los pesos originales se descargan aparte en revision fijada |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningún modelo. Reutiliza el checkpoint de SDXL Turbo publicado por Stability AI en la revisión `71153311d3dbb46851df1931d3ca6e939de83304`, un modelo de difusión latente con arquitectura UNet, VAE y dos text encoders CLIP, diseñado para generar imágenes en muy pocos pasos. Sobre ese checkpoint, el autor ha construido planes de ejecución compilados para la NPU Furiosa RNGD: dos text encoders con un plan de ejecución que preserva los valores numéricos, y UNet y VAE con programas fusionados verificados.
+El modelo subyacente es SDXL Turbo, un modelo de difusion latente de Stability AI derivado de SDXL y destilado adversarialmente (Adversarial Diffusion Distillation) para generar imagenes en uno o pocos pasos. Arquitectura: UNet con atencion cruzada sobre dos codificadores de texto CLIP (uno de texto y otro de texto+imagen), mas un VAE para decodificar el latente a pixeles. En esta configuracion concreta se ejecuta con 1 paso de difusion y guidance scale 0, a 512x512 y batch 1.
 
-El perfil de inferencia validado es estricto: resolución 512×512, lote 1, un único paso de difusión, guidance 0 y BF16. La model card indica explícitamente que otras resoluciones y perfiles multietapa quedan fuera del alcance de validación de esta release. Las tareas de host (tokenización, concatenación y transferencia de tensores, ruido inicial, scheduler de difusión y conversión a PNG) se ejecutan en CPU. El UNet fusionado se compiló con TCC 2026.4.1 y se ejecutó en un entorno con TCC 2026.4.0.
-
-La validación técnica reportada incluye una traza NPU oficial con 28.828 tareas, cero ejecuciones de fallback en CPU del SDK y cero recompilaciones en las muestras finales de CLI y HTTP. En la release anterior se reportaron 10.542 tareas NPU y 983 reutilizaciones de artefactos de ejecución. La comparación de calidad se limitó a tres frases con el mismo seed y la precisión del checkpoint original, con PSNR de 32,48, 31,01 y 28,29 dB frente a la imagen generada en CPU; el autor advierte que es una prueba de aceptación pequeña y no una evaluación de calidad a gran escala ni una coincidencia bit a bit.
+El paquete de `softandsweet` no entrena ni modifica pesos: aporta planes de ejecucion numericos para los dos text encoders y un programa de fusion compilado para UNet y VAE, generado con Furiosa TCC 2026.4.1 y ejecutado en un entorno TCC 2026.4.0. La tokenizacion, la concatenacion y transferencia de tensores, el ruido inicial, el scheduler de difusion y la conversion a PNG se realizan en el host (CPU). No se incluyen los pesos originales en el paquete; en la primera ejecucion se descarga el checkpoint de la revision fijada y se valida su SHA256.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a 512×512 en un único paso de difusión, con guidance 0.
-- Ejecución acelerada en NPU Furiosa RNGD mediante planes de ejecución compilados (UNet, VAE y dos text encoders).
-- Carga diferida con descarga del checkpoint original desde una revisión fija y verificación de integridad SHA256.
-- Interfaz de línea de comandos mediante `fxbx run` y flujo de muestreo con salida PNG (la CLI documentada genera `result.png`; la variante de release escribe la ruta en `result.json`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento; es un modelo de difusión de imagen, no un LLM.
-- No se documentan capacidades multilingües específicas más allá del comportamiento de los text encoders CLIP del modelo original.
+- Generacion de imagenes texto-a-imagen a 512x512, batch 1, 1 paso, guidance 0.
+- Inferencia sobre NPU Furiosa RNGD con planes precompilados (sin recompilacion por ejecucion).
+- Ejecucion via CLI (`fxbx run ... --sample -o result.png`) y via HTTP (el README menciona "CLI·HTTP muestras").
+- Soporte opcional de LoRA (hay una release etiquetada como "선택형 LoRA 지원 릴리스", es decir, release con soporte LoRA opcional).
+- No soporta otras resoluciones ni perfiles multi-step dentro del alcance verificado de esta release.
+- No dispone de capacidades de texto, codigo, razonamiento, tool calling ni agentes; es exclusivamente un modelo de imagen.
 
 ## Casos de uso
 
-- Prototipado rápido de generación de imágenes en infraestructura Furiosa RNGD: el paquete permite obtener una imagen 512×512 en una sola pasada de difusión con una mediana de 0,524 s por petición, adecuado para iterar sobre prompts en entornos de investigación con esta NPU.
-- Evaluación de rendimiento de la NPU RNGD frente a CPU: la model card proporciona una comparación directa (aproximadamente 3,01 s en la versión pública anterior frente a 0,524 s), útil para estudios de aceleración hardware en pipelines de difusión.
-- Generación de imágenes de baja latencia en demostraciones y ferias técnicas: con un primer tiempo de respuesta de 0,531 s tras una carga de 17,81 s, encaja en escenarios de demostración interactiva donde el arranque en frío es aceptable.
-- Verificación de pipelines de despliegue con integridad de pesos: el flujo de descarga con revisión fija y SHA256 sirve para validar cadenas de suministro de modelos en entornos con requisitos de reproducibilidad.
-- Pruebas de regresión visual en CI: la comparación por PSNR frente a la referencia en CPU (32,48 / 31,01 / 28,29 dB) puede integrarse como umbral mínimo en pruebas automatizadas de que la ejecución en NPU no degrada gravemente la salida.
-- Investigación sobre portabilidad de modelos de difusión a aceleradores especializados: el paquete documenta el proceso de compilación de UNet y VAE y las limitaciones del perfil validado, útil como referencia para portar otros checkpoints.
+- Generacion rapida de miniaturas 512x512 en servicios de contenido: la latencia de ~0.52 s por peticion repetida permite servir previews en linea sin encolar trabajos largos, siempre que la resolucion objetivo sea 512x512.
+- Prototipado de prompts y estilos en pipelines de diseno: al ser 1 step y guidance 0, el coste por iteracion es minimo, lo que facilita barrer variaciones de prompt con distintas semillas.
+- Evaluacion de hardware NPU Furiosa RNGD: el paquete sirve como referencia de rendimiento reproducible (trazas oficiales con 28.828 tareas NPU y 0 fallbacks a CPU en la release fusionada) para comparar configuraciones.
+- Investigacion sobre compilacion y fusion de grafos para difusion: los planes precompilados para CLIP, UNet y VAE permiten estudiar el impacto de la fusion (fusion 8 / Single) en latencia y fidelidad (PSNR frente a CPU).
+- Generacion de imagenes en entornos con requisitos de privacidad y sin GPU: al ejecutarse en NPU con pesos descargados y verificados por SHA256, encaja en despliegues on-premise con control de artefactos.
+- Pruebas de regresion de calidad en CI: el autor reporta comparaciones PSNR (32.48 / 31.01 / 28.29 dB) frente a imagenes de referencia en CPU, lo que permite montar checks automaticos de deriva numerica tras cambios de SDK o driver.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no se trata de un modelo de lenguaje. Los únicos datos de rendimiento reportados son métricas de inferencia y de fidelidad de imagen:
+No se han publicado resultados de benchmarks de calidad estandar (FID, CLIP score, etc.) en la informacion disponible. Los unicos datos cuantitativos reportados por el autor son de latencia y fidelidad numerica:
 
-| Métrica | Valor reportado |
-|---|---|
-| Tiempo de carga (3.er RNGD) | ~17,81 s |
-| Primer tiempo de respuesta | 0,531 s |
-| Mediana de 5 ejecuciones (excluida la primera) | 0,524 s |
-| Versión pública anterior (por petición) | ~3,01 s |
-| Mejora relativa | ~5,7× |
-| PSNR frente a CPU (tres frases) | 32,48 / 31,01 / 28,29 dB |
-| Tareas NPU en traza oficial | 28.828 |
-| Fallback a CPU del SDK | 0 |
-| Recompilaciones en muestras finales | 0 |
-
-Estos valores son observaciones del autor en un entorno concreto (Linux x86_64, Python 3.11, Furiosa Torch/TCC 2026.4.0, Torch 2.10.0+cpu, Transformers 5.20.2, Diffusers 0.41.0, fxbX 0.9.6) y pueden variar según dispositivo y configuración.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Carga del paquete | ~17.81 s | Furiosa RNGD, 3.er run |
+| Primera peticion de imagen | 0.531 s | Incluye primera ejecucion |
+| Mediana de 5 peticiones (excluyendo la primera) | 0.524 s | Peticiones repetidas |
+| Version publica anterior (repeticion) | ~3.01 s | Referencia del autor |
+| Aceleracion | ~5.7x | Frente a la version publica anterior |
+| PSNR vs. imagen de referencia en CPU | 32.48 / 31.01 / 28.29 dB | Tres prompts, mismo seed |
+| Tareas NPU en traza oficial | 28.828 | 0 fallbacks a CPU del SDK |
+| Tareas NPU (release anterior) | 10.542 | 983 reutilizaciones de ejecutable, 0 recompilaciones |
 
 ## Requisitos de hardware
 
-- Acelerador NPU Furiosa RNGD; el paquete está compilado específicamente para este hardware y no se documenta ejecución en GPU convencional.
-- Entorno de host: Linux x86_64, Python 3.10.12 o 3.11.18 (probados), Furiosa Torch SDK 2026.4.0 (también probado con TCC 2026.4.1), PyTorch 2.10.0+cpu, Transformers 5.20.2, Diffusers 0.41.0 y fxbX 0.9.6.
-- Espacio en disco: paquete de aproximadamente 304,5 MB más el espacio necesario para descargar y extraer el checkpoint original en el primer uso.
-- No se indica VRAM ni compatibilidad con GPU de consumo (RTX 4090, A100, H100); el diseño está orientado a la NPU RNGD.
-- Opciones de despliegue: CLI `fxbx run` y flujo HTTP mencionado en la model card; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de difusión de imagen.
-- Latencia y throughput: mediana de 0,524 s por imagen 512×512 en el perfil validado; no se publican cifras de throughput agregado.
+- Acelerador objetivo: NPU Furiosa RNGD (la release no esta verificada en GPU ni en CPU como ruta de inferencia).
+- Entorno de software verificado: Linux x86_64, Python 3.11 (tambien probado 3.10.12), Furiosa Torch/TCC 2026.4.0 (y 2026.4.1 en una combinacion), PyTorch 2.10.0+cpu, Transformers 5.20.2, Diffusers 0.41.0, fxbX 0.9.6 (revision `cc9e704` en las pruebas de compatibilidad).
+- Espacio en disco: paquete de ~304.5 MB mas el espacio necesario para descargar y extraer los pesos originales de SDXL Turbo (tamano del repo listado: 21.6 GB).
+- Memoria: no se indica el consumo de memoria del dispositivo; no disponible.
+- Despliegue: CLI `fxbx run` y endpoint HTTP mencionado en la model card; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion en NPU propietaria).
+- Latencia y throughput: ~0.524 s por imagen 512x512 en peticiones repetidas sobre RNGD, con ~17.81 s de carga inicial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolución / pasos | Contexto de texto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `softandsweet/stabilityai-sdxl-turbo-rngd-fxbex` | Paquete de ejecución NPU de SDXL Turbo | 512×512, 1 paso, guidance 0 | 77 tokens por entrada CLIP | Stability AI Community License | Hugging Face, requiere NPU Furiosa RNGD |
-| `stabilityai/sdxl-turbo` (original) | Modelo de difusión | 512×512, 1-4 pasos | 77 tokens por entrada CLIP | Stability AI Community License | Hugging Face, ejecutable en GPU |
-| `stabilityai/stable-diffusion-xl-base-1.0` | Modelo de difusión | 1024×1024, decenas de pasos | 77 tokens por entrada CLIP | CreativeML Open RAIL++-M | Hugging Face, ejecutable en GPU |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este paquete (`stabilityai-sdxl-turbo-rngd-fxbex`) | SDXL Turbo empaquetado para NPU | no disponible | 512x512, 1 step, guidance 0 | ~0.524 s/imagen en RNGD (reportado por el autor) | Stability AI Community License | Hugging Face, 0 descargas, 0 likes |
+| `stabilityai/sdxl-turbo` (original) | SDXL Turbo en PyTorch/Diffusers | no disponible | 512x512 y otras resoluciones | ~3.01 s por peticion repetida segun el autor (entorno no especificado) | Stability AI Community License | Hugging Face, ampliamente usado |
+| Otros paquetes `fxbx` del mismo autor (p. ej. release `2026.4.0-sdxl-turbo-fxbx1`) | SDXL Turbo empaquetado para NPU | no disponible | 512x512, BF16, 1 step, fusion 8 / Single | Traza de 10.542 tareas NPU; latencia no reportada en la informacion disponible | Stability AI Community License | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada, salvo la comparación interna del autor entre la versión pública anterior y esta release. Cualquier comparación de calidad objetiva requeriría evaluaciones que no se han publicado.
+No se dispone de datos para comparar con alternativas como SDXL Lightning, LCM o modelos de difusion de 1 paso de otros proveedores dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El alcance de validación es muy estrecho: solo 512×512, lote 1, un paso y guidance 0; otras resoluciones y perfiles multietapa no están verificados.
-- La evaluación de calidad se limita a tres frases con PSNR; no hay evaluación a gran escala, ni comparación con métricas perceptuales o de alineación prompt-imagen.
-- El paquete no incluye los pesos originales; depende de la descarga desde un repositorio fijo y de la verificación SHA256 en el primer uso, lo que introduce una dependencia de red y de disponibilidad del checkpoint.
-- Requiere hardware Furiosa RNGD y una combinación de versiones de SDK muy concreta; otras combinaciones de driver o firmware requieren validación adicional según el autor.
-- La licencia Stability AI Community License impone condiciones de registro y umbrales de facturación para uso comercial; es necesario revisar los términos del modelo original antes de un despliegue productivo.
-- El código adaptador incluido no lleva una licencia indicada de forma explícita, lo que genera ambigüedad legal para su reutilización.
-- Riesgo de sesgos y de alucinación visual heredado del checkpoint SDXL Turbo original, no evaluado en esta release.
-- No se documentan idiomas soportados ni comportamiento multilingüe del prompt.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado, lo que limita la evidencia de uso por terceros.
+- Alcance verificado muy restringido: solo 512x512, batch 1, 1 step y guidance 0; otras resoluciones o perfiles multi-step no estan validados en esta release.
+- Dependencia fuerte de versiones: el paquete exige Furiosa Torch/TCC 2026.4.0 (o 2026.4.1 con validacion separada), PyTorch 2.10.0+cpu, Transformers 5.20.2, Diffusers 0.41.0 y fxbX 0.9.6; otras combinaciones requieren validacion propia.
+- La validacion de calidad es una prueba de aceptacion pequena (tres prompts, PSNR 28.29-32.48 dB frente a CPU) y no constituye una evaluacion de calidad a gran escala ni garantiza coincidencia bit a bit.
+- No se incluyen los pesos originales: la primera ejecucion requiere descarga de red y verificacion SHA256; sin ese paso el paquete no funciona.
+- Licencia Stability AI Community License: el uso comercial esta sujeto a condiciones de registro y umbral de ingresos de la licencia original; el codigo adaptador incluido no lleva una licencia separada indicada, por lo que conviene revisar todas las licencias del paquete.
+- El repositorio tiene 0 descargas y 0 likes, y la documentacion esta mayoritariamente en coreano: el soporte de la comunidad y la trazabilidad de cambios son limitados.
+- Riesgo de alucinacion no aplica (no es un modelo de lenguaje), pero si existe riesgo de deriva numerica y de calidad visual al cambiar SDK, driver o firmware, como reconoce el propio autor.
+- No hay informacion sobre sesgos del modelo subyacente en la model card; deben consultarse las advertencias de la ficha original de SDXL Turbo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/softandsweet/stabilityai-sdxl-turbo-rngd-fxbex
+- Imagen de muestra de la release fusionada: https://huggingface.co/softandsweet/stabilityai-sdxl-turbo-rngd-fxbex/resolve/main/validation/sdxl-merged-fox.png
+- Guia de uso de la nueva release: https://huggingface.co/softandsweet/stabilityai-sdxl-turbo-rngd-fxbex/resolve/a2d48ebd4e9faf4cfb08500c518b7ce9ecd88194/releases/2026.4.0-sdxl-turbo-merged-fxbx1/a15d4afe1eeb225502d1050f102e0c63039f4e87b875d780cc0b5656132dd084/USAGE.md
+- Guia de uso de la release anterior: https://huggingface.co/softandsweet/stabilityai-sdxl-turbo-rngd-fxbex/releases/2026.4.0-sdxl-turbo-fxbx1/2764d996e37745e5c25991a679f3f1bbb2848547079baa4ccb9c06d5d50874f3/USAGE.md
 - Modelo original SDXL Turbo: https://huggingface.co/stabilityai/sdxl-turbo
-- Revisión fija del checkpoint original: https://huggingface.co/stabilityai/sdxl-turbo/blob/71153311d3dbb46851df1931d3ca6e939de83304/LICENSE.md
-- Guía de uso de la release: https://huggingface.co/softandsweet/stabilityai-sdxl-turbo-rngd-fxbex/resolve/a2d48ebd4e9faf4cfb08500c518b7ce9ecd88194/releases/2026.4.0-sdxl-turbo-merged-fxbx1/a15d4afe1eeb225502d1050f102e0c63039f4e87b875d780cc0b5656132dd084/USAGE.md
-- Muestra de validación: https://huggingface.co/softandsweet/stabilityai-sdxl-turbo-rngd-fxbex/resolve/main/validation/sdxl-merged-fox.png
-- Repositorio de la herramienta fxbx: https://github.com/smallstep-zzz/fxbX
+- Revision fijada del modelo original: https://huggingface.co/stabilityai/sdxl-turbo/blob/71153311d3dbb46851df1931d3ca6e939de83304/LICENSE.md
+- Repositorio de la herramienta fxbX: https://github.com/smallstep-zzz/fxbX

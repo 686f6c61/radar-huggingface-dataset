@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen-1.8B-8bit_DepressionDetection-GGUF",
+  "slug": "mradermacher-qwen-1-8b-8bit_depressiondetection-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen-1.8B-8bit_DepressionDetection-GGUF",
+  "created_at": "2024-12-28T11:40:18.000Z",
+  "updated_at": "2026-12-15T21:45:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama-factory",
+    "en",
+    "base_model:Moriacrafter/Qwen-1.8B-8bit_DepressionDetection",
+    "base_model:quantized:Moriacrafter/Qwen-1.8B-8bit_DepressionDetection",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 188,
+  "trending_score": 0,
+  "parameters": 1836828672,
+  "parameters_human": "1.84B",
+  "storage_bytes": 17343296256,
+  "storage_human": "17.3 GB",
+  "context_length": 8192,
+  "base_model": "Moriacrafter/Qwen-1.8B-8bit_DepressionDetection",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

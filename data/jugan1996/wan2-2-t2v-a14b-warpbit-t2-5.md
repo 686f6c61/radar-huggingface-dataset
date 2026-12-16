@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Wan2.2-T2V-A14B-WarpBit-T2.5 es una versión cuantizada a 2,5 bits del modelo de generación de vídeo texto-a-vídeo Wan2.2-T2V-A14B de Alibaba (Wan-AI), publicada por el usuario Jugan1996 sobre el runtime WarpBit de Lishu-Technologies. El modelo original es un transformer de difusión (DiT) con arquitectura MoE de doble experto de 14B parámetros cada uno (53,23 GiB en FP16), y esta versión lo comprime 5,1 veces hasta 10,40 GiB totales (5,20 GiB por experto) mediante la técnica de cuantización WarpBit v0.2 T2.5-1024S-X10.
+Wan2.2-T2V-A14B-WarpBit-T2.5 es una cuantización de 2 bits del modelo de generación de vídeo texto-a-vídeo Wan2.2-T2V-A14B de Wan-AI, publicada por el usuario Jugan1996. El modelo base emplea una arquitectura DiT (Diffusion Transformer) con dos expertos MoE de 14B parámetros cada uno (27B en total) y se distribuye en formato diffusers. Esta versión aplica la técnica WarpBit v0.6 F2-X10, un esquema de cuantización sin calibración ni destilación que comprime los dos expertos de aproximadamente 54 GiB en BF16 hasta 8,98 GiB en disco (4,49 GiB por experto), con un factor de reducción de 6,0×.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de vídeo de gama alta en GPUs de consumo de 8 GB de VRAM sin offload a CPU, algo impensable con los pesos originales en FP16. El autor reporta una eficiencia de codificación Trellis de 14,80 dB, el 98,3 % del límite de Shannon para 2,5 bits, con un RMSE de reconstrucción ponderado del 17,27 %. El repositorio ocupa 21,3 GB y se distribuye bajo licencia Apache-2.0 para los pesos, aunque el runtime WarpBit tiene licencia AGPL-3.0 con opción comercial.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de vídeo DiT de 27B parámetros en una GPU de consumo como la RTX 3060 de 12 GB, con un pico de VRAM de 8,11 GiB y una latencia de 26,87 s por pasada en modo Full-Turbo. El autor reporta una similitud coseno de velocidad de 0,999851 frente al modelo BF16 original, lo que indica una degradación mínima en la trayectoria de difusión. El modelo está orientado a entornos con VRAM limitada y se integra con ComfyUI y diffusers.
 
-Se trata de un artefacto muy específico: no es un modelo nuevo, sino un checkpoint cuantizado con un runtime propietario. Su utilidad depende de instalar las herramientas de WarpBit y de aceptar las condiciones de licencia del runtime, que no son las mismas que las de los pesos.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) con MoE de doble experto (high/low) |
-| Parametros totales | 2 × 14B (28B en total, segun el modelo base) |
-| Parametros activos | no disponible (MoE de doble experto, no se especifica el enrutamiento) |
-| Longitud de contexto | no disponible (modelo de vídeo, no de texto) |
-| Tipos de cuantizacion | 2,5 bits (WarpBit v0.2 T2.5-1024S-X10, Trellis NLFSR de 1024 estados) |
-| Idiomas soportados | en, zh (segun tags de la model card) |
-| Licencia | Apache-2.0 (pesos); runtime WarpBit AGPL-3.0 + licencia comercial |
-| Formato de pesos | safetensors (6 shards, 5,20 GiB por experto) |
+| Arquitectura | DiT (Diffusion Transformer) con MoE de dos expertos |
+| Parámetros totales | 27B (dos expertos de 14B) |
+| Parámetros activos | No disponible (MoE de dos expertos, sin dato de activación por token) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 2 bits (F2-X10, 2,50 bits por peso, trellis de 1024 estados con clave de 384 bytes) |
+| Idiomas soportados | Inglés y chino |
+| Licencia | Apache 2.0 (el repositorio base); la runtime WarpBit se distribuye bajo AGPL 3.0 o licencia comercial |
+| Formato de pesos | Diffusers (safetensors); compatible con ComfyUI |
+| Tamaño en disco | 8,98 GiB totales (4,49 GiB por experto) |
+| VRAM residente / pico | 4,57 GiB por experto / 8,11 GiB pico |
+| Pipeline | Text-to-video |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Wan2.2-T2V-A14B es un transformer de difusión para generación de vídeo a partir de texto, con una arquitectura MoE que separa el trabajo en dos expertos de 14B parámetros (denominados high y low en el repositorio). Esta versión no reentrena el modelo: aplica una cuantización post-entrenamiento de 2,5 bits mediante WarpBit v0.2, que emplea un codificador Trellis NLFSR de 1024 estados con LUT cero (Zero-LUT) y anclas H4 en las 40 capas de cross-attention de texto.
+El modelo base Wan2.2-T2V-A14B es un Diffusion Transformer (DiT) con una arquitectura MoE compuesta por dos expertos de 14B parámetros cada uno, sumando 27B en total. La cuantización WarpBit v0.6 F2-X10 aplica una pre-rotación F2-Chirp (H_128 D_F2 H_128) sin entrenamiento sobre ambos expertos y los codifica en un trellis de 1024 estados con clave de 384 bytes y sin tablas de búsqueda (zero-LUT), a 2,50 bits por peso. Las capas AdaLN, scale_shift_table, patch_embedding y proj_out se mantienen en BF16 sin pérdida.
 
-La innovación técnica principal es la eficiencia del codificador: el autor afirma alcanzar el 98,3 % del límite de Shannon para 2,5 bits (14,80 dB) sin usar LUT de 32 KB en memoria compartida, lo que reduce el coste de decodificación en GPU. El resultado son 6 shards que suman 10,40 GiB, con un pico de VRAM de aproximadamente 7,6 GiB por experto (8,82 GiB con caché de 1,2 GB). No se dispone de información sobre el dataset de entrenamiento original ni sobre el proceso de cuantización más allá de lo indicado.
+El método es 100% data-free: no requiere calibración ni destilación. El modo Full-Turbo combina GEMM en Tensor Core con acumulación FP16 y SageAttn en INT8 con Triton en los 80 bloques de atención. El autor reporta una similitud coseno de velocidad de 0,999851 frente al BF16 original y de 0,98404 frente a la cuantización H4. No se dispone de información sobre los datos de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) con el pipeline de Wan2.2.
-- Ejecución en GPUs de consumo de 8 GB de VRAM sin offload de bloques a CPU.
-- Compatibilidad con Diffusers mediante el runtime WarpBit.
-- Integración con ComfyUI en Windows sin compilación (zero-compile).
-- Soporte de prompts en inglés y chino.
-- Gestión de dos expertos (high/low) con checkpoints separados.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking, al ser un modelo generativo de vídeo.
+- Generación de vídeo a partir de texto (text-to-video) con resolución de 832×480 y 33 fotogramas según los ejemplos del autor.
+- Cuantización de 2 bits con clave criptográfica de 384 bytes (Native64 Vault).
+- Modo Full-Turbo con aceleración mediante SageAttn INT8 en los 80 bloques de atención.
+- Soporte para mantener ambos expertos residentes simultáneamente en una GPU de 12 GB (opción `--dual-resident`).
+- Integración con diffusers (WanPipeline) y ComfyUI mediante nodo DiT.
+- Soporte multilingüe limitado a inglés y chino.
+- No se dispone de información sobre tool calling, function calling, agentes o modos de razonamiento, al tratarse de un modelo de generación de vídeo.
 
 ## Casos de uso
 
-- Generación de vídeo en estaciones de trabajo con GPU de 8 GB: el modelo permite crear clips a partir de texto en tarjetas como la RTX 3060, algo inviable con los 53,23 GiB del original.
-- Prototipado rápido de ideas audiovisuales: un estudio puede iterar sobre guiones y prompts sin depender de clústeres con A100/H100.
-- Creación de contenido para redes sociales: generación de clips cortos en local con control de privacidad, sin enviar prompts a servicios en la nube.
-- Investigación en cuantización extrema: sirve como caso de estudio reproducible de cuantización a 2,5 bits en modelos de difusión de vídeo.
-- Educación y demos: permite mostrar generación de vídeo en hardware asequible en talleres y cursos.
-- Pruebas de integración en ComfyUI: flujos de trabajo en Windows sin compilar kernels, útil para artistas técnicos.
-- Evaluación comparativa de calidad frente al FP16: el autor incluye una prueba con la misma semilla en RTX 3060 para medir la degradación.
+- Generación de vídeo en equipos de consumo: el modelo permite crear clips de 832×480×33f en una RTX 3060 de 12 GB con 26,87 s por pasada, lo que facilita la producción de vídeo generativo sin infraestructura de datacenter.
+- Prototipado rápido de pipelines de vídeo: al caber en 8,11 GiB de VRAM pico, se puede integrar en entornos de desarrollo con GPUs de gama media para iterar sobre prompts y parámetros de muestreo.
+- Integración en ComfyUI: el nodo DiT permite incorporar el modelo en flujos de trabajo visuales de generación de vídeo junto con otros nodos de preprocesado y postprocesado.
+- Despliegue en entornos con VRAM limitada: la opción `--dual-resident` permite mantener ambos expertos en memoria en una GPU de 12 GB, evitando recargas entre expertos durante la inferencia.
+- Investigación en cuantización de modelos de difusión: el modelo sirve como caso de estudio de cuantización data-free a 2 bits con preservación de la trayectoria de difusión (coseno 0,999851).
+- Generación de vídeo multilingüe: al soportar inglés y chino, puede emplearse en aplicaciones de creación de contenido para audiencias en ambos idiomas.
+- Evaluación comparativa de técnicas de cuantización: el repositorio incluye comparativas frente a BF16 y H4, útil para validar metodologías de compresión de modelos DiT.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en una única RTX 3060 de 12 GB:
-
-| Metrica | FP16 original | T2.5 legacy (256 estados) | WarpBit v0.2 T2.5-1024S-X10 |
+| Métrica (832×480×33f) | BF16 original | WarpBit H4 | WarpBit v0.6 F2-X10 Full-Turbo |
 |---|---|---|---|
-| Tamano total dual-14B | 53,23 GiB | 10,4 GiB | 10,40 GiB (5,20 GiB/experto) |
-| Pico de VRAM por experto | OOM | ~7,6 GiB | ~7,6 GiB (8,82 GiB con caché 1,2G) |
-| RMSE de reconstruccion ponderado | 0 % | 20,13 % | 17,27 % |
-| Eficiencia Trellis | — | ~13,8 dB | 14,80 dB (98,3 % del limite Shannon 2,5 bits) |
+| Tamaño en disco (transformer + transformer_2) | ~54,0 GiB | 14,40 GiB | 8,98 GiB total (4,49 GiB/exp, reducción 6,0×) |
+| VRAM residente / pico | ~27,0 GiB/exp (OOM) | 7,25 / 10,79 GiB | 4,57 GiB/exp / 8,11 GiB pico |
+| Latencia por pasada | OOM | 68,69 s/pasada | 26,87 s/pasada (2,56× más rápido que H4) |
+| Similitud coseno de velocidad (Turbo vs. BF16) | 1,0000 | No disponible | 0,999851 (80/80 SageAttn) |
+| Similitud coseno F2 vs. H4 | No disponible | No disponible | 0,98404 |
+| Bloqueo criptográfico | No disponible | No disponible | Native64 Vault de 384 bytes |
 
-No se han publicado resultados de benchmarks de calidad de vídeo (FVD, CLIP score, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al tratarse de un modelo de generación de vídeo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~7,6 GiB por experto en inferencia; ~8,82 GiB con caché de 1,2 GB.
-- GPU mínima recomendada: 8 GB de VRAM (el autor cita RTX 3060 de 12 GB como banco de pruebas).
-- Cabe en GPUs de consumo: RTX 3060, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090.
-- Despliegue: runtime WarpBit (pip install -e .) con Diffusers; ComfyUI en Windows sin compilación.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a modelos de difusión de vídeo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 4,57 GiB residente por experto y 8,11 GiB de pico en modo Full-Turbo.
+- GPU recomendadas: RTX 3060 de 12 GB verificada por el autor; cualquier GPU con al menos 12 GB de VRAM puede ejecutar el modelo con ambos expertos residentes.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB y superiores.
+- Opciones de despliegue: diffusers (WanPipeline), ComfyUI mediante nodo DiT, runtime WarpBit v0.6.
+- Latencia y throughput: 26,87 s por pasada en RTX 3060 12 GB en modo Full-Turbo (2,56× más rápido que la variante H4 con 68,69 s por pasada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano pesos | VRAM minima | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | VRAM pico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wan2.2-T2V-A14B (FP16) | 2 × 14B | 53,23 GiB | no disponible (requiere GPU de datacenter) | Apache-2.0 | Hugging Face |
-| Wan2.2-T2V-A14B-WarpBit-T2.5 (este) | 2 × 14B (2,5 bits) | 10,40 GiB | ~8 GB | Apache-2.0 (pesos) + AGPL-3.0 (runtime) | Hugging Face / ModelScope |
-| Wan2.2-T2V-A14B-WarpBit-T2.5 legacy (256 estados) | 2 × 14B (2,5 bits) | 10,4 GiB | ~7,6 GiB | Apache-2.0 (pesos) | Referenciado en la model card |
-
-No se dispone de datos de otros modelos de vídeo comparables en la información proporcionada.
+| Wan2.2-T2V-A14B (BF16) | 27B (2×14B MoE) | No disponible | ~27,0 GiB/exp (OOM en 12 GB) | Apache 2.0 | Hugging Face (Wan-AI) |
+| Wan2.2-T2V-A14B-WarpBit-H4 | 27B (2×14B MoE) | No disponible | 10,79 GiB | Apache 2.0 (runtime AGPL 3.0/comercial) | Hugging Face (Jugan1996) |
+| Wan2.2-T2V-A14B-WarpBit-T2.5 (este) | 27B (2×14B MoE) | No disponible | 8,11 GiB | Apache 2.0 (runtime AGPL 3.0/comercial) | Hugging Face (Jugan1996) |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2,5 bits introduce un RMSE de reconstrucción del 17,27 %, con degradación de calidad frente al FP16 no cuantificada en la model card.
-- El runtime WarpBit está bajo AGPL-3.0: su uso en productos propietarios o servicios API de empresa requiere licencia comercial de Lishu-Technologies.
-- La licencia Apache-2.0 cubre solo los pesos, no el código de ejecución.
-- Los benchmarks proceden de una única GPU (RTX 3060 12 GB) y de una prueba con la misma semilla; no hay validación independiente.
-- El repositorio tiene 99 descargas y 0 likes, lo que indica escasa validación por parte de la comunidad.
-- Riesgo de alucinación y sesgos del modelo base no documentados en esta ficha.
-- Idiomas limitados a inglés y chino; no se garantiza calidad en castellano.
-- Dependencia de un runtime propietario y de kernels CUDA específicos, lo que dificulta la portabilidad.
-- El pico de VRAM de ~8,82 GiB con caché puede superar los 8 GB anunciados en GPUs con memoria efectiva menor.
+- La licencia del repositorio es Apache 2.0, pero la runtime WarpBit se distribuye bajo AGPL 3.0 o licencia comercial; es necesario revisar los términos para uso comercial.
+- El modelo está cuantizado a 2 bits, lo que puede introducir artefactos visuales no cuantificados en la similitud coseno de velocidad; el autor reporta 0,999851 frente a BF16, pero no se dispone de evaluaciones perceptuales independientes.
+- Los idiomas soportados se limitan a inglés y chino; no se garantiza un rendimiento adecuado en otros idiomas.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación visual o limitaciones de contexto.
+- El modelo está orientado a generación de vídeo texto-a-vídeo; no soporta tool calling, agentes ni razonamiento multi-paso.
+- La latencia de 26,87 s por pasada se ha medido en una RTX 3060 12 GB con resolución 832×480 y 33 fotogramas; resoluciones o duraciones mayores incrementarán los requisitos de VRAM y tiempo.
+- El repositorio tiene 97 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jugan1996/Wan2.2-T2V-A14B-WarpBit-T2.5
-- Modelo en ModelScope: https://modelscope.cn/models/jugan96/Wan2.2-T2V-A14B-WarpBit-T2.5
-- Repositorio WarpBit: https://github.com/Lishu-Technologies/WarpBit
-- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B-Diffusers
-- Contacto comercial del runtime: founder@lishudijun.com
+- Hugging Face: https://huggingface.co/Jugan1996/Wan2.2-T2V-A14B-WarpBit-T2.5
+- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
+- GitHub WarpBit: https://github.com/Lishu-Technologies/WarpBit
+- Arquitectura WarpBit v0.6: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/ARCHITECTURE_V6.md
+- Licencia comercial: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Nodo ComfyUI: https://github.com/Lishu-Technologies/WarpBit/tree/main/comfyui_warpbit
+- ModelScope (mirror): https://modelscope.cn/models/jugan96/Wan2.2-T2V-A14B-WarpBit-T2.5
+- Variante H4: https://huggingface.co/Jugan1996/Wan2.2-T2V-A14B-WarpBit-H4

@@ -2,112 +2,114 @@
 
 ## Resumen
 
-hy4-flash-qb2 es un paquete de despliegue del modelo Hy4-flash de Tencent, publicado por el usuario raahemnabeel, optimizado para ejecutarse sobre hardware Tenstorrent p300x2 (malla P300x2). No se trata de un modelo nuevo, sino de una conversión cuantizada del checkpoint oficial en BF16: los expertos se ejecutan en bfp4 y las tablas Engram en FP8, generadas a partir del checkpoint original en el primer arranque. El paquete se distribuye mediante tt-model-manager 0.1.0 (esquema de manifiesto 5.1) y se sirve con vLLM a través de una API compatible con OpenAI.
+hy4-flash-qb2 es un paquete de despliegue publicado por el usuario raahemnabeel que empaqueta el modelo tencent/Hy4-flash de Tencent para ejecutarse sobre hardware Tenstorrent p300x2 (malla P300x2). Hy4-flash es un modelo de mezcla de expertos (MoE) de 220.000 millones de parametros totales con aproximadamente 11.300 millones activos por token, orientado a razonamiento, codigo, uso de herramientas y entrada multimodal (texto, imagen y video). El paquete convierte el checkpoint oficial en BF16 a expertos en bfp4 y tablas Engram en FP8 durante el primer arranque, y se sirve mediante vLLM con una API compatible con OpenAI.
 
-El modelo subyacente, Hy4-flash, es un mixture-of-experts (MoE) de 220.000 millones de parámetros totales con aproximadamente 11.300 millones activos por token. Combina 42 capas de atención MLA dispersa y de ventana deslizante, 512 expertos enrutados (top-16) más un experto compartido, una memoria n-gram Engram de 63.500 millones de parámetros, un codificador de visión y un borrador especulativo. Admite entrada de texto, imagen y vídeo, además de tool calling, y está orientado a razonamiento.
+La relevancia de esta publicacion es de infraestructura mas que de modelado: demuestra como servir un MoE de 220B con memoria n-gram Engram de 63.500 millones de parametros sobre aceleradores Tenstorrent, con una ventana de contexto de 202.752 tokens compartida entre hasta 8 secuencias concurrentes. Incluye un drafter especulativo y un encoder de vision integrados en el mismo perfil de servicio.
 
-La relevancia de este paquete es la ejecución de un modelo de 220B en aceleradores Tenstorrent con un pool de contexto compartido de 202.752 tokens para hasta 8 usuarios concurrentes. El repositorio ocupa 2,1 GB (solo el paquete de despliegue, no los pesos completos, que se descargan aparte) y no registra descargas ni likes en el momento de la consulta.
+El modelo base es de Tencent y la licencia aplicada es tencent-hy-license, por lo que las condiciones de uso comercial se heredan del modelo original. El repositorio ocupa 10,4 GB, pero el checkpoint completo que descarga en tiempo de ejecucion ronda los 440 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención MLA dispersa y de ventana deslizante (42 capas), 512 expertos enrutados top-16 más experto compartido, memoria Engram n-gram, codificador de visión y borrador especulativo |
-| Parametros totales | 220B (modelo base Hy4-flash); el paquete incluye además una memoria Engram de 63,5B |
-| Parametros activos | Aproximadamente 11,3B por token |
-| Longitud de contexto | 202.752 tokens (pool compartido entre hasta 8 secuencias concurrentes) |
+| Arquitectura | Transformer MoE con atencion MLA dispersa y de ventana deslizante, 42 capas |
+| Parametros totales | 220.000 millones (modelo base) |
+| Parametros activos | Aproximadamente 11.300 millones por token |
+| Longitud de contexto | 202.752 tokens (pool compartido entre hasta 8 secuencias) |
 | Tipos de cuantizacion | Expertos en bfp4, tablas Engram en FP8 (convertidas desde BF16 en el primer arranque) |
-| Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license |
-| Formato de pesos | Checkpoint BF16 original descargado desde tencent/Hy4-flash; cachés bfp4/FP8 generadas localmente; servido mediante vLLM |
-| Hardware objetivo | Tenstorrent p300x2 (malla P300x2) |
-| Pipeline | image-text-to-text |
-| Tamaño del repositorio | 2,1 GB (paquete de despliegue) |
-| Requisitos de disco | Aproximadamente 610 GB (440 GB de checkpoint más 165 GB de cachés) |
+| Idiomas soportados | No disponible |
+| Licencia | tencent-hy-license (etiqueta "other") |
+| Formato de pesos | Checkpoint BF16 original de tencent/Hy4-flash; caches bfp4 y FP8 generadas en el primer arranque |
+
+Datos adicionales relevantes: 512 expertos enrutados con top-16 mas un experto compartido; memoria Engram n-gram de 63.500 millones de parametros; encoder de vision y drafter especulativo incluidos.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base Hy4-flash es un transformer MoE con 42 capas que alternan atención MLA dispersa y de ventana deslizante. El enrutamiento utiliza 512 expertos con selección top-16 más un experto compartido, lo que resulta en aproximadamente 11,3B de parámetros activos por token sobre un total de 220B. Incorpora una memoria Engram n-gram de 63,5B de parámetros, un codificador de visión para entrada de imágenes y vídeo, y un borrador especulativo para decodificación especulativa. El modelo está orientado a razonamiento y admite tool calling.
+El modelo base Hy4-flash emplea una arquitectura MoE de 42 capas con atencion MLA (multi-head latent attention) en variantes dispersa y de ventana deslizante. El enrutamiento selecciona los 16 mejores de 512 expertos por token, ademas de un experto compartido, lo que reduce el coste computacional por token a unos 11.300 millones de parametros activos frente a los 220.000 millones totales. Una innovacion destacable es la memoria Engram n-gram de 63.500 millones de parametros, una tabla de memoria asociativa que complementa a los expertos y que en este paquete se almacena en FP8.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada; la model card remite a la tarjeta del modelo original de Tencent para esos datos. La innovación técnica destacable de este paquete es la conversión de precisión: los expertos se ejecutan en bfp4 y las tablas Engram en FP8, generadas desde el checkpoint BF16 en el primer arranque, con un proceso de compilación de kernels específico para el dispositivo que tarda varios minutos. El servidor implementa reutilización de caché de prefijo para prompts que comparten al menos 2.048 tokens iniciales con una petición previa.
+El paquete qb2 no modifica el entrenamiento: convierte los pesos del checkpoint oficial BF16 a bfp4 para los expertos y FP8 para las tablas Engram, y anade un drafter especulativo para decodificacion especulativa. Los detalles de datos de entrenamiento, numero de tokens, composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada; la model card remite a la del modelo original de Tencent.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento separado (el texto de razonamiento llega en el campo `reasoning`, aparte de `content`).
-- Razonamiento activado por defecto con `reasoning_effort` en `high`; se puede desactivar con `"chat_template_kwargs": {"reasoning_effort": "no_think"}`.
-- Tool calling y function calling mediante el parser `hy_v4`: las peticiones con `tools` devuelven `tool_calls` y `finish_reason: tool_calls`.
-- Entrada multimodal: hasta 4 imágenes por petición (redimensionadas a un máximo de 2048 x 2048) y un vídeo por petición (muestreo a 2 fps, máximo 64 fotogramas).
-- Procesamiento de documentos largos gracias al contexto de 202.752 tokens.
-- Salidas estructuradas, logprobs, `logit_bias` y penalizaciones.
-- Capacidades multilingües: no disponible.
-- Servidor compatible con la API de OpenAI (chat completions, completions y `/v1/models`).
+- Generacion de texto y razonamiento en modo thinking, activado por defecto con `reasoning_effort` en `high`; el texto de razonamiento se devuelve en el campo `reasoning`, separado de `content`.
+- Modo de respuesta directa sin razonamiento mediante `chat_template_kwargs` con `reasoning_effort` en `no_think`.
+- Entrada multimodal: hasta 4 imagenes por peticion (redimensionadas a 2048 x 2048 como maximo) y 1 video por peticion (muestreo a 2 fps, maximo 64 fotogramas).
+- Tool calling y function calling con parser `hy_v4`: las peticiones con `tools` devuelven `tool_calls` y `finish_reason: tool_calls`.
+- Soporte de agentes y razonamiento multi-paso mediante tool calling y modo thinking.
+- Logprobs, salidas estructuradas, `logit_bias` y penalizaciones.
+- Reutilizacion de cache de prefijo: prompts que comparten los primeros 2048 tokens o mas con una peticion finalizada reutilizan su cache con salida identica.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Chat y razonamiento multi-turno con documentos largos: el pool de contexto de 202.752 tokens permite procesar informes extensos o conversaciones prolongadas, y la reutilización de caché de prefijo acelera los turnos sucesivos que comparten los primeros 2.048 tokens.
-- Asistencia a programación: con un 97,0% de pass@1 en HumanEval y soporte de tool calling, el modelo puede integrarse en entornos de desarrollo para generar y validar código, invocando herramientas externas a través del parser `hy_v4`.
-- Análisis de imágenes y vídeo: la entrada multimodal (hasta 4 imágenes o un vídeo de 64 fotogramas por petición) permite tareas de descripción, extracción de información o control de calidad visual.
-- Razonamiento matemático y resolución de problemas: los resultados en MATH-500 (95,6%) y GSM8K (95,6%) lo hacen adecuado para tutores automáticos o verificación de cálculos paso a paso.
-- Agentes con razonamiento multi-paso: el modo de pensamiento (`reasoning_effort: high`) y el tool calling permiten construir flujos de agente que planifican, invocan APIs y sintetizan resultados.
-- Servicio compartido para equipos pequeños: el perfil p300x2 admite hasta 8 usuarios concurrentes sobre un único pool de contexto, lo que encaja en despliegues internos de investigación con hardware Tenstorrent.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 202.752 tokens de contexto compartido, reutilizando la cache de prefijo entre turnos, lo que permite mantener historiales largos sin recomputar.
+- Analisis de documentos largos: una sola peticion puede consumir todo el pool de 202.752 tokens, adecuado para contratos, informes tecnicos o expedientes completos con preguntas posteriores sobre el mismo documento.
+- Generacion de codigo en produccion: con HumanEval pass@1 del 97,0% y soporte de tool calling, puede integrarse en pipelines de CI/CD para revision, generacion de tests o correccion automatizada.
+- Razonamiento matematico y cientifico: GSM8K del 95,6% en modo directo y GPQA-Diamond del 87,4% en modo thinking, util para tutoria, resolucion de problemas y verificacion de calculos.
+- Asistentes con vision: hasta 4 imagenes por peticion permiten tareas de extraccion de informacion de capturas, diagramas o documentos escaneados.
+- Analisis de video corto: un video por peticion a 2 fps y hasta 64 fotogramas sirve para resumen de clips, deteccion de eventos o descripcion de escenas.
+- Agentes autonomos con herramientas: el parser de tool calling y el modo thinking habilitan flujos multi-paso donde el modelo decide que herramienta invocar y razona sobre el resultado.
+- Evaluacion comparativa de cuantizacion: el paquete reporta acuerdo con la referencia BF16 (93,8% top-1 en respuestas greedy), lo que lo hace util para medir el impacto de bfp4 y FP8 en calidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del paquete, servidos a través del endpoint OpenAI con 8 peticiones en vuelo (lm-evaluation-harness, semilla 42). SE = sqrt(p(1-p)/n).
-
-| Evaluación | Resultado | SE | Prompts | Configuración |
+| Eval | Este paquete | Error estandar | Prompts | Ajuste |
 |---|---:|---:|---:|---|
-| GSM8K (8-shot CoT, strict match) | 95,6% | 0,6 | 1.319 | no_think, greedy |
-| IFEval (prompt-level strict) | 83,9% | 1,6 | 541 | no_think, greedy |
+| GSM8K (8-shot CoT, coincidencia estricta) | 95,6% | 0,6 | 1.319 | no_think, greedy |
+| IFEval (estricto a nivel de prompt) | 83,9% | 1,6 | 541 | no_think, greedy |
 | HumanEval pass@1 | 97,0% | 1,3 | 164 | no_think, greedy |
 | MBPP (3-shot) | 83,4% | 1,7 | 500 | no_think, greedy |
 | GPQA-Diamond | 77,8% | 3,0 | 198 | no_think, greedy |
 | MATH-500 | 95,6% | 0,9 | 500 | no_think, greedy |
 | MMLU-Pro (subconjunto fijo de 1.000 preguntas) | 73,3% | 1,4 | 1.000 | no_think, greedy |
-| GPQA-Diamond, thinking | 87,4% | 2,4 | 198 | high, temperature 0,9, max_tokens 18.944 |
-| Needle retrieval (2K-11K, solo y con 7 usuarios) | 6/6 | — | 6 | no_think, greedy |
-| Acuerdo top-1 / KL (top 32) con la referencia BF16, 8 usuarios | 86,5% / 0,223 | — | 8 textos | teacher forced |
-| Igual, texto de 3K tokens, prefill / decode | 82,7% / 0,293 y 82,8% / 0,275 | — | 1 texto | teacher forced |
+| GPQA-Diamond, thinking | 87,4% | 2,4 | 198 | high, temperatura 0,9, max_tokens 18.944 |
+| Recuperacion needle (2K-11K, solo y con 7 usuarios) | 6/6 | — | 6 | no_think, greedy |
 
-La model card indica que Tencent no publica cifras para estas configuraciones. La tabla de rendimiento de servicio (TTFT, throughput) aparece truncada en la información disponible.
+Metricas de fidelidad frente a la referencia BF16:
+
+| Metrica | Valor |
+|---|---|
+| Acuerdo top-1 / top-5 / top-100 con BF16 en respuestas greedy propias (8 prompts, 8 usuarios) | 93,8% / 100% / 100% |
+| Acuerdo top-1 / KL (top 32) con BF16 en texto held-out (8 textos, 8 usuarios) | 86,5% / 0,223 |
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent p300x2 (malla P300x2); no se contempla ejecución en GPU convencionales en la información disponible.
-- RAM de host: aproximadamente 116 GB libres para velocidad de decodificación completa; 17 GB como mínimo. Por debajo de 17 GB el servidor no arranca salvo que se establezca `HY4_RAM_CHECK=warn`.
-- Disco: aproximadamente 610 GB (440 GB de checkpoint más unos 165 GB de cachés generadas en el primer arranque).
-- Despliegue: mediante Tenstorrent CLI (`tt serve raahemnabeel/hy4-flash-qb2`) o `tt-model serve raahemnabeel/hy4-flash-qb2`; requiere Docker y el CLI `tt` (`uv tool install tenstorrent`).
-- Servidor OpenAI-compatible en el puerto 20000 (o el siguiente libre).
-- Tiempos de arranque: el primer arranque compila kernels para el dispositivo (varios minutos) y construye las cachés; los arranques posteriores están listos en unos 4 minutos.
-- VRAM, GPU recomendadas, latencia y throughput: no disponibles (la tabla de rendimiento de servicio está truncada en la información proporcionada).
+- Hardware objetivo: Tenstorrent p300x2 (malla P300x2). No se indica soporte para GPU convencionales en la informacion proporcionada.
+- RAM de host: aproximadamente 116 GB libres para velocidad de decodificacion completa; 17 GB como minimo. Por debajo de 116 GB el servidor arranca pero lee las tablas Engram de disco y decodifica mas lento; por debajo de 17 GB se niega a arrancar salvo con `HY4_RAM_CHECK=warn`.
+- Disco: aproximadamente 610 GB (checkpoint de 440 GB mas unos 165 GB de caches generadas en el primer arranque).
+- Despliegue: servido con vLLM mediante `tt serve raahemnabeel/hy4-flash` o `tt-model serve raahemnabeel/hy4-flash`, con API compatible con OpenAI en el puerto 20000. Requiere Docker y la CLI de Tenstorrent (`uv tool install tenstorrent`).
+- Tiempos de arranque: el primer arranque compila kernels y construye las caches (varios minutos); los arranques posteriores estan listos en unos 4 minutos.
+- Latencia y throughput: no disponibles. Se indica que greedy (temperatura 0) es lo mas rapido.
+- Opcion de memoria: ejecutar el comando de `tt-model serve --print` anadiendo `--ulimit memlock=-1:-1` tras `docker run` para evitar que las tablas Engram se paginen bajo presion de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware | Disponibilidad |
-|---|---|---|---|---|---|
-| hy4-flash-qb2 (este paquete) | 220B totales, ~11,3B activos | 202.752 tokens | tencent-hy-license | Tenstorrent p300x2 | Hugging Face (0 descargas) |
-| tencent/Hy4-flash (base) | 220B totales, ~11,3B activos | no disponible | tencent-hy-license | no disponible | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hy4-flash-qb2 (este paquete) | 220B totales, ~11,3B activos | 202.752 tokens | tencent-hy-license | Tenstorrent p300x2, via tt-cli y vLLM |
+| tencent/Hy4-flash (base) | 220B totales, ~11,3B activos | No disponible en la informacion proporcionada | tencent-hy-license | Pesos BF16 en Hugging Face |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en los datos proporcionados.
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparativa cuantitativa frente a otros MoE de tamano similar.
 
 ## Limitaciones y advertencias
 
-- El paquete está atado al hardware Tenstorrent p300x2; no es desplegable en GPU convencionales según la información disponible.
-- El primer arranque requiere compilación de kernels y generación de cachés (unos 165 GB), con tiempos de varios minutos.
-- Con menos de 116 GB de RAM libre, el servidor lee las tablas Engram desde disco y decodifica más lentamente.
-- El contexto es un pool compartido: las peticiones concurrentes se reparten los 202.752 tokens y, cuando se agota, vLLM pausa y recomputa peticiones.
-- El razonamiento está activado por defecto; si el presupuesto de `max_tokens` se agota dentro del razonamiento, el campo `content` queda vacío.
-- Solo se acepta `reasoning_effort` con los valores `high` y `no_think`; otros valores se rechazan.
-- Licencia `tencent-hy-license`: es necesario revisar sus términos para uso comercial; la información disponible no detalla restricciones concretas.
-- Idiomas soportados no disponibles; no se puede evaluar la cobertura multilingüe.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada.
-- El paquete no registra descargas ni likes, lo que dificulta validar su uso en producción por terceros.
+- El paquete esta atado a hardware Tenstorrent p300x2; no hay indicacion de que funcione en GPU NVIDIA o AMD.
+- Requiere aproximadamente 610 GB de disco y 116 GB de RAM de host para rendimiento completo, lo que limita su despliegue a infraestructura dedicada.
+- La cuantizacion bfp4 de expertos y FP8 de Engram introduce desviacion frente a BF16: 86,5% de acuerdo top-1 y KL de 0,223 en texto held-out, y 93,8% de acuerdo top-1 en respuestas greedy. Puede afectar a tareas sensibles a la precision.
+- El razonamiento esta activado por defecto; si el presupuesto de `max_tokens` se agota dentro del razonamiento, el campo `content` queda vacio.
+- Solo se aceptan los valores `high` y `no_think` para `reasoning_effort`; otros valores se rechazan.
+- El pool de contexto es compartido: una peticion puede usar los 202.752 tokens, pero las concurrentes se reparten el pool y vLLM pausa y recomputa peticiones cuando se agota.
+- Limites multimodales: maximo 4 imagenes por peticion (2048 x 2048) y 1 video por peticion (2 fps, 64 fotogramas).
+- La licencia tencent-hy-license es de tipo "other"; deben revisarse sus terminos antes de uso comercial.
+- Idiomas soportados no disponibles; no se puede confirmar cobertura multilingue.
+- Riesgo de alucinacion y sesgos conocidos: no disponibles en la informacion proporcionada.
+- El repositorio tiene 0 descargas y 2 likes, por lo que es un paquete reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/raahemnabeel/hy4-flash-qb2
+- Repositorio del paquete: https://huggingface.co/raahemnabeel/hy4-flash-qb2
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
 - Licencia: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

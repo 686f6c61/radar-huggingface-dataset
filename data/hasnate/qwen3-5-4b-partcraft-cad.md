@@ -2,99 +2,96 @@
 
 ## Resumen
 
-PartCraft v2 es un ajuste fino de Qwen3.5-4B, desarrollado por hasnate, especializado en generar programas ejecutables de CadQuery (CAD programático basado en Python) a partir de peticiones en lenguaje natural orientadas a impresión 3D. El modelo no responde con texto libre: opera dentro de un bucle de agente con dos herramientas, `build(program)` y `edit(old, new)`, y debe invocar `build` antes de emitir una respuesta final, de modo que toda respuesta entregada corresponde a un programa que ya se ha ejecutado en el kernel de OpenCascade.
+PartCraft v2 es un ajuste fino (LoRA fusionado) de Qwen/Qwen3.5-4B orientado a un nicho muy concreto: convertir peticiones en lenguaje natural de fabricación 3D en programas ejecutables de CadQuery. Lo desarrolla el usuario hasnate y se publica bajo licencia Apache-2.0. El modelo no está pensado para chat de un solo turno, sino para operar dentro de un bucle de agente con dos herramientas: `build(program)`, que ejecuta un programa completo y devuelve el veredicto del kernel CAD, y `edit(old, new)`, que sustituye un fragmento y recompila.
 
-El modelo resuelve un problema concreto: los LLM generalistas escriben código de CAD que parece plausible pero no compila ni produce sólidos válidos. El ajuste se realizó sobre 2.578 transcripciones curadas de bucle de agente en las que cada programa aceptado superó un embudo de ejecución, medición y laminado. Con 4.205.751.296 parámetros y una ventana de entrenamiento de 24.576 tokens, el checkpoint se distribuye en GGUF (Q8_0 y Q4_K_M) y está pensado para servirse con llama.cpp.
+La relevancia práctica está en el método de evaluación: cada respuesta se juzga sin otro modelo de por medio, ejecutando el programa en un subproceso de CadQuery/OpenCascade, midiendo el sólido resultante (estanqueidad, caja envolvente, volumen) y decidiendo si es imprimible con un perfil fijado de PrusaSlicer. Sobre un banco congelado de 150 casos, el ajuste sube la tasa de ejecución del 2,7 % del modelo base al 53,3 %, y la tasa de piezas listas para imprimir al 48,3 %.
 
-Su relevancia es doble: demuestra que un modelo de 4B puede superar en 50,7 puntos porcentuales la tasa de ejecución de su base en una tarea de código verificable, y lo hace con una licencia Apache-2.0 y pesos abiertos, lo que permite desplegarlo en hardware de consumo. La contrapartida es que el modelo es inútil fuera de su arnés: una chat completion de un solo turno queda fuera de su formato de entrenamiento y rinde mucho peor.
+El checkpoint se distribuye en GGUF (Q8_0 y Q4_K_M) y como adaptador LoRA, con el repositorio completo ocupando 7,5 GB. Es un caso de estudio útil sobre ajuste fino de dominio con verificación determinista, más que un modelo generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.5-4B), ajuste LoRA fusionado |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 24.576 tokens en entrenamiento; servido con `-c 49152` en la receta del autor |
-| Tipos de cuantizacion | GGUF Q8_0 (4,48 GB) y Q4_K_M (2,74 GB) |
-| Idiomas soportados | Inglés (único idioma declarado) |
+| Arquitectura | Transformer causal de texto (familia Qwen3.5, clase causal-LM solo texto; sin torre de visión tras la fusión) |
+| Parametros totales | 4B según el modelo base Qwen/Qwen3.5-4B (recuento no verificado en el repo) |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | 24.576 tokens durante el entrenamiento; el ejemplo de servicio usa `-c 49152` |
+| Tipos de cuantizacion | GGUF Q8_0 (4,48 GB) y Q4_K_M (2,74 GB); adaptador LoRA en safetensors |
+| Idiomas soportados | inglés (único idioma declarado en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (exportado con llama.cpp `--no-mtp`); se incluyen `chat_template.jinja`, tokenizer, `config.json` y `generation_config.json` |
+| Formato de pesos | GGUF, safetensors (adaptador LoRA), config/tokenizer JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer denso con vocabulario de aproximadamente 248.000 tokens. Sobre ese backbone se aplicó un LoRA con r=32, alpha=64 y todas las capas lineales, sobre una base cuantizada a 4 bits, durante 2 épocas con 24.576 tokens de contexto. El corpus son 2.578 transcripciones curadas de bucle de agente (6.641 objetivos de entrenamiento), donde cada programa aceptado pasó el mismo embudo de ejecutar, medir y laminar que se usa en la evaluación. Las filas que excedían el presupuesto de contexto se descartaron enteras en lugar de truncarse, para no romper la estructura del transcript.
+El modelo parte de Qwen/Qwen3.5-4B y se ajusta con LoRA de rango 32, alpha 64 y todas las capas lineales sobre un backbone cuantizado a 4 bits. El entrenamiento cubre 2 épocas con 24.576 tokens de contexto. El corpus son 2.578 transcripciones curadas de bucle de agente (6.641 objetivos de entrenamiento), en las que cada programa aceptado pasó por el mismo embudo de ejecutar, medir y filtrar por rebanada que se usa luego en la evaluación. Las filas que excedían el presupuesto de contexto se descartaron completas, no truncadas.
 
-La innovación técnica principal no está en la arquitectura sino en el formato: el modelo aprende a intercalar llamadas a `build` y `edit` con el razonamiento, y a condicionar su siguiente acción al veredicto del kernel CAD. Para el entrenamiento se implementó una entropía cruzada por trozos (chunked cross-entropy) que evita materializar el tensor completo de logits del vocabulario de 248k. El adaptador se fusionó solo en la parte de texto (sin torre de visión) y se exportó a GGUF verificando 32 bloques antes de cuantizar. La evaluación se realiza sin juez LLM: el programa se ejecuta en un subproceso, el sólido resultante se mide (estanqueidad, caja envolvente, volumen) y un perfil fijado de PrusaSlicer decide si es imprimible.
+Detalles técnicos destacables: la pérdida usa una entropía cruzada troceada personalizada para evitar materializar el tensor completo de logits con un vocabulario de 248k; el adaptador se fusionó por la clase causal-LM solo texto (sin torre de visión), se exportó a GGUF con llama.cpp usando `--no-mtp` y se verificó a 32 bloques antes de cuantizar. El checkpoint publicado corresponde a la época 2. Existe también un modelo de etapa 2 entrenado con muestreo por rechazo on-policy (430 filas) que alcanzó 44,0 % de ejecución en el mismo banco, pero no forma parte de este repositorio y se sirvió en hardware alquilado con otra configuración, por lo que la diferencia no es atribuible solo al modelo.
 
 ## Capacidades
 
-- Generación de código CadQuery ejecutable a partir de descripciones en inglés de piezas para impresión 3D.
-- Uso de herramientas en bucle de agente: `build(program)` ejecuta un programa completo y devuelve el veredicto del kernel; `edit(old, new)` reemplaza un fragmento y reconstruye.
-- Razonamiento iterativo condicionado a errores del kernel CAD (corrección de API, geometría y cotas tras un fallo).
-- Modo thinking activable, empleado en la configuración de referencia de la evaluación.
-- Generación de piezas con cotas explícitas cuando la petición las incluye (casos "dimensioned" del banco de evaluación).
-- Cumplimiento de restricciones de fabricación: el modelo aprende a producir geometría que lamina bajo un perfil de PrusaSlicer con cama de 250 x 210 x 210 mm.
-- No soporta visión: el checkpoint es solo texto, sin pesos de torre visual.
-- No soporta tool calling genérico fuera de las dos herramientas del arnés, ni ensamblajes multicuerpo.
+- Generación de código CadQuery a partir de peticiones de impresión 3D en inglés.
+- Uso de herramientas en bucle de agente: `build(program)` y `edit(old, new)`; el modelo debe invocar `build` antes de responder.
+- Razonamiento en modo thinking, con hasta 4 llamadas a herramienta por caso en la configuración de evaluación.
+- Autocorrección iterativa: detecta errores de API y sólidos inválidos a partir del veredicto del kernel y reescribe fragmentos.
+- Generación de texto conversacional en inglés.
+- Capacidad de visión: el modelo base la tiene, pero este ajuste no (no contiene tensores `visual.*`).
+- Multilingüismo: no disponible más allá del inglés declarado.
 
 ## Casos de uso
 
-- Generación de piezas paramétricas para impresión 3D: el usuario describe una pieza en inglés ("un tapón abierto para escritorio", "un separador redondo para un tornillo de 5 mm") y el modelo produce un programa CadQuery que se ejecuta y se lamina dentro del bucle, devolviendo solo geometría que ya ha pasado el filtro.
-- Automatización de prototipado en talleres y laboratorios: integrado en un pipeline que recibe la petición, ejecuta `build`, mide el sólido y entrega el STL al slicer, reduciendo el ciclo de iteración manual sobre CadQuery.
-- Asistente de corrección de scripts CAD: dado un programa CadQuery que falla, el modelo usa `edit` para sustituir el fragmento problemático y reconstruir, aprovechando su entrenamiento sobre transcripciones de corrección.
-- Generación de geometría con cotas verificables: en peticiones que incluyen dimensiones (diámetros, alturas, tolerancias), el modelo incorpora esas cotas al programa, lo que permite validación automática contra el modelo medido.
-- Docencia y formación en CAD programático: sirve como generador de ejemplos ejecutables de CadQuery para cursos, con la ventaja de que cada ejemplo ha pasado una comprobación de solidez antes de mostrarse.
-- Evaluación comparativa de modelos de código: su banco congelado de 150 casos y su protocolo de ejecución reproducible permiten medir modelos de código en una tarea verificable, no solo por similitud textual.
-- Despliegue local en estaciones de trabajo: con 4,48 GB en Q8_0 y servicio vía llama.cpp, cabe en GPU de consumo y permite iterar sin coste de API por consulta.
+- Generación de piezas imprimibles bajo demanda: un usuario describe un objeto cotidiano (un colgador de pared, una caja de escritorio, un separador para tornillo M5) y el modelo produce un programa CadQuery que se ejecuta y se valida antes de devolverse.
+- Integración en un pipeline de fabricación digital: el programa generado se pasa a PrusaSlicer con un perfil fijado y se comprueba estanqueidad y caja envolvente antes de enviarlo a impresión, lo que evita piezas no imprimibles.
+- Automatización de catálogos paramétricos: el modelo puede editar fragmentos concretos de un programa existente mediante `edit`, útil para variar dimensiones de una familia de piezas sin reescribir todo el código.
+- Asistente para usuarios no expertos en CAD: el bucle de herramientas devuelve veredictos del kernel, de modo que el usuario recibe un programa que ya se ejecutó correctamente en lugar de código sin verificar.
+- Evaluación y benchmarking de agentes CAD: el banco congelado de 150 casos y el harness del repositorio sirven para comparar modelos en una tarea con verificación determinista, sin juez LLM.
+- Prototipado de herramientas de diseño generativo: como base para experimentos de ajuste fino en dominios con verificador propio (geometría, simulación, compilación), replicando el embudo ejecutar-medir-filtrar.
+- Servicio local en estación de trabajo: con Q4_K_M (2,74 GB) puede servirse con llama-server en una GPU de consumo para uso interactivo de un solo usuario.
 
 ## Benchmarks y rendimiento
 
-Banco congelado de 150 casos (79 informales, 71 con cotas), disjunto de los prompts de entrenamiento. GGUF Q8_0, thinking activado, temperatura 0,6 / top_p 0,95 / top_k 20, máximo 4 llamadas a herramientas por caso, un intento.
+Banco congelado de 150 casos (79 informales, 71 con dimensiones), disjunto de los prompts de entrenamiento. Q8_0, thinking activado, temperatura 0,6 / top_p 0,95 / top_k 20, máximo 4 llamadas a herramienta por caso, un intento.
 
-| Modelo | Ejecuta | Imprimible (e2e) | Geometría (e2e, casos puntuados) |
+| Brazo | Ejecuta | Listo para imprimir (e2e) | Geometría (e2e, solo casos puntuados) |
 |---|---:|---:|---:|
-| Qwen3.5-4B base | 2,7% (4/150) | 2,7% (4/150) | 0,0% (0/146) |
-| Este modelo | 53,3% (80/150) | 48,3% (72/149) | 10,1% (9/89) |
-| Profesor (DeepSeek V4.1 Flash) | 88,0% (132/150) | 85,1% (126/148) | 37,5% (18/48) |
+| Qwen3.5-4B base | 2,7 % (4/150) | 2,7 % (4/150) | 0,0 % (0/146) |
+| Este modelo | 53,3 % (80/150) | 48,3 % (72/149) | 10,1 % (9/89) |
+| Profesor (DeepSeek V4.1 Flash) | 88,0 % (132/150) | 85,1 % (126/148) | 37,5 % (18/48) |
 
-La mejora en ejecución es de 50,7 puntos sobre la base (79 victorias, 3 derrotas; McNemar exacto p = 3,8e-20; IC 95% bootstrap pareado [+42,0, +59,3] puntos). El perfil de fallo cambia: la base inventa llamadas a la API en 85 casos, mientras que el modelo ajustado acierta la API y falla más tarde, normalmente por sólido inválido (32 casos). El autor advierte que las tasas de geometría descansan en evidencia escasa: solo 19 de los 71 casos con cotas llevan comprobaciones dimensionales para este modelo, y ningún caso informal las lleva. Existe además un modelo de etapa 2 (muestreo por rechazo on-policy, 430 filas) evaluado al 44,0% de ejecución, pero corrió en hardware alquilado con otro setup de servicio, por lo que la diferencia con el 53,3% no es atribuible solo al modelo.
+La mejora en ejecución es de 50,7 puntos sobre el base (79 victorias, 3 derrotas; McNemar exacto p = 3,8e-20; IC bootstrap pareado del 95 % [+42,0, +59,3] puntos). El perfil de fallos cambia: el base inventa llamadas a la API en 96 casos; el ajustado acierta la API y falla más tarde, normalmente por producir un sólido inválido (32 casos). La columna de geometría descansa en evidencia escasa: solo 19 de los 71 casos con dimensiones tienen comprobaciones dimensionales para este modelo, y ningún caso informal las tiene. La etapa 2 (no incluida en el repo) obtuvo 44,0 % de ejecución en el mismo banco.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 5 GB para Q8_0 (4,48 GB de pesos más overhead de contexto) y unos 3,5 GB para Q4_K_M (2,74 GB de pesos).
-- GPU recomendadas: cualquier GPU con 8 GB o más. Una RTX 3060 de 12 GB o una RTX 4060 Ti de 16 GB sirven para Q8_0 con contexto amplio; A100 y H100 son sobredimensionadas para este tamaño.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y equivalentes, con `-ngl 99` para descargar todas las capas.
-- Despliegue: llama.cpp mediante `llama-server` es la vía documentada por el autor, con `--jinja` para el chat template y `--parallel 2`. No se documentan recetas para vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles. La receta de evaluación fija `max_tokens` en 65.536 y un máximo de 4 llamadas a herramientas por caso, pero no se publican cifras de tokens por segundo.
+- VRAM estimada: alrededor de 5 GB para Q8_0 (4,48 GB de pesos más KV cache) y unos 3,5 GB para Q4_K_M (2,74 GB de pesos más overhead).
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM sirve para Q4_K_M; para Q8_0 con contexto largo (49.152 tokens) conviene 8-12 GB.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 con margen amplio.
+- Despliegue: llama-server (comando de ejemplo en la model card con `-ngl 99 -c 49152 --jinja --parallel 2`), llama.cpp para exportación y cuantización; el adaptador LoRA se carga con `PeftModel.from_pretrained` y se fusiona con la ruta `--merge-only` del repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tasa de ejecución (banco 150) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| PartCraft v2 (este modelo) | 4,2B | 24.576 (entrenamiento) | 53,3% | Apache-2.0 | GGUF en Hugging Face |
-| Qwen3.5-4B base | ~4B | no disponible | 2,7% | Apache-2.0 | Hugging Face |
-| DeepSeek V4.1 Flash (profesor) | no disponible | no disponible | 88,0% | no disponible | API propietaria |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PartCraft v2 (este) | 4B (base Qwen3.5-4B) | 24.576 en entrenamiento; 49.152 en servicio | CadQuery en bucle de agente | Apache-2.0 | GGUF Q8_0/Q4_K_M y LoRA en HF |
+| Qwen/Qwen3.5-4B base | 4B | no disponible | Texto general, visión | no disponible en la información | HF |
+| DeepSeek V4.1 Flash (profesor) | no disponible | no disponible | Generación de código general | no disponible | no disponible |
 
-La comparación con modelos generalistas de código (por ejemplo, variantes de Qwen-Coder o Llama de tamaño similar) no está disponible en la información proporcionada: no se han publicado resultados de esos modelos sobre este banco concreto, y las métricas de ejecución de código no son trasladables entre arneses distintos.
+El modelo base ejecuta solo el 2,7 % de los casos del banco, frente al 53,3 % del ajustado; el profesor alcanza el 88,0 %, pero es un modelo de otra escala y no se distribuye como alternativa directa. No hay en la información proporcionada otros modelos comparables ajustados específicamente a CadQuery.
 
 ## Limitaciones y advertencias
 
-- Una sola pieza sólida conectada por respuesta. Los ensamblajes multicuerpo están fuera de alcance y el modelo los rechaza.
-- Modelo solo texto: este checkpoint no incluye pesos de visión, aunque el base Qwen3.5-4B pudiera tenerlos.
-- Requiere el arnés `build`/`edit`. Una chat completion de un solo turno queda fuera de su formato de entrenamiento y obtiene puntuaciones mucho peores.
-- Los programas generados deben ejecutarse dentro del ejecutor en subproceso del arnés, que protege contra accidentes pero no contra código adversarial. No es un sandbox de seguridad.
-- "Imprimible" significa que lamina bajo un perfil fijado de PrusaSlicer en una cama de 250 x 210 x 210 mm, no que la pieza se haya fabricado físicamente.
-- Riesgo de alucinación de API reducido pero no eliminado: la base fallaba inventando llamadas; el modelo ajustado acierta la API y falla en la validez del sólido (32 casos de 150).
-- Evidencia limitada en geometría: solo 9 de 89 casos puntuados superan la comprobación geométrica, y la cobertura de cotas dimensionales es parcial (19 de 71 casos con cotas).
-- Idioma: solo inglés declarado. No se documenta rendimiento en castellano ni en otros idiomas.
-- Sesgos: no se documenta ninguna evaluación de sesgos en la información disponible.
-- Licencia Apache-2.0 permite uso comercial sin restricciones adicionales, pero el modelo base también debe cumplir su propia licencia Apache-2.0.
+- El checkpoint espera un cliente que ejecute `build`/`edit` y devuelva los veredictos; el chat de un solo turno queda fuera de su formato de entrenamiento y puntúa mucho peor.
+- Solo inglés declarado; no hay evidencia de rendimiento en castellano.
+- Riesgo de alucinación de API reducido respecto al base, pero persiste el fallo por sólidos inválidos (32 de los casos fallidos).
+- La métrica de geometría se apoya en una muestra pequeña (19 casos con comprobaciones dimensionales); no debe extrapolarse.
+- Sin capacidad de visión pese a que el modelo base la tiene: el adaptador se fusionó por la clase solo texto.
+- El modelo de etapa 2 (44,0 % de ejecución) no está en este repositorio y su comparación no es limpia por diferencias de hardware y servicio.
+- Licencia Apache-2.0: uso comercial permitido, pero conviene revisar las obligaciones de atribución y el estado del modelo base.
+- El tamaño del repo (7,5 GB) incluye adaptador, evaluación y procedencia; no debe inferirse VRAM del recuento de parámetros sin verificar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hasnate/qwen3.5-4b-partcraft-cad
-- Repositorio del proyecto PartCraft: https://github.com/HasNate618/partcraft
+- Repositorio GitHub de PartCraft: https://github.com/HasNate618/partcraft
 - Dataset PartCraft v2: https://huggingface.co/datasets/hasnate/partcraft-cad
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
 - Documentación de CadQuery: https://cadquery.readthedocs.io/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

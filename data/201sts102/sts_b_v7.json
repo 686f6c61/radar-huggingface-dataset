@@ -5,7 +5,7 @@
   "author": "201STS102",
   "url": "https://huggingface.co/201STS102/STS_B_V7",
   "created_at": "2026-12-11T01:46:24.000Z",
-  "updated_at": "2026-12-11T01:47:40.000Z",
+  "updated_at": "2026-12-15T17:21:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

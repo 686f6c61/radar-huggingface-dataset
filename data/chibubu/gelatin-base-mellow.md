@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Gelatin Base — Mellow v0 es un checkpoint de un modelo de audio-lenguaje desarrollado por Chibuzor Okocha (usuario `chibubu` en Hugging Face) como punto de partida para los experimentos presentados en el artículo "Does Learned Boundary Prediction Improve Audio Tokenization?" (ICASSP 2027). El modelo combina un codificador de audio HTSAT preentrenado en AudioSet con un modelo de lenguaje SmolLM2-135M, unidos mediante un proyector lineal, y sigue el pipeline `audio-text-to-text`.
+Gelatin Base - Mellow v0 es un checkpoint pretrained de un modelo audio-lenguaje (audio-language model) desarrollado por chibubu, concebido como punto de partida para los experimentos del trabajo "Does Learned Boundary Prediction Improve Audio Tokenization?", presentado en ICASSP 2027. El modelo combina un codificador de audio HTSAT-AudioSet de 768 dimensiones con un proyector lineal hacia 576 dimensiones y un modelo de lenguaje SmolLM2-135M, formando un pipeline de audio-text-to-text.
 
-Se trata de un baseline de investigación, no de un modelo orientado a producción: emplea un esquema de pooling fijo de 8x promedio que comprime la representación del codificador en 128 tokens de audio antes de inyectarlos en el modelo de lenguaje. Su relevancia es metodológica, ya que sirve como referencia contra la que se comparan las variantes v1 del proyecto (Pred-Only y Zero-Shot) que introducen predicción de fronteras aprendida para la tokenización de audio.
+Su relevancia radica en que sirve como linea base reproducible para investigar si la prediccion aprendida de fronteras mejora la tokenizacion de audio. En esta version, el pooling es fijo (8x average pooling, 128 tokens), lo que permite aislar el efecto de las tecnicas de boundary prediction en las variantes posteriores (v1 Pred-Only y v1 Zero-Shot). El modelo esta etiquetado como baseline y su licencia es MIT.
 
-El repositorio es pequeño (0,8 GB) e incluye dos ficheros de pesos: el checkpoint completo del modelo Mellow (640 MB) y el codificador HTSAT (122 MB). Está publicado bajo licencia MIT y solo declara soporte para inglés.
+El checkpoint ocupa 0.8 GB en el repositorio e incluye los pesos del modelo Mellow (640 MB) y del codificador HTSAT (122 MB). Esta orientado a investigacion en tokenizacion de audio y evaluacion en tareas como MMAU, AudioCaps y Clotho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio HTSAT + proyector lineal + LLM SmolLM2-135M |
-| Parametros totales | no disponible (el LLM es SmolLM2-135M; el codificador HTSAT no declara recuento) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Audio-language model: codificador HTSAT-AudioSet + proyector lineal + LLM SmolLM2-135M |
+| Parametros totales | No disponible (el LLM base tiene 135M; total del conjunto no especificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (`.ckpt`) |
+| Formato de pesos | Checkpoints PyTorch (.ckpt): mellow-v0.ckpt (640 MB) y htsat_encoder.ckpt (122 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue un esquema modular clasico de modelo audio-lenguaje: un codificador de audio HTSAT preentrenado en AudioSet que produce representaciones de 768 dimensiones, un pooling promedio fijo de factor 8 que reduce la secuencia a 128 tokens de audio, un proyector lineal de 768 a 576 dimensiones y un modelo de lenguaje SmolLM2-135M que consume los tokens de audio proyectados junto con el texto. El presupuesto de tokens de audio es fijo en 128, lo que constituye el punto de comparacion del estudio.
+El modelo sigue una arquitectura modular de audio-lenguaje. El codificador de audio es HTSAT-AudioSet con representaciones de 768 dimensiones. La salida del codificador se reduce mediante un pooling fijo de 8x average pooling hasta un presupuesto de 128 tokens. Un proyector lineal transforma las representaciones de 768 a 576 dimensiones para alinearlas con el espacio de entrada del modelo de lenguaje SmolLM2-135M, que genera la respuesta textual.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset (mas alla de la referencia a `reasonaqa` como dataset asociado en las etiquetas), ni si se aplicaron etapas de RLHF o DPO. El modelo se presenta explicitamente como baseline preentrenado del proyecto Mellow v0, y el articulo asociado (ICASSP 2027) evalua si la prediccion aprendida de fronteras mejora la tokenizacion de audio frente a este pooling fijo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El dataset citado en la model card es reasonaqa y la metrica declarada es accuracy. La innovacion tecnica principal de esta version es precisamente su caracter de linea base: el pooling fijo de 128 tokens permite comparar frente a variantes con prediccion aprendida de fronteras en el trabajo de ICASSP 2027.
 
 ## Capacidades
 
-- Generacion de texto condicionada por audio (pipeline `audio-text-to-text`).
-- Descripcion de audio y captioning (evaluado con AudioCaps y Clotho).
-- Comprension de audio y respuesta a preguntas sobre audio (evaluado con MMAU).
-- Procesamiento de audio en ingles exclusivamente.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- No se declara modo de pensamiento (thinking), vision ni otras modalidades.
+- Generacion de texto condicionada por audio (audio-text-to-text).
+- Descripcion de audio y captioning, evaluado en AudioCaps y Clotho.
+- Razonamiento sobre contenido auditivo, evaluado en MMAU.
+- Comprension de audio en ingles.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte explicito de agentes o razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles.
+- No se documentan modos especiales como thinking mode, vision o audio de salida.
 
 ## Casos de uso
 
-- Referencia de investigacion en tokenizacion de audio: sirve como baseline fijo de 128 tokens para comparar metodos de pooling aprendido o prediccion de fronteras en experimentos academicos.
-- Reproduccion de resultados del articulo ICASSP 2027: permite replicar las cifras de MMAU, AudioCaps y Clotho reportadas por el autor.
-- Prototipado de captioning de audio en ingles: con CIDEr de 0,379 en AudioCaps, es util para validar pipelines de descripcion automatica de sonido antes de escalar a modelos mayores.
-- Evaluacion de arquitecturas encoder-LLM ligeras: al combinar HTSAT con SmolLM2-135M, sirve para estudiar el coste/beneficio de proyectores lineales simples en modelos de audio-lenguaje de bajo parametraje.
-- Docencia y experimentacion academica: su tamano reducido (0,8 GB de repositorio) y licencia MIT facilitan su uso en cursos y laboratorios sin restricciones comerciales.
-- Base para fine-tuning en tareas de audio especificas: al ser un checkpoint preentrenado, puede adaptarse a dominios concretos (clasificacion de eventos sonoros, QA sobre audio) partiendo de sus pesos.
+- Investigacion en tokenizacion de audio: el modelo sirve como linea base reproducible para medir el impacto de tecnicas de boundary prediction frente al pooling fijo de 128 tokens.
+- Descripcion automatica de audio (audio captioning): genera descripciones textuales de clips de audio, evaluable con metricas CIDEr sobre AudioCaps y Clotho.
+- Razonamiento sobre escenas sonoras: responde preguntas sobre eventos auditivos, util en benchmarks como MMAU para medir comprension audio-texto.
+- Prototipado academico de modelos audio-lenguaje: su tamano reducido (LLM de 135M) permite iterar rapidamente en experimentos de alineacion modalidad audio-texto.
+- Evaluacion comparativa de arquitecturas de pooling: permite contrastar el pooling fijo 8x frente a mecanismos aprendidos en condiciones controladas.
+- Docencia y reproduccion de resultados: al ser un checkpoint abierto con licencia MIT y codigo en GitHub, facilita la reproduccion de experimentos de tokenizacion de audio en entornos academicos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Gelatin Base — Mellow v0 |
-|---|---|---|
-| MMAU | Accuracy | 35,2% |
-| AudioCaps | CIDEr | 0,379 |
-| Clotho | CIDEr | 0,246 |
-| Token budget | Tokens de audio | 128 (fijo) |
+| Metrica | Resultado (baseline) |
+|---|---|
+| MMAU Accuracy | 35.2% |
+| AudioCaps CIDEr | 0.379 |
+| Clotho CIDEr | 0.246 |
+| Token Budget | 128 (fijo) |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos en estos benchmarks.
+No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con un LLM de 135M de parametros y un codificador HTSAT, el checkpoint completo ocupa aproximadamente 0,76 GB en disco, por lo que la inferencia en precision completa deberia caber holgadamente en GPUs consumer.
-- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 en adelante) deberia ser suficiente, aunque el autor no lo especifica.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo, aunque no se confirma en la documentacion.
-- Opciones de despliegue: no disponible; los pesos se distribuyen como checkpoints PyTorch (`.ckpt`), no como GGUF ni safetensors, por lo que requiere cargar el codigo del repositorio GitHub del proyecto.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0.8 GB y el LLM base tiene 135M de parametros, por lo que la inferencia en precision completa cabe holgadamente en GPU consumer.
+- GPU recomendadas: no especificadas; por tamano, cualquier GPU consumer moderna (por ejemplo RTX 3060 o superior) deberia ser suficiente.
+- Cabe en GPU consumer: si, dado el tamano reducido del modelo.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el modelo se distribuye como checkpoints PyTorch (.ckpt) y requiere cargarlos con PyTorch.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
+| Modelo | Parametros LLM | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gelatin Base — Mellow v0 | HTSAT + SmolLM2-135M | no disponible | MMAU 35,2%; AudioCaps CIDEr 0,379; Clotho CIDEr 0,246 | MIT | Hugging Face (checkpoint PyTorch) |
-| Gelatin v1 Pred-Only | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | Hugging Face |
-| Gelatin v1 Zero-Shot | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | Hugging Face |
+| Gelatin Base - Mellow v0 | SmolLM2-135M | No disponible | MMAU 35.2%, AudioCaps CIDEr 0.379 | MIT | Hugging Face |
+| Gelatin v1 Pred-Only | No disponible | No disponible | No disponible | No disponible | Hugging Face (chibubu/gelatin-v1-pred-only) |
+| Gelatin v1 Zero-Shot | No disponible | No disponible | No disponible | No disponible | Hugging Face (chibubu/gelatin-v1-zero-shot) |
 
-No se dispone de datos de benchmarks de las variantes v1 en la informacion proporcionada, por lo que la comparacion cuantitativa con ellas no es posible. No se identifican en la informacion disponible otros modelos comparables de la misma categoria con datos verificables.
+No se dispone de datos de otros modelos comparables de audio-lenguaje en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: es un baseline preentrenado, no un modelo afinado para produccion; su rendimiento en MMAU (35,2%) es bajo en terminos absolutos.
-- Solo soporta ingles; no se declara cobertura multilingue.
-- Presupuesto de tokens de audio fijo en 128, lo que limita la granularidad temporal en audios largos o complejos.
-- No se documentan sesgos concretos, pero al derivar de HTSAT/AudioSet y SmolLM2 puede heredar sesgos de esos modelos base.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se reportan evaluaciones de fidelidad mas alla de CIDEr.
-- Licencia MIT: permite uso comercial, pero al incorporar componentes de terceros (HTSAT, SmolLM2) conviene verificar las licencias de esos modelos base.
-- Formato de pesos en `.ckpt` (PyTorch), sin versiones GGUF ni safetensors publicadas, lo que complica el despliegue con herramientas estandar como llama.cpp u Ollama.
-- Sin descargas ni likes en el momento de la consulta; no hay evidencia de uso comunitario ni validacion externa.
+- Modelo baseline de investigacion: no esta pensado para produccion y su rendimiento en tareas reales es limitado (MMAU 35.2%).
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Riesgo de alucinacion inherente a modelos de lenguaje pequenos como SmolLM2-135M.
+- No se documentan sesgos conocidos, pero el entrenamiento sobre datasets especificos puede introducir sesgos no caracterizados.
+- La licencia MIT permite uso comercial, pero el modelo se presenta como checkpoint experimental sin garantias de robustez.
+- No se documentan cuantizaciones ni formatos alternativos (GGUF, safetensors), lo que limita su despliegue en herramientas estandar.
+- La longitud de contexto no esta especificada, lo que dificulta planificar casos de uso con entradas largas.
+- El checkpoint esta asociado a un paper en ICASSP 2027; los resultados deben interpretarse en el contexto de ese estudio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chibubu/gelatin-base-mellow
-- Repositorio GitHub: https://github.com/unruli/Gelatin
+- GitHub: https://github.com/unruli/Gelatin
 - Gelatin v1 Pred-Only: https://huggingface.co/chibubu/gelatin-v1-pred-only
 - Gelatin v1 Zero-Shot: https://huggingface.co/chibubu/gelatin-v1-zero-shot

@@ -2,47 +2,58 @@
 
 ## Resumen
 
-Wade-E4B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Wade-E4B, publicada por el usuario mradermacher en Hugging Face. No se trata de un modelo original, sino de una distribucion derivada: el autor toma los pesos del modelo base (alojado en automation-bodensee/Wade-E4B) y genera multiples variantes cuantizadas con el objetivo de facilitar su ejecucion en hardware de consumo mediante llama.cpp y herramientas compatibles.
+Wade-E4B-i1-GGUF es la version cuantizada en formato GGUF del modelo Wade-E4B, desarrollado por automation-bodensee y cuantizado por mradermacher. Se trata de un modelo afinado mediante LoRA sobre una base de la familia Gemma 4 (identificada en las etiquetas como "gemma4"), orientado a tareas de asistente de oficina, gestion de correo electronico y clasificacion de mensajes (mailsort). El modelo esta disenado para un contexto conversacional y multilingue, con soporte declarado para aleman, ingles, frances, espanol, italiano, polaco y neerlandes.
 
-El modelo base cuenta con 7.463.013.674 parametros segun los tensores en safetensors, lo que lo situa en la categoria de modelos de aproximadamente 7B. La nomenclatura "E4B" sugiere una posible arquitectura de mezcla de expertos (MoE), aunque esta informacion no se confirma en los datos disponibles. El repositorio tiene un tamano de 33,5 GB, coherente con un conjunto amplio de cuantizaciones que abarcan desde IQ1_S hasta Q6_K.
+La relevancia de esta publicacion radica en que ofrece una amplia bateria de cuantizaciones con imatrix (desde IQ1_S de 3,4 GB hasta Q6_K de 6,3 GB), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta servidores. El modelo base se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en flujos de automatizacion empresarial.
 
-La relevancia de esta publicacion radica en su orientacion practica: ofrece variantes con y sin imatrix (matriz de importancia) para distintos niveles de compresion, lo que permite ajustar el equilibrio entre calidad y consumo de memoria. La fecha de creacion (diciembre de 2026) y la ausencia de descargas y likes indican que es una publicacion reciente y de nicho.
+El repositorio ocupa 111,0 GB en total debido a la gran cantidad de variantes de cuantizacion incluidas, aunque cada archivo individual es manejable. El modelo cuenta con 6784 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (posiblemente MoE, no confirmado) |
-| Parametros totales | 7.463.013.674 |
+| Arquitectura | Transformer basado en Gemma 4 (etiqueta "gemma4"), afinado con LoRA |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado; no se infiere del tamano de pesos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, Q4_1, IQ3_XS, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors) |
+| Tipos de cuantizacion | GGUF con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | de, en, fr, es, it, pl, nl |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); existe tambien un repositorio de cuantizaciones estaticas |
+| Tamano del repo | 111,0 GB (todas las variantes) |
+| Tamano por cuantizacion | desde 3,4 GB (IQ1_S) hasta 6,3 GB (Q6_K) |
+| Modelo base | automation-bodensee/Wade-E4B |
+| Cuantizador | mradermacher |
+| Libreria | transformers |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Wade-E4B en los datos proporcionados. El nombre "E4B" podria indicar una configuracion de mezcla de expertos, pero no hay confirmacion documental. Tampoco se conocen los detalles del entrenamiento: numero de tokens, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas especificas.
+La informacion disponible indica que Wade-E4B se construye sobre una arquitectura de la familia Gemma 4, segun la etiqueta "gemma4" presente en la model card. El modelo ha sido afinado mediante LoRA (Low-Rank Adaptation) sobre el modelo base automation-bodensee/Wade-E4B, lo que sugiere un proceso de especializacion sobre una base preentrenada en lugar de un entrenamiento desde cero. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Lo que si se documenta es el proceso de cuantizacion: mradermacher ha generado las variantes con el flag `quantize_version: 2` y `output_tensor_quantised: 1`, e incluye cuantizaciones ponderadas mediante imatrix (matriz de importancia), lo que tipicamente mejora la calidad de las variantes de baja precision al preservar los pesos mas relevantes. El repositorio incluye una lista extensa de cuantizaciones que cubre desde IQ1_S (la mas agresiva) hasta Q6_K (la de mayor fidelidad).
+Las cuantizaciones i1 de mradermacher emplean ficheros imatrix (matrices de importancia) para preservar la calidad de los pesos mas relevantes durante la cuantizacion, lo que permite obtener variantes de baja precision (como IQ2 o IQ3) con una degradacion menor que las cuantizaciones estaticas equivalentes. La model card indica que el modelo es de vision ("This is a vision model"), aunque los ficheros mmproj, si existen, se alojan en el repositorio de cuantizaciones estaticas (Wade-E4B-GGUF) y no en este repositorio i1.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" indica que el modelo esta orientado a dialogos multi-turno.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede desplegarse en infraestructuras de inferencia estandar.
-- Ejecucion local mediante GGUF: al estar en formato GGUF, es compatible con llama.cpp, Ollama y otras herramientas de inferencia local.
-- Cuantizacion flexible: permite elegir entre 24 variantes segun el compromiso entre calidad y memoria.
-- No se dispone de informacion sobre soporte de tool calling, agentes, vision, audio, modo thinking ni capacidades multilingues especificas.
+- Generacion de texto conversacional y asistencia en tareas de oficina.
+- Clasificacion y ordenacion de correo electronico (etiqueta "mailsort") y procesamiento de mensajes.
+- Soporte multilingue declarado para aleman, ingles, frances, espanol, italiano, polaco y neerlandes.
+- Capacidad de vision, segun la model card (requiere ficheros mmproj del repositorio estatico).
+- Uso como asistente de oficina ("office-assistant") en flujos de automatizacion.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de razonamiento (thinking): no disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: las variantes Q4_K_M o Q4_0 permiten ejecutar un modelo de ~7,5B parametros en GPUs con 8-12 GB de VRAM, ideal para prototipado local.
-- Experimentacion con cuantizaciones: investigadores pueden comparar la degradacion de calidad entre IQ1_S, Q2_K y Q6_K sobre el mismo modelo base para estudiar el impacto de la compresion.
-- Chatbot local sin conexion: la orientacion conversacional y el formato GGUF facilitan integrar el modelo en asistentes de escritorio que no dependen de la nube.
-- Evaluacion de modelos derivados: sirve como caso de estudio de como un tercero redistribuye y cuantiza un modelo de otro autor, util para analizar practicas de la comunidad open source.
-- Pruebas de inferencia en CPU: las cuantizaciones mas agresivas (IQ1_S, IQ2_XXS) permiten ejecutar el modelo en CPU con RAM limitada, aunque con perdida de calidad.
-- Integracion en pipelines de investigacion: al ser compatible con endpoints, puede conectarse a frameworks de evaluacion automatica para comparar variantes cuantizadas frente al modelo original.
+- Clasificacion automatica de correo entrante: el modelo puede etiquetar y enrutar mensajes por categoria, remitente o prioridad, aprovechando su especializacion en "mailsort" y su soporte multilingue para bandejas con correos en varios idiomas europeos.
+- Asistente de oficina en entornos empresariales: redaccion de respuestas, resumenes de hilos de correo y generacion de borradores, desplegado en local mediante llama.cpp u Ollama para mantener la confidencialidad de los datos.
+- Automatizacion documental multilingue: extraccion y clasificacion de informacion de documentos en aleman, ingles, frances, espanol, italiano, polaco y neerlandes, usando la variante Q4_K_M (5,4 GB) como equilibrio entre calidad y recursos.
+- Despliegue en estaciones de trabajo sin GPU dedicada: las cuantizaciones IQ2/IQ3 (3,6-4,8 GB) permiten ejecutar el modelo en CPU con llama.cpp para tareas de clasificacion de correo en pequenas oficinas.
+- Procesamiento de imagenes adjuntas en correo: si se incorporan los ficheros mmproj del repositorio estatico, el modelo puede analizar capturas o documentos escaneados adjuntos en mensajes.
+- Integracion en pipelines de automatizacion via API compatible con endpoints: el modelo puede exponerse con servidores compatibles con la API de OpenAI para conectarlo a sistemas de gestion documental o CRM.
+- Filtrado y priorizacion de bandejas de entrada en soporte al cliente: clasificacion de tickets y correos por urgencia y tema, con la ventaja de ejecucion local y licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
@@ -50,38 +61,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Para un modelo de ~7,5B parametros, las variantes Q4_K_M ocupan aproximadamente 4,5-5 GB; Q6_K alrededor de 6-6,5 GB; las variantes IQ1/IQ2 pueden bajar de 2-3 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para las variantes de mayor precision; A100 o H100 para despliegues de produccion con multiples instancias.
-- Cabe en GPU de consumo: si, en la mayoria de variantes Q4 y superiores con GPUs de 8 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. La etiqueta endpoints_compatible sugiere soporte en plataformas de inferencia gestionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3,4 GB en IQ1_S hasta 6,3 GB en Q6_K, mas el overhead de contexto y del runtime (el modelo completo en Q4_K_M ocupa 5,4 GB).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son opciones validas segun el tamano de cuantizacion elegido.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM usando cuantizaciones IQ3/Q4; las variantes IQ1/IQ2 (3,4-3,9 GB) pueden ejecutarse en GPUs de 4 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints; el formato GGUF es compatible con estas herramientas. No se indica soporte explicito de vLLM o TGI para este formato.
+- Latencia y throughput estimados: no disponible.
+- Nota: la model card advierte que es un modelo de vision; para usar esa capacidad se necesitan los ficheros mmproj del repositorio estatico Wade-E4B-GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wade-E4B-i1-GGUF | 7.463.013.674 | no disponible | no disponible | GGUF | Hugging Face |
-| Modelo base Wade-E4B | no disponible | no disponible | no disponible | safetensors | Hugging Face (automation-bodensee) |
-| Otras cuantizaciones de mradermacher (p. ej. Qwen3-30B-A3B-abliterated-GGUF) | 30B (MoE) | no disponible | no disponible | GGUF | Hugging Face |
+| Wade-E4B-i1-GGUF | no disponible (base Gemma 4) | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF con 24 cuantizaciones i1 |
+| Wade-E4B-GGUF (estaticas) | no disponible (base Gemma 4) | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF estatico, incluye mmproj |
+| Wade-E4B (original) | no disponible | no disponible | sin benchmarks publicados | Apache 2.0 | transformers, LoRA sobre Gemma 4 |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se especifica la licencia del modelo base ni de las cuantizaciones, lo que impide determinar si el uso comercial esta permitido.
-- Idiomas no documentados: se desconoce que lenguas soporta el modelo, lo que limita su uso en aplicaciones multilingues sin evaluacion previa.
-- Sin benchmarks: no hay evidencia publica de calidad, por lo que cualquier uso en produccion requiere evaluacion propia.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay documentacion sobre mitigaciones.
-- Modelo derivado: la calidad depende enteramente del modelo base Wade-E4B, del que se desconoce el proceso de entrenamiento y posibles sesgos.
-- Cuantizaciones agresivas: las variantes IQ1 e IQ2 pueden degradar notablemente la coherencia y la precision, especialmente en tareas de razonamiento.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la validacion comunitaria.
-- Fecha de creacion futura (2026): conviene verificar la autenticidad y vigencia del repositorio antes de confiar en el.
+- No se han publicado benchmarks, por lo que el rendimiento real en tareas concretas no esta verificado.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano de los ficheros de pesos.
+- La longitud de contexto no esta documentada; no se debe asumir una ventana concreta en produccion.
+- El modelo esta especializado en tareas de correo y oficina; su comportamiento fuera de ese dominio no esta documentado.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo afinado con LoRA sobre una base, puede heredar sesgos y errores de la base Gemma 4.
+- La capacidad de vision requiere ficheros mmproj adicionales del repositorio estatico; sin ellos, el modelo funciona solo como modelo de texto.
+- Las cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K) degradan la calidad; la model card recomienda Q4_K_M como opcion rapida y recomendada, y Q4_K_S como optima en relacion tamano/velocidad/calidad.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de la licencia del modelo base Gemma 4 subyacente, que no se detallan en la informacion disponible.
+- El repositorio completo ocupa 111,0 GB; descargar solo la variante necesaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Wade-E4B-i1-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Wade-E4B-GGUF
 - Modelo base: https://huggingface.co/automation-bodensee/Wade-E4B
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio de solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
-- Perfil de GitHub del autor: https://github.com/mradermacher
-- Ejemplo de otra cuantizacion del autor: https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF
+- Pagina de resumen y descargas: https://hf.tst.eu/model#Wade-E4B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

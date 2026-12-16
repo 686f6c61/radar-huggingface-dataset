@@ -2,51 +2,49 @@
 
 ## Resumen
 
-`vjbrazie/assignment_2` es un modelo de generacion de texto publicado en Hugging Face por el usuario vjbrazie. Por el identificador, el nombre del repositorio y la ausencia de documentacion sustantiva, todo apunta a un checkpoint de caracter academico o experimental, probablemente resultado de un ejercicio de ajuste fino (fine-tuning) sobre una base de la familia Qwen2, tal y como indica la etiqueta `qwen2` del repositorio. No se trata de un lanzamiento oficial de un laboratorio, sino de una publicacion individual sin model card completada.
+`vjbrazie/assignment_2` es un ajuste fino (fine-tuning) del modelo Qwen2.5 de 0,5 mil millones de parametros, orientado a la traduccion bidireccional entre ingles y coreano. Lo publica el usuario `vjbrazie` en Hugging Face como un experimento academico o de aprendizaje, con 74 descargas registradas y sin documentacion tecnica detallada mas alla de una model card muy breve.
 
-El modelo cuenta con 494.032.768 parametros totales segun los pesos en safetensors, lo que lo situa en la franja de los modelos pequenos (aproximadamente 0,5 mil millones de parametros). El repositorio ocupa 1,0 GB, coherente con un checkpoint en precision de 16 bits. La arquitectura declarada es transformer decoder-only de tipo Qwen2, orientada a generacion de texto y conversacion.
+El modelo parte de la arquitectura Qwen2 (transformer decoder-only) y se entrena sobre el dataset `saillab/alpaca_korean_taco`, que combina instrucciones en formato Alpaca con datos de traduccion. El entrenamiento se realizo en una unica GPU RTX 3060 durante aproximadamente una hora, lo que indica un ajuste ligero y de bajo presupuesto computacional.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el modelo no presenta descargas ni likes, la model card es la plantilla autogenerada por Hugging Face sin ningun campo rellenado, y no hay informacion sobre datos de entrenamiento, licencia ni evaluacion. Se documenta aqui como referencia tecnica de lo que si es verificable a partir de los metadatos del repositorio.
+Su relevancia es limitada fuera del ambito educativo: no hay licencia declarada, no se publican benchmarks ni detalles de hiperparametros, y el rendimiento real en traduccion no esta verificado. Resulta util como ejemplo de pipeline de fine-tuning sobre un modelo pequeno de Qwen2.5, pero no como solucion de produccion sin evaluacion previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, segun etiqueta del repositorio) |
-| Parametros totales | 494.032.768 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 494.032.768 (~0,5 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-0.5B, no confirmada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion via herramientas externas) |
+| Idiomas soportados | Ingles y coreano (segun la model card) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion estructural disponible es la etiqueta `qwen2` del repositorio, que sugiere que el modelo deriva de la arquitectura Qwen2 (transformer decoder-only con atencion causal, normalizacion RMSNorm y activaciones SwiGLU, habitual en esa familia). El recuento exacto de 494.032.768 parametros es consistente con un modelo de aproximadamente 0,5B, si bien no se especifica la configuracion concreta de capas, dimensiones ocultas ni cabezas de atencion.
+El modelo hereda la arquitectura de Qwen2.5-0.5B: un transformer decoder-only con normalizacion RMSNorm, atencion con query/key/value biases, activacion SwiGLU y embeddings atados. El tamano de pesos declarado por el Hub (494.032.768 parametros) coincide con el de la variante de 0,5B de la familia Qwen2.5.
 
-No hay datos sobre el proceso de entrenamiento: se desconoce el numero de tokens, la composicion del corpus, si hubo ajuste supervisado, RLHF o DPO, y tampoco se documentan hiperparametros ni infraestructura de computo. La model card es la plantilla por defecto de Hugging Face con todos los campos marcados como "[More Information Needed]", por lo que cualquier afirmacion sobre el entrenamiento seria especulativa.
+El ajuste fino se realizo sobre el dataset `saillab/alpaca_korean_taco`, que contiene pares de instruccion-respuesta en formato Alpaca con enfasis en coreano y traduccion. El autor indica que el entrenamiento se ejecuto en una RTX 3060 durante aproximadamente una hora. No se especifican hiperparametros (learning rate, batch size, epochs, tipo de LoRA o full fine-tuning), ni si hubo etapas de RLHF o DPO. Tampoco se documenta el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, segun el pipeline declarado (`text-generation`).
-- Uso conversacional, segun la etiqueta `conversational` del repositorio.
-- Compatibilidad con Text Generation Inference (etiqueta `text-generation-inference`) y con endpoints compatibles.
-- Carga mediante la libreria `transformers`.
-- Capacidades de razonamiento, codigo, matematicas, vision, tool calling o agentes: no disponibles o no documentadas.
-- Soporte multilingue: no disponible.
-- Modo de razonamiento explicito (etiquetas think), vision o audio: no documentado.
+- Traduccion bidireccional ingles-coreano, segun la model card.
+- Generacion de texto en formato instruccion, heredada del ajuste sobre Alpaca.
+- Razonamiento basico y respuesta a instrucciones en coreano e ingles (dependiente del modelo base).
+- Soporte de tool calling y function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas a los dos idiomas declarados.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: al ser un modelo de ~0,5B, puede desplegarse en una sola GPU de gama media para experimentar con pipelines de dialogo antes de escalar a modelos mayores.
-- Fine-tuning academico y ejercicios docentes: su tamano reducido permite ajustar el modelo en hardware modesto, lo que encaja con el caracter de "assignment" (tarea) que sugiere el nombre del repositorio.
-- Generacion de texto en entornos con recursos limitados: cabe en GPUs de consumo y en CPU con cuantizacion, aunque esta no venga publicada y haya que generarla.
-- Pruebas de integracion con `text-generation-inference`: la etiqueta del repositorio indica compatibilidad, util para validar despliegues TGI en local.
-- Experimentacion con la familia Qwen2 a pequena escala: sirve para estudiar el comportamiento de la arquitectura sin el coste de un modelo grande.
-- Base para tareas de clasificacion o extraccion mediante ajuste posterior: al ser un modelo pequeno, es viable adaptarlo a tareas concretas con datasets modestos.
-
-En todos los casos, la ausencia de evaluacion y de licencia clara obliga a tratar el modelo como material experimental, no como componente de produccion.
+- Traduccion de documentacion tecnica ingles-coreano: el modelo puede traducir parrafos y fragmentos de manuales o READMEs entre ambos idiomas, aunque su tamano de 0,5B limita la fidelidad en textos largos y tecnicos.
+- Prototipado de asistentes bilingues: util como base para experimentos academicos de chatbots que deban alternar entre ingles y coreano, con la ventaja de caber en una GPU consumer.
+- Generacion de datos sinteticos en coreano: puede producir respuestas en formato Alpaca para aumentar datasets de entrenamiento, siempre que se revise la calidad de la salida.
+- Educacion y aprendizaje de fine-tuning: sirve como ejemplo reproducible de ajuste de un modelo Qwen2.5-0.5B en una RTX 3060 en una hora, adecuado para cursos y talleres.
+- Traduccion de formularios y mensajes cortos: en escenarios de atencion al cliente con textos breves, el modelo puede generar traducciones rapidas en local sin depender de APIs externas.
+- Evaluacion comparativa de modelos pequenos: como baseline en experimentos de traduccion de bajo coste frente a modelos mayores o servicios en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16: aproximadamente 1 GB solo para los pesos (494M parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, 2-3 GB son suficientes para inferencia basica.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 0,5 GB de pesos; en 4 bits, alrededor de 0,25 GB, aunque estas variantes no se publican y habria que generarlas.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente; una RTX 3060, RTX 4060 o superior funciona sin problema. Tambien cabe en GPUs de portatil y en inferencia por CPU.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna de consumo.
-- Opciones de despliegue: `transformers` (libreria declarada), Text Generation Inference (etiqueta del repositorio) y, previsiblemente, llama.cpp u Ollama si se convierte a GGUF, aunque no se proporcionan pesos en ese formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: alrededor de 1 GB de pesos mas overhead de activaciones y KV cache, tipicamente 1,5-2 GB en total.
+- VRAM estimada en cuantizacion 4 bits: aproximadamente 0,3-0,5 GB de pesos, con overhead total en torno a 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16, como RTX 3050, RTX 3060, RTX 4060; tambien cabe en GPUs de datacenter como A100 o H100 sin aprovechar su capacidad.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 2 GB o mas de VRAM, e incluso en CPU con llama.cpp u Ollama.
+- Opciones de despliegue: transformers (libreria declarada en el Hub), vLLM, llama.cpp, Ollama y TGI, siempre que se conviertan los pesos a los formatos soportados.
+- Latencia y throughput estimados: no disponible; al ser un modelo de 0,5B, se espera baja latencia en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| vjbrazie/assignment_2 | 494M | no disponible | no disponible | Hugging Face (0 descargas) |
-| Qwen2-0.5B | 494M | 32.768 tokens (segun documentacion oficial de Qwen) | Apache 2.0 | Hugging Face, ampliamente utilizado |
-| Qwen2.5-0.5B | 494M | 32.768 tokens (segun documentacion oficial de Qwen) | Apache 2.0 | Hugging Face, ampliamente utilizado |
-| SmolLM-360M | 360M | 2.048 tokens (segun documentacion oficial de Hugging Face) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vjbrazie/assignment_2 | ~0,5 B | no disponible | Traduccion EN-KO | no disponible | Hugging Face |
+| Qwen2.5-0.5B (base) | ~0,5 B | 32.768 tokens (segun documentacion de Qwen) | Modelo generalista | Apache 2.0 (segun Qwen) | Hugging Face |
+| Qwen2.5-0.5B-Instruct | ~0,5 B | 32.768 tokens (segun documentacion de Qwen) | Instrucciones generales | Apache 2.0 (segun Qwen) | Hugging Face |
+| Helsinki-NLP/opus-mt-en-ko | ~70-80 M (aprox.) | limitado a frases | Traduccion EN-KO | CC-BY 4.0 (segun Helsinki-NLP) | Hugging Face |
 
-La comparacion con Qwen2-0.5B es la mas directa por el recuento de parametros identico, lo que refuerza la hipotesis de que este repositorio es un ajuste fino de esa base. Frente a los modelos oficiales, `assignment_2` carece de licencia explicita, evaluacion publicada y documentacion, por lo que no es una alternativa recomendable para uso real.
+La comparativa debe tomarse con cautela: los datos de los modelos alternativos provienen de documentacion publica general y no de la informacion proporcionada en esta busqueda. El modelo ajustado no declara licencia, lo que impide confirmar si hereda la Apache 2.0 de Qwen2.5.
 
 ## Limitaciones y advertencias
 
-- Model card sin completar: no hay informacion sobre sesgos, riesgos ni limitaciones declaradas por el autor.
-- Riesgo de alucinacion elevado y no caracterizado: al no haber evaluacion, se desconoce su fiabilidad factual.
-- Licencia no disponible: no se puede asumir uso comercial permitido; en ausencia de licencia explicita, los derechos quedan reservados por defecto.
-- Idiomas no documentados: no se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Contexto no documentado: se desconoce la ventana maxima real, lo que impide planificar casos de uso con entradas largas.
-- Sin cuantizaciones publicadas: habria que generarlas y validarlas antes de desplegar en entornos con poca VRAM.
-- Cero traccion en la comunidad (0 descargas, 0 likes): no hay evidencia de uso ni de validacion por terceros.
-- Posible origen academico: el nombre "assignment_2" sugiere un ejercicio, no un modelo mantenido ni soportado.
+- Licencia no declarada: no se puede confirmar el uso comercial permitido; conviene contactar con el autor o asumir la licencia del modelo base Qwen2.5 (Apache 2.0) con precaucion.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad de traduccion ni de retencion de capacidades generales tras el ajuste.
+- Riesgo de alucinacion: como todo modelo de 0,5B ajustado con datos limitados, puede inventar traducciones o respuestas incoherentes, especialmente en textos largos o dominios tecnicos.
+- Entrenamiento muy corto (una hora en RTX 3060): es probable que el ajuste sea superficial y que el modelo no haya convergido plenamente.
+- Contexto no confirmado: aunque Qwen2.5-0.5B soporta ventanas largas, no hay garantia de que el ajuste preserve ese comportamiento.
+- Idiomas limitados: solo ingles y coreano segun la model card; el espanol no esta soportado de forma fiable.
+- Documentacion escasa: sin hiperparametros, sin composicion del dataset ni evaluacion, lo que dificulta reproducir o auditar el entrenamiento.
+- Uso en produccion desaconsejado sin evaluacion previa: se recomienda validar con un conjunto de prueba propio antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vjbrazie/assignment_2
-- Paper citado en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de machine learning: https://mlco2.github.io/impact
+- Modelo en Hugging Face: https://huggingface.co/vjbrazie/assignment_2
+- Dataset de entrenamiento: https://huggingface.co/datasets/saillab/alpaca_korean_taco
+- Modelo base de referencia (Qwen2.5-0.5B): https://huggingface.co/Qwen/Qwen2.5-0.5B

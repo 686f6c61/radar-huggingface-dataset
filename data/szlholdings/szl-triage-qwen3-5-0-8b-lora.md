@@ -1,88 +1,78 @@
 # SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora
 
 ## Resumen
+`szl-triage-qwen3.5-0.8b-lora` es un repositorio alojado en Hugging Face por la organizacion SZLHOLDINGS, etiquetado como parte de su catalogo interno "szl-estate". Por su nombre y metadatos, se presenta como un adaptador LoRA (libreria `peft`) construido sobre el modelo base `Qwen/Qwen3.5-0.8B`, orientado a tareas de triaje ("triage") dentro del ecosistema de herramientas de la organizacion.
 
-szl-triage-qwen3.5-0.8b-lora es un adaptador LoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B. Se distribuye como artefacto de la librería PEFT en formato safetensors y está orientado a tareas de triaje (clasificación y enrutado de casos) dentro del ecosistema de IA gobernada de la organización. El repositorio tiene un tamaño declarado de 0.0 GB, lo que es coherente con un adaptador de bajo rango y no con pesos completos.
+Sin embargo, la propia model card, generada por una auditoria interna del catalogo (LAP105, 2026-12-06), declara explicitamente que el estado del artefacto es "TRAINING / STUDY KIT (scripts and receipts, not a standalone model)" y que la auditoria no encontro ningun fichero de pesos en el arbol recursivo del repositorio (10 ficheros en total, 0 GB de tamano). Se trata, por tanto, de un artefacto de linaje y trazabilidad interna mas que de un modelo desplegable.
 
-El modelo se presenta como parte de una "governed-AI estate": la model card insiste en la trazabilidad mediante recibos (receipts) de entrenamiento y evaluación, y etiqueta explícitamente como UNKNOWN cualquier dato que no esté respaldado por una medición fechada. Esta filosofía de documentación es relevante porque, en la práctica, el repositorio no incluye métricas de calidad verificadas: el escaneo de recibos de 2026-11-22 clasifica el artefacto como RECEIPT_FILES_NO_DONE, es decir, hay ficheros con nombre de recibo pero no un DONE.json en el estándar estricto del estate.
-
-Por tanto, nos encontramos ante un adaptador pequeño, de licencia Apache 2.0, declarado únicamente para inglés y sin evidencia publicada de rendimiento. Su interés es principalmente operativo: ejemplifica un patrón de despliegue de triaje sobre un modelo de 0.8B parámetros, apto para entornos con recursos limitados, pero cuya calidad real debe validarse por el usuario antes de cualquier uso en producción.
+Su relevancia practica para desarrolladores e investigadores externos es muy limitada: no hay pesos publicados, no hay descargas y la documentacion disponible no describe hiperparametros de entrenamiento, datos ni resultados. Se documenta aqui como ficha tecnica por completitud del catalogo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen3.5-0.8B |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base declara 0.8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base y del runtime) |
-| Idiomas soportados | Ingles (segun metadatos del repositorio) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-0.8B; arquitectura del base no detallada en la informacion disponible |
+| Parametros totales | No disponible (el modelo base se denomina 0.8B, pero no se confirma el numero exacto ni el del adaptador) |
+| Parametros activos | No aplica (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en` segun metadatos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | No disponible: la auditoria indica "Model weight files: none found (recursive tree audit)" |
 
 ## Arquitectura y entrenamiento
+El artefacto se distribuye como adaptador LoRA mediante la libreria `peft`, lo que implica que su uso requeriria cargar el modelo base `Qwen/Qwen3.5-0.8B` y aplicar los pesos del adaptador. No obstante, el repositorio no contiene ficheros de pesos segun la auditoria interna del 2026-12-06, por lo que no es posible ejecutar el adaptador tal como esta publicado.
 
-El artefacto es un adaptador LoRA, no un modelo completo. La arquitectura subyacente corresponde a Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen 3.5, sobre el que se aplican matrices de bajo rango entrenadas para la tarea de triaje. Al cargarse mediante PEFT, el adaptador se combina con los pesos base en tiempo de inferencia, de modo que el coste de almacenamiento y distribución es mínimo y el modelo resultante hereda las capacidades del base.
-
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, el número de tokens vistos, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. La model card no detalla hiperparámetros del LoRA (rango, alpha, módulos objetivo) ni la estrategia de entrenamiento. Tampoco se documenta ninguna innovación técnica específica más allá del propio esquema de recibos del estate. Cualquier afirmación sobre el proceso de entrenamiento más allá de lo indicado sería especulativa.
+La model card no aporta informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos, ni si se aplicaron tecnicas como RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas del adaptador ni del modelo base. El unico contexto operativo es la referencia a un "estate model" gestionado bajo un marco de gobernanza interno denominado "measured truth doctrine".
 
 ## Capacidades
-
-- Generación de texto condicionada al adaptador, orientada a tareas de triaje y clasificación de entradas.
-- Enrutado y etiquetado de casos: la denominación "triage" sugiere asignación de categorías o prioridades a textos de entrada.
-- Herencia de las capacidades del modelo base Qwen3.5-0.8B, incluidas generación de texto general y comprensión lectora básica, en la medida en que el LoRA no las degrade.
-- Soporte multilingüe limitado: los metadatos declaran únicamente inglés.
-- Tool calling y function calling: no disponible en la información proporcionada para este adaptador.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Modo thinking, visión o audio: no disponibles.
+- Generacion de texto: heredada del modelo base Qwen3.5-0.8B, no verificable en este repositorio al no existir pesos.
+- Triaje: el nombre del artefacto sugiere una especializacion en tareas de clasificacion o enrutamiento ("triage"), pero no se documenta el esquema de salida ni las clases objetivo.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles (`en`).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
-
-- Triaje de tickets de soporte: el adaptador puede clasificar entradas de texto en categorías predefinidas y asignar prioridad, aprovechando el bajo coste de un modelo de 0.8B para procesar volúmenes altos de tickets en tiempo casi real.
-- Enrutado de correo entrante: integrado en un pipeline de ingesta, el modelo etiqueta mensajes por departamento o urgencia antes de derivarlos al equipo correspondiente.
-- Moderación preliminar de contenido: uso como primer filtro para señalar textos que requieran revisión humana, con el modelo base actuando como clasificador ligero.
-- Clasificación de consultas en asistentes conversacionales: determinar la intención del usuario al inicio de una conversación para seleccionar el flujo o el modelo especializado adecuado.
-- Etiquetado asistido de datasets: generación de etiquetas preliminares sobre corpus de texto que luego se revisan manualmente, reduciendo el esfuerzo de anotación.
-- Despliegue en entornos con recursos limitados: al ser un adaptador sobre un modelo de 0.8B, puede ejecutarse en CPU o en GPUs de gama de entrada, lo que facilita su uso en edge o en infraestructura modesta.
-- Evaluación comparativa de pipelines de triaje: servir como línea base ligera frente a clasificadores dedicados o modelos mayores en pruebas internas.
+- Auditoria de linaje interno: el repositorio sirve como registro de trazabilidad dentro del catalogo SZLHOLDINGS, con recibos de auditoria (LAP105) que permiten verificar el estado del artefacto en una fecha concreta.
+- Referencia para reconstruccion del adaptador: si la organizacion publicase en el futuro los scripts de entrenamiento y los pesos, el repositorio podria servir como punto de partida para reproducir el triaje sobre Qwen3.5-0.8B.
+- Plantilla de model card gobernada: el formato de la card (con sello de gobernanza, indice del estate y fuente de registro) puede reutilizarse como plantilla para otros artefactos del catalogo.
+- Base para experimentos de LoRA sobre modelos pequenos: un adaptador LoRA sobre un modelo de ~0.8B es un escenario tipico para pruebas de bajo coste en GPU de consumo, una vez disponibles los pesos.
+- Clasificacion o enrutamiento de tickets en dominios internos: el prefijo "triage" apunta a este uso, aunque no hay evidencia publicada de su rendimiento.
+- Docencia sobre PEFT: el repositorio puede ilustrar como se estructura un adaptador LoRA y su model card asociada, aunque no sea ejecutable.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explícitamente que no se afirma ninguna cifra de benchmark más allá de lo medido en una auditoría fechada, y el escaneo de recibos de 2026-11-22 marca la evidencia de evaluación como UNKNOWN (sin DONE.json en el estándar estricto).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma específica; al tratarse de un adaptador sobre un modelo base de 0.8B, los requisitos vienen determinados por el base y la cuantización elegida. En fp16, un modelo de 0.8B ocupa aproximadamente 1.6 GB de pesos, a los que se suman overhead de activaciones y KV cache.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el modelo base en fp16; GPUs de gama de entrada como RTX 3060 o superiores son suficientes. Para despliegues de alto throughput, A100 o H100 permitirían batchear muchas peticiones, aunque el modelo es probablemente demasiado pequeño para aprovecharlas.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de GPUs consumer modernas con 4 GB o más, así como en CPU para cargas moderadas.
-- Opciones de despliegue: PEFT con Transformers para cargar el adaptador; vLLM y TGI para servir el modelo fusionado; llama.cpp u Ollama si se convierte el modelo fusionado a GGUF.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible; como referencia teorica, un modelo base de ~0.8B en precision FP16 requeriria del orden de 1.6-2 GB de VRAM, y en cuantizacion de 4 bits alrededor de 0.5-1 GB, pero estos valores no estan confirmados en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: previsiblemente si (cualquier GPU con >=4 GB de VRAM), pero no verificable sin pesos.
+- Opciones de despliegue: no disponible; al ser un adaptador PEFT, el despliegue requeriria cargar el base con `transformers` + `peft`, o fusionar el adaptador y exportar a GGUF/llama.cpp, vLLM u Ollama. Ninguna de estas rutas esta documentada en el repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| szl-triage-qwen3.5-0.8b-lora | Adaptador sobre 0.8B | No disponible | Apache 2.0 | Hugging Face | Sin benchmarks publicados; evidencia de evaluación UNKNOWN |
-| Qwen3.5-0.8B (base) | 0.8B | No disponible | Segun el modelo base | Hugging Face | Modelo generalista sin especializar en triaje |
-| Clasificadores ligeros tipo BERT/DistilBERT | 60-110M | 512 tokens tipicamente | Apache 2.0 / MIT | Hugging Face | Específicos para clasificación, sin generación libre |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora | No disponible (base ~0.8B) | No disponible | Apache 2.0 | No (sin ficheros de pesos) |
+| Qwen/Qwen3.5-0.8B (modelo base) | ~0.8B (segun denominacion) | No disponible en esta ficha | No disponible en esta ficha | Si, en Hugging Face |
+| Otros adaptadores LoRA sobre modelos <1B | Variable | Variable | Variable | Depende del repositorio |
 
-La comparación con alternativas es limitada porque no se dispone de datos de rendimiento del adaptador. Frente a un clasificador BERT, el enfoque LoRA sobre un modelo generativo ofrece flexibilidad de instrucciones pero mayor coste computacional; frente al base sin adaptar, el LoRA añade especialización a costa de un posible olvido catastrófico no documentado.
+La comparativa se limita al modelo base, ya que no se dispone de datos de rendimiento ni de pesos del adaptador para contrastar con alternativas.
 
 ## Limitaciones y advertencias
-
-- Ausencia de evidencia de evaluación: la model card marca la evidencia como UNKNOWN y el escaneo de recibos no encuentra un DONE.json válido. No hay garantía medida de calidad.
-- Riesgo de alucinación: al ser un modelo generativo, puede producir salidas plausibles pero incorrectas, especialmente en tareas de clasificación estricta.
-- Idiomas: declarado solo para inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- Contexto: no se especifica la longitud de contexto soportada por el adaptador ni por el base en esta ficha.
-- Sesgos: no documentados; el adaptador hereda los sesgos del modelo base y de los datos de entrenamiento del LoRA, que no se describen.
-- Licencia: Apache 2.0 permite uso comercial, pero la nota de licencia del estate indica que el tag fue asignado por operaciones sin evidencia por fichero del upstream; conviene verificar la licencia del modelo base Qwen3.5-0.8B de forma independiente.
-- Producción: no recomendable sin una validación propia sobre el dominio objetivo, dado que no hay métricas publicadas ni documentación de hiperparámetros del adaptador.
+- El repositorio no contiene ficheros de pesos: la auditoria interna confirma "Model weight files: none found". No es un modelo desplegable en su estado actual.
+- La model card lo declara explicitamente como "TRAINING / STUDY KIT (scripts and receipts, not a standalone model)".
+- Cero descargas y cero likes en el momento de la consulta; es un artefacto interno sin validacion externa.
+- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- No hay informacion sobre sesgos, riesgo de alucinacion, datos de entrenamiento ni evaluaciones.
+- La licencia Apache 2.0 permite uso comercial en teoria, pero al no haber pesos ni documentacion tecnica, no es posible evaluar su idoneidad para produccion.
+- El modelo base referenciado (Qwen3.5-0.8B) no aparece documentado en esta ficha; cualquier uso real dependeria de las condiciones y limitaciones de dicho base.
+- La fecha de creacion (2026-11-26) y la referencia a auditorias de 2026-12-06 indican que se trata de un artefacto reciente y en estado de estudio, no consolidado.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora
-- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Organización en GitHub (referenciada en la model card): https://github.com/szl-holdings
-- Repositorio estate-cards: https://github.com/szl-holdings/estate-cards
+- Indice del estate (dataset): https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Fuente de registro de la organizacion: https://github.com/szl-holdings

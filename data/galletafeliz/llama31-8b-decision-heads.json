@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ChristopherOreaGalleta/llama31-8b-decision-heads",
+  "renamed_at": "2026-12-16T03:54:28.645Z",
   "benchmarks": [],
   "sources": []
 }

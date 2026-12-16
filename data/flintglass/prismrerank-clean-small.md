@@ -2,91 +2,94 @@
 
 ## Resumen
 
-PrismRerank-Clean-Small es un cross-encoder de reranking de 140,6 millones de parámetros desarrollado por Flintglass Labs, derivado mediante fine-tuning del encoder MLM `jhu-clsp/mmBERT-small`. Su función es reordenar una lista de documentos candidatos recuperados por un sistema de búsqueda (retrieval) según su relevancia respecto a una consulta, una tarea estándar en pipelines RAG y motores de búsqueda semántica. El modelo se presenta como una alternativa de procedencia limpia: se ha entrenado exclusivamente con corpus sintéticos propios bajo licencia Apache-2.0, sin usar MS MARCO ni destilación de otros rerankers.
+PrismRerank-Clean-Small es un modelo cross-encoder de reordenacion (reranking) de documentos desarrollado por Flintglass Labs, afinado a partir del encoder `jhu-clsp/mmBERT-small` (140,6 millones de parametros). Su funcion es puntuar pares consulta-documento para reordenar los resultados de un sistema de recuperacion (RAG, busqueda semantica, motores documentales), una etapa clave para mejorar la precision de los pipelines de retrieval.
 
-La propuesta diferencial del autor es la trazabilidad de licencias y datos: base MIT con preentrenamiento solo MLM, datos de entrenamiento 100% Apache-2.0 y publicación de pesos en safetensors y ONNX (FP32 e INT8). El contexto declarado es de 8K tokens y el modelo se distribuye con soporte multilingüe (el autor afirma más de 1.800 idiomas, heredado del tokenizador de mmBERT).
+La propuesta diferencial del modelo es su procedencia de datos: se ha entrenado exclusivamente sobre corpus sinteticos de negativos duros bajo licencia Apache-2.0 (`PrismRetrieve-General-Corpus`, `PrismRetrieve-Clean-Corpus` y `PrismRetrieve-Hard-Corpus`), sin usar MS MARCO ni destilacion de profesores, lo que facilita su uso comercial sin restricciones de licencia heredadas. Emplea una funcion de perdida combinada de entropia cruzada listwise y BCE calibrada, con seleccion de checkpoint unicamente sobre validacion.
 
-Es relevante ahora porque cubre un nicho concreto: equipos que necesitan un reranker desplegable en CPU con requisitos de licencia estrictos y sin dependencia de datasets con condiciones ambiguas. No obstante, sus resultados en benchmarks zero-shot externos (BEIR) son claramente inferiores a los de alternativas establecidas como `BAAI/bge-reranker-v2-m3`, lo que condiciona su uso en producción.
+El modelo se distribuye en safetensors y ONNX (FP32 e INT8), con una ventana de contexto de hasta 8192 tokens y soporte declarado para mas de 1800 idiomas. Es relevante ahora porque ofrece una alternativa de reranking con trazabilidad de licencia limpia y exportacion ONNX lista para despliegue en CPU, aunque sus resultados en benchmarks publicos independientes (BEIR) quedan por debajo de los rerankers establecidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base `jhu-clsp/mmBERT-small`), cross-encoder de ranking |
+| Arquitectura | Cross-encoder basado en transformer ModernBERT (`jhu-clsp/mmBERT-small`) |
 | Parametros totales | 140.641.921 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8K tokens (declarado); evaluado a `max_length=4096` en el conjunto Clean |
-| Tipos de cuantizacion | ONNX FP32 y ONNX per-channel QUInt8 (INT8); safetensors en precisión completa |
-| Idiomas soportados | en, multilingual (el autor declara más de 1.800 idiomas vía mmBERT) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (`onnx/model.onnx`, `onnx/model_quantized.onnx`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 8192 tokens (evaluado a `max_length=4096` en el conjunto Clean) |
+| Tipos de cuantizacion | FP32 y INT8 (QUInt8 per-channel) en ONNX |
+| Idiomas soportados | Ingles y multilingue (declara 1800+ idiomas) |
+| Licencia | Apache-2.0 (modelo base MIT) |
+| Formato de pesos | safetensors y ONNX (`model.onnx`, `model_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en la arquitectura ModernBERT de `jhu-clsp/mmBERT-small`, un encoder preentrenado exclusivamente con objetivo MLM (masked language modeling) y sin exposición a MS MARCO. Sobre esa base se aplica una cabeza de ranking que produce una puntuación de relevancia por par consulta-documento. El entrenamiento utiliza 39.494 grupos de retrieval extraídos de tres corpus sintéticos del propio autor (`PrismRetrieve-General-Corpus`, `PrismRetrieve-Clean-Corpus` y `PrismRetrieve-Hard-Corpus`), combinando negativos difíciles temáticos con negativos fáciles aleatorios del mismo corpus y `label_smoothing=0.05`.
+El modelo es un cross-encoder de tipo ModernBERT afinado desde `jhu-clsp/mmBERT-small`, un encoder preentrenado solo con objetivo MLM (sin datos de MS MARCO). La tarea de afinado es el ranking de pares consulta-documento mediante una cabeza de puntuacion que produce un score de relevancia.
 
-La función de pérdida combina Listwise Cross-Entropy con BCE calibrada, sin destilación de profesor (el autor lo destaca explícitamente frente a rerankers destilados de Qwen3-Reranker). La selección del checkpoint se hizo exclusivamente sobre validación (1.753 grupos, `val sel_score=0.9995`, paso 1233, época 1.0), sin mirar los conjuntos de test ni BEIR. El autor publica además una exportación ONNX verificada: FP32 con diferencia máxima absoluta de 3e-06 y latencia de 91,33 ms en CPU a 256 tokens; INT8 con correlación de Pearson de 0,99884, paridad de ranking y latencia de 66,8 ms.
+El entrenamiento se realizo sobre 39.494 grupos de retrieval extraidos de los splits de entrenamiento de los tres corpus sinteticos de Flintglass, combinando negativos duros por topicidad con negativos faciles aleatorios dentro del corpus, y con `label_smoothing=0.05`. La perdida combina entropia cruzada listwise con BCE calibrada. No se empleo destilacion de profesores ni datos de MS MARCO, GooAQ o RepliQA. El checkpoint seleccionado corresponde al paso 1233 (epoca 1.0), elegido unicamente sobre 1753 grupos de validacion (`val sel_score=0.9995`), sin uso de conjuntos de test o BEIR durante la seleccion.
 
 ## Capacidades
 
-- Ranking de relevancia consulta-documento mediante cross-encoding (puntuación conjunta, no similitud de embeddings).
-- Reranking de listas de candidatos recuperados por un retriever de primera etapa (por ejemplo, bge-m3 Top-20 según la evaluación del autor).
-- Manejo de documentos largos: contexto declarado de 8K tokens, con evaluación específica en el subconjunto LongDoc del corpus Clean.
-- Soporte multilingüe declarado (más de 1.800 idiomas según el autor), aunque la evaluación publicada se centra en inglés.
-- Exportación ONNX lista para inferencia en CPU, con variante INT8 cuantizada por canal.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento: es un modelo de ranking puro.
+- Reordenacion (reranking) de pares consulta-documento mediante puntuacion cross-encoder.
+- Integracion en pipelines de recuperacion en dos etapas (retriever + reranker).
+- Manejo de documentos largos gracias a una ventana de hasta 8192 tokens.
+- Soporte multilingue declarado (1800+ idiomas), aunque el entrenamiento se centra en ingles.
+- Exportacion ONNX con cuantizacion INT8 para inferencia en CPU.
+- No dispone de generacion de texto, tool calling, capacidades de agente ni vision: es un modelo de puntuacion, no un modelo generativo.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras una recuperación densa o híbrida, el modelo reordena los 20-50 candidatos mejor puntuados para mejorar la precisión del contexto que se pasa al LLM generador. Su tamaño de 140M permite ejecutarlo en la misma máquina que el retriever sin GPU dedicada.
-- Búsqueda documental interna con requisitos de licencia estrictos: al ser Apache-2.0 con datos de entrenamiento también Apache-2.0, encaja en organizaciones que auditan la procedencia de cada componente del stack.
-- Despliegue en CPU y entornos sin GPU: la exportación ONNX INT8 (534,3 MB, 66,8 ms a 256 tokens) permite servir el reranker en contenedores pequeños o en el edge.
-- Filtrado de resultados en motores de búsqueda semántica sobre documentación técnica: el contexto de 8K tokens permite puntuar fragmentos largos sin truncar agresivamente.
-- Evaluación comparativa de retrievers: sirve como reranker de referencia barato para medir la calidad de la primera etapa de recuperación en experimentos internos.
-- Prefiltrado en sistemas de moderación o deduplicación semántica: la puntuación de relevancia par a par puede reutilizarse para ordenar pares texto-texto según similitud temática.
+- RAG empresarial: reordenar los candidatos devueltos por un retriever vectorial o BM25 antes de pasarlos al LLM generador, mejorando la precision del contexto recuperado con un coste de inferencia bajo.
+- Busqueda documental interna: puntuar pares consulta-documento en un motor de busqueda corporativo para colocar primero los resultados mas relevantes, aprovechando la ventana de 8192 tokens para documentos largos.
+- Filtrado de contexto para agentes: seleccionar los fragmentos mas relevantes de un corpus grande antes de construir el prompt de un agente, reduciendo tokens y ruido.
+- Despliegue en CPU sin GPU: usar la variante ONNX INT8 (latencia de 66,8 ms para 256 tokens en CPU) en entornos con restricciones de hardware.
+- Pipelines con requisitos de licencia estricta: al estar entrenado sin MS MARCO ni destilacion, encaja en productos comerciales donde la trazabilidad de la licencia de los datos de entrenamiento es un requisito.
+- Evaluacion y benchmarking interno: servir como baseline reproducible para comparar estrategias de retrieval sobre corpus propios.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (evaluación apples-to-apples sobre sus propios conjuntos y sobre BEIR-3 zero-shot):
+Resultados de la evaluacion apples-to-apples publicada por el autor (`eval_suite_results.json`). Todos los rerankers se evaluaron con `max_length=4096` en `PrismRetrieve-Clean/test`, `max_length=1024` en `PrismRetrieve-Hard/hard_test` y pools Top-20 de `bge-m3` (`max_length=512`) en BEIR-3:
 
 | Modelo | Clean Top-1 | Clean Multi | Clean LongDoc | Hard Top-1 | Hard MRR | BEIR SciFact | BEIR NFCorpus | BEIR FiQA | BEIR-3 Avg |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `BAAI/bge-reranker-v2-m3` | 96,99% | 97,03% | 96,94% | 98,50% | 99,25% | 71,86 | 33,82 | 43,77 | **49,82** |
-| `cross-encoder/ms-marco-MiniLM-L-6-v2` | 53,51% | 62,38% | 39,80% | 70,38% | 84,64% | 69,10 | 34,16 | 39,66 | **47,64** |
-| `flintglass/PrismRerank-Clean-Small` | 100,00% | 100,00% | 100,00% | 100,00% | 100,00% | 61,11 | 27,55 | 27,98 | **38,88** |
-| `flintglass/PrismRerank-Clean-Multilingual` | 100,00% | 100,00% | 100,00% | 100,00% | 100,00% | 56,23 | 26,35 | 25,94 | **36,17** |
-| `flintglass/PrismRerank-Clean-Large` | 100,00% | 100,00% | 100,00% | 100,00% | 100,00% | 68,20 | 28,44 | 29,27 | **41,97** |
+| `BAAI/bge-reranker-v2-m3` | 96,99% | 97,03% | 96,94% | 98,50% | 99,25% | 71,86 | 33,82 | 43,77 | 49,82 |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | 53,51% | 62,38% | 39,80% | 70,38% | 84,64% | 69,10 | 34,16 | 39,66 | 47,64 |
+| `flintglass/PrismRerank-Clean-Small` | 100,00% | 100,00% | 100,00% | 100,00% | 100,00% | 61,11 | 27,55 | 27,98 | 38,88 |
+| `flintglass/PrismRerank-Clean-Multilingual` | 100,00% | 100,00% | 100,00% | 100,00% | 100,00% | 56,23 | 26,35 | 25,94 | 36,17 |
+| `flintglass/PrismRerank-Clean-Large` | 100,00% | 100,00% | 100,00% | 100,00% | 100,00% | 68,20 | 28,44 | 29,27 | 41,97 |
 
-Advertencia: las puntuaciones del 100% en los conjuntos Clean y Hard proceden de corpus sintéticos generados por el propio autor, por lo que probablemente reflejan ajuste al dominio de entrenamiento más que capacidad de generalización. En los benchmarks externos zero-shot (BEIR-3), el modelo queda 10,94 puntos por debajo de bge-reranker-v2-m3 y 8,76 por debajo de ms-marco-MiniLM-L-6-v2.
+Rendimiento ONNX en CPU (256 tokens):
+
+| Exportacion | Tamano | Fidelidad | Latencia CPU |
+|---|---:|---|---:|
+| `onnx/model.onnx` (FP32) | 563,1 MB | max abs diff 3e-06 | 91,33 ms |
+| `onnx/model_quantized.onnx` (INT8) | 534,3 MB | Pearson 0,99884, rank parity True | 66,8 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,3 GB de pesos, más activaciones; cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (RTX 3060, RTX 4090) ofrece latencias muy bajas; en servidor, A100/H100 no aportan ventaja significativa a este tamaño.
-- CPU: es el objetivo principal del autor. ONNX INT8 reporta 66,8 ms por par de 256 tokens; FP32, 91,33 ms. Para lotes de 50 candidatos, el coste por consulta ronda los 3-5 segundos en CPU de un solo núcleo, reducible con paralelización.
-- Opciones de despliegue: ONNX Runtime (ruta recomendada por el autor), transformers con safetensors, y potencialmente vLLM/TGI no aplican (no es un modelo generativo). llama.cpp/Ollama no están soportados oficialmente.
-- Throughput: no publicado más allá de las latencias puntuales de ONNX.
+- Inferencia en CPU viable: la exportacion ONNX INT8 rinde a 66,8 ms por par de 256 tokens, adecuada para reranking en produccion sin GPU.
+- En GPU, un modelo de 140M parametros en FP32 ocupa aproximadamente 0,6 GB de pesos; en FP16 alrededor de 0,3 GB. Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en GPUs de datacenter como A100 o H100, aunque no las necesita.
+- Despliegue mediante ONNX Runtime (CPU o GPU) o frameworks de inferencia de transformers; el repo incluye pesos safetensors para cargar con la libreria `transformers`.
+- No se han publicado datos de throughput en GPU en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BEIR-3 Avg (según autor) | Licencia | Formatos |
+| Modelo | Parametros | Contexto | BEIR-3 Avg | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `flintglass/PrismRerank-Clean-Small` | 140M | 8K | 38,88 | Apache-2.0 | safetensors, ONNX |
-| `BAAI/bge-reranker-v2-m3` | ~568M | 8K | 49,82 | Apache-2.0 | safetensors, ONNX |
-| `cross-encoder/ms-marco-MiniLM-L-6-v2` | ~22M | 512 | 47,64 | Apache-2.0 | safetensors |
-| `flintglass/PrismRerank-Clean-Large` | no disponible | 8K | 41,97 | Apache-2.0 | safetensors, ONNX |
+| `flintglass/PrismRerank-Clean-Small` | 140,6M | 8192 | 38,88 | Apache-2.0 | Hugging Face, ONNX |
+| `BAAI/bge-reranker-v2-m3` | no disponible | 8192 | 49,82 | no disponible | Hugging Face |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | no disponible | 512 | 47,64 | no disponible | Hugging Face |
 
-El modelo de Flintglass es el más pequeño de los rerankers de 8K comparados, pero también el que peor generaliza en BEIR-3. Frente a ms-marco-MiniLM-L-6-v2, ofrece contexto mucho mayor (8K frente a 512) a costa de un rendimiento zero-shot inferior. Frente a bge-reranker-v2-m3, pierde en todas las métricas externas y solo gana en tamaño y en la garantía de procedencia de datos.
+En los conjuntos propios de Flintglass, PrismRerank-Clean-Small obtiene el 100% en todas las metricas, pero en BEIR-3 (datos humanos independientes) queda por debajo de `bge-reranker-v2-m3` y de `ms-marco-MiniLM-L-6-v2`. La comparativa de parametros de los modelos alternativos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Generalización limitada: los resultados en BEIR-3 zero-shot (38,88 de media) están por debajo de alternativas más pequeñas y establecidas; no se recomienda como reranker principal en dominios no cubiertos por sus corpus sintéticos sin una evaluación propia.
-- Riesgo de sobreajuste a los corpus del autor: las puntuaciones del 100% en Clean y Hard sugieren que estos conjuntos comparten distribución con los datos de entrenamiento; no son evidencia de calidad real.
-- Sesgos desconocidos: el autor no publica análisis de sesgo ni composición lingüística detallada de los corpus sintéticos; el soporte de más de 1.800 idiomas es una afirmación heredada del tokenizador, no validada con evaluaciones multilingües.
-- Riesgo de alucinación no aplica en sentido generativo (no produce texto), pero sí puede producir puntuaciones de relevancia erróneas en pares fuera de distribución.
-- Contexto: los 8K tokens son una ventana declarada; la evaluación LongDoc se hizo a 4096 tokens, por lo que el comportamiento entre 4K y 8K no está verificado.
-- Licencia: Apache-2.0 permite uso comercial sin restricciones adicionales, pero conviene verificar la licencia de los corpus `PrismRetrieve-*` si se redistribuyen derivados.
-- Madurez: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, con fecha de creación muy reciente; no hay evidencia de uso en producción ni validación independiente.
+- Los resultados del 100% en los conjuntos Clean y Hard proceden de corpus sinteticos del propio autor; en BEIR-3, con datos humanos independientes, el rendimiento cae a 38,88 de media, muy por debajo de los rerankers establecidos.
+- Riesgo de sobreajuste a la distribucion de los corpus sinteticos de entrenamiento; el rendimiento en dominios reales no esta validado en la informacion disponible.
+- Aunque declara soporte para 1800+ idiomas, el entrenamiento se realizo sobre corpus en ingles; el rendimiento multilingue real no esta medido.
+- Es un modelo de puntuacion, no generativo: no puede usarse para generacion de texto, agentes ni tool calling.
+- Licencia Apache-2.0 para el modelo afinado, con atribucion MIT del modelo base `jhu-clsp/mmBERT-small` preservada en `LICENSE-mmBERT` y `NOTICE`; el uso comercial esta permitido.
+- El modelo tiene muy poca traccion (43 descargas, 0 likes en el momento de la consulta), por lo que la comunidad y el soporte son limitados.
+- No se han publicado resultados de benchmarks en la informacion disponible mas alla de los del propio autor.
 
 ## Enlaces
 
@@ -95,5 +98,3 @@ El modelo de Flintglass es el más pequeño de los rerankers de 8K comparados, p
 - Corpus de entrenamiento: https://huggingface.co/datasets/flintglass/PrismRetrieve-General-Corpus
 - Corpus de entrenamiento: https://huggingface.co/datasets/flintglass/PrismRetrieve-Clean-Corpus
 - Corpus de entrenamiento: https://huggingface.co/datasets/flintglass/PrismRetrieve-Hard-Corpus
-- Reranker de referencia: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Reranker de referencia: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2

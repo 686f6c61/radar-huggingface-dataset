@@ -2,87 +2,96 @@
 
 ## Resumen
 
-`Qvisty/ordstriben-whisper-medium-sv` es un modelo publicado en Hugging Face por el usuario Qvisty, presumiblemente derivado de la familia Whisper de OpenAI (la variante "medium" y el sufijo "sv" apuntan a un ajuste fino para sueco). El repositorio contiene únicamente pesos en formato ONNX y una licencia Apache 2.0, sin model card descriptiva, sin pipeline declarado y sin idiomas especificados en los metadatos.
+`Qvisty/ordstriben-whisper-medium-sv` es una conversión a sherpa-onnx con cuantización int8 de `KBLab/kb-whisper-medium`, un modelo Whisper medium ajustado por KBLab (Biblioteca Nacional de Suecia) para reconocimiento automático del habla en sueco. El autor, Qvisty, lo exporta a ONNX para poder ejecutar transcripción offline en un teléfono, y lo utiliza en la aplicación de dictado Ordstriben. No se ha realizado ningún reentrenamiento: los pesos son los de KBLab, solo convertidos y cuantizados.
 
-Por el nombre y el tamaño del repositorio (0,9 GB), todo apunta a una conversión a ONNX de Whisper medium, probablemente destinada a inferencia en entornos de producción con ONNX Runtime. Sin embargo, no hay información publicada sobre el proceso de entrenamiento, el dataset utilizado ni las tareas concretas para las que fue ajustado.
+El modelo base es un Whisper medium (arquitectura encoder-decoder transformer, 24 capas de encoder y 24 de decoder, 80 bins mel) que parte de `openai/whisper-medium` y continúa su preentrenamiento con audio en sueco. El repositorio publica únicamente los ficheros int8 (encoder, decoder y tokens), con un tamaño total de aproximadamente 946 MB, lo que lo hace viable en dispositivos con recursos limitados.
 
-La relevancia de este modelo es limitada en el momento de redactar esta ficha: cuenta con cero descargas y cero likes, no incluye documentación técnica y no se ha publicado ningún benchmark. Se recomienda tratarlo como un artefacto experimental y validar su comportamiento antes de cualquier uso en producción.
+Su relevancia radica en ofrecer un ASR en sueco de calidad cercana al modelo original (7,1 % WER en FLEURS `sv_se` según las pruebas del autor) en un formato portable y sin dependencia de red, algo útil para aplicaciones de dictado, subtitulado y transcripción en entornos sin conectividad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer encoder-decoder tipo Whisper medium, sin confirmar por el autor) |
-| Parametros totales | no disponible (Whisper medium tiene ~769 M en su versión original, dato no confirmado para este repositorio) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper medium original admite ventanas de audio de 30 s) |
-| Tipos de cuantizacion | no disponible (el repositorio contiene pesos ONNX; se desconoce si están cuantizados) |
-| Idiomas soportados | no disponible (el sufijo "sv" sugiere sueco, sin confirmar) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Arquitectura | Whisper (encoder-decoder transformer), 24 capas de encoder y 24 de decoder, 80 bins mel |
+| Parametros totales | No disponible (Whisper medium estándar, ~769 M según el modelo base; no confirmado en la ficha) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de audio de hasta 30 segundos |
+| Tipos de cuantizacion | int8 (cuantización dinámica del exportador de sherpa-onnx) |
+| Idiomas soportados | Sueco (`sv`) en la práctica; otros idiomas no verificados |
+| Licencia | Apache 2.0 (pesos de KBLab); Whisper base MIT |
+| Formato de pesos | ONNX int8 (`medium-sv-encoder.int8.onnx`, `medium-sv-decoder.int8.onnx`) + `medium-sv-tokens.txt` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. Por la nomenclatura del repositorio ("whisper-medium") y el tamaño de los pesos (0,9 GB), es razonable inferir que se trata de una conversión a ONNX del modelo Whisper medium de OpenAI, posiblemente con algún ajuste fino sobre datos en sueco, pero el autor no documenta ni el proceso de exportación ni el de entrenamiento.
+El modelo es un Whisper medium estándar: encoder-decoder transformer con 24 capas en cada parte y 80 bins mel, derivado de `openai/whisper-medium`. KBLab realizó un preentrenamiento continuado sobre audio en sueco (según la model card de origen, unos 34.000 horas de subtítulos suecos, grabaciones del Parlamento sueco RixVox bajo ODC-BY, ISOF y NST). No se documenta en esta ficha el uso de RLHF ni DPO.
 
-Tampoco hay datos sobre el número de tokens de audio utilizados, la composición del dataset, la existencia de RLHF/DPO ni innovaciones técnicas destacables. Toda afirmación sobre el entrenamiento sería especulativa y, por tanto, se marca como no disponible.
+La conversión realizada por Qvisty consistió en renombrar los pesos al layout de OpenAI Whisper, cargarlos con `openai-whisper` 20250625 (carga estricta, sin tensores faltantes ni inesperados) y exportarlos con `scripts/whisper/export-onnx.py` de sherpa-onnx v1.13.8 usando el exportador TorchScript legacy (`dynamo=False`) y la cuantización dinámica int8 propia del script. Versiones empleadas: torch 2.15.0 (CPU), onnx 1.23.2, onnxruntime 1.32.0, Python 3.13. No hay innovaciones técnicas adicionales más allá de la cuantización y el formato ONNX para inferencia offline.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR): la arquitectura Whisper está diseñada para transcripción de audio; no obstante, el autor no documenta las capacidades reales de este checkpoint.
-- Posible ajuste al sueco: el sufijo "sv" sugiere especialización en ese idioma, sin confirmación oficial.
-- Ejecución mediante ONNX Runtime: al distribuirse solo en ONNX, está pensado para despliegues con ese runtime (CPU, GPU o aceleradores compatibles).
-- Traducción de voz a texto: capacidad inherente a Whisper, no verificada en este repositorio.
-- Detección de idioma: capacidad inherente a Whisper, no verificada en este repositorio.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales más allá del audio: no disponible.
+- Reconocimiento automático del habla (ASR) en sueco, con transcripción de audio de hasta 30 segundos por ventana.
+- Ejecución offline en dispositivo (teléfono) mediante sherpa-onnx, sin conexión a internet.
+- Decodificación greedy (según las pruebas del autor) con soporte de tarea `transcribe` y parámetro de idioma (`language="sv"`).
+- Integración vía API Python de sherpa-onnx (`OfflineRecognizer.from_whisper`).
+- No se documentan capacidades de tool calling, agentes, visión, audio bidireccional ni modo de razonamiento extendido; es un modelo exclusivamente ASR.
+- Capacidad multilingüe no verificada: la model card indica que en la práctica es solo sueco.
 
 ## Casos de uso
 
-- Transcripción de reuniones en sueco: si el ajuste "sv" es correcto, podría emplearse para generar actas automáticas de reuniones, aunque la ausencia de benchmarks obliga a validar la calidad antes de adoptarlo.
-- Subtitulado de vídeo: integración en pipelines de generación de subtítulos (SRT/VTT) mediante ONNX Runtime, con verificación manual previa de la precisión.
-- Indexación de archivos de audio: transcripción por lotes de grabaciones para su búsqueda textual en sistemas de gestión documental.
-- Asistentes de voz en entornos embebidos: al estar en ONNX, puede desplegarse en dispositivos con recursos limitados usando ONNX Runtime, siempre que el tamaño (0,9 GB) sea asumible.
-- Investigación en ASR para lenguas nórdicas: útil como punto de partida para experimentos con modelos Whisper ajustados al sueco, comparando con otras variantes.
-- Prototipado rápido con ONNX: permite probar la canalización de audio a texto sin depender de PyTorch, útil en entornos donde este último no está disponible.
+- Dictado por voz offline en aplicaciones móviles: el modelo se integra en sherpa-onnx y permite transcribir dictado sin conexión, como en la app Ordstriben, con un tamaño de 946 MB adecuado para almacenamiento local en el dispositivo.
+- Subtitulado y transcripción de reuniones o entrevistas en sueco: con ventanas de hasta 30 segundos y un WER del 7,1 % en FLEURS `sv_se`, es adecuado para generar transcripciones de audio grabado en sueco con revisión posterior.
+- Transcripción de contenido archivístico o parlamentario en sueco: el modelo base fue entrenado con grabaciones del Parlamento sueco (RixVox) y subtítulos, por lo que encaja en proyectos de digitalización de audio institucional en sueco.
+- Procesamiento por lotes en servidores CPU: según las pruebas del autor, con 4 hilos en una CPU de 4 núcleos procesa audio a ~1,6 veces tiempo real, lo que permite transcripción batch en infraestructura sin GPU.
+- Accesibilidad y asistencia a personas con discapacidad auditiva: transcripción en tiempo casi real de conversaciones en sueco en entornos sin conectividad.
+- Integración en pipelines de análisis de audio: al ser ONNX int8 y ejecutarse con onnxruntime, puede incrustarse en servicios ligeros o aplicaciones de escritorio para indexar y buscar contenido hablado en sueco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos publicados por el autor, medidos con sherpa-onnx 2.0.3 (Python), decodificación greedy, sobre 253 grabaciones (46 minutos, 5108 palabras) del split de test FLEURS `sv_se` (cada tercera fila), en minúsculas y sin puntuación antes de puntuar:
+
+| Modelo (int8, sherpa-onnx) | Tamano | WER | CER | Segundos por clip |
+|---|---:|---:|---:|---:|
+| `csukuangfj/sherpa-onnx-whisper-small` genérico | 375 MB | 25,0 % | 7,5 % | 3,7 |
+| KB-Whisper small, convertido igual | 375 MB | 8,4 % | 2,9 % | 3,9 |
+| **KB-Whisper medium (este repositorio)** | 946 MB | **7,1 %** | **2,3 %** | 17,7 |
+
+Velocidad medida con 4 hilos en una CPU cloud de 4 núcleos; los clips promedian 11 segundos, por lo que el modelo corrió a ~1,6 veces tiempo real. KBLab reporta 6,6 % WER para medium en FLEURS con los pesos originales y su propia normalización. El autor advierte que la normalización de texto es simple y no maneja numerales, que dos clips se detuvieron en el límite de tokens del decoder y que las cifras son indicativas. La velocidad y el uso de memoria en teléfono no se han medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; para un modelo de ~769 M de parámetros en FP32 se requieren aproximadamente 3 GB, y en FP16 alrededor de 1,5 GB, aunque el repositorio no especifica la precisión de los pesos ONNX.
-- GPU recomendadas: no disponible; por tamaño, cabría en GPUs consumer como RTX 3060 (12 GB) o superiores, así como en A100/H100 para despliegues de mayor throughput.
-- Compatibilidad con GPU consumer: probable, pero no confirmada por el autor.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), posible conversión a otros formatos no documentada.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: los ficheros int8 suman ~946 MB (encoder 374 MB + decoder 571 MB + tokens 0,8 MB); el consumo en ejecución no se documenta, pero cabe en dispositivos con ~1-2 GB de memoria libre.
+- GPU recomendadas: no se documentan requisitos de GPU; el modelo está pensado para CPU y ejecución offline en teléfono.
+- Cabe en GPU de consumo: sí, por tamaño, aunque no se han publicado pruebas específicas en GPU de consumo.
+- Opciones de despliegue: sherpa-onnx (formato nativo publicado), con onnxruntime; no se publican pesos GGUF ni safetensors en este repositorio.
+- Latencia y throughput: ~17,7 segundos por clip de ~11 segundos con 4 hilos en CPU de 4 núcleos (~1,6x tiempo real). En teléfono, no medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto (audio) | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto audio | WER FLEURS sv_se (int8) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qvisty/ordstriben-whisper-medium-sv | no disponible (~769 M presumibles) | no disponible | Apache 2.0 | ONNX | Hugging Face, sin documentación |
-| openai/whisper-medium | ~769 M | ventanas de 30 s | MIT | PyTorch, safetensors | Hugging Face, ampliamente documentado |
-| openai/whisper-small | ~244 M | ventanas de 30 s | MIT | PyTorch, safetensors | Hugging Face, ampliamente documentado |
-| KBLab/kb-whisper-medium | ~769 M | ventanas de 30 s | MIT | PyTorch, safetensors | Hugging Face, ajustado a sueco |
+| KB-Whisper medium int8 (este repo) | Whisper medium (~769 M, no confirmado) | 30 s | 7,1 % | Apache 2.0 | Hugging Face (ONNX int8) |
+| KB-Whisper small int8 | Whisper small (~244 M, no confirmado) | 30 s | 8,4 % | Apache 2.0 | Conversión similar del autor |
+| `csukuangfj/sherpa-onnx-whisper-small` genérico | Whisper small | 30 s | 25,0 % | no disponible en la ficha | Hugging Face (ONNX int8) |
 
-La comparación se basa en la familia Whisper original; no se dispone de datos de rendimiento específicos de este checkpoint para contrastar con las alternativas.
+El modelo base original `KBLab/kb-whisper-medium` en pesos Hugging Face reporta 6,6 % WER en FLEURS con su propia normalización, ligeramente mejor que la versión int8 aquí publicada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre entrenamiento, evaluación ni uso previsto, lo que dificulta la reproducibilidad.
-- Riesgo de alucinación: los modelos Whisper son propensos a generar texto inventado en segmentos con silencio o ruido; sin evaluación específica, este riesgo no puede descartarse.
-- Idiomas: el sufijo "sv" sugiere sueco, pero no se confirma; el rendimiento en otros idiomas es desconocido.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Cero descargas y cero likes: no hay evidencia de uso en la comunidad ni validación externa.
-- Formato ONNX únicamente: puede requerir conversión adicional para integrarse en frameworks que esperan PyTorch o safetensors.
-- Fecha de creación futura (2026-11-25): metadato anómalo que sugiere posibles errores en la publicación del repositorio.
+- En la práctica solo funciona en sueco; otros idiomas no se han comprobado.
+- El audio se procesa en ventanas de hasta 30 segundos.
+- Medium tiene 24 capas de decoder y es notablemente más lento que los modelos small o turbo; la velocidad y memoria en teléfono no se han medido.
+- Silencios, ruido y nombres poco familiares pueden producir texto incorrecto.
+- La cuantización int8 puede costar algo de precisión frente a los pesos originales.
+- La normalización de texto usada en las pruebas es simple y no maneja numerales; dos clips se cortaron en el límite de tokens del decoder.
+- Licencia: los pesos son Apache 2.0 (KBLab), pero la model card advierte que la licencia cubre los pesos y no describe los términos de los datos de subtítulos usados en el entrenamiento; para redistribución o uso comercial conviene revisar los términos.
+- No se incluye audio ni transcripciones de entrenamiento en el repositorio.
+- La model card no es asesoramiento legal; el autor recomienda verificar los términos antes de uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Qvisty/ordstriben-whisper-medium-sv
-- Modelo Whisper original de OpenAI (referencia): https://huggingface.co/openai/whisper-medium
-- Repositorio de código de Whisper: https://github.com/openai/whisper
+- Repositorio Hugging Face: https://huggingface.co/Qvisty/ordstriben-whisper-medium-sv
+- Modelo base: https://huggingface.co/KBLab/kb-whisper-medium
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Scripts de conversión: https://github.com/qvisty/Ordstriben/tree/main/tools/whisper-sv
 - Paper de Whisper: https://arxiv.org/abs/2212.04356
+- Paper de KB-Whisper (Interspeech 2025): doi 10.21437/Interspeech.2025-2646

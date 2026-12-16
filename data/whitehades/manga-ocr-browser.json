@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DHMZ - Državni hidrometeorološki zavod",
-      "url": "https://meteo.hr/",
-      "snippet": "Vrijeme u Hrvatskoj Automatske postaje Vrijeme u Europi Dnevne ekstremne temperature Meteorološko-oceanografske plutače …"
-    },
-    {
-      "title": "Prognoza po satu za Split, Splitsko-dalmatinska, Hrvatska | AccuWeather",
-      "url": "https://www.accuweather.com/hr/hr/split/121161/hourly-weather-forecast/121161",
-      "snippet": "Hourly weather forecast in Split, Splitsko-dalmatinska, Hrvatska. Check current conditions in Split, Splitsko-dalmatinska, Hrvatska …"
-    },
-    {
-      "title": "Vrijeme & Radar Hrvatska",
-      "url": "https://www.vrijemeradar.hr/",
-      "snippet": "Trenutno vrijeme, vremenska prognoza za vaše mjesto - s vremenskim izvještajem, vremenskim trendom, radarom oborina i još …"
-    },
-    {
-      "title": "DHMZ - Državni hidrometeorološki zavod",
-      "url": "https://meteo.hr/prognoze.php?section=prognoze_model&param=7d",
-      "snippet": "O računalnim prognozama Prognoza vremena može biti subjektivna i objektivna. Subjektivne prognoze izrađuje meteorolog …"
-    },
-    {
-      "title": "Vrijeme u Hrvatskoj po satima — danas, sutra i 7 dana | VremeRadar",
-      "url": "https://vremeradar.com/hr",
-      "snippet": "Najtopliji grad je Dubrovnik sa 25°C, a najhladniji Osijek sa 19°C. VremeRadar prati vrijeme za 48 mjesta u Hrvatskoj sa ažuriranjem …"
-    }
-  ]
+  "sources": []
 }

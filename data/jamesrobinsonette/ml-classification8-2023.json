@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "jamesrobinsonette/ml-classification8-2023",
+  "slug": "jamesrobinsonette-ml-classification8-2023",
+  "author": "jamesrobinsonette",
+  "url": "https://huggingface.co/jamesrobinsonette/ml-classification8-2023",
+  "created_at": "2026-12-16T01:09:35.000Z",
+  "updated_at": "2026-12-16T01:09:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "vit",
+    "pytorch",
+    "classification",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 24832,
+  "parameters_human": "24832",
+  "storage_bytes": 99808,
+  "storage_human": "99808 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Crash Course Module 1: Getting Started With Effect House",
+      "url": "https://www.youtube.com/watch?v=xwPQlR6rkwY",
+      "snippet": "Jul 14, 2023 · This video introduces how to download Effect House, what the interface looks like, and how to publish TikTok effects. …Read more"
+    }
+  ]
+}

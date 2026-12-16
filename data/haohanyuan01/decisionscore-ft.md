@@ -2,99 +2,102 @@
 
 ## Resumen
 
-DecisionScore-FT es un adaptador LoRA sobre el modelo LiquidAI/d1-2B (1.900 millones de parametros) desarrollado por HaohanYuan01 y colaboradores para evaluar la calidad de resumenes automaticos. En lugar de generar una puntuacion textual como hacen los LLM-as-a-judge, el modelo formula una unica pregunta binaria y devuelve la probabilidad de "Yes" en un solo forward pass. Con ello cubre dos dimensiones de evaluacion (faithfulness y coverage) desde los mismos pesos, sin necesidad de llamar a un modelo alojado.
+DecisionScore-FT es un adaptador LoRA sobre el modelo base LiquidAI/d1-2B (1,9B parámetros) desarrollado por Haohan Yuan y colaboradores, publicado en el artículo "DecisionScore: Exploring Decision Models for Summarization Evaluation" (arXiv:2612.15773). El modelo resuelve la evaluación automática de resúmenes: dado un texto fuente y un resumen candidato, devuelve la probabilidad P(Yes) de que el resumen sea fiel al original o cubra la instrucción de cobertura, en un único forward pass y sin generar texto.
 
-El modelo resuelve dos problemas concretos de la evaluacion de resumenes. Frente a los jueces basados en API, resulta mucho mas barato (16,6 segundos por cada 1000 resumenes en una H200, frente a 1,93 USD con G-Eval sobre GPT-5.6-terra). Frente a los evaluadores basados en modelos de lenguaje pequenos (PLM), es mas rapido y cubre ambas dimensiones en lugar de solo faithfulness. Ademas, al producir una probabilidad continua, reduce drasticamente los empates: un 0,2% frente al 25-35% de las valoraciones generadas como texto.
+Su relevancia radica en que sustituye el paradigma de LLM-as-a-judge (que requiere llamadas a APIs costosas) y los evaluadores PLM tradicionales (que suelen cubrir solo una dimensión o necesitan resumen de referencia). Frente a métodos con GPT-5.6-terra, alcanza 0.850 de faithfulness medio en siete benchmarks con 16,6 segundos por cada 1.000 resúmenes en una H200, y reduce el empate entre pares de resúmenes del 25-35% (en ratings generados) al 0,2% gracias a la naturaleza continua de la probabilidad.
 
-Es relevante ahora porque la evaluacion de sistemas de resumen se ha convertido en un cuello de botella de coste y fiabilidad en pipelines de datos y de RLHF, y este enfoque demuestra que un modelo de decision de 1,9B puede superar a jueces mucho mas grandes en la tarea especifica de detectar alucinaciones y cobertura.
+El modelo está entrenado y orientado exclusivamente al inglés, con pipeline de text-classification, y se distribuye bajo la LFM Open License v1.0 con umbral comercial de 10 millones de USD de ingresos anuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rank 16, alpha 32) sobre LiquidAI/d1-2B (revision 652f920e544ea37f81e4b0ce89b81d4ed0da90b1) |
-| Parametros totales | 1,9B en el modelo base; el adaptador LoRA es una fraccion (repo de 0,1 GB) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (base LiquidAI/d1-2B) con adaptador LoRA |
+| Parametros totales | 1,9B (modelo base); adaptador LoRA de rango 16 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | LFM Open License v1.0 (licencia "other"); codigo fuente MIT |
-| Formato de pesos | safetensors (adapter_model.safetensors), libreria PEFT |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; el modelo base admite las cuantizaciones habituales de su familia, no detalladas aquí) |
+| Idiomas soportados | inglés (en) |
+| Licencia | LFM Open License v1.0 (derivada del modelo base) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, adapter_model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre LiquidAI/d1-2B mediante LoRA con rank 16, alpha 32 y dropout 0. Los modulos objetivo son `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `w1`, `w2` y `w3`, excluyendo explicitamente `vision_tower` y `multi_modal_projector`. El entrenamiento se realizo durante 2000 pasos con tasa de aprendizaje 2e-5 y 69 pasos de warm-up, con un batch efectivo de 18 (9 ejemplos de coverage y 9 de faithfulness) y perdida de entropia cruzada binaria sobre P(Yes). Se selecciono el checkpoint del paso 800.
+DecisionScore-FT es un adaptador LoRA de rango 16 y alpha 32, sin dropout, aplicado sobre los módulos q_proj, k_proj, v_proj, o_proj, gate_proj, w1, w2 y w3 del modelo base LiquidAI/d1-2B (revisión 652f920). Se excluyen explícitamente vision_tower y multi_modal_projector, por lo que el adaptador opera solo sobre la torre de lenguaje. El modelo se entrena de forma conjunta para dos dimensiones de calidad de resumen: faithfulness (fidelidad al texto fuente) y coverage (cobertura de la instrucción de resumen).
 
-La seleccion de checkpoint se hizo puntuando cada 100 pasos sobre una particion de validacion de REALSumm (388 resumenes, disjunta del test), conservando el de mayor correlacion de Spearman media intra-articulo. Se descartaron los checkpoints cuyas predicciones tenian una desviacion estandar inferior a 0,05. El modelo base d1-2B es un modelo de LiquidAI con torre de vision, aunque el adaptador no la modifica. El SHA-256 de `adapter_model.safetensors` es `066b92f2f72aedd519a2f8069ae60ae876a9360812fca55fabb581ece34f11cf`.
+El entrenamiento emplea pérdida de entropía cruzada binaria sobre P(Yes), con tasa de aprendizaje 2e-5, 69 pasos de warm-up y batch efectivo de 18 (9 ejemplos de coverage y 9 de faithfulness). Se entrenaron 2.000 pasos, pero se seleccionó el checkpoint del paso 800 tras evaluar cada 100 pasos sobre un split de validación de REALSumm (388 resúmenes, disjunto del test), eligiendo el de mayor correlación de Spearman intra-artículo. Se descartaron checkpoints con desviación estándar de predicciones por debajo de 0,05. La innovación clave frente a evaluadores generativos es que la salida es una probabilidad continua obtenida en un único forward pass, sin texto generado, lo que elimina empates entre resúmenes de calidad distinta.
 
 ## Capacidades
 
-- Evaluacion de faithfulness de resumenes: devuelve P(Yes) a la pregunta de si el resumen esta soportado por la fuente.
-- Evaluacion de coverage o cobertura: puntua si el resumen cubre los puntos principales, aceptando una instruccion de tarea por fila.
-- Clasificacion binaria de decision en un unico forward pass, sin generacion de texto.
-- Puntuacion continua que permite ordenar resumenes y reduce empates frente a ratings discretos.
-- Procesamiento por lotes (batch), con la advertencia de que P(Yes) depende del tamano de batch.
-- No soporta tool calling, agentes ni razonamiento multi-paso; no es un modelo generativo de proposito general.
-- Capacidad multilingue limitada al ingles.
+- Evaluación de faithfulness de resúmenes: devuelve P(Yes) indicando si el resumen está soportado por el texto fuente.
+- Evaluación de coverage: dado un texto, un resumen y una instrucción de tarea, devuelve P(Yes) de cobertura de la instrucción.
+- Clasificación en un único forward pass sin generación de texto (bajo coste computacional).
+- Puntuación continua que permite ranking fino de pares de resúmenes (0,2% de empates frente a 25-35% en ratings generados).
+- Soporte de batch (el tamaño de batch afecta a la puntuación; los valores del paper usan batch de 4).
+- Capacidad de detección de alucinaciones en resúmenes (tag hallucination-detection).
+- Multilingüe: no; solo inglés.
+- Tool calling, agentes, visión, audio, thinking mode: no disponibles en esta ficha.
 
 ## Casos de uso
 
-- Deteccion de alucinaciones en pipelines de resumen: el modelo puntua cada resumen frente a su fuente y permite filtrar o marcar los que obtienen P(Yes) baja antes de publicarlos.
-- Evaluacion de sistemas de resumen en produccion: se integra como metrica automatica en CI/CD de modelos de resumen, sustituyendo llamadas costosas a APIs de jueces.
-- Filtrado de datos para entrenamiento: al ser barato (16,6 s por 1000 resumenes en una H200), permite puntuar grandes volumenes de pares fuente-resumen y descartar los no fieles.
-- Evaluacion de cobertura en resumenes de documentos largos: con `score_coverage` y una instruccion de tarea, mide si se recogen los puntos principales de noticias, dialogos o informes.
-- Investigacion en meta-evaluacion: sirve como baseline de evaluador PLM para comparar con jueces LLM en estudios de fiabilidad.
-- Ranking de candidatos en generacion multiple: al producir probabilidades continuas, ordena resumenes alternativos con muy pocos empates (0,2% frente a 25-35%).
-- Control de calidad en resumenes de reuniones o dialogos: aplicable a la evaluacion de resumenes de conversaciones, uno de los dominios de los benchmarks.
+- Evaluación automática de resúmenes en pipelines de investigación: integrar el scorer en un bucle de evaluación de sistemas de summarization (por ejemplo, comparando checkpoints de un modelo generativo) sustituyendo llamadas a APIs de LLM-judge por inferencia local en un solo forward pass.
+- Monitorización de calidad en producción de resúmenes de noticias: puntuar cada resumen generado con P(Yes) de faithfulness y filtrar o marcar los que caigan por debajo de un umbral, con un coste de 16,6 s por cada 1.000 resúmenes en una H200.
+- Detección de alucinaciones en resúmenes de diálogos: usar la dimensión de faithfulness para identificar afirmaciones no soportadas en resúmenes de conversaciones (benchmarks de dialogue summarization del paper).
+- Ranking de candidatos en generación con múltiples hipótesis: dado un mismo texto fuente y varios resúmenes candidatos, ordenarlos por P(Yes) continua sin empates problemáticos, útil para best-of-N o reranking.
+- Evaluación de coverage de instrucciones: comprobar si un resumen cubre los puntos solicitados en la instrucción de tarea (por ejemplo, "Summarize the main points"), útil para verificar adherencia a prompts de sistema.
+- Control de calidad en datasets de anotación: pre-filtrar pares fuente-resumen antes de la revisión humana, reduciendo el volumen de anotación manual a los casos con puntuación baja o dudosa.
+- Investigación en métricas de evaluación: usar el adaptador como baseline reproducible (checkpoint, semilla y SHA-256 documentados) para comparar nuevas métricas de summarization evaluation.
 
 ## Benchmarks y rendimiento
 
-Faithfulness media sobre siete benchmarks (Overall) y sobre los tres no usados en ajuste ni seleccion de checkpoint (Transfer):
+Faithfulness medio sobre siete benchmarks (Overall) y sobre los tres no usados en fine-tuning ni selección de checkpoint (Transfer):
 
-| Evaluador | Modelo base | Transfer | Overall | Coste por 1000 resumenes |
+| Evaluador | Modelo base | Transfer | Overall | Coste por 1k resúmenes |
 |---|---|---|---|---|
-| DecisionScore-ZS (API, no este repo) | d1-ultra | 0,880 | 0,888 | 0,027 USD |
+| DecisionScore-ZS (API, no este repo) | d1-ultra | 0,880 | 0,888 | $0,027 |
 | DecisionScore-FT (este modelo) | d1-2B (1,9B) | 0,853 | 0,850 | 16,6 s en una H200 |
-| G-Eval | GPT-5.6-terra | 0,819 | 0,815 | 1,93 USD |
-| FineSurE | GPT-5.6-terra | 0,806 | 0,795 | 4,50 USD |
+| G-Eval | GPT-5.6-terra | 0,819 | 0,815 | $1,93 |
+| FineSurE | GPT-5.6-terra | 0,806 | 0,795 | $4,50 |
 | MiniCheck | Flan-T5-Large | 0,795 | 0,777 | 37,3 s |
 | AlignScore-base | RoBERTa-base | 0,793 | 0,747 | 20,4 s |
 
-Cobertura: 0,632 de precision por pares en REALSumm y 0,828 en SummHay, con un unico juicio por resumen. Las tablas completas estan en la pagina del proyecto.
+Cobertura adicional: 0,632 de pairwise accuracy en REALSumm y 0,828 en SummHay con una única evaluación por resumen. Las tablas completas están en la página del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el modelo base es de 1,9B, por lo que en fp16 requiere del orden de 4 GB y en cuantizaciones de 8 o 4 bits cabe en GPUs de consumo, aunque no se publican cifras oficiales.
-- GPU recomendadas: los datos de rendimiento se midieron en una NVIDIA H200; el modelo es pequeno y deberia ejecutarse en RTX 4090, A100 y similares.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del base (1,9B), aunque no hay confirmacion oficial.
-- Opciones de despliegue: el paquete `decisionscore` (instalable desde el repositorio de GitHub) carga el adaptador; al ser PEFT sobre d1-2B, tambien podria cargarse con la libreria PEFT y un backend compatible, aunque no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 16,6 segundos por cada 1000 resumenes en una H200 con batches de 4 (valor por defecto).
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. El modelo base es de 1,9B parámetros y el adaptador ocupa unos 0,1 GB en el repositorio; en FP16 el modelo base ronda los 3,8 GB de pesos, y en cuantizaciones de 4 bits cabría en GPUs consumer de 8 GB (estimación orientativa no confirmada por el autor).
+- GPU recomendadas: el autor reporta 16,6 s por cada 1.000 resúmenes en una NVIDIA H200; no se especifican otras GPUs.
+- GPU consumer: no confirmado; por tamaño del modelo base (1,9B) es plausible en RTX 3090/4090, pero no hay datos del autor.
+- Opciones de despliegue: el paquete oficial `decisionscore` (instalable vía `pip install git+https://github.com/HaohanYuan01/DecisionScore`) carga el adaptador con `DecisionScore.finetuned(device="cuda")`. Al ser PEFT/LoRA sobre LiquidAI/d1-2B, en principio es compatible con el ecosistema PEFT/Transformers; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 16,6 s por 1.000 resúmenes en H200 (batch de 4 por defecto en el paper).
+- Nota importante: P(Yes) depende del batch en el que se procesa cada fila; los números del paper usan batch de 4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension evaluada | Transfer | Overall | Licencia | Coste |
+| Modelo | Parámetros | Base | Transfer | Overall | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| DecisionScore-FT | 1,9B (LoRA) | Faithfulness y coverage | 0,853 | 0,850 | LFM Open v1.0 | 16,6 s/1000 en H200 |
-| MiniCheck | Flan-T5-Large | Faithfulness | 0,795 | 0,777 | no disponible | 37,3 s/1000 |
-| AlignScore-base | RoBERTa-base | Faithfulness | 0,793 | 0,747 | no disponible | 20,4 s/1000 |
-| G-Eval | GPT-5.6-terra (API) | Faithfulness | 0,819 | 0,815 | propietaria | 1,93 USD/1000 |
-| FineSurE | GPT-5.6-terra (API) | Faithfulness | 0,806 | 0,795 | propietaria | 4,50 USD/1000 |
+| DecisionScore-FT | 1,9B (LoRA) | d1-2B | 0,853 | 0,850 | LFM Open License v1.0 (umbral 10M USD) | HF (adaptador) |
+| MiniCheck | Flan-T5-Large (~0,8B) | Flan-T5-Large | 0,795 | 0,777 | no disponible en esta ficha | HF |
+| AlignScore-base | RoBERTa-base (~0,1B) | RoBERTa-base | 0,793 | 0,747 | no disponible en esta ficha | HF |
+| G-Eval | API (GPT-5.6-terra) | GPT-5.6-terra | 0,819 | 0,815 | propietaria | API |
+| FineSurE | API (GPT-5.6-terra) | GPT-5.6-terra | 0,806 | 0,795 | propietaria | API |
 
 ## Limitaciones y advertencias
 
-- Solo ingles: los benchmarks son de resumen de noticias, resumen de dialogos y cobertura de nivel de insight en ingles.
-- Una puntuacion alta no garantiza correccion: P(Yes) alta significa que no se encontro una afirmacion no soportada, no que el resumen sea correcto.
-- La sensibilidad depende del batch: P(Yes) varia segun que otras filas compartan lote; los numeros del paper usan batches de 4 y no son comparables con otros tamanos.
-- A medida que mejoren los sistemas de resumen, distinguir entre resumenes de alta calidad sera mas dificil y la ventaja del modelo podria reducirse.
-- Licencia LFM Open v1.0: el uso comercial esta condicionado a no superar un umbral de ingresos anuales de 10 millones de USD; el uso de investigacion y no comercial es libre. La limitacion se transmite a quien use el adaptador.
-- No es un modelo generativo ni un agente: no soporta tool calling ni razonamiento multi-paso.
-- No se documentan sesgos especificos ni tasas de alucinacion del propio evaluador.
+- Solo inglés: los benchmarks son de resúmenes de noticias, diálogos e insight-level coverage en inglés; no hay soporte multilingüe.
+- Una puntuación no es una garantía: un P(Yes) alto significa que el modelo no encontró afirmaciones no soportadas, no que el resumen sea correcto.
+- Dependencia del tamaño de batch: P(Yes) cambia según qué otras filas comparten batch; los valores del paper usan batch de 4 y no son directamente comparables con otros tamaños.
+- A medida que los sistemas de summarization mejoren, distinguir entre resúmenes de alta calidad será más difícil y la ventaja del modelo puede reducirse.
+- Licencia: LFM Open License v1.0 con umbral comercial de 10 millones de USD de ingresos anuales; el uso comercial por encima del umbral requiere condiciones adicionales. La limitación se propaga a cualquier uso derivado del adaptador. El código del repositorio es MIT, pero el adaptador no.
+- Riesgo de alucinación del propio evaluador: no se reportan tasas de error específicas para casos límite; el modelo es un clasificador binario y no explica sus decisiones.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Restricciones de contexto: la longitud de contexto del modelo base no se detalla en esta ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HaohanYuan01/DecisionScore-FT
+- Modelo en Hugging Face: https://huggingface.co/HaohanYuan01/DecisionScore-FT
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
-- Pagina del proyecto: https://haohanyuan01.github.io/DecisionScore/
-- Codigo (MIT): https://github.com/HaohanYuan01/DecisionScore
-- Paper: https://haohanyuan01.github.io/DecisionScore/paper.pdf
-- Licencia: LICENSE en el repositorio de Hugging Face
+- Página del proyecto: https://haohanyuan01.github.io/DecisionScore/
+- Código: https://github.com/HaohanYuan01/DecisionScore
+- arXiv: https://arxiv.org/abs/2612.15773
+- PDF: https://haohanyuan01.github.io/DecisionScore/paper.pdf

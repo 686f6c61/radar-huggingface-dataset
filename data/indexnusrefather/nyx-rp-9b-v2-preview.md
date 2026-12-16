@@ -2,91 +2,88 @@
 
 ## Resumen
 
-Nyx-RP-9B-V2-Preview es un adaptador LoRA de tipo PEFT para roleplay y escritura creativa, desarrollado por el usuario Indexnusrefather y publicado bajo licencia Apache 2.0. Se construye sobre el modelo base Qwen 3.5 9B, en la variante GGUF publicada por Unsloth, y se entrena con el dataset propio DSV-4.1-1017-RP-COT, generado a partir de datos de un modelo profesor que el autor identifica como Deepseek V4.1 1017. El objetivo declarado es ofrecer roleplay de formato largo con voz de personaje consistente y razonamiento previo a la prosa, ejecutable en hardware de gama baja.
+Nyx-RP-9B-V2-Preview es un ajuste fino (LoRA) orientado a roleplay y escritura creativa sobre el modelo base Qwen 3.5 de 9.000 millones de parámetros, publicado por el usuario Indexnusrefather. El adaptador se entrenó con el optimizador Muon sobre el dataset propio DSV-4.1-1017-RP-COT, que incorpora tokens de razonamiento (chain-of-thought) generados por un modelo maestro denominado Deepseek V4.1 1017, con más de 100 millones de tokens procesados en una sola época y un total declarado de 170 millones de tokens.
 
-La propuesta diferencial es el entrenamiento directo sobre cuantización GGUF dinámica UD-Q3_K_XL de Unsloth, pensada para equipos con 6-8 GB de VRAM. El autor recomienda esa cuantización concreta por ser la empleada durante el ajuste, aunque señala que otras pueden dar mayor calidad. El adaptador incluye etiquetas think en los datos de entrenamiento, de modo que el modelo razona en personaje antes de redactar la respuesta.
+La propuesta diferencial del autor es el entrenamiento directo sobre cuantizaciones GGUF dinámicas de Unsloth (UD-Q3_K_XL), de modo que el modelo pueda ejecutarse en equipos con 6-8 GB de VRAM manteniendo un comportamiento de roleplay de formato largo. El adaptador hereda un estilo de razonamiento conciso "en personaje" antes de la prosa, pensado para conversaciones multi-turno con consistencia de persona y voz de personaje.
 
-El repositorio es un preview con cero descargas y cero likes en el momento de la consulta, y los pesos publicados en safetensors suman 86.556.672 parámetros, un tamaño compatible con un adaptador LoRA y no con un modelo completo de 9B. La model card no detalla la longitud de contexto efectiva, los idiomas más allá del inglés ni resultados de benchmarks.
+Se trata de una versión preview: el autor la describe como un lanzamiento temprano que requiere experimentación y feedback, especialmente en el escalado de potencia del LoRA. La licencia declarada es Apache 2.0 y el idioma soportado es inglés.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen 3.5 9B) con adaptador LoRA PEFT |
-| Parámetros totales | 86.556.672 (pesos safetensors del adaptador); modelo base de 9B |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen 3.5 9B) |
-| Tipos de cuantización | GGUF dinámica UD-Q3_K_XL recomendada por el autor; otras cuantizaciones GGUF no especificadas |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
-| Optimizador de entrenamiento | Muon |
-| Dataset de entrenamiento | Indexnusrefather/DSV-4.1-1017-RP-COT |
-| Volumen de datos | más de 100 millones de tokens, una época |
+| Arquitectura | Transformer (Qwen 3.5 9B como base) con adaptador PEFT LoRA |
+| Parámetros totales | 9B (modelo base Qwen 3.5 9B); rango del adaptador LoRA no disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (UD-Q3_K_XL recomendada, equivalente aproximado a Q4_K_M; quants fusionados con imatrix); safetensors (adaptador LoRA) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (LoRA PEFT) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre Qwen 3.5 9B, un transformer decoder-only. El autor no describe cambios en la arquitectura base: la innovación está en el procedimiento de ajuste. El entrenamiento se realizó con el optimizador Muon y con la cuantización GGUF dinámica UD-Q3_K_XL de Unsloth como referencia, aprovechando la función de entrenamiento sobre GGUF de Unsloth. Esto implica que el adaptador se ajustó sobre pesos ya cuantizados, lo que explica la recomendación de usar esa misma cuantización en inferencia para reproducir el comportamiento observado en entrenamiento.
+El modelo es un adaptador LoRA (PEFT) sobre Qwen 3.5 9B, entrenado con el optimizador Muon. El autor indica que el entrenamiento se realizó sobre la cuantización dinámica UD-Q3_K_XL de Unsloth, aprovechando la capacidad de entrenamiento sobre GGUF de Unsloth, con el objetivo de que el adaptador funcione de forma nativa sobre cuantizaciones de baja precisión. El dataset DSV-4.1-1017-RP-COT se construyó priorizando la longitud de cada fila (contexto largo) en lugar del volumen de filas o del coste del modelo maestro. Los datos incluyen tokens de razonamiento generados por un modelo maestro Deepseek V4.1 1017, con más de 100 millones de tokens procesados en una época y 170 millones de tokens declarados en total.
 
-Los datos provienen del dataset DSV-4.1-1017-RP-COT, generado con un modelo profesor que el autor denomina Deepseek V4.1 1017. La filosofía del dataset, según la model card, no fue aumentar el número de filas ni usar el profesor más caro, sino ampliar la longitud de cada fila individual. Se procesaron más de 100 millones de tokens en una sola época. Los datos incluyen tokens de razonamiento (etiquetas think), de modo que el modelo aprende a producir una cadena de pensamiento concisa y en personaje antes de la prosa. No se documentan fases de RLHF o DPO, ni la composición exacta del dataset más allá de su orientación a roleplay.
+La innovación principal es el enfoque de "reasoning before prose": el adaptador reproduce un chain-of-thought conciso integrado en el personaje antes de generar la respuesta en prosa, lo que según el autor mejora la consistencia de persona y la calidad en roleplay de formato largo. El hardware de entrenamiento fue una única GPU RTX 5070 Ti. El autor publica además quants fusionados con imatrix (con el LoRA aplicado a escala 1.0) y recomienda, si se detecta degradación, cargar el LoRA sobre la cuantización dinámica UD-Q3_K_XL y ajustar la escala.
 
 ## Capacidades
 
-- Generación de texto orientada a roleplay de formato largo, con voz de personaje y consistencia de persona a lo largo de conversaciones multi-turno.
-- Razonamiento previo a la respuesta mediante etiquetas think, heredado del estilo de cadena de pensamiento concisa del modelo profesor.
-- Escritura creativa y narrativa: prosa, diálogo y descripción de escenas.
-- Conversaciones de contexto largo, según la filosofía de filas extensas del dataset de entrenamiento.
-- Ajuste de intensidad del adaptador mediante el escalado de potencia LoRA (1.0, 0.9-0.85, 0.8-0.7, 0.6 o inferior), lo que permite regular cuánto influye el ajuste sobre el modelo base.
-- Capacidades del modelo base Qwen 3.5 9B no documentadas en la model card: no disponible.
-- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: solo se declara inglés.
+- Generación de texto en inglés orientada a roleplay de formato largo y escritura creativa.
+- Razonamiento previo a la prosa mediante etiquetas think, con un estilo de chain-of-thought conciso heredado del modelo maestro.
+- Consistencia de personaje y voz narrativa en conversaciones multi-turno.
+- Soporte de conversaciones (pipeline conversational) y generación de texto estándar vía transformers.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidad de ajuste de intensidad del adaptador mediante el escalado de potencia del LoRA (1.0, 0.9-0.85, 0.8-0.7, 0.6 o menos).
+- No se declaran capacidades de visión, audio, tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional local en equipos modestos: con la cuantización UD-Q3_K_XL el adaptador está pensado para ejecutarse en GPUs de 6-8 GB de VRAM, lo que permite mantener sesiones de rol en un portátil o una GPU de gama media sin depender de la nube.
-- Personajes persistentes en aplicaciones de chat: el ajuste prioriza la consistencia de persona, adecuado para asistentes con personalidad fija que deben mantener el tono y el registro a lo largo de sesiones largas.
-- Escritura creativa asistida: generación de escenas, diálogos y borradores narrativos donde el modelo razona primero el arco de la escena y después redacta la prosa.
-- Prototipado de videojuegos narrativos: NPCs con diálogo dinámico y memoria de conversación, desplegables en local para evitar costes de API y latencia de red.
-- Investigación sobre ajuste fino con LoRA y GGUF: el repositorio documenta un flujo de entrenamiento sobre cuantización UD-Q3_K_XL con optimizador Muon, útil como referencia reproducible para estudiar el impacto de entrenar sobre pesos cuantizados.
-- Evaluación comparativa de escalados LoRA: el autor propone probar distintos valores de potencia (1.0 frente a 0.85, 0.7 o 0.6) para estudiar cómo varía el efecto del adaptador sobre el modelo base en tareas de rol.
-- Generación de diálogo con razonamiento en personaje: útil en escenarios donde se quiere que el personaje "piense" antes de responder, por ejemplo en narrativa interactiva con resolución de intenciones.
+- Roleplay conversacional local en equipos modestos: con la cuantización UD-Q3_K_XL el modelo está pensado para ejecutarse en GPUs de 6-8 GB de VRAM, permitiendo sesiones de roleplay multi-turno sin depender de la nube.
+- Escritura creativa de formato largo: el entrenamiento prioriza la longitud de contexto por fila, lo que lo hace adecuado para generar capítulos, escenas o narrativas extensas con continuidad de personaje.
+- Personajes con voz consistente en proyectos de ficción interactiva: el chain-of-thought en personaje ayuda a mantener registro y motivaciones del personaje a lo largo de la conversación.
+- Prototipado de asistentes narrativos para juegos de texto: el modelo puede gestionar el diálogo de PNJ y la narración de escenas dentro de un motor de juego que consuma una API compatible con endpoints.
+- Evaluación de ajustes LoRA en producción: al publicarse quants fusionados y el adaptador por separado, sirve como caso de estudio para comparar calidad entre cargar el LoRA sobre GGUF dinámico y usar quants fusionados con imatrix.
+- Generación de diálogo para guiones y borradores de novela: el estilo de razonamiento previo a la prosa facilita borradores con estructura interna antes de la escritura final.
+- Experimentación con escalado de LoRA: el autor documenta escalas de 0.6 a 1.0 para modular la intensidad del ajuste, útil para calibrar el equilibrio entre el comportamiento base de Qwen y el estilo del fine-tune.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card enlaza a una clasificación en Caliper Bench (https://caliperbench.com/m/nyx-rp-9b-v2-preview-thinking/), pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica que la cuantización UD-Q3_K_XL está pensada para hardware de 6-8 GB de VRAM. No se detallan estimaciones para otras cuantizaciones.
-- GPU recomendadas: no se especifican modelos concretos; el rango de 6-8 GB de VRAM cubre GPUs de consumo como la RTX 3060 de 8 GB o la RTX 4060 de 8 GB, aunque el autor no las nombra.
-- Cabe en GPU de consumo: sí, según el autor, con la cuantización UD-Q3_K_XL.
-- Opciones de despliegue: el repositorio declara compatibilidad con transformers y con endpoints; los pesos están en safetensors y GGUF, por lo que el adaptador es compatible con el ecosistema de llama.cpp y otros runners GGUF, aunque la model card no detalla configuraciones de vLLM, TGI u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el autor indica que la cuantización UD-Q3_K_XL (equivalente aproximada a Q4_K_M) está pensada para hardware de 6-8 GB de VRAM.
+- GPU recomendadas: no se especifican modelos concretos; el entrenamiento se realizó en una RTX 5070 Ti.
+- Compatibilidad con GPU de consumo: sí, el objetivo declarado es ejecución local en GPUs de 6-8 GB de VRAM.
+- Opciones de despliegue: transformers (adaptador PEFT), GGUF (quants fusionados con imatrix y carga de LoRA sobre UD-Q3_K_XL), endpoints compatibles; no se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parámetros | Contexto | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nyx-RP-9B-V2-Preview | Qwen 3.5 9B | 86,6 M en adaptador LoRA | no disponible | apache-2.0 | Roleplay y escritura creativa con razonamiento en personaje |
-| Modelo base Qwen 3.5 9B | — | 9B | no disponible | no disponible | Modelo generalista |
-| Alternativas de roleplay de 9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Nyx-RP-9B-V2-Preview | 9B (base Qwen 3.5 9B) + LoRA | No disponible | Roleplay y escritura creativa con chain-of-thought | Apache 2.0 | Hugging Face, Beavernet |
+| Qwen 3.5 9B (base) | 9B | No disponible | Modelo generalista | No disponible en la información | Hugging Face (unsloth/Qwen3.5-9B-GGUF) |
+| Alternativas de roleplay de 9B | No disponible | No disponible | Roleplay | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de otros adaptadores de roleplay comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada, por lo que la comparativa se limita al modelo base y a la categoría general.
 
 ## Limitaciones y advertencias
 
-- Es una versión preview: el propio autor la describe como un avance reciente que requiere retroalimentación y experimentación, no como un modelo estable para producción.
-- El repositorio tiene cero descargas y cero likes, y no hay validación externa de calidad ni de seguridad.
-- Solo se declara soporte de inglés; el comportamiento en castellano no está documentado.
-- Riesgo de alucinación y de deriva de personaje no evaluado; no hay benchmarks publicados.
-- El entrenamiento se realizó sobre pesos cuantizados UD-Q3_K_XL, por lo que el comportamiento puede diferir al usar otras cuantizaciones o el adaptador sobre el modelo en precisión completa.
-- La longitud de contexto efectiva no está documentada; el autor afirma entrenamiento con filas largas, pero no cuantifica la ventana.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen 3.5 9B, que deben verificarse por separado.
-- Los datos de entrenamiento provienen de un modelo profesor no verificable de forma independiente (denominado Deepseek V4.1 1017), lo que plantea dudas sobre la procedencia y las condiciones de uso de los datos.
-- El tamaño de los pesos safetensors publicados (86,6 M de parámetros) corresponde al adaptador, no al modelo completo; quien quiera ejecutarlo debe combinar el adaptador con el modelo base.
+- Es una versión preview: el autor advierte de que requiere feedback y experimentación, y que la calidad puede variar según la cuantización y la escala del LoRA.
+- Idioma: solo se declara inglés; el rendimiento en castellano no está documentado.
+- Longitud de contexto: no se especifica, aunque el entrenamiento prioriza filas largas; no hay garantía documentada de contexto máximo.
+- Riesgo de alucinación: no se documenta; al ser un fine-tune de roleplay, la fidelidad factual no es un objetivo declarado.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen 3.5 y el dataset tienen sus propias condiciones que deben verificarse.
+- Los quants fusionados aplican el LoRA a escala 1.0; si se percibe degradación, el autor recomienda cargar el LoRA sobre la cuantización dinámica y ajustar la escala.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Indexnusrefather/Nyx-RP-9B-V2-Preview
-- Dataset de entrenamiento: https://huggingface.co/datasets/Indexnusrefather/DSV-4.1-1017-RP-COT
-- Modelo base (GGUF de Unsloth): https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+- Hugging Face: https://huggingface.co/Indexnusrefather/Nyx-RP-9B-V2-Preview
+- Dataset: https://huggingface.co/datasets/Indexnusrefather/DSV-4.1-1017-RP-COT
+- Modelo base (GGUF): https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+- Beavernet: https://net.beaverai.org/models?model=Indexnusrefather%2FNyx-RP-9B-CoT-Preview-Flash
+- Caliper Bench: https://caliperbench.com/m/nyx-rp-9b-v2-preview-thinking/

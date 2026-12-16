@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AlienHu/salvio-stage-2",
+  "renamed_at": "2026-12-16T02:31:47.895Z",
   "benchmarks": [],
   "sources": []
 }

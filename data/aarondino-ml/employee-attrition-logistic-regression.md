@@ -2,96 +2,89 @@
 
 ## Resumen
 
-El modelo `employee-attrition-logistic-regression` es un clasificador binario tabular desarrollado por el usuario de Hugging Face `aarondino-ml` como proyecto de la asignatura Business Data Science (MN1135) del Programa de Estudios de Management de la Universitas Universal. Su objetivo es predecir si un empleado abandonara la empresa (`LeaveOrNot`: 0 = permanece, 1 = se va) a partir de ocho caracteristicas sociolaborales basicas. No es un modelo de lenguaje ni una red neuronal profunda: se trata de una regresion logistica serializada con `joblib` sobre `scikit-learn`, empaquetada junto con un escalador y la lista de nombres de caracteristicas.
+`aarondino-ml/employee-attrition-logistic-regression` es un clasificador binario tabular basado en regresion logistica de scikit-learn, publicado por el usuario aarondino-ml. Su objetivo es predecir si un empleado abandonara la empresa (variable objetivo `LeaveOrNot`, con 0 = permanece y 1 = abandona) a partir de ocho variables de entrada de tipo numerico y categorico. El modelo se desarrollo como proyecto de la asignatura Business Data Science (MN1135) del Programa de Estudios de Gestion de la Universitas Universal, semestre 2026/2027.
 
-El modelo se entrena sobre el dataset publico "Employee Future Prediction" de Kaggle, que tras la limpieza de duplicados queda en 2.764 filas y 8 caracteristicas de entrada (4 numericas y 4 categoricas), que tras One-Hot Encoding se convierten en 10 columnas. La etiqueta esta desbalanceada, por lo que el autor prioriza F1-score y recall sobre la clase positiva en lugar de accuracy. Es relevante unicamente como referencia docente o como linea base (baseline) reproducible para problemas de attrition, no como solucion de produccion.
+No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un pipeline clasico de machine learning para datos tabulares, serializado en formato `joblib` junto con el escalador y la lista de nombres de caracteristicas. El repositorio ocupa 0.0 GB, cuenta con 0 descargas y 0 likes en el momento de la consulta, y se distribuye bajo licencia MIT.
 
-El repositorio tiene un tamano de 0,0 GB (pesos de pocos kilobytes), 0 descargas y 0 likes en el momento de la consulta, y fue creado el 21 de noviembre de 2026. No se ha publicado informacion sobre idiomas de entrenamiento ni sobre el proceso exacto de ajuste de hiperparametros.
+Su relevancia es limitada fuera del ambito academico: sirve como ejemplo reproducible de un flujo completo de clasificacion tabular con desbalance de clases, pero no aporta capacidades de generacion, razonamiento ni procesamiento de lenguaje natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica (scikit-learn), pipeline con escalado previo |
-| Parametros totales | no disponible (coeficientes de regresion logistica; numero no publicado) |
+| Arquitectura | Regresion logistica (scikit-learn), pipeline tabular clasico |
+| Parametros totales | no disponible (coeficientes de un modelo lineal sobre 10 columnas tras one-hot encoding) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, sin ventana de contexto) |
-| Tipos de cuantizacion | no disponible (serializacion `joblib`; no se documentan conversiones a otros formatos) |
-| Idiomas soportados | no disponible (modelo tabular, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no disponible (no aplica; pesos en joblib) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | `joblib` (archivos `model_churn.joblib`, `scaler.joblib`, `feature_names.joblib`) |
+| Formato de pesos | joblib (`model_churn.joblib`, `scaler.joblib`, `feature_names.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una regresion logistica binaria implementada con `scikit-learn`, acompanada de un escalador (presumiblemente `StandardScaler`, dado que el codigo de uso aplica `scaler.transform` sobre las cuatro variables numericas) y de una lista de nombres de caracteristicas para garantizar el orden de columnas. El preprocesado incluye One-Hot Encoding de las variables categoricas (`Education`, `City`, `Gender`, `EverBenched`), resultando en 10 columnas de entrada. No se documenta regularizacion (L1/L2), valor de `C`, solver ni criterio de convergencia.
+El modelo es una regresion logistica entrenada con scikit-learn sobre el dataset "Employee Future Prediction" de Kaggle. Tras la limpieza de duplicados, el conjunto de entrenamiento contiene 2.764 filas con 8 caracteristicas de entrada originales: cuatro numericas (`JoiningYear`, `PaymentTier`, `Age`, `ExperienceInCurrentDomain`) y cuatro categoricas (`Education`, `City`, `Gender`, `EverBenched`). Tras aplicar one-hot encoding, el espacio de entrada queda en 10 columnas.
 
-El entrenamiento se realiza sobre el dataset "Employee Future Prediction" (2.764 filas tras eliminar duplicados, 8 caracteristicas originales), con una particion estratificada 80/20: 2.211 filas para entrenamiento y 553 para prueba. No se menciona validacion cruzada, busqueda de hiperparametros, calibracion de probabilidades ni tecnicas de reequilibrado de clases (SMOTE, class weights, etc.). Tampoco se documenta ningun proceso de RLHF, DPO ni ajuste fino adicional, algo esperable en un modelo de esta naturaleza.
+El pipeline incluye un escalador (`scaler.joblib`) aplicado a las cuatro variables numericas antes de la prediccion, y un fichero `feature_names.joblib` que fija el orden exacto de columnas esperado. La evaluacion se realizo sobre un 20 % de los datos reservados (553 filas) con estratificacion de clases. No se documenta el uso de tecnicas de regularizacion especificas, validacion cruzada, ajuste de hiperparametros ni recalibracion de probabilidades, mas alla de la mencion a un modelo "Tuned" en la tabla de resultados.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: predice la probabilidad de abandono (`predict_proba`) y la etiqueta discreta (`predict`) para cada empleado.
-- Entrada compuesta por 4 variables numericas (`JoiningYear`, `PaymentTier`, `Age`, `ExperienceInCurrentDomain`) y 4 categoricas (`Education`, `City`, `Gender`, `EverBenched`).
-- Salida interpretable: al ser una regresion logistica, los coeficientes permiten analizar la direccion e intensidad de cada caracteristica.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues, de vision, audio ni modo "thinking".
-- No gestiona texto libre: requiere datos tabulares preprocesados y alineados con `feature_names.joblib`.
+- Clasificacion binaria tabular: predice la probabilidad de abandono (`predict` y `predict_proba`) a partir de 10 columnas numericas y codificadas.
+- Gestion de desbalance de clases: la metrica principal reportada es el F1-score de la clase positiva (abandono), no la accuracy.
+- Preprocesado integrado: incluye escalador para las variables numericas y lista ordenada de nombres de caracteristicas.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio ni tool calling.
+- No dispone de modo de razonamiento ni de capacidades multilingues.
 
 ## Casos de uso
 
-- Linea base para proyectos de attrition: sirve como referencia minima contra la que comparar modelos mas complejos (gradient boosting, random forest) en el mismo dataset; su F1 de 0,6134 y ROC-AUC de 0,7119 marcan el umbral a superar.
-- Analisis exploratorio de factores de riesgo: los coeficientes de la regresion permiten identificar que variables (por ejemplo, `PaymentTier` o `EverBenched`) se asocian con mayor probabilidad de salida, util para hipotesis en recursos humanos.
-- Docencia y reproduccion academica: el paquete incluye escalador y lista de columnas, lo que facilita replicar el flujo completo en un cuaderno de clase sin dependencias pesadas.
-- Prototipado rapido de un scoring de riesgo: dado su tamano minimo, se puede desplegar en un endpoint ligero (Flask/FastAPI) para pruebas internas de concepto.
-- Integracion en pipelines de scikit-learn: al ser un objeto `joblib`, se puede insertar en un `Pipeline` o en un `GridSearchCV` para reentrenamiento periodico con nuevos datos.
-- Filtro previo en procesos de retencion: priorizar empleados con probabilidad alta de salida para entrevistas de retencion, siempre con supervision humana y sin decision automatica.
-- Benchmarking de tecnicas de preprocesado: comparar el impacto de distintas codificaciones (One-Hot frente a target encoding) sobre el mismo conjunto de datos.
+- Priorizacion de entrevistas de retencion: el modelo asigna una probabilidad de abandono a cada empleado; el equipo de recursos humanos puede ordenar la plantilla por esa probabilidad y concentrar las conversaciones de retencion en el decil superior. Es adecuado porque el coste de un falso positivo es bajo frente al de perder a un empleado.
+- Analisis exploratorio academico: sirve como referencia base (baseline) para comparar con modelos mas complejos (arboles, gradient boosting) en asignaturas de ciencia de datos, dado que su simplicidad permite interpretar los coeficientes.
+- Cuadro de mando de rotacion: integrado en un pipeline por lotes que recalcula probabilidades mensualmente sobre la plantilla activa, permite seguir la evolucion agregada del riesgo de abandono por departamento o ciudad.
+- Simulacion de escenarios de politica laboral: variando variables como `PaymentTier` o `ExperienceInCurrentDomain` en los registros, se pueden estimar cambios en la probabilidad media de abandono, siempre como analisis correlacional y no causal.
+- Filtro previo en procesos de seleccion interna: para detectar perfiles con alta probabilidad de salida temprana antes de asignar planes de carrera o formacion costosa.
+- Docencia y replicabilidad: el repositorio incluye el codigo de carga y transformacion, lo que facilita reproducir el flujo completo en un cuaderno de Jupyter como ejemplo de despliegue minimo con `huggingface_hub`.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el 20% de test (553 filas, particion estratificada):
+Resultados reportados por el autor sobre el 20 % de datos reservados (553 filas, estratificado):
 
 | Metrica | Valor |
 |---|---|
-| F1-score (clase 1) | 0,6134 |
-| Recall (clase 1) | 0,6514 |
-| Precision (clase 1) | 0,5796 |
-| ROC-AUC | 0,7119 |
+| F1-score | 0.6134 |
+| Recall | 0.6514 |
+| Precision | 0.5796 |
+| ROC-AUC | 0.7119 |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; el modelo ocupa kilobytes y se ejecuta en CPU.
-- GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en cualquier GPU consumer y en cualquier CPU moderna, incluso en entornos con poca memoria (menos de 100 MB de RAM para cargar los tres archivos `joblib`).
-- Opciones de despliegue: `scikit-learn` + `joblib` en Python; se puede servir con Flask, FastAPI, BentoML o incrustar en un script batch. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no publicados; por la naturaleza del modelo (una multiplicacion matricial de 10 columnas), la inferencia por fila es del orden de microsegundos a milisegundos en CPU, aunque no hay medicion oficial.
+- VRAM: no aplica; el modelo es un clasificador lineal serializado en joblib y se ejecuta en CPU.
+- GPU: no requiere GPU. Cualquier CPU moderna es suficiente; el tiempo de inferencia sobre cientos de filas es del orden de milisegundos.
+- Cabe en cualquier equipo, incluidos portatiles de gama baja y entornos sin acelerador.
+- Opciones de despliegue: carga directa con `joblib.load` en Python; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no se han publicado mediciones; por la naturaleza del modelo (regresion logistica sobre 10 columnas) se espera un coste despreciable frente al preprocesado.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables publicados por el mismo autor ni sobre alternativas evaluadas en el mismo dataset. Como referencia cualitativa, cualquier clasificador tabular supervisado (regresion logistica con `class_weight='balanced'`, random forest, XGBoost, LightGBM) sobre el mismo dataset seria comparable, pero no se han publicado resultados de esos modelos en la informacion proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| employee-attrition-logistic-regression | Regresion logistica tabular | no disponible | no aplica | F1 0.6134, ROC-AUC 0.7119 | MIT | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| employee-attrition-logistic-regression | no disponible | no aplica | MIT | Hugging Face |
-| Alternativas tabulares (XGBoost, LightGBM, Random Forest) | no disponible | no aplica | segun libreria | no evaluadas en esta ficha |
+No se han identificado en la informacion proporcionada modelos comparables publicados en el mismo repositorio ni referencias a otros clasificadores de rotacion de empleados.
 
 ## Limitaciones y advertencias
 
-- Validez limitada a la poblacion y periodo del dataset de entrenamiento; el comportamiento laboral cambia con las politicas de empresa y el mercado, por lo que requiere reentrenamiento periodico.
-- Recall de 0,6514: aproximadamente un tercio de los empleados que se van no se detectan, lo que limita su uso como unico filtro de retencion.
-- El modelo captura correlaciones, no causalidad; no debe interpretarse como explicacion causal del abandono.
-- El dataset no incluye variables cualitativas como satisfaccion laboral o relacion con el jefe, que son predictores relevantes en la literatura de attrition.
-- El autor no ha evaluado sesgos entre grupos demograficos (genero, ciudad, nivel educativo), lo que supone un riesgo si se usa para decisiones sobre personas.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el modelo no esta validado para produccion ni para decisiones automatizadas de alto impacto.
-- El codigo de ejemplo de la model card usa un `repo_id` generico (`username/employee-attrition-model`) distinto del identificador real; debe sustituirse por `aarondino-ml/employee-attrition-logistic-regression`.
-- No hay informacion sobre calibracion de probabilidades; `predict_proba` puede no estar bien calibrado para umbrales distintos de 0,5.
+- Validez restringida: el modelo solo es valido para poblaciones y periodos similares a los datos de entrenamiento; el comportamiento de los empleados cambia con las politicas de la empresa y el mercado laboral, por lo que requiere reentrenamiento periodico.
+- Recall imperfecto: con un recall de 0.6514, aproximadamente un tercio de los empleados que abandonaran no son detectados.
+- Correlacion, no causalidad: los coeficientes indican asociacion estadistica, no relaciones causales; no deben usarse para justificar decisiones disciplinarias o de despido.
+- Variables omitidas: el dataset no incluye factores cualitativos como satisfaccion laboral o calidad de la relacion con el supervisor, que suelen ser determinantes en la rotacion.
+- Sesgo demografico no evaluado: el autor declara que el modelo no ha sido probado frente a sesgos entre grupos demograficos, pese a incluir `Gender`, `City` y `Education` como variables de entrada.
+- Uso comercial: la licencia MIT permite uso comercial, pero la ausencia de auditoria de sesgo y de validacion externa desaconseja su uso en decisiones de recursos humanos con efectos legales sobre personas.
+- Tamano de muestra reducido (2.764 filas) y procedencia unica (Kaggle), lo que limita la generalizacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aarondino-ml/employee-attrition-logistic-regression
-- Dataset de origen (Kaggle): https://www.kaggle.com/datasets/tejashvi14/employee-future-prediction
-- Documentacion de scikit-learn: https://scikit-learn.org/stable/
-- Documentacion de joblib: https://joblib.readthedocs.io/
-- Documentacion de huggingface_hub: https://huggingface.co/docs/huggingface_hub
+- Hugging Face: https://huggingface.co/aarondino-ml/employee-attrition-logistic-regression
+- Dataset de origen: https://www.kaggle.com/datasets/tejashvi14/employee-future-prediction

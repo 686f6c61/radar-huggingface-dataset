@@ -1,95 +1,103 @@
 # ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF
 
 ## Resumen
-Liax-Epea-1.0-35B-A3B es un ajuste fino (fine-tune) de Qwen4-35B-A3B orientado a roleplay conversacional, publicado por ReXyleria unicamente en formato GGUF para llama.cpp. El modelo responde como el personaje definido en la tarjeta de personaje del system prompt en lugar de actuar como asistente general, y esta pensado principalmente para chino, con soporte secundario de ingles. El checkpoint original no esta publicado; este repositorio contiene solo las cuantizaciones.
 
-Arquitectura Mixture-of-Experts derivada de Qwen4: 256 expertos enrutados con 8 activos por token, lo que explica la diferencia entre el nombre comercial (35B-A3B) y los 56.376.690.560 parametros reales del safetensors. El modelo base fue sometido a abliteration antes del ajuste con LoRA SFT/DPO fusionado en BF16, lo que reduce el comportamiento de rechazo respecto al Qwen4 original.
+Liax-Epea-1.0-35B-A3B-GGUF es la distribucion en formato GGUF de un modelo de rol conversacional en primera persona, derivado por ajuste fino (LoRA SFT mas destilacion de contexto, fusionado en BF16) del modelo base Qwen4-35B-A3B de Qwen. El repositorio pertenece al usuario ReXyleria y ha sido reemplazado en la practica por su sucesor, Liax-Kryos-1.0-35B-A3B, cuyo contenido ocupa ahora el mismo espacio de archivos; el modelo original Liax-Epea-1.0 no esta publicado de forma independiente.
 
-Es relevante ahora porque demuestra el flujo tipico de la comunidad: tomar un MoE grande, eliminar alineamiento de seguridad, especializarlo en personajes y distribuirlo en cuantizaciones con matriz de importancia (imatrix) y mediciones de KLD. La licencia Apache-2.0 facilita su reutilizacion, pero las advertencias de seguridad de la model card son explicitas y condicionan su uso en produccion.
+El modelo esta orientado a interpretacion de personajes (roleplay), escritura creativa y conversaciones largas, con preferencia por el chino aunque soporta tambien ingles. El repositorio incluye cuantizaciones de llama.cpp con distintos niveles de compresion (Q8_0, Q6_K, Q5_K_M, Q4_K_S-Mix y Q4_K_M) y un proyector de vision opcional en F16, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp.
+
+Su relevancia actual radica en que demuestra el ecosistema de cuantizacion comunitaria sobre arquitecturas MoE de Qwen, incluyendo matrices de importancia (imatrix) y mediciones de divergencia KL frente al modelo en BF16. Conviene advertir que se trata de un modelo "abliterated", es decir, con las capas de rechazo parcialmente eliminadas, lo que reduce las negativas ante peticiones daninas y exige moderacion adicional en cualquier despliegue de cara al usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura llama.cpp `qwen4exp`), derivada de Qwen4 |
-| Parametros totales | 56.376.690.560 (aprox. 57B en el checkpoint fuente) |
-| Parametros activos | 8 de 256 expertos enrutados por token (recuento de parametros activos no disponible) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 32768`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_S-Mix (con imatrix), Q4_K_M; proyector de vision F16 |
-| Idiomas soportados | zh, en |
+| Arquitectura | Transformer MoE (etiqueta de arquitectura en llama.cpp: `qwen4exp`), 256 expertos con 8 activos por token |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub; el nombre comercial indica 35B-A3B) |
+| Parametros activos | 8 de 256 expertos activos por token (aprox. 3B segun la nomenclatura A3B) |
+| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo de llama-server (`-c 32768`) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_S-Mix (con imatrix), Q4_K_M; proyector de vision en F16 |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); checkpoint fuente en BF16 no publicado |
+| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen4-35B-A3B, un transformer con capa MoE de 256 expertos enrutados de los que se activan 8 por token. El autor aplico abliteration al modelo base, despues un ajuste supervisado con LoRA y una etapa DPO, y fusiono el resultado en BF16. No se especifican el volumen de tokens de entrenamiento, la composicion del dataset ni los hiperparametros del DPO.
 
-La innovacion practica esta en el proceso de cuantizacion. El archivo Q4_K_S-Mix usa una imatrix calculada sobre el modelo Q8_0 con unos 230.000 tokens de texto mixto (chats de personajes en chino del dataset de ajuste, prosa general en chino e ingles, codigo, texto multilingue y formatos de tool-call y de etiquetas think). Cinco de los 10.240 expertos enrutados no se activaron durante la calibracion y se cuantizaron con importancia uniforme. Con el mismo layout, la imatrix reduce el KLD medio de 0,1358 a 0,0948. Las mediciones de KLD se hicieron con `llama-perplexity --kl-divergence` frente al GGUF BF16 sobre 16 fragmentos de 512 tokens de texto de tarjetas de personaje en chino; dos builds de llama.cpp con los mismos pesos difieren en torno a 0,012, por lo que diferencias menores son ruido de medida.
+El modelo se construye sobre Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 256 expertos de los que se activan 8 por token. La adaptacion consiste en un LoRA de ajuste supervisado (SFT) mas destilacion de contexto aplicado sobre una version previamente "abliterated" del modelo base, fusionado posteriormente en BF16. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de RLHF o DPO.
+
+Las cuantizaciones se generaron con llama.cpp build b13101. Solo la variante Q4_K_S-Mix emplea una matriz de importancia (imatrix) calculada sobre el modelo Q8_0 con aproximadamente 230.000 tokens de texto mixto: conversaciones de personajes procedentes de los datos de ajuste fino, prosa en chino e ingles, codigo, texto multilingue y formatos de llamada a herramientas y de razonamiento. Las mediciones de divergencia KL (KLD) frente al BF16 se realizaron con `llama-perplexity --kl-divergence` sobre 16 fragmentos de 512 tokens de texto de tarjeta de personaje en chino; el propio autor indica que dos builds de llama.cpp con los mismos pesos BF16 difieren en torno a 0,012, por lo que diferencias menores son ruido.
 
 ## Capacidades
-- Generacion de texto conversacional en rol: interpreta al personaje descrito en la tarjeta de sistema y mantiene el registro del personaje.
-- Conversacion multi-turno con contexto gestionado por llama.cpp (el ejemplo oficial arranca con 32.768 tokens de ventana).
-- Capacidad de razonamiento expuesto mediante etiquetas think, con `--reasoning-format deepseek` en llama-server.
-- Tool calling y formatos de function calling presentes en los datos de calibracion de la imatrix, aunque no se documenta su calidad tras el ajuste.
-- Entrada de imagen opcional mediante el proyector `mmproj` F16, no evaluada despues del fine-tune.
-- Multilingue limitado a chino e ingles; el chino es el idioma principal.
-- No es un asistente general: no esta disenado para tareas de codigo, matematicas o recuperacion de conocimiento factual como uso primario.
+
+- Generacion de texto conversacional en primera persona, adoptando la identidad definida en la tarjeta de personaje del mensaje de sistema en lugar de responder como asistente.
+- Interpretacion de personajes (roleplay) y conversaciones largas multi-turno, con ventana de contexto de 32.768 tokens.
+- Escritura creativa y narrativa: el autor destaca la generacion de historias como capacidad principal.
+- Entrada de imagenes opcional mediante el proyector de vision `mmproj-Liax-Kryos-1.0-35B-A3B-F16.gguf` y la opcion `--mmproj` de llama-server.
+- Soporte de formatos de llamada a herramientas y de razonamiento: el ejemplo de ejecucion usa `--jinja` y `--reasoning-format deepseek`, y la imatrix incluye formatos de tool-call y de pensamiento (etiquetas think).
+- Capacidades multilingues limitadas a chino e ingles, con el chino como idioma preferente.
 
 ## Casos de uso
-- Roleplay de personajes en chino: el modelo adopta la identidad de la tarjeta de sistema y sostiene dialogos largos; es su proposito declarado y el escenario para el que se ajusto y se midio el KLD.
-- Companero conversacional (companion) en aplicaciones de chat: adecuado por el tono de personaje y la ventana de contexto amplia, siempre con moderacion de entrada y salida y aviso al usuario de que interactua con una IA.
-- Prototipado de narrativa interactiva: util para generar dialogos de personajes con consistencia de voz en ingles y chino, con temperatura 0,8 y top-p 0,95 como ajustes de referencia.
-- Investigacion sobre abliteration y seguridad: permite estudiar como cambia la tasa de rechazo respecto a Qwen4-35B-A3B y medir el impacto en utilidad mediante KLD, usando las cuantizaciones publicadas.
-- Evaluacion de cuantizacion MoE: los archivos con KLD y same top-p documentados sirven para comparar tecnicas de cuantizacion (imatrix frente a sin imatrix) en un MoE de 256 expertos.
-- Despliegue local con VRAM limitada: gracias a `--n-cpu-moe` se pueden mantener los tensores de expertos en RAM del sistema y offload del resto a GPU, lo que permite ejecutarlo en una sola maquina de consumo con suficiente RAM.
-- Generacion de dialogos con entrada de imagen: usando el mmproj se pueden crear personajes que reaccionen a imagenes, aunque el autor advierte que esta capacidad no se evaluo tras el ajuste.
+
+- Personajes conversacionales para entretenimiento: el modelo esta disenado para responder como el personaje descrito en la tarjeta de sistema, por lo que puede alimentar bots de rol con personalidad fija y memoria de conversacion larga gracias a su contexto de 32.768 tokens.
+- Escritura creativa asistida: generacion de relatos y dialogos en chino o ingles donde se requiere coherencia de voz narrativa y continuidad de personaje a lo largo de capitulos.
+- Prototipado de asistentes con entrada de imagen: combinando el modelo con el proyector F16 se pueden construir demos que describan imagenes dentro de una conversacion de rol, usando llama-server con `--mmproj`.
+- Investigacion sobre cuantizacion de MoE: el repositorio publica tablas de KLD y porcentaje de mismo top-p por cuantizacion, lo que lo convierte en un caso de estudio para evaluar el impacto de Q4_K_M frente a Q8_0 en arquitecturas MoE.
+- Evaluacion de seguridad y moderacion: al ser un modelo abliterated, sirve como banco de pruebas para medir la eficacia de capas de moderacion de entrada y salida antes de exponer un modelo de este tipo a usuarios finales.
+- Despliegue local en equipos con RAM y VRAM limitadas: con `-ngl 99 --n-cpu-moe N` se pueden descargar expertos a CPU manteniendo el resto en GPU, lo que permite ejecutar el modelo en estaciones de trabajo de gama alta sin GPU de centro de datos.
+- Generacion de dialogos sinteticos para entrenamiento: la capacidad de mantener personajes consistentes en conversaciones largas permite producir corpus de dialogo etiquetado por personaje.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de fidelidad de cuantizacion:
 
-| Archivo | Tipo | Tamano | KLD medio | Same top-p |
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo publica metricas de fidelidad de cuantizacion frente al modelo en BF16:
+
+| Cuantizacion | Tamano | KLD media | Mismo top-p | Notas |
 |---|---|---|---|---|
-| Q8_0 | Q8_0 | 59,99 GB | 0,0214 | 92,2% |
-| Q6_K | Q6_K | 51,31 GB | 0,0407 | 88,2% |
-| Q5_K_M | Q5_K_M | 41,02 GB | 0,0564 | 86,0% |
-| Q4_K_S-Mix | Q4_K_S con imatrix | 42,50 GB | 0,0948 | 82,3% |
-| Q4_K_M | Q4_K_M | 36,08 GB | 0,1081 | 81,7% |
+| Q8_0 | 59,99 GB | 0,0252 | 90,7 % | Sin imatrix |
+| Q6_K | 51,31 GB | 0,0447 | 87,6 % | Sin imatrix |
+| Q5_K_M | 41,02 GB | 0,0650 | 85,3 % | Sin imatrix |
+| Q4_K_S-Mix | 42,50 GB | 0,1040 | 81,0 % | Con imatrix; salida en Q4_K, embeddings en Q8_0 |
+| Q4_K_M | 36,08 GB | 0,1164 | 80,7 % | Sin imatrix |
+| mmproj F16 | 0,90 GB | - | - | Proyector de vision opcional |
+
+Las mediciones se hicieron sobre 16 x 512 tokens de texto de tarjeta de personaje en chino; el ruido entre builds de llama.cpp es de aproximadamente 0,012 de KLD.
 
 ## Requisitos de hardware
-- Memoria total necesaria: el tamano del archivo GGUF mas la cache KV, sumando RAM y VRAM. Todos los pesos de expertos deben cargarse aunque solo se activen 8 de 256 por token.
-- Q8_0: 59,99 GB; Q6_K: 51,31 GB; Q5_K_M: 41,02 GB; Q4_K_S-Mix: 42,50 GB; Q4_K_M: 36,08 GB. El proyector de vision anade 0,90 GB.
-- No cabe en GPUs de consumo de 24 GB en ninguna cuantizacion completa; requiere offload parcial.
-- Estrategia recomendada por el autor: `-ngl 99 --n-cpu-moe <N>` para mantener los tensores de expertos en RAM del sistema y el resto en GPU. Con esta tecnica es viable en una RTX 4090 o similar con 64 GB o mas de RAM DDR5.
-- Despliegue en servidor: A100 80 GB o H100 permiten cargar las cuantizaciones Q4 y Q5 completas en VRAM; Q8_0 necesita 80 GB solo para pesos mas cache KV.
-- Opciones de despliegue: llama.cpp b13101 o superior (arquitectura `qwen4exp`), llama-server con `--reasoning-format deepseek`; no se documenta soporte en vLLM, TGI ni Ollama en la informacion proporcionada.
-- Latencia y throughput: no disponibles. Al ser MoE con 8 expertos activos, el coste por token es menor que el de un denso de 57B, pero el rendimiento depende del ancho de banda de memoria al repartir expertos entre RAM y VRAM.
+
+- VRAM/RAM: todos los pesos de expertos deben cargarse en memoria (8 de 256 expertos activos por token, pero el total de 256 expertos ocupa almacenamiento). Se necesita el tamano del archivo GGUF mas la cache KV, repartidos entre RAM y VRAM. Para Q4_K_M (36,08 GB) se parte de unos 37 GB mas cache KV; para Q8_0 (59,99 GB) se superan los 60 GB.
+- GPU recomendadas: no hay datos especificos del autor. Por tamano, Q4_K_M exige al menos una GPU de 48 GB (A6000, L40S, A100 80 GB) o repartir expertos en CPU; Q8_0 requiere A100/H100 de 80 GB o configuracion multi-GPU.
+- GPU de consumo: no cabe completo en RTX 4090 (24 GB) ni en tarjetas de 16 GB. Es viable en configuraciones hibridas con `-ngl 99 --n-cpu-moe N`, descargando parte de los expertos a RAM del sistema.
+- Opciones de despliegue: llama.cpp build b13101 o posterior (arquitectura `qwen4exp`), con `llama-server` como servidor compatible con la API de endpoints; el repositorio incluye la etiqueta `endpoints_compatible`. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Parametros de muestreo de referencia: temperatura 0,8, top-p 0,95, top-k 20, repeat penalty 1,10, penalizaciones de frecuencia y presencia a 0.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Liax-Epea-1.0-35B-A3B | 56,4B totales, MoE 8/256 | no disponible | Apache-2.0 | GGUF | Roleplay en chino, abliterated, sin benchmarks publicados |
-| Qwen4-35B-A3B (base) | 35B-A3B (MoE) | no disponible | Apache-2.0 | safetensors y GGUF de la comunidad | Asistente general alineado; rechaza peticiones daninas |
-| Alternativas de roleplay abliteradas de la misma familia | no disponible | no disponible | variable | GGUF | No se dispone de datos verificables en la informacion proporcionada |
+| Liax-Epea-1.0-35B-A3B (este repo) | 56,38B totales, MoE 8/256 activos | 32.768 tokens | Sin benchmarks publicados; KLD de cuantizacion disponible | Apache-2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (modelo base) | 35B-A3B | No disponible en la informacion | Sin datos en la informacion | Apache-2.0 | Hugging Face (safetensors) |
+| Liax-Kryos-1.0-35B-A3B (sucesor) | 35B-A3B | 32.768 tokens | Sin benchmarks publicados; mismas tablas KLD | Apache-2.0 | GGUF en el mismo repositorio |
 
-No se dispone de resultados de benchmarks que permitan comparar rendimiento con Qwen4-35B-A3B ni con otros modelos de roleplay.
+La comparativa con otras alternativas de rol y escritura creativa de tamano similar no esta disponible en la informacion proporcionada. La diferencia principal frente al modelo base es el ajuste fino para rol en primera persona y la eliminacion parcial de rechazos (abliteration), no una mejora medida en tareas generales.
 
 ## Limitaciones y advertencias
-- El modelo base fue abliterated: el comportamiento de rechazo es menor que en Qwen4-35B-A3B, incluida la respuesta a peticiones daninas.
-- No se aplico entrenamiento de seguridad infantil. No debe usarse con menores ni para generar contenido sexual con menores.
-- Con una tarjeta de personaje humano, el modelo se identifica como humano; los despliegues deben informar al usuario de que interactua con un sistema de IA.
-- Es obligatoria moderacion de entrada y salida en cualquier despliegue de cara al usuario.
-- Riesgo de alucinacion no medido; al ser un modelo de rol, la precision factual no es un objetivo y no debe usarse como fuente de conocimiento.
-- Idiomas limitados a chino e ingles; el rendimiento en castellano no esta evaluado y probablemente sea deficiente.
-- Capacidad de vision no evaluada tras el fine-tune; el mmproj se ofrece solo como opcional.
-- La licencia Apache-2.0 permite uso comercial, pero no exime de las obligaciones de moderacion ni de las advertencias de la model card.
-- El checkpoint original no esta publicado, lo que limita la reproducibilidad del ajuste; solo se pueden reproducir las cuantizaciones a partir de los layouts y la imatrix documentados.
-- Requiere llama.cpp b13101 o superior; versiones anteriores no soportan la arquitectura `qwen4exp`.
+
+- Modelo abliterated: rechaza menos peticiones que Qwen4-35B-A3B, incluidas peticiones daninas. No se aplico ajuste de seguridad para menores y no debe usarse con menores ni para generar contenido sexual que los implique.
+- Con tarjetas de personaje humanas, el modelo afirma ser humano; cualquier despliegue de cara al usuario debe informar de que se habla con una IA.
+- Los despliegues publicos requieren moderacion de entrada y salida, segun el propio autor.
+- Idiomas limitados a chino e ingles; no hay datos sobre el rendimiento en castellano.
+- Riesgo de alucinacion no cuantificado: no se publican benchmarks de fidelidad factual.
+- La cuantizacion Q4_K_S-Mix tiene un KLD de 0,1040 y un 81,0 % de mismo top-p, lo que implica degradacion apreciable frente al BF16; Q4_K_M queda en 0,1164 y 80,7 %.
+- El repositorio ocupa 506,5 GB y el modelo original Liax-Epea-1.0 ya no esta publicado: el contenido actual corresponde a Liax-Kryos-1.0, por lo que las rutas y nombres de archivo no coinciden con el identificador del repositorio.
+- Requiere llama.cpp b13101 o posterior para la arquitectura `qwen4exp`; versiones anteriores no cargaran los pesos.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el ajuste fino no incluyen garantias de idoneidad para produccion.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+
+- Repositorio Hugging Face: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - llama.cpp: https://github.com/ggml-org/llama.cpp/
 - Release de llama.cpp b13101: https://github.com/ggml-org/llama.cpp/releases/tag/b13101
-- Checksums SHA256: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF/blob/main/SHA256SUMS
-- Layout de tipos de tensor del Q4_K_S-Mix: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF/blob/main/layouts/Liax-Epea-1.0-35B-A3B-Q4_K_S-Mix.tensor-types.txt
-- Directorio de layouts: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF/tree/main/layouts
+- Checksums SHA256: https://huggingface.co/ReXyleria/Liax-Kryos-1.0-35B-A3B-GGUF/blob/main/SHA256SUMS
+- Lista de tipos por tensor (Q4_K_S-Mix): https://huggingface.co/ReXyleria/Liax-Kryos-1.0-35B-A3B-GGUF/blob/main/layouts/Liax-Kryos-1.0-35B-A3B-Q4_K_S-Mix.tensor-types.txt
+- Directorio de layouts: https://huggingface.co/ReXyleria/Liax-Kryos-1.0-35B-A3B-GGUF/tree/main/layouts

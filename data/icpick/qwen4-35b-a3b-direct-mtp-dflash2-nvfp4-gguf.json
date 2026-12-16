@@ -5,7 +5,7 @@
   "author": "IcPick",
   "url": "https://huggingface.co/IcPick/Qwen4-35B-A3B-Direct-MTP-DFlash2-NVFP4-GGUF",
   "created_at": "2026-12-06T12:00:41.000Z",
-  "updated_at": "2026-12-14T15:29:16.000Z",
+  "updated_at": "2026-12-15T13:11:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -47,7 +47,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 5117,
+  "downloads_30d": 7285,
   "trending_score": 0,
   "parameters": 56376752001,
   "parameters_human": "56.38B",

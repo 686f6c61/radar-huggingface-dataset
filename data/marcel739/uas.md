@@ -2,96 +2,84 @@
 
 ## Resumen
 
-`marcel739/uas` es un modelo de clasificación tabular binaria entrenado con scikit-learn (Random Forest) para predecir rotación de empleados (attrition) a partir de 17 características numéricas de recursos humanos. Lo publica Marcel Ong en el contexto de la asignatura MN1135 Business Data Science (NIM 2025121043), y no es un modelo de lenguaje ni una red neuronal: es un artefacto serializado con joblib que se carga en Python para inferencia sobre datos tabulares.
+`marcel739/uas` es un clasificador tabular binario basado en Random Forest y serializado con `joblib`, publicado en Hugging Face por el autor Marcel Ong (usuario `marcel739`) como trabajo de la asignatura MN1135 — Business Data Science. El modelo predice si un empleado permanece en la empresa (`left=0`) o la abandona (`left=1`) a partir de 17 variables numericas derivadas de un dataset de RRHH (HR Analytics / `HR_comma_sep.csv`), incluyendo satisfaccion, ultima evaluacion, numero de proyectos, horas mensuales, antiguedad, accidentes laborales, promociones, salario codificado y variables dummy de departamento.
 
-El modelo resuelve un problema acotado: dado un registro con satisfacción laboral, última evaluación, número de proyectos, horas mensuales, antigüedad, accidentes laborales, promociones, salario codificado y departamento (one-hot), estima la probabilidad de que el empleado abandone la empresa (`left=1`) o permanezca (`left=0`). El repositorio incluye además el `StandardScaler` y el orden de columnas necesarios para reproducir el preprocesado.
+No se trata de un modelo de lenguaje ni de una red neuronal: es un artefacto de scikit-learn (version 1.6.1) pensado para inferencia tabular offline. Su relevancia es limitada y de caracter academico: el repositorio tiene 0 descargas y 0 likes, y su interes practico se reduce a servir como ejemplo reproducible de un pipeline de clasificacion binaria con preprocesado (escalado y encoding) empaquetado junto al estimador. El modelo reporta metricas muy altas en el conjunto de prueba (accuracy 0,9858; F1 de la clase `left` 0,9558), aunque sin informacion sobre particion, validacion cruzada ni fuga de datos.
 
-Es relevante únicamente como ejemplo didáctico de pipeline de clasificación tabular con métricas declaradas sobre el conjunto de prueba (accuracy 0.9858, F1 0.9558 para la clase positiva). No compite con modelos fundacionales ni con sistemas de IA generativa: es un artefacto de tamaño mínimo (0.0 GB), sin idiomas ni contexto en el sentido de los LLM.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Random Forest (scikit-learn, ensemble de árboles de decisión) |
-| Parámetros totales | no disponible (no aplica; modelo de árboles, sin recuento de parámetros neuronales) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada tabular de 17 columnas fijas) |
-| Tipos de cuantización | no disponible (no aplica; artefacto joblib) |
-| Idiomas soportados | no disponible (no procesa texto; los nombres de columna están en inglés) |
+| Arquitectura | Random Forest (scikit-learn 1.6.1), clasificacion tabular binaria |
+| Parametros totales | no disponible (no aplica; modelo basado en arboles, sin parametros neuronales) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica; entrada tabular de 17 columnas) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible (no aplica; sin entrada ni salida de texto) |
 | Licencia | MIT |
-| Formato de pesos | joblib (`model_final.joblib`, `scaler.joblib`, `feature_names.joblib`, `metadata.json`) |
+| Formato de pesos | `joblib` (`model_final.joblib`, `scaler.joblib`, `feature_names.joblib`) mas `metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `RandomForestClassifier` de scikit-learn, es decir, un ensemble de árboles de decisión entrenados con bagging y selección aleatoria de características en cada división. No hay capas neuronales, atención ni mecanismo de contexto: la entrada es un vector de 17 características numéricas y la salida es una etiqueta binaria (`left`). El pipeline incluye estandarización con `StandardScaler` sobre las columnas indicadas en `scale_columns` y un orden de columnas fijado mediante `feature_names.joblib`.
+El estimador es un Random Forest de scikit-learn entrenado sobre el dataset HR Analytics (`HR_comma_sep.csv`, origen Kaggle), con la variable objetivo `left`. La entrada esperada son 17 columnas numericas ya codificadas: `satisfaction_level`, `last_evaluation`, `number_project`, `average_montly_hours`, `time_spend_company`, `Work_accident`, `promotion_last_5years`, `salary_encoded` y diez columnas dummy de departamento (`sales_RandD`, `sales_accounting`, `sales_hr`, `sales_management`, `sales_marketing`, `sales_product_mng`, `sales_sales`, `sales_support`, `sales_technical` y la categoria base implicita cuando todas las dummy valen cero). El orden de columnas se conserva mediante `feature_names.joblib`.
 
-El entrenamiento se realizó sobre el dataset público HR Analytics (`HR_comma_sep.csv`, disponible en Kaggle), que contiene atributos de satisfacción, evaluación, número de proyectos, horas mensuales, antigüedad, accidentes, promociones, departamento y nivel salarial. La model card menciona que el modelo publicado es el resultado de un tuning ("model hasil tuning"), pero no detalla hiperparámetros, número de árboles, profundidad, semilla ni proceso de validación. No se documenta uso de RLHF, DPO ni técnicas de regularización específicas más allá del propio ensemble.
+El pipeline incluye un `StandardScaler` serializado en `scaler.joblib` que, segun `metadata.json`, se aplica solo a las columnas listadas en `scale_columns` cuando `uses_scaling` es verdadero. No se documenta el numero de arboles, la profundidad maxima, el criterio de impureza, el tamano del conjunto de entrenamiento, la particion train/test ni si hubo validacion cruzada o busqueda de hiperparametros, pese a que la model card menciona un "modelo hasil tuning". Tampoco se especifica el tratamiento de valores atipicos ni la estrategia de encoding de `salary`.
 
 ## Capacidades
 
-- Clasificación binaria tabular: predice `left=0` (permanece) o `left=1` (abandona) a partir de 17 features numéricas.
-- Preprocesado reproducible: incluye scaler y orden de columnas para garantizar consistencia entre entrenamiento e inferencia.
-- Integración directa en Python mediante `joblib.load` y `model.predict()`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No procesa texto, imágenes, audio ni lenguaje natural.
-- No tiene capacidades multilingües: los identificadores de columna están en inglés y el target es numérico.
-- No dispone de modo "thinking", visión ni generación.
+- Clasificacion binaria tabular: predice `left=0` (permanece) o `left=1` (abandona) a partir de 17 features numericas.
+- Inferencia offline con `joblib.load` y `predict` de scikit-learn; no requiere GPU ni red.
+- Integracion directa con `pandas.DataFrame` respetando el orden de `feature_names`.
+- Aplicacion opcional de escalado mediante el `StandardScaler` incluido en el repositorio.
+- Sin soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto.
+- Sin capacidades multilingues: la salida es una etiqueta numerica, no texto.
 
 ## Casos de uso
 
-- **Análisis exploratorio de rotación en RR. HH.:** cargar el modelo y puntuar una plantilla histórica para identificar empleados con mayor probabilidad de salida y priorizar entrevistas de retención. Es adecuado porque el modelo está entrenado sobre el dataset HR Analytics estándar y produce una probabilidad interpretable por registro.
-- **Prototipado docente de pipelines tabulares:** usar el repositorio como plantilla para enseñar carga de artefactos joblib, escalado y evaluación con accuracy, precision, recall y F1 en un caso realista de clasificación binaria.
-- **Sistema de alerta temprana en un dashboard de RR. HH.:** integrar `model_final.joblib` en un script programado que lea la tabla de empleados, aplique el scaler y genere una lista de casos con score alto para revisión humana semanal.
-- **Validación de hipótesis sobre factores de rotación:** emplear las predicciones y la importancia de variables del Random Forest (si se extrae del artefacto) para contrastar qué features —satisfacción, horas, antigüedad— pesan más en la salida.
-- **Generación de datos sintéticos de prueba:** usar el modelo como oráculo para etiquetar registros sintéticos con distribución similar al dataset original y probar pipelines downstream de RR. HH.
-- **Benchmark interno de modelos tabulares:** servir como baseline de referencia (accuracy 0.9858, F1 0.9558) frente a alternativas como regresión logística, gradient boosting o XGBoost en el mismo dataset.
-- **Documentación de auditoría de sesgo:** analizar las predicciones por departamento o nivel salarial para detectar disparidades antes de cualquier uso real, dado que la model card advierte de posibles sesgos en los datos históricos.
+- Analisis exploratorio de rotacion en RRHH: el modelo permite priorizar revisiones humanas sobre empleados con alta probabilidad de salida, usando `predict` sobre un DataFrame con las 17 columnas codificadas.
+- Prototipado academico de pipelines de clasificacion: sirve como ejemplo completo de empaquetado de estimador, scaler y lista de features en un mismo repositorio con `metadata.json`.
+- Integracion en notebooks de ciencia de datos: carga rapida con `joblib` sin dependencias de deep learning, adecuada para entornos con solo `scikit-learn` y `pandas`.
+- Validacion de hipotesis sobre factores de rotacion: al ser un Random Forest, puede inspeccionarse la importancia de variables (aunque el autor no la publica) para contrastar que features como `satisfaction_level` o `number_project` dominan la prediccion.
+- Docencia y evaluacion reproducible: el repositorio incluye el scaler y el orden de features, lo que facilita reproducir el flujo de preprocesado en clase o en un examen practico.
+- Filtro preliminar en un pipeline batch: puede ejecutarse sobre ficheros CSV de RRHH para generar una columna de probabilidad o etiqueta antes de un analisis mas profundo con modelos mas complejos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto de prueba (no se especifica el tamaño ni la partición exacta):
+Metricas reportadas por el autor en el conjunto de prueba (clase positiva `left=1`):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Accuracy | 0.9858 |
-| Precision (clase `left=1`) | 0.9892 |
-| Recall (clase `left=1`) | 0.9246 |
-| F1-score (clase `left=1`) | 0.9558 |
+| Accuracy | 0,9858 |
+| Precision (clase `left`) | 0,9892 |
+| Recall (clase `left`) | 0,9246 |
+| F1-score (clase `left`) | 0,9558 |
 
-No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K no aplican; no hay benchmarks tabulares adicionales en la información disponible).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) porque no aplican a un modelo tabular de este tipo. Tampoco se detalla el tamano del conjunto de prueba ni si las metricas provienen de una unica particion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo es un artefacto joblib de tamaño mínimo (repo de 0.0 GB) que se ejecuta en CPU.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente.
-- Cabe en cualquier equipo consumer: portátil básico, Raspberry Pi o contenedor con pocos cientos de MB de RAM.
-- Opciones de despliegue: script Python con `joblib` y `scikit-learn`; también puede servirse mediante FastAPI, Flask o un job programado. No aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada; en la práctica, la inferencia de un Random Forest sobre 17 features es del orden de microsegundos a milisegundos por registro en CPU.
+- VRAM: no aplica; el modelo es un Random Forest serializado en `joblib` y se ejecuta en CPU.
+- GPU recomendadas: ninguna; no requiere aceleracion por hardware.
+- Cabe en cualquier equipo consumer: el tamano del repositorio es de 0,0 GB (redondeado), por lo que el artefacto es de pocos kilobytes o megabytes.
+- Opciones de despliegue: script de Python con `scikit-learn` 1.6.1, `pandas` y `joblib`; tambien puede servirse mediante FastAPI, Flask o un endpoint batch. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles; en la practica, la inferencia de un Random Forest sobre 17 features es del orden de microsegundos a milisegundos por fila en CPU, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `marcel739/uas` | Random Forest tabular | no aplica | no aplica | Accuracy 0.9858, F1 0.9558 | MIT | Hugging Face |
-| Regresión logística (baseline típico en HR Analytics) | Modelo lineal tabular | no aplica | no aplica | no disponible en esta ficha | según implementación | scikit-learn |
-| XGBoost / LightGBM (alternativas típicas) | Gradient boosting tabular | no aplica | no aplica | no disponible en esta ficha | Apache 2.0 / MIT | librerías estándar |
-| Modelos fundacionales tabulares (p. ej. TabPFN) | Transformer tabular | no disponible | no disponible | no disponible en esta ficha | según versión | Hugging Face / repos |
-
-No se dispone de comparaciones publicadas por el autor frente a estos modelos; la comparativa es orientativa por categoría.
+No disponible. No se han identificado modelos comparables en la informacion proporcionada; se trata de un artefacto academico de un unico autor sin referencias a alternativas ni a lineas base del dataset HR Analytics.
 
 ## Limitaciones y advertencias
 
-- El modelo solo aprende patrones del dataset histórico HR Analytics; no generaliza necesariamente a otras empresas, sectores o épocas.
-- La model card advierte explícitamente de posible sesgo en los datos y de cambios de patrón con el tiempo.
-- Riesgo de alucinación no aplica (no genera texto), pero sí de predicciones erróneas con falsos positivos y negativos; el recall de 0.9246 implica que aproximadamente un 7,5 % de los empleados que se van no se detectan.
-- No debe usarse como base única de decisiones sobre empleados; el autor indica que es solo una señal inicial para revisión humana por RR. HH.
-- El repositorio no documenta hiperparámetros, partición train/test ni semilla, lo que dificulta la reproducibilidad exacta de las métricas.
-- No incluye información sobre idiomas, contexto ni cuantización porque no son aplicables a este tipo de artefacto.
-- Licencia MIT: permite uso comercial y modificación, pero sin garantías; conviene auditar sesgos antes de cualquier despliegue real.
+- Entrenado sobre un unico dataset historico (HR Analytics / `HR_comma_sep.csv`); las predicciones no generalizan necesariamente a otras organizaciones ni a datos actuales.
+- Riesgo de sobreajuste o fuga de datos: las metricas (accuracy 0,9858) son muy altas para un problema de rotacion y no se documenta la particion ni la validacion, por lo que deben interpretarse con cautela.
+- Sesgos potenciales: el dataset puede contener sesgos de genero, departamento o salario no auditados; el autor no reporta analisis de fairness.
+- El modelo no es una certeza de que un empleado vaya a abandonar; el propio autor indica que solo debe usarse como senal inicial para revision humana por parte de RRHH.
+- Dependencia estricta del preprocesado: la entrada debe tener exactamente 17 columnas en el orden de `feature_names.joblib` y aplicar el `scaler` solo a las columnas indicadas en `metadata.json`; cualquier desviacion invalida la prediccion.
+- Categoria base de departamento implicita: si todas las dummy de departamento valen cero, el modelo asume la categoria de referencia, lo que puede confundir a quien no lea la model card.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, pero no exime de las responsabilidades eticas y legales del uso de decisiones automatizadas sobre personas.
+- Sin soporte de texto, vision ni idiomas: no debe confundirse con un modelo de lenguaje pese a estar alojado en Hugging Face.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/marcel739/uas
-- Dataset original (Kaggle HR Analytics): https://www.kaggle.com/ludobenistant/hr-analytics/data
-- scikit-learn (Random Forest): https://scikit-learn.org/stable/modules/ensemble.html#forest
-- joblib: https://joblib.readthedocs.io/
+- Dataset de origen (Kaggle HR Analytics): https://www.kaggle.com/ludobenistant/hr-analytics/data

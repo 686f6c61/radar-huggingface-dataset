@@ -2,112 +2,124 @@
 
 ## Resumen
 
-EpitopeRank v4 es un adaptador LoRA sobre el modelo de lenguaje de proteinas ESM-2 de 650 millones de parametros (`facebook/esm2_t33_650M_UR50D`), desarrollado por el usuario ZhouRitian. Su proposito es puntuar la inmunogenicidad de peptidos presentados por HLA de clase I en el contexto de neoantigenos tumorales, combinando la secuencia del peptido (8-14 aminoacidos) con una pseudosecuencia de 34 aminoacidos que representa el surco de union del alelo HLA-I. El resultado es un score de probabilidad que busca complementar, no sustituir, a predictores de union como NetMHCpan o MHCflurry.
+EpitopeRank-ESM2-650M LoRA v4 es un adaptador PEFT (LoRA) sobre el modelo de lenguaje de proteínas `facebook/esm2_t33_650M_UR50D` de Meta AI, desarrollado por el usuario ZhouRitian. Resuelve un problema concreto de inmunología computacional: predecir la inmunogenicidad de células T de neoantígenos tumorales presentados por MHC de clase I (HLA-I), incorporando la secuencia pseudo-34aa de la ranura de unión del HLA mediante codificación conjunta.
 
-La relevancia del modelo reside en su enfoque: en lugar de predecir unicamente la afinidad de union peptido-MHC, intenta modelar la inmunogenicidad observada experimentalmente, una senal mucho mas ruidosa y escasa. La version v4 introduce un ensemble de 5 pliegues con entrenamiento en dos etapas, lo que eleva el AUROC en conjunto de test independiente de 0.5474 (v3) a 0.7817, y el AUPRC de 0.2910 a 0.6056.
+El modelo parte de un backbone ESM-2 de 650 millones de parámetros y 33 capas Transformer, y añade un adaptador LoRA (`r=16, alpha=32`) entrenado en dos etapas desacopladas con un ensamblado de 5 pliegues agrupados por homología y una cabeza de pooling atencional orientada al péptido (`AttentionPoolHead`). Según la model card, el ensamblado v4 alcanza un AUROC de 0.7817 y un AUPRC de 0.6056 en un holdout independiente, y un AUROC ponderado por muestra de 0.7257 en 20 cohortes publicadas con 3.260 evaluaciones de laboratorio.
 
-Arquitectonicamente es un adaptador ligero: solo se distribuyen los pesos LoRA (r=16, alpha=32) y la cabeza de clasificacion con attention pooling, no el modelo base completo. El repositorio ocupa 0.2 GB y esta pensado para cargarse sobre ESM-2-650M mediante la libreria PEFT.
+Es relevante ahora porque aborda dos cuellos de botella clínicos reales en el diseño de vacunas contra el cáncer: la detección de mutaciones de un solo aminoácido no ancla en contactos TCR (cubierto por la variante v5-beta con una cabeza residual siamesa biofísica) y la fusión de la señal puramente secuencial con multi-ómica clínica (expresión tumoral TPM, clonalidad CCF, afinidad NetMHCpan IC50 y estabilidad pMHC), que eleva el AUROC en TESLA de 0.7117 a 0.8251.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ESM-2 (transformer) + adaptador LoRA + cabeza de clasificacion con attention pooling |
-| Parametros totales | no disponible (modelo base ESM-2 de 650M; adaptador LoRA de rango 16) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada disenada para peptido de 8-14 aa + pseudosecuencia HLA de 34 aa) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de secuencias proteicas, no de texto natural) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Arquitectura | Transformer (ESM-2, 33 capas) con adaptador LoRA y cabeza de atención `AttentionPoolHead` |
+| Parámetros totales | 650M en el backbone ESM-2; LoRA `r=16, alpha=32` (parámetros del adaptador no disponibles) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en, zh (según model card; el modelo opera sobre secuencias de aminoácidos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT adapter) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ESM-2 `esm2_t33_650M_UR50D`, un transformer de 33 capas y 650 millones de parametros preentrenado sobre secuencias de proteinas (UniRef50). Sobre el se aplica un adaptador LoRA de rango 16 y alpha 32, junto con una cabeza de clasificacion que emplea attention pooling sobre las representaciones del peptido para producir un score de inmunogenicidad. La entrada es una secuencia doble: `<cls> peptido (8-14 aa) <eos> pseudosecuencia_HLA_34aa <eos>`, donde la pseudosecuencia representa el surco de union de 18 alelos HLA-I humanos frecuentes, siguiendo el formato estandar de NetMHCpan.
+El modelo se construye sobre `facebook/esm2_t33_650M_UR50D`, un transformer de 33 capas y 650 millones de parámetros preentrenado por Meta AI sobre secuencias de proteínas (vocabulario de aminoácidos UR50). Sobre ese backbone congelado se aplica un adaptador PEFT LoRA con rango 16 y alpha 32, junto con una cabeza de clasificación denominada `AttentionPoolHead` que realiza pooling atencional centrado en el péptido. La entrada combina la secuencia del péptido con una pseudo-secuencia de 34 aminoácidos que codifica la ranura de unión del HLA-I (NetMHCpan HLA-I binding-groove pseudo-sequence), de modo que el modelo aprende la interacción péptido-HLA de forma conjunta.
 
-El entrenamiento se realizo en dos etapas. La primera etapa hace un precalentamiento con muestras negativas mixtas: negativos experimentales de IEDB, proteinas normales humanas de UniProt, negativos por HLA mal emparejado y trampas de secuencias barajadas o de baja complejidad, con el objetivo de que el modelo aprenda especificidad HLA y union pMHC. La segunda etapa afina con un learning rate bajo sobre pares positivos y negativos puramente experimentales, aplicando temperature scaling sobre el conjunto de validacion para calibrar las probabilidades.
-
-Para evitar fuga de datos, el split se realizo agrupando peptidos por similitud de 3-meros y usando `StratifiedGroupKFold(n_splits=5)`, garantizando que secuencias homologas no aparezcan en folds distintos. El modelo final es un ensemble de los 5 folds.
+El entrenamiento sigue una estrategia en dos etapas desacopladas y un ensamblado de 5 pliegues agrupados por homología, con escalado de temperatura. La variante v5-beta añade una cabeza residual siamesa biofísica (`clinical_fusion.py`) que no modifica los pesos congelados de v4 (zero-forgetting) y se calibra sobre 176 pares clínicos Mut-WT; captura la ganancia de hidrofobicidad en el sitio de mutación (ΔKD), el cambio de carga (ΔChg) y la posición orientada al TCR (P4–P(L-2)) en menos de 0.01 ms. Además, se incluye un motor de fusión multi-ómica clínica calibrado con validación cruzada LOPO sobre TESLA (Cell 2020), que combina la inmunogenicidad de ESM-2 con afinidad NetMHCpan (IC50), estabilidad pMHC, expresión de ARN tumoral (TPM) y clonalidad (CCF).
 
 ## Capacidades
 
-- Puntuacion de inmunogenicidad de peptidos de 8 a 14 aminoacidos en el contexto de un alelo HLA-I concreto.
-- Codificacion conjunta peptido + pseudosecuencia HLA de 34 aa, lo que permite modelar especificidad alelica.
-- Discriminacion HLA-aware: el score cambia sustancialmente cuando se empareja el peptido con un HLA incorrecto (diferencias medias de +0.2765 en el conjunto de test).
-- Interpretabilidad parcial mediante attention pooling sobre la secuencia del peptido.
-- Integracion con pipelines de priorizacion de neoantigenos junto a predictores de union (NetMHCpan, MHCflurry).
-- No soporta tool calling, agentes, generacion de texto, vision ni audio: es un modelo discriminativo de secuencias proteicas.
-- No es multilingue en sentido linguistico; opera sobre el alfabeto de aminoacidos.
+- Clasificación de inmunogenicidad de péptidos presentados por HLA-I (pipeline `text-classification`).
+- Codificación conjunta péptido + pseudo-secuencia HLA-I de 34 aminoácidos.
+- Predicción de mutaciones de un solo aminoácido Mut vs WT mediante la cabeza residual siamesa de v5-beta.
+- Fusión multi-ómica clínica (afinidad, estabilidad, expresión, clonalidad) con el motor `clinical_fusion.py`.
+- Evaluación específica por alelo HLA (la model card reporta una brecha de especificidad por HLA mismatch de +0.2765 en v4).
+- Soporte de inferencia sobre secuencias de proteínas; no es un modelo de generación de texto ni de visión.
+- Idiomas declarados en, zh en la model card, aunque la tarea real es sobre secuencias de aminoácidos.
 
 ## Casos de uso
 
-- Priorizacion de neoantigenos en pipelines de vacunas personalizadas: dado un listado de peptidos mutantes derivados de secuenciacion tumoral y los alelos HLA del paciente, el modelo puntua cada par peptido-HLA y permite ordenar candidatos combinando el score de union (NetMHCpan) con el de inmunogenicidad.
-- Filtrado secundario tras NetMHCpan/MHCflurry: los predictores clasicos priorizan union; EpitopeRank v4 actua como segunda capa para descartar peptidos que se unen bien pero tienen baja probabilidad de inmunogenicidad observada.
-- Analisis de especificidad alelica en cohortes: al comparar el score del peptido con su HLA correcto frente a HLA mal emparejados se puede detectar si una llamada de neoantigeno depende de un alelo concreto o es un artefacto.
-- Investigacion en antigenos de cancer compartidos: el modelo se ha evaluado con KRAS G12D, MAGE-A3, HER2/neu, MART-1 y NY-ESO-1, por lo que es util para estudios comparativos de antigenos canonigos.
-- Seleccion de candidatos para validacion experimental: reduce el numero de peptidos que pasan a ensayos de tetramero o ELISpot, ahorrando coste en experimentos de validacion.
-- Docencia y prototipado en inmunoinformatica: al ser un adaptador ligero (0.2 GB) sobre ESM-2, se puede desplegar en entornos academicos con recursos limitados para explorar la relacion entre secuencia y respuesta T.
+- Priorización de neoantígenos para vacunas personalizadas: el modelo puntúa péptidos candidatos junto con su alelo HLA del paciente y ordena los candidatos por probabilidad de inmunogenicidad, permitiendo seleccionar los top-20 por paciente (la model card reporta una tasa de acierto clínico del 72,7% con la fusión multi-ómica).
+- Filtrado de mutaciones puntuales no ancla: la cabeza siamesa de v5-beta detecta mutaciones de un solo aminoácido en posiciones orientadas al TCR (P4–P(L-2)) que los modelos basados solo en afinidad pasan por alto.
+- Integración en pipelines de inmunopeptidómica: combinado con NetMHCpan y datos de espectrometría de masas, sirve para reordenar las predicciones de presentación y añadir la dimensión de inmunogenicidad.
+- Análisis de respuesta a inmunoterapia: la fusión multi-ómica incorpora expresión tumoral (TPM) y clonalidad (CCF) para estimar la probabilidad de que un neoantígeno sea un verdadero hit clínico en cohortes de melanoma y NSCLC.
+- Validación retrospectiva de cohortes publicadas: el modelo se ha evaluado zero-shot sobre 20 cohortes con 3.260 evaluaciones de laboratorio, lo que permite usarlo como referencia en estudios de replicación.
+- Selección de epítopos para inmunoterapia vírica o tumoral: con un recall medio del 91,1% en cohortes de verdaderos positivos clínicos y virales, es adecuado para cribar bibliotecas de epítopos antes de ensayos húmedos.
+- Investigación en antigenicidad de mutaciones de fusión y retención de intrones: la model card menciona cohorts de fusiones e intron-retention (Robbins Nat Med 2013 + Fusion/Intron-Retention) como dominio de aplicación.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en conjunto de test independiente con HLA-I explicito:
+Ablación iterativa en holdout independiente (según model card):
 
-| Metrica | v3 (single fold) | v3.5 (dos etapas, single fold) | v4 (dos etapas + 5-fold) |
-|---|---:|---:|---:|
-| Hard AUROC | 0.5474 | 0.5911 | 0.7817 |
-| Hard AUPRC | 0.2910 | 0.3270 | 0.6056 |
-| Media en epitopos clasicos y antigenos tumorales | 0.5904 | 0.5840 | 0.7031 |
-| Diferencia HLA correcto - HLA mal emparejado | +0.2330 | +0.2049 | +0.2765 |
+| Versión | Estrategia | Holdout Hard AUROC | Holdout AUPRC | Antígenos tumorales clásicos (media) | Brecha de especificidad HLA mismatch |
+|---|---|---:|---:|---:|---:|
+| v3 (single fold) | pseudo-seq HLA 34aa + una etapa | 0.5474 | 0.2910 | 0.5904 | +0.2330 |
+| v3.5 (single fold) | entrenamiento desacoplado en dos etapas | 0.5911 | 0.3270 | 0.5840 | +0.2049 |
+| v4 (ensamblado 5 pliegues) | LoRA r=16 + dos etapas + temp scaling + 5 pliegues | 0.7817 | 0.6056 | 0.7031 (9/10) | +0.2765 |
+| v5-beta (v4 congelado + Mut-WT) | v4 + cabeza residual siamesa biofísica | 0.7817 (zero-forgetting) | 0.6056 | 0.7066 ITSNdb OOF (+0.0147) | +0.2765 |
 
-Resultados por antigeno (v4, ensemble de 5 folds):
+Verificación de antígenos tumorales clásicos y HLA mismatch (v4, ensamblado de 5 pliegues):
 
-| Antigeno | Peptido | HLA correcto (score) | HLA mal emparejado (score) | Diferencia |
-|---|---|---|---:|---:|---:|
-| KRAS G12D | VVVGADGVGK | HLA-A*11:01: 0.8074 | HLA-A*02:01: 0.3040 | +0.5034 |
-| MAGE-A3 | KVAELVHFL | HLA-A*02:01: 0.7382 | HLA-A*11:01: 0.2926 | +0.4456 |
-| HER2/neu | KIFGSLAFL | HLA-A*02:01: 0.7399 | HLA-A*03:01: 0.4876 | +0.2523 |
-| MART-1 | ELAGIGILTV | HLA-A*02:01: 0.7124 | HLA-B*07:02: 0.5182 | +0.1942 |
-| NY-ESO-1 | SLLMWITQC | HLA-A*02:01: 0.6420 | HLA-B*07:02: 0.3470 | +0.2950 |
+| Antígeno | Péptido / HLA correcto | Score correcto | HLA incorrecto | Score incorrecto | Diferencia |
+|---|---|---:|---|---:|---:|
+| KRAS G12D | VVVGADGVGK / HLA-A*11:01 | 0.8074 | HLA-A*02:01 | 0.3040 | +0.5034 |
+| MAGE-A3 | KVAELVHFL / HLA-A*02:01 | 0.7382 | HLA-A*11:01 | 0.2926 | +0.4456 |
+| HER2/neu | KIFGSLAFL / HLA-A*02:01 | 0.7399 | HLA-A*03:01 | 0.4876 | +0.2523 |
+| MART-1 | ELAGIGILTV / HLA-A*02:01 | 0.7124 | HLA-B*07:02 | 0.5182 | +0.1942 |
+| NY-ESO-1 | SLLMWITQC / HLA-A*02:01 | 0.6420 | HLA-B*07:02 | 0.3470 | +0.2950 |
 
-No se han publicado comparaciones directas con NetMHCpan, MHCflurry ni otros modelos de inmunogenicidad en la informacion disponible.
+Benchmark externo sobre 20 cohortes publicadas (3.260 evaluaciones de laboratorio, zero-shot):
+
+| Cohorte | Dominio | N (pos/neg) | Resultado ESM-2 v4/v5-beta | Baseline publicado |
+|---|---|---:|---|---|
+| Wells et al., Cell 2020 (TESLA) | Melanoma y NSCLC | 511 (33/478) | AUROC 0.7097; Pat-Top20 16/33 (48,5%) | DeepHLApan 0.4544 / 6/33 |
+| Strønen et al., Science 2016 | Melanoma full screen (1,66% pos) | 1.027 (17/1.010) | AUROC 0.8122; enriquecimiento AUPRC 3,10x | NetMHCpan 0.8453 |
+| Fehlings et al., JITC 2019 | Neoantígeno CD8+ periférico | 641 (23/618) | AUROC 0.6066; enriquecimiento AUPRC 1,46x | NetMHCpan 0.5672 |
+| Carreno et al., Science 2015 | Vacuna DC en melanoma | 17 (8/9) | AUROC 0.7778; AUPRC 0.7910 | NetMHCpan 0.9028 |
+| Linette et al., PNAS 2019 | TCR oligoclonal en melanoma | 16 (9/7) | AUROC 0.6508; recall 100% | Random 0.5000 |
+| Zhang et al., Breast Cancer (PMC5647648) | Cáncer de mama low-TMB | 15 (4/11) | AUROC 0.5909; enriquecimiento 1,41x | Random 0.5000 |
+| Lazdun et al., Mol Cancer Res 2021 | Neoantígenos de respuesta a ICB | 15 (2/13) | AUROC 0.5769; enriquecimiento 2,50x | NetMHCpan 0.7692 |
+
+Resumen agregado reportado: AUROC ponderado por muestra de 0.7257 (media no ponderada 0.6920) en 10 artículos de clasificación binaria (N = 2.595); recall medio del 91,1% en 8 cohortes clínicas y virales de verdaderos positivos (N = 592). Con la fusión multi-ómica clínica sobre TESLA, el AUROC sube de 0.7117 a 0.8251 y la tasa de acierto clínico Top-20 por paciente alcanza el 72,7% (24/33).
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa aproximadamente 0.2 GB, pero requiere cargar el modelo base ESM-2-650M (unos 2.5 GB en fp32, ~1.3 GB en fp16).
-- VRAM estimada para inferencia: entre 3 y 4 GB en fp16 para el conjunto base + adaptador, con margen para batches pequenos.
-- Cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4070, RTX 4090; tambien en GPUs profesionales A100, H100, L4 o T4.
-- En CPU es viable para inferencia por lotes pequenos, aunque con mayor latencia.
-- Opciones de despliegue: Hugging Face Transformers + PEFT (carga estandar), integracion en pipelines Python con `transformers` y `peft`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que estan orientadas a modelos generativos de texto.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el backbone ESM-2 de 650M en fp16 ocupa aproximadamente 1,3 GB de pesos; el adaptador LoRA añade una fracción pequeña. El repo ocupa 0,2 GB (solo el adaptador). La VRAM total con activaciones y overhead se sitúa típicamente entre 3 y 6 GB en fp16, aunque no se han publicado cifras oficiales.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM es suficiente para el backbone congelado; A100, H100 o RTX 4090 ofrecen margen amplio y mayor throughput.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 de 8 GB o superiores; con cuantización en int8 o int4 cabría en GPUs de 4-6 GB.
+- Opciones de despliegue: al ser un adaptador PEFT sobre un modelo Hugging Face, se carga con `transformers` + `peft`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLMs, no a clasificación de secuencias proteicas). El script `clinical_fusion.py` es Python puro y puede ejecutarse en CPU.
+- Latencia y throughput: no disponible de forma oficial; la model card menciona que la cabeza residual siamesa de v5-beta opera en menos de 0,01 ms por par, pero no da cifras del backbone.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| EpitopeRank v4 (este) | LoRA sobre ESM-2 | 650M base + adaptador | no disponible | Inmunogenicidad HLA-aware | apache-2.0 | Hugging Face |
-| NetMHCpan | Predictor de union pMHC | no disponible | no aplica | Union peptido-MHC | academica (requiere licencia) | Servidor web / binario |
-| MHCflurry | Predictor de presentacion | no disponible | no aplica | Presentacion y procesamiento | BSD-2 / academica | GitHub / pip |
-| ESM-2 base (`esm2_t33_650M_UR50D`) | Protein LM | 650M | 1024 tokens | Representaciones generales | MIT | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EpitopeRank-ESM2-650M LoRA v4 | 650M (backbone) + LoRA | no disponible | AUROC 0.7817 holdout; 0.7257 ponderado en 20 cohortes | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| ESM-2 650M (base, `facebook/esm2_t33_650M_UR50D`) | 650M | no disponible | Modelo de representación general, sin cabeza de inmunogenicidad | MIT (según repo de Meta) | Hugging Face |
+| NetMHCpan | no disponible | no disponible | Baseline citado en la model card: 0.8453 en Strønen, 0.5672 en Fehlings, 0.9028 en Carreno | Licencia académica | Servicio web / binario |
+| DeepHLApan | no disponible | no disponible | Baseline citado: 0.4544 en TESLA | no disponible | Repositorio académico |
 
-La comparacion con NetMHCpan y MHCflurry no es directa: esos modelos predicen union o presentacion, mientras que EpitopeRank v4 pretende predecir inmunogenicidad observada. No se dispone de una comparacion head-to-head publicada en la informacion proporcionada.
+La comparativa es limitada porque NetMHCpan y DeepHLApan son predictores de presentación o inmunogenicidad con enfoques distintos (afinidad de unión frente a inmunogenicidad integrada) y la model card no ofrece una tabla homogénea de parámetros y contexto para ellos.
 
 ## Limitaciones y advertencias
 
-- El modelo es una herramienta de priorizacion computacional; sus scores no constituyen prueba de inmunogenicidad ni de seguridad clinica.
-- El AUROC en test independiente (0.7817) es moderado; el AUPRC (0.6056) indica que en regimenes de baja prevalencia de positivos el numero de falsos positivos puede ser alto.
-- La cobertura de alelos HLA se limita a 18 alelos HLA-I frecuentes; peptidos restringidos por alelos no incluidos pueden recibir scores poco fiables.
-- Solo cubre HLA de clase I y peptidos de 8-14 aminoacidos; no modela presentacion por HLA de clase II ni procesamiento antigenico completo.
-- El entrenamiento se apoya en datos de IEDB y UniProt; los sesgos de esos repositorios (sobrerrepresentacion de ciertos antigenos y alelos) pueden propagarse al modelo.
-- No se documentan evaluaciones de calibracion fuera del conjunto de validacion ni estudios prospectivos.
-- La model card advierte explicitamente de la necesidad de combinar el modelo con predictores de union, cribado contra el proteoma normal para descartar reactividad cruzada y validacion humeda.
-- Licencia apache-2.0 permite uso comercial, pero el modelo base ESM-2 tiene su propia licencia (MIT segun el repositorio de Meta) que debe respetarse al redistribuir.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso independiente ni replicacion de resultados por terceros.
+- Sesgos conocidos: no disponibles explícitamente en la model card; el rendimiento varía notablemente entre cohortes (AUROC de 0.5769 en Lazdun frente a 0.8122 en Strønen), lo que sugiere dependencia del dominio y del tipo tumoral.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos en la priorización de neoantígenos; el modelo es una herramienta de cribado, no un sustituto de validación experimental.
+- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el modelo está entrenado sobre secuencias de aminoácidos y no procesa texto libre. Los idiomas declarados (en, zh) se refieren a la documentación, no a capacidades lingüísticas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base ESM-2 de Meta tiene su propia licencia (MIT según el repositorio de Meta) que debe verificarse antes de uso comercial; el adaptador hereda la licencia del backbone en la práctica.
+- Caveats para producción: el repo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un modelo muy reciente y sin validación comunitaria amplia. La variante v5-beta y el motor de fusión multi-ómica (`clinical_fusion.py`) se describen en la model card pero no está confirmado que estén incluidos en el repo de 0,2 GB. Las cifras de benchmark son autoinformadas por el autor y no han sido replicadas de forma independiente. El modelo está orientado a investigación en inmunología computacional; no debe usarse como dispositivo médico sin validación regulatoria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZhouRitian/epitoperank-esm2-650m-lora-v4
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/ZhouRitian/epitoperank-esm2-demo
-- Modelo base ESM-2: https://huggingface.co/facebook/esm2_t33_650M_UR50D
-- IEDB (fuente de datos de referencia): https://www.iedb.org/
-- NetMHCpan (predictor complementario): https://services.healthtech.dtu.dk/service.php?NetMHCpan-4.1
-- MHCflurry (predictor complementario): https://github.com/openvax/mhcflurry
+- Hugging Face: https://huggingface.co/ZhouRitian/epitoperank-esm2-650m-lora-v4
+- Modelo base ESM-2 650M: https://huggingface.co/facebook/esm2_t33_650M_UR50D
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Resumen de benchmark (referenciado en la model card): `bench20_summary.json` en el repositorio del modelo
+- Estudio TESLA (Cell 2020, Wells et al.): citado en la model card
+- Strønen et al., Science 2016 (PMID 27198675): citado en la model card
+- Fehlings et al., JITC 2019 (PMID 31511069): citado en la model card
+- Carreno et al., Science 2015 (PMID 25837513): citado en la model card
+- Linette et al., PNAS 2019 (PMID 31685621): citado en la model card
+- Lazdun et al., Mol Cancer Res 2021 (PMID 33257508): citado en la model card
+- Zhang et al., Breast Cancer (PMC5647648): citado en la model card
+- Robbins et al., Nat Med 2013: citado en la model card

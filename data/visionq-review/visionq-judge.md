@@ -2,94 +2,96 @@
 
 ## Resumen
 
-VisionQ-Judge es un adaptador LoRA sobre el modelo multimodal Google Gemma-4-E4B-it, desarrollado por el equipo anónimo detrás del envío a CVPR 2027 titulado *VisionQ*. El modelo está especializado en una tarea muy concreta: actuar como juez visual (VLM-as-judge) y determinar, a partir de una figura de comparación cualitativa de un artículo científico, qué método afirman los autores que obtiene el mejor resultado. No es un modelo de propósito general, sino un componente de evaluación diseñado para un benchmark académico específico.
+VisionQ-Judge es un conjunto de adaptadores LoRA publicados por el usuario visionq-review sobre el modelo base google/gemma-4-E4B-it. El modelo se ha ajustado mediante DPO (Direct Preference Optimization) para una tarea muy especifica: dado un articulo cientifico con una figura de comparacion cualitativa, identificar cual de los metodos comparados es el que los autores afirman como ganador. Se trata, por tanto, de un modelo especializado en "VLM-as-judge" (modelo de vision-lenguaje usado como juez), no de un asistente generalista.
 
-La relevancia del modelo radica en su enfoque metodológico: se ha afinado con DPO (Direct Preference Optimization) sobre pares de evidencia simétricos presentados en todos los órdenes cíclicos posibles de las opciones, lo que reduce el sesgo posicional del juez. Los adaptadores se publican en tres semillas (42, 43 y 44) con el objetivo de permitir la reproducibilidad de los resultados reportados en el artículo.
+El entrenamiento se realizo sobre 13.394 pares de evidencia simetricos en todos los ordenes ciclicos de opciones, durante una epoca, con LoRA de rango 16 y alpha 32 aplicado a las capas de lenguaje y vision, beta 0.3 y tasa de aprendizaje 2e-5. El repositorio ocupa 0,5 GB e incluye tres subcarpetas (seed42, seed43 y seed44) correspondientes a tres semillas de entrenamiento.
 
-El modelo se distribuye como adaptadores PEFT (LoRA) de aproximadamente 0,5 GB, no como pesos completos, y requiere descargar el modelo base Gemma-4-E4B-it por separado. Su licencia es la de Gemma y el repo no registra descargas ni interacciones en el momento de la consulta.
+Su relevancia es acotada pero clara: ofrece un punto de partida reproducible y con evaluacion publicada (61,0% de precision media frente al 50,4% del modelo base en 538 preguntas de VisionQ-MCQ) para tareas de evaluacion automatica de figuras cientificas. No hay informacion sobre el pipeline, los idiomas soportados ni resultados de benchmarks generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal Gemma-4-E4B-it |
-| Parametros totales | no disponible (adaptadores LoRA r=16, alpha 32; el modelo base no se especifica en detalle) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card menciona ejecución en fp16) |
-| Idiomas soportados | no disponible |
-| Licencia | gemma (Gemma terms of use) |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre un modelo base de vision-lenguaje google/gemma-4-E4B-it |
+| Parametros totales | No disponible (el repositorio contiene solo adaptadores LoRA; el modelo base no se incluye) |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el ejemplo de uso emplea fp16) |
+| Idiomas soportados | No disponible |
+| Licencia | gemma (terminos de uso de Gemma; los adaptadores son derivados de Gemma) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA), libreria peft |
 
 ## Arquitectura y entrenamiento
 
-VisionQ-Judge no es un modelo completo, sino un conjunto de adaptadores LoRA (r=16, alpha=32) aplicados sobre las capas de lenguaje y visión de Gemma-4-E4B-it. El entrenamiento se realizó con DPO (beta=0,3, learning rate 2e-5) sobre el split de entrenamiento de VisionQ-MCQ, compuesto por 2.687 preguntas disjuntas en cuanto a artículos respecto a los splits de validación y test. Los pares de preferencia son pares de evidencia simétricos presentados en todos los órdenes cíclicos de las opciones, con un total de 13.394 pares y una sola época de entrenamiento.
+El modelo no es un modelo completo, sino un conjunto de adaptadores LoRA de rango 16 y alpha 32 aplicados a las capas de lenguaje y vision del modelo base google/gemma-4-E4B-it. El ajuste se realizo con DPO (beta 0.3, learning rate 2e-5) durante una epoca sobre el split de entrenamiento de VisionQ-MCQ (2.687 preguntas, disjunto de validacion y test por articulo). Los pares de entrenamiento son pares de evidencia simetricos en todos los ordenes ciclicos de opciones (13.394 pares en total), lo que busca reducir el sesgo de posicion al evaluar opciones.
 
-La innovación técnica principal es el diseño anti-sesgo posicional: al presentar cada par de evidencia en todos los órdenes cíclicos de opciones, el adaptador aprende a emitir juicios independientes de la posición de la opción correcta. Se publican tres semillas independientes (42, 43, 44) para permitir la reproducción del resultado medio reportado en el artículo. La evaluación reportada se realizó con fp16, contexto antepuesto (prepend-context), instrucción anti-sesgo y tamaño máximo de imagen de 512 píxeles.
+Se publican tres variantes correspondientes a las semillas 42, 43 y 44, con precisiones de test de 61,3%, 60,2% y 61,3% respectivamente sobre 538 preguntas de VisionQ-MCQ. La media de las tres semillas (61,0%) se compara en la Tabla 5 del articulo asociado con el 50,4% del modelo base (+10,6 puntos, intervalo bootstrap del 95% de +5,0 a +16,0). El autor advierte que las salidas en fp16 varian segun el tipo de GPU, por lo que las comparaciones deben hacerse sobre el mismo tipo de GPU. No se detallan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Evaluación de figuras de comparación cualitativa: identifica qué método declaran los autores como ganador en una figura de un artículo.
-- Razonamiento multimodal sobre imágenes y texto: procesa la figura junto con contexto textual (caption y contexto antepuesto).
-- Selección de opciones múltiples (MCQ) sobre preguntas del benchmark VisionQ-MCQ.
-- Juicio con instrucción anti-sesgo para mitigar el sesgo de posición en las opciones.
-- Capacidades heredadas del modelo base Gemma-4-E4B-it (no detalladas en la información disponible).
-- Soporte de tool calling, agentes o thinking mode: no disponible en la información proporcionada.
-- Capacidades multilingües específicas: no disponible.
+- Evaluacion de figuras de comparacion cualitativa en articulos cientificos: seleccionar el metodo que los autores afirman como ganador.
+- Razonamiento multimodal limitado a la tarea de juicio visual descrita (VLM-as-judge).
+- Procesamiento de imagen y texto mediante el procesador del modelo base (AutoProcessor).
+- Capacidad de recibir contexto adicional (caption) y una instruccion anti-sesgo, segun el script de evaluacion (`--prepend-context --anti-bias-instruction`).
+- No hay informacion sobre soporte de tool calling, function calling, agentes, modo de razonamiento (thinking), audio u otras capacidades generales.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Evaluación automática de figuras en artículos científicos: el modelo recibe la figura de comparación cualitativa y el contexto del artículo para determinar qué método reportan los autores como superior, sustituyendo la revisión manual en pipelines de revisión.
-- Benchmarking de sistemas de visión-lenguaje: se puede usar como juez de referencia en experimentos que comparen modelos sobre el benchmark VisionQ-MCQ, con las tres semillas para estimar la varianza.
-- Reproducibilidad de investigación: los adaptadores por semilla permiten replicar los resultados del artículo con el script `judge/evaluate.py` y los parámetros documentados.
-- Auditoría de sesgo posicional en jueces VLM: al haberse entrenado con pares en todos los órdenes cíclicos, sirve como referencia para estudiar la sensibilidad al orden de opciones en modelos juez.
-- Análisis de calidad de figuras en preprints: integrado en flujos de revisión previa a la publicación para señalar figuras cuyo mensaje cualitativo sea ambiguo o contradictorio.
-- Generación de datos de preferencia para ajuste de otros jueces: los pares simétricos y las predicciones por pregunta del release de código pueden reutilizarse para entrenar o validar otros adaptadores DPO.
+- Revision automatica de figuras en articulos cientificos: dado un PDF o una imagen de figura comparativa y las opciones de metodos, el adaptador selecciona el metodo que los autores declaran como mejor, reduciendo el trabajo manual en revisiones sistematicas.
+- Control de calidad editorial: en un flujo de publicacion, comprobar que la figura de comparacion y el texto del articulo son coherentes respecto al metodo destacado.
+- Extraccion estructurada de conclusiones visuales: integrar el juez en un pipeline que convierta figuras comparativas en etiquetas textuales para bases de datos de resultados experimentales.
+- Evaluacion de modelos de vision-lenguaje: usar VisionQ-Judge como referencia para medir si otros VLM interpretan correctamente figuras cientificas.
+- Filtrado de articulos en bases de conocimiento: priorizar articulos cuyo metodo ganador coincide con un criterio de interes (por ejemplo, un tipo de arquitectura) a partir de sus figuras.
+- Reproduccion de experimentos de investigacion: las tres semillas y el script `judge/evaluate.py` permiten reproducir la evaluacion con los mismos parametros (contexto, instruccion anti-sesgo, fp16, tamano de imagen 512).
+- Analisis de sesgo de posicion: los pares simetricos en todos los ordenes ciclicos permiten estudiar la sensibilidad del modelo al orden de las opciones.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Test accuracy (538 preguntas VisionQ-MCQ) |
+| Modelo | Precision en VisionQ-MCQ (538 preguntas) |
 |---|---|
+| VisionQ-Judge (media de 3 semillas) | 61,0% |
 | VisionQ-Judge seed42 | 61,3% |
 | VisionQ-Judge seed43 | 60,2% |
 | VisionQ-Judge seed44 | 61,3% |
-| Media de las tres semillas | 61,0% |
-| Gemma-4-E4B-it base | 50,4% |
+| Modelo base google/gemma-4-E4B-it | 50,4% |
 
-La diferencia reportada es de +10,6 puntos (intervalo bootstrap del 95%: +5,0 a +16,0). Las predicciones por pregunta están en el release de código (`results/judge/test/Cfix_s4*`). Los autores advierten que las salidas en fp16 varían según el tipo de GPU, por lo que las comparaciones deben hacerse sobre el mismo tipo de GPU.
+La diferencia reportada es de +10,6 puntos, con un intervalo bootstrap del 95% de +5,0 a +16,0. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; los adaptadores ocupan 0,5 GB y el modelo base Gemma-4-E4B-it debe cargarse en fp16 con `device_map="auto"`.
-- GPU recomendadas: no especificadas; la model card solo indica que las salidas fp16 varían según el tipo de GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: transformers con PEFT (`PeftModel.from_pretrained`) y `AutoModelForImageTextToText`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio solo contiene adaptadores LoRA de 0,5 GB, pero la inferencia requiere cargar el modelo base google/gemma-4-E4B-it en fp16 (el ejemplo usa `torch_dtype="float16"` y `device_map="auto"`).
+- GPU recomendadas: no disponible; el autor indica que las salidas en fp16 varian segun el tipo de GPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el ejemplo oficial usa transformers (AutoProcessor, AutoModelForImageTextToText) junto con peft (PeftModel). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento VisionQ-MCQ | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VisionQ-Judge (este) | LoRA sobre Gemma-4-E4B-it | no disponible | 61,0% (media 3 semillas) | gemma | Hugging Face (adaptadores) |
-| Gemma-4-E4B-it (base) | no disponible | no disponible | 50,4% | gemma | Hugging Face |
-| Otros jueces VLM comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| VisionQ-Judge (LoRA sobre gemma-4-E4B-it) | No disponible (adaptadores LoRA) | No disponible | 61,0% en VisionQ-MCQ | gemma | Hugging Face (visionq-review/VisionQ-Judge) |
+| google/gemma-4-E4B-it (modelo base) | No disponible | No disponible | 50,4% en VisionQ-MCQ | gemma | Hugging Face |
+| Otras alternativas de VLM-as-judge | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre otros modelos juez multimodales comparables en la documentación proporcionada.
+No se dispone de informacion sobre otros modelos comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: solo está entrenado para la tarea de juez sobre figuras de comparación cualitativa del benchmark VisionQ-MCQ; no es un modelo de propósito general.
-- Dependencia del prompt y del preprocesado: los resultados reportados exigen `--prepend-context`, `--anti-bias-instruction`, `--fp16` y `--max-image-size 512`; desviarse de esta configuración puede degradar la precisión.
-- Variabilidad por hardware: las salidas fp16 cambian según el tipo de GPU, lo que afecta a la reproducibilidad exacta entre máquinas.
-- Varianza entre semillas: la precisión oscila entre 60,2% y 61,3% según la semilla, con un intervalo de confianza amplio (+5,0 a +16,0).
-- Licencia Gemma: los adaptadores son derivados de Gemma y están sujetos a los términos de uso de Gemma, con posibles restricciones para uso comercial.
-- Riesgo de alucinación: no evaluado en la información disponible; como juez VLM puede emitir juicios incorrectos sobre figuras ambiguas.
-- Idiomas soportados y sesgos conocidos: no documentados.
-- Sin datos de descargas ni validación comunitaria: el repo registra 0 descargas y 0 likes, por lo que no hay evidencia de uso externo.
+- El modelo esta especializado exclusivamente en la tarea de juicio de figuras comparativas; no es un asistente generalista y su rendimiento fuera de ese dominio no esta documentado.
+- Riesgo de alucinacion: no se han publicado analisis especificos; la tarea se limita a elegir entre opciones, lo que reduce pero no elimina el riesgo.
+- Sensibilidad al orden de las opciones: aunque se entreno con pares simetricos en todos los ordenes ciclicos, no se reportan metricas de consistencia por posicion.
+- Variabilidad numerica: las salidas en fp16 cambian segun el tipo de GPU, por lo que las comparaciones deben hacerse sobre el mismo hardware.
+- Licencia: los adaptadores son derivados de Gemma y siguen los terminos de uso de Gemma; es necesario revisar las restricciones para uso comercial.
+- Idiomas soportados: no disponible.
+- Longitud de contexto: no disponible.
+- El repositorio no incluye el modelo base, solo los adaptadores; es imprescindible descargar google/gemma-4-E4B-it.
+- No se han publicado resultados de benchmarks generales ni evaluaciones de sesgo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/visionq-review/VisionQ-Judge
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Paper: envío anónimo a CVPR 2027 *VisionQ* (no se proporciona URL)
-- Release de código: referenciado como `judge/evaluate.py`, `judge/train.sh` y `results/judge/test/Cfix_s4*` (no se proporciona URL)
+- Terminos de uso de Gemma: no disponible en la informacion proporcionada
+- Articulo asociado (Tabla 5): no disponible en la informacion proporcionada
+- Repositorio de codigo (`judge/evaluate.py`, `judge/train.sh`, `results/judge/test/Cfix_s4*`): no disponible en la informacion proporcionada

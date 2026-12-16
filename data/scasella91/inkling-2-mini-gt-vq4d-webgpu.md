@@ -2,107 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-GT-VQ4D-WebGPU es una exportación cuantizada del modelo base thinkingmachines/Inkling-2-Mini (26,4B parámetros totales), publicada por el usuario scasella91. El modelo base es un transformer con arquitectura MoE de capas repetidas (looped transformer) con 128 expertos enrutados y routing top-8, donde las capas se visitan de 24 a 48 veces. Esta exportación aplica una técnica propia de cuantización denominada Geometry-Tuned VQ4D, que combina rotación ortogonal por bloques R_128, cuantización vectorial sobre retícula D4/SO(4) de 4 dimensiones y un esquema de gestión de memoria en caché (Hot-36 / Cold-92 LRU) para reducir el checkpoint a 6,71 GiB.
+Inkling-2-Mini-GT-VQ4D-WebGPU es una exportación cuantizada del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario `scasella91`. Se trata de un transformer con arquitectura MoE y capas repetidas en bucle (looped transformer): 24 capas físicas que se ejecutan hasta 48 visitas, con 128 expertos enrutados y enrutamiento top-8. El checkpoint reduce los 26,4B parámetros del modelo original a un núcleo de texto de 26,18B parámetros efectivos almacenados en 6,7084 GiB (2,201 bits por peso efectivos), mediante cuantización vectorial de red 4D (`D4/SO(4)`), rotación ortogonal por bloques `R_128` y escalado de expertos MoE que preserva la varianza.
 
-La relevancia de esta ficha radica en su orientación a inferencia en navegador mediante WebGPU sobre Apple Silicon, con streaming de pesos desde Hugging Face y caché OPFS opcional. El autor reporta 14,29 tok/s de decodificación en modo full_gpu y 6,51 tok/s en modo hot_lru sobre un M4 Pro, con paridad exacta frente a la referencia greedy de MLX en una prueba de 3 prompts (72/72).
-
-La licencia es Apache 2.0 y el repositorio ocupa 7,2 GB, distribuido en 35 shards safetensors. No se dispone de información sobre idiomas soportados ni pipeline declarado.
+El objetivo de esta exportación es ejecutar el modelo en el navegador mediante WebGPU y también en MLX sobre Apple Silicon, con un presupuesto de memoria reducido (2,78 GiB de buffers GPU en modo `hot_lru` con caché LRU de expertos fríos y KV cache cuantizada a 4 bits en `SO(4)`). La relevancia actual reside en que demuestra inferencia de un MoE de más de 26B parámetros en hardware de consumo y en navegador, con paridad verificada frente a la referencia MLX en decodificación greedy (`72/72` en el conjunto de paridad WebGPU).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas repetidas (looped transformer), 128 expertos enrutados, routing top-8, 24 -> 48 visitas de capa |
+| Arquitectura | Transformer MoE con capas repetidas en bucle (24 capas físicas, 48 visitas), 128 expertos enrutados, top-8 |
 | Parametros totales | 26,4B (modelo base); 26,18B en el núcleo de texto exportado |
-| Parametros activos | no disponible (top-8 sobre 128 expertos, sin cifra agregada publicada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GT-VQ4D: rotación ortogonal por bloques R_128 + cuantización vectorial D4/SO(4) de 4 bits (vq8), 2,201 bpw efectivos; KV en 4 bits SO(4) de 8 pasadas |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la KV cache se gestiona con 1.024 slots globales en el runtime WebGPU) |
+| Tipos de cuantizacion | Cuantización vectorial 4D `D4/SO(4)` (`vq8`), rotación ortogonal por bloques `R_128`, KV cache 4-bit `SO(4)`; 2,201 bpw efectivos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (35 shards, 7.203.037.126 bytes), librería MLX, runtime WebGPU/WGSL |
+| Formato de pesos | safetensors (35 shards, máximo 228 MiB por shard), librería MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 128 expertos enrutados y routing top-8, organizado como looped transformer: las capas se visitan entre 24 y 48 veces, lo que multiplica la profundidad efectiva sin aumentar el número de parámetros. Esta exportación no reentrena el modelo, sino que aplica una cuantización post-entrenamiento geométrica: una rotación ortogonal por bloques de tamaño 128 (R_128) seguida de cuantización vectorial sobre la retícula D4/SO(4) en 4 dimensiones, con un esquema de residencia en memoria que mantiene 36 expertos "calientes" en GPU y 92 "fríos" en host, gestionados mediante una cola LRU de 8 entradas en las capas L6..L17 y 6 en las capas externas.
+El modelo base es un transformer MoE con mecanismo de bucle: las mismas 24 capas se visitan dos veces (48 visitas totales), lo que multiplica la profundidad efectiva sin aumentar el número de parámetros. Cada capa contiene 128 expertos enrutados con enrutamiento top-8. La exportación `GT-VQ4D` aplica una rotación ortogonal por bloques de tamaño 128 (`R_128`) antes de la cuantización vectorial sobre una red 4D `D4/SO(4)`, con un codebook antipodal de 4 dimensiones (`s127_beta`). El proceso de cuantización combina un Hessian por capa compartido con Block-CDQ y un problema MILP de doble mochila resuelto con HiGHS para asignar bits por bloque, más un escalado por fila de los expertos MoE que preserva la varianza sin coste en bytes.
 
-La innovación técnica principal es el motor de inferencia en navegador: los pesos se transmiten desde Hugging Face mediante peticiones HTTP con cabecera Range (206), con caché OPFS opcional, y se ejecutan en WebGPU con buffers por tensor ajustados a maxBufferSize y maxStorageBufferBindingSize del adaptador. En modo full_gpu se emplea un único queue.submit(), un único compute pass para las 48 visitas de capa y un único mapAsync por token decodificado, sin readbacks intermedios. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en el modelo base.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni si el modelo base empleó RLHF o DPO. La model card describe únicamente el proceso de cuantización y exportación, no el entrenamiento del modelo original. Como innovación técnica destacable, la exportación incluye una variante `HighIQ v2` (commit `25cefac`) que reduce la KL frente al profesor un 35,55% respecto a la v1 (`0,0928` frente a `0,1441` nats) y alcanza un 88,25% de acuerdo top-1 con el profesor, cerrando el 74,2% de la brecha de KL respecto a una referencia MLX de 2 bits de 9,06 GiB.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con evaluación reportada en GSM8K, MBPP, ARC+STEM y Tool-JSON.
-- Generación de código: MBPP evaluado con 65,00% en la configuración Hot-36+LRU-6 y Full-128.
-- Razonamiento matemático: GSM8K con 80,00% en Hot-36+LRU-6 y 72,50% en Full-128.
-- Tool calling / function calling en formato JSON: 100,00% (40/40) en la prueba Tool-JSON para ambas configuraciones.
-- Razonamiento científico y de sentido común: ARC+STEM con 72,50% (Hot-36) y 75,00% (Full-128).
-- Inferencia en navegador con WebGPU sobre Apple Silicon, con streaming de pesos desde Hugging Face Hub.
-- Gestión de memoria híbrida GPU/host con caché LRU de expertos y KV en 4 bits SO(4) de 8 pasadas.
-- No se dispone de información sobre capacidades de visión, audio, modo thinking ni multilingüismo.
+- Generación de texto autoregresiva con razonamiento multi-paso gracias a las 48 visitas de capa en bucle.
+- Generación de código y resolución de problemas matemáticos (evaluado en GSM8K y MBPP).
+- Soporte de tool calling / function calling en formato JSON (100% de acierto en el conjunto Tool-JSON de 40 casos).
+- Razonamiento de tipo ARC-Challenge y STEM (72,5% en el conjunto combinado de 160 casos).
+- Ejecución en navegador vía WebGPU con streaming HTTP Range desde Hugging Face Hub y caché opcional en OPFS.
+- Ejecución en Apple Silicon vía MLX/Metal.
+- Capacidades de interpretabilidad mecánica en el estudio asociado: Causal Diff de 48 visitas, Direct Logit Attribution, clamping de 1.152 neuronas, activation patching entre dos prompts y overlays de pesos FP32 sin pérdida.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Demostración interactiva en navegador: el modelo puede ejecutarse íntegramente en Chrome sobre Apple Silicon con WebGPU, sin instalación local, gracias al streaming de pesos por HTTP Range y la caché OPFS. Adecuado para prototipos y demos públicas.
-- Evaluación de técnicas de cuantización: sirve como referencia reproducible para comparar GT-VQ4D frente a cuantizaciones uniformes de MLX (2 y 3 bits) en términos de tamaño en disco, KL frente al profesor y precisión en tareas concretas.
-- Generación de código asistida en entornos con recursos limitados: con 65,00% en MBPP y 100,00% en Tool-JSON, puede integrarse en asistentes de edición que emitan llamadas a herramientas estructuradas.
-- Razonamiento matemático de nivel escolar: el 80,00% en GSM8K de la configuración Hot-36+LRU-6 lo hace utilizable en tutores o verificadores de problemas aritméticos de varios pasos.
-- Investigación sobre looped transformers y MoE: permite estudiar el efecto del número de visitas de capa (24 frente a 48) y del routing top-8 sobre 128 expertos en un entorno de memoria restringida.
-- Despliegue en dispositivos con memoria unificada: el modo hot_lru mantiene 2,78 GiB en buffers WebGPU más 4,34 GiB en host, lo que permite ejecutar el modelo en equipos con 16 GB de RAM unificada.
-- Pruebas de paridad entre backends: útil para validar que una implementación WebGPU reproduce fielmente la referencia MLX en decodificación greedy (72/72 en la prueba de 3 prompts).
+- Inferencia en navegador sin servidor: el checkpoint se ejecuta en Chrome con WebGPU (probado en Apple Silicon M4 Pro) con 2,78 GiB de buffers GPU en modo `hot_lru` y streaming de pesos desde Hugging Face Hub mediante peticiones HTTP 206 Range, lo que permite demos interactivas sin infraestructura backend.
+- Asistentes con tool calling en aplicaciones web: el 100% de acierto en Tool-JSON (40/40) lo hace adecuado para agentes que generan llamadas a funciones estructuradas en JSON desde el cliente.
+- Estudio de interpretabilidad mecánica: el espacio de Hugging Face `Inkling-Atlas` permite ejecutar el checkpoint en el navegador con Causal Diff de 48 visitas, Direct Logit Attribution y clamping de neuronas, útil para investigación sobre circuitos internos de MoE.
+- Evaluación de técnicas de cuantización: con 2,201 bpw efectivos y métricas de KL frente al profesor, sirve como banco de pruebas para comparar esquemas de cuantización vectorial y asignación de bits por bloque.
+- Prototipado de agentes multi-paso en local: las 48 visitas de capa y el enrutamiento top-8 sobre 128 expertos permiten razonamiento iterativo en hardware de consumo sin GPU dedicada.
+- Educación y demos de arquitecturas MoE en bucle: el modelo ilustra el patrón looped transformer con pesos compartidos entre visitas, útil para explicar eficiencia paramétrica en cursos y talleres.
+- Validación de paridad entre backends: la paridad verificada entre WebGPU y MLX (72/72 en greedy) permite usar el checkpoint para testear implementaciones de kernels WebGPU y Metal.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluación MLX/Metal con N=400 y KL de profesor sobre 32 x 512:
+Evaluación MLX/Metal con N = 400 y KL frente al profesor sobre 32 × 512:
 
-| Modelo (evaluación MLX/Metal) | Disco GiB (% VI-2b) | bpw efectivos | KL profesor (nats) | GSM8K (N=120) | MBPP (N=80) | ARC+STEM (N=160) | Tool-JSON (N=40) | Pooled-400 |
+| Modelo (eval MLX/Metal) | Disco GiB (% VI-2b) | bpw efectivos | KL profesor (nats) | GSM8K (N=120) | MBPP (N=80) | ARC+STEM (N=160) | Tool-JSON (N=40) | Pooled-400 |
 |---|---|---|---|---|---|---|---|---|
-| GT-VQ4D Act II (Hot-36+LRU-6 + GT-KV) | 6,708 (74,0%) | 2,201 | 0,14509 | 80,00% (96/120) | 65,00% (52/80) | 72,50% (116/160) | 100,00% (40/40) | 76,00% (304/400) |
-| GT-VQ4D Act II (Full-128) | 6,708 (74,0%) | 2,201 | 0,14406 | 72,50% (87/120) | 65,00% (52/80) | 75,00% (120/160) | 100,00% (40/40) | 74,75% (299/400) |
-| VI_Uniform_2bit (MLX uniforme 2 bits) | 9,063 (100,0%) | 2,974 | 0,10930 | 39,17% (47/120) | 63,75% (51/80) | 73,75% (118/160) | 100,00% (40/40) | 64,00% (256/400) |
-| GT_MLX_2bit_DropIn (base MLX 2 bits ajustado) | 9,061 (100,0%) | 2,973 | 0,07506 | 91,67% (110/120) | 62,50% (50/80) | 78,75% (126/160) | 90,00% (36/40) | 80,50% (322/400) |
-| VI_Uniform_3bit (MLX uniforme 3 bits) | 11,911 (131,4%) | 3,908 | 0,02296 | 65,83% (79/120) | 66,25% (53/80) | 78,75% (126/160) | 100,00% (40/40) | 74,50% (298/400) |
+| GT-VQ4D Act II (Hot-36+LRU-6 + GT-KV) | 6,708 (74,0%) | 2,201 | 0,14509 | 80,00% (96/120) | 65,00% (52/80) | 72,50% (116/160) | 100,00% (40/40) | no disponible en el extracto |
+| GT-VQ4D HighIQ v2 (main, commit 25cefac) | 6,7084 | no disponible | 0,0928 | 73,3% (GSM8K-120) | no disponible | 90,0% (ARC-Challenge-80) | 100% (40/40) | no disponible |
+| VI_Uniform_2bit (referencia) | 9,0633 | no disponible | 0,1093 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Rendimiento en navegador (Chrome WebGPU sobre M4 Pro, media de 3 prompts):
+Notas de la evaluación: la puerta preregistrada `W20-2` fue falsada; `Full-128` no alcanzó el suelo de 78% en GSM8K (72,50%) y ambos modos superaron el techo de 0,12 nats de KL (`Full-128 = 0,1441`, `Hot-36+GT-KV = 0,1451` frente a `VI_Uniform_2bit = 0,1093`; menor KL es mejor).
+
+Rendimiento en Chrome WebGPU (Apple Silicon M4 Pro, media de 3 prompts de 32, 32 y 8 tokens generados):
 
 | Modo | Prefill (tok/s) | Decode (tok/s) | submits/passes/mapAsync por token |
 |---|---|---|---|
 | hot_lru | 14,58 | 6,51 | 49/97/49, 50/98/49, 53/101/49 |
 | full_gpu | 17,21 | 14,29 | 1/1/1 |
 
-Paridad en navegador: 72/72 (100%) frente a la referencia greedy GT-KV de MLX; 56/72 frente a la referencia exact-KV de MLX.
+Paridad WebGPU: ambos modos coincidieron con la referencia greedy MLX GT-KV en 72/72 tokens generados. Frente a la referencia MLX exact-KV, el acuerdo fue de 56/72 (16/32 en el prompt de GSM8K, cuyo extracto de 32 tokens termina antes de la respuesta final). La compatibilidad con Safari no está verificada.
 
 ## Requisitos de hardware
 
-- VRAM/buffers GPU en modo hot_lru: 2,7781 GiB de GPUBuffers rastreados (Dense 572,34 MiB, Hot-36 1.738,97 MiB, LRU 343,35 MiB, KV 173,06 MiB, Scratch 17,05 MiB) más 4,34 GiB de shards fríos en host y 114,26 MiB de embeddings.
-- VRAM/buffers GPU en modo full_gpu: 6,7695 GiB de GPUBuffers rastreados.
-- Residencia en MLX: 2,54 GiB para Hot-36+GT-KV y 6,60 GiB para Full-128.
-- GPU recomendadas: Apple Silicon con memoria unificada (probado en M4 Pro con backend Metal y flags experimentales de WebGPU). No se dispone de datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo con memoria unificada de 16 GB o superior en modo hot_lru; el modo full_gpu requiere al menos 8 GB dedicados a buffers WebGPU.
-- Opciones de despliegue: motor WebGPU/WGSL propio con streaming desde Hugging Face Hub y caché OPFS; MLX para la referencia en Apple Silicon. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 17,21 tok/s de prefill y 14,29 tok/s de decode en full_gpu; 14,58 tok/s de prefill y 6,51 tok/s de decode en hot_lru sobre M4 Pro. Safari no verificado.
+- VRAM/buffers GPU en modo `hot_lru`: 2,7781 GiB de `GPUBuffer` rastreados (Dense 572,34 MiB, Hot-36 1.738,97 MiB, LRU 343,35 MiB, KV 173,06 MiB, Scratch 17,05 MiB) más 4,34 GiB de memoria host en CPU para shards fríos y 114,26 MiB de embeddings.
+- VRAM/buffers GPU en modo `full_gpu`: 6,7695 GiB de `GPUBuffer` rastreados, sin readbacks intermedios por token.
+- Tamaño total del checkpoint en disco: 6,7084 GiB en 35 shards, con shard máximo de 228 MiB.
+- Cabe en GPU de consumo: sí, en Apple Silicon con memoria unificada (probado en M4 Pro); no se han publicado pruebas en GPUs NVIDIA o AMD.
+- Opciones de despliegue: MLX/Metal en Apple Silicon, WebGPU en Chrome (flags experimentales de WebGPU), y streaming desde Hugging Face Hub con HTTP Range y caché OPFS.
+- Latencia y throughput: 14,58 tok/s de prefill y 6,51 tok/s de decode en `hot_lru`; 17,21 tok/s de prefill y 14,29 tok/s de decode en `full_gpu` (Chrome WebGPU, M4 Pro).
+- Memoria JS reportada por Chrome: 9.038,98 MiB de heap tras la carga y 4.614,58 MiB en la muestra final (muestras de heap, no RSS del proceso).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | GSM8K | MBPP | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Inkling-2-Mini-GT-VQ4D-WebGPU (Hot-36) | 26,18B texto | no disponible | GT-VQ4D 4 bits (2,201 bpw) | 80,00% | 65,00% | Apache 2.0 | Hugging Face, 56 descargas |
-| Inkling-2-Mini-GT-VQ4D-WebGPU (Full-128) | 26,18B texto | no disponible | GT-VQ4D 4 bits (2,201 bpw) | 72,50% | 65,00% | Apache 2.0 | Hugging Face |
-| VI_Uniform_2bit (MLX) | 26,18B texto | no disponible | Uniforme 2 bits (2,974 bpw) | 39,17% | 63,75% | Apache 2.0 | MLX |
-| GT_MLX_2bit_DropIn | 26,18B texto | no disponible | MLX 2 bits ajustado (2,973 bpw) | 91,67% | 62,50% | Apache 2.0 | MLX |
-| VI_Uniform_3bit (MLX) | 26,18B texto | no disponible | Uniforme 3 bits (3,908 bpw) | 65,83% | 66,25% | Apache 2.0 | MLX |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-GT-VQ4D-WebGPU | 26,18B texto (26,4B base) | no disponible | GSM8K 80,00%, MBPP 65,00%, ARC+STEM 72,50%, Tool-JSON 100% (Act II); HighIQ v2: GSM8K 73,3%, ARC-Challenge 90,0% | Apache 2.0 | Hugging Face, WebGPU, MLX |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B | no disponible | no disponible | no disponible en la información proporcionada | Hugging Face |
+| VI_Uniform_2bit (referencia de cuantización) | no disponible | no disponible | KL profesor 0,1093 nats (mejor que GT-VQ4D Act II) | no disponible | no disponible |
+| VI_Uniform_3bit (referencia de cuantización) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks de modelos alternativos de la misma categoría en la información proporcionada; la comparativa se limita a las variantes de cuantización del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- El autor declara falsificada la puerta preregistrada W20-2: Full-128 no alcanzó el 78% en GSM8K (72,50%) y ambas configuraciones superaron el techo de 0,12 nats de KL de profesor (0,1441 y 0,1451 frente a 0,1093 de VI_Uniform_2bit).
-- El modelo GT_MLX_2bit_DropIn, con mayor tamaño en disco (9,061 GiB), obtiene mejores resultados globales (80,50% en Pooled-400) que GT-VQ4D (76,00%), por lo que la compresión no es gratuita en precisión.
-- La evaluación de precisión y KL se realizó en MLX/Metal, no en WebGPU; los resultados en navegador solo cubren paridad de 3 prompts y throughput.
-- Safari no está verificado; solo se probó Chrome headless con flags experimentales de WebGPU.
-- El modo hot_lru depende de memoria unificada CPU/GPU de Apple Silicon; en otras plataformas el rendimiento y la viabilidad pueden diferir.
-- Las cifras de memoria de Chrome son muestras de heap JS, no RSS del proceso ni pico medido.
-- No se dispone de información sobre sesgos, idiomas soportados ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
-- Riesgo de alucinación y degradación en contextos largos no cuantificado en la información disponible.
-- El repositorio tiene 56 descargas y 0 likes, con fecha de creación en 2026, lo que indica una validación comunitaria muy limitada.
+- La puerta preregistrada `W20-2` fue falsada: `Full-128` no alcanzó el suelo de 78% en GSM8K (72,50%) y ambos modos superaron el techo de 0,12 nats de KL frente al profesor.
+- El modo `hot_lru` degrada el rendimiento frente a `full_gpu` (6,51 frente a 14,29 tok/s de decode) y requiere 4,34 GiB adicionales de memoria host para shards fríos.
+- La compatibilidad con Safari no está verificada; las pruebas se realizaron en Chrome headless con flags experimentales de WebGPU.
+- La paridad frente a la referencia MLX exact-KV es parcial (56/72 tokens), con desacuerdo concentrado en el prompt de GSM8K cuyo extracto termina antes de la respuesta final.
+- Las métricas de precisión (N = 400) y KL se midieron en MLX/Metal, no en WebGPU; el rendimiento en navegador puede diferir.
+- No se dispone de información sobre sesgos, idiomas soportados ni datos de entrenamiento del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` tiene licencia no disponible en la información proporcionada; conviene verificar las restricciones del modelo original antes de uso en producción.
+- El checkpoint está cuantizado a 2,201 bpw efectivos, con pérdida de calidad medible frente al profesor (KL de 0,0928 a 0,1451 nats según variante).
+- El tamaño de shard máximo (228 MiB) y los límites de `maxBufferSize` y `maxStorageBufferBindingSize` del adaptador WebGPU condicionan la viabilidad en GPUs con límites reducidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/scasella91/Inkling-2-Mini-GT-VQ4D-WebGPU
+- Hugging Face: https://huggingface.co/scasella91/Inkling-2-Mini-GT-VQ4D-WebGPU
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Demo en navegador (Space): https://huggingface.co/spaces/scasella91/Inkling-2-Mini-WebGPU-Studio
+- Inkling Atlas (studio de interpretabilidad): https://huggingface.co/spaces/scasella91/Inkling-Atlas
+- App standalone de Inkling Atlas: https://scasella91-inkling-atlas.static.hf.space/
+- Inkling-2-Mini GT-VQ4D WebGPU Studio: https://huggingface.co/spaces/scasella91/Inkling-2-Mini-WebGPU-Studio

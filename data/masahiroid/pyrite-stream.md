@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Pyrite-stream es un motor de inferencia para modelos Mixture-of-Experts (MoE) sobre Apple Silicon, publicado por Masahiro Nakatsugawa (n.p.minerva & Co. / AntenneFrance) bajo el paraguas del "Project Pyrite Phase 2: MoE-Stream Engine". No se trata de un modelo con pesos propios entrenados desde cero, sino de un runtime empaquetado como repositorio de Hugging Face con librería MLX que permite ejecutar modelos MoE de gran tamano (Mixtral-8x22B-Instruct de 141B parametros, DeepSeek-Coder-V2-Lite de 15,7B) en Macs con 16 GB de memoria unificada mediante streaming de expertos desde NVMe.
+Pyrite-stream (Project Pyrite Phase 2: MoE-Stream Engine) es un motor de inferencia publicado por Masahiro Nakatsugawa (n.p.minerva & Co. / AntenneFrance) en el repositorio `masahiroid/pyrite-stream` de Hugging Face. No es un modelo de pesos entrenado por el autor, sino una implementación de inferencia en MLX que permite ejecutar modelos Mixture-of-Experts (MoE) de gran tamaño (hasta 141B parámetros, como Mixtral-8x22B-Instruct, o 15.7B como DeepSeek-Coder-V2-Lite) en Macs con Apple Silicon de 16 GB de RAM.
 
-El problema que aborda es el coste de memoria de los MoE: en lugar de mantener todos los pesos residentes, el motor separa el "working set" estatico (attention, LayerNorm/RMSNorm, routers de gating, embeddings y LM head) del conjunto dinamico de expertos enrutados. Solo los Top-K expertos activos por token se cargan bajo demanda desde SSD mediante `mmap` con slicing de bytes cero-copia (latencia reportada de 68 microsegundos) y una cache LRU en memoria. El autor cifra reducciones de RAM del 83% al 98% frente a la inferencia convencional.
+El mecanismo consiste en separar el conjunto residente estático (atención, LayerNorms, routers de gating, embeddings y LM head) de los expertos enrutados dinámicamente, y transmitir solo los expertos Top-K activos desde el SSD NVMe a la memoria unificada mediante `mmap` con slicing de bytes sin copia y una caché LRU en memoria. El autor reporta un uso de RAM de 1,55–2,01 GB para DeepSeek-Coder-V2-Lite y de 2,84–3,61 GB para Mixtral-8x22B-Instruct, con una velocidad de generación de 2,83 tok/s en el primer caso sobre un Apple M2 Pro de 16 GB.
 
-La relevancia actual es que propone una via para ejecutar modelos de 100B+ parametros en hardware de consumo Apple (Mac mini, MacBook Air) sin GPU dedicada, algo que hasta ahora requeria estaciones de trabajo con 80-300 GB de RAM o multiples H100. El repositorio, sin embargo, tiene 0 descargas y 0 likes en el momento de la consulta, el tamano del repo es de 0,0 GB y no incluye pesos de modelo, por lo que debe evaluarse como propuesta tecnica y no como artefacto listo para produccion.
+La relevancia radica en que reduce drásticamente la barrera de hardware para modelos MoE de gran escala, aunque el repositorio figura con tamaño 0,0 GB, 0 descargas y 0 likes, y la información disponible proviene únicamente de la model card y los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de inferencia MoE con streaming de expertos por NVMe; soporta arquitecturas Mixtral (8x22B) y DeepSeek (MLA/GQA, shared experts) sobre backend MLX/Metal |
-| Parametros totales | No aplica al motor; modelos soportados: 141,0B (Mixtral-8x22B-Instruct) y 15,7B (DeepSeek-Coder-V2-Lite) |
-| Parametros activos | Mixtral: Top-2 de 8 expertos; DeepSeek-Coder-V2-Lite: Top-6 de 64 expertos (segun model card) |
+| Arquitectura | Motor de inferencia MLX para modelos MoE (Mixtral, DeepSeek); no es un modelo propio |
+| Parametros totales | No disponible (el motor soporta modelos de 15,7B a 141B) |
+| Parametros activos | No disponible (Top-K configurable: K=2/8 en Mixtral, K=6/64 en DeepSeek-Coder-V2-Lite) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits mencionado para calculo de tamano de experto (~150 MB por experto en Mixtral); no se detallan otros formatos |
+| Tipos de cuantizacion | 4 bits mencionado en los cálculos de la model card; no se detallan otros formatos |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors con slicing por offsets de bytes; no incluye pesos en el repositorio (0,0 GB) |
+| Formato de pesos | Safetensors (slicing por bytes sobre shards); backend MLX / Metal 4 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado, sino un motor de ejecucion. La arquitectura subyacente es un transformer MoE con enrutamiento Top-K: en Mixtral-8x22B se activan 2 de 8 expertos por token y en DeepSeek-Coder-V2-Lite 6 de 64, ademas de 2 expertos compartidos en el caso de DeepSeek. El motor divide la memoria en una zona residente (~1,5 GB para DeepSeek, ~2,3 GB para Mixtral-8x22B) que aloja atencion multi-cabeza (con MLA o GQA segun el modelo), RMSNorm, matrices de gating, embeddings y LM head, y una zona dinamica que contiene solo los tensores de los expertos activos.
+El proyecto no entrena un modelo: implementa un motor de streaming de expertos para arquitecturas MoE. El diseño divide la ejecución en dos zonas. La zona residente en RAM (aproximadamente 1,5 GB para DeepSeek y 2,3 GB para Mixtral-8x22B) contiene la atención multi-cabeza (MLA/GQA), RMSNorm, las matrices de gating del router, los embeddings, el LM head y, en DeepSeek, los expertos compartidos. La zona dinámica contiene solo los expertos Top-K activos por token, extraídos del SSD mediante `mmap` con cálculo de límites lineales de bytes por experto.
 
-La innovacion tecnica principal es el streaming bajo demanda desde NVMe mediante `mmap` con calculo de offsets lineales por experto (`Offset = Base + e × TotalBytes / N_experts`), lo que evita cargar shards completos de safetensors y permite extraer un experto en 68 microsegundos directamente a buffers de memoria unificada de Metal sin asignacion intermedia en heap. Se anade una cache LRU de expertos en memoria (2 a 4 expertos por capa) con tasa de acierto reportada del 40% al 60% en generacion secuencial, reduciendo el I/O por token a ~1,0-1,5 GB. No se dispone de informacion sobre datos de entrenamiento, tokens, RLHF/DPO ni proceso de alineacion, ya que el autor no entrena modelos en este repositorio.
+La innovación técnica declarada es la extracción zero-copy con latencia de 68 microsegundos por experto directamente en buffers de memoria unificada de Metal, combinada con una caché LRU en memoria (ring cache) que, según el autor, alcanza una tasa de acierto del 40–60 % en generación secuencial de código o texto, reduciendo el I/O real por token a aproximadamente 1,0–1,5 GB. El autor compara este enfoque con motores de offloading denso como AirLLM, que reporta ~0,07 tok/s (14 s/token) al leer secuencialmente todos los parámetros de un modelo denso de 70B. No se dispone de información sobre datos de entrenamiento, RLHF, DPO ni procesos de ajuste, al no tratarse de un modelo entrenado.
 
 ## Capacidades
 
-- Ejecucion de modelos MoE de gran escala (hasta 141B parametros) en Apple Silicon con 16 GB de memoria unificada.
-- Streaming de expertos Top-K desde NVMe con slicing cero-copia y cache LRU.
-- Soporte de arquitecturas Mixtral (8x22B) y DeepSeek (MLA/GQA, shared experts, 64 expertos).
-- Backend MLX sobre Metal 4, orientado a chips de la serie M.
-- Generacion de texto (pipeline text-generation) heredada de los modelos subyacentes.
-- Verificacion de forward pass completo de 56 capas en Mixtral-8x22B segun la model card.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking propias del motor.
-- Capacidades multilingues: no disponibles (dependen del modelo base cargado).
+- Generación de texto autoregresiva sobre modelos MoE (Mixtral-8x22B-Instruct, DeepSeek-Coder-V2-Lite).
+- Ejecución de modelos de hasta 141B parámetros en equipos con 16 GB de RAM mediante streaming de expertos desde NVMe.
+- Extracción zero-copy de tensores de expertos con `mmap` y slicing por bytes (68 µs declarados).
+- Caché LRU en memoria de expertos con tasa de acierto declarada del 40–60 % en generación secuencial.
+- Soporte de modelos con expertos compartidos (DeepSeek) y con atención MLA/GQA.
+- Backend MLX sobre Apple Metal 4 para Apple Silicon.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Experimentacion con MoE de gran escala en portatiles: un MacBook Air o Mac mini de 16 GB puede ejecutar Mixtral-8x22B-Instruct con ~12 GB de RAM libre, lo que permite investigar comportamiento de modelos 141B sin acceso a clústeres.
-- Prototipado de aplicaciones de codigo con DeepSeek-Coder-V2-Lite: el motor lo ejecuta en 1,55-2,01 GB de RAM a 2,83 tok/s, adecuado para pruebas funcionales de asistentes de codigo en local antes de desplegar en servidor.
-- Desarrollo y depuracion de pipelines MoE: al separar working set residente y dinamico, permite instrumentar que expertos se activan por token y validar estrategias de enrutamiento sin cargar el modelo completo.
-- Educacion e investigacion: reproducir el forward pass de un modelo de 141B en hardware de consumo facilita docencia sobre arquitecturas MoE y sparsity.
-- Evaluacion comparativa de modelos MoE en Apple Silicon: sirve como banco de pruebas para medir tasas de acierto de cache LRU y latencias de I/O NVMe con distintos tamanos de cache.
-- Inferencia de baja concurrencia en local: para tareas de generacion offline (resumen, borradores, analisis de documentos) donde 2,83 tok/s es aceptable y se prioriza no enviar datos a la nube.
-- No es adecuado para servicios de produccion con alta concurrencia o baja latencia, dado el throughput reportado.
+- Ejecución local de Mixtral-8x22B-Instruct en un Mac de 16 GB: el motor mantiene ~2,3 GB residentes y transmite los expertos Top-2 activos desde el SSD, permitiendo generar texto con un modelo de 141B en un portátil de consumo.
+- Prototipado de aplicaciones con DeepSeek-Coder-V2-Lite en MacBook Air: con 1,55–2,01 GB de RAM ocupada y 2,83 tok/s, es viable para asistencia de código interactiva en entornos sin GPU dedicada.
+- Evaluación e investigación de arquitecturas MoE: permite inspeccionar el comportamiento de routers y expertos sin disponer de un clúster multi-GPU, útil para estudiar sparsity y patrones de activación.
+- Despliegue en entornos con restricciones de memoria: escenarios donde el presupuesto de RAM es inferior a 4 GB y no se puede recurrir a cuantización agresiva ni a modelos densos pequeños.
+- Pruebas de concepto de inferencia con modelos de gran escala en hardware Apple Silicon: validación de pipelines MLX y Metal antes de migrar a infraestructura con GPU NVIDIA.
+- Generación de texto por lotes en segundo plano: con 12 GB de RAM libre en un equipo de 16 GB, el motor puede convivir con otras aplicaciones de escritorio mientras genera con modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son mediciones de memoria y velocidad en un Apple M2 Pro de 16 GB, no benchmarks de calidad (MMLU, HumanEval, GSM8K) de los modelos subyacentes.
+Datos declarados por el autor en la model card, medidos sobre un Apple M2 Pro de 16 GB:
 
-| Modelo | Parametros totales | RAM estandar requerida | RAM con Pyrite MoE-Stream | Reduccion | Velocidad |
+| Modelo | Parametros totales | RAM estandar requerida | RAM con Pyrite MoE-Stream | Reduccion de RAM | Velocidad |
 |---|---|---|---|---|---|
-| DeepSeek-Coder-V2-Lite | 15,7B (64 expertos) | 12-32 GB | 1,55-2,01 GB | 83%-93% | 2,83 tok/s |
-| Mixtral-8x22B-Instruct | 141,0B (8 expertos) | 80-280 GB | 2,84-3,61 GB | 95%-98% | Forward pass de 56 capas verificado (tok/s no reportado) |
+| DeepSeek-Coder-V2-Lite | 15,7B (64 expertos) | 12–32 GB | 1,55–2,01 GB | 83–93 % | 2,83 tok/s |
+| Mixtral-8x22B-Instruct | 141,0B (8 expertos) | 80–280 GB | 2,84–3,61 GB | 95–98 % | Forward pass completo de 56 capas verificado |
 
-Datos adicionales: latencia de extraccion de experto de 0,068 ms (68 µs); tasa de acierto de cache LRU del 40%-60%; I/O por token reducido a ~1,0-1,5 GB. No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- RAM: 16 GB de memoria unificada en Apple Silicon; consumo del motor de 1,55-3,61 GB segun modelo, dejando >12 GB libres.
-- Almacenamiento: SSD NVMe con espacio para los pesos completos (70-280 GB en disco para Mixtral-8x22B; el repositorio en si ocupa 0,0 GB porque no incluye pesos).
-- GPU: no requiere GPU dedicada; usa la GPU integrada Apple vía Metal 4 y MLX. Verificado en Apple M2 Pro; no se documentan pruebas en M1, M3, M4 ni en Mac Studio.
-- No cabe en GPUs consumer NVIDIA (RTX 4090, etc.) porque el backend es MLX/Metal especifico de Apple Silicon.
-- Despliegue: exclusivamente mediante MLX; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 2,83 tok/s en DeepSeek-Coder-V2-Lite sobre M2 Pro de 16 GB; para Mixtral-8x22B no se reporta tok/s, solo la verificacion del forward pass completo.
+- VRAM/RAM estimada para inferencia: 1,55–2,01 GB para DeepSeek-Coder-V2-Lite y 2,84–3,61 GB para Mixtral-8x22B-Instruct, según la model card.
+- Hardware objetivo: Apple Silicon con memoria unificada y Metal 4; el benchmark se realizó en un Apple M2 Pro de 16 GB.
+- Almacenamiento: SSD NVMe con espacio para los pesos completos (70–280 GB en disco para Mixtral-8x22B según la model card).
+- Cabe en GPU de consumo: sí, en Macs de 16 GB; no se documenta soporte para GPU NVIDIA ni CUDA.
+- Opciones de despliegue: librería MLX (backend Metal); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2,83 tok/s para DeepSeek-Coder-V2-Lite; para Mixtral-8x22B solo se declara la verificación del forward pass de 56 capas, sin cifra de velocidad.
 
 ## Comparativa con modelos similares
 
-| Solucion | Enfoque | Parametros soportados | RAM requerida | Hardware | Licencia |
-|---|---|---|---|---|---|
-| Pyrite-stream (este repo) | Streaming de expertos MoE por NVMe sobre MLX | Hasta 141B (Mixtral-8x22B) | 1,55-3,61 GB | Apple Silicon 16 GB | Apache 2.0 |
-| AirLLM | Offloading de modelo completo por capas | Denso (p. ej. Llama-3-70B) | Depende del modelo | Multiples backends | No disponible en la informacion |
-| Inferencia MoE estandar (p. ej. llama.cpp) | Pesos residentes o cuantizados en RAM/VRAM | Limitado por memoria disponible | 12-32 GB (DeepSeek-Lite), 80-280 GB (Mixtral) | CPU/GPU/NVIDIA | Segun modelo |
-| Clúster multi-GPU (4x H100) | Paralelismo de tensor | 100B+ | 300 GB+ VRAM | Servidor | Segun modelo |
+| Aspecto | Pyrite MoE-Stream | AirLLM (referencia citada) | Inferencia estándar MLX |
+|---|---|---|---|
+| Tipo | Motor de streaming de expertos MoE | Motor de offloading de modelos densos | Runtime de inferencia MLX |
+| RAM requerida | 1,55–3,61 GB para modelos de 15,7B–141B | ~70 GB de lectura secuencial por token en densos de 70B | RAM completa del modelo |
+| Velocidad declarada | 2,83 tok/s (DeepSeek-Coder-V2-Lite, M2 Pro 16 GB) | ~0,07 tok/s (14 s/token) | No disponible |
+| Licencia | Apache 2.0 | No disponible en la información | MIT (MLX) |
+| Disponibilidad | Repositorio HF con 0 descargas y 0 likes | Proyecto público en GitHub | Ampliamente disponible |
 
-La comparativa se limita a lo citado en la model card; no se dispone de datos verificables de terceros sobre el rendimiento relativo de Pyrite-stream frente a estas alternativas mas alla de las cifras del propio autor.
+No se dispone de datos suficientes para comparar con otros motores de streaming de expertos (por ejemplo, implementaciones de offloading MoE en CUDA) más allá de la referencia a AirLLM incluida en la model card.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin adopcion: 0 descargas y 0 likes en Hugging Face; sin validacion independiente de las cifras reportadas.
-- El repositorio no contiene pesos (0,0 GB): es un motor, no un modelo listo para usar; el usuario debe aportar los safetensors de Mixtral o DeepSeek por separado.
-- Rendimiento muy bajo: 2,83 tok/s en DeepSeek-Coder-V2-Lite sobre M2 Pro; inviable para interaccion en tiempo real o produccion con concurrencia.
-- Dependencia de SSD NVMe rapido y de su vida util: el streaming continuo de 1,0-1,5 GB por token genera I/O intensivo y desgaste del disco a largo plazo.
-- Solo Apple Silicon con MLX/Metal; no hay soporte para NVIDIA, AMD ni CPU x86.
-- Las cifras de acierto de cache (40%-60%) y latencia (68 µs) son del autor y no han sido replicadas de forma independiente.
-- No se documentan sesgos, tasas de alucinacion ni comportamiento multilingue del motor; dependen enteramente del modelo base cargado.
-- Licencia Apache 2.0 permite uso comercial del motor, pero los pesos de los modelos subyacentes (Mixtral, DeepSeek) tienen sus propias licencias que deben respetarse.
-- No se especifican longitudes de contexto soportadas ni limites de la cache LRU bajo contextos largos o prompts con alta dispersion de expertos.
-- Ausencia de datos sobre datos de entrenamiento, alineacion o evaluacion de calidad; no debe interpretarse como un modelo nuevo con capacidades propias.
+- El repositorio figura con tamaño 0,0 GB, 0 descargas y 0 likes; no hay evidencia pública de uso ni de mantenimiento más allá de los metadatos.
+- Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; solo se publica velocidad para DeepSeek-Coder-V2-Lite y no hay métricas de calidad.
+- El rendimiento depende fuertemente del SSD NVMe: la tasa de acierto de la caché LRU (40–60 % declarada) y el ancho de banda de disco condicionan la latencia real.
+- Solo soporta Apple Silicon y Metal 4; no hay soporte documentado para CUDA, ROCm ni CPU x86.
+- La cuantización mencionada es de 4 bits; no se detallan otros formatos ni su impacto en calidad.
+- No se documentan idiomas soportados, longitud de contexto ni sesgos conocidos.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia de los modelos base que se carguen (Mixtral y DeepSeek tienen sus propias condiciones).
+- Riesgo de alucinación: inherente a los modelos base; el motor no añade mecanismos de mitigación.
+- La model card está parcialmente truncada en la información proporcionada, por lo que pueden existir detalles adicionales no recogidos aquí.
 
 ## Enlaces
 
@@ -98,4 +96,4 @@ La comparativa se limita a lo citado en la model card; no se dispone de datos ve
 - Preprint DOI: https://doi.org/10.5281/zenodo.23811995
 - Registro Zenodo: https://zenodo.org/records/23811995
 - ORCID del autor: https://orcid.org/0009-0000-3224-0103
-- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- README en japonés: README.ja.md (referenciado en la model card, sin URL directa disponible)

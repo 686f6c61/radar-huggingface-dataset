@@ -1,103 +1,97 @@
 # WhiteHades/manga-ocr-browser
 
-# manga-ocr-browser (WhiteHades)
-
 ## Resumen
 
-manga-ocr-browser es una redistribucion optimizada para descarga de los pesos ONNX cuantizados a int8 de kha-white/manga-ocr-base, un modelo de reconocimiento optico de caracteres (OCR) especializado en texto japones presente en paginas de manga. El autor, WhiteHades, no reentrena ni modifica los pesos: toma los exports q8 ya publicados por onnx-community y los comprime con gzip, reduciendo la descarga combinada de encoder y decoder de 116,6 MB a 95,5 MB. El repositorio ocupa 0,1 GB e incluye los ficheros `.onnx.gz`, el `vocab.txt` y ficheros auxiliares (`models.json`, `packed.json`) con tamanos y sumas de verificacion.
+manga-ocr-browser es un paquete de modelos ONNX publicados por WhiteHades, pensado para que la aplicacion de lectura readest cargue en el navegador la deteccion y el reconocimiento de texto de manga y paginas escaneadas. No es un modelo entrenado desde cero: agrupa en una revision fijada el detector de lineas Kellenok PP-OCRv6 manga v0.3 y tres lectores de linea (CJK japones/chino, tailandes y tamil) derivados de PP-OCRv6 manga y PP-OCRv5 mobile.
 
-El objetivo es practico: hacer viable la inferencia OCR en el navegador mediante ONNX Runtime Web, donde cada megabyte de descarga afecta directamente al tiempo de carga inicial. El caso de uso declarado por el autor es el lector readest, que utiliza el modelo como segunda pasada para reintentar lineas cuya prediccion inicial resulta dudosa. La licencia Apache-2.0 y el formato ONNX lo hacen integrable en aplicaciones web comerciales sin dependencia de backend.
+El objetivo es practico: ofrecer un pipeline OCR ligero, ejecutable con ONNX Runtime Web o ONNX Runtime, con pesos en float16 que se convierten a float32 al cargar, lo que reduce a la mitad el tamano de cada archivo respecto a los modelos de origen. El repositorio ocupa 0,3 GB en total y los modelos individuales van de 1,0 MB (detector) a 10,7 MB (lector CJK).
 
-Se trata de un modelo de nicho, con 0 descargas y 0 likes en el momento de la consulta, pensado exclusivamente para japones. Su relevancia no esta en capacidades generativas, sino en el empaquetado: demuestra como comprimir exports ONNX cuantizados para despliegues en cliente sin alterar ni los pesos ni el consumo de memoria en tiempo de inferencia.
+Su relevancia actual es acotada: se trata de un empaquetado de inferencia para navegador, con licencia Apache 2.0, orientado a un caso de uso concreto (lectura de manga en cliente) y sin datos publicados de benchmarks ni de rendimiento fuera de las pruebas del propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder en formato ONNX, exportado desde kha-white/manga-ocr-base; el repositorio distribuye dos grafos separados (encoder y decoder). Detalle interno no disponible en la informacion proporcionada |
-| Parametros totales | No disponible de forma explicita; los ficheros int8 sin comprimir suman 116,6 MB, lo que sugiere un orden de magnitud de 110 M de parametros (estimacion, no confirmada) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Int8 (q8) sobre ONNX; distribucion adicional comprimida con gzip (`.onnx.gz`) |
-| Idiomas soportados | Japones (ja) |
-| Licencia | Apache-2.0 (se conserva la del modelo de origen; ver `LICENSE` y `NOTICE` para atribucion) |
-| Formato de pesos | ONNX cuantizado a int8, comprimido con gzip; vocabulario en `vocab.txt` |
+| Arquitectura | No disponible (modelos ONNX de deteccion de texto y reconocimiento de linea basados en la familia PP-OCR) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; entrada de imagen `[batch, 3, 48, width]`) |
+| Tipos de cuantizacion | Pesos almacenados en float16 y convertidos a float32 en carga; computo en float32 |
+| Idiomas soportados | Japones, chino, tailandes y tamil (la etiqueta de idioma del repo solo indica `ja`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`.onnx`) con diccionarios de caracteres por lector |
 
-Datos adicionales: tarea declarada `ocr`; tamano del repositorio 0,1 GB; modelo base `kha-white/manga-ocr-base`; fecha de creacion registrada 2026-09-14 y ultima actualizacion 2026-09-14.
+Detalle de componentes:
+
+| Ruta | Modelo | Uso | Tamano |
+|---|---|---|---|
+| `det/manga_det.onnx` | Kellenok PP-OCRv6 manga v0.3 | Deteccion de lineas de texto en manga y paginas escaneadas | 1,0 MB |
+| `rec/cjk/` | Kellenok PP-OCRv6 manga v0.3 | Reconocimiento de lineas en japones y chino | 10,7 MB |
+| `rec/th/` | PaddlePaddle PP-OCRv5 mobile, tailandes | Reconocimiento de lineas en tailandes | 4,0 MB |
+| `rec/ta/` | PaddlePaddle PP-OCRv5 mobile, tamil | Reconocimiento de lineas en tamil | 4,0 MB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo. Se limita a recomprimir los exports ONNX int8 publicados por onnx-community en `manga-ocr-base-ONNX`, sin tocar los tensores. La model card es explicita: "the weights are unchanged". La unica transformacion aplicada es la compresion gzip de los dos grafos (encoder y decoder), que se descomprimen antes de cargarse en ONNX Runtime Web.
+El paquete combina un detector de lineas de texto y lectores de linea independientes, todos exportados a ONNX. El detector localiza las lineas de texto sobre la pagina; cada lector recibe recortes de linea con forma `[batch, 3, 48, width]`, normalizados en float32 al rango de menos 1 a 1 y en orden de canales BGR. La decodificacion es CTC: cada paso cubre 8 pixeles de ancho, la clase 0 es el blank de CTC, se eliminan repeticiones y blanks y cada clase `n` se mapea a la linea `n` del diccionario, reservando la clase posterior a la ultima linea para el espacio.
 
-En consecuencia, no hay informacion en esta ficha sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni el uso de RLHF o DPO: esos detalles corresponden al modelo original `kha-white/manga-ocr-base`, cuya model card documenta el preprocesado de imagen y la configuracion del decoder. La innovacion tecnica aportada aqui es exclusivamente de empaquetado y distribucion, no de arquitectura.
+No se dispone de informacion sobre el numero de tokens, la composicion del dataset ni el proceso de entrenamiento de los modelos de origen; el autor solo indica que los pesos se derivan de Kellenok PP-OCRv6 manga v0.3 y de PaddlePaddle PP-OCRv5 mobile. Las modificaciones documentadas son dos: almacenamiento en float16 con conversion a float32 en carga (aproximadamente la mitad del tamano original) y salida reducida a la clase mas probable (`ids`) y su probabilidad (`probs`) por paso, en lugar de la distribucion completa. En el lector CJK esto supone 2 valores por paso frente a 19.055, con una mejora declarada de aproximadamente 1,2x por pagina en GPU al reducir el trafico hacia CPU. El autor afirma que el reconocimiento en japones, chino, tailandes y tamil es equivalente al de los archivos de origen en las paginas de prueba de readest.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres sobre texto japones en imagenes de paginas de manga, incluyendo disposicion vertical y tipografias propias de la edicion japonesa.
-- Inferencia local en el navegador a traves de ONNX Runtime Web, sin enviar imagenes a un servidor.
-- Correccion o reintento de predicciones de baja confianza generadas por otros motores de OCR (el autor lo emplea sobre salidas de PaddleOCR).
-- Integracion en pipelines de vision por computador como modulo OCR de un solo idioma.
-- No dispone de tool calling, function calling ni soporte de agentes.
-- No dispone de modo de razonamiento (thinking), vision general, audio ni generacion de texto libre.
-- Capacidad multilingue: no; esta restringido a japones.
-- No se documentan capacidades de deteccion de layout, segmentacion de globos de dialogo ni traduccion; solo reconocimiento de texto.
+- Deteccion de lineas de texto en paginas de manga y paginas escaneadas.
+- Reconocimiento de texto en japones y chino mediante el lector CJK.
+- Reconocimiento de texto en tailandes y tamil mediante lectores dedicados.
+- Ejecucion en navegador con ONNX Runtime Web y en servidor o escritorio con ONNX Runtime.
+- Salida CTC con identificadores de clase y probabilidades por paso, adecuada para umbralizar confianza por caracter.
+- No es un modelo generativo: no tiene tool calling, modo de razonamiento, capacidades de agente ni comprension de imagen mas alla del OCR.
 
 ## Casos de uso
 
-- Lectores de manga en web (PWA): el modelo se carga en el navegador del usuario y reconoce el texto de la pagina sin backend. El ahorro de 21,1 MB en la descarga combinada (de 116,6 MB a 95,5 MB) reduce el tiempo de carga inicial en conexiones moviles.
-- Segunda pasada de OCR sobre resultados dudosos: el autor lo usa en readest para reintentar lineas en las que el motor principal (PaddleOCR) devuelve baja confianza, aprovechando que el modelo corrige parte de esos casos. La aplicacion selectiva evita el coste de ejecutarlo sobre la pagina completa.
-- Digitalizacion y busqueda full-text de colecciones escaneadas: se ejecuta por lotes en servidor con ONNX Runtime en CPU y se indexa el texto extraido para busquedas por palabra clave dentro de tomos completos.
-- Aplicaciones de aprendizaje de japones: extraccion del texto de paneles para enlazarlo con diccionarios, generar furigana o anadir traducciones emergentes sobre la imagen.
-- Accesibilidad y texto alternativo: generacion de descripciones textuales del contenido de paneles escaneados para lectores de pantalla o modos de alto contraste.
-- Archivado offline en aplicaciones de escritorio o moviles: al no requerir GPU ni servicio externo, el modelo puede empaquetarse dentro de la aplicacion y funcionar sin conexion.
-- Preprocesado en pipelines hibridos de OCR: uso como especialista en japones dentro de un sistema que enruta cada region de la imagen al motor mas adecuado segun el idioma detectado.
+- Lectura de manga en navegador: readest carga el detector y el lector CJK en el cliente y superpone el texto reconocido sobre la pagina, sin enviar imagenes a un servidor; el paquete completo de deteccion mas CJK ronda los 12 MB.
+- Traduccion asistida de manga japones: el detector segmenta las lineas y el lector CJK devuelve el texto japones con probabilidades, que pueden filtrarse por umbral antes de pasar a un traductor.
+- Digitalizacion de paginas escaneadas en aplicaciones web: el detector de 1,0 MB permite localizar lineas en el navegador y decidir que regiones enviar a un OCR de mayor calidad en servidor.
+- Procesamiento de documentos en tailandes o tamil: los lectores PP-OCRv5 mobile de 4,0 MB cubren lineas en esos idiomas con un coste de descarga bajo para aplicaciones web o moviles.
+- Indexacion y busqueda de texto en archivos de comics: el OCR en cliente permite construir un indice local de texto por pagina para busqueda dentro de la biblioteca del usuario.
+- Extraccion de texto para accesibilidad: superponer capas de texto seleccionable y compatible con lectores de pantalla sobre paginas escaneadas, usando las probabilidades por caracter para marcar zonas de baja confianza.
+- Filtrado previo en pipelines de vision: usar la deteccion de lineas como etapa barata para descartar paginas sin texto antes de invocar modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card y el repositorio asociado solo aportan evidencia cualitativa:
-
-| Observacion reportada por el autor | Detalle |
-|---|---|
-| Correccion de predicciones debiles | El modelo corrigio varias predicciones flojas de PaddleOCR en las muestras de manga del autor |
-| Introduccion de errores | En otras regiones de las mismas muestras el modelo introdujo errores que el motor principal no cometia |
-| Estrategia adoptada | Uso como reintento selectivo de lineas inciertas, no como OCR principal |
-| Limitacion observada | Las guias de lectura pequenas junto a los kanji siguen provocando errores |
-| Efecto de la compresion | El autor indica que el tiempo de inferencia y el uso de memoria no cambian respecto a los exports q8 originales |
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado por el autor es una mejora de aproximadamente 1,2x por pagina en GPU en el lector CJK, atribuida a la reduccion de la salida de 19.055 valores a 2 por paso, y la equivalencia de calidad de reconocimiento con los modelos de origen en las paginas de prueba de readest. No hay cifras de exactitud, precision ni throughput publicadas.
 
 ## Requisitos de hardware
 
-- Huella de pesos: 95,5 MB comprimidos (encoder + decoder) y 116,6 MB una vez descomprimidos en int8. La memoria en ejecucion sera algo superior a esa cifra por activaciones y buffers de ONNX Runtime; no se publica una medicion exacta.
-- GPU: no requiere GPU. La orientacion del repositorio es la ejecucion en navegador mediante ONNX Runtime Web, con backend WebAssembly (CPU) y posibilidad de usar WebGPU cuando este disponible.
-- Cabe en cualquier GPU de consumo y en la mayoria de portatiles y moviles actuales; no necesita A100, H100 ni tarjetas de gama alta.
-- Opciones de despliegue: ONNX Runtime Web en navegador (WASM/WebGPU), ONNX Runtime en servidor (CPU o GPU) para procesado por lotes, y conversion del grafo ONNX a otros runtimes si se requiere. vLLM, TGI, llama.cpp y Ollama no son aplicables porque no es un modelo de lenguaje generativo con decodificacion autoregresiva de texto libre.
-- Latencia y throughput: no disponibles. La unica referencia cuantitativa es que la compresion gzip no altera el tiempo de inferencia del export q8 original.
+- VRAM estimada: no disponible. Los modelos son pequenos (1,0 MB el detector, 10,7 MB el lector CJK, 4,0 MB cada lector tailandes y tamil) y caben con holgura en cualquier GPU consumer; el computo se realiza en float32.
+- GPU recomendadas: no hay recomendaciones publicadas. Por tamano, cualquier GPU con soporte de ONNX Runtime es suficiente; el autor menciona GPU en sus mediciones de velocidad.
+- Ejecucion en CPU y en navegador: es el escenario principal, mediante ONNX Runtime Web en el cliente.
+- Opciones de despliegue: ONNX Runtime Web y ONNX Runtime. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles salvo la mejora relativa de 1,2x por pagina en GPU para el lector CJK.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato y tamano | Cuantizacion | Idiomas | Licencia | Observaciones |
+| Modelo | Tipo | Idiomas | Tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| WhiteHades/manga-ocr-browser | ONNX `.onnx.gz`, 95,5 MB de descarga (encoder + decoder) | Int8 + gzip | Japones | Apache-2.0 | Pesos identicos a los de onnx-community; orientado a descarga en navegador |
-| onnx-community/manga-ocr-base-ONNX | ONNX sin comprimir, 116,6 MB | Int8 (q8) | Japones | Apache-2.0 | Fuente directa de los pesos del repositorio anterior; sin recomprimir |
-| kha-white/manga-ocr-base | Pesos del modelo original; formato y tamano no disponibles en esta informacion | No disponible | Japones | Apache-2.0 (segun la atribucion indicada en el repositorio derivado) | Modelo de origen; su model card documenta el preprocesado y la configuracion del decoder |
-| PaddleOCR (referencia cualitativa) | No disponible | No disponible | Multilingue | No disponible en la informacion proporcionada | Mencionado en la model card como motor principal; en las muestras del autor produjo predicciones flojas que manga-ocr corrigio parcialmente |
+| WhiteHades/manga-ocr-browser | Paquete ONNX de deteccion y reconocimiento | ja, zh, th, ta | 0,3 GB el repo; 1,0 a 10,7 MB por componente | Apache 2.0 | Pesos en float16, salida CTC reducida, orientado a navegador |
+| Kellenok/PP-OCRv6_manga | Modelo de origen (detector y lector CJK) | ja, zh | No disponible | No disponible en la informacion proporcionada | Base del detector y del lector CJK; sin las modificaciones de empaquetado |
+| PaddlePaddle PP-OCRv5 mobile (th, ta) | Lectores de linea de origen | th, ta | No disponible | No disponible en la informacion proporcionada | Base de los lectores tailandes y tamil |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de estos modelos entre si.
 
 ## Limitaciones y advertencias
 
-- Solo japones: no reconoce otros idiomas ni escritura latina de forma fiable.
-- Especifico de manga: no se ha validado sobre documentos, formularios, capturas de pantalla ni fotografia natural; su preprocesado esta pensado para paginas de este tipo de publicacion.
-- Errores conocidos: las guias de lectura (furigana y anotaciones de pequeno tamano junto a los kanji) provocan fallos de reconocimiento.
-- No es un sustituto de un OCR generalista: el propio autor lo plantea como reintento selectivo de lineas inciertas, no como motor principal, porque introduce errores en regiones que otros motores resuelven bien.
-- Cuantizacion int8: aunque no hay una comparativa publicada frente al modelo en precision completa, la cuantizacion puede degradar ligeramente la precision en caracteres poco frecuentes.
-- Sin validacion comunitaria: 0 descargas y 0 likes en la fecha de consulta, y el autor indica que las paginas de prueba empleadas permanecen privadas, por lo que no hay un conjunto de evaluacion publico que respalde el comportamiento reportado.
-- Dependencia del preprocesado del modelo de origen: hay que replicar exactamente el escalado de imagen y la configuracion del decoder documentados en `kha-white/manga-ocr-base`; un preprocesado distinto degrada el resultado.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero obliga a conservar avisos de copyright y a incluir la atribucion recogida en `LICENSE` y `NOTICE`. Al ser una redistribucion de pesos de terceros, conviene verificar tambien las condiciones del modelo original y del export de onnx-community.
-- Alucinacion: como cualquier modelo seq2seq de OCR, puede generar texto plausible que no aparece en la imagen, especialmente en regiones con ruido, tramado o bajo contraste.
-- Ausencia de soporte conversacional: no acepta instrucciones en lenguaje natural ni mantiene contexto entre llamadas; la entrada es una imagen y la salida, texto.
+- Solo se documentan cuatro idiomas (japones, chino, tailandes y tamil); no hay soporte declarado para otros.
+- La etiqueta de idioma del repositorio solo indica `ja`, aunque la model card declara `ja`, `zh`, `th` y `ta`; conviene verificar el comportamiento real por idioma.
+- No hay benchmarks publicados: la equivalencia de calidad con los modelos de origen se basa en las paginas de prueba del autor y no en una evaluacion independiente.
+- El paquete esta pensado para un caso de uso concreto (readest) y una revision fijada; no se documenta una API generica ni garantias de estabilidad entre revisiones.
+- Las revisiones anteriores contenian exportaciones de mangaocr; la revision `409d69b73523c5555edd8ab885dac7ab2cb7a467` aun las conserva, por lo que hay que fijar la revision al integrar.
+- La licencia Apache 2.0 se mantiene en modelos y diccionarios, pero se exige conservar `LICENSE` y `NOTICE` con la atribucion y los cambios realizados.
+- El reconocimiento depende de la calidad de la deteccion previa de lineas; lineas muy inclinadas, verticales o con arte superpuesto pueden degradar el resultado.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WhiteHades/manga-ocr-browser
-- Repositorio con scripts y resultados de prueba: https://github.com/WhiteHades/manga-ocr-browser
-- Export ONNX de origen (onnx-community): https://huggingface.co/onnx-community/manga-ocr-base-ONNX/tree/f9023406bb2f6b17df67bc4a327c56ecd20611f0
-- Modelo base original: https://huggingface.co/kha-white/manga-ocr-base
-- Nota: la busqueda web realizada no devolvio resultados relacionados con este modelo; los unicos enlaces relevantes son los incluidos en la model card y en la informacion del repositorio.
+- Repositorio en Hugging Face: https://huggingface.co/WhiteHades/manga-ocr-browser
+- Proyecto readest: https://github.com/readest/readest
+- Modelo base del detector y lector CJK: https://huggingface.co/Kellenok/PP-OCRv6_manga
+- Modelo base del lector tailandes: https://huggingface.co/PaddlePaddle/th_PP-OCRv5_mobile_rec_onnx
+- Modelo base del lector tamil: https://huggingface.co/PaddlePaddle/ta_PP-OCRv5_mobile_rec_onnx

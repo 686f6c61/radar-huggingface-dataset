@@ -2,104 +2,114 @@
 
 ## Resumen
 
-Foundation-005 native GGUF es un modelo de lenguaje decoder-only en ingles de 97.573.632 parametros (aproximadamente 97,6 millones) desarrollado por el investigador independiente MercuriusDream. El modelo esta entrenado especificamente para una tarea de extraccion extractiva: citar una respuesta literal a partir de un pasaje corto. No es un modelo de proposito general, sino un sistema acotado de question answering sobre contexto breve.
+`foundation005-native-gguf` es una release cuantizada del modelo `reasoning_extraction` (rama Foundation-005, checkpoint de la ejecución de entrenamiento 005) publicado por MercuriusDream. Se trata de un decodificador de 97.573.632 parámetros entrenado para una tarea muy concreta: seleccionar la evidencia relevante dentro de pasajes cortos en inglés y responder preguntas sobre ellos. No es un modelo conversacional generalista, sino un modelo de extracción de razonamiento con cinco ramas de publicación (`base`, `main`, `plain-control`, `tight-kl` y `unpinned-rep1`) que comparten tokenizador y grafo de cómputo.
 
-La relevancia de esta publicacion es mas metodologica que de rendimiento. El autor distribuye los pesos en formato GGUF no cuantizado (tensores F32) como contenedor para conservar pesos y tokenizer en un unico fichero, y advierte explicitamente de que no es compatible con llama.cpp, Ollama ni LM Studio. La arquitectura incorpora un grafo personalizado con 24 mezcladores de profundidad (depth mixers) aprendidos y dependientes del token, en lugar de las residuales convencionales de tipo Llama, lo que exige usar el runner en Python incluido en el repositorio.
+La relevancia de esta release es doble. Por un lado, ofrece seis formatos de almacenamiento (FP32, FP16, Q8_0, FP8 escalado, Q6_K y Q4_0) con mediciones abiertas de fidelidad frente a la referencia FP32. Por otro, documenta explícitamente una limitación crítica: los pesos requieren un decodificador Python nativo (`native_model.py`) y no cargan como modelos Llama estándar en llama.cpp, Ollama o LM Studio. El repositorio ocupa 8,8 GB e incluye las 30 variantes (5 ramas x 6 formatos).
 
-El contexto es muy limitado (256 tokens, de los cuales 64 se reservan para generacion) y el propio autor reporta un rendimiento modesto: en 768 pares ficticios de prueba acerto ambas preguntas en 162 casos, frente a 412 de una regla simple de solapamiento de palabras. Se trata, por tanto, de un artefacto de investigacion reproducible mas que de un modelo listo para produccion.
+El contexto de entrada está limitado a 192 tokens (incluyendo instrucción y marcadores) y la generación es greedy con un máximo de 64 pasos. Los resultados publicados son modestos: en la evaluación original, la rama `main` respondió correctamente ambas preguntas en 162 de 768 pares ficticios, frente a 412 de una regla de solapamiento de palabras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con grafo personalizado `foundation005` y 24 mezcladores de profundidad (depth mixers) aprendidos y dependientes del token |
+| Arquitectura | Decodificador transformer con 24 mezcladores de profundidad aprendidos (arquitectura ID `reasoning-extraction`); grafo de cómputo propio, no compatible con Llama estándar |
 | Parametros totales | 97.573.632 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (64 reservados para generacion) |
-| Tipos de cuantizacion | ninguno; los pesos se almacenan como F32 sin cuantizar |
-| Idiomas soportados | ingles (en) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | GGUF nativo (122 tensores F32 + tokenizer JSON embebido); tambien disponible en SafeTensors en el repo base |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 192 tokens de entrada (incluyendo instrucción y marcadores); 64 pasos de generación greedy |
+| Tipos de cuantizacion | FP32, FP16, Q8_0, FP8 E4M3FN escalado (un scale FP32 por matriz), Q6_K, Q4_0 |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | GGUF (5 formatos) y SafeTensors (FP8 E4M3FN con `tokenizer.json` separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder de 97,6 millones de parametros con una modificacion estructural respecto al transformer convencional: sustituye las conexiones residuales estandar de tipo Llama por 24 mezcladores de profundidad aprendidos y dependientes del token. El autor subraya que reemplazar estos mezcladores por residuales ordinarias cambia el computo, por lo que el modelo requiere un grafo de ejecucion propio (`native_model.py`) y no puede cargarse con implementaciones genericas de GGUF.
+El modelo es un decodificador de ~97,6 M de parámetros con un grafo de cómputo propio identificado como `reasoning-extraction`. Incluye 49 matrices y 73 vectores; los vectores permanecen en FP32 en todas las variantes cuantizadas, incluidos los parámetros de los 24 mezcladores de profundidad aprendidos. El tokenizador se almacena bajo la clave `reasoning-extraction.tokenizer_json` y el runner acepta también las cabeceras originales `foundation005`.
 
-El entrenamiento parte del checkpoint `MercuriusDream/reasoning_extraction` (rama `main`, commit `461e507`) y se basa en una adaptacion del dataset publico "Your thoughts on AI, public release v1" del Anthropic Institute, con entrenamiento continuado sobre pasajes ficticios. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El paquete GGUF es una conversion de los pesos originales verificada tensor a tensor y tokenizer a tokenizer, con hashes SHA-256 publicados para reproducibilidad.
+Las cinco ramas comparten el checkpoint Foundation-005 de la ejecución de entrenamiento 005. La rama `base` contiene ese checkpoint antes del entrenamiento de citación; las otras cuatro (`main`, `plain-control`, `tight-kl`, `unpinned-rep1`) continúan desde él con ejemplos sintéticos. La tarea de entrenamiento es seleccionar evidencia de pasajes cortos en inglés y responder preguntas sobre ellos. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+
+La innovación técnica destacable de esta release es el protocolo de verificación de precisión: el autor restauró cada variante a FP32 en CPU antes de evaluar, verificó todos los valores FP32 GGUF y el tokenizador contra la release SafeTensors pública, y publicó mediciones abiertas (`precision.json`, `probes.json`) con 24 pasajes ficticios nuevos, dos órdenes y dos preguntas (48 pares) comparando la elección de siguiente token frente a la predicción FP32.
 
 ## Capacidades
 
-- Generacion de texto extractiva: responde a una pregunta citando literalmente una frase del pasaje proporcionado.
-- Question answering sobre contexto corto (hasta 256 tokens en total, 64 para la respuesta).
-- Ejecucion en CPU sin red ni dependencia de Transformers, usando el runner incluido.
-- No dispone de tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No soporta vision, audio ni modo thinking.
-- Multilingue: no; solo ingles.
-- No es un modelo conversacional multi-turno.
+- Extracción de evidencia: selecciona la frase o fragmento relevante dentro de un pasaje corto en inglés para responder una pregunta dada.
+- Respuesta a preguntas sobre pasajes: genera una respuesta corta a partir del pasaje y la pregunta, con instrucción y marcadores incluidos en el límite de 192 tokens.
+- Generación greedy determinista: el runner reserva 64 pasos de generación incluyendo el token de parada.
+- Ejecución offline: la inferencia funciona sin red tras la instalación.
+- No soporta tool calling ni function calling (no documentado).
+- No soporta agentes ni razonamiento multi-paso (no documentado).
+- No soporta visión, audio ni modo de pensamiento extendido.
+- Multilingüe: solo inglés.
 
 ## Casos de uso
 
-- Extraccion de respuestas literales en documentos breves: dado un parrafo corto y una pregunta, el modelo intenta devolver la frase exacta que la responde, util para prototipos de QA extractivo sobre textos de una o dos frases.
-- Investigacion sobre arquitecturas alternativas: los mezcladores de profundidad dependientes del token permiten estudiar el efecto de sustituir residuales convencionales en modelos pequenos con un artefacto reproducible y hashes verificables.
-- Reproducibilidad de experimentos: los hashes SHA-256 del SafeTensors original y del GGUF permiten auditar que la conversion no altera los valores numericos, adecuado para trabajos de verificacion de pipelines de exportacion.
-- Evaluacion comparativa de heuristicas: el autor compara el modelo con una regla de solapamiento de palabras (162 frente a 412 aciertos en 768 pares), lo que sirve como baseline para medir si una red neuronal aporta valor frente a heuristicas simples.
-- Docencia y demostraciones de inferencia en CPU: el runner en Python puro con requisitos minimos permite ilustrar el ciclo completo de carga de pesos, tokenizacion y decodificacion sin infraestructura GPU.
-- Pruebas de robustez y alucinacion: el modelo repite frases y en ocasiones inventa respuestas, lo que lo hace util como caso de estudio de fallos en tareas extractivas y de necesidad de validacion de la cita contra la fuente.
+- Extracción de evidencia en pipelines de QA extractivo: dado un pasaje corto y una pregunta, el modelo devuelve la frase candidata; útil como componente de un sistema mayor que verifica después si la respuesta aparece literalmente en el pasaje.
+- Filtrado de citas en bases documentales pequeñas: para pasajes de dos frases, el modelo puede señalar qué oración respalda una afirmación, con la advertencia de que el autor comprueba solo la presencia literal de la respuesta, no su corrección.
+- Evaluación de técnicas de cuantización: la release incluye mediciones abiertas de fidelidad (cambios en la elección de siguiente token sobre 1.342 y pares exactos sobre 48) que permiten reproducir el protocolo con `measure.py` y comparar FP32 frente a Q8_0, Q6_K, Q4_0 y FP8.
+- Investigación sobre mezcladores de profundidad: los 24 mezcladores aprendidos y los 73 vectores en FP32 hacen del modelo un banco de pruebas para estudiar el efecto de la cuantización solo en matrices.
+- Prototipado educativo de decodificadores nativos: el repositorio incluye `run.py`, `native_model.py` y `requirements.txt`, lo que permite estudiar un grafo de cómputo no estándar en Python 3.12.
+- Experimentos controlados de ramas: las cinco ramas (`base`, `main`, `plain-control`, `tight-kl`, `unpinned-rep1`) permiten comparar el efecto del entrenamiento de citación frente al checkpoint base con el mismo tokenizador y grafo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los del autor sobre 768 pares ficticios:
-
-| Sistema | Aciertos en ambas preguntas (de 768) |
+| Metrica | Resultado |
 |---|---|
-| Foundation-005 (main) | 162 |
-| Regla de solapamiento de palabras | 412 |
+| Pares ficticios respondidos correctamente (ambas preguntas), rama `main` | 162 / 768 |
+| Regla de solapamiento de palabras (referencia) | 412 / 768 |
+| Cambios en elección de siguiente token / 1.342 (FP32) | 0 |
+| Cambios en elección de siguiente token / 1.342 (FP16) | 0 |
+| Cambios en elección de siguiente token / 1.342 (Q8_0) | 0 |
+| Cambios en elección de siguiente token / 1.342 (FP8 escalado) | 3 |
+| Cambios en elección de siguiente token / 1.342 (Q6_K) | 2 |
+| Cambios en elección de siguiente token / 1.342 (Q4_0) | 16 |
+| Pares exactos / 48 (FP32, FP16, Q8_0, Q6_K) | 11 |
+| Pares exactos / 48 (FP8 escalado) | 12 |
+| Pares exactos / 48 (Q4_0) | 13 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor advierte que las diferencias pequeñas pueden ir en cualquier dirección y no establecen una precisión preferida; FP32 es la referencia. Ninguna copia comprimida tiene una puntuación nueva en el test sellado original.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en la practica; los pesos F32 de 97,6 millones de parametros ocupan aproximadamente 0,39 GB (el repositorio completo pesa 0,4 GB), por lo que la inferencia cabe en RAM de CPU.
-- GPU recomendadas: no se especifican; el autor ejecuta la inferencia en CPU.
-- Cabe en GPU de consumo: si, por tamano, pero no hay soporte de CUDA documentado en el runner incluido.
-- Opciones de despliegue: exclusivamente el runner Python propio (`run.py` + `native_model.py`). No es compatible con vLLM, llama.cpp, Ollama, LM Studio ni TGI.
-- Latencia y throughput: no disponibles; el autor solo indica que la inferencia corre en CPU sin red.
+- VRAM estimada para inferencia: el modelo tiene 97,6 M de parámetros; en FP32 ocupa 391,46 MB de pesos, en FP16 196,42 MB, en Q8_0 105,00 MB, en FP8 97,76 MB, en Q6_K 81,38 MB y en Q4_0 56,24 MB. El autor indica que las descargas más pequeñas no reducen el tamaño de los tensores restaurados, porque cada variante se restaura a FP32 en CPU antes de evaluar.
+- GPU recomendadas: no disponible. El modelo se ejecuta en CPU con Python nativo; no se documenta soporte GPU.
+- Cabe en cualquier GPU consumer y en CPU; el cuello de botella es el decodificador Python, no la VRAM.
+- Opciones de despliegue: exclusivamente el runner nativo (`run.py` + `native_model.py`). No carga en llama.cpp, Ollama ni LM Studio como modelo Llama estándar. Existe una herramienta opcional de LM Studio que ejecuta Python por separado. Hay pesos MLX para Apple Silicon en un repositorio aparte.
+- Latencia y throughput: no disponible. El autor menciona que `precision.json` incluye tiempos, pero no se proporcionan cifras en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento estandar para comparar con alternativas de la misma categoria. A modo de referencia estructural:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `foundation005-native-gguf` (MercuriusDream) | 97,6 M | 192 tokens | Extracción de evidencia en pasajes cortos | CC-BY-4.0 | GGUF y SafeTensors FP8, decodificador Python nativo |
+| `reasoning-extraction` (MercuriusDream) | 97,6 M | 192 tokens | Igual, formato original | CC-BY-4.0 | SafeTensors original |
+| `reasoning-extraction-mlx` (MercuriusDream) | 97,6 M | 192 tokens | Igual, para Apple Silicon | CC-BY-4.0 | Pesos MLX |
+| Regla de solapamiento de palabras | No aplica | No aplica | Referencia heurística | No aplica | Implementación trivial |
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue |
-|---|---|---|---|---|
-| Foundation-005 native GGUF | 97,6 M | 256 tokens | CC BY 4.0 | Runner Python propio |
-| Modelos extractivos tipo BERT-base (referencia generica) | ~110 M | 512 tokens | variable | Transformers, ONNX |
-| Modelos decoder pequenos tipo GPT-2 small (referencia generica) | 124 M | 1024 tokens | variable | llama.cpp, Transformers |
-
-La comparacion de rendimiento con estas alternativas no esta disponible en la informacion proporcionada.
+No se dispone de modelos comparables de terceros en la misma categoría (extracción de evidencia con decodificador nativo de ~100 M de parámetros) en la información proporcionada. Frente a la regla de solapamiento de palabras, la rama `main` obtiene 162/768 frente a 412/768 en la evaluación original, es decir, rinde por debajo de la heurística en ese test.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior a una heuristica trivial de solapamiento de palabras en la propia evaluacion del autor (162 frente a 412 aciertos sobre 768 casos).
-- El modelo repite la respuesta (el ejemplo documentado devuelve "It closes at six. It closes at six.") y el runner marca el resultado como cita inexacta.
-- Puede devolver la frase equivocada o inventar una respuesta; el autor recomienda verificar siempre contra la fuente.
-- Contexto muy limitado: 256 tokens totales, con solo 64 para generacion.
-- Solo ingles; sin capacidades multilingues.
-- Formato GGUF no estandar: no funciona con llama.cpp, Ollama ni LM Studio, lo que limita su integracion en pipelines existentes.
-- Pesos F32 sin cuantizar: el formato no reduce el uso de memoria pese a la extension .gguf.
-- Requiere revision manual del codigo del runner (`native_model.py`, `run.py`) antes de instalarlo, segun indica el propio autor.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero el dataset de origen ("Your thoughts on AI") debe acreditarse por separado al reutilizar el trabajo.
-- Modelo de investigacion sin descargas ni validacion de la comunidad en el momento de la ficha; no apto para produccion.
+- El modelo puede repetir texto, devolver la frase equivocada o inventar una respuesta; el autor lo advierte explícitamente.
+- La verificación de corrección es débil: se comprueba si la respuesta aparece literalmente en el pasaje, lo que no verifica que responda a la pregunta.
+- Contexto muy limitado: 192 tokens de entrada incluyendo instrucción y marcadores; 64 pasos de generación greedy.
+- Solo inglés.
+- No es un modelo conversacional ni generalista; está entrenado para una tarea de extracción concreta.
+- Los pesos no cargan en llama.cpp, Ollama ni LM Studio como modelo Llama estándar; requieren el decodificador Python nativo.
+- Las copias cuantizadas no reducen el tamaño de los tensores restaurados en evaluación; el ahorro es solo de descarga y almacenamiento.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero no se documentan restricciones adicionales.
+- El autor indica que el recuento de parámetros no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- No se han publicado resultados de benchmarks estándar; las únicas métricas son las del test propio del autor.
+- La fecha de creación del repositorio (2026-12-13) es posterior a la fecha actual en algunos contextos; conviene verificar la vigencia de los enlaces.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MercuriusDream/foundation005-native-gguf
-- Repositorio base (SafeTensors): https://huggingface.co/MercuriusDream/reasoning_extraction
-- Commit del checkpoint main: https://huggingface.co/MercuriusDream/reasoning_extraction/tree/461e507af09b125753ac0db0867bc19de65f8cae
-- Instrucciones de exportacion: https://huggingface.co/MercuriusDream/reasoning_extraction#run-locally
+- Hugging Face: https://huggingface.co/MercuriusDream/foundation005-native-gguf
+- Modelo base: https://huggingface.co/MercuriusDream/reasoning_extraction
+- Pesos MLX para Apple Silicon: https://huggingface.co/MercuriusDream/reasoning-extraction-mlx
+- Diagramas de arquitectura: https://github.com/MercuriusDream/reasoning_extraction/tree/main/docs/mechanisms
+- Working paper (PDF): https://huggingface.co/MercuriusDream/foundation005-native-gguf/blob/main/paper.pdf
+- Figuras interactivas: https://extraction.mercuriusdream.com/paper/
+- Mediciones de precisión: https://huggingface.co/MercuriusDream/foundation005-native-gguf/blob/main/precision.json
+- Sondas: https://huggingface.co/MercuriusDream/foundation005-native-gguf/blob/main/probes.json
 - System card: https://extraction.mercuriusdream.com/system-card/
-- Model card del autor: https://extraction.mercuriusdream.com/model-card/
-- Resultados agregados: https://huggingface.co/datasets/MercuriusDream/foundation-measurements
-- Informe tecnico: https://extraction.mercuriusdream.com/report.pdf
-- Dataset original "Your thoughts on AI": https://institute.anthropic.com/your-thoughts-on-ai/download/
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Descargas por rama: https://extraction.mercuriusdream.com/paper/#downloads
+- Métodos de compresión: https://extraction.mercuriusdream.com/paper/#compression

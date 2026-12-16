@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "tenfingers/dax-model",
+  "slug": "tenfingers-dax-model",
+  "author": "tenfingers",
+  "url": "https://huggingface.co/tenfingers/dax-model",
+  "created_at": "2026-12-16T02:53:01.000Z",
+  "updated_at": "2026-12-16T02:53:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "dax",
+    "power-bi",
+    "microsoft-fabric",
+    "vertipaq",
+    "llama-cpp",
+    "lora",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:adapter:Qwen/Qwen3-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 40304640,
+  "parameters_human": "40.3M",
+  "storage_bytes": 80623744,
+  "storage_human": "81 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen4-35B-A3B-GGUF, Qwen/Qwen3-4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

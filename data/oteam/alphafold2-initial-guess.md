@@ -2,84 +2,84 @@
 
 ## Resumen
 
-`oteam/alphafold2-initial-guess` es una implementación no oficial de AlphaFold 2 publicada por el equipo OFoldX (OTeam-AI4S), correspondiente al checkpoint `model_1_ptm` configurado como evaluador de "initial guess" para la herramienta PXDesign. El modelo predice la estructura tridimensional de proteínas a partir de secuencias de aminoácidos, alineamientos múltiples de secuencias (MSA) y plantillas estructurales opcionales, devolviendo coordenadas atómicas y valores de confianza (pLDDT, PAE y pTM).
+`oteam/alphafold2-initial-guess` es una implementación no oficial de AlphaFold 2 publicada por el equipo OFoldX (OTeam-AI4S), orientada a la predicción de estructuras de proteínas y complejos proteína-ligando cuando se dispone de coordenadas iniciales del complejo (initial guess). El modelo reproduce la arquitectura original de DeepMind: un tronco Evoformer que actualiza de forma conjunta las representaciones de MSA y de pares de residuos, seguido de un módulo estructural con attention de puntos invariantes que predice marcos de cadena principal, ángulos de cadena lateral y coordenadas atómicas.
 
-Se trata de una arquitectura específica para biología estructural: un tronco Evoformer de 48 bloques más 4 bloques extra-MSA y un módulo estructural de 8 bloques con invariant point attention, sumando 93.291.674 parámetros en formato safetensors. No es un modelo de lenguaje: no genera texto ni código, sino que produce estructuras proteicas y métricas de confianza.
+La variante "initial guess" está pensada para evaluación de complejos target-binder con asignación de secuencia: las coordenadas del complejo aportadas por el usuario se utilizan en la primera pasada de reciclado, lo que permite refinar y puntuar diseños de binders o complejos ya modelados. El checkpoint contiene 93.323.467 parámetros y se distribuye en formato safetensors con un tamaño de repositorio de 0,4 GB.
 
-Su relevancia actual radica en que permite reproducir el protocolo de evaluación de AlphaFold 2 dentro del ecosistema `ofoldx`, con un pipeline sencillo vía `pip install ofoldx`. La variante "initial guess" está pensada para refinar o evaluar complejos target-binder ya asignados a secuencia partiendo de sus coordenadas existentes, lo que la hace útil en flujos de diseño de proteínas y validación de predicciones.
+Es relevante porque facilita flujos de diseño computacional de proteínas (binder design, evaluación de complejos) sin depender del repositorio oficial de DeepMind, aunque con la advertencia de que se trata de una reimplementación de terceros y no del modelo publicado por sus autores originales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Evoformer (48 bloques) + 4 bloques extra-MSA + estructura con invariant point attention (8 bloques); predictor de estructura proteica condicionado por MSA y plantillas |
-| Parametros totales | 93.291.674 (93,292 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (MSA de 256, representación de pares de 128 y representación single de 384; 4 pasos de reciclaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo biológico, no lingüístico) |
+| Arquitectura | Evoformer (48 bloques) + 4 bloques extra-MSA + módulo estructural de 8 bloques con invariant point attention |
+| Parámetros totales | 93.323.467 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada basada en MSA y coordenadas) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo biológico, no lingüístico) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura descrita en el artículo original de AlphaFold 2 (Jumper et al., *Nature*, 2021): un tronco Evoformer que actualiza conjuntamente las representaciones de MSA y de pares de residuos, seguido de un módulo estructural con invariant point attention que predice marcos de cadena principal, ángulos de cadena lateral, coordenadas atómicas y confianza. La variante incluye la cabeza pTM y PAE, por lo que reporta pLDDT, PAE y pTM. La configuración concreta corresponde a 48 bloques Evoformer, 4 bloques extra-MSA, 8 bloques estructurales, MSA de tamaño 256, pares de 128, single de 384 y 4 pasos de reciclaje.
+El modelo sigue la arquitectura de AlphaFold 2 descrita por Jumper et al. (2021). El tronco Evoformer consta de 48 bloques que actualizan simultáneamente las representaciones de alineamiento múltiple de secuencias (MSA) y de pares de residuos, con 4 bloques adicionales de MSA extra. El módulo estructural emplea 8 bloques con attention de puntos invariantes para predecir marcos de cadena principal, ángulos de cadena lateral, coordenadas atómicas y valores de confianza. Las dimensiones internas son MSA Size 256, Pair Size 128 y Single Size 384, con 4 pasadas de tronco (incluida la pasada inicial) en las variantes monómero. La variante multimer admite hasta 21 pasadas con parada temprana cuando la estructura converge.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset (PDB, Uniclust, etc.), ni si hubo etapas de refinamiento tipo RLHF (no aplicable en este dominio). El checkpoint se presenta como una implementación no oficial desarrollada por OFoldX a partir del repositorio oficial `google-deepmind/alphafold`; el equipo original de DeepMind no escribió esta model card. La innovación técnica destacable es el uso del modelo como evaluador de "initial guess" en PXDesign, empleando coordenadas existentes de un complejo target-binder como punto de partida.
+El entrenamiento se realiza con objetivos estructurales y de MSA enmascarado. En esta variante concreta, las coordenadas del complejo aportadas por el usuario se inyectan como initial guess durante la primera pasada de reciclado, de modo que el modelo refina la estructura en lugar de predecirla desde cero. El modelo está condicionado por MSA y plantillas estructurales opcionales; el argumento `templates` requiere un checkpoint con módulo de plantillas.
 
 ## Capacidades
 
-- Predicción de estructura proteica de monómeros a partir de secuencia, MSA y plantillas opcionales.
-- Estimación de confianza por residuo (pLDDT) y, en esta variante, métricas PAE y pTM.
-- Evaluación de complejos target-binder con coordenadas existentes como initial guess (uso previsto por PXDesign).
-- Generación de coordenadas atómicas de cadena principal y cadenas laterales; los átomos no predichos (ligandos, hidrógenos, OXT terminal) quedan sin coordenadas.
-- Integración con el pipeline `ofoldx.pipeline("fold", model=...)`, con soporte de semilla para reproducibilidad.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-step lingüístico ni capacidades multimodales de visión o audio.
-- No dispone de capacidades multilingües en el sentido de procesamiento de lenguaje natural.
+- Predicción de estructura de proteínas a partir de secuencias de aminoácidos, alineamientos múltiples de secuencias (MSA) y plantillas estructurales opcionales.
+- Refinamiento de complejos target-binder cuando se proporcionan coordenadas iniciales del complejo con asignación de secuencia.
+- Predicción de marcos de cadena principal, ángulos de cadena lateral y coordenadas atómicas.
+- Estimación de confianza mediante pLDDT, PAE y pTM según la variante del checkpoint.
+- Soporte de complejos multiproteicos en la variante multimer (no en este checkpoint concreto, orientado a initial guess).
+- Integración con la librería `ofoldx` mediante pipeline `fold`.
+- No dispone de capacidades de generación de texto, código, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Validación de diseños de proteínas: usar el checkpoint como evaluador de initial guess para complejos target-binder ya asignados a secuencia, comparando la estructura predicha con las coordenadas de partida y midiendo pLDDT, PAE y pTM para decidir si un diseño merece validación experimental.
-- Refinamiento de modelos estructurales existentes: partir de coordenadas cristalográficas o de un modelo previo y dejar que el pipeline recalcule marcos y confianza, útil en pipelines de biología estructural computacional.
-- Predicción de monómeros con confianza calibrada: emplear la cabeza pTM para filtrar predicciones de baja calidad antes de enviarlas a docking o a simulación de dinámica molecular.
-- Integración en flujos de diseño de binders: encadenar la generación de secuencias candidatas con este evaluador para puntuar la plausibilidad estructural del complejo antes de pasar a síntesis.
-- Reproducibilidad de experimentos académicos: al estar empaquetado en `ofoldx` con semilla configurable, permite repetir evaluaciones de forma determinista en estudios comparativos.
-- Prototipado rápido en CPU: el pipeline admite `platform="CPU"` en la evaluación de ensembles, lo que facilita pruebas sin GPU dedicada en etapas tempranas de un proyecto.
+- Evaluación de diseños de binders: dado un complejo target-binder con coordenadas iniciales, el modelo refina la estructura y devuelve puntuaciones de confianza que permiten priorizar candidatos en campañas de binder design.
+- Diseño computacional de proteínas de novo: se usa como etapa de validación estructural de secuencias generadas por modelos generativos, aprovechando las coordenadas iniciales para acelerar la convergencia.
+- Priorización en cribados de complejos: en pipelines con cientos de candidatos, el modelo puntúa cada complejo con pLDDT y PAE, permitiendo descartar los de baja confianza antes de validaciones experimentales.
+- Análisis de interfaces proteína-proteína: la variante initial guess permite estudiar cómo cambia la predicción al partir de una conformación propuesta, útil para comparar hipótesis de unión.
+- Integración en flujos de diseño de fármacos peptídicos: modelado de complejos péptido-target con coordenadas iniciales para estimar la calidad de la interfaz.
+- Investigación metodológica en predicción estructural: al ser una implementación abierta en `ofoldx`, sirve para experimentar con variantes, reciclados y funciones de confianza sin depender del repositorio oficial.
+- Reproducción de experimentos de AlphaFold-Multimer en entornos controlados: permite comparar el efecto del initial guess frente a la predicción desde cero en el mismo framework.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo pesa 0,4 GB en safetensors, pero el consumo en ejecución depende de la longitud de la secuencia, el tamaño del MSA y el número de reciclajes.
-- GPU recomendadas: no disponible. El modelo original de AlphaFold 2 se ha ejecutado históricamente en GPUs de datacenter (A100, V100), pero no se confirma en esta ficha.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: exclusivamente mediante la librería `ofoldx` (`pip install ofoldx`), con pipeline `ofoldx.pipeline("fold", model="oteam/alphafold2-initial-guess")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El checkpoint tiene 93,3 M de parámetros, pero el consumo real depende del tamaño del MSA, la longitud de la proteína y el número de reciclados.
+- GPU recomendadas: no disponible. El pipeline de `ofoldx` admite ejecución en CPU (`platform="CPU"`), lo que sugiere que puede ejecutarse sin GPU, aunque con mayor latencia.
+- Cabe en GPU consumer: previsiblemente sí para proteínas de tamaño moderado, pero no hay datos confirmados en la información disponible.
+- Opciones de despliegue: librería `ofoldx` (instalable con `pip install ofoldx`), pipeline `fold`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (M) | Contexto / MSA | Confianza | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| oteam/alphafold2-initial-guess | 93,292 | MSA 256, pares 128, single 384, 4 reciclajes | pLDDT, PAE, pTM | AGPL-3.0 | Hugging Face (ofoldx) |
-| oteam/alphafold2 | 93,283 | MSA 256, pares 128, single 384, 4 reciclajes | pLDDT | AGPL-3.0 | Hugging Face (ofoldx) |
-| oteam/alphafold2-ptm | 93,292 | MSA 256, pares 128, single 384, 4 reciclajes | pLDDT, PAE, pTM | AGPL-3.0 | Hugging Face (ofoldx) |
-| oteam/alphafold2-multimer | 93,278 | MSA 256, pares 128, single 384, 21 reciclajes | no especificado en la información | AGPL-3.0 | Hugging Face (ofoldx) |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| oteam/alphafold2-initial-guess | 93,3 M | no aplica | AGPL-3.0 | Hugging Face (ofoldx) |
+| oteam/alphafold2 | 93,315 M | no aplica | AGPL-3.0 | Hugging Face (ofoldx) |
+| oteam/alphafold2-ptm | 93,323 M | no aplica | AGPL-3.0 | Hugging Face (ofoldx) |
+| oteam/alphafold2-multimer | 93,310 M | no aplica | AGPL-3.0 | Hugging Face (ofoldx) |
 
-Las alternativas externas al ecosistema OFoldX (por ejemplo, ESMFold o RoseTTAFold) no se detallan en la información proporcionada; sus datos comparativos figuran como no disponibles.
+Las tres variantes hermanas comparten arquitectura y número de parámetros; se diferencian en las salidas de confianza (pLDDT, PAE, pTM) y en el soporte de cadenas múltiples. No se dispone de datos comparativos de rendimiento frente a AlphaFold 3 u otros predictores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: el equipo de DeepMind no ha validado ni escrito esta model card; la fidelidad respecto al repositorio original debe contrastarse.
-- Licencia AGPL-3.0: implica obligaciones de copyleft fuerte para uso en red y distribución; conviene revisar su compatibilidad con productos comerciales cerrados antes de desplegarlo.
-- Los átomos no predichos (ligandos, hidrógenos, OXT terminal) no tienen coordenadas disponibles, lo que limita su uso en complejos con ligandos o modificaciones.
-- Cada predicción se genera en un nuevo marco de coordenadas, por lo que no es directamente comparable con estructuras experimentales sin alineamiento previo.
-- La relajación con Amber requiere OpenMM y PDBFixer instalados en el mismo entorno, y solo funciona con grafos proteicos lineales estándar cerrados.
-- Riesgo de alucinación estructural: en regiones de baja cobertura MSA o sin homólogos, las predicciones pueden ser poco fiables; debe filtrarse por pLDDT y PAE.
-- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni razonamiento textual.
-- No se dispone de información sobre sesgos, idiomas ni cuantizaciones; no se debe asumir compatibilidad con formatos GGUF u otros fuera de safetensors.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Implementación no oficial: el equipo de DeepMind no ha escrito esta model card ni respalda el checkpoint; la fidelidad respecto al modelo original no está verificada en la información disponible.
+- Licencia AGPL-3.0: impone obligaciones de copyleft en uso comercial y distribución; debe revisarse antes de integrarlo en productos propietarios.
+- Requiere coordenadas iniciales del complejo con asignación de secuencia y una instancia de binder nombrada; no es un predictor generalista desde secuencia.
+- Dependencia de la librería `ofoldx` y de su pipeline específico; no es compatible directamente con frameworks estándar de inferencia de LLM.
+- La relajación con Amber requiere OpenMM y PDBFixer, y solo es aplicable a monómeros proteicos lineales estándar.
+- No se han publicado métricas de precisión ni benchmarks en la información disponible, por lo que no se puede garantizar su rendimiento frente a AlphaFold 2 oficial.
+- Riesgo de alucinación estructural: como todo predictor, puede generar conformaciones plausibles pero incorrectas, especialmente en regiones desordenadas o complejos con poca información de MSA.
+- No dispone de soporte multilingüe ni de capacidades de texto; los campos de idioma y contexto no aplican.
 
 ## Enlaces
 
@@ -87,11 +87,11 @@ Las alternativas externas al ecosistema OFoldX (por ejemplo, ESMFold o RoseTTAFo
 - Variante monómero: https://huggingface.co/oteam/alphafold2
 - Variante pTM: https://huggingface.co/oteam/alphafold2-ptm
 - Variante multimer: https://huggingface.co/oteam/alphafold2-multimer
-- Variante CASP14: https://huggingface.co/oteam/alphafold2-casp14
 - Código OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/alphafold2
 - Librería ofoldx: https://ofoldx.valtech.ai/
 - Paper AlphaFold 2: https://doi.org/10.1038/s41586-021-03819-2
 - Paper AlphaFold-Multimer: https://doi.org/10.1101/2021.10.04.463034
-- Repositorio oficial DeepMind: https://github.com/google-deepmind/alphafold
+- Paper binder design: https://doi.org/10.1038/s41467-023-38328-5
+- Repositorio oficial: https://github.com/google-deepmind/alphafold
 - OpenMM: https://docs.openmm.org/latest/userguide/application/01_getting_started.html
 - PDBFixer: https://github.com/openmm/pdbfixer

@@ -2,94 +2,93 @@
 
 ## Resumen
 
-FNS Core 24B es un modelo publicado por werr-lab bajo el paraguas de Fractal Neural Synthesis (FNS), una propuesta que sustituye las matrices de pesos estáticas de complejidad O(N) por una síntesis determinista de pesos generada en tiempo de ejecución a partir de una semilla de coordenadas cuadráticas complejas de 24 bytes, `Θ = (cₓ, cᵧ, zoom)`, bajo la iteración `f_c(z) = z² + c`. El modelo se distribuye con la librería `werrio` y está orientado a inferencia en dispositivos embebidos, con énfasis en ARM Cortex-M4.
+FNS Core 24B es un modelo de werr-lab etiquetado como "fractal-neural-synthesis" (FNS), una propuesta que sustituye las matrices de pesos estaticas de tamano O(N) por una sintesis determinista de pesos en tiempo de ejecucion a partir de una semilla de coordenadas cuadraticas complejas de 24 bytes, `Θ = (cₓ, cᵧ, zoom)`, bajo la iteracion `f_c(z) = z² + c`. El nombre "24B" no debe interpretarse como 24.000 millones de parametros: la model card asocia el "24" al almacenamiento persistente de 24 bytes (3 × float64) y no publica ningun recuento de parametros.
 
-A pesar de la nomenclatura "24B" del identificador, la model card no documenta un recuento de parámetros en el sentido convencional de un transformer: el dato central que declara el autor es un almacenamiento persistente de 24 bytes (tres `float64`) y una huella en placa de 1.326 bytes de Flash para una implementación en punto fijo Q16.16 sobre Cortex-M4. El autor enmarca el modelo explícitamente como un sistema de tipo System-1 (reflejos deterministas y controladores embebidos), complementario y no sustitutivo de los LLM de tipo System-2.
+El proyecto se presenta como un mecanismo de "System-1" para controladores embebidos y fronteras de reflejo deterministas, explicitamente acotado por capacidad de Shannon/Kolmogorov y descrito como complementario, no sustituto, de los LLM de tipo "System-2". La implementacion de referencia reportada ocupa 1.326 bytes de Flash en un ARM Cortex-M4 en punto fijo Q16.16 (`.text = 1.302 B`, `.rodata = 24 B`, `.bss = 0 B`), con verificacion formal en Lean 4.
 
-La relevancia del artefacto es, por tanto, conceptual y de verificación formal más que de rendimiento en tareas generativas: incluye una prueba mecanizada en Lean 4 sobre el cierre del subideal principal en `ZMod 9` (`I₃ = {0, 3, 6}`) y sobre la seguridad frente a desbordamiento en Q16.16, con cero `sorry`. No se han publicado resultados de benchmarks de lenguaje, razonamiento o código en la información disponible, y el repositorio no registra descargas ni interacciones en el momento de redactar esta ficha.
+Es relevante ahora por su propuesta radical de "zero-vram" y despliegue en microcontroladores, aunque la ausencia de benchmarks de tareas, de datos de entrenamiento y de recuento de parametros limita seriamente su evaluabilidad como modelo de lenguaje en el sentido convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fractal Neural Synthesis (FNS): síntesis procedural determinista de pesos a partir de una semilla de coordenadas cuadráticas complejas; no se especifica una topología de transformer |
-| Parametros totales | no disponible (el identificador comercial es "24B", pero la model card no declara un recuento de parámetros) |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Arquitectura | Fractal Neural Synthesis (sintesis procedural de pesos desde semilla cuadratica compleja); no se especifica si es transformer, MoE, SSM o hibrida |
+| Parametros totales | no disponible (el "24B" del nombre corresponde a 24 bytes de almacenamiento persistente, no a miles de millones de parametros) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Punto fijo Q16.16 documentado para la implementación en Cortex-M4; no se listan otras cuantizaciones |
+| Tipos de cuantizacion | no disponible (la implementacion embebida usa punto fijo Q16.16) |
 | Idiomas soportados | no disponible |
-| Licencia | BSL 1.1 (`license: other`, `license_name: bsl-1.1`) |
-| Formato de pesos | no disponible (almacenamiento persistente declarado: 24 bytes, 3 × `float64`; distribución vía paquete `werrio`) |
+| Licencia | bsl-1.1 (Business Source License 1.1), etiquetada como "other" en Hugging Face |
+| Formato de pesos | no disponible (almacenamiento persistente de 24 bytes: 3 × float64) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe como síntesis neural fractal: en lugar de almacenar matrices de pesos de tamaño O(N), el modelo deriva sus pesos de forma determinista y en tiempo de ejecución a partir de la semilla `Θ = (cₓ, cᵧ, zoom)` mediante la iteración del mapa cuadrático complejo `f_c(z) = z² + c`. El resultado declarado es un almacenamiento persistente constante O(1) de 24 bytes, independiente del tamaño efectivo de la red sintetizada.
+La arquitectura se describe como Fractal Neural Synthesis: en lugar de tensores de pesos estaticos de coste O(N), los pesos se derivan de forma determinista en tiempo de ejecucion a partir de una semilla `Θ = (cₓ, cᵧ, zoom)` mediante la iteracion del conjunto de Mandelbrot `f_c(z) = z² + c`. El almacenamiento persistente es constante, O(1), de 24 bytes. La model card reporta una implementacion en ARM Cortex-M4 con aritmetica de punto fijo Q16.16 que ocupa 1.326 bytes de Flash en total, sin seccion `.bss`.
 
-La model card no proporciona información sobre el proceso de entrenamiento: no se documentan volúmenes de tokens, composición del dataset, etapas de ajuste supervisado, RLHF ni DPO. La innovación técnica destacable no es de entrenamiento sino de verificación y despliegue: una implementación en punto fijo Q16.16 para ARM Cortex-M4 con 1.326 bytes totales de Flash (`.text = 1.302 B`, `.rodata = 24 B`, `.bss = 0 B`) y una verificación formal en Lean 4 del cierre del subideal principal en `ZMod 9` (`I₃ = {0, 3, 6}`) junto con la seguridad frente a desbordamiento en Q16.16, sin `sorry`. El autor acota explícitamente el alcance epistémico del modelo a fronteras de reflejo deterministas y controladores embebidos, limitado por la capacidad de Shannon y Kolmogorov.
+No se proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni sobre si existe un proceso de entrenamiento convencional (preentrenamiento, RLHF o DPO). La unica garantia formal reportada es una verificacion en Lean 4 de la clausura de sub-ideal principal en `ZMod 9` (`I₃ = {0, 3, 6}`) y de la seguridad frente a desbordamiento en Q16.16, con cero `sorry`. El autor acota explicitamente el alcance a fronteras de reflejo deterministas ("System-1") y lo describe como complementario a los LLM "System-2".
 
 ## Capacidades
 
-- Síntesis determinista de pesos en tiempo de ejecución a partir de una semilla de 24 bytes, sin almacenamiento de matrices de pesos estáticas.
-- Inferencia en punto fijo Q16.16 sobre microcontroladores ARM Cortex-M4 con huella de Flash de 1.326 bytes.
-- Comportamiento de tipo System-1: respuestas de reflejo deterministas y controladores embebidos, según la delimitación explícita del autor.
-- Verificación formal mecanizada en Lean 4 de propiedades algebraicas (`ZMod 9`) y de seguridad aritmética (desbordamiento Q16.16).
-- Generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling, function calling, agentes, razonamiento multi-paso y capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto: no disponible; la model card no documenta ninguna capacidad de generacion de lenguaje natural.
+- Razonamiento, codigo, matematicas: no disponible.
+- Vision y audio: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el autor lo situa explicitamente en el ambito "System-1", no en razonamiento deliberativo.
+- Capacidades multilingues: no disponible.
+- Capacidad especial documentada: derivacion procedural de pesos con almacenamiento constante (24 bytes) y ejecucion en microcontroladores ARM Cortex-M4 con 1.326 bytes de Flash.
+- Verificacion formal: propiedades de clausura en `ZMod 9` y seguridad de desbordamiento Q16.16 comprobadas en Lean 4.
 
 ## Casos de uso
 
-- Controladores embebidos de lazo cerrado: el modelo está diseñado para ejecutarse en un Cortex-M4 con 1.326 bytes de Flash, lo que permite integrar lógica de decisión de reflejo en firmware con restricciones extremas de memoria.
-- Despliegue en microcontroladores sin DRAM externa: con `.bss = 0 B`, el estado persistente no requiere RAM estática adicional, lo que simplifica el arranque y el mapa de memoria del firmware.
-- Sistemas con requisitos de determinismo y auditabilidad: la derivación determinista de pesos a partir de una semilla fija facilita reproducir bit a bit el comportamiento en cada arranque.
-- Componentes de seguridad certificable: la verificación en Lean 4 del cierre del subideal y de la ausencia de desbordamiento en Q16.16 aporta artefactos de prueba mecanizada útiles en procesos de assurance de firmware crítico.
-- Investigación en representaciones compactas de redes: sirve como banco de pruebas para estudiar los límites de capacidad de Shannon y Kolmogorov en modelos con almacenamiento O(1).
-- Educación y experimentación en aritmética de punto fijo: la implementación mínima en Q16.16 y el playground en navegador permiten explorar el mapa `f_c(z) = z² + c` y su uso como generador de pesos sin infraestructura de GPU.
-- Prototipado de fronteras de reflejo en robótica de bajo consumo: el autor lo plantea como complemento a LLM de tipo System-2, delegando en el modelo las respuestas inmediatas y deterministas.
+- Controladores embebidos deterministas: el modelo esta disenado para fronteras de reflejo "System-1" en microcontroladores con restricciones severas de memoria; con 1.326 bytes de Flash en Cortex-M4 encaja en MCU de gama baja donde un LLM es inviable.
+- Firmware de bajo consumo en ARM Cortex-M4: la aritmetica Q16.16 y la ausencia de `.bss` permiten integrar la logica en dispositivos con decenas de kilobytes de RAM, sin cargar matrices de pesos.
+- Verificacion formal de componentes criticos: las pruebas en Lean 4 sobre `ZMod 9` y la seguridad de desbordamiento Q16.16 permiten usar el componente en sistemas donde se exige evidencia mecanizada de propiedades.
+- Prototipado de "zero-vram": util para experimentar con sintesis procedural de pesos en entornos sin GPU y comparar el enfoque frente a redes convencionales.
+- Investigacion reproducibilidad: la semilla de 24 bytes permite distribuir el "modelo" como un unico valor constante, lo que simplifica la replicacion exacta en laboratorio.
+- Educacion y demostraciones: el playground en navegador permite inspeccionar la sintesis de pesos sin infraestructura de inferencia.
+- Nota: no se documentan casos de uso de procesamiento de lenguaje natural, atencion al cliente, generacion de codigo ni agentes; no deben asumirse.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de ingeniería verificadas:
-
-| Metrica | Valor |
-|---|---|
-| Almacenamiento persistente | 24 bytes (3 × `float64`, O(1)) |
-| Flash total en ARM Cortex-M4 (Q16.16) | 1.326 bytes |
-| `.text` | 1.302 bytes |
-| `.rodata` | 24 bytes |
-| `.bss` | 0 bytes |
-| Verificación formal Lean 4 | `ZMod 9` subideal principal `I₃ = {0, 3, 6}`; seguridad de desbordamiento Q16.16; 0 `sorry` |
-
-No se dispone de datos de MMLU, HumanEval, GSM8K ni de métricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de ingenieria: 24 bytes de almacenamiento persistente, 1.326 bytes de Flash en ARM Cortex-M4 (`.text = 1.302 B`, `.rodata = 24 B`, `.bss = 0 B`) y verificacion formal en Lean 4 con cero `sorry`. No hay MMLU, HumanEval, GSM8K ni metricas equivalentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplicable según la información disponible; el modelo declara almacenamiento persistente de 24 bytes y no requiere pesos en memoria de vídeo.
-- Hardware de referencia documentado: ARM Cortex-M4 en punto fijo Q16.16, con 1.326 bytes de Flash y 0 bytes de `.bss`.
-- GPU recomendadas: no disponibles; no se documenta soporte de CUDA ni de aceleradores de datacenter (A100, H100, RTX 4090).
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: paquete `werrio` (`pip install werrio`) y playground en navegador alojado en Hugging Face Spaces; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 0 bytes segun el autor ("zero-vram"); el almacenamiento persistente es de 24 bytes.
+- GPU recomendadas: no aplica; el objetivo declarado son microcontroladores ARM Cortex-M4 en punto fijo Q16.16.
+- Cabe en consumer GPU: si, en el sentido de que no requiere GPU; la ejecucion de referencia es bare-metal en MCU.
+- Opciones de despliegue: paquete `werrio` (`pip install werrio`) y compilacion bare-metal para ARM Cortex-M4; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (síntesis procedural de pesos o inferencia en microcontroladores), ni datos de rendimiento que permitan establecer una comparación cuantitativa con alternativas.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (sintesis procedural de pesos o despliegue en microcontroladores), ni datos de rendimiento que permitan una comparacion cuantitativa con LLM de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Alcance acotado por diseño: el autor limita el modelo a fronteras de reflejo deterministas y controladores embebidos, explícitamente complementario a los LLM de tipo System-2 y no sustitutivo de ellos.
-- Capacidad limitada por los cotos de Shannon y Kolmogorov: con 24 bytes de semilla, la información efectivamente almacenada es constante, lo que restringe el repertorio de comportamientos representables.
-- Ausencia de datos de evaluación: no hay benchmarks de lenguaje, razonamiento ni código, ni métricas de latencia o throughput publicadas.
-- Idiomas soportados no documentados: no se puede confirmar cobertura multilingüe ni calidad en ningún idioma.
-- Contexto no documentado: no se declara longitud de ventana, por lo que no es posible planificar cargas de trabajo conversacionales o de contexto largo.
-- Licencia BSL 1.1: es una licencia de tipo Business Source, con posibles restricciones de uso comercial o de producción que deben revisarse en el enlace de licencia antes de cualquier despliegue; no es una licencia de código abierto aprobada por la OSI.
-- Madurez del artefacto: el repositorio registra 0 descargas y 0 interacciones, y la librería `werrio` no figura entre las librerías estándar del ecosistema, lo que implica un riesgo elevado de soporte y mantenimiento.
-- Riesgo de alucinación y sesgos: no evaluables con la información disponible, dado que no se documentan datos de entrenamiento ni evaluaciones de comportamiento.
-- Nomenclatura potencialmente engañosa: el sufijo "24B" del identificador no está respaldado por un recuento de parámetros declarado en la model card; conviene no interpretarlo como un modelo de 24.000 millones de parámetros.
+- Ausencia total de benchmarks de tareas: no hay evidencia publicada de capacidades de lenguaje, razonamiento o codigo.
+- Recuento de parametros no disponible: el "24B" del nombre alude a 24 bytes de almacenamiento, no a 24.000 millones de parametros; no debe citarse como modelo de 24B en el sentido habitual.
+- Alcance acotado por el propio autor: disenado para "System-1" y controladores embebidos, explicitamente limitado por capacidad de Shannon/Kolmogorov y descrito como complementario a los LLM "System-2".
+- Idiomas y contexto no disponibles: no se documenta soporte multilingue ni ventana de contexto.
+- Licencia BSL 1.1: es una licencia source-available con restricciones de uso comercial (habitualmente con periodo de conversion a licencia abierta); revisar los terminos en el enlace de licencia antes de uso en produccion.
+- Riesgo de alucinacion: no evaluado; sin benchmarks ni documentacion de comportamiento en lenguaje natural, no es posible estimarlo.
+- Sesgos conocidos: no disponibles.
+- Madurez: 0 descargas y 0 likes en Hugging Face en el momento de la consulta; proyecto de investigacion con cuatro preprints asociados, sin adopcion documentada.
+- Dependencia de un runtime propio (`werrio`): no hay soporte documentado en ecosistemas estandar de inferencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/werr-lab/fns-core-24b
+- Hugging Face: https://huggingface.co/werr-lab/fns-core-24b
+- arXiv 2611.32393 (monografia fundacional v4.0): https://arxiv.org/abs/2611.32393
+- alphaXiv 2611.32393 (poster v2): https://www.alphaxiv.org/abs/2611.32393
+- SSRN 7659198 (v4.0): https://papers.ssrn.com/abstract=7659198
+- Zenodo DOI 10.5281/zenodo.22774934 (v4.0): https://doi.org/10.5281/zenodo.22774934
+- arXiv 2609.30115 (Orbital Error Dynamics v4.0): https://arxiv.org/abs/2609.30115
+- HF Paper 2609.30115: https://huggingface.co/papers/2609.30115
+- arXiv 2609.25498 (WERR Map v3.0): https://arxiv.org/abs/2609.25498
+- HF Paper 2609.25498: https://huggingface.co/papers/2609.25498
+- arXiv 2609.33066 (verificacion formal): https://arxiv.org/abs/2609.33066
 - Playground en navegador: https://huggingface.co/spaces/werr-lab/fractal-neural-synthesis-playground
-- Monografía fundacional (v4.0), DOI Zenodo: https://doi.org/10.5281/zenodo.22774934
-- Monografía en SSRN: https://papers.ssrn.com/abstract=7659198
-- Artículo de verificación formal: https://arxiv.org/abs/2609.33066
-- Licencia BSL 1.1: https://github.com/pCwOrM/werr/blob/main/LICENSE
+- Pagina del proyecto: https://werr.io
+- Repositorio de codigo: https://github.com/pCwOrM/fractal-neural-synthesis
+- Licencia: https://github.com/pCwOrM/werr/blob/main/LICENSE

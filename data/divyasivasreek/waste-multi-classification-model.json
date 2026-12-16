@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "divyasivasreek/waste-multi-classification-model",
+  "slug": "divyasivasreek-waste-multi-classification-model",
+  "author": "divyasivasreek",
+  "url": "https://huggingface.co/divyasivasreek/waste-multi-classification-model",
+  "created_at": "2026-12-15T22:12:32.000Z",
+  "updated_at": "2026-12-15T22:21:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 134079976,
+  "storage_human": "134 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Community based finance: Building Stronger Economies: The Role of ...",
+      "url": "https://fastercapital.com/content/Community-based-finance--Building-Stronger-Economies--The-Role-of-Community-based-Finance.html",
+      "snippet": "Aug 28, 2026 · Community-based finance is a dynamic and multifaceted approach to economic empowerment that operates at the …Read more"
+    }
+  ]
+}

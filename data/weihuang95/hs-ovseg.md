@@ -2,86 +2,87 @@
 
 ## Resumen
 
-HS-OVSeg es un adaptador de segmentación de imágenes por vocabulario abierto (open-vocabulary segmentation) orientado a teledetección (remote sensing). Lo desarrolla el usuario WeiHuang95 y se publica como un conjunto de pesos LoRA y Router que se montan sobre el modelo fundacional SAM3 de Meta (facebook/sam3). El modelo no es autónomo: requiere descargar por separado el checkpoint original de SAM3 y el código del repositorio zhu-xlab/HS-OVSeg para ejecutarse.
+HS-OVSeg es un adaptador de segmentación de imágenes de vocabulario abierto (open-vocabulary segmentation) especializado en teledetección (remote sensing), desarrollado por WeiHuang95 sobre el modelo fundacional facebook/sam3. El repositorio publica los pesos LoRA y del router de píxeles entrenados, no un modelo completo: el checkpoint `best-inference.pt` ocupa 36,7 MiB y contiene 762 tensores LoRA/Router correspondientes a la época 21 (paso 131250) del entrenamiento. Para utilizarlo es necesario descargar por separado el checkpoint original de SAM3 del proveedor oficial.
 
-El problema que aborda es la segmentación de imágenes aéreas y satelitales guiada por texto: dado un prompt como "building" o "tree", el sistema genera máscaras de segmentación sin necesidad de reentrenar ni de disponer de un dataset de entrenamiento propio. Esto es relevante porque los modelos de segmentación de propósito general no están optimizados para las particularidades de la teledetección (resoluciones, escalas, clases de objetos y distribuciones espectrales distintas).
+El modelo resuelve la segmentación guiada por texto en imágenes de teledetección sin necesidad de reentrenamiento ni de descargar conjuntos de datos adicionales: se le pasan una imagen y una o varias etiquetas textuales (por ejemplo, "building" o "tree") y devuelve máscaras de segmentación, superposiciones y metadatos de predicción. Su relevancia radica en que aplica el paradigma de vocabulario abierto de SAM3 al dominio de la observación de la Tierra mediante una adaptación ligera con LoRA, lo que reduce el coste de adaptación frente a un ajuste completo.
 
-El artefacto publicado es un checkpoint de adaptación de 36,7 MiB que contiene 762 tensores LoRA/Router, correspondientes a la época 21 (paso 131250) del entrenamiento seleccionado. La información pública disponible es muy limitada: no hay datos de benchmarks, licencia, idiomas ni especificaciones detalladas del conjunto de entrenamiento.
+La información disponible es limitada: el repositorio no publica licencia, idiomas soportados ni resultados de benchmarks, y el tamaño del repositorio es de 0,0 GB porque solo aloja el adaptador. La arquitectura subyacente es la de SAM3 (modelo de segmentación de imágenes), con un router de píxeles añadido para la segmentación multinivel.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA + Router sobre el transformer de segmentación SAM3 (facebook/sam3) |
-| Parámetros totales | No disponible (el checkpoint de adaptación contiene 762 tensores LoRA/Router; no se especifica el recuento de parámetros) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptador LoRA + router de píxeles sobre facebook/sam3 (modelo de segmentación de imágenes) |
+| Parametros totales | No disponible (el adaptador contiene 762 tensores LoRA/Router; los pesos de SAM3 se distribuyen aparte) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (la inferencia de referencia usa bf16) |
-| Idiomas soportados | No disponible (los prompts de texto del ejemplo están en inglés) |
+| Tipos de cuantizacion | No disponible; la inferencia de referencia usa precisión bf16 |
+| Idiomas soportados | No disponibles (la entrada textual son prompts en inglés en los ejemplos, como "building" o "tree") |
 | Licencia | No disponible |
-| Formato de pesos | PyTorch (.pt); `best-inference.pt` (36,7 MiB) + `best-inference.json` de metadatos |
+| Formato de pesos | PyTorch (`.pt`), con metadatos en `best-inference.json` |
 
 ## Arquitectura y entrenamiento
 
-HS-OVSeg se construye sobre SAM3, el modelo fundacional de segmentación de Meta, mediante un esquema de adaptación parametrizada eficiente: pesos LoRA más un módulo Router a nivel de píxel. El checkpoint publicado no incluye los pesos fundacionales de SAM3, ni el optimizador, ni el scheduler, ni rutas de máquina; es exclusivamente un artefacto de adaptación para inferencia, no un modelo independiente ni un checkpoint reanudable para continuar el entrenamiento.
+HS-OVSeg no entrena un modelo desde cero: parte del modelo fundacional SAM3 de Facebook y aprende una adaptación de bajo rango (LoRA) junto con pesos de un router de píxeles, lo que da lugar a 762 tensores LoRA/Router. El checkpoint publicado `best-inference.pt` (36,7 MiB) corresponde a la época 21, paso 131250, y excluye explícitamente los pesos fundacionales de SAM3, el optimizador, el scheduler y las rutas de máquina; por tanto, no es un modelo SAM3 autónomo ni un checkpoint reanudable de entrenamiento. El SHA-256 del archivo es `1b6ed45b2d985ec7d42597285db9b245328f7f4361b4839952d8b4bc1ffeb8d6`.
 
-El entrenamiento se realizó sobre datos de teledetección, aunque la model card no detalla el número de tokens, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El checkpoint seleccionado corresponde a la época 21, paso 131250. La inferencia de referencia se ejecuta en bf16 sobre CUDA con el código del repositorio `ovrs_segmentation.inference.sam3_multilevel`, que acepta rutas de imagen y prompts de texto y produce máscaras, superposiciones (overlays) y metadatos de predicción.
+El entrenamiento se orienta a segmentación de vocabulario abierto en teledetección, con prompts textuales que actúan como consultas sobre la imagen. No se dispone de datos sobre el número de tokens, la composición del conjunto de datos, ni sobre el uso de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de la propia combinación LoRA + router de píxeles sobre SAM3 y el pipeline multinivel de inferencia (`sam3_multilevel`).
 
 ## Capacidades
 
-- Segmentación de imágenes guiada por texto (open-vocabulary): acepta prompts en lenguaje natural como "building" o "tree" y genera máscaras para las clases solicitadas.
-- Segmentación zero-shot: no requiere fine-tuning adicional ni descarga de datasets de entrenamiento para usar el adaptador.
-- Segmentación multinivel (multilevel): el módulo de inferencia de referencia se denomina `sam3_multilevel`, lo que sugiere procesamiento a varias escalas, adecuado para objetos de tamaños muy distintos en imágenes aéreas.
-- Salida de máscaras, overlays y metadatos de predicción en un directorio de salida configurable.
-- Soporte de precisión bf16 en GPU CUDA.
-- Capacidad multilingüe de los prompts: no disponible.
-- Tool calling, agentes, razonamiento multi-step, visión general o audio: no disponibles; el modelo está especializado exclusivamente en segmentación.
+- Segmentación de imágenes guiada por texto (text-prompted segmentation) en modo zero-shot, sin reentrenamiento ni descarga de datos de entrenamiento.
+- Segmentación de vocabulario abierto: acepta etiquetas textuales arbitrarias como prompts, por ejemplo "building" o "tree".
+- Soporte de múltiples prompts en una misma inferencia (`--prompt building --prompt tree`).
+- Salida de máscaras de segmentación, superposiciones (overlays) y metadatos de predicción.
+- Inferencia en precisión bf16 sobre GPU CUDA.
+- Especialización en el dominio de teledetección (imágenes remotas, con ejemplo de entrada en formato `.tif`).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multimodalidad más allá de la segmentación visual.
 
 ## Casos de uso
 
-- Cartografía automática de edificios: con el prompt "building" sobre ortofotos o imágenes satelitales, el modelo genera máscaras de edificaciones que pueden vectorizarse para actualizar bases de datos catastrales o de ocupación del suelo.
-- Inventario de cubierta vegetal: con prompts como "tree" o "vegetation", se obtienen máscaras de arbolado urbano o masas forestales para estudios de biodiversidad o planificación urbana.
-- Monitorización de cambios territoriales: ejecutando el mismo prompt sobre imágenes de distintas fechas se pueden comparar máscaras y detectar nuevas construcciones o pérdida de vegetación, sin reentrenar el modelo por cada clase.
-- Análisis de infraestructura viaria: prompts como "road" o "bridge" permiten extraer redes de transporte de imágenes aéreas para planificación o análisis de accesibilidad.
-- Gestión de emergencias y desastres: segmentación rápida de zonas inundadas, edificaciones dañadas o escombros mediante prompts ad hoc, aprovechando la naturaleza zero-shot del adaptador para clases no previstas en el entrenamiento.
-- Anotación asistida de datasets de teledetección: el modelo actúa como preanotador que genera máscaras iniciales que los humanos revisan, reduciendo el coste de etiquetado en proyectos de visión por computador geoespacial.
-- Agricultura de precisión: segmentación de parcelas de cultivo, invernaderos o zonas de regadío a partir de prompts de texto sobre imágenes de dron o satélite.
+- Cartografía de edificios a partir de ortoimágenes: pasar una imagen aérea o satelital y el prompt "building" para obtener máscaras de edificios, aprovechando el adaptador especializado en teledetección sin necesidad de anotar datos propios.
+- Inventario de cubierta vegetal: usar prompts como "tree" o "vegetation" sobre imágenes `.tif` para generar máscaras de arbolado y superposiciones revisables, con metadatos de predicción para trazabilidad.
+- Análisis de cambios en uso del suelo: ejecutar el modelo sobre imágenes de distintas fechas con los mismos prompts y comparar las máscaras resultantes para detectar nuevas construcciones o pérdida de vegetación.
+- Etiquetado asistido para crear datasets: generar máscaras preliminares zero-shot que luego se revisan y corrigen manualmente, reduciendo el coste de anotación en proyectos de segmentación remota.
+- Monitorización ambiental y agrícola: segmentar parcelas, cultivos o masas forestales con prompts textuales para alimentar informes periódicos de cobertura.
+- Integración en pipelines de teledetección: el comando de inferencia (`python -m ovrs_segmentation.inference.sam3_multilevel`) puede invocarse desde scripts o flujos automatizados que procesen lotes de imágenes y guarden máscaras y overlays en un directorio de salida.
+- Prototipado rápido de consultas geoespaciales: probar nuevas clases de interés solo cambiando el prompt, sin reentrenar el adaptador, para validar si la clase es detectable antes de invertir en anotación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Depende del checkpoint fundacional SAM3 (no incluido) y del tamaño de las imágenes de entrada; el adaptador en sí es de 36,7 MiB.
-- GPU recomendadas: no disponibles. La inferencia de referencia usa `--device cuda --precision bf16`, por lo que se requiere una GPU NVIDIA con soporte de bf16.
-- Compatibilidad con GPU de consumo: no confirmada; depende de los requisitos de SAM3, que no se detallan.
-- Opciones de despliegue: exclusivamente el script del repositorio `ovrs_segmentation.inference.sam3_multilevel` con PyTorch 2.7+ y CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje, no aplicables directamente aquí).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del checkpoint fundacional SAM3 (que debe descargarse aparte) más el adaptador de 36,7 MiB. El adaptador en sí es muy ligero.
+- GPU recomendadas: no disponibles; el ejemplo oficial usa `--device cuda` con precisión bf16, lo que requiere una GPU con soporte de bf16 (por ejemplo, arquitecturas Ampere o superiores).
+- Cabe en GPU de consumo: no disponible; no se especifica el consumo de memoria del modelo base SAM3.
+- Opciones de despliegue: inferencia mediante el repositorio de código oficial (`ovrs_segmentation.inference.sam3_multilevel`) con Python 3.12+, PyTorch 2.7+ con CUDA y una revisión fijada de SAM3. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Especialización | Pesos publicados | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HS-OVSeg | SAM3 | Teledetección, open-vocabulary | Adaptador LoRA/Router (36,7 MiB) | No disponible | Hugging Face + repo GitHub (acceso restringido) |
-| SAM3 (facebook/sam3) | Propio | Segmentación general | Checkpoint completo | No disponible en la información | Hugging Face (requiere solicitud) |
-| SAM (versiones previas de Meta) | Propio | Segmentación general promptable | Checkpoint completo | No disponible en la información | Público |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de HS-OVSeg (parámetros, contexto, benchmarks) que permitan una comparación cuantitativa rigurosa. Como referencia cualitativa:
 
-No se dispone de información suficiente para comparar parámetros, contexto o rendimiento con alternativas específicas de segmentación en teledetección.
+| Modelo | Tipo | Base | Especialización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HS-OVSeg | Adaptador LoRA + router sobre SAM3 | facebook/sam3 | Segmentación de vocabulario abierto en teledetección | No disponible | Hugging Face (adaptador) + repo de código |
+| facebook/sam3 | Modelo fundacional de segmentación | — | Segmentación de imágenes genérica | No disponible en la información proporcionada | Hugging Face (checkpoint oficial) |
+| Otros modelos de segmentación open-vocabulary | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El checkpoint publicado no es un modelo autónomo: sin los pesos fundacionales de SAM3 y el código de zhu-xlab/HS-OVSeg no puede ejecutarse.
-- El acceso al repositorio de código está restringido ("while it remains private" según la model card), lo que limita la reproducibilidad y el despliegue por terceros.
-- La licencia no está especificada, por lo que no puede confirmarse el uso comercial; además, la licencia del modelo base SAM3 condiciona cualquier uso derivado.
-- No hay información sobre sesgos, composición del dataset de entrenamiento ni dominios geográficos cubiertos; el rendimiento puede degradarse fuera de las condiciones de las imágenes de entrenamiento.
-- Riesgo de alucinación de máscaras: al ser un modelo open-vocabulary, prompts ambiguos o clases ausentes pueden producir segmentaciones espurias.
-- No se documentan capacidades multilingües; los prompts de ejemplo están en inglés y no se garantiza el comportamiento con otros idiomas.
-- El checkpoint excluye optimizador, scheduler y rutas de máquina, por lo que no sirve para reanudar entrenamiento, solo para inferencia.
-- No se publican benchmarks ni métricas de calidad (IoU, mAP), lo que impide evaluar su rendimiento frente a alternativas antes de desplegarlo.
+- El checkpoint publicado no es un modelo autónomo: requiere descargar el checkpoint fundacional de SAM3 del proveedor oficial y guardarlo como `checkpoints/sam3.pt`.
+- `best-inference.pt` no sirve para reanudar entrenamiento (excluye optimizador, scheduler y pesos base).
+- La licencia no está disponible, por lo que no puede confirmarse la viabilidad de uso comercial; conviene verificar la licencia de SAM3 y la del repositorio de código antes de usarlo en producción.
+- No se publican benchmarks ni métricas de calidad, por lo que el rendimiento real en distintos dominios de teledetección es desconocido.
+- Los idiomas soportados no están documentados; los ejemplos de prompts están en inglés.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; como todo modelo de segmentación guiado por texto, puede producir máscaras espurias ante prompts no representados en el dominio de entrenamiento.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica que no hay validación comunitaria publicada.
+- La fecha de creación del repositorio (2026-11-24) y el identificador de arXiv (2611.32518) deben contrastarse con la fuente original antes de citarlos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WeiHuang95/HS-OVSeg
+- Hugging Face: https://huggingface.co/WeiHuang95/HS-OVSeg
+- Paper: https://arxiv.org/abs/2611.32518
+- Repositorio de código: https://github.com/hw2hwei/HS-OVSeg
 - Modelo base SAM3: https://huggingface.co/facebook/sam3
-- Repositorio de código HS-OVSeg: https://github.com/zhu-xlab/HS-OVSeg

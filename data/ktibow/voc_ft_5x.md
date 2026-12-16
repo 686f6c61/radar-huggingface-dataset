@@ -2,103 +2,94 @@
 
 ## Resumen
 
-Voc_FT_5x es un modelo de separación de fuentes de audio centrado en la extracción de la pista vocal, desarrollado por KTibow como parte del proyecto Dichroic. No es un modelo de lenguaje: se trata de una red neuronal convolucional de tipo U-Net (arquitectura TFC-TDF) derivada de UVR-MDX-NET-Voc_FT, optimizada para ejecutarse a alta velocidad en entornos web y dispositivos de borde. Resuelve el problema del karaoke y la postproducción de audio: aislar la voz de una mezcla musical estéreo a 44,1 kHz.
+Voc_FT_5x es un modelo de separación de voz (vocal separation) desarrollado por KTibow como parte de la serie Dichroic, una colección de separadores vocales derivados de UVR-MDX-NET Voc_FT. El modelo resuelve el problema de aislar la pista vocal de una mezcla musical estéreo, devolviendo el espectrograma de la voz para reconstruir el audio separado. Su relevancia radica en que ofrece un equilibrio velocidad/calidad superior a HTDemucs: es 4,99 veces más rápido (20× tiempo real frente a 4×) y obtiene un SDR vocal de 11,61 dB frente a 11,41 dB, con un pico de memoria de 653 MB frente a 1614 MB.
 
-Su relevancia radica en la relación calidad/velocidad: según la model card, alcanza 11,607 dB de uSDR vocal en la media pública (musdb30 + cc30) frente a los 11,41 dB de HTDemucs, pero a 5,0× la velocidad de este último (20× tiempo real), con un consumo de memoria WebGPU de aproximadamente 653 MB frente a 1614 MB. El modelo se distribuye en formatos LiteRT (TFLite) y ONNX fp16, con un peso de repositorio de 0,0 GB (artefactos muy compactos, en torno a 16 MB según la model card).
-
-La ficha siguiente se basa exclusivamente en la información disponible en la model card y los metadatos de Hugging Face; los datos no publicados se indican como no disponibles.
+Se trata de una versión destilada y recortada del modelo completo Voc_FT: un U-Net que opera sobre espectrogramas de audio con un techo de frecuencia reducido a 8,8 kHz (frente a 17,6 kHz del original) y menos canales en los niveles profundos. El modelo se distribuye en formatos LiteRT (TFLite) y ONNX en fp16, con soporte para WebGPU, NPUs y runtime de ONNX. El repositorio ocupa 0,0 GB según los metadatos de Hugging Face, con archivos individuales de 17 MB y 9 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TFC-TDF U-Net (MDX-Net), variante `K1536_e16_noL0TDF` |
-| Parametros totales | no disponible (modelo de ~16 MB según model card) |
+| Arquitectura | U-Net sobre espectrograma (MDX-Net, derivado de UVR-MDX-NET Voc_FT) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; procesa chunks de 11,865 s a 44,1 kHz |
-| Tipos de cuantizacion | fp16 (ONNX y LiteRT WebGPU); fp32 en E/S del ONNX |
-| Idiomas soportados | no disponible (tarea de audio, independiente del idioma) |
+| Longitud de contexto | no aplica (modelo de audio; procesa chunks de 523.264 muestras, ~11,9 s a 44,1 kHz) |
+| Tipos de cuantizacion | fp16 (pesos en fp16 con entradas/salidas fp32 en ONNX); TFLite con precision fp16 para WebGPU |
+| Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | `model.tflite` (LiteRT), `model_fp16.onnx`, `config.json` |
-| Frecuencia de muestreo | 44.100 Hz, estéreo |
-| STFT | `n_fft = 7680`, `hop = 1024`, ventana Hann periódica, `center = True` |
-| Tensor de entrada/salida | `[1, 4, 1536, 512]` (estéreo × real/imag, corte a 8,8 kHz) |
-| Overlap recomendado | 1,0 (sin solapamiento) |
-| Compensación de salida | 1,021 |
-| Layout de capas | L0 16/48/32/16, L1 96/96, p70 deep (104/96/120/144), sin TDF en L0 |
+| Formato de pesos | TFLite (`model.tflite`, 17 MB) y ONNX (`model_fp16.onnx`, 9 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una U-Net convolucional con bloques TFC-TDF (time-frequency convolutional con transformada diferencial de frecuencias), la misma familia que UVR-MDX-NET-Voc_FT. Opera sobre representaciones STFT de la mezcla estéreo: la entrada es un tensor de 4 canales (parte real e imaginaria por canal) con 1536 bins de frecuencia y 512 frames temporales, lo que corresponde a un corte de banda de 8,8 kHz y chunks de 11,865 s. La salida es la máscara/espectrograma de la voz separada, con un factor de compensación de 1,021.
+Voc_FT_5x es un U-Net que procesa espectrogramas de audio. La entrada es un espectrograma de la mezcla estéreo con forma `[1, 1536, 512, 4]` en TFLite (o `[1, 4, 1536, 512]` en ONNX), donde las cuatro componentes corresponden a parte real e imaginaria de los canales izquierdo y derecho. El modelo pasa la representación por seis niveles de resolución decreciente (cada nivel ve la mitad de detalle que el anterior) y luego la reconstruye hasta el detalle completo. Cada nivel combina filtros convolucionales con bloques TDF (time-distributed frequency) que operan sobre todas las frecuencias simultáneamente.
 
-La variante `K1536_e16_noL0TDF` reduce el ancho de las capas del primer nivel (16/48/32/16), elimina las capas de 40 canales y suprime la TDF en L0, lo que la hace apta para WebGPU en GPUs Adreno y para ejecución en NPU. Según la model card, el modelo se obtuvo por autodestilación durante 50.000 pasos a partir del modelo base. No se detalla la composición exacta del dataset de entrenamiento ni el número de tokens (no aplica); los conjuntos de evaluación citados son musdb30, cc30 y splice30.
+El recorte respecto a Voc_FT incluye: techo de frecuencia reducido a 8,8 kHz (1536 bins en lugar de 3841), canales reducidos en los cuatro niveles más profundos (de 144–288 a 96–144), nivel superior reducido de 48 a 16 canales en bajada y 32 en subida, eliminación de los dos bloques TDF del nivel superior y ajuste de capas de 40 canales para evitar un fallo de WebGPU en GPUs Adreno de Snapdragon X1 Elite. En conjunto, el modelo realiza el 26 % de la aritmética de Voc_FT y corre 3,8 veces más rápido en la GPU de prueba.
+
+El entrenamiento consistió en 50.000 pasos (aproximadamente 3 horas en una AMD MI355X) para imitar al Voc_FT completo ejecutado sobre los mismos clips. El resultado final queda 1,9 dB por debajo de Voc_FT en SDR vocal y 0,2 dB por encima de HTDemucs. No se detalla la composición del dataset de entrenamiento ni si hubo técnicas de RLHF/DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- Separación de la pista vocal de una mezcla musical estéreo a 44,1 kHz.
-- Procesamiento por chunks de 11,865 s con overlap configurable (recomendado 1,0, es decir, sin solapamiento).
-- Inferencia acelerada en navegador mediante LiteRT.js con WebGPU y precisión fp16.
-- Ejecución en NPU y GPUs integradas (perfil Adreno-friendly, sin capas de 40 canales).
-- Exportación a ONNX fp16 compatible con ONNX Runtime, OpenVINO, DirectML y CoreML.
-- Salida limitada a la banda de 8,8 kHz (corte del espectro superior), adecuada para voz pero no para reconstrucción completa de alta fidelidad.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de audio.
+- Separación de voz (vocal separation) a partir de una mezcla musical estéreo: mapea el espectrograma de la mezcla al espectrograma de la voz.
+- Separación de instrumental por sustracción: el instrumental se obtiene restando la voz de la mezcla.
+- Procesamiento de audio a 44,1 kHz estéreo en chunks de 523.264 muestras (~11,9 s) sin solapamiento.
+- STFT con `n_fft = 7680`, `hop = 1024`, ventana Hann periódica, `center = True`, conservando los 1536 bins más bajos (hasta 8,8 kHz).
+- Ejecución en WebGPU mediante LiteRT.js con precisión fp16, y en ONNX Runtime, OpenVINO, DirectML o CoreML.
+- Soporte para NPUs a través del formato TFLite.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de audio-to-audio especializado).
 
 ## Casos de uso
 
-- Karaoke y eliminación de voz en el navegador: el modelo puede ejecutarse con LiteRT.js y WebGPU directamente en el cliente, procesando chunks de 11,865 s con unos 593 ms por chunk en una Vega 8, lo que permite una experiencia interactiva sin subir el audio a un servidor.
-- Postproducción de audio en aplicaciones de escritorio: la exportación ONNX fp16 permite integrarlo en pipelines con ONNX Runtime, OpenVINO o CoreML para separar voces de pistas musicales antes de remezclar o doblar.
-- Creación de instrumentales para vídeo y streaming: al aislar la voz con 11,607 dB de uSDR en la media pública, la pista instrumental resultante es utilizable en montajes donde no se dispone de la multitrack original.
-- Transcripción y análisis de letras: separar la voz antes de pasarla a un sistema ASR mejora la relación señal/ruido en grabaciones musicales, un caso típico en investigación de música y en catalogación de archivos.
-- Aplicaciones móviles y de borde: el tamaño compacto (~16 MB) y la compatibilidad con NPU permiten embeber el separador en apps Android o dispositivos con recursos limitados sin depender de la nube.
-- Procesamiento por lotes a gran escala: con 20× tiempo real y un consumo de memoria de ~653 MB en WebGPU, es viable procesar catálogos completos de audio en servidores modestos o en flotas de navegadores.
-- Educación musical y práctica: aislar la voz de una canción permite a estudiantes analizar interpretación vocal, afinación y dicción sobre la grabación original.
+- Karaoke y eliminación de voz en pistas musicales: el modelo aísla la voz en ~11,9 s por chunk a 20× tiempo real, lo que permite procesar una canción de 4 minutos en unos 12 segundos en la GPU de referencia, generando la pista instrumental por sustracción.
+- Preprocesado para reconocimiento de voz y alineación de letras: al conservar solo hasta 8,8 kHz, el modelo produce una voz limpia suficiente para ASR y alineación de letras, que descartan todo lo que está por encima de 8 kHz de todos modos.
+- Aplicaciones web en el navegador: el formato TFLite con LiteRT.js y WebGPU permite ejecutar la separación vocal en el cliente sin servidor, con un pico de memoria de 653 MB.
+- Procesamiento en dispositivos con NPU: el archivo `model.tflite` está pensado para NPUs, lo que habilita separación vocal en portátiles con Snapdragon X1 Elite y similares.
+- Integración en pipelines de producción con ONNX Runtime, OpenVINO, DirectML o CoreML: el archivo `model_fp16.onnx` (9 MB) se despliega en entornos con esos runtimes para separación vocal por lotes.
+- Creación de datasets de voz limpia: a partir de grabaciones musicales o mezclas, el modelo extrae la pista vocal para construir corpus de entrenamiento o evaluación.
+- Remezcla y producción musical: separar la voz permite aplicar efectos, reecualizar o sustituir la instrumental sin necesidad de las pistas originales.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| uSDR vocal `musdb30` (50 clips) | 9,729 dB |
-| uSDR vocal `cc30` (50 clips) | 13,486 dB |
-| uSDR vocal `splice30` | 9,872 dB |
-| Media pública (`musdb30 + cc30`, 100 clips) | 11,607 dB (HTDemucs: 11,41 dB) |
-| Media de 3 conjuntos (`Q3`, 150 clips) | 11,029 dB |
-| Velocidad LiteRT.js WebGPU fp16 (Vega 8) | 4,99× HTDemucs (20,01× tiempo real, 593 ms/chunk) |
-| SNR fp16 | 44,52 dB |
-| Memoria de proceso WebGPU pico | ~653 MB (HTDemucs: ~1614 MB) |
+| Metrica | Voc_FT_5x | HTDemucs |
+|---|---:|---:|
+| Velocidad | 20,0× tiempo real (4,99× HTDemucs) | 4,0× tiempo real |
+| Vocal SDR | 11,61 dB | 11,41 dB |
+| Pico de memoria | 653 MB | 1614 MB |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, SDR por fuente en musdb completo) en la información disponible.
+La velocidad se midió con LiteRT.js sobre WebGPU en fp16, en la iGPU Radeon Vega 8 de un Ryzen 5 3501U, sin solapamiento. El Vocal SDR es el promedio sobre 50 extractos de MUSDB18-HQ y 50 a cappellas de ccMixter mezcladas sobre acompañamientos de MUSDB18-HQ. El modelo también se compara con Voc_FT completo: queda 1,9 dB por debajo en SDR vocal, pero realiza el 26 % de su aritmética y corre 3,8 veces más rápido en la GPU de prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; la model card reporta ~653 MB de memoria de proceso WebGPU en fp16, muy por debajo de los ~1614 MB de HTDemucs.
-- GPU recomendadas: GPUs integradas Adreno (perfil objetivo), AMD Vega 8 (medido), y por extensión GPUs de escritorio con soporte WebGPU; para ONNX, cualquier GPU compatible con DirectML, CoreML o CUDA a través de ONNX Runtime.
-- Cabe en GPU de consumo: sí; el modelo (~16 MB) y su huella de memoria (~653 MB) son compatibles con iGPU y GPUs de gama baja.
-- Opciones de despliegue: LiteRT.js con WebGPU (`precision: "fp16"`), ONNX Runtime, OpenVINO, DirectML, CoreML y ejecución en NPU.
-- Latencia y throughput: 593 ms por chunk de 11,865 s en Vega 8, equivalente a 20,01× tiempo real y 4,99× la velocidad de HTDemucs; no se dispone de cifras para otras GPU.
+- VRAM/pico de memoria estimado: 653 MB en el benchmark de referencia (LiteRT.js, WebGPU, fp16, Radeon Vega 8).
+- GPU recomendadas: el modelo está diseñado para ejecutarse en iGPUs y NPUs; se probó en la Radeon Vega 8 de un Ryzen 5 3501U. El formato ONNX es compatible con ONNX Runtime, OpenVINO, DirectML y CoreML. No hay datos de rendimiento en A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, con un pico de memoria de 653 MB es apto para iGPUs y GPUs de gama baja; se menciona compatibilidad con la GPU Adreno de Snapdragon X1 Elite (con la restricción de evitar capas de 40 canales).
+- Opciones de despliegue: LiteRT.js sobre WebGPU (fp16) para navegador, TFLite para NPUs, ONNX Runtime, OpenVINO, DirectML y CoreML para `model_fp16.onnx`. El código de referencia en PyTorch está en `src/vocft_core.py` del repositorio dichroic.
+- Latencia y throughput: 20,0× tiempo real en la configuración de prueba (4,99× HTDemucs), procesando chunks de ~11,9 s sin solapamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | uSDR vocal (media pública) | Velocidad relativa | Memoria WebGPU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Voc_FT_5x (este) | MDX-Net TFC-TDF | 11,607 dB | 5,0× HTDemucs (20× RT) | ~653 MB | MIT | Hugging Face (LiteRT, ONNX) |
-| HTDemucs | Híbrido transformer/CNN | 11,41 dB | 1,00× | ~1614 MB | no disponible en la información | Referencia comparativa citada en la model card |
-| UVR-MDX-NET-Voc_FT | MDX-Net TFC-TDF | no disponible | no disponible | no disponible | no disponible | Modelo base citado en la model card |
-
-La model card sitúa a Voc_FT_5x en la frontera de Pareto del proyecto Dichroic, superando a HTDemucs desde 1,3× hasta 5,0× de velocidad sin solapamiento. No se aportan datos de otras alternativas como Demucs v4 o Spleeter en la información disponible.
+| Modelo | Velocidad | Vocal SDR | Pico de memoria | Licencia | Formato |
+|---|---:|---:|---:|---|---|
+| Voc_FT_5x | 20,0× tiempo real | 11,61 dB | 653 MB | MIT | TFLite, ONNX |
+| HTDemucs | 4,0× tiempo real | 11,41 dB | 1614 MB | no disponible en la informacion | no disponible en la informacion |
+| Voc_FT_4x_8k | no disponible | mas limpio que Voc_FT_5x (segun la model card) | no disponible | MIT (serie Dichroic) | no disponible |
+| Voc_FT (completo) | 3,8× mas lento que Voc_FT_5x en la GPU de prueba | 1,9 dB por encima de Voc_FT_5x | no disponible | MIT (serie Dichroic) | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo separa la voz: no genera stems de batería, bajo u otros instrumentos.
-- La banda de trabajo está limitada a 8,8 kHz; la parte alta del espectro no se reconstruye, lo que puede afectar a la naturalidad de la voz en material con contenido brillante.
-- El overlap recomendado es 1,0 (sin solapamiento), lo que puede producir discontinuidades en las junturas entre chunks si no se aplica un fundido adecuado.
-- Los resultados de calidad se han medido sobre musdb30, cc30 y splice30; el rendimiento en otros géneros o grabaciones ruidosas no está documentado.
-- Riesgo de artefactos y filtración de instrumentos en la pista vocal, inherente a los separadores basados en máscaras espectrales.
-- No se documentan sesgos demográficos ni de idioma, pero al ser un modelo de audio, la calidad puede variar según el tipo de voz y la mezcla.
-- Licencia MIT: permite uso comercial y modificación, pero el modelo base UVR-MDX-NET-Voc_FT puede tener sus propias condiciones que conviene verificar antes de redistribuir.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
-- No hay información sobre el dataset de entrenamiento ni sobre la composición de la autodestilación más allá de los 50.000 pasos indicados.
+- Techo de frecuencia de 8,8 kHz: todo lo que está por encima se asigna al instrumental, por lo que la voz pierde la parte más aireada de respiraciones y sonidos "s". No es adecuado si se necesita preservar contenido vocal por encima de 8,8 kHz.
+- Calidad inferior al modelo completo: queda 1,9 dB por debajo de Voc_FT en SDR vocal; para aplicaciones que priorizan máxima calidad sobre velocidad, Voc_FT_4x_8k o Voc_FT completo son mejores opciones.
+- Procesamiento por chunks sin solapamiento: los chunks de ~11,9 s no se solapan, lo que puede introducir artefactos en las fronteras entre chunks.
+- Restricción de hardware conocida: las capas de exactamente 40 canales rompían WebGPU en la GPU Adreno de Snapdragon X1 Elite; el modelo se ajustó para evitarlo, pero conviene verificar en otros dispositivos.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido habitual (es un modelo de audio-to-audio), pero puede introducir artefactos espectrales en la voz separada.
+- Licencia MIT: permite uso comercial sin restricciones significativas, siempre que se incluya el aviso de copyright y la licencia.
+- Caveat para producción: el modelo requiere implementar correctamente el pipeline de STFT/inverse STFT (n_fft = 7680, hop = 1024, ventana Hann periódica, center = True, zero-padding a 3841 bins y multiplicación por 1,021) para obtener resultados correctos; el código de referencia está en `src/vocft_core.py`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KTibow/Voc_FT_5x
-- Repositorio del proyecto Dichroic: https://github.com/KTibow/dichroic
+- Repositorio Dichroic: https://github.com/KTibow/dichroic
+- Código de referencia PyTorch: https://github.com/KTibow/dichroic/blob/main/src/vocft_core.py
+- Modelo relacionado Voc_FT_4x_8k: https://huggingface.co/KTibow/Voc_FT_4x_8k
+- Imagen de frontera: https://huggingface.co/KTibow/Voc_FT_5x/resolve/main/frontier.png
+- Imagen de anatomía del recorte: https://huggingface.co/KTibow/Voc_FT_5x/resolve/main/anatomy.png

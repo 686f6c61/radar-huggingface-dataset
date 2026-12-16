@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Indic-Transcribe-Flex-CoreML es la conversión a Core ML del modelo de reconocimiento automático del habla (ASR) Indic-Transcribe Flex, desarrollado originalmente por Bodhan AI y AI4Bharat. La conversión la firma BuilderHelm, que la publica como parte de su motor de dictado y transcripción ZenVoice para macOS. El modelo resuelve la transcripción de voz multilingüe en 27 lenguas del subcontinente indio más inglés indio, con la particularidad de que toda la inferencia se ejecuta en local sobre Apple Silicon, sin conexión a red.
+Indic-Transcribe-Flex-CoreML es una conversión optimizada para Apple Silicon del modelo de reconocimiento automático de voz Indic-Transcribe Flex, desarrollado originalmente por Bodhan AI y AI4Bharat. BuilderHelm ha empaquetado el modelo en un formato híbrido: el codificador (encoder) se ejecuta en la Neural Engine mediante Core ML y el decodificador en la GPU mediante MLX, ambos con pesos cuantizados a INT8. El resultado es un sistema de transcripción offline capaz de funcionar íntegramente en dispositivo.
 
-El paquete se distribuye como tres modelos Core ML: un frontend FP32 de extracción de características, un encoder acústico FP16 y un decoder FP16 con caché de atención con estado. El repositorio ocupa 2,4 GB y mantiene el tokenizer y los prompts de idioma originales del checkpoint de Bodhan, de modo que el comportamiento lingüístico es el del modelo base, no una reimplementación. La licencia es la Indic Open Model License, heredada del modelo original.
+El modelo cubre 27 idiomas, con especial énfasis en lenguas índicas (hindi, tamil, telugu, bengalí, maratí, urdu, entre otras) y también inglés indio y hinglish. Su relevancia radica en que permite dictado y transcripción de archivos sin conexión en hardware de consumo de Apple, con una velocidad declarada de 37,2× tiempo real en un chip M5 y un tamaño de descarga de 1,28 GB.
 
-Su relevancia es doble: por un lado, lleva un ASR de 27 idiomas a inferencia completamente offline en hardware de consumo Apple; por otro, documenta con transparencia los límites de la conversión (comparaciones de transcripciones exactas, no WER de corpus completo), algo poco habitual en exports de este tipo.
+La ficha se centra en la build INT8 actual (revisión `main`), aunque se menciona la revisión FP16 anterior por motivos de compatibilidad con el SDK BuilderHelmAudio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder para ASR (arquitectura del modelo base no detallada en la información disponible); exportado como frontend + encoder + decoder con caché de atención |
+| Arquitectura | Encoder-decoder para ASR (encoder Core ML en Neural Engine, decoder MLX en GPU) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible; cada petición acepta hasta 30 segundos de audio a 16 kHz |
-| Tipos de cuantizacion | FP16 en encoder y decoder, FP32 en el frontend de extracción de características |
-| Idiomas soportados | 27: asamés, bengalí, bhili, bhojpuri, bodo, chhattisgarhi, dogri, guyaratí, haryanvi, hindi, inglés indio, canarés, cachemir, konkani, maithili, malabar, manipuri, maratí, nepalí, odia, punyabí, sánscrito, santali, sindhi, tamil, telugu y urdu |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventanas de audio de 3, 5, 10, 15 y 30 segundos) |
+| Tipos de cuantizacion | INT8 (encoder Core ML y decoder MLX), frontend FP32 |
+| Idiomas soportados | 27: as, bgc, bhb, bho, bn, brx, doi, en, gu, hi, hne, kn, kok, ks, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur |
 | Licencia | Indic Open Model License |
-| Formato de pesos | Core ML (.mlpackage) con tokenizer.json y manifest.json con checksums SHA-256 |
+| Formato de pesos | Core ML (`frontend.mlpackage`, `windows.mlpackage`) y safetensors (`decoder-int8.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación, no un entrenamiento nuevo. BuilderHelm tomó el checkpoint publicado por Bodhan AI / AI4Bharat (Indic-Transcribe Flex) y lo descompuso en tres paquetes Core ML: un frontend que extrae características de audio mono a 16 kHz, un encoder acústico en FP16 y un decoder en FP16 con una caché de atención con estado que reutiliza el estado durante la generación token a token. El tokenizer original, los tokens de idioma y los prompts de modo de salida se conservan intactos.
+El modelo base es Indic-Transcribe Flex de Bodhan AI / AI4Bharat. La build de BuilderHelm separa el pipeline en dos componentes: un frontend FP32 que extrae características de audio, un encoder INT8 exportado a Core ML con una función por longitud de clip (3, 5, 10, 15 y 30 segundos) sobre pesos compartidos, y un decoder INT8 en safetensors para MLX. El encoder se ejecuta en la Neural Engine (`CPU_AND_NE`) y el decoder en la GPU.
 
-La innovación práctica de esta versión no está en el entrenamiento sino en el empaquetado: la caché de atención con estado del decoder reduce el coste de decodificación autoregresiva en Core ML, y el frontend separado permite fijar en FP32 la extracción de características, más sensible a la precisión, mientras el resto del grafo va en FP16. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La optimización principal es que cada clip utiliza la función más corta que lo contiene, de modo que un clip de 4 segundos no paga el coste de procesar 30 segundos, y la función recibe la longitud real del clip para evitar padding en la atención. En el decoder, las matrices de query, key y value comparten un único producto matricial y cada paso se planifica en la GPU antes de leer el token anterior. El tokenizador original y los prompts de idioma no se han modificado.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en 27 lenguas, con salida en el alfabeto nativo de cada una (devanagari para hindi, etc.).
-- Modo romanizado para hinglish: entrada de audio en hindi con salida en alfabeto latino.
-- Inglés indio como idioma propio, no como fallback del inglés estándar.
-- Detección automática de idioma cuando se omite el código de lengua.
-- Modo de salida mixta expuesto por el SDK, además de nativo y romanizado.
-- Transcripción de archivos de audio y dictado en tiempo real vía el runtime BuilderHelmAudio.
-- Ejecución 100 % offline sobre Apple Silicon, sin llamadas a servicios externos.
-- Idiomas que requieren selección explícita: bhili y haryanvi no se activan por detección automática.
-- No se documentan tool calling, function calling, capacidades de agente ni visión.
+- Reconocimiento automático de voz (ASR) offline en 27 idiomas, con salida en el alfabeto nativo de cada lengua.
+- Detección automática de idioma cuando se omite el código de idioma.
+- Modo de salida romanizado para hindi (hinglish) y modo de salida mixta expuesto por el SDK.
+- Transcripción de clips de audio de entre 3 y 30 segundos mediante funciones especializadas por longitud.
+- Ejecución íntegra en dispositivo en Apple Silicon, sin necesidad de conexión a red.
+- Selección explícita de idioma para lenguas que la requieren (bhili y haryanvi).
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Dictado offline en macOS: la app ZenVoice usa el modelo para transcribir voz a texto sin conexión, con selección de idioma nativo o hinglish romanizado; encaja porque toda la inferencia corre en el dispositivo y no hay latencia de red.
-- Transcripción de reuniones y notas de voz en hindi, tamil o bengalí: el modelo acepta archivos de hasta 30 segundos por petición, de modo que un pipeline de troceado por VAD y concatenación permite procesar grabaciones largas en local.
-- Subtitulado de contenido audiovisual en lenguas indias: el modo de salida nativa genera texto en el alfabeto correcto para cada lengua, lo que simplifica la revisión por hablantes nativos.
-- Atención al cliente en centros de contacto con clientes indios: la detección automática de idioma permite enrutar llamadas transcritas al agente adecuado sin configuración manual por llamada.
-- Investigación lingüística de campo: la ejecución offline en un portátil Apple permite transcribir entrevistas en zonas sin conectividad, incluidas lenguas de bajos recursos como santali, bodo o manipuri.
-- Aplicaciones de accesibilidad para hablantes de lenguas indias: dictado por voz en el idioma materno del usuario con salida en su alfabeto, integrado en apps macOS mediante el runtime Swift.
-- Transcripción de material educativo en sánscrito o nepalí: el soporte explícito de estas lenguas permite digitalizar clases y conferencias sin depender de servicios en la nube.
+- Dictado offline en macOS: integrado en ZenVoice, el modelo transcribe voz a texto sin conexión en equipos Apple Silicon, aprovechando la Neural Engine para el encoder y la GPU para el decoder.
+- Transcripción de archivos de audio en lote: con 37,2× tiempo real en M5, un archivo de una hora se procesa en menos de dos minutos, lo que lo hace adecuado para pipelines de transcripción masiva en local.
+- Subtitulado de contenido en lenguas índicas: la cobertura de 27 idiomas y la salida en alfabeto nativo facilitan la generación de subtítulos para vídeo en hindi, tamil, telugu, bengalí y otras lenguas.
+- Aplicaciones de accesibilidad en dispositivo: la ausencia de dependencia de red permite integrar dictado en herramientas de accesibilidad para usuarios de lenguas índicas en entornos sin conectividad.
+- Procesamiento de audio sensible con privacidad: al ejecutarse completamente en local, es apto para transcripción de reuniones, notas clínicas o grabaciones legales que no deben salir del dispositivo.
+- Integración en SDK de terceros: BuilderHelmAudio expone la clase `IndicTranscribeFlex` (revisión FP16) para incrustar la transcripción en aplicaciones macOS propias.
+- Evaluación de calidad ASR en lenguas de bajos recursos: los resultados publicados en FLEURS permiten usar el modelo como referencia para comparar sistemas en hindi, tamil, telugu, bengalí e inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (WER, MMLU u otros) en la información disponible. La model card sí incluye comparaciones de coincidencia exacta de transcripciones entre la conversión Core ML y las referencias del modelo original:
+Resultados de WER sobre 2.000 clips de test de FLEURS (400 por idioma), sin puntuación ni mayúsculas:
 
-| Comparacion | Coincidencias exactas |
-|---|---:|
-| Core ML frente a la referencia nativa de Bodhan | 26 / 27 |
-| Core ML frente a la referencia hinglish romanizada de Bodhan | 3 / 3 |
-| ZenVoice en macOS 27 con encoder en CPU frente a la referencia Core ML anterior | 28 / 33 |
+| Idioma | WER INT8 | WER FP16 |
+|---|---:|---:|
+| Hindi | 10,98 % | 10,97 % |
+| Tamil | 24,05 % | 24,05 % |
+| Telugu | 21,74 % | 22,05 % |
+| Bengalí | 15,26 % | 15,26 % |
+| Inglés (EE. UU.) | 8,37 % | 8,37 % |
+| Todos (2.000 clips) | 15,20 % | 15,25 % |
 
-La única diferencia en la primera comparación fue una vocal sindhi. En la tercera, las cinco diferencias se repartieron entre haryanvi, bhili, bodo y dos filas de la misma vocal sindhi. El autor advierte explícitamente de que estas pruebas miden acuerdo entre transcripciones, no WER sobre corpus completo, que no está disponible.
+El intervalo de confianza al 95 % para la diferencia es de −0,17 a +0,04 puntos porcentuales, por lo que ambas builds se consideran equivalentes en precisión. En velocidad, la build INT8 alcanza 37,2× tiempo real en un Apple M5, frente a 8,4× de la build FP16.
 
 ## Requisitos de hardware
 
-- Espacio en disco: 2,4 GB para los tres paquetes Core ML, el tokenizer y el manifiesto.
-- Hardware objetivo: Apple Silicon (se probó en macOS 27); no hay soporte documentado para GPU NVIDIA ni CPU x86.
-- VRAM: no aplica; el modelo usa memoria unificada del SoC Apple. No se publica el consumo de memoria en ejecución.
-- En macOS 27, BuilderHelmAudio ejecuta el encoder en CPU para evitar una aserción de GPU de Core ML, lo que condiciona el rendimiento real.
-- Despliegue: runtime BuilderHelmAudio (Swift, macOS 15 o posterior); no hay soporte de vLLM, llama.cpp, Ollama ni TGI, al ser un modelo Core ML de ASR.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware objetivo: Apple Silicon (M5 medido en la documentación; no se especifican otros chips).
+- Descarga de la build INT8: 1,28 GB (tamaño del repositorio: 3,7 GB, que incluye también la revisión FP16).
+- Descarga de la build FP16: 2,45 GB.
+- Ejecución: encoder en Neural Engine (`CPU_AND_NE`) y decoder en GPU vía MLX; no requiere GPU dedicada ni CUDA.
+- Despliegue: ZenVoice (versiones hasta 1.6.5 usan la revisión FP16) y SDK BuilderHelmAudio (`IndicTranscribeFlex`, solo revisión FP16).
+- No se documentan opciones de despliegue en vLLM, llama.cpp, Ollama ni TGI, al tratarse de un formato Core ML/MLX específico de Apple.
+- Latencia y throughput: 37,2× tiempo real en M5 para INT8; 8,4× para FP16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto de audio | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| Indic-Transcribe-Flex-CoreML | ASR encoder-decoder, Core ML | 27 lenguas indias + inglés indio | 30 s por petición | Indic Open Model License | Apple Silicon, offline |
-| Indic-Transcribe Flex (Bodhan AI / AI4Bharat) | ASR, checkpoint original | 27 lenguas indias + inglés indio | no disponible | Indic Open Model License | Framework original, no Core ML |
-| Whisper large-v3 | ASR encoder-decoder | ~99 idiomas | 30 s por ventana | MIT | CPU, GPU, Core ML, ONNX |
-| Whisper small | ASR encoder-decoder | ~99 idiomas | 30 s por ventana | MIT | CPU, GPU, Core ML, ONNX |
+No se han proporcionado datos de modelos comparables en la información disponible. La comparativa más directa es entre las dos builds del propio modelo:
 
-La comparación con Whisper es la más relevante en despliegue: Whisper ofrece cobertura de idiomas mucho mayor y licencia MIT, pero su precisión en lenguas indias de bajos recursos suele ser inferior a la de un modelo especializado. Indic-Transcribe Flex cubre 27 lenguas con prompts de idioma explícitos y modo romanizado para hinglish, que Whisper no ofrece de forma nativa. No hay datos de WER comparativos en la información disponible.
+| Build | Pesos | Descarga | Velocidad (M5) | WER global |
+|---|---|---:|---:|---:|
+| INT8 (`main`) | INT8 Core ML + INT8 MLX | 1,28 GB | 37,2× RT | 15,20 % |
+| FP16 (`fp16`) | FP16 Core ML | 2,45 GB | 8,4× RT | 15,25 % |
 
 ## Limitaciones y advertencias
 
-- Longitud de audio: cada petición acepta como máximo 30 segundos de audio a 16 kHz; no se documenta el manejo de audio más largo dentro del modelo.
-- Solo Apple Silicon: la conversión está atada a Core ML y al runtime BuilderHelmAudio; no es portable a otros backends sin reconversión.
-- En macOS 27 el encoder corre en CPU por una aserción de GPU de Core ML, lo que puede reducir el rendimiento frente a lo esperado.
-- La validación se hizo con 27 y 33 clips de prueba, no con un corpus completo; no hay WER publicado.
+- El modelo está restringido a Apple Silicon; no hay builds para CUDA, CPU genérica ni otros aceleradores.
+- La build INT8 no es compatible con BuilderHelmAudio ni con ZenVoice hasta 1.6.5, que solo cargan la revisión FP16.
+- El WER en tamil (24,05 %) y telugu (21,74 %) es notablemente superior al de hindi o inglés, lo que refleja una precisión desigual entre idiomas.
 - Bhili y haryanvi requieren selección explícita de idioma; la detección automática no los cubre.
-- Licencia Indic Open Model License: conviene revisar el texto completo antes de uso comercial, ya que no es una licencia OSI estándar y puede imponer condiciones adicionales.
-- Riesgo de alucinación en audio ruidoso o con cambio de código frecuente entre lenguas; el modo mixto del SDK no está cuantificado en la model card.
-- No se documentan sesgos por lengua ni evaluación de equidad entre los 27 idiomas.
-- El repositorio tiene 53 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia de uso en producción por terceros.
+- La licencia Indic Open Model License es de tipo "other"; deben revisarse sus términos en `LICENSE.md` antes de un uso comercial.
+- No se documentan sesgos, tasas de alucinación ni comportamiento en audio con ruido o solapamiento de hablantes.
+- El modelo base no publica detalles de entrenamiento (tokens, dataset, alineamiento), lo que limita la evaluación de riesgos de sesgo.
+- La información de benchmarks se limita a FLEURS con cinco idiomas; no hay datos para el resto de la cobertura.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BuilderHelm/Indic-Transcribe-Flex-CoreML
-- Modelo base (Bodhan AI / AI4Bharat): https://huggingface.co/bodhan-ai/indic-transcribe-flex
-- Perfil del autor en Hugging Face: https://huggingface.co/BuilderHelm
-- Runtime Swift BuilderHelmAudio: https://github.com/BuilderHelm/BuilderHelmAudio
-- Pull request del runtime con soporte del modelo: https://github.com/BuilderHelm/BuilderHelmAudio/pull/9
-- ZenVoice, página principal: https://getzenvoice.com
-- Descarga de ZenVoice para Mac: https://getzenvoice.com/download
-- Licencia Indic Open Model License: https://huggingface.co/BuilderHelm/Indic-Transcribe-Flex-CoreML/blob/main/LICENSE.md
+- Hugging Face: https://huggingface.co/BuilderHelm/Indic-Transcribe-Flex-CoreML
+- Revisión FP16: https://huggingface.co/BuilderHelm/Indic-Transcribe-Flex-CoreML/tree/e0fb867958841bda98cb29ddbed6b47d6ec87ec3
+- Modelo base: https://huggingface.co/bodhan-ai/indic-transcribe-flex
+- Perfil del autor: https://huggingface.co/BuilderHelm
+- Repositorio GitHub: https://github.com/BuilderHelm/BuilderHelmAudio
+- ZenVoice (homepage): https://getzenvoice.com
+- ZenVoice (descarga para Mac): https://getzenvoice.com/download

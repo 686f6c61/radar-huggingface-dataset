@@ -2,101 +2,109 @@
 
 ## Resumen
 
-Humanizer TR 8B (identificador `ekremcet/humanizer-tr-8b`) es un modelo especializado en reescritura y humanizacion de texto en turco. Lo desarrolla el autor independiente ekremcet y parte de `google/gemma-4-E4B-it`, un modelo de la familia Gemma 4 con 7.941.100.832 parametros totales (8B) y 4.5B activos segun la model card, gracias al esquema Per-Layer Embeddings. Su proposito concreto es transformar texto generado por IA (marketing, articulos academicos, correos, ensayos largos en Markdown) en prosa turca natural, eliminando patrones detectables por clasificadores automaticos sin alterar el contenido factual.
+Humanizer TR 8B (`ekremcet/humanizer-tr-8b`) es un modelo especializado en reescritura editorial de texto en turco para eliminar patrones característicos de texto generado por IA y producir prosa nativa más natural. Está desarrollado por el usuario de Hugging Face `ekremcet` como un ajuste fino (fine-tuning) sobre `google/gemma-4-E4B-it`, un modelo de la familia Gemma 4 con arquitectura de Per-Layer Embeddings que, según la model card, cuenta con 8B parámetros totales y 4.5B activos. El modelo se publica bajo licencia Apache 2.0 y está orientado a la edición de estilo, no a la generación de contenido nuevo.
 
-El modelo se entrena con SFT a partir de retro-traducciones de texto humano turco anterior a 2022, seguido de DPO multiobjetivo e interpolacion de pesos en el espacio de parametros (WARP). La model card reporta reducciones drastica de las tasas de deteccion por BERTurk (de 100% a 7% en el conjunto de desarrollo y de 97% a 22% en texto no visto de Trendyol LLM), manteniendo la retencion numerica por encima del 99% en algunos conjuntos y una similitud semantica E5 de 0,967-0,990.
+El problema que resuelve es la detección y eliminación de "marcas de IA" en textos turcos (patrones léxicos, estructuras formulaicas, listas excesivas, emojis decorativos, markdown pesado) manteniendo la fidelidad factual, numérica y gramatical del original. La model card reporta reducciones drásticas en tasas de detección por clasificadores como BERTurk (de 100% a 7% en datos de desarrollo) con retención numérica del 99.6%, lo que lo hace relevante para editores, agencias de contenido y equipos que necesitan publicar texto en turco con calidad humana verificable.
 
-Es relevante ahora porque cubre una necesidad muy concreta del ecosistema turco: producir texto que suene humano para publicacion editorial, SEO o atencion al cliente, sin degradar la fidelidad de datos. Su licencia Apache 2.0 y su tamano de 8B lo hacen desplegable en infraestructura propia, aunque el repo ocupa 36,4 GB en safetensors.
+El modelo se entrenó con SFT de back-translation sobre texto humano turco anterior a 2022, DPO multiobjetivo e interpolación de pesos WARP. Es un modelo conversacional de generación de texto con soporte para entradas largas de múltiples párrafos, y existe una variante ligera de 1.7B (`ekremcet/humanizer-tr`) para uso en navegador o edge.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Gemma 4 con Per-Layer Embeddings (modelo base `google/gemma-4-E4B-it`) |
-| Parametros totales | 7.941.100.832 (8B) |
-| Parametros activos | 4.5B segun la model card (Per-Layer Embeddings) |
+| Arquitectura | Transformer decoder-only basada en Gemma 4 con Per-Layer Embeddings (PLE) |
+| Parametros totales | 8B (según model card; recuento sin verificar según Hugging Face) |
+| Parametros activos | 4.5B (según model card, vía Per-Layer Embeddings) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
 | Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Gemma 4 E4B, un transformer decoder-only con un esquema de embeddings por capa que reduce los parametros activos a unos 4.5B frente a los 8B totales. Sobre esa base, el autor aplica un pipeline de tres etapas: primero un ajuste supervisado (SFT) con pares construidos mediante retro-traduccion de texto humano turco anterior a 2022, incluyendo documentos largos de varios parrafos y entradas con emojis y Markdown; despues un DPO multiobjetivo que penaliza los patrones tipicos de IA (muletillas, estructuras de lista rigidas, conectores formulaicos) y premia la naturalidad; y finalmente una interpolacion de pesos en el espacio de parametros (WARP) que combina los checkpoints resultantes para estabilizar el estilo sin perder fidelidad.
+El modelo parte de `google/gemma-4-E4B-it`, un transformer decoder-only de la familia Gemma 4 que emplea Per-Layer Embeddings (PLE), una técnica que reduce el número de parámetros activos por token respecto al total. Según la model card, el modelo tiene 8B parámetros totales y 4.5B activos. El pipeline declarado es `text-generation` y también aparece la etiqueta `image-text-to-text` en los metadatos de Hugging Face, aunque la model card no documenta capacidades de visión específicas para este ajuste.
 
-La model card no detalla el numero exacto de tokens de entrenamiento ni la composicion completa del dataset. Tampoco se documentan innovaciones de decodificacion especulativa ni atencion lineal mas alla de lo que aporte el modelo base. La temperatura recomendada en los ejemplos es 0.45 con top_p 0.90 y repetition_penalty 1.05.
+El entrenamiento combina tres etapas: SFT con back-translation de texto humano turco genuino anterior a 2022 (incluyendo documentos largos de varios párrafos y entradas con emojis y markdown intensivo), DPO multiobjetivo para alinear la reescritura hacia naturalidad sin perder fidelidad, e interpolación de pesos en el espacio de parámetros mediante WARP. La model card destaca que el modelo fue diseñado para preservar números, hechos y gramática mientras elimina patrones de IA, y reporta que sobre texto humano real no introduce deriva (0.0% de falsos positivos en BERTurk y léxico, 0.990 de similitud E5, 100.0% de retención numérica).
 
 ## Capacidades
 
-- Reescritura y humanizacion de texto turco: convierte prosa generada por IA en texto natural, eliminando patrones lexicos y estructurales detectables.
-- Transferencia de estilo editorial: adapta registros (marketing, academico, correo, ensayo largo) manteniendo el contenido.
-- Fidelidad factual y numerica: la model card reporta 99,6% de retencion de numeros en el conjunto Held-out AI Dev y 100% en identidad humana real.
-- Eliminacion limpia de emojis y Markdown cuando el objetivo es prosa plana.
-- Conversacion multi-turno: el tag `conversational` y el pipeline `text-generation` indican soporte de dialogo.
-- Capacidad multimodal heredada del base (`image-text-to-text`), aunque la model card se centra en texto.
-- Soporte de entradas largas de varios parrafos, segun los ejemplos de ensayos Markdown.
-- No se documenta soporte explicito de tool calling ni de agentes multi-paso.
-- No se documenta modo thinking ni capacidades de audio.
+- Reescritura editorial de texto en turco para eliminar patrones de IA (estructuras formulaicas, listas excesivas, emojis decorativos, markdown pesado).
+- Edición de estilo y transferencia de estilo sobre textos generados por IA, manteniendo contenido factual y numérico.
+- Procesamiento de documentos largos de varios párrafos, según la model card.
+- Manejo de entradas con emojis y markdown, con limpieza o reescritura de los mismos.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Fidelidad numérica alta: 99.6% de retención en Held-out AI Dev, 96.0% en Trendyol LLM y 88.8% en Long Markdown Essays.
+- Preservación de texto humano real sin deriva (0.0% de falsos positivos en clasificadores de IA).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Edicion editorial de articulos generados por IA: el modelo reescribe ensayos largos en Markdown reduciendo la tasa de deteccion de BERTurk del 100% al 42% en textos no vistos, lo que permite publicar contenido asistido por IA con estilo humano.
-- Marketing y copywriting: los ejemplos de la model card muestran reescritura de anuncios manteniendo cifras (precios, garantias, descuentos) con retencion numerica alta, adecuado para campanas donde los datos no pueden alterarse.
-- Correos corporativos y comunicacion interna: convierte borradores generados por IA en correos con tono natural, util para equipos que redactan en turco y quieren evitar el estilo formulaico.
-- Redaccion academica y divulgativa: reescribe parrafos tecnicos preservando cifras y referencias temporales (por ejemplo, rangos 2019-2024 y porcentajes), con similitud semantica E5 de 0,967-0,990.
-- Localizacion de contenido para el mercado turco: adapta textos traducidos automaticamente para que suenen nativos, aprovechando el entrenamiento con texto humano anterior a 2022.
-- Preprocesado en pipelines de SEO: integrado como etapa de post-proceso sobre salidas de un LLM generador, reduce la huella de IA antes de publicar en blogs o fichas de producto.
-- Verificacion de no degradacion: al dejar texto humano real practicamente intacto (0,0% de falsos positivos en BERTurk), sirve como paso seguro en flujos donde se mezclan textos humanos y generados.
+- Limpieza de contenido editorial generado por IA: agencias y medios turcos pueden pasar borradores producidos por LLM por este modelo para reducir la tasa de detección por clasificadores (de 100% a 7% en datos de desarrollo) antes de publicar, manteniendo la retención numérica del 99.6%.
+- Reescritura de descripciones de producto y fichas comerciales: el modelo convierte textos promocionales con listas y emojis en prosa natural, como muestra el ejemplo de la model card sobre auriculares (BERTurk de 100.0% a 0.0% y léxico de 96.4% a 39.1%).
+- Adaptación de textos académicos o técnicos a registro divulgativo: el ejemplo de la model card sobre islas de calor urbanas reduce la detección léxica de 79.1% a 23.8% conservando cifras (3,4 °C, 28%, 12 distritos).
+- Redacción de correos profesionales: el modelo reescribe emails generados por IA (ejemplo con detección léxica de 99.6% a 28.5%) para que suenen naturales en contextos laborales turcos.
+- Preprocesado en pipelines de publicación: integrable como etapa de post-proceso tras un LLM generador, con `temperature=0.45`, `top_p=0.90` y `repetition_penalty=1.05` según la model card, para normalizar el estilo antes de pasar a revisión humana.
+- Evaluación de calidad editorial: comparar la salida del modelo con el original para medir fidelidad semántica (similitud E5 de 0.967–0.990) y retención numérica como métricas de control de calidad.
+- Uso en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales de edición de contenido en turco sin restricciones de licencia copyleft.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card (no verificados de forma independiente):
+La model card reporta métricas propias de evaluación (no benchmarks estándar como MMLU o HumanEval):
 
-| Metrica | Held-out AI Dev | Trendyol LLM (no visto) | Long Markdown Essays (no visto) | Humano real |
-|---|---|---|---|---|
-| Tasa de deteccion BERTurk (antes → despues) | 100% → 7% | 97% → 22% | 100% → 42% | 0,0% |
-| Tasa lexica de IA (despues) | 2% | 27% | no disponible | 0,0% |
-| Retencion de numeros | 99,6% | 96,0% | 88,8% | 100,0% |
-| Similitud semantica E5 | no disponible | no disponible | no disponible | 0,990 |
+| Metrica | Resultado |
+|---|---|
+| Reduccion de deteccion BERTurk en Held-out AI Dev | 100% a 7% (2% lexico) |
+| Reduccion de deteccion BERTurk en Trendyol LLM | 97% a 22% (27% lexico) |
+| Reduccion de deteccion BERTurk en Long Markdown Essays | 100% a 42% |
+| Retencion de numeros en Held-out AI Dev | 99.6% |
+| Retencion de numeros en Trendyol LLM | 96.0% |
+| Retencion de numeros en Long Markdown Essays | 88.8% (vs 85.0% del 1.7B y 86.5% del 4B) |
+| Retencion de numeros en texto humano real | 100.0% |
+| Similitud semantica E5 | 0.967–0.990 |
+| Repeticion | 0.0% |
+| Ratio de longitud | 0.99x |
+| Falsos positivos en texto humano real | 0.0% BERTurk / 0.0% lexico |
+| Win rate ciego vs ekremcet/humanizer-tr (1.7B), n=60 | 76.7% (Human 3.83 vs 2.67; Fidelity 3.98 vs 3.92; Grammar 4.07 vs 3.67) |
+| Win rate ciego vs baseline Qwen3 4B | 71.7% |
 
-En juicio ciego A/B sobre ensayos Markdown no vistos (n=60), el modelo gana el 76,7% de las comparaciones frente a `ekremcet/humanizer-tr` (1.7B) con puntuaciones Human 3,83 vs 2,67, Fidelity 3,98 vs 3,92 y Grammar 4,07 vs 3,67; y el 71,7% frente a una linea base Qwen3 de 4B. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas.
-- Cuantizacion a 8 bits: alrededor de 8-9 GB de pesos, viable en GPUs de 16 GB.
-- Cuantizacion a 4 bits: alrededor de 4-5 GB de pesos, posible en GPUs consumer de 8-12 GB, aunque la model card no publica versiones GGUF oficiales.
-- GPU recomendadas: A100 40/80 GB o H100 para produccion en BF16; RTX 4090 (24 GB) para BF16 ajustado o 8 bits; RTX 3090/4080 para cuantizacion.
-- Cabe en GPU consumer: si, con cuantizacion; en BF16 requiere al menos 24 GB.
-- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI y llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas en el repo).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamaño del repositorio es de 36.4 GB en safetensors, lo que sugiere pesos en precisión alta (probablemente bf16/fp16); el recuento de parámetros no está verificado por Hugging Face.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamaño del repo (36.4 GB), no cabe en GPUs consumer de 24 GB en precisión completa sin cuantización.
+- Cabe en GPU consumer: no disponible; no se documentan cuantizaciones GGUF ni versiones cuantizadas para este modelo.
+- Opciones de despliegue: librería `transformers` (según metadatos); no se documentan soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
+- Existe una variante ligera de 1.7B (`ekremcet/humanizer-tr`) orientada a navegador y edge, según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (segun model card) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ekremcet/humanizer-tr-8b` | 8B (4.5B activos) | no disponible | Humanizacion de turco sobre Gemma 4 E4B | Apache 2.0 | Hugging Face, 77 descargas |
-| `ekremcet/humanizer-tr` | 1.7B | no disponible | Humanizacion de turco, version ligera para edge | no disponible | Hugging Face |
-| Linea base Qwen3 4B (citada en la model card) | 4B | no disponible | Generico, usado como referencia en juicio ciego | no disponible | no disponible |
-
-La comparativa se limita a los modelos citados en la model card; no hay datos publicos que permitan contrastar con alternativas de humanizacion de turco de otros autores.
+| ekremcet/humanizer-tr-8b | 8B totales / 4.5B activos | no disponible | Win rate 76.7% vs 1.7B; 71.7% vs Qwen3 4B; retencion numerica 99.6% en AI Dev | Apache 2.0 | Hugging Face |
+| ekremcet/humanizer-tr | 1.7B | no disponible | Retencion numerica 85.0% en Long Markdown Essays; pierde 76.7% en juicio ciego vs 8B | no disponible | Hugging Face |
+| Qwen3 4B (baseline) | 4B | no disponible | Pierde 71.7% en juicio ciego vs 8B | no disponible | no disponible |
+| google/gemma-4-E4B-it (modelo base) | 8B totales / 4.5B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenar con texto turco anterior a 2022, puede reflejar convenciones y sesgos de esa epoca.
-- Riesgo de alucinacion: aunque la retencion numerica es alta, la reescritura puede introducir cambios sutiles de matiz; en ensayos Markdown la retencion de numeros baja al 88,8%, por lo que conviene revisar cifras criticas.
-- Limitaciones de contexto: la longitud de contexto no esta documentada; los ejemplos cubren varios parrafos, pero no se garantiza el rendimiento en documentos muy largos.
-- Limitacion de idioma: solo turco; no se ha evaluado su comportamiento en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 tiene sus propios terminos que conviene revisar.
-- Caveat de produccion: las metricas de reduccion de deteccion son frente a BERTurk y un detector lexico concreto; otros clasificadores pueden comportarse de forma distinta.
-- El modelo no debe usarse para evadir sistemas de deteccion en contextos donde la divulgacion de uso de IA sea obligatoria (educacion, periodismo, compliance).
-- No se documentan cuantizaciones oficiales; el repo de 36,4 GB en safetensors exige planificacion de almacenamiento.
+- El modelo está especializado exclusivamente en turco (`tr`); no se documenta soporte multilingüe.
+- Está diseñado para reescritura editorial y eliminación de patrones de IA, no como modelo generalista de razonamiento, código o matemáticas.
+- Riesgo de alucinación: no se documenta explícitamente, pero al ser un modelo de reescritura con fidelidad numérica del 88.8% en documentos largos, puede introducir cambios en cifras o hechos en entradas complejas.
+- La retención numérica baja al 88.8% en Long Markdown Essays, lo que implica que aproximadamente 1 de cada 9 cifras puede alterarse en ese tipo de entrada.
+- El recuento de parámetros (8B) no está verificado por Hugging Face; el tamaño del repo (36.4 GB) es elevado para un modelo de 8B en bf16, lo que sugiere posible duplicación de pesos o formatos adicionales.
+- No se documentan cuantizaciones (GGUF, AWQ, GPTQ) ni soporte de motores de inferencia optimizados (vLLM, TGI, llama.cpp), lo que limita el despliegue en producción.
+- No se documenta longitud de contexto; la model card menciona documentos largos de varios párrafos, pero sin cifra concreta.
+- El modelo se creó en diciembre de 2026 según los metadatos; la información sobre su mantenimiento y actualizaciones futuras no está disponible.
+- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), el modelo base `google/gemma-4-E4B-it` también es Apache 2.0 según la model card, por lo que no hay restricciones copyleft conocidas.
+- Los benchmarks reportados son métricas propias de la model card (clasificadores BERTurk, similitud E5, juicios ciegos), no benchmarks estándar revisados por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ekremcet/humanizer-tr-8b
+- Hugging Face: https://huggingface.co/ekremcet/humanizer-tr-8b
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Version ligera 1.7B: https://huggingface.co/ekremcet/humanizer-tr
+- Variante ligera 1.7B: https://huggingface.co/ekremcet/humanizer-tr
 - Coleccion Turkish Humanizer: https://huggingface.co/collections/ekremcet/turkish-humanizer-6b179d7305ad3ac5f23b8cc0
 - Demo interactiva: https://ekrcet.com/humanizer-8b/

@@ -2,111 +2,124 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Trellis-2.5bit-Mac es una cuantización extrema del modelo Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado por Alibaba Qwen. La quantización la firma Micrinf (autor guswns531), un proyecto centrado en inferencia optimizada para Apple Silicon, y reduce los pesos de los expertos a aproximadamente 2,5 bits por peso mediante un formato de registro "trellis" diseñado específicamente para Macs con chip M5, mientras mantiene el resto de capas en INT8. El objetivo es hacer viable un modelo de 35B parámetros totales en equipos de consumo con 24-32 GB de memoria unificada, algo imposible con los pesos originales en BF16.
+Qwen4-35B-A3B-Trellis-2.5bit-Mac es una cuantizacion de 2,5 bits del modelo MoE Qwen4-35B-A3B de Qwen, publicada por el usuario Micrinf y disenada especificamente para ejecutarse en Apple Silicon mediante el runtime Micrinf con backend Metal. El modelo mantiene la arquitectura original de 35B parametros totales con 3B activos, pero comprime los pesos del cuerpo a 12,6 GB (37,8 GB en disco incluyendo cabezales y tablas auxiliares), lo que permite ejecutarlo en Macs con 32 GB de memoria unificada.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de cuantización agresiva (trellis a 2,5 bits) que va más allá de los esquemas habituales de 4 bits; por otro, ilustra el ecosistema emergente de motores de inferencia propietarios para Apple Silicon (Micrinf), que no son compatibles con las herramientas estándar como llama.cpp, Ollama o LM Studio. El modelo es exclusivamente de texto, soporta coreano e inglés, y requiere Micrinf v0.2.6 o superior para abrirse.
-
-El modelo base Qwen4-35B-A3B es un MoE con 35B parámetros totales y 3B activos por token, aunque los detalles arquitectónicos del original no están disponibles en la información proporcionada. La versión cuantizada ocupa unos 29,8 GB de descarga total y unos 15,3 GB de memoria en contexto de 64K con MTP activado.
+La relevancia de esta ficha radica en que Micrinf publica una evaluacion propia (KLD-11) frente a cuantizaciones GGUF de Unsloth e ISTA-DASLab, mostrando que su esquema Trellis de 2,5 bits obtiene un KLD de 0,1991 y una coincidencia top-1 del 85,1% frente a BF16, superando a cuantizaciones GGUF de tamano similar como UD-IQ2_XXS (KLD 0,2834, 81,8%). Incluye ademas un modelo borrador DFlash 2 para decodificacion especulativa con verificacion en arbol, y cabezales de salida diferenciados (`korean` y `global`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); cuantización trellis para expertos, INT8 en resto de capas |
-| Parametros totales | 35B (modelo base) |
-| Parametros activos | 3B (modelo base, segun nomenclatura A3B) |
-| Longitud de contexto | 64K por defecto; hasta ~800K en Mac de 32 GB (estimado por el autor) |
-| Tipos de cuantizacion | Expertos ~2,5 bits trellis; resto de capas INT8; embeddings INT8; cabeza MTP 4 bits trellis; tabla n-gram 6 bits |
-| Idiomas soportados | Coreano (ko), ingles (en); tokens de chino y japones bloqueados en salida |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Formato trellis propietario de Micrinf (no safetensors, no GGUF) |
+| Arquitectura | Transformer MoE (mezcla de expertos) |
+| Parametros totales | 35B (heredados del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (heredados del modelo base) |
+| Longitud de contexto | 64K (usado en evaluacion de 2.5bit y 3.8bit); 36K en evaluacion de 5.2bit |
+| Tipos de cuantizacion | Trellis 2,5 bits (esta edicion); la serie Micrinf incluye tambien 3,8 bits, 5,2 bits y all-INT8 experts |
+| Idiomas soportados | Coreano (ko) e ingles (en); el cabezal `korean` esta optimizado para coreano, ingles y codigo |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria `trellis`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token, lo que permite un coste computacional por token comparable a un modelo denso de 3B. La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original.
+El modelo parte de Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos de 35B parametros totales y 3B activos por token. Sobre ese modelo base, Micrinf aplica una cuantizacion propietaria denominada Trellis en formato de 2,5 bits, con pesos organizados de forma jerarquica ("tiered Trellis weights") que el motor Metal del runtime Micrinf consume directamente.
 
-La innovación técnica de esta ficha reside en la cuantización: los expertos se codifican en un formato de registro trellis a ~2,5 bits por peso, con un almacén de expertos de 10,00 GB (frente a 16,55 GB en la variante de 3,8 bits). El resto de capas y los embeddings se mantienen en INT8. Se incluye una cabeza MTP (multi-token prediction) de 0,46 GB en 4 bits trellis, con la misma tasa de aceptación que la versión INT8, y una tabla n-gram de 16,0 GB en 6 bits (con 0,33 GB residentes en RAM, reducida a 3,1 millones de filas para Mac). El modelo completo sin tabla n-gram, con MTP, pesa 13,40 GB. La decodificación especulativa vía MTP explica parte de la ganancia de velocidad (61 tok/s en inglés, 58 tok/s en coreano en un M5 MacBook Air de 32 GB, frente a 53/51 tok/s de la variante 3,8 bits).
+No se dispone de informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la documentacion proporcionada. Como innovaciones tecnicas destacables, la edicion incluye un modelo borrador DFlash 2 de Inco AI (distribuido sin modificar) para decodificacion especulativa con verificacion en arbol, siguiendo los trabajos publicados de SpecInfer, EAGLE-2 y DDTree. El runtime Micrinf expone ademas dos cabezales de salida: `korean` (vocabulario reducido a coreano, ingles y codigo) y `global` (vocabulario completo). La evaluacion KLD-11 compara la distribucion del siguiente token frente a vLLM BF16 usando los 63 tokens mas probables de la referencia y un bucket agregado para el resto.
 
 ## Capacidades
 
-- Generación de texto en coreano e inglés, con bloqueo explícito de tokens en chino y japonés en la salida.
-- Razonamiento y respuesta a preguntas de conocimiento (con cierto deterioro respecto a BF16, ver benchmarks).
-- Generación de código (evaluada vía KL divergence en documentos de código: 0,036 en la versión 2.5 bits).
-- Modo de pensamiento (thinking) desactivable; los benchmarks reportados se midieron con "thinking off".
-- Decodificación especulativa mediante cabeza MTP integrada.
-- No se menciona soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
-- Modelo exclusivamente de texto.
+- Generacion de texto en coreano e ingles, con cabezal `korean` optimizado para codigo y ambos idiomas.
+- Razonamiento y respuesta a preguntas de dominio general y coreano (evaluado en MMLU-Pro y KMMLU-Pro).
+- Generacion de codigo, con velocidades de generacion superiores en codigo que en texto natural segun las mediciones del autor.
+- Decodificacion especulativa con DFlash 2 y verificacion en arbol, y modo MTP (multi-token prediction) alternativo.
+- Modo de pensamiento ("thinking") configurable; las evaluaciones publicadas se realizaron con thinking desactivado.
+- API local compatible con OpenAI y Anthropic para conectar herramientas de programacion.
+- Ejecucion local en Apple Silicon con backend Metal.
 
 ## Casos de uso
 
-- Asistente local en Mac para desarrolladores: un MacBook Air M5 de 32 GB puede ejecutar el modelo con 64K de contexto y ~15,3 GB de memoria, permitiendo asistentes de código y redacción sin conexión a la nube. Adecuado por su bajo consumo de memoria y velocidad de 58-61 tok/s.
-- Responder preguntas sobre documentación técnica en coreano e inglés: el modelo mantiene un KL de 0,107 en coreano y 0,070 en inglés respecto a BF16, suficiente para tareas de recuperación y síntesis donde no se exige precisión factual absoluta.
-- Generación de código en entornos con restricciones de privacidad: al ejecutarse localmente en Apple Silicon, evita enviar código propietario a APIs externas; el KL en código (0,033-0,036) es el más bajo de los dominios evaluados.
-- Prototipado de chatbots bilingües coreano-inglés: el bloqueo de tokens chinos y japoneses simplifica el control de idioma en producción, aunque limita el alcance multilingüe.
-- Evaluación de técnicas de cuantización extrema: investigadores pueden comparar el comportamiento de 2,5 bits trellis frente a 3,8 bits y BF16 usando las métricas KL y perplexity publicadas.
-- Despliegue en estaciones de trabajo Mac con memoria unificada grande: con 32 GB se alcanzan contextos de hasta ~800K (estimado), útil para análisis de documentos largos en coreano o inglés.
-- Inferencia de bajo consumo en portátiles: 15 GB de huella de memoria permiten mantener el modelo cargado junto a otras aplicaciones en un equipo de 32 GB.
+- Asistente de programacion local en Mac: el modelo se integra mediante la API local compatible con OpenAI y Anthropic del runtime Micrinf, permitiendo conectar editores y herramientas de codigo sin salida a la nube; la velocidad de generacion en codigo (92,5 tok/s en greedy con DFlash 2) lo hace adecuado para autocompletado interactivo.
+- Chat en coreano e ingles en equipos de 32 GB: con un peso de cuerpo de 12,6 GB y 64K de contexto, cabe en MacBook Air M5 de 32 GB y permite conversaciones multi-turno largas sin depender de servidores externos.
+- Evaluacion de cuantizaciones y reproducibilidad: investigadores pueden usar la tabla KLD-11 publicada y el runtime Micrinf para comparar el impacto de la cuantizacion Trellis frente a GGUF en tareas de siguiente token y en KMMLU-Pro/MMLU-Pro.
+- Procesamiento de documentos largos en local: la ventana de 64K y un prefill medido de 1.003 tok/s con 20.480 tokens de entrada permiten resumir o analizar documentos extensos en un portatil Apple Silicon.
+- Despliegue de agentes con tool calling en entornos sin GPU dedicada: el runtime expone API compatible con OpenAI/Anthropic, lo que facilita integrar el modelo en flujos de agentes que ya hablan esos protocolos.
+- Prototipado de decodificacion especulativa: el modelo incluye el borrador DFlash 2 y soporte MTP, util para experimentar con verificacion en arbol (SpecInfer, EAGLE-2, DDTree) en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (build CUDA, thinking off, primeros 100 de conjuntos de 500 preguntas, con margen de error de ±9 puntos al 95 %):
+Calidad de cuantizacion (KLD-11, vocabulario completo, referencia vLLM BF16):
 
-| Benchmark | BF16 original | 3.8bit | 2.5bit |
-|---|---|---|---|
-| KMMLU-Pro | 71 | 62 | 68 |
-| MMLU-Pro | 89 | 86 | 83 |
-| WikiText-2 perplexity | 7,176 | 7,212 | 7,353 |
-| KL coreano | – | 0,048 | 0,102 |
-| KL ingles | – | 0,028 | 0,072 |
-| KL codigo | – | 0,012 | 0,036 |
-| KL WikiText-2 | – | 0,044 | 0,100 |
+| Modelo | Pesos del cuerpo | KLD-11 `global` (menor mejor) | Coincidencia top-1 (mayor mejor) |
+|---|---:|---:|---:|
+| Unsloth UD-IQ1_S | 9,8 GB | 0,4079 | 77,8% |
+| Unsloth UD-IQ1_M | 10,8 GB | 0,3543 | 79,8% |
+| Unsloth UD-IQ2_XXS | 11,9 GB | 0,2834 | 81,8% |
+| Micrinf 2.5bit-Mac | 12,6 GB | 0,1991 | 85,1% |
+| ISTA GSQ-RCO IQ2_S | 12,90 GB | 0,2837 | 81,5% |
+| Unsloth UD-IQ2_XS | 13,0 GB | 0,2410 | 83,4% |
+| ISTA GSQ-RCO IQ3_XXS | 15,05 GB | 0,1883 | 85,6% |
+| Unsloth UD-Q2_K_XL | 16,2 GB | 0,1474 | 87,0% |
+| Micrinf 3.8bit-Mac | 20,2 GB | 0,0915 | 90,8% |
+| Unsloth UD-IQ4_XS | 20,5 GB | 0,0978 | 89,9% |
+| Micrinf 5.2bit-Mac | 25,8 GB | 0,0653 | 92,5% |
+| Unsloth UD-Q5_K_S | 25,9 GB | 0,0742 | 91,6% |
+| Micrinf all-INT8 experts (referencia) | 36,4 GB | 0,0587 | 92,7% |
 
-En el build para Mac, el autor reporta KL igual o ligeramente inferior al build CUDA en la medición rápida: coreano 0,113 → 0,107, inglés 0,072 → 0,070, código 0,036 → 0,033.
+Precision en tareas (500 preguntas por benchmark, modo `korean`, thinking desactivado):
 
-Rendimiento en M5 MacBook Air 32 GB (mediciones cortas en frío):
+| Modelo | KMMLU-Pro | MMLU-Pro |
+|---|---:|---:|
+| vLLM BF16 | 339/500 (67,8%) | 406/500 (81,2%) |
+| Micrinf 2.5bit-Mac | 324/500 (64,8%) | 407/500 (81,4%) |
+| Micrinf 3.8bit-Mac | 329/500 (65,8%) | 409/500 (81,8%) |
+| Micrinf 5.2bit-Mac | 343/500 (68,6%) | 405/500 (81,0%) |
 
-| Metrica | 3.8bit | 2.5bit |
-|---|---|---|
-| Decode ingles / coreano | 53 / 51 tok/s | 61 / 58 tok/s |
-| Primer token (prompt 2K / 20K) | 2,0 s / 20 s | 2,0 s / 20 s |
-| Memoria en uso | 22 GB | 15 GB |
+Velocidad en MacBook Air M5 de 32 GB, una peticion, thinking desactivado, 512 tokens generados:
+
+| Modo de generacion (tok/s) | Ingles | Coreano | Codigo |
+|---|---:|---:|---:|
+| DFlash 2 greedy | 69,4 | 65,8 | 92,5 |
+| DFlash 2 sampling | 64,5 | 55,9 | 77,2 |
+| MTP | 66,4 | 64,5 | 68,5 |
+
+Prefill medido: 1.110 tok/s con 2.048 tokens de entrada y 1.003 tok/s con 20.480 tokens. Muestreo con temperature 0,7, top-p 0,8 y top-k 20. En la evaluacion de 2.5bit-Mac, tres respuestas alcanzaron el limite de generacion.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~15,3 GB a 64K de contexto con MTP activado; ~16,2 GB a 128K. Huella medida de 15 GB en M5 MacBook Air de 32 GB.
-- GPU recomendadas: Apple M5 (verificado en MacBook Air de 32 GB). El autor estima que un Mac de 24 GB cabría por cálculo de memoria a 64K (hasta ~340K), pero Micrinf actualmente no arranca en equipos con menos de 32 GB.
-- No cabe en GPUs de consumo tipo RTX 4090 en su formato nativo, ya que el formato trellis es propietario de Micrinf y no se ejecuta en CUDA a través de este repo (el autor menciona un build CUDA separado para las mediciones de calidad, pero no se distribuye aquí).
-- Opciones de despliegue: exclusivamente Micrinf v0.2.6 o superior. No es compatible con LM Studio, Ollama, llama.cpp, vLLM ni TGI.
-- Latencia y throughput: primer token ~2,0 s con prompt de 2K y ~20 s con prompt de 20K; decode de 58-61 tok/s en M5 MacBook Air 32 GB.
-- Descarga total: ~29,8 GB.
+- VRAM/memoria unificada: el cuerpo de pesos ocupa 12,6 GB; el repositorio completo mide 37,8 GB en disco (incluye tablas n-gram y el borrador DFlash 2). El autor lo ejecuta en un MacBook Air M5 de 32 GB.
+- GPU recomendadas: Apple Silicon con Metal (serie M, probado en M5). No hay datos publicados para GPU NVIDIA, AMD o CUDA.
+- Cabe en GPU de consumo: si, en Macs Apple Silicon con al menos 32 GB de memoria unificada segun la configuracion de referencia del autor.
+- Opciones de despliegue: runtime Micrinf (Mac Metal, con app de chat y API local compatible con OpenAI y Anthropic). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: generacion de 69,4 tok/s (ingles, greedy, DFlash 2), 65,8 tok/s (coreano) y 92,5 tok/s (codigo) en M5 de 32 GB; prefill de 1.110 y 1.003 tok/s con 2.048 y 20.480 tokens respectivamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Trellis-2.5bit-Mac | 35B totales / 3B activos | 64K por defecto, ~800K max en 32 GB | Trellis ~2,5 bits + INT8 | Apache 2.0 | Solo Micrinf en Apple Silicon |
-| Qwen4-35B-A3B-Trellis-3.8bit-Mac | 35B totales / 3B activos | Igual | Trellis ~3,8 bits + INT8 | Apache 2.0 | Solo Micrinf en Apple Silicon |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | No disponible | BF16 | Apache 2.0 | Ecosistema estandar (safetensors) |
+| Modelo | Parametros / cuantizacion | Contexto | KLD-11 `global` | Top-1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Micrinf 2.5bit-Mac | 35B MoE (3B activos), Trellis 2,5 bits | 64K | 0,1991 | 85,1% | Apache-2.0 | Hugging Face, runtime Micrinf |
+| Unsloth UD-IQ2_XXS | 35B MoE, GGUF IQ2_XXS | no disponible | 0,2834 | 81,8% | Apache-2.0 (modelo base) | Hugging Face, llama.cpp |
+| ISTA GSQ-RCO IQ2_S | 35B MoE, GGUF GSQ-RCO | no disponible | 0,2837 | 81,5% | Apache-2.0 (modelo base) | Hugging Face, llama.cpp |
+| Micrinf 3.8bit-Mac | 35B MoE, Trellis 3,8 bits | 64K | 0,0915 | 90,8% | Apache-2.0 | Hugging Face, runtime Micrinf |
 
-La comparativa con alternativas de otros fabricantes no está disponible en la información proporcionada.
+La comparativa se limita a cuantizaciones del mismo modelo base Qwen4-35B-A3B; no se han publicado datos de modelos de otros fabricantes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de un motor propietario: el formato trellis solo lo lee Micrinf v0.2.6 o superior; versiones anteriores no pueden abrirlo y ninguna herramienta estándar (Ollama, LM Studio, llama.cpp, vLLM) es compatible.
-- Deterioro de calidad respecto a BF16: KL de 0,102 en coreano y 0,100 en WikiText-2, aproximadamente el doble que la variante de 3,8 bits. El autor advierte de "más errores factuales" en preguntas de conocimiento.
-- Caída en benchmarks: KMMLU-Pro baja de 71 (BF16) a 68, y MMLU-Pro de 89 a 83, con margen de error de ±9 puntos, por lo que las diferencias deben interpretarse con cautela.
-- Sesgos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen4, hereda los del modelo base, no evaluados aquí.
-- Riesgo de alucinación: elevado en tareas factuales por la cuantización agresiva; no recomendado para dominios donde la precisión sea crítica sin verificación externa.
-- Limitación idiomática severa: solo coreano e inglés; los tokens de chino y japonés se bloquean explícitamente en la salida, lo que impide usos multilingües más amplios.
-- Solo texto: sin visión, audio ni otras modalidades.
-- Restricción de hardware: no arranca en Macs con menos de 32 GB según el estado actual de Micrinf.
-- Licencia Apache 2.0 permite uso comercial, pero la dependencia del motor Micrinf puede condicionar el despliegue en producción.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: ecosistema muy incipiente, sin validación comunitaria independiente.
+- El modelo esta disenado exclusivamente para el runtime Micrinf con backend Metal en Apple Silicon; no se documenta compatibilidad con llama.cpp, vLLM u otros motores, lo que limita su portabilidad.
+- El esquema Trellis 2,5 bits es propietario y la evaluacion KLD-11 la realiza el propio autor, por lo que los resultados no son independientes.
+- La perdida de precision frente a BF16 es apreciable: KLD 0,1991 y coincidencia top-1 del 85,1%, con una caida de 3 puntos en KMMLU-Pro (64,8% frente a 67,8% en BF16).
+- El cabezal `korean` esta optimizado para coreano, ingles y codigo; para otros idiomas debe usarse el cabezal `global`, y no hay evaluacion multilingue publicada fuera de esos dos idiomas.
+- Las evaluaciones se realizaron con thinking desactivado, modo `korean`, muestreo por defecto y sin semilla fija; los resultados no son directamente reproducibles.
+- Tres respuestas de 2.5bit-Mac alcanzaron el limite de generacion durante la evaluacion, lo que indica riesgo de truncamiento en tareas largas.
+- El modelo base Qwen4-35B-A3B no incluye informacion sobre sesgos, datos de entrenamiento ni riesgos de alucinacion en la documentacion disponible; deben asumirse los riesgos habituales de los modelos de lenguaje.
+- La licencia Apache-2.0 permite uso comercial, pero el borrador DFlash 2 se distribuye sin modificar desde Inco AI y debe verificarse su licencia y atribucion en despliegues derivados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-2.5bit-Mac
+- Modelo en Hugging Face: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-2.5bit-Mac
+- Repositorio del runtime Micrinf: https://github.com/Micrinf/micrinf
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del motor Micrinf: https://github.com/Micrinf/micrinf
-- Perfil del autor: https://github.com/guswns531
-- Variante 3.8bit (referenciada en la model card): https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-3.8bit-Mac
+- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizaciones GGUF de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF#available-files
+- Modelo borrador DFlash 2 de Inco AI: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
+- Edicion Micrinf 3.8bit-Mac: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-3.8bit-Mac
+- Edicion Micrinf 5.2bit-Mac: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-5.2bit-Mac

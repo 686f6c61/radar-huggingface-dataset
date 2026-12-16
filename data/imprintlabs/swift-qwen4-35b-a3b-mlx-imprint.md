@@ -2,114 +2,98 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-MLX-Imprint es una cuantizacion MLX de precision mixta calibrada del modelo ukisai/Swift-Qwen4-35B-A3B, publicado por imprintlabs. Se trata de una variante optimizada para Apple Silicon que combina la cuantizacion calibrada con imatrix de imprintlabs con los deltas de atencion de Swift, que reducen el numero de tokens de razonamiento entre un 40 % y un 68,5 %. El objetivo es ofrecer calidad cercana a 4 bits con velocidad de 3 bits en Macs de 32 GB de RAM.
+Swift-Qwen4-35B-A3B-MLX-Imprint es una cuantizacion mixta de precision calibrada en formato MLX del modelo ukisai/Swift-Qwen4-35B-A3B, a su vez derivado de Qwen/Qwen4-35B-A3B. Lo publica imprintlabs y esta disenado especificamente para Macs con Apple Silicon de 32 GB de RAM, ofreciendo calidad cercana a 4 bits con el tamano y la velocidad de un modelo de 3 bits.
 
-El modelo parte de la arquitectura Qwen4-35B-A3B, un transformer MoE con 55.964.573.296 parametros totales segun los safetensors del repositorio. El repositorio ocupa 27,0 GB y esta etiquetado como cuantizacion de 3 bits con precision mixta. Segun la model card, alcanza 548K de contexto en RAM (434K con vision activada) sobre Splash 1.8.0 sin modificaciones.
+El modelo resuelve un compromiso habitual en hardware Apple: los GGUF de 4 bits (32,9 GB) son lentos por el uso de tablas de busqueda y dejan poco contexto en RAM, mientras que el MLX oficial de 4 bits (34,8-35,2 GB) no cabe completo con contexto largo. Esta build ocupa 27,0 GB y logra 548K de contexto en RAM (434K con vision) mediante streaming de la tabla Per-Layer Embedding (PLE) de 8,5 GiB desde SSD, manteniendo unos 16,5 GiB de pesos en memoria.
 
-Su relevancia actual radica en que resuelve el compromiso entre tamano, calidad y velocidad en hardware de consumo Apple: el modelo cabe completamente residente en 32 GB, mantiene una perplexity de 1.541 (mejor que UD-IQ4_XS) y logra 77,4 tok/s en modo thinking sobre un M4 MacBook Air sin ventilador, con 11 de 12 tareas resueltas en una suite de codigo y matematicas.
+Es relevante porque combina tres ventajas: fidelidad de 4 bits (PPL 1,541, mejor que UD-IQ4_XS con 1,553), contexto muy largo en 32 GB y el razonamiento conciso de la variante Swift, que reduce la longitud de las etiquetas think entre un 40% y un 68,5%.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), con deltas de atencion Swift |
-| Parametros totales | 55.964.573.296 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 548K en RAM (434K con vision) |
-| Tipos de cuantizacion | 3 bits con precision mixta calibrada (imatrix), estado bf16 |
+| Arquitectura | Qwen4 MoE (mezcla de expertos) con Per-Layer Embedding (PLE) y atencion Swift |
+| Parametros totales | 35B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | A3B, aproximadamente 3B activos (segun nombre del modelo) |
+| Longitud de contexto | 548K en RAM en modo solo texto; 434K con vision (en 32 GB) |
+| Tipos de cuantizacion | 3-bit mixta calibrada (mixed-precision, imatrix) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors (repo de 27,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion MLX de precision mixta del checkpoint ukisai/Swift-Qwen4-35B-A3B, que a su vez deriva de Qwen/Qwen4-35B-A3B. La modificacion de Swift afecta unicamente a las 130 matrices densas de atencion: todos los expertos enrutados, el experto compartido, las puertas de hiperconexion, la tabla PLE, el lm_head, la torre de vision y la plantilla de chat permanecen identicos al modelo base. Sobre esas 130 matrices se aplican los deltas BF16 de theideaisthere/Qwen4-35B-A3B-Swift-Delta.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con aproximadamente 35B de parametros totales y unos 3B activos por token. Incorpora una tabla Per-Layer Embedding (PLE) de 8,5 GiB que, en esta build, se transmite bajo demanda desde SSD mediante el motor Splash, lo que permite mantener solo unos 16,5 GiB de pesos en RAM (de los cuales 14,7 GiB corresponden a expertos enrutados, 100% residentes).
 
-La cuantizacion de imprintlabs aplica calibracion imatrix con precision mixta para reducir la deriva de logits: segun la model card, la cuantizacion estandar de 3 bits sin calibrar presenta una deriva 12 veces peor. El resultado ocupa 27,0 GB, frente a los 32,9 GB de UD-IQ4_XS y los 34,8-35,2 GB del MLX 4-bit oficial. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset original de Qwen4-35B-A3B, ni si hubo RLHF o DPO.
+La variante Swift de ukisai introduce deltas de atencion orientados a un razonamiento mas conciso, que reducen la longitud de las etiquetas think entre un 40% y un 68,5% sin penalizacion de tamano ni velocidad. La cuantizacion de imprintlabs es una mezcla de precision calibrada con imatrix: segun el autor, el 3-bit sin calibrar produce una deriva de logits 12 veces peor que esta build. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking con niveles de esfuerzo configurables: none, low, high y xhigh.
-- Razonamiento conciso gracias a los deltas Swift: entre un 40 % y un 68,5 % menos de tokens de pensamiento y cero bucles de razonamiento de 55K en 8 pruebas.
-- Codigo y matematicas: 11 de 12 tareas resueltas en la suite ejecutable del autor con thinking=high.
-- Entrada de imagenes (pipeline image-text-to-text): la torre de vision es identica al modelo base y se activa eliminando la opcion --language-only.
-- Soporte de tool calling y function calling, segun la model card en el nivel none para boilerplate instantaneo.
-- Conversaciones multi-turno con cache persistente: turnos repetidos de 20K en codigo son 19,5 veces mas rapidos (de 261 s a 13,4 s) con salidas identicas bit a bit.
-- Decodificacion especulativa mediante el modelo draft incoai/Qwen4-35B-A3B-DFlash2 sobre Splash 1.8.0.
-- Capacidades multilingues: no disponible.
+- Generacion de texto, razonamiento y matematicas con modo de pensamiento (etiquetas think) configurable en niveles low, high y xhigh.
+- Generacion de codigo, incluidas ediciones multi-bug (3/3 resueltas en 12,8 s segun el autor).
+- Soporte de vision (pipeline image-text-to-text), con contexto en RAM reducido a 434K en 32 GB.
+- Tool calling y salida en JSON, evaluado en el benchmark propio del autor.
+- Razonamiento multi-paso y agentes, con 0/8 bucles de razonamiento en una prueba xhigh de 55K de contexto.
+- Capacidades multilingues: no disponible (los idiomas no estan documentados).
+- Decodificacion especulativa mediante el modelo draft incoai/Qwen4-35B-A3B-DFlash2 en Splash.
 
 ## Casos de uso
 
-- Razonamiento y codigo en local sobre Mac de 32 GB: el modelo cabe residente con 548K de contexto y resuelve tareas de codigo y matematicas en 49,6 s de media por tarea resuelta con thinking=high, lo que lo hace adecuado para desarrollo asistido sin conexion.
-- Sesiones de programacion multi-turno: con --persistent-cache y --cached-states exact, los turnos repetidos de 20K tokens pasan de 261 s a 13,4 s, ideal para iteracion rapida sobre un mismo fichero o repositorio.
-- Edicion de bugs en produccion: la model card reporta 3 de 3 ediciones multi-bug resueltas en 12,8 s, un 43 % mas rapido que el Imprint base, apropiado para parcheo asistido en pipelines de CI/CD locales.
-- Analisis de imagenes y documentos: al eliminar --language-only se habilita la entrada de imagenes con 434K de contexto en RAM, util para extraer informacion de capturas, diagramas o documentos escaneados.
-- Boilerplate y tool calling instantaneo: con thinking=none el modelo iguala al Imprint base (6 de 12) y responde sin cadena de pensamiento, adecuado para generacion de plantillas, scaffolding y llamadas a funciones en agentes.
-- Evaluacion de razonamiento profundo: con thinking=xhigh y presupuestos de max_tokens de 16K o superiores, el modelo mantiene cero bucles de razonamiento de 55K, apropiado para problemas complejos con presupuesto amplio.
-- Despliegue de agentes multi-paso en Apple Silicon: la combinacion de tool calling, contexto largo y decodificacion especulativa permite orquestar agentes que mantienen estado entre pasos sin salir de la maquina.
+- Asistente de codigo local en MacBook Air de 32 GB: con 548K de contexto en RAM y cache persistente, las sesiones multi-turno de 20K repiten contexto 19,5 veces mas rapido (261 s a 13,4 s) con salidas identicas bit a bit.
+- Razonamiento matematico y de codigo con presupuesto de tokens ajustado: el modo high resuelve 11 de 12 tareas de una suite de estres con 49,6 s por tarea resuelta, frente a 71,2 s de UD-IQ4_XS.
+- Edicion de codigo en repositorios grandes: el contexto de 548K permite cargar varios ficheros completos sin truncar, adecuado para refactorizaciones y revisiones.
+- Agentes con tool calling: la salida JSON y el soporte de function calling lo hacen apto para pipelines de agentes locales sin depender de la nube.
+- Procesamiento de documentos extensos con vision: con 434K de contexto y entrada de imagen, puede analizar documentos escaneados o capturas largas.
+- Evaluacion e investigacion en Apple Silicon: sirve como referencia reproducible para comparar cuantizaciones de Qwen4-35B-A3B con el motor Splash 1.8.0.
+- Despliegue de servidor local multiusuario: la configuracion de Splash admite hasta 4 peticiones concurrentes con cache en disco de 8G.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre un M4 MacBook Air de 32 GB sin ventilador, con Splash 1.8.0 y el draft incoai/Qwen4-35B-A3B-DFlash2, en modo thinking=high:
+Datos publicados por el autor en un M4 MacBook Air de 32 GB, con Splash 1.8.0 y el draft model incoai/Qwen4-35B-A3B-DFlash2 (media de N=5, 30 prompts por categoria):
 
-| Configuracion | Velocidad thinking | Codigo y matematicas (high) | Tiempo medio por tarea resuelta | Contexto en RAM |
+| Configuracion | Velocidad estandar | Velocidad thinking (high) | Contexto en RAM | PPL |
 |---|---:|---:|---:|---:|
-| Splash + unsloth/UD-IQ4_XS | 61,2 tok/s (n=1) | 8 / 12 | 71,2 s | 295K |
-| Splash + Imprint (Qwen4 base) | 76,1 tok/s | 4 / 12 | 201,7 s | 548K |
-| Splash + Swift-Imprint (este repo) | 77,4 tok/s | 11 / 12 | 49,6 s | 548K |
+| llama.cpp + unsloth/UD-IQ4_XS | 21,4 tok/s (n=1) | no disponible | 16K | 1,553 |
+| Splash + unsloth/UD-IQ4_XS | 72,6 tok/s | 64,0 tok/s | 295K | 1,553 |
+| Splash + Imprint (base Qwen4) | 83,7 tok/s | 76,1 tok/s | 548K | 1,551 |
+| Splash + Swift-Imprint (este repo) | 85,8 tok/s | 77,4 tok/s | 548K | 1,541 |
 
-Datos adicionales de la model card:
-
-| Metrica | Valor |
-|---|---|
-| Perplexity (PPL) | 1,541 (mejor que UD-IQ4_XS) |
-| Deriva de logits frente a 3-bit sin calibrar | 12 veces menor |
-| Bucles de razonamiento de 55K | 0 / 8 |
-| Reduccion de tokens de pensamiento | 40 % a 68,5 % |
-| Thinking=low | 8 / 12 resueltas, 40,4 s por tarea |
-| Thinking=xhigh con tope de 8K | 7 / 12 resueltas |
-| Thinking=none | 6 / 12 (igual que Imprint base) |
-| Referencia no-thinking: llama.cpp + UD-IQ4_XS | 21,4 tok/s (16K probado) |
-| Referencia no-thinking: Splash + UD-IQ4_XS | 72,6 tok/s (295K) |
-| Referencia no-thinking: Splash + Imprint | 83,7 tok/s (548K) |
+En la suite de estres propia del autor (12 tareas de codigo y matematicas): modo high con 11/12 aprobadas y 49,6 s por tarea resuelta, frente a 8/12 y 71,2 s de UD-IQ4_XS; modo low con 8/12 y 40,4 s por tarea resuelta; modo xhigh con 0/8 bucles en 55K de contexto. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM: 32 GB para mantener el modelo completamente residente con 548K de contexto (434K con vision). El repositorio ocupa 27,0 GB.
-- GPU: Apple Silicon M3 o superior obligatorio para Splash 1.8.0; los Macs M1 y M2 no estan soportados por Splash.
-- Sistema operativo: macOS 26.4 o superior.
-- Cabe en GPU de consumo Apple: si, en Macs de 32 GB (M4 MacBook Air validado). No se reportan pruebas en M3/M4 Pro/Max ni en M5/M6.
-- Opciones de despliegue: Splash 1.8.0 (recomendado y validado), con soporte de modelo draft para decodificacion especulativa. La compatibilidad con mlx-lm u oMLX con tamanos de grupo mixtos no ha sido verificada de forma independiente.
-- Latencia y throughput: 77,4 tok/s en thinking sobre M4 MacBook Air de 32 GB; 83,7 tok/s en modo no-thinking con Imprint; 49,6 s por tarea resuelta en la suite de 12 tareas.
+- VRAM/RAM: el repo ocupa 27,0 GB en disco; en 32 GB de RAM quedan unos 16,5 GiB de pesos residentes y 10+ GiB libres para cache KV int8, lo que permite 548K de contexto en modo texto.
+- GPU recomendadas: Apple Silicon M3 o superior con macOS 26.4+ para Splash 1.8.0; M1 y M2 no estan soportados por Splash.
+- Cabe en consumer GPU: si, en Macs de 32 GB (M4 MacBook Air es el hardware de referencia del autor). No hay datos para GPUs NVIDIA.
+- Opciones de despliegue: Splash 1.8.0 (motor Metal 4); otros motores MLX requieren soporte de qwen4_moe y grupos mixtos por capa, no disponible en mlx-lm 0.31.3; oMLX sin probar.
+- Latencia y throughput: 85,8 tok/s estandar y 77,4 tok/s en thinking high en el M4 MacBook Air de 32 GB; llama.cpp con UD-IQ4_XS solo alcanza 21,4 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto en RAM | Calidad (suite 12 tareas) | Velocidad thinking | Licencia |
-|---|---|---:|---:|---:|---|
-| Swift-Qwen4-35B-A3B-MLX-Imprint | 55,96B (MoE) | 548K | 11 / 12 | 77,4 tok/s | apache-2.0 |
-| imprintlabs/Qwen4-35B-A3B-MLX-Imprint | 55,96B (MoE) | 548K | 4 / 12 | 76,1 tok/s | apache-2.0 |
-| unsloth/UD-IQ4_XS (GGUF) | 55,96B (MoE) | 295K | 8 / 12 | 61,2 tok/s (n=1) | no disponible |
-| ukisai/Swift-Qwen4-35B-A3B-MLX-4bit | 55,96B (MoE) | no disponible (34,8-35,2 GB, no residente en 32 GB) | no disponible | no disponible | no disponible |
+| Modelo | Tamano | Contexto en RAM (32 GB) | Velocidad thinking | PPL | Licencia |
+|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-MLX-Imprint (este) | 27,0 GB | 548K | 77,4 tok/s | 1,541 | Apache 2.0 |
+| Qwen4-35B-A3B-MLX-Imprint | 27,0 GB | 548K | 76,1 tok/s | 1,551 | Apache 2.0 |
+| unsloth/UD-IQ4_XS (GGUF) | 32,9 GB | 295K | 64,0 tok/s | 1,553 | Apache 2.0 (base) |
+| ukisai/Swift-Qwen4-35B-A3B-MLX-4bit | 34,8-35,2 GB | no disponible | no disponible | no disponible | Apache 2.0 |
+| MLX 3-bit estandar | 25,2 GB | no disponible | no disponible | no disponible | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Requiere Apple Silicon M3 o superior y macOS 26.4 o superior; no funciona en M1 ni M2 con Splash.
-- La compatibilidad con mlx-lm y oMLX con tamanos de grupo mixtos no ha sido verificada de forma independiente; el autor solo valida Splash 1.8.0.
-- Los benchmarks proceden del propio autor y se ejecutaron en un unico M4 MacBook Air de 32 GB; no hay validacion de terceros ni resultados en M3/M4 Pro/Max o M5/M6.
-- El dato de 61,2 tok/s de UD-IQ4_XS es n=1, mientras que las cifras de Imprint son medias de N=5 con refrigeracion; la comparacion de velocidad no es completamente homogenea.
-- Con thinking=xhigh y un tope de 8K tokens el rendimiento cae a 7 de 12 tareas resueltas, por lo que no se recomienda forzar xhigh en cada turno.
-- Riesgo de alucinacion: no se documenta en la informacion disponible; aplican los riesgos habituales del modelo base Qwen4-35B-A3B.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B y de los deltas Swift de terceros antes de desplegar en produccion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion de la comunidad.
+- Requiere Apple Silicon M3 o posterior y macOS 26.4+ para Splash 1.8.0; no funciona en M1/M2 con ese motor.
+- mlx-lm 0.31.3 no soporta qwen4_moe ni grupos mixtos por capa, por lo que la portabilidad a otros motores MLX no esta garantizada.
+- El contexto de 548K depende de que la tabla PLE se transmita desde SSD; el rendimiento puede degradarse con almacenamiento lento.
+- Con vision activada el contexto en RAM baja a 434K.
+- Los benchmarks son del propio autor, en un unico equipo M4 de 32 GB y con N=5; no hay validacion independiente ni datos de MMLU, HumanEval o GSM8K.
+- El recuento de parametros no esta verificado y los datos de entrenamiento, sesgos e idiomas no estan documentados.
+- Riesgo de alucinacion no cuantificado; en modo xhigh con presupuestos de tokens bajos el rendimiento puede empeorar frente a high.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base (Qwen/Qwen4-35B-A3B y ukisai/Swift-Qwen4-35B-A3B).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/imprintlabs/Swift-Qwen4-35B-A3B-MLX-Imprint
 - Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Modelo base Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Hermano sin deltas Swift: https://huggingface.co/imprintlabs/Qwen4-35B-A3B-MLX-Imprint
-- Deltas Swift: https://huggingface.co/theideaisthere/Qwen4-35B-A3B-Swift-Delta
-- Modelo draft para decodificacion especulativa: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
-- Repositorio Splash: https://github.com/incoai/splash
+- Variante base Imprint: https://huggingface.co/imprintlabs/Qwen4-35B-A3B-MLX-Imprint
+- Motor Splash: https://github.com/incoai/splash
+- Modelo draft DFlash2: incoai/Qwen4-35B-A3B-DFlash2 (referenciado en la model card)

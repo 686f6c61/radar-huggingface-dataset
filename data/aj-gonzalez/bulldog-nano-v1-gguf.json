@@ -36,7 +36,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 1728801600,
@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "observer-labs/bulldog-nano-v1-GGUF",
+  "renamed_at": "2026-12-16T02:19:06.854Z",
   "benchmarks": [],
   "sources": []
 }

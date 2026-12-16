@@ -2,111 +2,109 @@
 
 ## Resumen
 
-DudZ-Fusion-Qwen3-4B es una distribución del modelo Qwen3-4B del equipo Qwen, empaquetada por el desarrollador independiente jamescaden bajo el formato propietario DudZ Fusion v3. No se trata de un modelo nuevo ni de un ajuste fino: los pesos BF16 originales de Qwen3-4B se conservan bit a bit, y lo que cambia es el método de almacenamiento y el runtime de inferencia. El objetivo declarado es reducir el tamaño en disco del checkpoint (de 8,061 GB a 5,310 GB, un 34,1% menos) sin aplicar cuantización de menor precisión ni entrenamiento adicional.
+DudZ-Fusion-Qwen3-4B (DudZ Fusion v3 · Qwen3-4B Compact) es un empaquetado alternativo de los pesos originales de Qwen/Qwen3-4B, publicado por el usuario jamescaden. No es un modelo nuevo ni un ajuste fino: el autor lo describe como un cambio en la forma de almacenar y ejecutar el modelo, sin entrenamiento, sin fusión de pesos y sin cuantización de menor precisión. Conserva todos los pesos BF16 originales bit a bit y reduce el tamaño del checkpoint de 8,061 GB a 5,310 GB, un ahorro de 2,751 GB (34,1 %).
 
-La relevancia de esta ficha es acotada y conviene subrayarla: el artefacto está pensado exclusivamente para ejecución local en Windows x64 con CPython 3.13, CUDA 13 y GPU de compute capability 12.0 (probado en una RTX 5090 de 32 GB). No hay soporte para Linux, macOS, AMD ni CPU, y el formato de pesos no es legible por Transformers genérico, llama.cpp ni cargadores GGUF. La licencia declarada es Apache 2.0, heredada del modelo base.
+La relevancia es de infraestructura: propone una imagen compacta con el tokenizador incluido y un runtime propio, lo que permite ejecutar el modelo en local sin descargar un segundo checkpoint. El coste es de portabilidad: los binarios incluidos requieren Windows x64, CPython 3.13 y GPU con compute capability 12.0 (probado en una RTX 5090 de 32 GB con CUDA 13.0), y no existe runtime para Linux, macOS, AMD ni CPU. Además, los cargadores genéricos de Transformers, los lectores GGUF y Kestrel no pueden leer esta imagen.
 
-El modelo subyacente, Qwen3-4B, es un transformer denso de aproximadamente 4.000 millones de parámetros con una ventana de contexto utilizable de 8.192 tokens en esta distribución (que incluye historial de chat, formato de prompt y salida). La model card reporta métricas de precisión y velocidad obtenidas por el autor, no evaluaciones independientes.
+La librería declarada es `dudz-fusion`, la licencia es Apache 2.0 (heredada del modelo base) y el modelo está orientado a generación de texto con una ventana declarada de 8.192 tokens. El repositorio tiene 57 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-4B); empaquetado en formato propietario DudZ Fusion v3 |
-| Parametros totales | Aproximadamente 4.000 millones (heredados de Qwen3-4B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8.192 tokens (ventana total: historial + prompt + salida) |
-| Tipos de cuantizacion | Ninguna; se preservan los pesos BF16 originales sin pérdida |
-| Idiomas soportados | No disponible (la model card no los detalla; se heredan del modelo base) |
+| Arquitectura | Transformer de Qwen3-4B (detalle interno no disponible en la model card) |
+| Parametros totales | No disponible de forma explícita; el nombre del modelo indica 4B |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 8.192 tokens (incluye historial de chat, formateo del prompt y salida) |
+| Tipos de cuantizacion | No disponible; el empaquetado conserva pesos BF16 sin cuantizar |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Imagen DudZ Fusion v3 (no safetensors, no GGUF); requiere el runtime incluido |
+| Formato de pesos | Imagen propietaria de DudZ Fusion (no safetensors, no GGUF); requiere el runtime incluido |
+| Tamano del repositorio | 5,3 GB (imagen compacta de 5,310 GB frente a 8,061 GB del original) |
+| Modelo base | Qwen/Qwen3-4B |
+| Libreria | dudz-fusion |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo es la de Qwen3-4B: un transformer denso decoder-only con atención estándar, sin mezcla de expertos. Esta distribución no introduce cambios en la arquitectura ni en los pesos; el trabajo del autor se limita al formato de almacenamiento y al runtime de ejecución. Según la model card, no se aplicó entrenamiento, merging ni cuantización de menor precisión, y la verificación realizada comparó 398 tensores y 150 preguntas contra el checkpoint original, con coincidencia declarada en valores BF16.
+El modelo hereda la arquitectura y el entrenamiento de Qwen3-4B; la model card no aporta detalles sobre número de capas, dimensiones, datos de entrenamiento, número de tokens ni si hubo RLHF o DPO. Lo único relevante a nivel de arquitectura es el mecanismo de empaquetado: DudZ Fusion almacena los pesos BF16 originales en una imagen compacta, junto con el tokenizador, y el runtime incluido los reconstruye en tiempo de ejecución. El autor afirma que la verificación comparó la build descargada con el original en 398 tensores, 150 comparaciones de preguntas y siete comprobaciones de generación, y que un fallo en la comparación detiene el benchmark.
 
-El componente técnico diferencial es el contenedor DudZ Fusion v3, que incluye el tokenizador dentro de la imagen (permitiendo uso offline tras la instalación) y binarios nativos de Windows con kernels de GPU. El runtime usa decodificación greedy con el modo de razonamiento desactivado por defecto y un límite de respuesta configurable (768 tokens por defecto, ajustable a 384). No se documentan datos de entrenamiento propios, composición del dataset ni etapas de RLHF o DPO, ya que no hay entrenamiento en esta release.
+No hay innovaciones de decodificación especulativa, atención lineal ni técnicas de atención alternativas documentadas. El modo de chat usa decodificación greedy con el modo de razonamiento (etiquetas think) desactivado por defecto.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada de Qwen3-4B.
-- Razonamiento y respuesta a preguntas de opción múltiple, cortas y de prompt largo (según las pruebas del autor).
-- Aritmética básica y tareas de conocimiento general dentro del contexto de 8.192 tokens.
-- Ejecución completamente offline tras la instalación inicial, con tokenizador embebido.
-- Interfaz de chat por línea de comandos con comandos `/limit`, `/new` y `/quit`.
-- Benchmark integrado (`Benchmark.cmd`) con verificación de tokens y puntuaciones BF16 contra el checkpoint original.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking activo en esta distribución (el chat funciona con thinking desactivado).
+- Generación de texto en inglés y otros idiomas (idiomas no listados en la ficha; hereda los del modelo base).
+- Razonamiento de varios pasos y resolución de preguntas de opción múltiple: el autor reporta 91/120 aciertos en una selección de preguntas.
+- Comprensión de prompts largos: el estudio de contexto completo midió 193,37 tokens/s de media en 22 ejecuciones con entradas de hasta 8.000 tokens.
+- Conversación interactiva con historial dentro de la ventana de 8.192 tokens.
+- Ejecución completamente offline tras el setup, gracias al tokenizador incluido en la imagen.
+- Modo de razonamiento (etiquetas think) presente en el modelo base, aunque el chat lo desactiva por defecto.
+- Soporte de tool calling, function calling y uso como agente: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación local de Qwen3-4B en Windows: un desarrollador con una RTX 5090 puede desplegar el modelo en su estación de trabajo sin depender de servicios en la nube, usando el runtime incluido y el modo offline.
-- Pruebas de regresión de pesos: el benchmark integrado compara tokens y puntuaciones BF16 contra el checkpoint original, lo que sirve para verificar la integridad de una descarga o de un pipeline de distribución.
-- Prototipado de asistentes conversacionales de contexto medio: la ventana de 8.192 tokens permite conversaciones multi-turno con historial, adecuada para demos y pruebas de concepto en local.
-- Comparación de estrategias de compresión: útil para quien quiera medir el compromiso entre tamaño en disco (5,310 GB frente a 8,061 GB) y velocidad de decodificación frente a alternativas GGUF de 4 bits.
-- Docencia y experimentación con modelos de 4B: el tamaño y los requisitos (Windows, CPython 3.13, CUDA 13, GPU CC 12.0) acotan el entorno, lo que facilita reproducir resultados en un laboratorio con hardware homogéneo.
-- Referencia de precisión en tareas de conocimiento: las pruebas del autor (91/120 en opción múltiple, 7/10 en preguntas cortas, 12/20 en prompts largos estrictos) pueden servir como línea base para comparar variantes cuantizadas del mismo modelo.
+- Inferencia local en estaciones de trabajo Windows con GPU NVIDIA de arquitectura Blackwell: el flujo `Setup.cmd` y `Chat.cmd` permite arrancar un chat offline sin descargar checkpoints adicionales, siempre que se cumplan los requisitos de CPython 3.13 y compute capability 12.0.
+- Evaluación de la fidelidad del empaquetado: el script `Benchmark.cmd` compara tokens y puntuaciones BF16 contra el modelo original y detiene la ejecución si la comparación falla, lo que sirve para auditar que la compresión es realmente sin pérdida.
+- Investigación sobre almacenamiento de checkpoints: el ahorro del 34,1 % con preservación bit a bit de los pesos BF16 es un caso de estudio para quienes trabajan en formatos de pesos y distribución de modelos.
+- Pruebas de rendimiento de decodificación en contexto largo: el modo `--full-context` con `--rounds` permite medir throughput con longitudes fijas de entrada y salida, útil para caracterizar una GPU concreta.
+- Desarrollo de aplicaciones de chat con límite de respuesta configurable: los comandos `/limit 384` y `/new` permiten acotar la longitud de salida y reiniciar el historial, adecuado para prototipos de asistentes con presupuesto de tokens fijo.
+- Validación de respuestas en dominios sensibles: dado que el autor recomienda comprobar las respuestas importantes y que las puntuaciones en pruebas pequeñas no establecen una clasificación general de calidad, encaja como banco de pruebas para preguntas de opción múltiple y preguntas cortas antes de desplegar el modelo base en producción.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la model card del autor y no de una evaluación independiente. Corresponden a una RTX 5090 de 32 GB, Windows x64, driver 621.14, PyTorch con CUDA 13.0 y Transformers 5.13.1.
+Datos publicados por el autor (una RTX 5090 de 32 GB, batch uno, excluyendo el tiempo de procesado del prompt):
 
-| Metrica | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Tamaño del checkpoint | 5,310 GB (frente a 8,061 GB del original; -34,1%) |
-| Verificación de tensores | 398 tensores coincidentes con el original |
-| Comparaciones de preguntas | 150 |
-| Comprobaciones de generación | 7 |
-| Opción múltiple | 91/120 correctas |
-| Preguntas cortas | 7/10 correctas |
-| Prompts largos estrictos | 12/20 correctas |
-| Decodificación a 8.000 tokens de entrada (65 tokens de salida) | 224,75 tokens/s (mediana) |
-| Decodificación a 8.000 tokens de entrada (192 tokens de salida) | 221,64 tokens/s (mediana) |
-| Chat rápido con 8.000 tokens de entrada (110 tokens visibles) | 223,0 tokens/s |
-| Estudio pre-release, respuestas cortas fijas | 222,28 tokens/s |
-| Chat rápido en vivo, entrada larga | 191,4 tokens/s |
+| Precisión en selección de opción múltiple | 91/120 |
+| Preguntas cortas | 7/10 |
+| Preguntas largas con formato estricto | 12/20 |
+| Decodificación a 8.000 tokens de entrada, 65 tokens de salida | 224,75 tokens/s (mediana) |
+| Decodificación a 8.000 tokens de entrada, 192 tokens de salida | 221,64 tokens/s (mediana) |
+| Chat rápido con 8.000 tokens de entrada, 110 tokens visibles | 223,0 tokens/s |
 | Estudio de contexto completo (22 ejecuciones) | 193,37 tokens/s |
+| Test de 8.000 tokens en el estudio de prelanzamiento | 222,28 tokens/s |
+| Chat rápido en vivo con entrada larga (110 tokens visibles) | 191,4 tokens/s |
 
-Las cifras son tasas de decodificación batch-one y excluyen el tiempo de procesamiento del prompt. El autor advierte que 200 tokens/s no está garantizado y que la actividad de otras GPU, el driver, la longitud de respuesta y el streaming afectan a los resultados.
+El autor advierte de que la actividad de otras aplicaciones en la GPU, el driver, la longitud de la respuesta, el streaming y la configuración de energía afectan a los resultados, y que no se garantizan 200 tokens/s. En la comparación con un GGUF de 4 bits local, el GGUF ocupó menos almacenamiento y decodificó más rápido; la ventaja de Fusion es conservar los valores BF16 originales.
 
 ## Requisitos de hardware
 
-- VRAM: se recomienda al menos 14 GB libres en la GPU como margen inicial; el mínimo no fue medido.
+- VRAM: el autor recomienda al menos 14 GB libres en la GPU como margen inicial; el mínimo no se midió.
 - Disco: al menos 20 GB libres, incluyendo el modelo y PyTorch con archivos temporales.
-- GPU probada: NVIDIA RTX 5090 de 32 GB (compute capability 12.0). Otras tarjetas no han sido probadas.
-- GPU no soportadas: no hay runtime para Linux, macOS, DGX Spark, AMD ni CPU.
-- Entorno de software: Windows x64, CPython 3.13 de 64 bits, driver NVIDIA compatible con CUDA 13 y PyTorch con CUDA 13.0.
-- Despliegue: exclusivamente mediante el runtime DudZ Fusion incluido (`Setup.cmd`, `Chat.cmd`, `Benchmark.cmd`). No es compatible con vLLM, llama.cpp, Ollama, TGI ni AutoModel de Transformers.
-- Latencia y throughput: aproximadamente 190-225 tokens/s de decodificación en RTX 5090 según la longitud de entrada y salida; el tiempo hasta el primer token se detalla en el archivo BENCHMARKS.md del repositorio.
+- GPU probada: NVIDIA RTX 5090 de 32 GB, driver 621.14, compute capability 12.0, CUDA 13.0, PyTorch y Transformers 5.13.1.
+- Otras GPU NVIDIA: no probadas.
+- GPU de consumo: el único caso validado es la RTX 5090; no hay datos para RTX 4090, 3090 u otras.
+- Plataformas no soportadas: no hay runtime para Linux, macOS, DGX Spark, AMD ni CPU.
+- Despliegue: runtime propio de DudZ Fusion mediante `Setup.cmd` y `Chat.cmd`; no es compatible con vLLM, llama.cpp, Ollama, TGI ni con AutoModel de Transformers.
+- Latencia y throughput: ver la tabla de benchmarks; el tiempo hasta el primer token se publica en el archivo BENCHMARKS.md del repositorio, no en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DudZ-Fusion-Qwen3-4B | ~4B | 8.192 tokens | Imagen DudZ Fusion v3 | Apache 2.0 | Solo Windows x64, GPU CC 12.0 |
-| Qwen/Qwen3-4B (original) | ~4B | 32.768 tokens en la versión original | Safetensors BF16 | Apache 2.0 | Multiplataforma, ecosistema estándar |
-| GGUF de 4 bits derivado de Qwen3-4B | ~4B | Según configuración | GGUF | Apache 2.0 | llama.cpp, Ollama, multiplataforma |
-
-La comparación cualitativa que aporta el propio autor es que la alternativa GGUF de 4 bits ocupa menos espacio y decodifica más rápido, mientras que la ventaja de DudZ Fusion es conservar los valores BF16 originales reduciendo el tamaño del checkpoint. No se dispone de datos de benchmarks independientes que permitan una comparación de calidad entre estas opciones.
+| DudZ-Fusion-Qwen3-4B | 4B (según nombre) | 8.192 tokens | Apache 2.0 | Windows x64, CPython 3.13, GPU compute capability 12.0 | Pesos BF16 sin pérdida; imagen de 5,310 GB; 57 descargas |
+| Qwen/Qwen3-4B (original) | 4B | No disponible en esta ficha | Apache 2.0 | Multiplataforma vía Transformers y formatos estándar | Carpeta de 8,061 GB; comportamiento idéntico según el autor |
+| GGUF de 4 bits del Qwen3-4B | 4B | No disponible en esta ficha | Apache 2.0 | Amplia (llama.cpp y derivados) | Menos almacenamiento y decodificación más rápida, pero con pérdida de precisión |
 
 ## Limitaciones y advertencias
 
-- El formato de pesos es propietario: no se puede cargar con Transformers genérico, llama.cpp, GGUF ni el reproductor Kestrel. Es necesario descargar el repositorio completo con el runtime incluido.
-- Restricción de plataforma severa: solo Windows x64, CPython 3.13 y GPU con compute capability 12.0. No hay soporte para Linux, macOS, AMD ni CPU.
-- La ventana de contexto efectiva es de 8.192 tokens e incluye historial, formato de prompt y salida; con 8.000 tokens de entrada solo quedan 192 para la respuesta.
-- El modo de razonamiento está desactivado por defecto en el chat incluido.
-- Los binarios nativos de Windows y los kernels de GPU deben revisarse antes de ejecutarse; el autor excluye el codificador privado y las herramientas de compilación.
-- Riesgo de alucinación y sesgos: se heredan íntegramente los del modelo base Qwen3-4B; esta distribución no los mitiga.
-- Los resultados de precisión (91/120, 7/10, 12/20) provienen de pruebas pequeñas del autor y no establecen una clasificación general de calidad.
-- Licencia Apache 2.0 heredada, lo que permite uso comercial, pero conviene revisar el archivo NOTICE y PROVENANCE por las condiciones de los binarios incluidos.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la fecha de creación indicada es 2026-12-12, lo que conviene verificar antes de adoptarlo en producción.
+- El modelo conserva los errores del Qwen3-4B original: el autor indica explícitamente que retiene su comportamiento aprendido, incluidas sus equivocaciones.
+- Riesgo de alucinación: el autor recomienda comprobar las respuestas importantes y señala que las puntuaciones de una prueba pequeña no establecen una clasificación general de calidad.
+- Portabilidad muy limitada: solo Windows x64, CPython 3.13 y GPU con compute capability 12.0; sin soporte para Linux, macOS, AMD ni CPU.
+- Incompatibilidad con el ecosistema estándar: AutoModel de Transformers, los cargadores GGUF y el reproductor Kestrel no leen esta imagen; hay que descargar el repositorio completo con su runtime.
+- Ventana de contexto de 8.192 tokens compartida entre historial, formateo del prompt y salida; una entrada de 8.000 tokens deja solo 192 tokens para la respuesta.
+- El chat usa decodificación greedy con el modo de razonamiento desactivado por defecto, lo que puede reducir la calidad en tareas que se benefician de razonamiento explícito.
+- El rendimiento medido corresponde a una única configuración (RTX 5090, driver 621.14) y el propio autor advierte de que 200 tokens/s no está garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar PROVENANCE.md del repositorio para la verificación de archivos y la procedencia de los binarios incluidos.
+- Los idiomas soportados no están documentados en la ficha; hay que remitirse al modelo base para conocerlos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jamescaden/DudZ-Fusion-Qwen3-4B
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Benchmarks y datos en bruto: https://huggingface.co/jamescaden/DudZ-Fusion-Qwen3-4B/blob/main/BENCHMARKS.md
-- Procedencia, licencia y verificación de archivos: https://huggingface.co/jamescaden/DudZ-Fusion-Qwen3-4B/blob/main/PROVENANCE.md
+- Discusión para feedback: https://huggingface.co/jamescaden/DudZ-Fusion-Qwen3-4B/discussions/1
+- Benchmarks y datos brutos: https://huggingface.co/jamescaden/DudZ-Fusion-Qwen3-4B/blob/main/BENCHMARKS.md
+- Procedencia, licencia y resolución de problemas: https://huggingface.co/jamescaden/DudZ-Fusion-Qwen3-4B/blob/main/PROVENANCE.md
 - Licencia Apache 2.0: https://huggingface.co/jamescaden/DudZ-Fusion-Qwen3-4B/blob/main/LICENSE
-- Atribución: https://huggingface.co/jamescaden/DudZ-Fusion-Qwen3-4B/blob/main/NOTICE
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
 - Python 3.13 para Windows: https://www.python.org/downloads/windows/
 - Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli

@@ -5,7 +5,7 @@
   "author": "JTech-Dev",
   "url": "https://huggingface.co/JTech-Dev/yll-scene-v2-detect",
   "created_at": "2026-12-15T02:25:30.000Z",
-  "updated_at": "2026-12-15T03:31:20.000Z",
+  "updated_at": "2026-12-15T03:43:45.000Z",
   "license": "agpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",

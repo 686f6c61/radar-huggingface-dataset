@@ -2,55 +2,58 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Abyss1-Sushi-STQ-1.75bpw es una cuantizacion extrema de un modelo de la familia DeepSeek V4.1, publicada por el usuario khaytbaev-code en Hugging Face. Se trata de una variante derivada de MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored, un modelo base sin censura (abliterated), que a su vez ha sido recompilado por el usuario beamster bajo el formato Sushi-STQ a 1,75 bits por peso. El resultado es un checkpoint de aproximadamente 261.320 millones de parametros almacenado en safetensors con cuantizacion fp8 declarada en los metadatos, aunque el nombre indica 1,75 bpw.
+DeepSeek-V4.1-Flash-1017-Abyss1-Sushi-STQ-1.75bpw es una cuantizacion extrema de un modelo de la familia DeepSeek-V4.1, publicada por el usuario khaytbaev-code en Hugging Face. Se trata de un derivado de dos modelos base: por un lado, la variante "uncensored" de MoonMath-ai (DeepSeek-V4.1-Flash-1017-uncensored) y, por otro, la cuantizacion Sushi-STQ a 1,75 bits por peso de beamster. El resultado es un checkpoint "abliterated" y sin censura, orientado a ejecucion en Apple Silicon mediante el formato STQ (Sushi Tensor Quantization) a 1,75 bpw.
 
-El modelo resuelve un problema muy concreto: permitir ejecutar un modelo de escala frontier (mas de 260.000 millones de parametros) en hardware Apple Silicon con requisitos de memoria muy reducidos, a costa de una perdida significativa de calidad. La etiqueta apple-silicon y el formato STQ (probablemente una tecnica de cuantizacion especifica para silicio de Apple) apuntan a ese objetivo. El repo ocupa 332,1 GB, lo que sugiere que los pesos se almacenan con un esquema de compresion que no reduce el tamano en disco de forma proporcional al bpw nominal, o que incluye tensores auxiliares sin cuantizar.
+La relevancia de esta ficha es acotada: el repositorio tiene 4 descargas y 0 likes en el momento de la consulta, con un tamano de 332,1 GB y acceso restringido (gated). No se dispone de model card con detalles de arquitectura, contexto, idiomas ni benchmarks, por lo que la mayor parte de las especificaciones se marcan como "no disponible". El interes tecnico principal reside en la tecnica de cuantizacion a 1,75 bpw y en el publico objetivo (inferencia local en hardware Apple), no en mejoras de capacidad demostradas.
 
-La relevancia de esta ficha es limitada pero informativa: se trata de un modelo derivado, sin descargas ni likes en el momento de la consulta, con acceso restringido (gated) y sin model card publica mas alla de los metadatos. No hay informacion sobre benchmarks, composicion del dataset ni proceso de entrenamiento. Esta ficha documenta lo que se puede verificar y marca explicitamente como no disponible todo lo demas.
+La ficha se limita a lo verificable en los metadatos del repositorio. Cualquier dato no presente en la informacion proporcionada se indica explicitamente como no disponible, sin inferencias sobre el tamano real del modelo ni sobre su rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso o MoE de la familia DeepSeek V4.1; no confirmado) |
-| Parametros totales | 261.320.630.994 |
+| Arquitectura | no disponible (tag de modelo: deepseek_v41) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | STQ a 1,75 bpw (nominal); metadatos declaran fp8 |
+| Tipos de cuantizacion | STQ a 1,75 bpw (Sushi Tensor Quantization); tag fp8 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 | Tamano del repositorio | 332,1 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Modelo base | beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw; MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored |
-| Etiquetas | deepseek_v41, sushi, stq, apple-silicon, uncensored, abliterated, fp8 |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Modelo base | beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw y MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored |
+| Tags relevantes | sushi, stq, apple-silicon, uncensored, abliterated, fp8 |
+| Pipeline | no disponible |
+| Fecha de creacion | 2026-12-12 |
+| Fecha de actualizacion | 2026-12-13 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base DeepSeek V4.1 en la documentacion proporcionada. Por la nomenclatura (DeepSeek V4.1 Flash) y el numero de parametros (261.000 millones), se puede inferir que pertenece a la familia de modelos DeepSeek, pero no se confirma si es un transformer denso, un Mixture of Experts o una arquitectura hibrida. La etiqueta deepseek_v41 en Hugging Face sugiere un identificador de arquitectura propio registrado en la libreria transformers, pero no se detalla su contenido.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. El tag `deepseek_v41` sugiere que deriva de la familia DeepSeek-V4.1, pero no se documenta en el repositorio si se trata de un transformer denso, un MoE o una arquitectura hibrida, ni el numero de capas, cabezas de atencion o dimensiones del modelo. Tampoco se indica la longitud de contexto nativa.
 
-Respecto al entrenamiento, no hay informacion sobre numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. El calificativo uncensored en el modelo base indica que se ha aplicado algun proceso de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) o un fine-tuning sin filtros de seguridad, pero no se documenta el metodo. La cuantizacion STQ a 1,75 bpw es una innovacion tecnica destacable por si misma: reducir un modelo de este tamano a menos de 2 bits por peso implica tecnicas agresivas de compresion (probablemente cuantizacion por grupos con escalas compartidas y posiblemente mezcla de precisiones por capa), orientadas a ejecucion en Apple Silicon. No se dispone de detalles tecnicos del algoritmo STQ en la informacion proporcionada.
+El proceso de construccion del checkpoint es, segun los metadatos, una cadena de dos transformaciones: en primer lugar, la variante "uncensored" de MoonMath-ai (etiquetada como `abliterated`), que elimina o atenua los mecanismos de rechazo del modelo original; en segundo lugar, la cuantizacion STQ (Sushi Tensor Quantization) a 1,75 bits por peso aplicada por beamster, que reduce drasticamente el espacio de almacenamiento. El resultado se publica como una nueva cuantizacion de esa cadena. No hay informacion sobre los datos de entrenamiento originales, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La etiqueta `apple-silicon` indica que el formato esta pensado para ejecutarse en hardware de Apple, pero no se documenta el runtime ni el motor de inferencia compatible.
 
 ## Capacidades
 
-- Generacion de texto: el modelo base es un LLM de gran escala, por lo que se espera capacidad de generacion de texto coherente, aunque la cuantizacion a 1,75 bpw degrada notablemente la calidad.
-- Razonamiento y matematicas: no confirmado para esta variante cuantizada; la perdida de precision en pesos a menos de 2 bits suele afectar especialmente a tareas de razonamiento multi-paso.
-- Generacion de codigo: no confirmado; el modelo base probablemente soporta codigo, pero la cuantizacion extrema puede degradar la sintaxis y la correccion.
-- Tool calling / function calling: no disponible.
+- Generacion de texto: capacidad esperada por herencia del modelo base DeepSeek-V4.1, aunque no se documenta en el repositorio.
+- Razonamiento y matematicas: no disponible.
+- Generacion de codigo: no disponible.
+- Vision: no disponible.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; los idiomas no estan declarados en los metadatos.
-- Modo thinking: no disponible.
-- Vision o audio: no disponible.
-- Modelo sin censura (uncensored/abliterated): el modelo base ha sido modificado para reducir rechazos, lo que afecta al comportamiento en temas sensibles.
+- Capacidades multilingues: no disponible; el campo de idiomas del repositorio esta vacio.
+- Modo "thinking": no disponible.
+- Comportamiento sin censura: el tag `uncensored` y `abliterated` indica que el modelo ha sido modificado para reducir los rechazos ante peticiones sensibles, pero no se especifica el alcance ni la metodologia.
 
 ## Casos de uso
 
-- Experimentacion en Apple Silicon: el formato STQ y la etiqueta apple-silicon indican que el modelo esta pensado para ejecutarse en Macs con memoria unificada; se usaria para probar la viabilidad de modelos de 260.000 millones de parametros en hardware de consumo, aceptando la perdida de calidad.
-- Investigacion sobre cuantizacion extrema: util para estudiar como afecta la cuantizacion a 1,75 bpw a la perplejidad, la coherencia y las capacidades de razonamiento en modelos de gran escala.
-- Pruebas de concepto de modelos sin censura: para investigadores que estudian el comportamiento de modelos abliterated en entornos controlados, este checkpoint permite explorar respuestas sin filtros de seguridad con un coste de memoria reducido.
-- Evaluacion de pipelines de inferencia locales: sirve para validar herramientas como llama.cpp, MLX o similares en la carga de safetensors cuantizados de forma no estandar.
-- Analisis de degradacion por compresion: comparar las salidas de esta variante con el modelo base sin cuantizar permite medir el impacto de STQ a 1,75 bpw en tareas concretas.
-- Docencia y divulgacion: como ejemplo practico de hasta donde llega la compresion de modelos y que compromisos implica, en cursos o articulos sobre eficiencia de LLM.
+- Inferencia local en Apple Silicon: el tag `apple-silicon` y la cuantizacion a 1,75 bpw apuntan a ejecucion en equipos Mac con memoria unificada, donde la reduccion de bits por peso permite cargar el checkpoint en un espacio mucho menor que el original. Es el caso de uso principal declarado por los metadatos.
+- Experimentacion con cuantizacion extrema: investigadores interesados en evaluar la degradacion de calidad de STQ a 1,75 bpw frente a cuantizaciones de 4 u 8 bits pueden usar este checkpoint como objeto de estudio, comparando sus salidas con las del modelo base sin cuantizar.
+- Estudio de tecnicas de "abliteration": el checkpoint sirve para analizar como la eliminacion de mecanismos de rechazo interactua con una cuantizacion agresiva, y si la perdida de precision afecta a la coherencia de las respuestas.
+- Pruebas de concepto de despliegue gated: al requerir aceptacion de condiciones en Hugging Face, el repositorio puede usarse para validar flujos de descarga autenticada y gestion de licencias en pipelines internos.
+- Evaluacion de formatos safetensors con cuantizacion personalizada: el formato STQ no es estandar, por lo que el checkpoint es util para probar herramientas de carga y conversion a otros formatos (por ejemplo, GGUF) en entornos de investigacion.
+- Comparativas de tamano y latencia en hardware consumer: con 332,1 GB de repositorio, el modelo permite medir el coste real de almacenamiento y carga en discos y memoria de equipos de gama alta, aunque no se documenta el rendimiento resultante.
 
 ## Benchmarks y rendimiento
 
@@ -58,36 +61,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 261.320 millones de parametros a 1,75 bpw, el peso teorico de los pesos es de aproximadamente 57 GB; sin embargo, el repo ocupa 332,1 GB, lo que sugiere que la carga real en memoria puede ser muy superior si se incluyen tensores sin cuantizar o metadatos. No hay confirmacion del consumo real.
-- GPU recomendadas: no disponible. El modelo esta etiquetado para apple-silicon, por lo que el objetivo principal son Macs con memoria unificada (M2/M3/M4 Max o Ultra con 64 GB o mas, presumiblemente).
-- Cabe en GPU de consumo: improbable en GPUs consumer convencionales (RTX 4090 con 24 GB) si el consumo real se acerca a los 57 GB o mas; posible en configuraciones con multiples GPUs o en Apple Silicon con memoria unificada alta.
-- Opciones de despliegue: no confirmadas. El formato safetensors con cuantizacion no estandar (STQ) probablemente requiere herramientas especificas; llama.cpp, Ollama o vLLM no soportan STQ de forma nativa segun la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 332,1 GB, pero no se especifica el tamano real del modelo ni la memoria necesaria en tiempo de ejecucion. No se debe inferir el tamano de pesos a partir del recuento de parametros, que ademas no esta disponible.
+- GPU recomendadas: no disponible. El tag `apple-silicon` sugiere ejecucion en Apple Silicon (memoria unificada), pero no se documentan modelos concretos de Mac ni de GPU NVIDIA.
+- Compatibilidad con GPU consumer: no disponible.
+- Opciones de despliegue: no disponible. No se menciona vLLM, llama.cpp, Ollama, TGI ni ningun runtime especifico. El formato STQ es una cuantizacion propietaria de Sushi y no se documenta su soporte en herramientas estandar.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-Abyss1-Sushi-STQ-1.75bpw | 261.320 M | no disponible | 1,75 bpw STQ | MIT | gated, 0 descargas |
-| MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored | no disponible | no disponible | no disponible (modelo base sin cuantizar) | no disponible | no disponible |
-| beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw | no disponible | no disponible | 1,75 bpw STQ | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1017-Abyss1-Sushi-STQ-1.75bpw | no disponible | no disponible | STQ 1,75 bpw | MIT | Gated, 4 descargas |
+| beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw | no disponible | no disponible | STQ 1,75 bpw | no disponible | Modelo base intermedio |
+| MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored | no disponible | no disponible | no disponible | no disponible | Modelo base "uncensored" |
 
-No se dispone de informacion suficiente para comparar con alternativas de la misma categoria (mismo tamano o misma tarea) mas alla de los modelos base declarados. No se han encontrado datos de rendimiento comparativo.
+No se dispone de datos de rendimiento, parametros ni contexto de ninguno de los tres modelos, por lo que la comparativa se limita a la relacion de derivacion y a la licencia declarada. No se conocen alternativas comparables con datos verificables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 1,75 bpw es extremadamente agresiva; se espera una degradacion severa de la coherencia, el razonamiento y la fidelidad factual en comparacion con el modelo sin cuantizar.
-- El modelo base es uncensored/abliterated, lo que implica ausencia o reduccion de filtros de seguridad; puede generar contenido inapropiado, ofensivo o peligroso sin advertencia.
-- Riesgo elevado de alucinacion: la compresion extrema de pesos suele aumentar la probabilidad de respuestas incorrectas o inventadas.
-- No hay informacion sobre sesgos conocidos, idiomas soportados ni evaluaciones de seguridad.
-- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en produccion o en entornos automatizados.
-- La licencia MIT del repo no garantiza que los pesos derivados del modelo base (cuyas condiciones no se detallan) puedan usarse comercialmente sin revisar las licencias de los modelos originales.
-- El formato STQ y la cuantizacion no estandar pueden no ser compatibles con las herramientas de inferencia habituales (vLLM, TGI, llama.cpp), lo que complica el despliegue en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se dispone de model card detallada, benchmarks ni documentacion del proceso de cuantizacion.
+- Sesgos conocidos: no disponible. Al ser un modelo "uncensored" y "abliterated", es previsible que presente menos filtros de seguridad, pero no se documenta el alcance de esa modificacion ni los sesgos resultantes.
+- Riesgo de alucinacion: no disponible. La cuantizacion a 1,75 bpw puede degradar la precision de las respuestas, pero no hay evaluaciones publicadas que lo cuantifiquen.
+- Limitaciones de contexto o idioma: no disponible; el campo de idiomas esta vacio en el repositorio.
+- Restricciones de licencia: la licencia declarada es MIT, permisiva para uso comercial, pero el acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face. Ademas, al derivar de modelos base cuyas licencias no se detallan, conviene verificar las condiciones de esos modelos antes de un uso comercial.
+- Caveat de produccion: el checkpoint tiene 4 descargas y 0 likes, sin model card tecnica, sin benchmarks y con un formato de cuantizacion no estandar (STQ). No se recomienda su uso en produccion sin una evaluacion propia de calidad y sin confirmar el soporte del runtime de inferencia.
+- Trazabilidad: el proceso de cuantizacion y abliteration no esta documentado en el repositorio, lo que dificulta reproducir el checkpoint o auditar sus cambios respecto al modelo original.
+- Etiquetas think: no se menciona en la informacion disponible si el modelo emplea etiquetas think para razonamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/khaytbaev-code/DeepSeek-V4.1-Flash-1017-Abyss1-Sushi-STQ-1.75bpw
-- Modelo base (cuantizado): https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw
-- Modelo base (sin censura): https://huggingface.co/MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored
+- Modelo base intermedio: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw
+- Modelo base "uncensored": https://huggingface.co/MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored

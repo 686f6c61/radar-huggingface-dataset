@@ -2,96 +2,101 @@
 
 ## Resumen
 
-TypeR Text Detect v4 es un detector de objetos basado en YOLO11s, desarrollado por el usuario ImSakushi para TypeR Studio, un editor orientado a rotulistas de manga. El modelo localiza y clasifica los bloques de texto presentes en paginas de manga, manhwa y webtoon, distinguiendo entre texto en globo, texto libre sobre el dibujo, efectos de sonido (SFX) y texto integrado en objetos de la escena. Su proposito no es reconocer el contenido del texto, sino segmentar regiones para facilitar su limpieza y rotulacion posterior.
+TypeR Text Detect v5 es un modelo de deteccion y segmentacion de texto en paginas de manga, manhwa, webtoon y comics, desarrollado por ImSakushi para TypeR Studio, un editor orientado a rotulistas de manga. Se trata de un modelo YOLO11s-seg (Ultralytics) afinado a 1280 px que, ademas de localizar bloques de texto con bounding boxes, genera una mascara por bloque que delimita los trazos de las letras, lo que facilita tareas de limpieza de rotulacion.
 
-La relevancia del modelo radica en su enfoque practico: las cuatro clases siguen un criterio de limpieza editorial, no semantico, lo que lo hace directamente utilizable en flujos de trabajo de traduccion y lettering. Se distribuye en dos formatos, pesos Ultralytics (.pt) y ONNX con altura y anchura dinamicas, lo que facilita su integracion en pipelines propios sin depender del framework de entrenamiento.
+La relevancia del modelo radica en su taxonomia de cuatro clases orientada al flujo de trabajo de limpieza (`text_bubble`, `text_free`, `sfx`, `text_object`) y en la incorporacion de mascaras a resolucion 1/4 de la entrada, pensadas para borrar el texto sin destruir el arte subyacente. Se distribuye en pesos Ultralytics (`.pt`) y ONNX con altura y anchura dinamicas (multiplos de 32) y sin NMS embebido.
 
-El modelo se entreno sobre 16.456 paginas con un esquema de etiquetado semiautomatico y se evaluo sobre 169 paginas manualmente anotadas, con un F1 global del 93,5 % para texto en general (excluyendo objetos) y un 98,1 % para texto en globo. Su licencia AGPL-3.0, heredada de YOLO11, condiciona su uso en productos comerciales.
+El modelo se publica bajo licencia AGPL-3.0, heredada de Ultralytics YOLO11, y esta etiquetado para japones e ingles, aunque su uso principal es visual y no linguistico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11s (detector de objetos de una etapa, CNN) |
+| Arquitectura | YOLO11s-seg (Ultralytics), deteccion y segmentacion de instancias |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye en float32 para ONNX y pesos .pt) |
-| Idiomas soportados | ja, en (referido al idioma del texto en las paginas) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible (se ofrece exportacion ONNX float32) |
+| Idiomas soportados | ja, en (etiquetas del modelo; el texto detectado puede ser de cualquier idioma) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | .pt (Ultralytics) y .onnx (altura/anchura dinamicas, multiplos de 32) |
+| Formato de pesos | `.pt` (Ultralytics) y `.onnx` (float32, altura y anchura dinamicas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un YOLO11s, la variante pequena de la familia YOLO11 de Ultralytics, entrenado a una resolucion de 1280 px. Detecta cuatro clases: `text_bubble` (texto en globo o caja de narracion, incluidos sonidos dentro de globo), `text_free` (texto suelto sobre el dibujo: narracion, notas, numeros de pagina, marcas de agua), `sfx` (efectos de sonido dibujados sobre el arte) y `text_object` (texto sobre objetos de la escena como carteles, pantallas, ropa o libros). Cada caja corresponde a un bloque de texto completo, no a caracteres individuales.
+El modelo parte de YOLO11s-seg de Ultralytics y se entrena a una resolucion de 1280 px. La salida consta de dos tensores en ONNX: `output0` con forma `[1, 40, N]` (cx, cy, w, h, cuatro puntuaciones de clase y 32 coeficientes de mascara por deteccion) y `output1` con forma `[1, 32, H/4, W/4]` (prototipos de mascara). La mascara de cada caja se obtiene combinando los prototipos con los coeficientes de la deteccion, recortando a la caja e interpolando antes del umbral. El ONNX no incluye NMS; el autor recomienda aplicar NMS con IoU 0.7 y confianza 0.45.
 
-El entrenamiento utilizo 16.456 paginas. La mayoria de las etiquetas son automaticas: dos detectores votan, una version anterior del modelo confirma y las regiones en las que hay desacuerdo se pintan fuera de la imagen; una parte menor fue corregida manualmente. Las paginas no se distribuyen. Entre las fuentes de datos figuran manga-layout de mayocream (anotaciones CC BY 4.0) con paginas de Pepper&Carrot de David Revoy, y WARD-Webtoon-SFX (MIT). La preanotacion se realizo con koharu-layout-highres de mayocream y comic-text-and-bubble-detector de ogkalu (Apache-2.0). No se documenta el uso de RLHF ni de tecnicas de alineacion, algo esperable en un detector de objetos.
+El entrenamiento utilizo 16.456 paginas. La mayoria de las etiquetas son automaticas: dos detectores votan, una version anterior del modelo confirma y las regiones en desacuerdo se enmascaran en la imagen. Una parte menor fue corregida manualmente. Las mascaras provienen de `koharu-layout-highres` (o de un umbral cuando este no encuentra nada). Las paginas no se distribuyen. Entre las fuentes citadas figuran `manga-layout` de mayocream (CC BY 4.0), paginas de Pepper&Carrot de David Revoy (CC BY 4.0), `WARD-Webtoon-SFX` (MIT), `koharu-layout-highres` (Apache-2.0) y `comic-text-and-bubble-detector` de ogkalu (Apache-2.0).
 
 ## Capacidades
 
-- Deteccion de bloques de texto en paginas de manga, manhwa, webtoon y comics, con cuatro clases funcionales orientadas a la limpieza editorial.
-- Salida de cajas delimitadoras por bloque de texto, no de pixeles de las letras ni de reconocimiento optico de caracteres.
-- Distincion entre texto en globo, texto libre, efectos de sonido y texto sobre objetos.
-- Exportacion ONNX con entrada `images` float32 `[1, 3, H, W]` en RGB 0..1, letterbox sobre gris 114 con el lado largo a 1280, y salida `output0` `[1, 8, N]` con centro x, centro y, ancho, alto y cuatro puntuaciones de clase.
-- Soporte de altura y anchura dinamicas en ONNX (multiplos de 32), util para tiras verticales de webtoon.
-- No incluye NMS interno en el modelo ONNX; debe aplicarse externamente con IoU 0.7.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un detector visual.
+- Deteccion de bloques de texto en paginas de manga, manhwa, webtoon y comics, con una caja por bloque (todo el texto de una burbuja o un efecto de sonido completo).
+- Clasificacion en cuatro clases orientadas a la limpieza de rotulacion: `text_bubble` (texto en burbuja o caja de narracion, incluidos sonidos), `text_free` (texto fuera de burbuja: narracion sobre el arte, notas, numeros de pagina, marcas de agua), `sfx` (efectos de sonido dibujados sobre el arte) y `text_object` (texto sobre objetos de la escena: carteles, pantallas, ropa, libros).
+- Segmentacion de instancias: genera una mascara por bloque que delimita los trazos de las letras, con resolucion 1/4 respecto a la entrada.
+- Entrada ONNX con altura y anchura dinamicas (multiplos de 32), lo que permite procesar paginas de distintos tamanos sin reexportar.
+- Recomendacion explicita de trocear tiras largas de webtoon en fragmentos solapados antes de la inferencia.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente: es un modelo puramente perceptivo.
 
 ## Casos de uso
 
-- Limpieza de globos en rotulacion profesional: el modelo detecta y clasifica los bloques de texto de una pagina para que el rotulista pueda borrarlos y sustituirlos por la traduccion, con un F1 del 98,1 % en `text_bubble`, la clase mas fiable para este flujo.
-- Traduccion y localizacion de manga: integrado en un pipeline que recorta cada caja detectada y la envia a un OCR o a un modelo de traduccion, el detector actua como primer paso de segmentacion y reduce el ruido al separar texto de dibujo.
-- Procesamiento de tiras de webtoon: gracias a la entrada ONNX con altura y anchura dinamicas, se pueden procesar tiras largas cortandolas en fragmentos solapados y ajustando la resolucion a multiplos de 32 sin reentrenar.
-- Catalogacion y busqueda en archivos de comics: detectar y clasificar regiones de texto permite indexar paginas por presencia de SFX, texto narrativo o carteles, y construir busquedas sobre el archivo.
-- Preanotacion para nuevos datasets: el modelo sirve como generador de etiquetas iniciales en proyectos de anotacion de texto en comics, reduciendo el trabajo manual antes de la revision humana.
-- Control de calidad editorial: detectar automaticamente numeros de pagina, marcas de agua o notas sueltas (`text_free`) para verificar que una pagina esta limpia antes de publicacion.
-- Analisis de densidad textual: medir cuantos bloques de texto y de que tipo contiene una pagina ayuda a estimar carga de trabajo de rotulacion o a filtrar paginas en un flujo automatizado.
+- Limpieza de rotulacion en flujos de scanlation: el modelo localiza cada bloque y devuelve una mascara de los trazos, de modo que un paso posterior puede borrar el texto original e inpaintar el fondo sin afectar al dibujo. La clase asignada indica el tratamiento adecuado (por ejemplo, `sfx` requiere un criterio distinto al de `text_bubble`).
+- Editor de manga para rotulistas (TypeR Studio): integrado como paso de preprocesado, permite al rotulista revisar y corregir cajas y mascaras antes de reescribir el texto en otro idioma.
+- Traduccion automatica de comics: las cajas detectadas sirven como regiones de recorte para pasar a un OCR multilingue y, despues, a un motor de traduccion; la clasificacion por tipo ayuda a decidir si un `sfx` debe traducirse o mantenerse.
+- Catalogacion y busqueda de archivos de manga: indexar paginas por presencia y tipo de texto (por ejemplo, filtrar paginas con `text_object` o `sfx`) para construir un buscador sobre una biblioteca digital.
+- Control de calidad de escaneos: detectar `text_free` de baja confianza (numeros de pagina, marcas de agua) para revisar si el escaneo tiene artefactos o texto residual.
+- Procesado por lotes de webtoon: gracias a las dimensiones dinamicas del ONNX y al troceado en fragmentos solapados, se puede procesar tiras verticales largas en un pipeline con ONNX Runtime, TensorRT o el propio runtime de Ultralytics.
+- Extraccion de datos de entrenamiento: las cajas y mascaras pueden usarse como pseudoetiquetas para ampliar un dataset propio de deteccion de texto en comics.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 169 paginas anotadas a mano, de titulos no vistos por el modelo, con confianza 0,45 e IoU 0,5:
+Deteccion de cajas: 169 paginas revisadas a mano, de titulos no vistos en entrenamiento, con confianza 0.45 e IoU 0.5.
 
-| Clase | Precision | Recall | F1 | Textos |
-|---|---|---|---|---|
-| `text_bubble` | 98,6 % | 97,5 % | 98,1 % | 725 |
-| `text_free` | 82,2 % | 69,0 % | 75,0 % | 187 |
-| `sfx` | 76,8 % | 80,3 % | 78,5 % | 259 |
-| `text_object` | 50,0 % | 50,0 % | 50,0 % | 18 |
-| Cualquier texto salvo objetos, clase ignorada | 94,6 % | 92,5 % | 93,5 % | 1171 |
+| Clase | Precision | Recall | F1 | F1 de v4 | Textos |
+|---|---|---|---|---|---|
+| `text_bubble` | 98.5 % | 97.2 % | 97.8 % | 98.1 % | 725 |
+| `text_free` | 81.0 % | 68.4 % | 74.2 % | 75.0 % | 187 |
+| `sfx` | 77.5 % | 82.2 % | 79.8 % | 78.5 % | 259 |
+| `text_object` | 58.3 % | 38.9 % | 46.7 % | 50.0 % | 18 |
+| Cualquier texto salvo objetos, clase ignorada | 94.8 % | 93.0 % | 93.9 % | 93.5 % | 1171 |
 
-No se han publicado resultados de benchmarks estandar (COCO, MMLU, HumanEval u otros) en la informacion disponible; las cifras anteriores son la unica evaluacion reportada por el autor.
+Mascaras: evaluadas sobre los bloques detectados frente a las mascaras de `koharu-layout-highres` (profesor del modelo), no frente a mascaras humanas.
+
+| Clase | IoU | Pixeles del profesor cubiertos |
+|---|---|---|
+| `text_bubble` | 81.2 % | 98.6 % |
+| `text_free` | 74.2 % | 96.9 % |
+| `sfx` | 81.4 % | 97.4 % |
+| `text_object` (10 bloques) | 76.2 % | 99.2 % |
+
+El autor senala que las diferencias con v4 son demasiado pequenas para ser concluyentes: v5 detecta textos igual de bien que v4 y anade las mascaras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un YOLO11s a 1280 px, el consumo es moderado y cabe holgadamente en GPUs de consumo, aunque no se documenta una cifra concreta.
-- GPU recomendadas: no disponible. Por el tamano del modelo (variante "s" de YOLO11) es razonable esperar buen rendimiento en RTX 3060, RTX 4090, A100 o H100, pero el autor no publica mediciones.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM; no se confirma cifra exacta.
-- Opciones de despliegue: Ultralytics (Python, pesos .pt), ONNX Runtime u otros runtimes ONNX para el archivo .onnx. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita. Para un YOLO11s-seg a 1280 px en float32, la inferencia cabe holgadamente en GPUs consumer de 6-8 GB; el ONNX de 0.1 GB de repo sugiere un peso muy reducido.
+- GPU recomendadas: cualquier GPU con soporte CUDA, desde RTX 3060/4060 en adelante; A100/H100 no son necesarias para este tamano de modelo.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con al menos 6 GB de VRAM; tambien es viable en CPU para lotes pequenos.
+- Opciones de despliegue: Ultralytics (`.pt`), ONNX Runtime, TensorRT, OpenVINO o cualquier runtime compatible con ONNX. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La resolucion de trabajo (1280 px) y el troceado de tiras de webtoon condicionan el coste por pagina.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clases | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TypeR Text Detect v4 | YOLO11s, deteccion de texto en comics | 4 (globo, libre, SFX, objeto) | AGPL-3.0 | Hugging Face (ImSakushi) |
-| comic-text-and-bubble-detector (ogkalu) | Detector de texto y globos en comics | no disponible | Apache-2.0 | Hugging Face (ogkalu) |
-| koharu-layout-highres (mayocream) | Deteccion de layout de manga | no disponible | no disponible | Hugging Face (mayocream) |
-| YOLO11 (Ultralytics) | Detector de objetos generico | 80 (COCO) | AGPL-3.0 | Ultralytics / Hugging Face |
+| Modelo | Tipo | Clases / salida | Mascaras | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TypeR Text Detect v5 | YOLO11s-seg | 4 clases de texto + mascara | Si | AGPL-3.0 | Hugging Face (ImSakushi) |
+| koharu-layout-highres (mayocream) | Deteccion/segmentacion de layout | Layout de manga | Si (profesor de este modelo) | Apache-2.0 | Hugging Face |
+| comic-text-and-bubble-detector (ogkalu) | Deteccion de texto y burbujas | Texto y burbuja | No documentado | Apache-2.0 | Hugging Face |
+| YOLO11s-seg (Ultralytics) | Segmentacion generica | 80 clases COCO | Si | AGPL-3.0 | Ultralytics |
 
-Los dos primeros se usaron como preanotadores en el entrenamiento de este modelo, por lo que no son comparaciones independientes. No se dispone de datos de rendimiento de los modelos alternativos en la informacion proporcionada para establecer una comparacion cuantitativa.
+No se dispone de cifras comparativas de rendimiento entre estos modelos en la informacion proporcionada, salvo la comparacion interna con la version v4 del propio TypeR Text Detect.
 
 ## Limitaciones y advertencias
 
-- El conjunto de prueba es pequeno: 49 titulos, mayoritariamente japoneses y con muy pocas paginas de webtoon, por lo que la generalizacion a otros estilos o idiomas no esta garantizada.
-- `text_object` solo tiene 18 ejemplos de prueba, por lo que su F1 del 50 % tiene escasa significacion estadistica.
-- Falla en algunos efectos de sonido con trazo de pincel, numeros de pagina diminutos y marcas de agua tenues.
-- Confunde ocasionalmente lineas de movimiento con efectos de sonido.
-- Devuelve cajas delimitadoras, no los pixeles de las letras; para OCR o inpainting se necesita un paso adicional.
-- El modelo ONNX no incluye NMS interno: es obligatorio aplicarlo externamente (IoU 0,7) para obtener resultados utilizables.
-- Las tiras largas de webtoon deben cortarse en fragmentos solapados antes de la inferencia.
-- Licencia AGPL-3.0, heredada de YOLO11: el uso en productos o servicios comerciales puede obligar a liberar el codigo fuente derivado; conviene revisar las implicaciones antes de integrarlo en produccion.
-- No se documentan sesgos especificos, pero el sesgo hacia manga japones en los datos de entrenamiento puede reducir el rendimiento en comics occidentales o de otros mercados.
-- El modelo no realiza reconocimiento de texto ni traduccion; no debe confundirse con un sistema OCR.
+- El conjunto de test es pequeno: 49 titulos, mayoritariamente japoneses y con muy pocas paginas de webtoon. La clase `text_object` solo tiene 18 ejemplos, por lo que su puntuacion es poco representativa.
+- Fallos conocidos: pierde algunos efectos de sonido con trazo de pincel, numeros de pagina diminutos y marcas de agua tenues; a veces confunde lineas de movimiento con efectos de sonido.
+- Las mascaras tienen un cuarto de la resolucion de la entrada: son algo mas anchas que los trazos y pueden omitir marcas pequenas como los puntos de unos puntos suspensivos. El autor recomienda dilatarlas unos pixeles antes de borrar el texto.
+- Las mascaras se evaluaron contra el modelo profesor (`koharu-layout-highres`), no contra anotaciones humanas, por lo que errores compartidos por ambos modelos no quedan reflejados.
+- La licencia AGPL-3.0 impone obligaciones de copyleft en caso de distribucion o de ofrecer el modelo como servicio en red; para uso comercial cerrado conviene revisar la compatibilidad con la politica del producto.
+- El ONNX no incluye NMS: es responsabilidad del integrador aplicar NMS (IoU 0.7) y el umbral de confianza (0.45) recomendados.
+- Las paginas de entrenamiento no se distribuyen, lo que limita la reproducibilidad completa del entrenamiento.
 
 ## Enlaces
 
@@ -101,4 +106,3 @@ Los dos primeros se usaron como preanotadores en el entrenamiento de este modelo
 - Pepper&Carrot (David Revoy): https://www.peppercarrot.com
 - Dataset WARD-Webtoon-SFX: https://huggingface.co/datasets/KyungsuLee/WARD-Webtoon-SFX-dataset
 - comic-text-and-bubble-detector (ogkalu): https://huggingface.co/ogkalu/comic-text-and-bubble-detector
-- Modelo base YOLO11 (Ultralytics): https://huggingface.co/Ultralytics/YOLO11

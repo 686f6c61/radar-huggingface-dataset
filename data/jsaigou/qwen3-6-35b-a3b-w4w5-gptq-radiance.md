@@ -2,111 +2,97 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-W4W5-GPTQ-radiance es una cuantizacion no oficial del checkpoint bf16 Qwen/Qwen3.6-35B-A3B, empaquetada en el formato propietario `.rad` que consume el motor de inferencia Radiance. La publica el usuario jsaigou como contenedor listo para servir en hardware AMD Strix Halo (APU Ryzen AI MAX+ 395, arquitectura gfx1151), y no es un modelo nuevo ni un fine-tune: es el mismo modelo base con los expertos enrutados comprimidos a 4 y 5 bits mediante GPTQ y el tronco denso en FP8 por bloques.
+Qwen3.6-35B-A3B-W4W5-GPTQ-radiance es una cuantización de terceros del modelo Qwen/Qwen3.6-35B-A3B, empaquetada en el formato `.rad` que consume el motor de inferencia Radiance sobre GPU AMD Strix Halo (gfx1151). No es un modelo nuevo ni un fine-tune: es el mismo modelo base, con pesos comprimidos y reorganizados para ejecutarse en hardware AMD integrado mediante un runtime específico.
 
-El problema que resuelve es concreto: permitir ejecutar un MoE de 35B parametros totales (3B activos) en una maquina de memoria unificada de 128 GB sin GPU discreta, con un fichero de 21,01 GiB que deja margen para cache KV larga. La eleccion de formatos replica el mapa Unsloth Dynamic Q4_K_XL (gate/up en 4 bits, down en 5 bits) pero adaptada a los kernels que el motor sirve rapido en gfx1151.
+El repositorio incluye dos contenedores del mismo modelo, cada uno destinado a una versión distinta del motor. La versión v1 usa tronco en FP8 por bloques y expertos enrutados cuantizados con GPTQ (gate/up a 4 bits, down a 5 bits), y requiere un fork no oficial de Radiance (etiqueta `strix-halo-r2`, basado en 1.17). La versión v2, actual, emplea tronco en IQ8R (int8 rotado), expertos enrutados a 4 bits mediante redondeo al más cercano (sin calibración) y caché KV en int8, y funciona sobre Radiance 2.x upstream con un parche pequeño incluido en `patches/`.
 
-Es relevante ahora por dos motivos: demuestra que la cuantizacion agresiva de expertos con GPTQ mantiene la calidad casi intacta frente al contenedor FP8 oficial (divergencia KL media de 0,0567, acuerdo top-1 del 91,28%), y porque el ecosistema de inferencia local en APUs AMD empieza a tener alternativas medidas frente a llama.cpp. La contrapartida es fuerte: depende de un fork no oficial del motor, solo se ha probado en una GPU concreta y no carga en transformers, GGUF ni llama.cpp.
+Su relevancia es acotada pero concreta: permite ejecutar un modelo MoE de 35B parámetros totales y unos 3B activos en un equipo con GPU AMD Strix Halo, un escenario donde las opciones habituales (GGUF/llama.cpp, vLLM) no cubren este formato o no aprovechan el hardware. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (hereda la del Qwen3.6-35B-A3B base; sin detalle adicional en la informacion disponible) |
-| Parametros totales | 35B (heredado del nombre del modelo base) |
-| Parametros activos | 3B (heredado del nombre del modelo base) |
-| Longitud de contexto | 262.144 tokens en la configuracion de referencia (`--max-model-len 262144`) |
-| Tipos de cuantizacion | Expertos enrutados a 4 bits (gate/up, `w4nl64a8h`) y 5 bits (down, `w5nl64a8h`), codebook rotado; tronco denso en FP8 por bloques; cache KV en FP8 |
-| Idiomas soportados | no disponible (la model card solo reporta evaluacion en ingles y japones) |
+| Arquitectura | MoE (transformer con mezcla de expertos); el modelo base Qwen3.6-35B-A3B |
+| Parametros totales | 35B (según nomenclatura del modelo base) |
+| Parametros activos | A3B, aproximadamente 3B (según nomenclatura del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | v1: tronco FP8 por bloques, expertos GPTQ gate/up 4 bits y down 5 bits, KV FP8; v2: tronco IQ8R (int8 rotado), expertos 4 bits RTN, KV int8 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.rad` (contenedor del motor Radiance); no compatible con safetensors, GGUF ni llama.cpp |
+| Formato de pesos | `.rad` (contenedor propietario del motor Radiance); no compatible con transformers, GGUF ni llama.cpp |
+| Tamano de los ficheros | v1: 22.564.196.352 bytes; v2: 21.203.038.208 bytes |
+| Tamano del repositorio | 43,8 GB |
+| Motor requerido | v1: fork no oficial de Radiance, etiqueta `strix-halo-r2` (basado en 1.17); v2: Radiance 2.x upstream en un commit fijado más el parche de `patches/` |
+| Hardware objetivo | AMD Strix Halo, arquitectura gfx1151 |
+| Libreria | radiance |
 
 ## Arquitectura y entrenamiento
 
-El contenedor no entrena nada: parte de la revision `345d467b117d1fd5eda9b879a5988de9ae5f47a7` del checkpoint bf16 oficial y aplica un pipeline de conversion con `rad-convert`. Los expertos enrutados se almacenan con GPTQ ponderado por Hessiana y compensacion de error, calibrado sobre prosa de Project Gutenberg mas texto fuente del propio motor Radiance, con el conjunto de evaluacion disjunto del de calibracion. El tronco denso se conserva en FP8 por bloques exactamente como en el contenedor FP8 publicado, y la cabeza de borrador MTP se deriva igual que en ese contenedor.
+El modelo subyacente es Qwen3.6-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parámetros totales y aproximadamente 3B activos por token. Esta ficha no aporta información sobre la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo base, no a esta cuantización.
 
-La innovacion tecnica esta en el empaquetado y en el motor, no en el modelo: formatos de 4 y 5 bits con codebook rotado (`nl64a8h`), decodificacion especulativa con profundidad 2 (`--num-speculative-tokens 2`) y kernels propios del fork (`RADIANCE_KERNELS=libhalo`). La receta original embebida en el fichero tenia una ruta de calibracion que se sustituyo por un placeholder neutro (`/calibration/hessians`); el autor afirma que los pesos y el resto de bytes no cambiaron y que la salida es identica en sus prompts de prueba.
+La contribución técnica de este repositorio está en la cuantización y el empaquetado, no en el entrenamiento. En v1, el tronco (atención, delta-net, experto compartido y cabeza de salida) se almacena en FP8 por bloques y los expertos enrutados se calibran con GPTQ, con precisión desigual entre proyecciones (4 bits en gate/up, 5 bits en down). En v2, el tronco pasa a IQ8R, un formato int8 con rotación que sustituye al FP8 por bloques en Radiance 2.x, y los expertos se cuantizan a 4 bits con redondeo al más cercano, sin calibración. La caché KV también cambia de FP8 a int8. La model card advierte explícitamente de que v2 no ha sido calibrado en los expertos, lo que implica una degradación potencialmente mayor que en v1, aunque el autor no publica mediciones comparativas en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del Qwen3.6-35B-A3B base; la model card no las detalla.
-- Generacion de codigo: la evaluacion de velocidad reporta cifras separadas para prosa y codigo (76 frente a 78 tokens/s), lo que indica uso en ambos dominios.
-- Multilinguee: se han medido conjuntos en ingles (835 prompts) y japones (570 prompts); no hay lista oficial de idiomas en la informacion disponible.
-- Decodificacion especulativa con cabeza MTP: soportada por el contenedor y el motor, con profundidad configurable.
-- Contexto largo: la configuracion de referencia admite hasta 262.144 tokens con cache KV en FP8.
-- Tool calling, function calling, modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento, heredados del modelo base Qwen3.6-35B-A3B.
+- Ejecución eficiente en hardware AMD Strix Halo (gfx1151) mediante el motor Radiance, con expertos enrutados cuantizados a 4-5 bits.
+- Dos variantes de cuantización seleccionables según la versión del motor: v1 para el fork `strix-halo-r2`, v2 para Radiance 2.x upstream con parche.
+- Caché KV cuantizada (FP8 en v1, int8 en v2) para reducir el consumo de memoria en contexto largo.
+- Soporte de tool calling, agentes, modo thinking o capacidades multimodales: no disponible en la información proporcionada (depende del modelo base y no se documenta aquí).
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Servicio local de asistencia tecnica con contexto largo: con 262.144 tokens de ventana y unos 34 GiB para cuatro secuencias, se puede mantener el historial completo de un cliente y su documentacion en una sola sesion sin truncar.
-- Generacion de codigo en un puesto de trabajo sin GPU discreta: el modelo decodifica a 78 tokens/s en codigo sobre un Ryzen AI MAX+ 395, suficiente para autocompletado interactivo y refactorizaciones por lotes en local.
-- Procesamiento por lotes de documentacion: el prefill de un prompt de 38K tokens en 13,5 s permite clasificar, resumir o extraer datos de contratos y manuales largos en una maquina de sobremesa.
-- Despliegue multiusuario ligero: tres flujos concurrentes dan 171 tokens/s agregados, adecuado para un equipo pequeno que comparte una unica APU en lugar de alquilar GPUs.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia reproducible para medir el impacto de GPTQ 4/5 bits frente a FP8 en un MoE, con metricas publicadas de KL, perplejidad y acuerdo top-1.
-- Prototipado en hardware AMD antes de migrar a produccion: permite validar prompts y flujos sobre gfx1151 y luego mover la carga a un contenedor FP8 o al checkpoint bf16 en GPUs discretas.
-- Traduccion y atencion bilinguee ingles-japones: es el unico par con evaluacion publicada (92,1% y 83,7% de acierto en las tareas medidas), util para equipos que trabajan con contenido en esos idiomas.
+- Inferencia local en equipos con AMD Strix Halo: el caso de uso principal es ejecutar un MoE de 35B parámetros en un APU con memoria unificada, usando Radiance como motor y el contenedor `.rad` correspondiente a la versión instalada. Es el escenario para el que el autor construyó y probó estos ficheros.
+- Prototipado de agentes en local sin GPU NVIDIA: al ser un MoE con unos 3B parámetros activos, el coste por token es bajo comparado con un modelo denso de 35B, lo que permite iterar en flujos de razonamiento multi-paso sobre hardware AMD.
+- Evaluación de cuantizaciones en producción: comparar v1 (GPTQ calibrado, 5 bits en down) frente a v2 (RTN sin calibrar, 4 bits) sobre las mismas tareas permite medir el impacto real de la calibración y de la precisión en los expertos enrutados.
+- Despliegue de asistentes de código en estaciones de trabajo AMD: el modelo base Qwen3.6-35B-A3B está orientado a generación de código y razonamiento; el contenedor permite servirlo en un equipo con gfx1151 sin depender de CUDA.
+- Servicio de chat con contexto largo: la caché KV cuantizada (FP8 o int8) reduce la huella de memoria, lo que facilita mantener conversaciones multi-turno en un APU con memoria compartida.
+- Integración en pipelines internos de inferencia: al requerir un motor y un commit concretos de Radiance, encaja en entornos donde el runtime está fijado por versión y se necesita un artefacto reproducible con SHA-256 documentado (v2 en `README-v2.md`, v1 en `CHANGELOG.md`).
+- Banco de pruebas para formato `.rad`: útil para desarrolladores que quieran validar el soporte de IQ8R, GPTQ y caché KV int8 en Radiance antes de adoptarlo en otros modelos.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al contenedor FP8 publicado, sobre 1.575.352 posiciones de texto:
-
-| Metrica | Valor |
-|---|---|
-| Divergencia KL media | 0,0567 |
-| Divergencia KL mediana | 0,0089 |
-| Ratio de perplejidad | 1,0105 |
-| Acuerdo top-1 | 91,28% |
-| Tareas en ingles (835 prompts) | 92,1% frente a 92,2% del FP8 |
-| Tareas en japones (570 prompts) | 83,7% frente a 84,0% del FP8 |
-
-Velocidad en un AMD Ryzen AI MAX+ 395 (gfx1151, 128 GB de memoria unificada), con profundidad de especulacion 2:
-
-| Escenario | Este contenedor | llama.cpp con UD GGUF de Unsloth |
-|---|---|---|
-| Decodificacion monoflujo, prosa | ~76 tokens/s | dentro del 3-8% |
-| Decodificacion monoflujo, codigo | ~78 tokens/s | dentro del 3-8% |
-| Prefill de prompt de 38K tokens | 13,5 s | 29,6 s |
-| Tres flujos concurrentes (agregado) | 171 tokens/s | 69 tokens/s |
-
-El contenedor FP8 publicado decodifica aproximadamente un 9% mas lento que este formato a la misma profundidad, segun el piloto previo del autor. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el listado de cambios entre versiones y lo que se ha medido y lo que no está en `CHANGELOG.md` y `README-v2.md`, pero no incluye cifras de MMLU, HumanEval, GSM8K ni similares en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Memoria: el fichero ocupa 21,01 GiB (22.564.196.352 bytes); con cache KV FP8 y cuatro secuencias de hasta 262.144 tokens, el consumo ronda los 34 GiB.
-- GPU probada: exclusivamente AMD gfx1151 (Strix Halo, Ryzen AI MAX+ 395) con ROCm 10.1 y 128 GB de memoria unificada.
-- GPU discretas (A100, H100, RTX 4090): no disponible; el autor no reporta pruebas y el fork esta orientado a gfx1151.
-- Cabe en GPU de consumo: si, en APUs Strix Halo con memoria unificada suficiente; en GPUs discretas de 24 GB no cabe el contenedor completo.
-- Despliegue: solo mediante el fork no oficial de Radiance, tag `strix-halo-r2` (commit `a16657e`) o posterior de la misma linea, compilado para la GPU objetivo. No funciona con vLLM, llama.cpp, Ollama ni TGI.
-- Comando de referencia: `radiance --model qwen3.6-35b-a3b-w4w5-gptq.rad --tp 1 --max-model-len 262144 --max-num-seqs 4 --num-speculative-tokens 2 --kv-cache-dtype fp8`.
+- VRAM/memoria: los contenedores ocupan 22,56 GB (v1) y 21,20 GB (v2) en disco; en ejecución hay que sumar la caché KV (FP8 en v1, int8 en v2) y los buffers del motor. El repositorio completo ocupa 43,8 GB.
+- GPU objetivo: AMD Strix Halo, arquitectura gfx1151 (APU con memoria unificada). No se documenta soporte para otras GPU.
+- GPU NVIDIA (A100, H100, RTX 4090): no compatible; el formato `.rad` no carga en transformers, GGUF ni llama.cpp según la propia model card.
+- Despliegue: exclusivamente mediante el motor Radiance. v1 requiere el fork no oficial con etiqueta `strix-halo-r2` (basado en 1.17); v2 requiere Radiance 2.x upstream en un commit fijado más el parche de `patches/`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
 |---|---|---|---|---|---|
-| Este contenedor | 35B totales / 3B activos | 262.144 | `.rad`, expertos 4/5 bits + tronco FP8 | Apache 2.0 | Requiere fork de Radiance; probado solo en gfx1151 |
-| Qwen3.6-35B-A3B (FP8 publicado) | 35B / 3B | no disponible | Contenedor FP8 | Apache 2.0 | Referencia de calidad; ~9% mas lento en el piloto del autor |
-| unsloth/Qwen3.6-35B-A3B-MTP-GGUF (UD Q4_K_XL) | 35B / 3B | no disponible | GGUF | Apache 2.0 | 21,65 GiB; portable a llama.cpp; 69 tokens/s en tres flujos frente a 171 |
-| Qwen3.6-35B-A3B (bf16 oficial) | 35B / 3B | no disponible | safetensors | Apache 2.0 | Checkpoint fuente; requiere mucha mas memoria |
+| Qwen3.6-35B-A3B-W4W5-GPTQ-radiance (v1/v2) | 35B totales, ~3B activos | no disponible | `.rad` (Radiance) | Apache 2.0 | AMD Strix Halo (gfx1151) |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales, ~3B activos | no disponible | safetensors (formato original) | Apache 2.0 | GPU con suficiente memoria; motor estándar |
+| Cuantizaciones GGUF de Qwen3.6-35B-A3B | 35B totales, ~3B activos | no disponible | GGUF | Apache 2.0 | llama.cpp, Ollama; CPU/GPU variadas |
+| Cuantizaciones GPTQ/AWQ para transformers | 35B totales, ~3B activos | no disponible | safetensors cuantizado | Apache 2.0 | vLLM, TGI, transformers |
+
+La diferencia clave frente a las alternativas es el formato y el motor: este repositorio no es intercambiable con GGUF ni con safetensors estándar, y está atado a Radiance y a gfx1151. A cambio, ofrece un artefacto listo para ejecutar el modelo base en hardware AMD Strix Halo. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un fork no oficial: el contenedor no carga en la version upstream de Radiance 2.x, que elimino los formatos que usa; hay que compilar el fork `strix-halo-r2` o posterior.
-- Incompatibilidad total con el ecosistema estandar: no funciona en transformers, llama.cpp, Ollama, vLLM ni TGI.
-- Validacion muy estrecha: solo se ha probado en gfx1151 con ROCm 10.1; no hay datos de comportamiento en otras GPUs, otras versiones de ROCm ni otros sistemas operativos.
-- Trazabilidad de la calibracion: la receta embebida apunta a un placeholder (`/calibration/hessians`) en lugar de la ruta original; el autor afirma que la salida es identica, pero no es verificable de forma independiente.
-- Licencia: Apache 2.0 heredada del modelo base, permite uso comercial; el motor Radiance es tambien Apache 2.0, pero el fork concreto no lleva aval del proyecto original.
-- Sin garantia: la model card lo declara explicitamente ("No warranty; use at your own risk").
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben asumirse los del modelo base.
-- Idiomas: solo hay evaluacion en ingles y japones; el rendimiento en castellano no esta medido.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- Modelo no oficial: construido y probado por un tercero (jsaigou), no por el equipo de Qwen ni por el proyecto Radiance. La model card lo declara explícitamente.
+- Formato cerrado al motor: los ficheros `.rad` no cargan en transformers, GGUF ni llama.cpp; cualquier cambio de runtime implica reconstruir la cuantización.
+- Dependencia de versión: v1 solo funciona con el fork `strix-halo-r2` (1.17-based) y v2 solo con Radiance 2.x en un commit fijado más un parche. Un cambio de versión del motor puede invalidar el contenedor.
+- v2 sin calibración: los expertos enrutados de v2 usan redondeo al más cercano a 4 bits, sin GPTQ; es esperable mayor pérdida de calidad que en v1, aunque el autor no publica mediciones en la información disponible.
+- Sin datos de evaluación: no hay benchmarks publicados que permitan cuantificar la degradación frente al modelo base.
+- Sesgos y alucinaciones: no documentados en esta ficha; dependen del modelo base Qwen3.6-35B-A3B y de la cuantización aplicada.
+- Idiomas y contexto: no disponibles; no se puede confirmar el soporte multilingüe ni la ventana de contexto efectiva tras la cuantización.
+- Licencia: Apache 2.0, igual que el modelo base, lo que permite uso comercial; el repositorio incluye `LICENSE` y `NOTICE` con créditos. Sin garantía, uso bajo responsabilidad del usuario.
+- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de soporte comunitario o de validación independiente.
+- Huella en disco elevada: 43,8 GB para el repositorio completo, con dos contenedores de más de 21 GB cada uno.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jsaigou/Qwen3.6-35B-A3B-W4W5-GPTQ-radiance
+- Repositorio en Hugging Face: https://huggingface.co/jsaigou/Qwen3.6-35B-A3B-W4W5-GPTQ-radiance
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
-- Fork de Radiance: https://github.com/jsaigou/radiance (tag `strix-halo-r2`)
-- Documentacion de formato del fork: https://github.com/jsaigou/radiance/blob/unofficial-fixes/docs/RAD-FILES.md
-- Kernels del fork: https://github.com/jsaigou/radiance/blob/unofficial-fixes/docs/FORK-KERNELS.md
-- Proyecto Radiance original: https://codeberg.org/StillDeadcode/radiance
-- GGUF de referencia de Unsloth: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-MTP-GGUF
+- Documentación v1: README-v1.md (en el repositorio)
+- Documentación v2: README-v2.md (en el repositorio)
+- Registro de cambios y SHA-256 de v1: CHANGELOG.md (en el repositorio)
+- Parche para Radiance 2.x: directorio `patches/` (en el repositorio)
+- Licencia: LICENSE (en el repositorio); créditos: NOTICE (en el repositorio)

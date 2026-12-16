@@ -2,109 +2,102 @@
 
 ## Resumen
 
-Supra2.6 Pro Base es un checkpoint de investigación publicado por SupraLabs como vista previa de la arquitectura que llevará Supra 3. Se trata de un modelo de lenguaje de 85.135.291 parámetros (unos 85 millones) entrenado sobre 22,5 mil millones de tokens, con una arquitectura híbrida que combina 24 bloques Gated DeltaNet-2 con 8 bloques de atención con compuerta, intercalados en proporción 3 a 1. Su contexto es de 8192 tokens, extendido desde 2048 mediante un ajuste fino completo con RoPE escalado.
+Supra2.6-Pro-Base es un modelo de lenguaje de 85.135.291 parámetros desarrollado por SupraLabs y publicado bajo licencia Apache 2.0. Se trata de una "architecture preview" (vista previa de arquitectura) que combina bloques Gated DeltaNet-2 con bloques de atención con compuerta, intercalados en proporción 3 a 1, lo que da un total de 32 bloques. El modelo está entrenado sobre 22,5B tokens de un corpus de 24,13B tokens repartidos en once fuentes, con una longitud de contexto de 8192 tokens (extendida desde 2048) y un vocabulario BPE de 4100 entradas.
 
-El modelo no busca competir en capacidad bruta con LLM de gran escala: con 85M de parámetros y un vocabulario de solo 4100 identificadores, su propósito es validar empíricamente una arquitectura híbrida attention/SSM (state space model) en un régimen de cómputo reducido y con un presupuesto de tokens relativamente alto para su tamaño. Resulta relevante para investigadores interesados en arquitecturas alternativas al transformer puro, en especial en la combinación de DeltaNet con atención clásica y en estrategias de extensión de contexto.
+Su relevancia radica en que explora una arquitectura híbrida (atención lineal/DeltaNet más atención clásica) en un tamaño muy reducido, entrenado íntegramente en una única GPU NVIDIA RTX Pro 6000 de 96 GB. Esto lo convierte en un caso de estudio útil para investigadores interesados en arquitecturas alternativas a la atención cuadrática, en técnicas de extensión de contexto con RoPE y en el uso de objetivos de entrenamiento poco convencionales (superposición de tokens con cross-entropy multi-hot durante el warm-up).
 
-La model card es explícita sobre el estado del artefacto: los pesos publicados no son el checkpoint final del entrenamiento (la ejecución continuó hasta 24,1B de tokens, pero ese checkpoint puntuó peor en la suite de evaluación), y la extensión de contexto se detuvo a 150M de los 250M de tokens previstos. Es, por tanto, un modelo base sin ajuste por instrucciones, orientado a inglés y con licencia "other" no detallada.
+El checkpoint publicado corresponde a un estado intermedio: el entrenamiento se detuvo en 22,5B tokens de los 24,1B configurados porque el checkpoint final puntuaba peor en el conjunto de benchmarks. Además, la extensión de contexto se publica a 150M tokens de los 250M previstos. Solo soporta inglés y está orientado a generación de texto conversacional, aunque no incluye un fine-tune de chat.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida transformer/SSM: 32 bloques, 24 Gated DeltaNet-2 y 8 bloques de atención con compuerta (intercalado 3:1) |
+| Arquitectura | Híbrida: 24 bloques Gated DeltaNet-2 y 8 bloques de atención con compuerta, intercalados 3:1; 32 bloques en total |
 | Parametros totales | 85.135.291 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens (extendido desde 2048) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos safetensors en precisión original) |
+| Longitud de contexto | 8192 tokens (extendida desde 2048) |
+| Tipos de cuantizacion | No disponible (no se especifican en la model card) |
 | Idiomas soportados | Inglés (en) |
-| Licencia | other (sin detalle de términos en la información disponible) |
-| Formato de pesos | safetensors, con código personalizado (trust_remote_code) para transformers |
-| Ancho del modelo | 384 |
-| Feed-forward | SwiGLU, dimensión 1376 |
-| Atención | 3 cabezas de consulta y 1 cabeza KV de dimensión 128; RoPE sobre 64 de los 128 canales |
-| Vocabulario | 4100 ids (BPE de 4096 + 4 tokens especiales ChatML/think) |
-| Normalización | RMSNorm |
-| Embeddings | Entrada y salida atadas (tied) |
-| Tamaño del repo | 0,2 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers, requiere trust_remote_code) |
+
+Datos adicionales de arquitectura: anchura 384, feed-forward SwiGLU de 1376, bloques de atención con 3 cabezas de consulta y 1 cabeza KV de dimensión 128, RoPE aplicado sobre 64 de los 128 canales, embeddings de entrada y salida compartidos (tied), normalización RMSNorm. Vocabulario de 4100 ids: 4096 entradas BPE más cuatro tokens añadidos (`<|im_start|>`, `<|im_end|>`, etiquetas think de apertura y cierre).
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sustituye la mayoría de las capas de atención por bloques Gated DeltaNet-2, un mecanismo de estado recurrente con compuerta, manteniendo ocho bloques de atención clásica con compuerta intercalados cada tres capas DeltaNet. El ancho es de 384 con feed-forward SwiGLU de 1376, atención con 3 cabezas de consulta y 1 KV de dimensión 128, RoPE aplicado solo sobre 64 de los 128 canales y embeddings de entrada/salida atados con RMSNorm. El vocabulario es deliberadamente pequeño (4096 entradas BPE más cuatro tokens añadidos: inicio y fin de turno ChatML y las etiquetas think), y los cuatro tokens añadidos no recibieron señal durante el preentrenamiento: existen para que un futuro ajuste fino conversacional no tenga que redimensionar el embedding.
+La arquitectura es un transformer híbrido que sustituye la mayoría de bloques de atención por Gated DeltaNet-2 (un mecanismo de atención lineal con estado recurrente), manteniendo ocho bloques de atención con compuerta para preservar capacidad de atención exacta. Los bloques se intercalan en proporción 3 a 1 (tres DeltaNet por cada bloque de atención). El modelo usa SwiGLU en el feed-forward, RMSNorm, embeddings atados y RoPE sobre la mitad de los canales de atención.
 
-El preentrenamiento usó 22,5B de tokens de un corpus de 24,13B repartido en once fuentes, con predominio de climbmix-400b-shuffle (8B), Ultra-FineWeb (4,3B) y smollm-corpus/Cosmopedia v2 (4,3B), complementado con datos matemáticos (OpenMathInstruct-2, 2,35B; open-web-math, 1,36B; NuminaMath-CoT, 0,55B), texto educativo y TinyStories. Las secuencias se construyen por documentos completos con máscara de segmento para impedir que atención y convolución DeltaNet crucen fronteras de documento. El entrenamiento tuvo dos fases: una de calentamiento de 2B tokens con superposición de tokens (entropía cruzada multi-hot sobre k=7 objetivos por posición), seguida de 20,5B tokens con entropía cruzada estándar de siguiente token. El optimizador combina Muon a 0,01 para matrices de bloque y AdamW a 3e-3 para embeddings, normas y sesgos, con recorte de gradiente 1.0 y decaimiento lineal en el último 50 % del entrenamiento. Un módulo de memoria de n-gramas de 8,78M de parámetros se mantuvo durante el preentrenamiento y se eliminó antes de la extensión de contexto; no está en estos pesos. Todo el entrenamiento corrió en una única NVIDIA RTX Pro 6000 de 96 GB.
+El preentrenamiento se realizó en dos fases sobre un corpus de 24,13B tokens procedente de once fuentes (climbmix-400b-shuffle, Ultra-FineWeb, smollm-corpus/Cosmopedia v2, TxT360-v2, OpenMathInstruct-2, open-web-math, NuminaMath-CoT, TinyStories, openstax-text, orca-math-word-problems-200k y gsm8k). La fase de warm-up (2,00B tokens, secuencia 2048) emplea un objetivo de superposición de tokens con cross-entropy multi-hot sobre k = 7 objetivos por posición; la fase principal (20,50B tokens, secuencia 2048) usa cross-entropy estándar de siguiente token. Las secuencias provienen de documentos completos delimitados por `<|endoftext|>` (id 0), con empaquetado bajo máscara de segmento para evitar que la atención y la convolución de DeltaNet crucen fronteras de documento.
 
-La extensión de 2048 a 8192 tokens se hizo en una sola etapa con ajuste fino completo (sin LoRA), subiendo la base RoPE de 10000 a 100000, con tasa de aprendizaje 1e-4, calentamiento de 100 pasos y decaimiento coseno. El 60 % de los datos fueron documentos largos naturales del corpus dolma3_longmino_mix-50B-1025 (cortados en fronteras alineadas a 8192, sin fuentes PDF sintéticas) y el 40 % la mezcla de preentrenamiento empaquetada con máscara de segmento. El checkpoint publicado corresponde a 150M de tokens dentro de esta etapa.
+El optimizador combina Muon (lr 0.01) para las matrices de bloque y AdamW (lr 3e-3) para embeddings, normas y sesgos, con gradient clipping 1.0, warm-up lineal del 2 % inicial y decaimiento lineal del 50 % final. Durante el preentrenamiento se mantuvo un módulo de memoria de n-gramas de 8,78M parámetros que se eliminó antes de la extensión de contexto; los pesos publicados no lo incluyen. La extensión de 2048 a 8192 tokens se hizo en una sola etapa (150M tokens de los 250M previstos), subiendo la base de RoPE de 10000 a 100000, con lr 1e-4, warm-up de 100 pasos, decaimiento coseno, fine-tune completo sin LoRA, batch de 8 secuencias de 8192 tokens, enmascaramiento de atención entre documentos y una mezcla de 60 % documentos largos naturales (dolma3_longmino_mix-50B-1025, excluyendo PDF sintéticos) y 40 % de la mezcla original. Todo el entrenamiento corrió en una única NVIDIA RTX Pro 6000 de 96 GB.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con entrenamiento específico en matemáticas (más de 4B de tokens de fuentes matemáticas y CoT).
-- Razonamiento aritmético básico, medido con ArithMark-3 (39,00 en zero-shot acc_norm).
-- Comprensión lectora y sentido común a nivel de modelo pequeño (HellaSwag 37,23; PIQA 65,56).
-- Contexto de 8192 tokens con enmascaramiento entre documentos durante el entrenamiento, lo que permite procesar documentos largos sin contaminación cruzada.
-- Soporte de plantilla ChatML a nivel de tokenizador (tokens de inicio y fin de turno reservados), aunque el modelo no está ajustado por instrucciones.
-- Etiquetas think reservadas en el vocabulario para un futuro ajuste fino de razonamiento, sin señal entrenada en estos pesos.
-- No dispone de tool calling, function calling, capacidades de agente, visión ni audio: es un modelo base de texto.
-- Multilingüismo: únicamente inglés según la model card.
+- Generación de texto en inglés con contexto de hasta 8192 tokens.
+- Razonamiento de siguiente token entrenado con corpus que incluyen matemáticas (OpenMathInstruct-2, NuminaMath-CoT, orca-math, gsm8k) y código/texto web.
+- Soporte de etiquetas think en el vocabulario (tokens 4098 y 4099), aunque sin señal preentrenada en esas filas: están reservadas para un futuro fine-tune de ChatML.
+- Compatibilidad con el formato ChatML gracias a los tokens `<|im_start|>` y `<|im_end|>` añadidos al vocabulario (también sin señal preentrenada).
+- Capacidad de atención de largo alcance gracias a la combinación de DeltaNet (estado recurrente) y bloques de atención con RoPE extendido.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni multimodalidad.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Investigación en arquitecturas híbridas attention/SSM: el modelo permite reproducir y analizar el comportamiento de Gated DeltaNet-2 intercalado con atención clásica en un entorno de cómputo asequible, comparando perplejidad y curvas de entrenamiento frente a un transformer de tamaño equivalente.
-- Estudio de extensión de contexto: sirve para evaluar el efecto de subir la base RoPE de 10000 a 100000 y de mezclar documentos largos naturales con datos empaquetados, midiendo degradación en tareas de contexto corto.
-- Experimentos de tokenización de vocabulario reducido: con solo 4096 entradas BPE, es un banco de pruebas para analizar el equilibrio entre longitud de secuencia, cobertura léxica y eficiencia computacional en modelos pequeños.
-- Ajuste fino conversacional con ChatML: los tokens de turno ya están reservados en el vocabulario, de modo que un fine-tune de instrucciones no requiere redimensionar embeddings; útil para probar recetas de alineamiento a pequeña escala.
-- Generación de texto educativo y de cuentos: el corpus incluye TinyStories y OpenStax, por lo que el modelo puede generar texto narrativo y explicativo sencillo en inglés tras un ajuste mínimo.
-- Prototipado de pipelines de inferencia con código personalizado: al requerir trust_remote_code, es un caso práctico para validar integraciones con transformers, serialización safetensors y despliegue en una sola GPU.
-- Docencia y divulgación: su tamaño (0,2 GB de pesos) permite ejecutarlo en hardware modesto y mostrar de forma tangible cómo se comporta un modelo base sin alineamiento.
+- Investigación en arquitecturas híbridas: el modelo sirve como banco de pruebas reproducible para comparar Gated DeltaNet-2 frente a atención clásica en un tamaño manejable (85M parámetros) y con receta de entrenamiento documentada al detalle.
+- Estudio de extensión de contexto: permite analizar el efecto de subir la base de RoPE de 10000 a 100000 y del fine-tune con documentos largos naturales sobre la perplejidad en secuencias de 8192 tokens.
+- Experimentos de objetivos de entrenamiento: la fase de warm-up con superposición de tokens (multi-hot cross-entropy, k = 7) es un caso práctico para replicar y comparar frente a cross-entropy estándar.
+- Base para fine-tune conversacional: los tokens ChatML y think ya están en el vocabulario, de modo que un fine-tune de chat no necesita redimensionar el embedding; es adecuado para prototipos de asistentes en inglés de bajo coste.
+- Evaluación de técnicas de cuantización en modelos pequeños: con 85M parámetros y 0,2 GB de repo, se puede cuantizar a 4 u 8 bits y medir degradación en tareas como HellaSwag o PIQA en GPUs de consumo.
+- Enseñanza y divulgación: el tamaño reducido y la documentación exhaustiva del pipeline (datos, fases, optimizadores, extensión de contexto) lo hacen útil para explicar cómo se entrena un LLM de principio a fin.
+- Generación de texto en inglés para tareas de continuación y completado en entornos con recursos muy limitados (CPU o GPUs de gama baja).
 
 ## Benchmarks y rendimiento
 
-Evaluación zero-shot con acc_norm y contexto de 8192 tokens, según la model card:
+Evaluación zero-shot con `acc_norm`, modelo configurado para contexto de 8192 tokens:
 
 | Benchmark | Resultado |
 |---|---|
-| HellaSwag | 37,23 |
-| ARC-Easy | 45,41 |
-| ARC-Challenge | 25,43 |
-| PIQA | 65,56 |
-| ArithMark-3 | 39,00 |
-| Índice compuesto antiguo (con peso ArithMark-3) | 20,124 |
+| HellaSwag | 37.23 |
+| ARC-Easy | 45.41 |
+| ARC-Challenge | 25.43 |
+| PIQA | 65.56 |
+| ArithMark-3 | 39.00 |
 
-El checkpoint previo a la extensión de contexto marcaba 19,993 en el mismo índice compuesto, por lo que la extensión aportó una mejora marginal de 0,131 puntos. No se han publicado comparaciones directas con otros modelos en la información disponible.
+El índice compuesto antiguo con ponderación de ArithMark-3 es 20.124, frente a 19.993 del checkpoint previo a la extensión de contexto. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 85M de parámetros (0,34 GB de pesos) más cachés de atención y estado DeltaNet; en la práctica, cualquier GPU con 2 GB o más es suficiente.
-- GPU recomendadas: no requiere GPU de datacenter; una RTX 3060, RTX 4060 o incluso una GPU integrada con suficiente memoria unificada son adecuadas. El entrenamiento original se hizo en una NVIDIA RTX Pro 6000 de 96 GB, pero por velocidad, no por necesidad de memoria.
-- Cabe holgadamente en GPU de consumo y en CPU.
-- Opciones de despliegue: transformers con trust_remote_code es la vía soportada; al no publicarse pesos GGUF, llama.cpp u Ollama requerirían conversión previa y verificación del código personalizado. vLLM y TGI no están confirmados para esta arquitectura.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en fp32, aproximadamente 340 MB solo de pesos (85M × 4 bytes), más overhead de activaciones y KV cache; en fp16/bf16, unos 170 MB de pesos. En cuantización de 8 bits, ~85 MB; en 4 bits, ~43 MB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100, H100 y similares. También es viable en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna, e incluso en placas integradas con suficiente memoria.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por el código personalizado de la arquitectura). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El entrenamiento se realizó en una única NVIDIA RTX Pro 6000 de 96 GB, lo que da una idea del hardware usado en desarrollo, pero no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Notas |
-|---|---|---|---|---|---|
-| Supra2.6 Pro Base | 85M | 8192 | Híbrida DeltaNet/atención | other | Vista previa de arquitectura, solo inglés |
-| SmolLM-135M | 135M | 2048 | Transformer | Apache 2.0 | Modelo pequeño de referencia con datos públicos similares |
-| Pythia-70M | 70M | 2048 | Transformer | Apache 2.0 | Suite de investigación con checkpoints intermedios |
+No se dispone de datos comparativos publicados en la información proporcionada para enfrentar Supra2.6-Pro-Base con alternativas concretas de la misma categoría (modelos de ~85M parámetros con arquitectura híbrida o de contexto largo). Como referencia estructural, los modelos de tamaño similar suelen ser transformers densos con atención completa, mientras que este modelo apuesta por una mezcla 3:1 de DeltaNet y atención, pero no hay cifras de rendimiento de esos modelos en la información disponible para establecer una comparación rigurosa.
 
-La comparación con SmolLM y Pythia es orientativa por tamaño y propósito de investigación; no se dispone de evaluaciones cruzadas en la información proporcionada y los resultados de benchmarks no son directamente comparables por diferencias en tokenizador y protocolo de evaluación.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Supra2.6-Pro-Base | 85,1M | 8192 | Apache 2.0 | Hugging Face (gated) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones ni RLHF/DPO: no sigue instrucciones de forma fiable y no debe usarse directamente como asistente.
-- Los cuatro tokens añadidos (ChatML y etiquetas think) no tienen señal de preentrenamiento; usarlos sin un fine-tune previo produce comportamiento no entrenado.
-- El checkpoint publicado no es el final del entrenamiento: la ejecución continuó hasta 24,1B de tokens y ese checkpoint puntuó peor, lo que sugiere inestabilidad o sobreajuste en la fase final.
-- La extensión de contexto está incompleta (150M de 250M de tokens), por lo que el rendimiento en 8192 tokens puede ser subóptimo.
-- Solo inglés; el vocabulario de 4096 entradas limita la cobertura léxica y penaliza idiomas distintos del inglés y dominios técnicos.
-- Riesgo alto de alucinación y de texto incoherente en generaciones largas, propio de un modelo de 85M de parámetros.
-- Licencia "other" sin términos detallados en la información disponible: verificar en el repositorio antes de cualquier uso comercial.
-- Requiere trust_remote_code, lo que implica ejecutar código del autor; auditar antes de desplegar en producción.
-- Los benchmarks son zero-shot acc_norm y no incluyen evaluaciones de seguridad, sesgo ni toxicidad.
+- Modelo de "architecture preview": no es un checkpoint final. El entrenamiento se detuvo en 22,5B de 24,1B tokens porque el checkpoint final puntuaba peor, y la extensión de contexto está al 60 % (150M de 250M tokens).
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- Los tokens añadidos al vocabulario (`<|im_start|>`, `<|im_end|>`, etiquetas think) no tienen señal preentrenada: usarlos en inferencia sin un fine-tune previo produce comportamiento no entrenado.
+- No incluye fine-tune de chat ni de instrucciones; es un modelo base, por lo que no sigue instrucciones de forma fiable.
+- Riesgo de alucinación propio de un modelo de 85M parámetros entrenado con 22,5B tokens: la capacidad de razonamiento y conocimiento factual es limitada, como reflejan los benchmarks (ARC-Challenge 25.43, HellaSwag 37.23).
+- Requiere `trust_remote_code=True` en transformers, lo que implica ejecutar código personalizado del repositorio; conviene auditar dicho código antes de usarlo en producción.
+- El repositorio está marcado como gated en Hugging Face (según los tags de la ficha), por lo que puede requerir aceptar condiciones de acceso.
+- El módulo de memoria de n-gramas usado durante el preentrenamiento (8,78M parámetros) no está incluido en los pesos publicados; no se debe esperar su comportamiento.
+- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), el estado intermedio del checkpoint y la ausencia de fine-tune de instrucciones limitan su uso directo en producción sin trabajo adicional.
+- No se documentan sesgos específicos, pero al entrenarse principalmente con corpus web en inglés es esperable heredar los sesgos habituales de dichas fuentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SupraLabs/Supra2.6-Pro-Base
+- Hugging Face: https://huggingface.co/SupraLabs/Supra2.6-Pro-Base
 - Dataset karpathy/climbmix-400b-shuffle: https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle
 - Dataset openbmb/Ultra-FineWeb: https://huggingface.co/datasets/openbmb/Ultra-FineWeb
 - Dataset HuggingFaceTB/smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus

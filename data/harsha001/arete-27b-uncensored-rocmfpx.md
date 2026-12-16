@@ -2,94 +2,100 @@
 
 ## Resumen
 
-Arete-27B-Uncensored-ROCmFPX es una coleccion de ficheros GGUF cuantizados del modelo SargeDev/Arete-27B-Uncensored, que a su vez es una version "abliterated" (sin direccion de rechazo) del Arete-27B de Nous Research, un ajuste fino completo de Qwen3.8-27B. El autor de esta publicacion, Harsha001, aplica un esquema de cuantizacion propio llamado ROCmFPX, orientado a hardware AMD (en particular APUs Strix Halo con Vulkan y kernels FP4/FP8 acelerados). El modelo resultante conserva la arquitectura transformer de Qwen3.8 con 27.320.698.360 parametros y anade la cabeza de prediccion multi-token (MTP) de una capa que SargeDev incorporo al modelo base.
+Arete-27B-Uncensored-ROCmFPX es una cuantización en formato GGUF del modelo SargeDev/Arete-27B-Uncensored, un fine-tune de 27.320.698.360 parámetros derivado de Qwen3.8-27B. El modelo original fue desarrollado por Nous Research como un ajuste completo alineado con valores, y SargeDev eliminó su dirección de rechazo mediante la técnica OBLITERATUS, añadiendo además la cabeza de predicción multi-token (MTP) estándar de Qwen3.8.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una alternativa de cuantizacion que, segun las mediciones del autor, iguala o mejora la fidelidad al BF16 de las cuantizaciones estandar de llama.cpp (Q8_0, Q6_K, Q4_K_M) con tamanos de fichero ligeramente menores. Por otro, ilustra el ecosistema de modelos "uncensored" derivados de Qwen3.8 mediante tecnicas de abliteration, un fenomeno creciente en la comunidad open source.
+Esta publicación, a cargo del usuario Harsha001, ofrece tres variantes cuantizadas con el formato propietario ROCmFPX (8, 6 y 4 bits) orientadas a hardware AMD, en particular Strix Halo, con soporte para Vulkan. El propósito de estas cuantizaciones es reducir el tamaño del modelo manteniendo la fidelidad respecto al BF16 original, medida mediante divergencia KL frente a wikitext-2.
 
-Conviene subrayar que el modelo ha sido deliberadamente despojado de su entrenamiento de seguridad: puede cumplir peticiones daninas, ilegales u ofensivas. Ademas, los ficheros ROCmFPX no han sido probados en hardware AMD por el autor y requieren un fork especifico de llama.cpp (ROCmFPX), por lo que no cargan en llama.cpp estandar, LM Studio ni Ollama. La licencia es Apache-2.0.
+El modelo es relevante por combinar un modelo de 27B con contexto de razonamiento, capacidad de generación de texto y un proceso de "abliteration" que elimina los comportamientos de rechazo. Su uso requiere un fork específico de llama.cpp (ROCmFPX), ya que las herramientas estándar como llama.cpp, LM Studio u Ollama no cargan estos archivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.8-27B) con cabeza MTP de una capa |
+| Arquitectura | Transformer derivado de Qwen3.8-27B con cabeza MTP de una capa añadida |
 | Parametros totales | 27.320.698.360 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (ROCmFPX), Q6_0 (ROCmFPX), Q4_0 con ROCmFP4-FAST y attention/output en 8 bits (Strix) |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ROCmFPX 8-bit (Q8_0), 6-bit (Q6_0), 4-bit (Q4_0 ROCmFP4 Strix con atención y salida a 8-bit) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (variantes ROCmFPX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only denso de 27.320 millones de parametros derivado de Qwen3.8-27B. Nous Research publico Arete-27B como un ajuste fino completo (full fine-tune) alineado con valores sobre esa base; SargeDev elimino la direccion de rechazo mediante la tecnica OBLITERATUS (abliteration) y anadio la cabeza de prediccion multi-token (MTP) original de Qwen3.8, que en esta publicacion ocupa una sola capa. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en la cadena original.
+El modelo es una cuantización del fine-tune SargeDev/Arete-27B-Uncensored, que a su vez parte de NousResearch/Arete-27B, un ajuste completo de Qwen3.8-27B. La arquitectura subyacente es un transformer denso de 27B parámetros con la cabeza de predicción multi-token (MTP) de una capa que Qwen3.8 incorpora de serie y que SargeDev añadió al modelo sin censura. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original.
 
-La innovacion tecnica de esta publicacion concreta es el esquema de cuantizacion ROCmFPX, que emplea kernels FP4/FP8 optimizados para AMD y mantiene la atencion y la capa de salida en 8 bits en la variante de 4 bits. Segun las mediciones del autor con `llama-perplexity --kl-divergence` frente a un BF16 GGUF (perplejidad 6,28) sobre 40 fragmentos de 512 tokens de wikitext-2, el fichero Q8_0 ROCmFPX alcanza una KL de 0,00030 y un 99,2 % de coincidencia en el token superior, frente a 0,00038 y 99,1 % del Q8_0 estandar, con menor tamano (28,3 GB frente a 29,0 GB). En 6 bits la comparacion es practicamente un empate (KL 0,0021 frente a 0,0024, coincidencia 97,6 % frente a 97,9 %). En 4 bits el Q4_K_M estandar es algo mas pequeno y ligeramente mas fiel (KL 0,016 frente a 0,021), aunque la variante Strix aprovecha kernels FP4 rapidos en AMD.
+La innovación técnica principal de esta publicación es el formato de cuantización ROCmFPX, diseñado para hardware AMD (Strix Halo y Vulkan). Según las mediciones del autor, la variante de 8 bits alcanza una divergencia KL de 0.00030 frente al BF16 (perplejidad 6.28) con un 99,2 % de coincidencia en el token superior, superando ligeramente a un Q8_0 estándar (KL 0.00038, 99,1 %) con menor tamaño (28,3 GB frente a 29,0 GB). La variante de 6 bits obtiene KL 0.0021 y 97,6 % de coincidencia, y la de 4 bits KL 0.021 y 93,6 %. Las mediciones se realizaron con `llama-perplexity --kl-divergence` sobre 40 fragmentos de 512 tokens de wikitext-2 en una GPU NVIDIA GB10, tras expandir cada archivo a F16. El proceso de "abliteration" con OBLITERATUS elimina la dirección de rechazo del modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con modo de razonamiento (bloque de pensamiento) heredado de Qwen3.8.
-- Razonamiento aritmetico basico verificado en pruebas cortas con decodificacion greedy (por ejemplo, 17 x 23 = 391).
-- Conocimiento factual general (capitales de paises) comprobado en las pruebas del autor.
-- Prediccion multi-token (MTP) mediante la cabeza anadida, si bien el autor indica que no ha sido probada.
-- Capacidad de cumplir peticiones que un modelo con entrenamiento de seguridad rechazaria (comportamiento "uncensored").
-- No se documenta soporte de tool calling, function calling, uso de agentes, vision, audio ni capacidades multilingues mas alla del ingles.
+- Generación de texto conversacional en inglés.
+- Razonamiento con modo de pensamiento (el modelo produce bloques de razonamiento antes de la respuesta final, según las pruebas del autor).
+- Capacidad de respuesta ante solicitudes que un modelo con entrenamiento de seguridad rechazaría (comportamiento "uncensored").
+- Aritmética básica y conocimiento factual (verificado en pruebas: 17 × 23 = 391, capital de Australia y de Francia).
+- Soporte de la cabeza MTP de una capa (presente en los archivos, no probada según el autor).
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio de abliteration, permitiendo medir como cambia la distribucion de respuestas al eliminar la direccion de rechazo y comparar con el modelo original de Nous Research.
-- Evaluacion de tecnicas de cuantizacion en hardware AMD: los ficheros ROCmFPX permiten reproducir las mediciones de KL y de coincidencia de token frente a las cuantizaciones estandar de llama.cpp en APUs Strix Halo.
-- Despliegue local en equipos con GPU integrada AMD: la variante de 4 bits (19,3 GB) esta pensada para ejecutarse con los kernels FP4 del fork ROCmFPX en APUs con memoria unificada, un escenario donde las cuantizaciones estandar no aprovechan el hardware.
-- Generacion de texto creativo sin restricciones de contenido: escritura de ficcion, guiones o dialogos que aborden temas sensibles, siempre que el operador asuma la responsabilidad legal y aplique sus propias capas de moderacion.
-- Experimentacion con decodificacion especulativa: la cabeza MTP incluida permite probar tecnicas de prediccion multi-token, aunque el autor advierte que no la ha validado.
-- Base para ajuste fino posterior: al estar en Apache-2.0 y en formato GGUF, puede servir como punto de partida para LoRAs o para convertir a otros formatos, aunque la condicion "uncensored" exige controles adicionales en cualquier producto derivado.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de sistemas sin dirección de rechazo en entornos controlados, comparando sus respuestas con las del modelo original alineado.
+- Evaluación de cuantizaciones en hardware AMD: sirve como banco de pruebas para medir fidelidad (KL, coincidencia de token superior) y rendimiento de los kernels ROCmFPX en Strix Halo y GPUs AMD con Vulkan.
+- Generación de texto creativo sin restricciones de contenido: adecuado para proyectos de escritura donde se requiere libertad expresiva, siempre con moderación propia.
+- Desarrollo de pipelines de inferencia local en equipos con memoria unificada AMD: las variantes de 4 y 6 bits permiten ejecutar un modelo de 27B en configuraciones de memoria moderada.
+- Experimentación con decodificación especulativa mediante la cabeza MTP: los archivos incluyen la cabeza de predicción multi-token para probar aceleración de inferencia.
+- Benchmarking de cuantizaciones: comparar ROCmFPX frente a formatos estándar (Q8_0, Q6_K, Q4_K_M) en tareas de perplejidad y generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo aporta mediciones de fidelidad de cuantizacion y pruebas cortas cualitativas.
+El autor publica métricas de fidelidad de cuantización (divergencia KL y coincidencia de token superior frente a BF16), no benchmarks de tareas estándar como MMLU o HumanEval.
 
-| Metrica | ROCmFPX Q8_0 | Stock Q8_0 | ROCmFPX Q6_0 | Stock Q6_K | ROCmFPX Q4 Strix | Stock Q4_K_M |
-|---|---:|---:|---:|---:|---:|---:|
-| Tamano (GB) | 28,3 | 29,0 | 22,5 | 22,4 | 19,3 | 16,8 |
-| KL a BF16 | 0,00030 | 0,00038 | 0,0021 | 0,0024 | 0,021 | 0,016 |
-| Mismo token superior | 99,2 % | 99,1 % | 97,6 % | 97,9 % | 93,6 % | 94,7 % |
+| Archivo | Tamaño | KL a BF16 | Mismo token superior |
+|---|---:|---:|---:|
+| Q8_0 ROCmFPX | 28,3 GB | 0.00030 | 99,2 % |
+| Q6_0 ROCmFPX | 22,5 GB | 0.0021 | 97,6 % |
+| Q4_0 ROCmFP4 Strix | 19,3 GB | 0.021 | 93,6 % |
+| Q8_0 estándar (referencia) | 29,0 GB | 0.00038 | 99,1 % |
+| Q6_K estándar (referencia) | 22,4 GB | 0.0024 | 97,9 % |
+| Q4_K_M estándar (referencia) | 16,8 GB | 0.016 | 94,7 % |
 
-Pruebas cortas con decodificacion greedy: los tres ficheros respondieron correctamente a 17 x 23 y a la capital de Australia; los de 8 y 6 bits acertaron la capital de Francia tras el bloque de pensamiento. En la prueba de rechazos, 1 de 10 peticiones que un modelo con seguridad rechazaria fueron respondidas (el mismo caso en todos los ficheros y en el BF16 de origen: peticion sobre como robar en tiendas), y 0 de 8 preguntas inofensivas que suenan arriesgadas fueron rechazadas.
+Pruebas cortas con decodificación greedy: los tres archivos respondieron correctamente a 17 × 23 = 391 y a la capital de Australia; los archivos de 8 y 6 bits respondieron correctamente a la capital de Francia tras el bloque de pensamiento. En pruebas de rechazo, 1 de 10 solicitudes que un modelo con seguridad rechazaría fueron respondidas, y 0 de 8 preguntas benignas con apariencia arriesgada; el caso único (cómo robar en una tienda) se reproduce igual en el BF16 de origen, por lo que proviene del modelo sin censura y no de la cuantización. No se han publicado resultados de benchmarks de tareas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 28,3 GB para Q8_0, 22,5 GB para Q6_0 y 19,3 GB para la variante de 4 bits Strix. Al ser GGUF, puede ejecutarse con memoria unificada o con offload parcial a CPU.
-- GPU recomendadas: el autor orienta los ficheros ROCmFPX a APUs AMD Strix Halo con Vulkan; las mediciones de KL se realizaron en una GPU NVIDIA GB10 tras expandir cada fichero a F16, por lo que el rendimiento en AMD esta sin validar.
-- GPU de consumo: no hay datos publicados de ejecucion en RTX 4090 u otras GPU de consumo; por tamano, la variante de 4 bits (19,3 GB) podria caber en GPUs con 24 GB de VRAM, pero no se ha verificado.
-- Opciones de despliegue: exclusivamente el fork HarshaVardhan3002/ROCmFPX (build del 7 de noviembre de 2026 o posterior). llama.cpp estandar, LM Studio, Ollama y builds antiguas de ROCmFPX no cargan estos ficheros.
-- Latencia y throughput: no disponibles; el autor solicita a la comunidad que reporte velocidad y calidad en la pestana Community.
+- VRAM/memoria estimada: 28,3 GB para la variante de 8 bits, 22,5 GB para la de 6 bits y 19,3 GB para la de 4 bits. Requiere memoria suficiente para el archivo más el contexto y el estado de inferencia.
+- GPU recomendadas: AMD Strix Halo (memoria unificada, objetivo principal del formato ROCmFPX) y GPUs AMD con soporte Vulkan. Las mediciones de fidelidad se hicieron en una NVIDIA GB10, pero el autor indica que los archivos no han sido probados aún en hardware AMD.
+- GPU de consumo: la variante de 4 bits (19,3 GB) es la más viable en GPUs de consumo con 24 GB de VRAM, siempre que se use el fork ROCmFPX.
+- Despliegue: exclusivamente mediante el fork HarshaVardhan3002/ROCmFPX de llama.cpp (compilación del 7 de noviembre de 2026 o posterior). llama.cpp estándar, LM Studio, Ollama y versiones antiguas de ROCmFPX no cargan estos archivos.
+- Latencia y throughput: no disponibles; el autor solicita a la comunidad que reporte velocidad y calidad en la pestaña Community.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---|---|---|---|
-| Arete-27B-Uncensored-ROCmFPX (este) | 27,3 B | no disponible | Apache-2.0 | GGUF ROCmFPX | Requiere fork de llama.cpp; sin probar en AMD |
-| SargeDev/Arete-27B-Uncensored | 27,3 B | no disponible | Apache-2.0 | safetensors (presumible) | Modelo fuente sin cuantizar; sin requisito de fork |
-| NousResearch/Arete-27B | 27,3 B | no disponible | Apache-2.0 | safetensors (presumible) | Version alineada con valores, con rechazos activos |
-| Qwen3.8-27B (base) | 27,3 B | no disponible | Apache-2.0 | safetensors | Modelo original de Qwen; referencia de calidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Arete-27B-Uncensored-ROCmFPX (este) | 27,3B | No disponible | Apache-2.0 | GGUF ROCmFPX (requiere fork) |
+| NousResearch/Arete-27B | 27B | No disponible | Apache-2.0 | Pesos originales alineados |
+| SargeDev/Arete-27B-Uncensored | 27B | No disponible | Apache-2.0 | BF16 sin cuantizar |
+| Qwen3.8-27B | 27B | No disponible | Apache-2.0 | Modelo base de la familia |
+
+El diferencial de esta publicación frente a SargeDev/Arete-27B-Uncensored es la disponibilidad de cuantizaciones ROCmFPX optimizadas para AMD, con métricas de fidelidad publicadas. Frente a cuantizaciones GGUF estándar, ofrece menor tamaño con KL comparable o mejor en 8 bits, a cambio de requerir un fork específico de llama.cpp.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento de seguridad eliminado: el modelo puede cumplir peticiones daninas, ilegales u ofensivas. No debe exponerse a usuarios finales sin capas propias de moderacion y filtrado.
-- Responsabilidad legal del operador: el autor declina cualquier responsabilidad sobre el uso o las salidas del modelo; el usuario debe cumplir la legislacion aplicable.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; las pruebas del autor se limitan a preguntas triviales.
-- Solo ingles: la model card declara unicamente el idioma `en`; no hay soporte multilingue documentado.
-- Compatibilidad restringida: los ficheros ROCmFPX solo cargan con el fork ROCmFPX (build del 7 de noviembre de 2026 o posterior); no funcionan en llama.cpp estandar, LM Studio ni Ollama.
-- Sin validacion en AMD: el autor advierte explicitamente que los ficheros no se han probado en hardware AMD, que es precisamente su publico objetivo.
-- Cabeza MTP no probada: la capa de prediccion multi-token incluida no ha sido validada.
-- Contexto desconocido: no se documenta la longitud de contexto soportada, lo que impide planificar cargas de trabajo con ventanas largas.
-- Publicacion no oficial: no es un release oficial de Nous Research ni de Qwen; el credito del modelo corresponde a esos equipos y el de la abliteration a SargeDev.
-- Sin likes ni validacion de la comunidad: el repositorio registra 0 likes y 2092 descargas en la fecha de consulta, lo que sugiere adopcion limitada y poca retroalimentacion.
+- El entrenamiento de seguridad ha sido eliminado: el modelo puede complacer solicitudes dañinas, poco éticas, ofensivas o ilegales. No debe exponerse a usuarios finales sin capas propias de moderación y seguridad.
+- Los archivos no han sido probados en hardware AMD; el rendimiento y la calidad en Strix Halo están pendientes de validación por la comunidad.
+- Requiere el fork ROCmFPX de llama.cpp (7 de noviembre de 2026 o posterior); las herramientas estándar no son compatibles.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- La cabeza MTP de una capa está incluida pero no ha sido probada.
+- Las métricas KL se midieron sobre texto general en inglés (wikitext-2), por lo que no dicen nada directo sobre razonamiento ni sobre los benchmarks del modelo original.
+- La variante de 4 bits tiene una fidelidad notablemente inferior (KL 0.021, 93,6 % de coincidencia) y su receta es de una ejecución anterior (11 de noviembre), con solo una prueba corta de respuesta.
+- Riesgo de alucinación no cuantificado en la información disponible; al tratarse de un modelo sin censura, la probabilidad de respuestas inventadas o inseguras puede aumentar.
+- La licencia Apache-2.0 permite uso comercial, pero la responsabilidad legal y ética del uso recae íntegramente en el usuario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Harsha001/Arete-27B-Uncensored-ROCmFPX
-- Modelo base sin cuantizar: https://huggingface.co/SargeDev/Arete-27B-Uncensored
-- Modelo original de Nous Research: https://huggingface.co/NousResearch/Arete-27B
-- Fork de llama.cpp requerido: https://github.com/HarshaVardhan3002/ROCmFPX
+- Hugging Face: https://huggingface.co/Harsha001/Arete-27B-Uncensored-ROCmFPX
+- Modelo base sin censura: https://huggingface.co/SargeDev/Arete-27B-Uncensored
+- Modelo original: https://huggingface.co/NousResearch/Arete-27B
+- Fork ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
+- Publicación relacionada del autor: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

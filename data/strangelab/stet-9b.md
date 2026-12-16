@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Stet-9B es un modelo de lenguaje especializado en edición de prosa en inglés, desarrollado por Strange Lab. Se trata de un ajuste fino (finetune) del modelo base Qwen3.5-9B, orientado a tareas de reescritura, corrección de estilo, revisión de textos técnicos y transformación de notas en párrafos coherentes, con un énfasis explícito en la preservación de hechos, fechas, excepciones y atribuciones del texto original.
+Stet-9B es un modelo de lenguaje de 9.000 millones de parámetros desarrollado por Strange Lab, obtenido mediante ajuste fino (fine-tuning) supervisado y DPO con LoRA/PEFT sobre el modelo base Qwen/Qwen3.5-9B. Está especializado en edición de prosa en inglés: reescritura, corrección de estilo, copyediting y proofreading con preservación estricta de los hechos y matices del texto fuente.
 
-El modelo resuelve un problema concreto: los modelos generalistas, al reescribir, tienden a alterar sutilmente el contenido factual (cambios de tiempo verbal, omisión de localizaciones, modificación de alcance legal). Stet-9B incorpora un enfoque de "verify-and-repair" (verificación y reparación) que, según el autor, reduce ese tipo de errores frente al modelo base y frente a alternativas de la misma categoría.
+El modelo aborda un problema concreto de los asistentes de escritura basados en LLM: la tendencia a alterar el significado, los tiempos verbales, las atribuciones o las excepciones al "mejorar" un texto. Stet-9B incorpora un flujo de verificación y reparación (verify-and-repair) con un auditor emparejado que detecta cambios semánticos no deseados en una segunda pasada.
 
-Con 8.953.803.264 parámetros, licencia Apache 2.0 y pesos en safetensors, es relevante para equipos que necesitan un editor automático de textos en inglés con garantías de fidelidad a la fuente, ejecutable en infraestructura propia. El modelo está pensado exclusivamente para inglés y su ventana de contexto no está documentada en la información disponible.
+Es relevante porque demuestra que un ajuste fino pequeño (LoRA + DPO) sobre un modelo abierto de 9B puede superar a su base en una tarea concreta y acotada, con un paquete GGUF de 5,71 GB que cabe en GPU de consumo para edición local.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-9B, tag `qwen3_5_text`) |
-| Parametros totales | 8.953.803.264 (8,95 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; existe un paquete GGUF de 5,71 GB publicado por el autor |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer (derivada de Qwen3.5-9B) |
+| Parámetros totales | 9B (según nombre del modelo; recuento no verificado) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | BF16 (pesos principales); GGUF en el paquete de 5,71 GB |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers); GGUF disponible en repositorio separado |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-Stet-9B parte de Qwen3.5-9B, un transformer decoder-only de aproximadamente 9 mil millones de parámetros. Sobre esa base, el autor ha aplicado un ajuste fino supervisado seguido de DPO (Direct Preference Optimization), según los tags de la model card (`dpo`, `lora`, `peft`). El entrenamiento se orienta a tareas de edición de prosa: tightening, reescritura técnica, conversión de notas en párrafos y corrección de estilo.
+Stet-9B parte de Qwen/Qwen3.5-9B y se ajusta mediante LoRA/PEFT seguido de DPO (Direct Preference Optimization), según las etiquetas de la model card. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni la arquitectura interna exacta del modelo base.
 
-La innovación destacable es el flujo de dos pasadas "verify-and-repair": un primer paso de edición y un segundo paso de auditoría que detecta y corrige errores introducidos en la primera pasada, como cambios de tiempo verbal (`tense_shift`) u omisiones de localización. El autor publica junto al modelo un "auditor" y un cliente Python en el paquete GGUF. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
+La innovación técnica destacable es el flujo de verificación en dos pasadas: el modelo editor genera una reescritura y un auditor emparejado (incluido en el paquete GGUF) revisa el resultado para detectar cambios de tiempo verbal, pérdida de atribuciones o alteraciones de alcance, marcándolos con etiquetas como `[tense_shift]`. En los ejemplos publicados, el auditor restaura formulaciones originales cuando detecta un cambio semántico indebido.
 
 ## Capacidades
 
-- Generación y reescritura de prosa en inglés con fidelidad a la fuente.
-- Corrección de estilo y copyediting: tightening, claridad, cadencia.
-- Preservación de hechos, fechas, excepciones, atribuciones y cualificaciones del texto original.
-- Conversión de notas estructuradas en párrafos redactados.
-- Reescritura de prosa técnica.
-- Verificación y reparación en dos pasadas (edición + auditoría) con detección de errores como cambios de tiempo verbal.
-- Modo conversacional (tag `conversational`).
-- Compatible con vLLM y con el ecosistema Transformers.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso en la información disponible.
+- Edición y reescritura de prosa en inglés con preservación de hechos, fechas, excepciones y atribuciones.
+- Copyediting y proofreading orientados a claridad y concisión.
+- Reescritura de prosa técnica y conversión de notas fuente en párrafos.
+- Verificación y reparación en dos pasadas mediante auditor emparejado.
+- Soporte conversacional con instrucciones tipo brief ("Make my writing clearer. Keep every date, exception and attribution.").
+- Compatibilidad con vLLM y endpoints compatibles (según etiquetas).
+- No disponible: tool calling, agentes multi-paso, visión, audio, razonamiento matemático o generación de código.
 
 ## Casos de uso
 
-- Edición de borradores en inglés: el modelo recibe un texto y una instrucción del tipo "haz mi escritura más clara, conserva cada fecha, excepción y atribución", y devuelve una versión más concisa sin alterar el contenido factual. Adecuado por su enfoque explícito en preservación de hechos.
-- Reescritura de documentación técnica: para equipos que redactan en inglés y necesitan normalizar estilo entre documentos sin perder precisión en especificaciones, plazos o condiciones.
-- Conversión de notas de reunión o de campo en párrafos: el modelo transforma listas de puntos en prosa coherente manteniendo localizaciones, cifras y matices, como ilustra el ejemplo de las notas del distrito de carreteras.
-- Revisión de textos legales o administrativos: el flujo de auditoría detecta cambios de tiempo verbal o de alcance que alterarían el significado jurídico, un riesgo habitual en la reescritura automática.
-- Asistente de redacción para equipos de comunicación: integrado en un pipeline editorial, genera una primera versión editada que un humano revisa después, reduciendo el tiempo de copyediting.
-- Despliegue local en estaciones de trabajo: con el paquete GGUF de 5,71 GB puede ejecutarse en llama.cpp sobre hardware de consumo, útil para flujos de edición sin conexión o con requisitos de privacidad.
-- Preprocesado de corpus: para normalizar y homogeneizar el estilo de grandes volúmenes de texto en inglés antes de usarlos en otros sistemas, siempre con revisión posterior contra la fuente.
+- Edición local de documentos con llama.cpp: el paquete GGUF de 5,71 GB incluye editor, auditor y cliente Python, permitiendo corregir borradores en una máquina sin conexión a la nube.
+- Copyediting de documentación técnica: el modelo reescribe prosa técnica manteniendo terminología y matices, verificando en la segunda pasada que no se alteren tiempos verbales ni condiciones técnicas.
+- Revisión de textos legales o administrativos: en el ejemplo publicado (consulta del Ministerio de Justicia británico), Stet-9B preservó expresiones como "have been working closely" frente a modelos base que las convertían en acciones completadas.
+- Conversión de notas de campo en párrafos: el ejemplo de las notas sobre la prueba de salmuera en Route 18 muestra cómo el modelo mantiene ubicaciones ("west yard"), límites de observación y atribuciones al redactar.
+- Asistente de escritura para redactores no nativos: reescritura de borradores en inglés manteniendo el contenido factual intacto.
+- Pipeline editorial con verificación: integración del modelo editor y del auditor como dos etapas de un flujo automatizado que marca posibles cambios semánticos antes de la publicación.
+- Reescritura de borradores generados por IA: aunque la model card sugiere Byline-9B para humanización completa, Stet-9B puede usarse para pasadas de precisión factual sobre textos generados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) sobre un test propio de 96 tareas de edición emparejadas, con juez ciego de IA evaluando en ambos órdenes de presentación:
+Resultados declarados por el autor (no verificados) sobre 96 tareas de edición emparejadas, con juez ciego en ambos órdenes de presentación y umbral de reparación fijo (distinto del helper descargable):
 
-| Comparación (96 tareas) | Victorias Stet | Victorias rival | Empates | Desacuerdos de orden |
+| Rival | Victorias Stet | Victorias rival | Empates | Desacuerdos por orden |
 |---|---|---|---|---|
-| vs. Cadence-9B | 86 | 6 | 1 | 3 |
-| vs. Qwen3.5-9B stock | 71 | 13 | 1 | 11 |
-| vs. Qwen3.5-9B con prompt estricto y autochequeo (dos pasadas) | 32 | 32 | 18 | 14 |
+| Cadence-9B | 86 | 6 | 1 | 3 |
+| Qwen3.5-9B stock | 71 | 13 | 1 | 11 |
+| Qwen3.5-9B con prompt estricto y self-check | 32 | 32 | 18 | 14 |
 
-Datos adicionales del autor: en 80 reescrituras, Stet conservó el 97,54 % de los hechos y el 96,84 % de las cualificaciones, con 19 errores frente a 27 del Qwen con prompt estricto. El juez prefirió al Qwen estricto en 9 de las 16 tareas de notas y a Stet en 3. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En 80 reescrituras, Stet-9B conservó el 97,54% de los hechos y el 96,84% de las matizaciones, con 19 errores frente a 27 de Qwen con prompt estricto. En las 16 tareas de notas, el juez prefirió a Qwen estricto en 9 y a Stet en 3. En una comprobación separada de las versiones descargables, ambas conservaron todos los hechos materiales en 4 de 5 ediciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 18 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda GPU de 24 GB o superior.
-- El paquete GGUF de 5,71 GB permite inferencia cuantizada en GPU de consumo de 8-12 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16; RTX 3060/4060 Ti (8-16 GB) para GGUF cuantizado.
-- Cabe en GPU de consumo: sí, mediante el GGUF cuantizado; en BF16 requiere 24 GB o más.
-- Opciones de despliegue: Transformers, vLLM (soportado según tags), llama.cpp con el paquete GGUF del autor, que incluye editor, auditor y cliente Python.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para BF16: aproximadamente 18 GB (tamaño del repositorio de pesos: 18,1 GB), por lo que requiere GPU con al menos 18-24 GB (A10, L4, RTX 3090/4090 con margen).
+- VRAM estimada para GGUF cuantizado: el paquete GGUF ocupa 5,71 GB, apto para GPU de consumo con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090).
+- GPU recomendadas: A100/H100 para BF16 y despliegue en producción; RTX 4090 o similar para inferencia local en BF16; GPUs de 8-12 GB para GGUF.
+- Opciones de despliegue: vLLM (etiqueta oficial), llama.cpp (con el paquete GGUF y el cliente Python incluido), Transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento en edición | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Stet-9B | 8,95 B | no disponible | Apache 2.0 | Hugging Face (BF16 y GGUF) | Especializado en edición fiel al original con auditoría en dos pasadas |
-| Cadence-9B | no disponible | no disponible | no disponible | Hugging Face (abhisheke203/cadence-9b) | Alternativa de edición; Stet le gana 86-6 según el autor |
-| Qwen3.5-9B (stock) | ~9 B | no disponible | no disponible | Hugging Face (Qwen) | Modelo base generalista; sin ajuste específico para edición fiel |
-| Byline-9b-humanizer | no disponible | no disponible | no disponible | Hugging Face (strangelab/byline-9b-humanizer) | Del mismo autor, orientado a humanizar borradores de IA |
+| Stet-9B | 9B | No disponible | 86/96 vs Cadence-9B; 71/96 vs Qwen3.5-9B | Apache 2.0 | Hugging Face (BF16 y GGUF) |
+| Cadence-9B (abhisheke203) | 9B | No disponible | 6/96 vs Stet-9B | No disponible | Hugging Face |
+| Qwen3.5-9B (base) | 9B | No disponible | 13/96 vs Stet-9B | No disponible | Hugging Face |
+| Byline-9B (strangelab) | 9B | No disponible | Orientado a humanización de borradores IA | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documenta capacidad multilingüe.
-- Los benchmarks son declarados por el autor, con juez de IA y dataset propio; no están verificados de forma independiente.
-- El umbral de reparación usado en la tabla de benchmarks difiere del helper descargable, que genera un veredicto en lugar de aplicar un umbral fijo; los resultados no son directamente extrapolables al quickstart.
-- Riesgo de alucinación y de alteración sutil del contenido factual: el propio autor recomienda revisar siempre el resultado contra la fuente.
-- En la comparación con Qwen3.5-9B con prompt estricto y autochequeo, el resultado es de empate (32-32), por lo que la ventaja no es concluyente frente a un pipeline bien diseñado.
-- El juez prefirió al Qwen estricto en la mayoría de tareas de conversión de notas, lo que sugiere que Stet no es la mejor opción para ese subtipo.
-- No se documentan sesgos específicos ni datos de entrenamiento; no es posible evaluar su composición.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B.
-- Longitud de contexto no documentada: limita la planificación para documentos largos.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- Los resultados de benchmarks son declarados por el autor y marcados como `verified: false`.
+- El umbral de reparación fijo usado en la tabla de benchmarks difiere del helper descargable, que genera un veredicto; el propio autor advierte de revisar siempre el resultado frente a la fuente.
+- En tareas de notas (16 de las 96), el juez prefirió a Qwen estricto en 9 casos frente a 3 de Stet, lo que indica menor ventaja en ese subtipo.
+- Riesgo de alucinación no cuantificado en la información disponible; el flujo de auditoría reduce pero no elimina errores semánticos.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-9B.
+- No dispone de tool calling, agentes, visión ni capacidades de razonamiento matemático declaradas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/strangelab/stet-9b
 - Paquete GGUF: https://huggingface.co/strangelab/stet-9b-GGUF
-- Sección de comparación del GGUF: https://huggingface.co/strangelab/stet-9b-GGUF#how-it-compared-with-the-original
-- Modelo Byline del mismo autor: https://huggingface.co/strangelab/byline-9b-humanizer
+- Byline-9B (modelo relacionado): https://huggingface.co/strangelab/byline-9b-humanizer
+- Cadence-9B (modelo comparado): https://huggingface.co/abhisheke203/cadence-9b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Cadence-9B (alternativa comparada): https://huggingface.co/abhisheke203/cadence-9b
-- Mediciones y limitaciones del autor: https://huggingface.co/strangelab/stet-9b/blob/1529000c508ceecaadf7090ec0825425e2c5ef92/README.md
+- Mediciones y limitaciones: https://huggingface.co/strangelab/stet-9b/blob/1529000c508ceecaadf7090ec0825425e2c5ef92/README.md

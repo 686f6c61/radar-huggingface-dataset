@@ -1,0 +1,191 @@
+{
+  "schema": 2,
+  "id": "strangelab/MossFormer2-SS-16K-audio.cpp-GGUF-Q8_0",
+  "slug": "strangelab-mossformer2-ss-16k-audio-cpp-gguf-q8_0",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/MossFormer2-SS-16K-audio.cpp-GGUF-Q8_0",
+  "created_at": "2026-12-15T21:34:27.000Z",
+  "updated_at": "2026-12-15T21:34:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "audio.cpp",
+  "languages": [],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "audio",
+    "speech-separation",
+    "speaker-separation",
+    "source-separation",
+    "mossformer2",
+    "q8_0",
+    "audio-to-audio",
+    "base_model:alibabasglab/MossFormer2_SS_16K",
+    "base_model:quantized:alibabasglab/MossFormer2_SS_16K",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 55736034,
+  "parameters_human": "55.7M",
+  "storage_bytes": 69325572,
+  "storage_human": "69 MB",
+  "context_length": null,
+  "base_model": "alibabasglab/MossFormer2_SS_16K",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Q8 mixed (bytes)",
+      "value": 69325572
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Stock F16 (bytes)",
+      "value": 112087204
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Stock F32 (bytes)",
+      "value": 223123620
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Q8 download reduction against F16 (%)",
+      "value": 38.150324
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Map Task evaluation dialogues",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Dialogue excerpts (8 seconds each)",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Constructed mixtures (8 seconds each)",
+      "value": 10
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Q8 whole clip mean SI-SDR improvement over mono on 20 excerpts (dB)",
+      "value": 5.631304
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Q8 whole clip excerpts improved over mono (of 20)",
+      "value": 14
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Q8 whole clip mean improvement on 10 constructed mixtures (dB)",
+      "value": 10.007892
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "F16 whole clip mean SI-SDR improvement over mono on 20 excerpts (dB)",
+      "value": 5.617673
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "F16 whole clip excerpts improved over mono (of 20)",
+      "value": 14
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "F16 whole clip mean improvement on 10 constructed mixtures (dB)",
+      "value": 10.030211
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "F32 whole clip mean SI-SDR improvement over mono on 20 excerpts (dB)",
+      "value": 5.600197
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "F32 whole clip excerpts improved over mono (of 20)",
+      "value": 14
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "F32 whole clip mean improvement on 10 constructed mixtures (dB)",
+      "value": 10.031975
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "F32 default windows mean SI-SDR improvement over mono on 20 excerpts (dB)",
+      "value": 0.677431
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "F32 default windows excerpts improved over mono (of 20)",
+      "value": 10
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Q8 excerpts with inconsistent track assignments (of 20)",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "TF-GridNet improvement on excerpts scored at 8 kHz (dB)",
+      "value": 8.429641
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Q8 improvement on excerpts scored at 8 kHz (dB)",
+      "value": 5.701147
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Native TF-GridNet with 16 kHz input and 8 kHz output, restored to 16 kHz for scoring (dB)",
+      "value": 6.015513
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task. Five held-out conversations and ten constructed mixtures using the same material. audio.cpp on M4 Metal. The test measures short clips only.",
+      "metric": "Clips with higher Q8 scores on the original 16 kHz inputs (out of 20)",
+      "value": 13
+    }
+  ],
+  "sources": []
+}

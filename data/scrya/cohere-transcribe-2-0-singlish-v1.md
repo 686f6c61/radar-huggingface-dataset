@@ -2,101 +2,94 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 Singlish v1 es un modelo de reconocimiento automático del habla (ASR) desarrollado por Scrya, un ajuste fino del modelo base Cohere Transcribe 2.0 de Cohere Labs. Está especializado en inglés de Singapur (Singlish) en contextos de salas de reuniones, y se ha entrenado sobre 1.482 horas de audio del IMDA National Speech Corpus (NSC). El modelo resuelve el problema de la transcripción precisa de conversaciones coloquiales con acento y vocabulario local singapurense, un dominio donde los modelos ASR genéricos suelen degradarse notablemente.
+Scrya/cohere-transcribe-2.0-singlish-v1 es un modelo de reconocimiento automático del habla (ASR) obtenido por ajuste fino de Cohere Transcribe 2.0 (2B parámetros) sobre 1.482 horas de inglés de Singapur (Singlish) procedentes de seis partes del IMDA National Speech Corpus (NSC). El ajuste se orientó a audio de salas de reuniones: la mayor parte de los datos son conversacionales y se añadió ruido de oficina y voces de fondo durante el entrenamiento, además de incluir NSC Part 2, con frases leídas cargadas de nombres, comidas, lugares y marcas de Singapur.
 
-El modelo tiene 2.147 millones de parámetros (aproximadamente 2B) y se distribuye en formato transformers con pesos safetensors en fp32 (8,59 GB). Es un ajuste fino supervisado del modelo base Cohere Transcribe 2.0, con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Los pesos publicados son el promedio de dos ejecuciones de ajuste fino independientes.
-
-Su relevancia actual radica en la combinación de un modelo base moderno con un corpus específico de dominio (reuniones, ruido de oficina, hablantes de fondo) y un vocabulario local (nombres, comidas, lugares y marcas de Singapur). El modelo produce texto en inglés con puntuación y mayúsculas, y conserva muletillas y partículas propias del Singlish como "lah" y "lor".
+El modelo es relevante porque cubre un nicho poco atendido por los ASR generalistas: el inglés coloquial de Singapur con partículas como "lah" y "lor", y lo hace con salida puntuada y en mayúsculas. Los pesos publicados son la media de dos ejecuciones de ajuste fino, en formato transformers (`model.safetensors` en bf16, 4,29 GB), con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cohere ASR v2 (transformer encoder-decoder para speech-to-text, `cohere_asr_v2`) |
-| Parametros totales | 2.147.268.983 |
+| Arquitectura | cohere_asr_v2 (modelo secuencia a secuencia de ASR, clase `AutoModelForSpeechSeq2Seq`) |
+| Parametros totales | 2.147.268.983 (2,15B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | en (ingles; especificamente ingles de Singapur) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; fp32 usado en la evaluacion) |
+| Idiomas soportados | en (ingles de Singapur / Singlish); solo se entreno y evaluo con prompt en ingles |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (fp32, 8,59 GB) |
+| Formato de pesos | safetensors (bf16, 4,29 GB); repositorio de 12,9 GB con config, processor y tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura `cohere_asr_v2` del modelo Cohere Transcribe 2.0 de Cohere Labs, un sistema speech-to-text de tipo encoder-decoder. Scrya realizó un ajuste fino supervisado sobre 1.482 horas de audio en inglés de Singapur extraídas de seis partes del IMDA National Speech Corpus (NSC): Partes 2, 3, 4, 5 y 6. La selección de datos y los hiperparámetros se orientaron a habla de salas de reuniones, por lo que la mayor parte del corpus son conversaciones, y el entrenamiento añadió ruido de oficina y hablantes de fondo al audio. También se incluyó la Parte 2 del NSC, donde los hablantes leen frases cargadas de nombres, comidas, lugares y marcas de Singapur.
+El modelo parte de CohereLabs/cohere-transcribe-2.0, un ASR de 2B parámetros con arquitectura `cohere_asr_v2` y pipeline `automatic-speech-recognition`. El ajuste fino se realizo sobre 1.482 horas de audio en ingles de Singapur procedentes de seis partes del NSC (Partes 2 a 6), con seleccion de datos y hiperparametros orientados a habla en salas de reuniones: predominio de conversacion, adicion de ruido de oficina y hablantes de fondo, y frases leidas con entidades locales de Singapur. Los pesos finales son el promedio de dos ejecuciones de ajuste fino.
 
-Los pesos publicados son la media de dos ejecuciones de ajuste fino. El modelo se entrenó y evaluó únicamente con el prompt de idioma `en` y con el modo de transcripción `verbatim` por defecto; no se conoce el comportamiento en modo `clean` tras el ajuste fino. El modelo escribe números como palabras (por ejemplo, "twenty five" en lugar de "25"): ninguno de sus 85.545 transcriptos de test contiene un dígito. No se dispone de información sobre el número total de tokens de audio, la composición exacta del dataset más allá del NSC ni sobre el uso de RLHF o DPO.
+La salida se entrena para escribir texto con puntuacion y mayusculas, conservar muletillas ("uh", "um") y particulas ("lah", "lor"), y deletrear los numeros como palabras ("twenty five" en lugar de "25"): ninguno de los 85.545 transcripts de test contiene un digito. El autor indica que solo se uso el modo de transcripcion `verbatim` por defecto y que no se conoce el comportamiento del modo `clean` tras el ajuste.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en inglés de Singapur, con salida de texto punteado y con mayúsculas.
-- Transcripción de conversaciones multi-hablante en entornos de reunión, con ruido de oficina y hablantes de fondo.
-- Manejo de vocabulario local: nombres, comidas, lugares y marcas de Singapur.
-- Conservación de muletillas ("uh", "um") y partículas del Singlish ("lah", "lor").
-- Normalización de números a palabras ("twenty five" en lugar de "25").
-- Soporte de peticiones de transcripción mediante `processor.apply_transcription_request` con `language="en"`.
-- Compatible con `endpoints_compatible` según los tags del repositorio.
-- No dispone de tool calling, capacidades de agente, visión ni audio más allá de la propia transcripción.
+- Transcripcion de voz a texto en ingles de Singapur (Singlish) con puntuacion, mayusculas y particulas locales.
+- Reconocimiento de habla conversacional en entornos ruidosos: ruido de oficina y hablantes de fondo incorporados en el entrenamiento.
+- Manejo de nombres, comidas, lugares y marcas de Singapur (entrenado con NSC Part 2).
+- Salida en modo `verbatim` con muletillas y numeros deletreados como palabras.
+- Compatible con `transformers` (>= 5.27.0) mediante `AutoModelForSpeechSeq2Seq` y `AutoProcessor`, con `apply_transcription_request`.
+- No dispone de tool calling, modo de razonamiento, vision ni audio generativo: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones corporativas en Singapur: el modelo se entrenó específicamente con conversaciones de sala de reuniones y ruido de oficina, por lo que es adecuado para generar actas y resúmenes a partir de audio de reuniones con varios participantes.
-- Subtitulado de contenido audiovisual local: permite transcribir entrevistas, debates y programas con hablantes de Singlish, conservando la puntuación y las partículas locales para subtítulos fieles.
-- Atención al cliente telefónica: las llamadas a organismos como HDB, MOE y MSF (Parte 6.3 del NSC) forman parte del entrenamiento, lo que lo hace apto para transcribir grabaciones de centros de llamadas singapurenses.
-- Documentación clínica y administrativa dictada: la Parte 2 del NSC incluye frases leídas con nombres y términos locales, útil para dictado con vocabulario singapurense.
-- Análisis de encuestas y entrevistas de campo: transcripción de conversaciones grabadas con micrófonos de teléfono a unos 2 metros (Parte 4 del NSC), adecuada para investigación cualitativa.
-- Indexación y búsqueda de archivos de audio: al producir texto punteado y consistente, facilita la generación de índices buscables sobre archivos de reuniones y llamadas.
-- Sistemas de accesibilidad: transcripción en tiempo casi real de conversaciones presenciales para personas con discapacidad auditiva en entornos de habla singapurense.
+- Transcripcion de reuniones en Singapur: el modelo se ajusto especificamente con conversacion y ruido de oficina, por lo que es adecuado para actas de reuniones con varios hablantes y ruido ambiental, usando `language="en"` y modo `verbatim`.
+- Subtitulado de contenido local: series, podcasts o videos con ingles de Singapur, aprovechando la salida ya puntuada y en mayusculas para reducir postprocesado.
+- Atencion al cliente telefónica: las llamadas a HDB, MOE y MSF (NSC Part 6.3, WER normalizado 5,83%) son un caso directamente representado en los datos de entrenamiento.
+- Analisis de debates y entrevistas: NSC Part 5 (debates entre dos hablantes, WER 5,91%) sugiere buen rendimiento en audio de estudio con dos participantes.
+- Dictado de frases con entidades locales: nombres propios, marcas y platos de Singapur, donde los ASR genericos suelen fallar (NSC Part 2, WER normalizado 3,83%).
+- Pipelines de transcripcion para investigacion sociolinguistica: el modo `verbatim` conserva muletillas y particulas, util para estudiar variacion del habla.
+- Grabaciones con microfono lejano: NSC Part 4 (telefonos a unos 2 m, WER 11,74%) marca el limite practico de distancia de microfono; util para priorizar la calidad de captura.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor (no verificados) sobre el IMDA National Speech Corpus:
 
-| Test | Descripcion | WER normalizado |
+| Conjunto de test | Descripcion | WER normalizado |
 |---|---|---|
-| Part 2 | Frases con nombres de Singapur, leidas en voz alta | 3,83% |
-| Part 3 SDM | Conversaciones entre dos hablantes en salas separadas | 8,80% |
-| Part 3 Same Room | Conversaciones en una sala, microfonos cercanos | 8,93% |
-| Part 4 | Conversaciones en una sala, grabadas con telefonos a unos 2 m | 11,74% |
-| Part 5 | Debates entre dos hablantes en una sala | 5,91% |
-| Part 6.3 | Llamadas a HDB, MOE y MSF | 5,83% |
-| Parts 3 a 6 | Agregado | 8,27% |
+| NSC Part 2 | Frases leidas con nombres de Singapur | 3,83% |
+| NSC Part 3 SDM | Conversaciones en salas separadas | 8,80% |
+| NSC Part 3 Same Room | Conversaciones en una sala, microfonos cercanos | 8,93% |
+| NSC Part 4 | Conversaciones en una sala, telefonos a ~2 m | 11,74% |
+| NSC Part 5 | Debates entre dos hablantes | 5,91% |
+| NSC Part 6.3 | Llamadas a HDB, MOE y MSF | 5,83% |
+| NSC Partes 3 a 6 | Agregado | 8,27% |
 
-WER con formato (cuenta mayúsculas y puntuación): 14,25% en Parts 3 a 6 y 4,46% en Part 2. La prueba de Part 4 excluye 760 clips en los que el interlocutor habla pero no está en la etiqueta, por lo que sus puntuaciones son inferiores a las de la página de Parakeet-Singlish-v2. La model card menciona una comparación con Parakeet-Singlish-v2 (`Scrya/parakeet-tdt-0.6b-singlish-v2`, 0,6B parámetros), pero los datos completos de esa comparación no están disponibles en la información proporcionada.
+WER con formato (cuenta mayusculas y puntuacion): 4,46% en Part 2 y 14,25% en Partes 3 a 6. Las puntuaciones se obtuvieron con el modelo en fp32; en bf16 el texto coincide en 84.175 de los 85.545 clips y ninguna puntuacion cambia mas de 0,01 puntos. El test de Part 4 excluye 760 clips donde el interlocutor habla sin estar en la etiqueta, por lo que sus puntuaciones son mejores que las de Parakeet-Singlish (dato citado por el autor, sin cifra disponible).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 8,6 GB solo para los pesos, más memoria para activaciones y buffers de audio; se recomienda al menos 12-16 GB de VRAM en fp32.
-- GPU recomendadas: A100, H100, L40S o RTX 4090 para fp32; en GPUs consumer de gama alta (RTX 3090, RTX 4090) cabe en fp32 con margen ajustado.
-- Cabe en GPU consumer: sí, en RTX 3090/4090 (24 GB) y potencialmente en GPUs de 16 GB si se aplica cuantización, aunque no se publican pesos cuantizados.
-- Opciones de despliegue: transformers 5.27.0 o superior con `AutoModelForSpeechSeq2Seq` y `AutoProcessor`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: unos 4,3 GB en bf16 para los pesos; con activaciones y procesador de audio, el uso practico ronda los 5-6 GB en fp16/bf16 (estimacion, no publicada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; A100, H100 o L40S para lotes grandes y transcripcion masiva.
+- Cabe en GPU de consumo: si, en tarjetas tipo RTX 3060 12 GB, RTX 4070, RTX 4090 (en bf16/fp16); en fp32 necesitaria unos 8,6 GB solo de pesos.
+- Opciones de despliegue: `transformers` >= 5.27.0 con `AutoModelForSpeechSeq2Seq` y `device_map="auto"`; el repositorio esta marcado como `endpoints_compatible`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (Parts 3-6) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Scrya/cohere-transcribe-2.0-singlish-v1 | 2,147B | no disponible | 8,27% (normalizado) | apache-2.0 | Hugging Face |
-| Scrya/parakeet-tdt-0.6b-singlish-v2 | 0,6B | no disponible | no disponible en la informacion | no disponible | Hugging Face |
-| CohereLabs/cohere-transcribe-2.0 (base) | ~2B | no disponible | no disponible en la informacion | no disponible | Hugging Face |
+| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Scrya/cohere-transcribe-2.0-singlish-v1 | 2,15B | ASR ajustado a Singlish (NSC) | Apache 2.0 | Hugging Face (53 descargas) |
+| CohereLabs/cohere-transcribe-2.0 | 2B (modelo base) | ASR generalista de Cohere | no disponible en esta ficha | Hugging Face |
+| Parakeet-Singlish | no disponible | ASR para Singlish | no disponible | citado por el autor, sin enlace |
 
-La model card indica que se evaluaron otros tres modelos sobre los mismos clips y etiquetas, incluyendo Parakeet-Singlish-v2, pero los resultados completos de esa comparación no están incluidos en la información disponible. No se dispone de datos de benchmarks del modelo base en los test sets del NSC.
+El modelo solo puede compararse directamente con su base y con Parakeet-Singlish segun el propio autor, que afirma que las puntuaciones de Part 4 son mejores que las de Parakeet-Singlish; no se aportan cifras de Parakeet en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado únicamente con el prompt de idioma `en`; no se garantiza su funcionamiento con otros idiomas ni con el prompt en otro idioma.
-- Solo se validó el modo de transcripción `verbatim`; el comportamiento en modo `clean` tras el ajuste fino es desconocido.
-- Especializado en inglés de Singapur y en contextos de reunión; el rendimiento en otros acentos o dominios puede degradarse.
-- El WER se incrementa notablemente en grabaciones con micrófonos lejanos (11,74% en Part 4), lo que indica sensibilidad a la calidad del audio.
-- Escribe números como palabras, lo que puede requerir postprocesado para aplicaciones que esperen dígitos.
-- Conserva muletillas y partículas del Singlish, lo que puede no ser deseable en transcripciones formales.
-- Riesgo de alucinación inherente a los modelos ASR: posibles sustituciones de palabras en audio ruidoso o con solapamiento de hablantes.
-- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false`).
-- No se documentan sesgos específicos ni evaluación de equidad entre hablantes.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Cohere Transcribe 2.0.
+- Solo se entreno y evaluo con prompt en ingles y modo `verbatim`; el comportamiento del modo `clean` tras el ajuste es desconocido.
+- La salida deletrea los numeros como palabras y conserva muletillas y particulas; no es adecuada si se esperan digitos o texto limpio sin postprocesado.
+- El rendimiento cae en grabaciones con microfono lejano (Part 4, 11,74% de WER normalizado), aunque el autor advierte que ese test excluye 760 clips con hablante no etiquetado.
+- Los resultados son declarados por el autor y no estan verificados (`verified: false`); no hay comparativa verificada con otros modelos.
+- El repositorio es un ajuste comunitario (autor Scrya) con 53 descargas y 0 likes; no hay garantia de mantenimiento ni soporte.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribucion.
+- Riesgo de alucinacion y sesgos especificos: no disponible en la informacion proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Scrya/cohere-transcribe-2.0-singlish-v1
-- Modelo base Cohere Transcribe 2.0: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Modelo comparado Parakeet-Singlish-v2: https://huggingface.co/Scrya/parakeet-tdt-0.6b-singlish-v2
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

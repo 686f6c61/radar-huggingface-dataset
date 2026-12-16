@@ -47,6 +47,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CPU CrossEncoder with a 2048-token limit. First result agreement with stock.",
+      "metric": "Weight download (MB)",
+      "value": 300.48
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CPU CrossEncoder with a 2048-token limit. First result agreement with stock.",
+      "metric": "Top table matches using full tables (count out of 24)",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CPU CrossEncoder with a 2048-token limit. First result agreement with stock.",
+      "metric": "Denominator for top table matches using full tables",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CPU CrossEncoder with a 2048-token limit. First result agreement with stock.",
+      "metric": "Top table matches using windows with headers (count out of 24)",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CPU CrossEncoder with a 2048-token limit. First result agreement with stock.",
+      "metric": "Denominator for top table matches using windows with headers",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CPU CrossEncoder with a 2048-token limit. First result agreement with stock.",
+      "metric": "Top passage matches on SQuAD (count out of 16)",
+      "value": 16
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CPU CrossEncoder with a 2048-token limit. First result agreement with stock.",
+      "metric": "Denominator for top passage matches on squad",
+      "value": 16
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CPU CrossEncoder with a 2048-token limit. First result agreement with stock.",
+      "metric": "Reference Weight download (MB)",
+      "value": 598.44
+    }
+  ],
   "sources": []
 }

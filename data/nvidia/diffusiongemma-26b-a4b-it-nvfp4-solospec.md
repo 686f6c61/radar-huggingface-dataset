@@ -2,104 +2,94 @@
 
 ## Resumen
 
-DiffusionGemma-26B-A4B-it-NVFP4-SoloSpec es un adaptador LoRA publicado por NVIDIA que convierte el decodificador de DiffusionGemma en su propio modelo borrador para decodificación especulativa. En una primera pasada, el adaptador (rango 512) permite al decodificador congelado predecir un bloque de tokens enmascarados con atención bidireccional; en la segunda pasada, el mismo decodificador desactiva el adaptador y verifica las propuestas de izquierda a derecha. La regla de aceptación y corrección preserva la distribución de muestreo del objetivo causal con los mismos ajustes de decodificación.
+DiffusionGemma-26B-A4B-it-NVFP4-SoloSpec es un adaptador PEFT (LoRA) publicado por NVIDIA para el decodificador de texto del modelo DiffusionGemma-26B-A4B-it de Google DeepMind, en su variante objetivo cuantizada en NVFP4. Su funcion es habilitar decodificacion especulativa autoasistida: el propio adaptador predice en paralelo un bloque de tokens enmascarados con atencion bidireccional y, en una segunda pasada, el decodificador desactiva el adaptador y verifica esas propuestas de forma causal de izquierda a derecha, corrigiendo los tokens rechazados.
 
-El adaptador se entrena sobre los pesos BF16 del decodificador de DiffusionGemma cargados en un modelo de texto causal Gemma 4. El modelo subyacente es un MoE de 25,2B parámetros totales y 3,8B activos, con una ventana de contexto de hasta 262.144 tokens. El adaptador apunta a las proyecciones query, key, value y output de 30 capas de atención (115 proyecciones adaptadas en total, ya que cinco capas de atención global comparten key y value).
+El modelo base es un decodificador de mezcla de expertos (MoE) con 25.200 millones de parametros totales y 3.800 millones activos, con una ventana de contexto de hasta 262.144 tokens. El adaptador anade 367.656.960 parametros a las proyecciones de atencion y ocupa un repositorio de 1,5 GB en formato safetensors.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de aceleración de inferencia (decodificación especulativa auto-generada) que no requiere un modelo borrador separado; por otro, aclara que el artefacto publicado es únicamente el adaptador LoRA (1,5 GB de repositorio, 367.656.960 parámetros FP32), no un modelo completo listo para usar. El checkpoint objetivo NVFP4 se distribuye por separado.
+Es relevante porque permite reducir la latencia de generacion de texto sobre el modelo objetivo sin alterar la distribucion de muestreo del decodificador causal, y se publica bajo licencia Apache 2.0 para uso comercial y no comercial en todo el mundo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre decodificador DiffusionGemma (MoE transformer con atención bidireccional en pasada de borrador) |
-| Parametros totales | 367.656.960 parámetros LoRA FP32 (230 tensores); el modelo base tiene 25,2B totales |
-| Parametros activos | 3,8B en el modelo base MoE |
-| Longitud de contexto | 262.144 tokens (modelo base) |
-| Tipos de cuantizacion | El adaptador se publica en FP32; el objetivo de referencia es NVFP4 (el nombre lo indica) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, 1.470.663.096 bytes) + adapter_config.json (rango 512, alpha 1.024) |
+| Arquitectura | Adaptador LoRA sobre decodificador MoE (modelo base DiffusionGemma-26B-A4B-it) |
+| Parametros totales | 25.200 millones en el modelo base; 367.656.960 en el adaptador |
+| Parametros activos | 3.800 millones (modelo base MoE) |
+| Longitud de contexto | Hasta 262.144 tokens (modelo base) |
+| Tipos de cuantizacion | NVFP4 en el modelo objetivo; atencion y KV cache en BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (adaptador); el modelo objetivo tiene sus propios terminos |
+| Formato de pesos | safetensors (adapter_model.safetensors) con configuracion PEFT en adapter_config.json |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrenó sobre los pesos BF16 del decodificador de DiffusionGemma cargados en un modelo de texto causal Gemma 4. Cubre las proyecciones query, key, value y output de 30 capas de atención; cinco capas de atención global comparten sus proyecciones key y value, lo que da 115 proyecciones adaptadas. El entrenamiento alcanzó el paso 30.000 con una tasa de aprendizaje de 0,00003. Los tensores públicos están en FP32 y el NVFP4 del nombre hace referencia al checkpoint objetivo, no al adaptador.
+El adaptador se aplica sobre las proyecciones de atencion del decodificador MoE de DiffusionGemma. En la pasada de borrador, el adaptador LoRA se activa y el decodificador predice en paralelo un bloque de 32 posiciones enmascaradas con atencion bidireccional. En la pasada de verificacion, el mismo decodificador desactiva el adaptador y comprueba causalmente las propuestas de izquierda a derecha, corrigiendo los tokens rechazados y aportando las predicciones para el siguiente bloque. Esta regla de aceptacion preserva la distribucion de muestreo del objetivo causal con los mismos ajustes de decodificacion.
 
-El mecanismo de decodificación es una innovación destacable: el borrador y el verificador comparten pesos, tokenizador y caché de prefijo. La pasada de borrador activa el LoRA y predice tokens enmascarados con atención bidireccional; la pasada de verificación lo desactiva y comprueba causalmente las propuestas. La regla de aceptación preserva la distribución del objetivo causal. El decodificador de difusión por bloques nativo de Google usa un procedimiento de muestreo distinto.
-
-Los datos de entrenamiento usaron prompts de código, matemáticas, STEM y conversación, con las continuaciones generadas por el objetivo congelado y con el modo de razonamiento desactivado. La receta de muestreo asignó un 5% a cada una de cuatro categorías del Nemotron Post-Training Dataset v2, un 40% a un pool Cascade-2 no de código y un 40% a un pool Cascade-2 de código (1.010.074 prompts registrados, de los cuales 13.712 filas tienen procedencia upstream no confirmada).
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. Si se indica que el adaptador fue desarrollado por NVIDIA para el decodificador de texto de DiffusionGemma de Google DeepMind, que el decodificador nativo de difusion por bloques de Google usa un procedimiento de muestreo distinto y que el adaptador liberado se evaluo sobre texto, aunque el modelo base acepta imagenes y video. El repositorio incluye un manifest.json con las revisiones del modelo base, el mapeo de claves del decodificador y los ajustes de ejecucion, ademas de checksums SHA256.
 
 ## Capacidades
 
-- Generación de texto verificada para instrucciones, código, razonamiento y chat.
-- Decodificación especulativa auto-generada: el propio modelo actúa como borrador y verificador, sin modelo borrador externo.
-- Preservación de la distribución de muestreo del objetivo causal en los mismos ajustes de decodificación.
-- Reutilización de pesos, tokenizador y caché de prefijo del objetivo, lo que reduce el coste de memoria frente a un borrador independiente.
-- El modelo base DiffusionGemma acepta además imágenes y vídeo, aunque el paper no evaluó el adaptador en esas modalidades.
-- No se documentan en la información disponible capacidades de tool calling, function calling ni agentes multi-paso específicas del adaptador.
+- Generacion de texto de baja latencia mediante decodificacion especulativa en dos pasadas (borrador paralelo y verificacion causal).
+- Seguimiento de instrucciones, generacion de codigo, razonamiento y conversacion, segun el uso previsto declarado por el autor.
+- Verificacion de cadenas o construccion de arboles a partir de los logits de borrador en SGLang.
+- Soporte de la interfaz multimodal del modelo base (imagenes y video), aunque el adaptador se evaluo solo con texto.
+- Compatibilidad con plantillas de chat del modelo objetivo, incluida la variante con modo de pensamiento desactivado.
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción: desplegar el adaptador junto al checkpoint NVFP4 para obtener hasta 2,52× de velocidad de decodificación en un GB300 (1,86× en DGX Spark) frente a Gemma-4-26B-A4B autorregresivo ajustado, manteniendo la distribución del objetivo.
-- Servicio de chat interactivo de baja latencia: la verificación por bloques reduce el número de pasos de decodificación por token emitido, lo que mejora el tiempo hasta el primer token percibido en conversaciones multi-turno con contexto largo (hasta 262.144 tokens).
-- Generación de código asistida: el adaptador se entrenó con un 40% de prompts de un pool de código y produce texto verificado para tareas de programación, adecuado para autocompletado en IDE o pipelines de CI/CD.
-- Razonamiento matemático y STEM: la receta de entrenamiento incluye prompts de matemáticas y STEM, por lo que el adaptador es apto para asistentes de resolución de problemas donde la fidelidad de muestreo importa.
-- Investigación en decodificación especulativa: sirve como referencia reproducible para estudiar aceptación, longitud de aceptación y preservación de distribución en decodificación especulativa sin borrador separado.
-- Evaluación comparativa de infraestructuras: útil para medir throughput de tokens por segundo en hardware Blackwell (GB300, DGX Spark) con lote de tamaño uno, tal como se evaluó en el paper.
-- Despliegue con cuantización NVFP4: el objetivo de referencia está en NVFP4, lo que permite servir el modelo en GPUs con menor huella de memoria manteniendo el adaptador en FP32.
+- Servicio de chat de baja latencia: el adaptador permite que el decodificador proponga bloques de 32 tokens y los verifique en una segunda pasada, reduciendo el coste por token generado en despliegues interactivos con SGLang sobre GB200.
+- Generacion de codigo en produccion: al mantener la distribucion de muestreo del objetivo causal, puede integrarse en pipelines que ya sirven el modelo NVFP4 sin recalibrar los ajustes de decodificacion.
+- Razonamiento y matematicas con contexto largo: el modelo base soporta hasta 262.144 tokens, por lo que el adaptador es adecuado para tareas que requieren arrastrar documentos extensos en la ventana de contexto.
+- Investigacion en decodificacion especulativa: el repositorio proporciona un caso de referencia reproducible (borrador con LoRA activado, verificador con LoRA desactivado) para comparar estrategias de propuesta y aceptacion.
+- Evaluacion de cuantizacion NVFP4: sirve para medir el impacto de NVFP4 en el objetivo frente a pesos BF16, ya que la atencion y la KV cache permanecen en BF16.
+- Despliegue en hardware de borde o escritorio con DGX Spark: la model card cita resultados de investigacion en DGX Spark, lo que apunta a escenarios de inferencia local para prototipado.
+- Analisis de video e imagen en el modelo base: aunque el adaptador no se evaluo en multimodal, el objetivo acepta imagenes y video y puede usarse en tareas de descripcion o comprension visual con el adaptador activo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Configuracion |
-|---|---|---|
-| Aceleracion de decodificacion | 2,52× | GB300, lote 1, frente a Gemma-4-26B-A4B autorregresivo ajustado |
-| Aceleracion de decodificacion | 1,86× | DGX Spark, lote 1, misma comparacion |
-| Longitud de aceptacion | no disponible como cifra en la informacion proporcionada | Medida de tokens emitidos por paso de verificacion |
-| Benchmarks cualitativos | no disponible | SPEED-Bench qualitative y long-context, MT-Bench identificado como dataset de evaluacion |
-
-Las cifras de aceleración corresponden a configuraciones que combinaban este adaptador con un scorer LiteTree separado de 4,7M parámetros; esta release contiene solo el adaptador LoRA. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona resultados de investigacion en GB300 y DGX Spark obtenidos con un scorer de arbol aprendido, pero no incluye cifras concretas en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador LoRA ocupa unos 1,5 GB en FP32; el modelo base de 25,2B en NVFP4 requiere aproximadamente 13-15 GB solo para pesos, más caché KV para contexto largo.
-- GPU recomendadas: NVIDIA Blackwell (GB300, DGX Spark) según la evaluación del paper; el modelo base NVFP4 está pensado para GPUs con soporte NVFP4.
-- Cabe en GPU de consumo: no disponible de forma concluyente; el modelo base de 25,2B en NVFP4 podría caber en GPUs de 24 GB, pero el adaptador requiere un runtime que cargue el decodificador en modo causal y alterne LoRA entre pasadas.
-- Opciones de despliegue: se requiere un runtime que cargue el decodificador de texto DiffusionGemma en modo causal, aplique LoRA en la pasada de borrador y lo desactive en la verificación; el código de referencia está en el repositorio de NVlabs SoloSpec y se menciona NVIDIA Model Optimizer.
-- Latencia y throughput: 2,52× de velocidad de decodificación en GB300 y 1,86× en DGX Spark frente al baseline autorregresivo, con lote de tamaño uno y Linux.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio del adaptador ocupa 1,5 GB y el modelo objetivo NVFP4 es el que determina el consumo principal.
+- GPU recomendadas segun la model card: GB200 para servir el objetivo NVFP4 con SGLang (atencion y KV cache en BF16) y GB300 para la referencia en PyTorch con decodificador BF16.
+- Tambien se citan resultados en DGX Spark, orientado a inferencia local.
+- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: SGLang (con guia de serving para DiffusionGemma en GB200) y una implementacion de referencia en PyTorch; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DiffusionGemma-26B-A4B-it-NVFP4-SoloSpec (este) | 367M LoRA sobre 25,2B MoE | 262.144 | Decodificacion especulativa auto-generada | Apache 2.0 | Hugging Face (adaptador) |
-| DiffusionGemma-26B-A4B-it (Google DeepMind) | 25,2B MoE (3,8B activos) | 262.144 | Difusion por bloques nativa | no disponible en la informacion | Hugging Face |
-| Gemma-4-26B-A4B autorregresivo ajustado | 25,2B MoE | no disponible | Autorregresivo con decodificacion especulativa | no disponible en la informacion | Baseline del paper |
-| Borrador especulativo independiente (generico) | variable | depende del objetivo | Decodificacion especulativa con modelo separado | variable | variable |
+| DiffusionGemma-26B-A4B-it-NVFP4-SoloSpec (adaptador) | 367.656.960 en el adaptador; 25,2B totales / 3,8B activos en el base | 262.144 tokens | Decodificacion especulativa autoasistida sobre MoE | Apache 2.0 (adaptador) | Hugging Face, 259 descargas, 20 likes |
+| DiffusionGemma-26B-A4B-it (Google DeepMind) | 25,2B totales / 3,8B activos | No disponible | Decodificador de difusion por bloques nativo | Terminos de Gemma 4 | Hugging Face |
+| DiffusionGemma-26B-A4B-it-NVFP4 (NVIDIA) | 25,2B totales / 3,8B activos | 262.144 tokens | Objetivo cuantizado en NVFP4 | Terminos propios de NVIDIA | Hugging Face |
 
-La comparativa se limita a los modelos citados en la información proporcionada; no se dispone de datos de benchmarks de calidad para contrastar rendimiento entre alternativas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene únicamente el adaptador LoRA; el checkpoint objetivo NVFP4 se distribuye por separado y es imprescindible para el funcionamiento.
-- Requiere un runtime específico que alterne LoRA entre pasadas de borrador y verificación; no funciona con un servidor de inferencia estándar sin adaptación.
-- Las cifras de aceleración del paper incluyen un scorer LiteTree de 4,7M parámetros que no está en esta release, por lo que el rendimiento real puede diferir.
-- El paper evaluó solo entrada de texto; no se evaluaron imágenes ni vídeo aunque el modelo base los acepte.
-- Evaluación limitada a hardware Blackwell con lote de tamaño uno; el comportamiento en otros lotes o GPUs no está documentado.
-- Riesgo de alucinación inherente al modelo base; la verificación preserva la distribución del objetivo, no la corrección factual.
-- La información sobre sesgos conocidos e idiomas soportados no está disponible en la documentación proporcionada.
-- 13.712 filas del pool de código de entrenamiento tienen procedencia upstream no confirmada, lo que puede afectar a la trazabilidad de los datos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base DiffusionGemma tiene su propia licencia que debe verificarse por separado.
+- El adaptador fue evaluado solo sobre texto; su comportamiento con imagenes y video del modelo base no esta documentado.
+- La regla de aceptacion preserva la distribucion del objetivo causal, pero el decodificador nativo de difusion por bloques de Google usa un procedimiento de muestreo distinto, por lo que los resultados no son intercambiables.
+- La licencia Apache 2.0 cubre unicamente el adaptador; el modelo objetivo NVFP4 tiene sus propios terminos y el modelo base de Google DeepMind se rige por la licencia de Gemma 4, que debe revisarse antes de uso comercial.
+- Los datos de benchmarks publicados en la model card corresponden a ejecuciones de investigacion con un scorer de arbol aprendido, no necesariamente al adaptador liberado en todas las configuraciones.
+- No se documentan sesgos conocidos, tasas de alucinacion ni idiomas soportados.
+- El despliegue de referencia se limita a SGLang sobre GB200 y a PyTorch sobre GB300; no hay soporte documentado para otras pilas de inferencia.
+- El repositorio tiene 259 descargas y 20 likes, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nvidia/diffusiongemma-26B-A4B-it-NVFP4-SoloSpec
-- Modelo base NVFP4: https://huggingface.co/nvidia/diffusiongemma-26B-A4B-it-NVFP4
-- Modelo original de Google DeepMind: https://huggingface.co/google/diffusiongemma-26B-A4B-it
-- Paper (PDF): https://nvlabs.github.io/SoloSpec/downloads/SoloSpec.pdf
-- GitHub: https://github.com/NVlabs/SoloSpec
-- Project page: https://nvlabs.github.io/SoloSpec/
-- NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
-- Nemotron Post-Training Dataset v2: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
-- Nemotron Cascade 2 SFT Data: https://huggingface.co/datasets/nvidia/Nemotron-Cascade-2-SFT-Data
-- Nemotron Cascade 2 RL Data: https://huggingface.co/datasets/nvidia/Nemotron-Cascade-2-RL-data
-- SPEED-Bench: https://huggingface.co/datasets/nvidia/
+- Modelo objetivo NVFP4: https://huggingface.co/nvidia/diffusiongemma-26B-A4B-it-NVFP4
+- Modelo base de Google DeepMind: https://huggingface.co/google/diffusiongemma-26B-A4B-it
+- Paper SoloSpec (PDF): https://nvlabs.github.io/SoloSpec/downloads/SoloSpec.pdf
+- Repositorio GitHub: https://github.com/NVlabs/SoloSpec
+- Pagina del proyecto: https://nvlabs.github.io/SoloSpec/
+- Coleccion de modelos SoloSpec: https://huggingface.co/collections/nvidia/solospec
+- Guia de serving con SGLang: https://github.com/NVlabs/SoloSpec/blob/main/serving/diffusiongemma/README.md#sglang-on-gb200
+- Guia de referencia en PyTorch: https://github.com/NVlabs/SoloSpec/blob/main/serving/diffusiongemma
+- Licencia Apache 2.0: https://huggingface.co/nvidia/diffusiongemma-26B-A4B-it-NVFP4-SoloSpec/blob/main/LICENSE
+- Terminos de NVIDIA para el objetivo: https://huggingface.co/nvidia/diffusiongemma-26B-A4B-it-NVFP4/blob/ec4ff3df205028f4e81c954c2227f9312b3ec2ea/README.md
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

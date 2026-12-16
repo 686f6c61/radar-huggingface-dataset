@@ -2,83 +2,93 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF generadas por mradermacher a partir del modelo base ukisai/Swift-Qwen4-35B-A3B. No se trata de un modelo entrenado desde cero, sino de una redistribucion optimizada para inferencia local mediante llama.cpp y derivados. El repositorio incluye multiples niveles de cuantizacion (desde Q2_K hasta f16) para adaptarse a distintos presupuestos de memoria.
+Swift-Qwen4-35B-A3B-GGUF es la version cuantizada en formato GGUF del modelo ukisai/Swift-Qwen4-35B-A3B, publicada por mradermacher. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros nominales y aproximadamente 3.000 millones activos por token (de ahi el sufijo A3B), orientado a razonamiento eficiente en tokens, post-entrenamiento y uso agentico, segun las etiquetas de la model card. La cuantizacion la realiza mradermacher, un publicador habitual de versiones GGUF de modelos abiertos.
 
-El nombre del modelo sugiere una variante de la familia Qwen con arquitectura Mixture of Experts (el sufijo A3B indica aproximadamente 3.000 millones de parametros activos), aunque la informacion disponible no confirma ni la arquitectura exacta ni el esquema de entrenamiento del modelo original. El dato de parametros totales registrado en safetensors (446.571.248, es decir, unos 447 millones) no es coherente con la denominacion "35B" del nombre, lo que apunta a que la ficha de Hugging Face puede contener metadatos incompletos o erroneos.
+El modelo base esta disenado para escenarios donde el coste por token y la eficiencia del razonamiento son criticos, con enfasis en tareas de tipo terminal-bench (uso de terminal y agentes). Al estar en formato GGUF, puede ejecutarse con llama.cpp, Ollama u otros runtimes compatibles con GGUF, lo que facilita su despliegue en hardware consumer y en entornos locales.
 
-La relevancia de esta publicacion es practica: ofrece pesos cuantizados listos para desplegar en entornos con recursos limitados. Sin embargo, la ausencia de model card descriptiva, licencia declarada, idiomas soportados y benchmarks hace que cualquier evaluacion seria requiera consultar el repositorio del modelo base.
+Es relevante ahora porque combina una arquitectura MoE con solo ~3B parametros activos (lo que reduce el coste computacional por token) y un enfoque declarado de "thinking" eficiente en tokens, una linea de trabajo creciente en modelos abiertos para agentes y automatizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 446.571.248 segun safetensors; el nombre indica 35B (dato contradictorio) |
-| Parametros activos | aproximadamente 3B segun el sufijo A3B del nombre (no confirmado) |
+| Arquitectura | Mixture of Experts (MoE), segun etiquetas de la model card |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); denominacion comercial 35B |
+| Parametros activos | ~3B (sufijo A3B; no se detalla cifra exacta) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mas mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo base en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base ukisai/Swift-Qwen4-35B-A3B. El sufijo A3B del nombre es la convencion habitual para indicar parametros activos en modelos MoE, lo que sugeriria una arquitectura de mezcla de expertos con aproximadamente 3.000 millones de parametros activos por token, pero este extremo no esta confirmado en la informacion proporcionada.
+La model card indica que el modelo base es de arquitectura MoE (etiqueta "moe") y pertenece a la familia Qwen4. No se proporcionan detalles sobre numero de expertos, dimension de capas, mecanismo de atencion ni longitud de contexto. Tampoco se especifican datos de entrenamiento (tokens, composicion del dataset, uso de RLHF o DPO).
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El repositorio de mradermacher es unicamente un proceso de conversion y cuantizacion: los metadatos de la model card indican `convert_type: hf` y `quantize_version: 2`, lo que confirma que se partio de pesos en formato Hugging Face y se generaron cuantizaciones estaticas con las herramientas habituales de llama.cpp.
+Las etiquetas de la model card mencionan "reasoning", "efficient-thinking", "token-efficient", "post-training", "agentic" y "terminal-bench", lo que sugiere un post-entrenamiento orientado a razonamiento con bajo consumo de tokens y a tareas de agentes en terminal. No hay informacion tecnica adicional disponible sobre innovaciones concretas (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por herencia del modelo base, sin verificacion disponible en esta ficha.
-- Razonamiento y codigo: no confirmado en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible. Si la model card del modelo base menciona etiquetas think, no se reflejan en esta redistribucion.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Razonamiento con modo de pensamiento eficiente en tokens (etiquetas "reasoning", "efficient-thinking", "token-efficient"); la model card menciona etiquetas think.
+- Uso agentico y tareas de terminal (etiqueta "terminal-bench").
+- Capacidad multimodal aparente: el repositorio incluye ficheros mmproj (Q8_0 y f16), lo que indica soporte de entrada multimodal en el runtime GGUF, aunque la model card no detalla que modalidades.
+- Idiomas: ingles (segun la model card).
+- No se documenta explicitamente soporte de tool calling, function calling ni multi-step reasoning mas alla de la etiqueta "agentic".
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo sin GPU dedicada: las cuantizaciones Q4_K_M y Q3_K_M permiten ejecutar el modelo con llama.cpp en CPU, aprovechando el reducido numero de parametros activos si la arquitectura MoE se confirma.
-- Despliegue en GPUs de consumo: las variantes Q4_K_S e IQ4_XS estan pensadas para tarjetas con 8-16 GB de VRAM, un escenario habitual en prototipado rapido.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce niveles distintos, lo que facilita medir la degradacion de calidad frente al coste de memoria en un mismo modelo.
-- Integracion en Ollama o LM Studio: al ser GGUF, los pesos pueden importarse directamente en estos entornos para pruebas de chat y generacion de texto.
-- Servicio de generacion de texto en entornos con restricciones de memoria: la variante Q2_K, aunque con perdida de calidad, permite ejecutar el modelo en hardware muy limitado para tareas de baja exigencia.
-- Base para fine-tuning ligero sobre cuantizaciones: no recomendado directamente, pero las variantes f16 y Q8_0 sirven como referencia para comparar con adaptadores entrenados sobre el modelo original.
+- Agentes de terminal y automatizacion de shell: el modelo esta etiquetado con "terminal-bench" y "agentic", por lo que encaja en pipelines donde un agente ejecuta comandos, interpreta salidas y corrige errores en bucle.
+- Razonamiento con presupuesto de tokens ajustado: las etiquetas "token-efficient" y "efficient-thinking" lo hacen adecuado para entornos donde el coste por token importa y se necesita razonamiento sin cadenas excesivamente largas.
+- Despliegue local en hardware consumer: al estar cuantizado en GGUF (desde Q2_K de 25,7 GB hasta Q8_0 de 60,4 GB), puede ejecutarse con llama.cpp u Ollama en estaciones de trabajo con GPU de gama alta o en configuraciones con RAM abundante.
+- Asistentes conversacionales en ingles: la etiqueta "conversational" y el soporte de ingles lo orientan a chatbots tecnicos en ese idioma.
+- Prototipado de agentes con tool calling: aunque no se documenta explicitamente el soporte de function calling, el enfoque agentico sugiere su uso en flujos que requieren invocar herramientas; conviene validarlo empiricamente.
+- Evaluacion comparativa de tecnicas de razonamiento eficiente: util para investigadores que quieran estudiar el equilibrio entre calidad y consumo de tokens en un MoE de ~3B activos.
+- Tareas multimodales basicas: la presencia de mmproj permite experimentar con entrada multimodal en runtimes GGUF, aunque no se detallan las modalidades soportadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona la etiqueta "terminal-bench" sin cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del nivel de cuantizacion y del tamano real del modelo. Con el dato de 447 millones de parametros, las cuantizaciones Q4 rondarian los 250-300 MB; si el modelo real es de 35B totales con 3B activos, las necesidades serian mucho mayores y no pueden estimarse con la informacion disponible.
-- GPU recomendadas: no disponible con certeza. Para un modelo de 35B en Q4 se requeririan aproximadamente 20-24 GB de VRAM (RTX 3090, RTX 4090, A6000); para un modelo de 447 millones bastaria cualquier GPU integrada.
-- Cabe en GPU de consumo: probablemente si en el escenario de 447 millones de parametros; en el escenario de 35B, solo con cuantizaciones agresivas y offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este tipo de pesos.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (segun tamano del fichero GGUF): desde ~26 GB (Q2_K) hasta ~60 GB (Q8_0) solo de pesos; anadir margen para contexto KV y overhead del runtime.
+- Cuantizaciones recomendadas por el autor: Q4_K_S (35,3 GB) y Q4_K_M (36,7 GB) como "fast, recommended"; Q8_0 (60,4 GB) como "fast, best quality"; Q6_K (51,8 GB) como "very good quality".
+- GPU recomendadas: no disponibles de forma explicita. Por tamano, Q4_K_M (~37 GB) requiere al menos ~40-48 GB de VRAM para caber completo en GPU (por ejemplo, A100 80 GB, H100, o dos RTX 4090 de 24 GB en configuracion multi-GPU). Las cuantizaciones Q2_K/Q3_K (~26-31 GB) podrian caber en una RTX 4090 de 24 GB solo con offload parcial a RAM.
+- Cabe en consumer GPU: no en una sola GPU de 24 GB a partir de Q4; si con offload parcial o en configuraciones multi-GPU. En Q2_K (~26 GB) queda muy justo para una 4090.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repo base es compatible con transformers. Existe una version i1 (imatrix/weighted) en mradermacher/Swift-Qwen4-35B-A3B-i1-GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-GGUF | 447 M (segun safetensors) o 35B (segun nombre) | no disponible | no disponible | GGUF | Cuantizaciones estaticas de mradermacher |
-| Modelo base ukisai/Swift-Qwen4-35B-A3B | no disponible | no disponible | no disponible | safetensors | Origen de las cuantizaciones |
-| Otras cuantizaciones GGUF de la familia Qwen | variable | variable | variable | GGUF | No se dispone de datos concretos para comparar rendimiento |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La comparativa se limita a caracteristicas estructurales conocidas de la familia Qwen y de modelos MoE abiertos de tamano similar, sin cifras verificadas:
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B (este) | ~56,4B (metadatos) / 35B nominal | ~3B | no disponible | apache-2.0 | GGUF, transformers |
+| Alternativas MoE abiertas de ~30-40B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han podido identificar alternativas concretas con datos verificables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Metadatos contradictorios: el numero de parametros de safetensors (447 millones) no concuerda con el nombre del modelo (35B), lo que impide estimar con fiabilidad los requisitos de hardware.
-- Ausencia de licencia declarada: no puede confirmarse el uso comercial; es imprescindible consultar la licencia del modelo base ukisai/Swift-Qwen4-35B-A3B antes de cualquier despliegue en produccion.
-- Sin model card descriptiva: no hay informacion sobre sesgos, idiomas, alineamiento ni datos de entrenamiento.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no cuantificado para este modelo.
-- Perdida de calidad por cuantizacion: las variantes Q2_K y Q3_K_S pueden degradar notablemente el rendimiento en tareas de razonamiento y codigo.
-- Repositorio con cero descargas y un solo like en el momento de la consulta: no hay evidencia de comunidad ni de validacion independiente.
-- No apto como referencia de produccion sin evaluacion previa sobre el modelo base.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- No se documenta la longitud de contexto, lo que impide planificar tareas de contexto largo.
+- No hay benchmarks publicados; el rendimiento real en razonamiento, codigo o agentes no esta verificado.
+- La model card no detalla el proceso de entrenamiento ni posibles sesgos; cabe esperar sesgos propios de modelos entrenados principalmente en ingles.
+- Riesgo de alucinacion no cuantificado; en tareas agenticas con ejecucion de comandos conviene anadir validacion y sandboxing.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar el LICENSE del modelo base.
+- El repo ocupa 413 GB por incluir todas las cuantizaciones; descargar solo el fichero GGUF necesario.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; el autor recomienda Q4_K_S/Q4_K_M o superiores.
+- El soporte multimodal (mmproj) no esta documentado en detalle; validar antes de usar en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Swift-Qwen4-35B-A3B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Swift-Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Licencia del modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/main/LICENSE
+- Cuantizaciones i1 (imatrix): https://huggingface.co/mradermacher/Swift-Qwen4-35B-A3B-i1-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Swift-Qwen4-35B-A3B-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

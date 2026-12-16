@@ -2,89 +2,82 @@
 
 ## Resumen
 
-El repositorio `mrsindhunugroho/dipa2026_imageretouch_nafnet_2026281164` es un artefacto alojado en Hugging Face cuyo nombre sugiere un modelo basado en NAFNet (Nonlinear Activation Free Network) orientado al retoque de imágenes ("image retouch"). NAFNet es una arquitectura de restauración de imágenes publicada en 2022 que elimina las funciones de activación no lineales tradicionales (ReLU, GELU, Sigmoid) de los bloques de restauración, sustituyéndolas por multiplicaciones simples, lo que reduce coste computacional manteniendo calidad. El identificador incluye además una referencia a "dipa2026", posiblemente un curso, proyecto o asignatura, y un sufijo numérico de versión o identificador de entrega.
+`dipa2026_imageretouch_nafnet_2026281164` es un modelo de retoque facial basado en NAFNet, publicado por el usuario mrsindhunugroho en Hugging Face bajo licencia Apache 2.0. Su objetivo es la eliminación de acné y la preservación de la textura de la piel en imágenes de rostros, operando como un pipeline de image-to-image con pesos en PyTorch.
 
-La información pública disponible es extremadamente escasa: el repositorio ocupa 0,1 GB, no declara pipeline, no declara idiomas y no incluye una model card con contenido más allá de la línea de licencia. No hay descargas ni interacciones registradas. Por tanto, esta ficha se construye a partir del nombre del modelo, del conocimiento general de la familia NAFNet y de los metadatos del repositorio, marcando explícitamente como "no disponible" todo aquello que no puede confirmarse.
+El modelo emplea la arquitectura NAFNet (Nonlinear Activation Free Network), originalmente propuesta por Megvii en el trabajo "Simple Baselines for Image Restoration", con un ancho de 32 canales, bloques de encoder [2, 2, 4, 8], 12 bloques en el middle y bloques de decoder [2, 2, 2, 2]. Incorpora SimpleGate, Simplified Channel Attention, Layer Normalization y aprendizaje residual.
 
-La relevancia de este tipo de artefactos es doble: por un lado, NAFNet es una referencia habitual en tareas de restauración de imagen (denoising, deblurring, superresolución) y aparece con frecuencia en pipelines de retoque fotográfico automatizado; por otro, el repositorio parece ser una entrega académica o experimental, no un modelo listo para producción, lo que condiciona cualquier evaluación práctica.
+El repositorio ocupa aproximadamente 0,4 GB y tiene un uso muy limitado (17 descargas, 0 likes). La model card indica que el pipeline completo de inferencia combina NAFNet con inferencia por tiles de alta resolución y corrección local, aunque los pesos independientes y el TorchScript opcional contienen únicamente la red neuronal.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFNet (según nombre del repositorio; no confirmado en model card) |
+| Arquitectura | NAFNet (Nonlinear Activation Free Network) con SimpleGate, Simplified Channel Attention y Layer Normalization |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el tamaño del repo, 0,1 GB, sugiere pesos tipo PyTorch `.pth`/`.safetensors`, sin confirmar) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (repo de 0,4 GB); TorchScript opcional mencionado en la model card |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura concreta más allá de la inferida del nombre del repositorio, que apunta a NAFNet. NAFNet es una red convolucional para restauración de imágenes que reemplaza los bloques de activación no lineal por operaciones de multiplicación elemento a elemento (SimpleGate) y simplifica la atención (Simplified Channel Attention), logrando resultados competitivos en tareas como desenfoque de movimiento y eliminación de ruido con menor coste que Transformers de imagen. No obstante, la model card no confirma ni el número de bloques, ni los canales base, ni la resolución de entrenamiento.
+NAFNet es una red de restauracion de imagenes que elimina las funciones de activacion no lineales tradicionales (ReLU, GELU) y las sustituye por SimpleGate, un mecanismo de compuerta por pares de canales. Combina esto con Simplified Channel Attention y Layer Normalization, lo que reduce el coste computacional manteniendo capacidad de representacion. La configuracion concreta de este modelo es: ancho 32, encoder [2, 2, 4, 8], middle 12 y decoder [2, 2, 2, 2], con aprendizaje residual.
 
-Tampoco hay datos sobre el conjunto de entrenamiento: número de imágenes, composición del dataset, si se usó entrenamiento supervisado con pares degradados/limpios, ni si se aplicaron técnicas de aumento de datos. No se indica si el modelo parte de pesos preentrenados de NAFNet o si se entrenó desde cero para una tarea específica de retoque. Toda esta información debe considerarse "no disponible" y no puede inferirse de forma fiable a partir del nombre del repositorio.
+Segun la model card, el entrenamiento se organizo en tres fases: "Cell 2" para fine-tuning inicial de NAFNet, "Cell 2B" para refinamiento especifico de acne y correccion local, y "Cell 2C" para fine-tuning de bordes faciales y condiciones de baja iluminacion. Los checkpoints seleccionados fueron Cell 2 step 20000, Cell 2B step 0 y Cell 2C step 0, y los pesos finales seleccionados provienen de Cell 2. No se especifican el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un modelo de restauracion de imagen).
 
 ## Capacidades
 
-- Restauración de imágenes: el nombre del modelo sugiere capacidad de retoque o restauración fotográfica, presumiblemente en tareas de denoising, deblurring o mejora de calidad de imagen, aunque no se especifica cuál.
-- Procesamiento de imagen, no de texto: no hay indicios de que el modelo acepte entradas textuales ni de que genere texto.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no aplica (modelo de visión).
-- Modo "thinking": no disponible.
-- Visión, audio u otras modalidades: únicamente visión (imagen a imagen), según la naturaleza del repositorio.
+- Eliminacion de acne en imagenes de rostros.
+- Preservacion de la textura de la piel durante el retoque.
+- Procesamiento image-to-image con entrada y salida de imagen.
+- Inferencia por tiles de alta resolucion (segun la model card, el pipeline completo combina NAFNet con tiled inference).
+- Correccion local integrada en el pipeline de inferencia completo.
+- Fine-tuning especifico para bordes faciales y condiciones de baja iluminacion (fase Cell 2C).
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Restauración de fotografías digitales: el modelo podría aplicarse a la eliminación de ruido o desenfoque en imágenes de usuario antes de su publicación, siempre que se valide previamente su calidad frente a alternativas como NAFNet oficial o Restormer.
-- Preprocesado en pipelines de visión por computador: usar el modelo como paso previo de limpieza de imágenes para mejorar la precisión de detectores o clasificadores posteriores, aunque requeriría evaluación empírica del beneficio.
-- Retoque automático en aplicaciones móviles o web: integración como servicio de mejora de imagen en backend, con la cautela de que el rendimiento real no está documentado.
-- Procesamiento por lotes de archivos fotográficos: adecuado para escenarios donde se necesita mejorar grandes volúmenes de imágenes sin intervención manual, sujeto a validación de calidad.
-- Investigación académica: útil como punto de partida o comparación en experimentos sobre restauración de imagen, dado su carácter aparentemente experimental y su licencia permisiva.
-- Prototipado rápido en entornos de bajo presupuesto: al ocupar 0,1 GB, puede desplegarse en hardware modesto para pruebas de concepto, aunque sin garantías de calidad.
-- Docencia: el identificador "dipa2026" sugiere un uso formativo, por lo que podría emplearse como ejemplo en asignaturas de visión por computador o deep learning.
+- Retoque fotografico automatizado en aplicaciones de edicion: el modelo puede aplicarse a fotos de retrato para eliminar acne manteniendo la textura natural de la piel, integrándose en un flujo de procesamiento por lotes.
+- Procesamiento de imagenes de alta resolucion: gracias a la inferencia por tiles descrita en la model card, puede aplicarse a fotografias de gran tamano sin perder detalle en zonas concretas del rostro.
+- Preprocesado en pipelines de vision por computador: como paso previo a modelos de reconocimiento facial o analisis de piel, reduciendo ruido y lesiones cutaneas que podrian afectar a la deteccion.
+- Herramientas de telemedicina dermatologica: como apoyo en la limpieza visual de imagenes antes de su evaluacion, aunque con las cautelas propias de un modelo no validado clinicamente.
+- Correccion de bordes faciales y escenas con baja iluminacion: la fase Cell 2C sugiere capacidad para tratar imagenes con condiciones de luz deficientes en el contorno del rostro.
+- Integracion en aplicaciones moviles o de escritorio: al ser un modelo NAFNet de ancho 32 y repo de 0,4 GB, es viable su despliegue en entornos con recursos moderados mediante exportacion a TorchScript.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB) es plausible que quepa en GPUs consumer con 4-8 GB, pero no puede confirmarse.
-- GPU recomendadas: no disponible. Por tamaño, una RTX 3060 o superior podría ser suficiente, pero es una estimación no verificada.
-- ¿Cabe en GPU consumer? Probablemente sí, dado el tamaño reducido de los pesos, aunque no hay confirmación oficial.
-- Opciones de despliegue: no disponible. Al ser un modelo de visión, no aplican vLLM, llama.cpp ni Ollama; sería necesario un script de inferencia PyTorch o un servidor tipo TorchServe/FastAPI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repo ocupa 0,4 GB, lo que sugiere un modelo relativamente ligero (ancho 32), pero no se confirma el consumo real.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamano del repo (0,4 GB) es plausible que quepa en GPU de consumo, pero no hay datos que lo verifiquen.
+- Opciones de despliegue: PyTorch nativo y TorchScript opcional (mencionado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de imagen).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dipa2026_imageretouch_nafnet_2026281164 | no disponible | no aplica | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| NAFNet (oficial, Megvii) | ~17M–68M según variante | no aplica | Resultados publicados en paper (PSNR/SSIM en GoPro, SIDD) | MIT / Apache-2.0 según variante | GitHub y Hugging Face |
-| Restormer | ~26M | no aplica | Resultados publicados en paper | MIT | GitHub |
-| SwinIR | ~11M–30M | no aplica | Resultados publicados en paper | Apache-2.0 | GitHub |
+| dipa2026_imageretouch_nafnet_2026281164 | no disponible (ancho 32) | no aplica | no disponible | Apache 2.0 | Hugging Face, 17 descargas |
+| NAFNet original (Megvii) | no disponible | no aplica | publicado en paper "Simple Baselines for Image Restoration" | no disponible | repositorio oficial de Megvii |
+| Otros modelos de retoque facial | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-La comparación es aproximada: NAFNet oficial, Restormer y SwinIR son referencias consolidadas con benchmarks publicados, mientras que este repositorio no aporta métricas ni detalles de entrenamiento, por lo que no puede situarse con rigor frente a ellos.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas. El modelo se basa en la arquitectura NAFNet de Megvii, por lo que cualquier comparacion de rendimiento deberia remitirse a los resultados publicados en el paper original de esa arquitectura.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentación sobre entrenamiento, datos, métricas ni uso previsto, lo que impide evaluar su idoneidad para producción.
-- Riesgo de sobreajuste o calidad limitada: al tratarse presumiblemente de una entrega académica ("dipa2026"), es probable que no haya sido validado en dominios diversos.
-- Sesgos desconocidos: no se puede evaluar el sesgo del dataset de entrenamiento ni su comportamiento con distintos tipos de imagen (rostros, paisajes, imágenes médicas, etc.).
-- Riesgo de artefactos: los modelos de restauración de imagen pueden introducir artefactos, sobre-suavizado o alucinaciones visuales en regiones con textura, sin que haya documentación al respecto.
-- Licencia apache-2.0: permite uso comercial y modificación, pero al no haber información sobre el origen de los datos de entrenamiento, el usuario asume el riesgo de posibles reclamaciones de terceros.
-- Sin garantías de mantenimiento: 0 descargas y 0 likes sugieren un repositorio sin comunidad ni soporte.
-- No apto para tareas de texto: cualquier uso en NLP sería un error de categoría.
-- Fecha de creación futura (2026): el metadato indica 2026-12-10, lo que puede deberse a un error de reloj o a una entrega planificada; conviene verificar la integridad del repositorio antes de usarlo.
+- Sesgos conocidos: no disponibles; no se documenta la composicion del dataset de entrenamiento ni posibles sesgos demograficos en el retoque facial.
+- Riesgo de alucinacion: no aplica en el sentido de texto, pero un modelo de restauracion de imagen puede generar artefactos o texturas irreales en zonas editadas.
+- Limitaciones de contexto o idioma: no aplica (modelo de imagen); no se documentan limitaciones de resolucion maxima.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la procedencia de los datos de entrenamiento, no documentada.
+- Caveats para produccion: el modelo tiene un uso muy bajo (17 descargas, 0 likes) y no se han publicado benchmarks; no hay validacion clinica ni dermatologica; la model card advierte de que los pesos independientes y el TorchScript contienen solo la red neuronal, por lo que el pipeline completo (tiled inference y correccion local) requiere codigo adicional del autor.
+- El checkpoint final seleccionado proviene de Cell 2 (step 20000), no de las fases de refinamiento Cell 2B y Cell 2C, lo que puede implicar que las mejoras de esas fases no estan incorporadas en los pesos finales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mrsindhunugroho/dipa2026_imageretouch_nafnet_2026281164
-- Paper de NAFNet (referencia arquitectónica): https://arxiv.org/abs/2201.01615
-- Repositorio oficial de NAFNet: https://github.com/megvii-research/NAFNet
-- Paper de Restormer (alternativa comparable): https://arxiv.org/abs/2111.09881
-- Repositorio de SwinIR (alternativa comparable): https://github.com/JingyunLiang/SwinIR
+- Hugging Face: https://huggingface.co/mrsindhunugroho/dipa2026_imageretouch_nafnet_2026281164
+- Paper de la arquitectura original: "Simple Baselines for Image Restoration" (NAFNet, Megvii) — no se proporciona URL en la informacion disponible.

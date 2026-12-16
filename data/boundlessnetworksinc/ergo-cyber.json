@@ -5,7 +5,7 @@
   "author": "BoundlessNetworksInc",
   "url": "https://huggingface.co/BoundlessNetworksInc/ergo-cyber",
   "created_at": "2026-12-15T18:37:55.000Z",
-  "updated_at": "2026-12-15T18:55:46.000Z",
+  "updated_at": "2026-12-16T00:08:15.000Z",
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "ergo",
     "text-generation",
     "base_model:Amazon-FMR/Ergo",
-    "base_model:adapter:Amazon-FMR/Ergo",
+    "base_model:finetune:Amazon-FMR/Ergo",
     "license:other",
     "region:us"
   ],

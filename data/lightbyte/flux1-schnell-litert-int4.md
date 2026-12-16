@@ -2,88 +2,98 @@
 
 ## Resumen
 
-`lightbyte/flux1-schnell-litert-int4` es una conversión no oficial de FLUX.1-schnell (Black Forest Labs) al formato LiteRT, pensada para ejecutar generación de imágenes texto-a-imagen en dispositivos móviles. El autor, lightbyte, ha reducido los pesos del modelo y del codificador de texto T5-XXL a 4 bits mediante GPTQ y ha fijado los ajustes de pasos de difusión con un resumen CLIP precalculado, de modo que la inferencia sea viable en hardware de telefonía.
+`lightbyte/flux1-schnell-litert-int4` es una conversión no oficial de FLUX.1 schnell, el modelo de generación de imágenes de 12.000 millones de parámetros de Black Forest Labs, a formato LiteRT (TFLite) con cuantización de 4 bits mediante GPTQ. El objetivo es ejecutar el modelo completo, incluido el codificador de texto T5-XXL, en el CPU de un teléfono Android con 12 GB de memoria, sin GPU ni PyTorch.
 
-El modelo conserva la arquitectura de difusión de FLUX.1-schnell, pero opera a una resolución de 320 px y sustituye el decodificador VAE habitual por el decodificador y codificador TAEF1 (licencia MIT). Al estar empaquetado como `.tflite` para LiteRT, no se distribuye en safetensors ni en GGUF, lo que limita su uso a entornos compatibles con el runtime de Google (Android, principalmente).
+El repositorio empaqueta todos los componentes en unos 7,0 GB de ficheros LiteRT (el repo completo ocupa 13,8 GB) y se distribuye bajo licencia Apache 2.0, la misma que el modelo original. Es relevante porque demuestra que un modelo de difusión de 12B puede funcionar en dispositivo con cuantización agresiva y un esquema de tablas precalculadas para los niveles de ruido.
 
-Es relevante porque demuestra la viabilidad de llevar un modelo de difusión de gran tamaño a un formato móvil con cuantización agresiva, aunque a costa de resolución, flexibilidad de parámetros y fidelidad respecto al original. La licencia Apache 2.0 del repositorio facilita su redistribución, pero el autor advierte explícitamente de que no está respaldado por Black Forest Labs.
+La versión está recortada en capacidades respecto al original: genera imágenes cuadradas de 320 a 384 píxeles, lee solo los primeros 96 tokens del prompt (unos 70 palabras) y sustituye el codificador CLIP por un resumen promedio almacenado en `table.bin`, por lo que los resultados difieren del modelo de referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión (FLUX.1-schnell) convertido a LiteRT; codificador de texto T5-XXL y CLIP; decodificador TAEF1 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; el prompt se procesa con T5-XXL y CLIP) |
-| Tipos de cuantización | 4 bits con GPTQ (pesos) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de difusión (FLUX.1 schnell) + codificador de texto T5-XXL + decoder/encoder TAEF1 |
+| Parametros totales | 12.000 millones (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 96 tokens de prompt (aprox. 70 palabras) en modo normal; 160 tokens en modo `first` a 224 px |
+| Tipos de cuantizacion | INT4 con GPTQ (pesos del transformer); resto de componentes en formatos propios LiteRT |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT (`.tflite`) |
+| Formato de pesos | LiteRT / TFLite (ficheros `te0`, `te1`, `words`, `in`, `d0`, `d1`, `s0`, `s1`, `out`, `dec`, `enc`, `table.bin`, `embed_i8.bin`, `embed_scale.bin`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de FLUX.1-schnell, un transformer de difusión con atención completa y destilación por destilación de pasos (step distillation), que genera imágenes en pocos pasos. Sobre esa base, lightbyte aplica cuantización GPTQ a 4 bits a los pesos del modelo principal y del codificador de texto T5-XXL, y convierte el grafo resultante a LiteRT para su ejecución en móviles. La resolución de trabajo se fija en 320 px y los ajustes de pasos de difusión se precalculan con un resumen CLIP fijo, lo que elimina la necesidad de recalcular el condicionamiento en cada inferencia.
+El modelo base es FLUX.1 schnell, un transformer de difusión de 12B parámetros de Black Forest Labs, acompañado de un codificador de texto T5-XXL v1.1 y un autoencoder TAEF1 (MIT, de Ollin Boer Bohan) para codificar y decodificar imágenes. Esta conversión no reentrena el modelo: cuantiza los pesos del transformer a 4 bits con GPTQ usando entradas grabadas, porque el redondeo directo a 4 bits degradaba visiblemente las imágenes.
 
-El repositorio incluye el decodificador y codificador TAEF1 bajo licencia MIT, en sustitución del VAE original. No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo etapas de RLHF o DPO; el autor solo indica que es una modificación no oficial. La innovación técnica principal es la propia conversión a LiteRT con cuantización 4-bit y la fijación de parámetros de muestreo, orientada a reducir el coste computacional y de memoria en dispositivos móviles.
+Una innovación destacable de la conversión es que aproximadamente una cuarta parte de los pesos del transformer solo transforma el nivel de ruido en ajustes por bloque. Esos ajustes se calculan de antemano para los niveles 1, 0,75, 0,67, 0,6, 0,5, 0,4, 0,33 y 0,25 y se guardan en `table.bin`, lo que reduce el cómputo en inferencia. El transformer debe ejecutarse en float32 porque los valores entre bloques alcanzan unos 230.000, cifra que float16 no puede representar. El ajuste de la cuantización se hizo principalmente con prompts de ilustración y la calidad se evaluó a ojo, sin benchmark.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a partir de prompts en lenguaje natural.
-- Ejecución en dispositivos móviles mediante el runtime LiteRT (Android).
-- Resolución de salida fija de 320 px.
-- Uso de un resumen CLIP precalculado para condicionar la generación.
-- Codificador de texto T5-XXL y CLIP integrados en el paquete.
-- Decodificador y codificador TAEF1 incluidos.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni otras capacidades multimodales.
-- No se documentan capacidades multilingües específicas.
+- Generación de imágenes texto-a-imagen cuadradas de 320, 352 y 384 píxeles (y 224 px en modo `first` con 160 tokens de prompt).
+- Inferencia en CPU sin GPU ni PyTorch, mediante la librería `ai-edge-litert`.
+- Ejecución en dispositivo Android con 12 GB de memoria (validado en Pixel 11 con 4 hilos de CPU).
+- Generación en 4 pasos de difusión recomendados; con 2 pasos se degradan manos, caras y objetos pequeños.
+- Tokenizador T5 y tabla de palabras incluidos (`pieces.txt`, `embed_i8.bin`, `embed_scale.bin`).
+- Decoder y encoder de imagen TAEF1 incluidos para codificar y decodificar latentes.
+- No soporta tool calling, agentes, razonamiento multi-paso ni otras modalidades (audio, vídeo).
+- Soporte multilingüe limitado al inglés.
 
 ## Casos de uso
 
-- Generación de imágenes en aplicaciones Android sin conexión: el modelo se ejecuta localmente con LiteRT, lo que permite crear ilustraciones o avatares sin enviar datos a un servidor.
-- Prototipado rápido de interfaces móviles: sirve para generar placeholders o imágenes de muestra en fases de diseño, gracias a su resolución de 320 px y a la inferencia en dispositivo.
-- Filtros y efectos creativos en apps de fotografía: el modelo puede generar variaciones estilizadas de una imagen base a partir de un prompt, integrándose en el pipeline de LiteRT.
-- Educación y demos de IA generativa: útil para mostrar en un taller cómo funciona un modelo de difusión cuantizado en un teléfono, sin necesidad de GPU.
-- Investigación sobre cuantización y despliegue móvil: permite medir el impacto de GPTQ a 4 bits y de la conversión a LiteRT en la calidad de imagen y en la latencia.
-- Generación de contenido para juegos móviles: creación de sprites o fondos de baja resolución en tiempo de ejecución, aprovechando el tamaño reducido del paquete.
+- Generación de ilustraciones en apps Android sin conexión: el modelo cabe en 7,0 GB y corre en CPU de un teléfono con 12 GB, por lo que una app puede generar imágenes localmente sin enviar prompts a la nube.
+- Prototipado de prompts en escritorio: `run.py` permite probar prompts en un PC con CPU (Core i7-14700KF, 8 hilos: unos 40 s por imagen de 4 pasos con carga) antes de portar la app a móvil.
+- Generación de miniaturas y avatares de baja resolución: las salidas de 320-384 px son suficientes para iconos, stickers o previews que luego se reescalan con un upscaler.
+- Filtrado y aumento de datos sintéticos en pipelines de visión: al ser local y sin coste por llamada, se pueden generar lotes de imágenes de entrenamiento o de prueba en máquinas sin GPU.
+- Demostraciones educativas de cuantización GPTQ y despliegue on-device: el repo incluye `run.py` como referencia de ~110 líneas que muestra el orden de las partes, sus entradas y el schedule de ruido.
+- Aplicaciones de privacidad: al ejecutarse íntegramente en el dispositivo, los prompts y las imágenes no salen del terminal, útil en entornos con requisitos de confidencialidad.
+- Integración en apps de edición creativa offline: combinado con un upscaler local, sirve para bocetos rápidos en movilidad sin conectividad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la calidad se juzgó a ojo y no con un benchmark. Los únicos datos de rendimiento son de velocidad:
+
+| Dispositivo | Lectura del prompt | Un paso | Notas |
+|---|---|---|---|
+| Pixel 11, 4 hilos de CPU | 4,3 s | 7,4 s a 352 px | Medido en app Android; el decoder añade ~2 s |
+| Core i7-14700KF, 8 hilos | 2 s | 7 s a 384 px | `run.py`; ~40 s por imagen de 4 pasos con carga |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo LiteRT para móviles, el requisito relevante es memoria RAM del dispositivo, no VRAM.
-- GPU recomendadas: no aplica para el formato LiteRT; el runtime está orientado a GPU integradas en SoC móviles (Adreno, Mali) y a CPU.
-- ¿Cabe en GPU consumer? No está pensado para GPU de escritorio; el paquete de 6,9 GB en disco sugiere que la ejecución requiere un dispositivo con suficiente RAM, pero no se especifica la cifra.
-- Opciones de despliegue: LiteRT (anteriormente TensorFlow Lite) en Android; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Almacenamiento: 7,0 GB de ficheros LiteRT (el repo completo ocupa 13,8 GB).
+- Memoria: 12 GB de RAM en teléfono Android (requisito indicado por el autor para Pixel 11).
+- GPU: no requiere GPU; la inferencia validada es en CPU.
+- Cabe en consumer: sí, en CPU de móvil de gama alta con 12 GB y en CPUs de escritorio (validado en Core i7-14700KF).
+- Despliegue: librería `ai-edge-litert` (Python) y runtime LiteRT en Android; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al ser un modelo de difusión en formato TFLite.
+- Latencia: ~40 s por imagen de 4 pasos en Core i7-14700KF con 8 hilos; ~7,4 s por paso a 352 px en Pixel 11 más ~2 s de decoder.
+- Precisión: el transformer debe ejecutarse en float32; no es viable en float16 por el rango de valores entre bloques (~230.000).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Resolución | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| lightbyte/flux1-schnell-litert-int4 | no disponible | no disponible | 320 px | Apache 2.0 | LiteRT | Hugging Face |
-| black-forest-labs/FLUX.1-schnell (original) | no disponible | no disponible | hasta 1024 px | Apache 2.0 | safetensors | Hugging Face |
-| FLUX.1-dev | no disponible | no disponible | hasta 1024 px | no comercial | safetensors | Hugging Face |
+| Modelo | Parametros | Contexto / prompt | Resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| lightbyte/flux1-schnell-litert-int4 | 12B (INT4 GPTQ) | 96 tokens (160 en modo `first`) | 320-384 px | Apache 2.0 | LiteRT/TFLite, on-device |
+| black-forest-labs/FLUX.1-schnell | 12B | Prompt completo con T5-XXL + CLIP | Mayor (no especificada aquí) | Apache 2.0 | PyTorch/diffusers, requiere GPU |
+| TAEF1 (madebyollin/taef1) | No disponible | No aplica (autoencoder) | No disponible | MIT | Componente incluido en este repo |
 
-La comparación se limita al modelo original y a su variante dev, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de parámetros en la información proporcionada. La diferencia principal es el formato y la resolución: la versión LiteRT está optimizada para móviles con 4 bits y 320 px, mientras que el original mantiene mayor resolución y flexibilidad.
+La comparativa con otros modelos de difusión on-device (por ejemplo, variantes de Stable Diffusion cuantizadas) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo modificado y no oficial: no está revisado ni respaldado por Black Forest Labs.
-- Resolución fija de 320 px, insuficiente para aplicaciones que requieran detalle fino.
-- Los ajustes de pasos de difusión están precalculados con un resumen CLIP fijo, lo que reduce la flexibilidad para cambiar parámetros de muestreo.
-- Cuantización a 4 bits con GPTQ: puede degradar la calidad de imagen respecto al modelo original.
-- Formato LiteRT: no compatible con los pipelines habituales de difusión (diffusers, ComfyUI) sin conversión adicional.
-- No se documentan idiomas soportados ni sesgos conocidos.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir imágenes incoherentes o no solicitadas.
-- Licencia Apache 2.0 permite uso comercial, pero el aviso del autor y la licencia MIT de TAEF1 deben respetarse; conviene revisar `NOTICE.txt`.
-- No se especifican requisitos de RAM del dispositivo, lo que dificulta planificar el despliegue en producción.
+- Solo genera imágenes cuadradas de 320 a 384 píxeles; para resoluciones mayores hay que aplicar un upscaler externo.
+- El transformer lee solo los primeros 96 tokens del prompt (~70 palabras); prompts más largos se truncan.
+- `table.bin` usa un resumen CLIP promedio en lugar del codificador CLIP de texto, por lo que los resultados difieren del FLUX.1 schnell original.
+- El transformer debe correr en float32; intentar float16 produce desbordamiento por valores de hasta ~230.000 entre bloques.
+- La cuantización se ajustó principalmente con prompts de ilustración y la calidad se evaluó visualmente, sin benchmark; el rendimiento en otros dominios (fotografía realista, texto en imagen) no está validado.
+- Con 2 pasos de difusión se degradan manos, caras y objetos pequeños; se recomiendan 4 pasos.
+- Soporte de idioma limitado al inglés.
+- Es una versión no oficial, modificada, no creada, revisada ni respaldada por Black Forest Labs.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse los avisos de `NOTICE.txt` (T5 v1.1 XXL de Google, TAEF1 de Ollin Boer Bohan bajo MIT).
+- Riesgo de alucinación visual y sesgos heredados del modelo base: no se documentan análisis específicos de sesgo en la información disponible.
+- El repo tiene 295 descargas y 0 likes en el momento de la consulta; es un proyecto con poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lightbyte/flux1-schnell-litert-int4
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.1-schnell
-- LiteRT: https://ai.google.dev/edge/litert
-- Repositorio TAEF1: no disponible en la información proporcionada.
+- TAEF1: https://huggingface.co/madebyollin/taef1
+- Script de referencia: https://huggingface.co/lightbyte/flux1-schnell-litert-int4/resolve/main/run.py

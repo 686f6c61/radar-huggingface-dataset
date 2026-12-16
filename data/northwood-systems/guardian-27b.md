@@ -2,104 +2,109 @@
 
 ## Resumen
 
-Guardian 27B es un adaptador LoRA de post-entrenamiento publicado por Northwood Systems sobre el modelo base Qwen/Qwen3.8-27B, orientado especificamente a la remediacion de vulnerabilidades de seguridad en entornos reales. El modelo esta disenado para diagnosticar CVEs dentro de contenedores Docker aislados, escribir parches quirurgicos que abarcan multiples ficheros y verificar que tanto las pruebas de concepto de explotacion (PoC) quedan bloqueadas como que las suites de tests originales siguen pasando. Se distribuye como adaptador PEFT (no como pesos completos) y requiere un proceso de fusion en dos pasos antes de poder servirse.
+Guardian 27B es un adaptador LoRA de post-entrenamiento publicado por Northwood Systems sobre el modelo base Qwen/Qwen3.8-27B (combinado con el adaptador harness-hub/Qwen3.8-27B-super-adapter). Su especialidad es la remediacion de vulnerabilidades reales: diagnosticar fallos de seguridad dentro de contenedores aislados, escribir parches quirurgicos multi-archivo y verificar que los PoC de explotacion quedan bloqueados sin romper las suites de tests upstream. Se distribuye como adaptador PEFT (r=32, lora_alpha=64) que debe fusionarse en dos pasos antes de servir con vLLM.
 
-El entrenamiento se realizo sobre una unica GPU H200 utilizando el framework Halo 1.3.0, con dos rondas de GRPO hibrido on-policy sobre Docker real combinado con RFT (rejection fine-tuning) y weight-space souping con alpha=0.90. El adaptador se ancla al modelo base mediante KL para preservar las capacidades nativas del mismo, incluyendo la validez de las llamadas a herramientas XML de opencode y la estructura de las etiquetas think. El resultado declarado es una mejora de 2,6x en la tasa de remediacion de CVEs reales frente al Qwen3.8-27B sin adaptar.
+El modelo se post-entreno en una unica GPU H200 con Halo 1.3.0 mediante dos rondas de Hybrid GRPO + RFT on-policy con Docker real y weight-space souping (alpha=0.90). El resultado reportado es un 42.9% de Pass@1 en 49 CVEs reales emparejados frente al 16.3% del Qwen3.8-27B crudo (+26.5 pp, McNemar p=0.00235), con mejoras independientes en LiveCVEBench, PatchEval y SEC-bench.
 
-La relevancia del modelo radica en su enfoque practico: se evalua contra CVEs reales de upstream (LiveCVEBench, PatchEval, SEC-bench) sin solapamiento con el conjunto de entrenamiento, y se distribuye bajo licencia Apache-2.0 para despliegue en GPU unica y entornos air-gapped. No obstante, el numero de descargas (12) y la ausencia de likes sugieren que se trata de una publicacion reciente y de nicho, sin validacion independiente amplia.
+Es relevante ahora porque demuestra que un adaptador pequeno sobre un modelo abierto puede especializarse en ciberseguridad defensiva con verificacion determinista, manteniendo contexto de 131.072 tokens y despliegue air-gapped en una sola GPU bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer (adaptador LoRA sobre Qwen/Qwen3.8-27B) |
-| Parametros totales | 27B (modelo base); el adaptador LoRA tiene r=32, lora_alpha=64 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (declarado en FP8) |
-| Tipos de cuantizacion | FP8 (mencionado para despliegue); no se detallan otras |
-| Idiomas soportados | en (ingles) |
+| Parametros totales | 27B (modelo base); adaptador LoRA r=32, lora_alpha=64 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | FP8 (modo de despliegue reportado); no se detallan otras |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors); requiere fusion en dos pasos con merge_lora_fp32.py |
+| Formato de pesos | safetensors (PEFT, adapter_model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=32, lora_alpha=64) entrenado sobre la combinacion fusionada en precision FP32→BF16 de Qwen/Qwen3.8-27B y harness-hub/Qwen3.8-27B-super-adapter. El entrenamiento se llevo a cabo con Halo 1.3.0 en una unica GPU H200, mediante dos rondas de GRPO hibrido on-policy sobre entornos Docker reales, complementado con RFT (rejection fine-tuning) y weight-space souping con alpha=0.90 seleccionado entre seis valores de alpha. El dataset utilizado es northwood-systems/guardian-cve-rl-v2.
+Guardian 27B es un adaptador LoRA de rango 32 y lora_alpha 64 entrenado sobre la fusion exacta FP32→BF16 de Qwen/Qwen3.8-27B y harness-hub/Qwen3.8-27B-super-adapter. El post-entrenamiento se realizo en dos rondas de Hybrid GRPO + RFT on-policy con ejecucion real en contenedores Docker, seguido de weight-space souping con alpha=0.90 seleccionado entre 6 valores de alpha (full_vocab_kl=0.0147 respecto al base_super). El anclaje KL se aplica mediante PEFT disable_adapter() para evitar el colapso de profundidad de razonamiento.
 
-La innovacion tecnica principal es el anclaje KL directo al modelo base_super mediante PEFT `disable_adapter()`, lo que segun el autor preserva la fidelidad del harness: 6/6 llamadas a herramientas XML validas de opencode@1.18.35, 0 fugas de nombres del harness y 6/6 estructuras de etiquetas think intactas. El adaptador se distribuye con SHA-256 `ffa8ea69a3ef32215bd689f9aadc13d0d16aabb71f0eeebde5eec05fa0879389` y debe fusionarse en dos pasos con el script incluido antes de servirse con vLLM.
+El dataset de entrenamiento es northwood-systems/guardian-cve-rl-v2, con tareas de remediacion de CVE reales y verificadores de exploit. La evaluacion se realiza sobre CVEs upstream reales de LiveCVEBench, PatchEval y SEC-bench con 0% de solapamiento con entrenamiento y sin tareas sinteticas. El adaptador se distribuye con SHA-256 ffa8ea69a3ef32215bd689f9aadc13d0d16aabb71f0eeebde5eec05fa0879389 y requiere fusion en dos pasos (merge_lora_fp32.py) antes de servir con vLLM.
 
 ## Capacidades
 
 - Generacion de texto y razonamiento tecnico orientado a seguridad.
-- Diagnostico de vulnerabilidades en codigo real dentro de contenedores Docker aislados.
-- Escritura de parches multi-fichero quirurgicos (correccion de fallos concretos en ficheros especificos).
-- Verificacion de que las pruebas de concepto de explotacion quedan bloqueadas tras el parche.
-- Verificacion de que las suites de tests upstream siguen pasando.
-- Soporte de tool calling mediante llamadas XML nativas de opencode@1.18.35 (6/6 validas declaradas).
-- Razonamiento multi-paso con hasta 36 turnos (max_turns=36) en tareas de agente.
-- Estructura de etiquetas think preservada (6/6).
-- Capacidades multilingues limitadas: solo ingles declarado.
-- No se declaran capacidades de vision ni audio.
+- Diagnostico de vulnerabilidades en codigo fuente dentro de contenedores aislados.
+- Generacion de parches multi-archivo quirurgicos sobre repositorios reales.
+- Verificacion de remediacion: comprobar que PoC de exploit quedan bloqueados y que las suites de tests upstream siguen en verde.
+- Soporte de tool calling en formato XML nativo de opencode@1.18.35 (6/6 de validez reportada).
+- Razonamiento multi-paso con estructura think preservada (6/6 reportado).
+- Capacidad de agente en harness de evaluacion (harbor==0.27.0, max_turns=36 en el suite de CVEs).
+- Transferencia out-of-distribution a tareas de sistemas y seguridad de terceros (Terminal-Bench 2.1 Security).
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Remediacion automatizada de CVEs en pipelines de seguridad: el modelo diagnostica la vulnerabilidad en un contenedor aislado, escribe el parche multi-fichero y verifica que el PoC queda bloqueado, integrándose en flujos de revision de parches con verificacion determinista en Docker.
-- Auditoria de codigo de terceros en entornos air-gapped: al ejecutarse en una GPU unica dentro del VPC propio (FP8, contexto de 131.072 tokens), permite analizar repositorios completos sin exfiltracion de codigo a servicios externos.
-- Generacion de parches en produccion con validacion de tests: el modelo comprueba que las suites upstream siguen verdes tras el parche, lo que lo hace adecuado para pipelines de CI/CD que requieran correcciones con verificación doble (PoC bloqueado + tests pasando).
-- Analisis de seguridad de sistemas propietarios: los resultados en Terminal-Bench 2.1 Security (40,9% frente a 36,4% del modelo base) indican transferencia fuera de distribucion a tareas de seguridad de sistemas de terceros, como configuracion de servidores web o recuperacion de contrasenas.
-- Formacion y evaluacion de equipos de seguridad: las trayectorias de ejemplo (CVE-2025-64186 en Go, CVE-2020-16587 en C++) muestran razonamiento paso a paso reutilizable como material didactico o como referencia de parches correctos.
-- Correccion de fallos en lenguajes de sistemas (C, C++, Go, Rust, entre otros): el autor declara mejora estricta en 7 de 8 lenguajes de programacion sin regresiones, lo que lo hace util para equipos con bases de codigo heterogeneas.
+- Remediacion automatizada de CVEs en pipelines de seguridad: el modelo puede recibir un repositorio vulnerable en un contenedor, diagnosticar el fallo, generar un parche multi-archivo y verificar con PoC y tests que la correccion es valida, integrándose en flujos de triaje de vulnerabilidades.
+- Revision de codigo de seguridad en CI/CD: con 131.072 tokens de contexto puede analizar diffs y archivos completos de repositorios grandes, detectando patrones de vulnerabilidad y proponiendo parches antes del merge.
+- Agente de respuesta a incidentes en VPC air-gapped: al ejecutarse en una sola GPU H200/Blackwell/Hopper en FP8 sin exfiltracion de codigo, es adecuado para entornos regulados donde no se puede enviar codigo a APIs externas.
+- Generacion de parches para dependencias de terceros: el modelo esta entrenado específicamente en CVEs upstream reales, por lo que puede aplicarse a la remediacion de bibliotecas open source con verificacion determinista.
+- Evaluacion de seguridad de sistemas: transferencia a Terminal-Bench 2.1 Security (40.9% vs 36.4% del base) lo hace util para tareas de hardening, recuperacion de credenciales y configuracion segura de servicios.
+- Formacion y benchmark interno de equipos de AppSec: el adaptador y el dataset guardian-cve-rl-v2 permiten reproducir evaluaciones de remediacion con verificadores de exploit, sirviendo como referencia para medir mejoras de modelos propios.
+- Auditoria de codigo en lenguajes multiples: mejora reportada en 7 de 8 lenguajes de programacion sin regresiones, util para equipos con stacks heterogeneos (Go, Python, C, etc.).
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Guardian 27B | Qwen/Qwen3.8-27B (base) | Notas |
+| Benchmark | Guardian 27B | Qwen/Qwen3.8-27B | Diferencia |
 |---|---|---|---|
-| Remediacion CVE real (Pass@1 valido para ambos, n=49) | 42,9% | 16,3% | +26,5 pp; McNemar p=0,00235 |
-| Remediacion CVE real (reward >= 1.0, n=49) | 42,9% | 14,3% | p=0,00052 |
-| Tasa de exito global (93 tareas) | 40,9% (38/93) | no disponible | — |
-| LiveCVEBench | 41,7% | 20,8% | +20,8 pp |
-| PatchEval | 46,2% | 0,0% | +46,2 pp |
-| SEC-bench | 41,7% | 25,0% | +16,7 pp |
-| Frente a Qwen3.8-27B-super-adapter (n=82) | 40,2% | 28,0% | +12,2 pp; McNemar p=0,03088 |
-| Frente a Prior Hybrid RL Baseline R0 (n=93) | 40,9% | 28,0% | +12,9 pp; McNemar p=0,00418 |
-| Terminal-Bench 2.1 Security (22 tareas) | 40,9% (9/22) | 36,4% (8/22) | 0% solapamiento con entrenamiento |
-| Terminal-Bench 2.1 Security (20 tareas antes del limite de 45 min) | 45,0% (9/20) | 35,0% (7/20) | +10,0 pp |
+| CVEs reales emparejados (n=49, Pass@1) | 42.9% | 16.3% | +26.5 pp (p=0.00235) |
+| CVEs reales emparejados (reward >= 1.0) | 42.9% | 14.3% | +28.6 pp (p=0.00052) |
+| Suite completa 93 tareas (valid pass rate) | 40.9% (38/93) | no disponible | no disponible |
+| LiveCVEBench | 41.7% | 20.8% | +20.8 pp |
+| PatchEval | 46.2% | 0.0% | +46.2 pp |
+| SEC-bench | 41.7% | 25.0% | +16.7 pp |
+| Terminal-Bench 2.1 Security (22 tareas) | 40.9% (9/22) | 36.4% (8/22) | +4.5 pp |
+| Terminal-Bench 2.1 Security (20 tareas <45 min) | 45.0% (9/20) | 35.0% (7/20) | +10.0 pp |
+
+Comparativas adicionales reportadas por el autor: +12.2 pp sobre Qwen3.8-27B-super-adapter (40.2% vs 28.0%, n=82, p=0.03088) y +12.9 pp sobre el baseline Hybrid RL R0 (40.9% vs 28.0%, n=93, p=0.00418).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el modelo base es de 27B parametros y se menciona despliegue en FP8, lo que sugiere del orden de 27-30 GB en FP8 (estimacion no confirmada por el autor).
-- GPU recomendadas: H200 (usada para entrenamiento y evaluacion), Blackwell y Hopper (declaradas para despliegue en FP8).
-- Cabe en GPU consumer: no confirmado; por tamano (27B) requeriria cuantizaciones agresivas no documentadas en la informacion disponible.
-- Opciones de despliegue: vLLM (mencionado explicitamente, previa fusion en dos pasos con merge_lora_fp32.py o merge_and_serve.sh); no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; se menciona un limite de 45 minutos por tarea en H200 para Terminal-Bench 2.1 Security.
+- VRAM estimada: el modelo se sirve en FP8 sobre una unica GPU; el repo ocupa 37.8 GB (adaptador + pesos asociados). Para el modelo base en FP8 se estima aproximadamente 27-30 GB de VRAM, aunque el autor no publica cifra exacta.
+- GPU recomendadas: H200 (entrenamiento y evaluacion reportados), Blackwell y Hopper para despliegue en FP8 segun el autor.
+- Cabe en consumer GPU: no disponible; 27B en FP8 excede la VRAM de GPUs consumer habituales (RTX 4090 con 24 GB).
+- Opciones de despliegue: vLLM tras fusion en dos pasos con merge_lora_fp32.py o merge_and_serve.sh. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. En evaluacion se aplico un limite de 45 minutos por tarea en H200 para Terminal-Bench.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en remediacion CVE | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Guardian 27B | 27B (adaptador LoRA) | 131.072 | 42,9% (n=49) | Apache-2.0 | Hugging Face, 12 descargas |
-| Qwen/Qwen3.8-27B | 27B | no disponible | 16,3% (n=49) | no disponible en la informacion | Modelo base publico |
-| Qwen3.8-27B-super-adapter | 27B (adaptador) | no disponible | 28,0% (n=82) | no disponible en la informacion | Hugging Face (harness-hub) |
-| Prior Hybrid RL Baseline (R0) | no disponible | no disponible | 28,0% (n=93) | no disponible en la informacion | Referencia interna del autor |
+| Guardian 27B | 27B (base) + LoRA | 131.072 | Remediacion de vulnerabilidades | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B | 27B | no disponible | Modelo generalista | no disponible en la informacion | Hugging Face |
+| harness-hub/Qwen3.8-27B-super-adapter | adaptador sobre Qwen3.8-27B | no disponible | Post-entrenamiento generalista | no disponible en la informacion | Hugging Face |
+| northwood-systems/judge (Judge 4B) | 4B | no disponible | Modelo hermano de evaluacion | no disponible en la informacion | Hugging Face |
+
+No se dispone de comparativas con otros modelos especializados en ciberseguridad de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- Es un adaptador LoRA, no un modelo completo: requiere fusion en dos pasos con el modelo base y el super-adapter antes de servirse; un uso incorrecto del proceso de fusion puede degradar el rendimiento.
-- Los benchmarks son autoinformados por el autor; no se han identificado evaluaciones independientes.
-- El numero de descargas (12) y likes (0) es muy bajo, lo que limita la evidencia de uso en produccion por terceros.
-- Riesgo de alucinacion inherente a los modelos de lenguaje: los parches generados deben validarse siempre con verificacion determinista (Docker, PoC, tests) antes de aplicarse.
+- El modelo esta especializado en remediacion de vulnerabilidades y sistemas de seguridad; su rendimiento en tareas generales fuera de ese dominio no esta documentado.
+- Idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta evaluado.
+- Requiere fusion en dos pasos (base Qwen3.8-27B + super-adapter + adaptador Guardian) antes de servir; no es un modelo autonomo listo para cargar directamente.
+- Riesgo de alucinacion en generacion de parches: aunque la evaluacion usa verificadores deterministas de exploit y tests, en produccion sin verificacion automatica los parches pueden ser incorrectos o incompletos.
+- El despliegue en FP8 requiere GPUs Hopper o Blackwell; no hay soporte documentado para cuantizaciones de menor precision (GGUF, 4-bit) ni para GPUs consumer.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales documentadas, pero el autor no detalla obligaciones de atribucion especificas mas alla de la licencia estandar.
+- Los resultados de benchmarks provienen del autor y de evaluaciones con harness especifico (harbor==0.27.0, opencode@1.18.35); pueden no reproducirse en otros entornos.
 - Sesgos conocidos: no disponibles en la informacion proporcionada.
-- El contexto de 131.072 tokens se declara en FP8; no se detalla el comportamiento en otras cuantizaciones.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.8-27B y el super-adapter pueden tener condiciones propias no detalladas en esta ficha.
-- El entrenamiento se realizo en una unica H200; el rendimiento en otras GPU (especialmente consumer) no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/northwood-systems/guardian-27b
-- Dataset: https://huggingface.co/datasets/northwood-systems/guardian-cve-rl-v2
-- Codigo de entrenamiento y evaluacion: https://github.com/andrewliu96/halo
-- Competicion White Circle Halo: https://github.com/whitecircle/halo
+- Modelo en Hugging Face: https://huggingface.co/northwood-systems/guardian-27b
+- Informe tecnico: https://huggingface.co/northwood-systems/guardian-27b/blob/main/Guardian_27B_Technical_Report.pdf
+- Writeup interactivo: https://guardian-benchmark-atlas.lovable.app
+- Web de Northwood Systems: https://northwoodsystems.ai
+- Dataset Guardian-CVE-RL v2: https://huggingface.co/datasets/northwood-systems/guardian-cve-rl-v2
+- Codigo de entrenamiento y evaluacion: https://github.com/andrewliu96/halo/tree/guardian-27b
+- Resultados de evaluacion: https://huggingface.co/northwood-systems/guardian-27b/tree/main/eval_results
 - Modelo hermano Judge 4B: https://huggingface.co/northwood-systems/judge
-- Web del autor: https://northwoodsystems.ai
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Super-adapter: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
+- Licencia: https://huggingface.co/northwood-systems/guardian-27b/blob/main/LICENSE
+- Competicion White Circle Halo: https://github.com/whitecircle/halo
+- Script de fusion: https://huggingface.co/northwood-systems/guardian-27b/blob/main/merge_lora_fp32.py
+- Script de fusion y despliegue: https://huggingface.co/northwood-systems/guardian-27b/blob/main/merge_and_serve.sh

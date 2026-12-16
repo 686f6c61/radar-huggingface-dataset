@@ -5,7 +5,7 @@
   "author": "Kujirachan",
   "url": "https://huggingface.co/Kujirachan/Qwen4-35B-A3B-CHiPS-Abliterated-GGUF",
   "created_at": "2026-12-04T10:35:21.000Z",
-  "updated_at": "2026-12-04T16:36:49.000Z",
+  "updated_at": "2026-12-15T11:01:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,101 +2,107 @@
 
 ## Resumen
 
-Inkling-2-Mini-MLX es un motor de inferencia para Apple Silicon publicado por el usuario balllvin en Hugging Face, empaquetado como repositorio MLX que ejecuta los pesos oficiales de `thinkingmachines/Inkling-2-Mini` sin modificarlos. No es un modelo nuevo, sino una implementación optimizada: incluye kernels nativos para Metal 4, scripts de instalación, tests y un servidor compatible con la API de OpenAI (`/v1/chat/completions`, `/v1/models`, `/health`). El objetivo declarado es acelerar entre 1,88x y 7,68x la inferencia local del modelo base en Mac respecto a runners MLX convencionales.
+Inkling-2-Mini-MLX es un port y runtime de inferencia local para Apple Silicon del modelo `thinkingmachines/Inkling-2-Mini`, desarrollado por el usuario `balllvin`. No es un modelo entrenado desde cero: redistribuye el checkpoint oficial de Thinking Machines Lab sin modificar y lo acompaña de un motor propio (`inkling-mac`, anteriormente `inkling-mlx`) con kernels Metal 4, Apple Neural Engine (ANE) y MLX, expuesto mediante una API compatible con OpenAI (`/v1/chat/completions`, `/v1/models`, `/health`).
 
-El modelo subyacente, Inkling-2-Mini, es un transformer con mezcla de expertos (MoE) que, segun la model card, ocupa aproximadamente 20,2 GB en pesos mixtos NVFP4/MXFP8/BF16 y utiliza un decodificador especulativo integrado (`mtp.safetensors`, 3 capas). El motor ejecuta 3 pasadas de bucle y 48 visitas de capa por token, con una caché KV BF16 sin cuantizar de hasta 256k tokens.
+El modelo base emplea una arquitectura MoE con un bucle de tres pasadas (48 visitas de capa por token), expertos cuantizados en NVFP4 y MXFP8, caché KV en BF16 de 256k tokens y un drafter especulativo integrado de tres capas (`mtp.safetensors`). El repositorio es relevante porque los runners estándar de Mac rinden mal sobre esta arquitectura: el proyecto documenta mejoras de hasta 4,6x en generación de un solo agente (120 tok/s), 7,7x en throughput por lotes (hasta 335 tok/s con B=64) y casi 2x en prefill en frío de 16k tokens.
 
-La relevancia de esta ficha es doble: por un lado documenta una optimización de inferencia muy concreta para hardware Apple M5; por otro, advierte de que el repositorio es un espejo solo de código (sin binarios de pesos duplicados) y de que el modelo base se descarga por separado. La licencia declarada del repositorio es MIT, mientras que la model card cita Apache 2.0 para los pesos base oficiales, una discrepancia que conviene verificar antes de un uso comercial.
+El objetivo declarado es la inferencia local rápida y sin coste de API para flujos multiagente en Mac, con fidelidad numérica verificada frente a PyTorch Transformers (KL = 2,48e-10). El checkpoint pesa aproximadamente 20,2 GB y requiere al menos 25 GB de SSD libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Inkling-2-Mini); motor de inferencia MLX con kernels Metal 4 |
+| Arquitectura | Transformer MoE con bucle de 3 pasadas (48 visitas de capa por token); drafter especulativo MTP de 3 capas |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE; numero de expertos y activacion no especificados) |
-| Longitud de contexto | hasta 256k tokens (caché KV BF16 sin cuantizar) |
-| Tipos de cuantizacion | pesos mixtos NVFP4 / MXFP8 / BF16 en el checkpoint base; KV cache en BF16 sin cuantizar |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (repositorio); la model card cita Apache 2.0 para los pesos base oficiales |
-| Formato de pesos | safetensors (`model-00001-of-00001.safetensors` ~19,53 GB; `mtp.safetensors` ~0,64 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 256k tokens (caché KV BF16 sin cuantizar) |
+| Tipos de cuantizacion | Pesos mixtos NVFP4 / MXFP8 / BF16 en el checkpoint oficial; no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (`en` en la model card) |
+| Licencia | MIT (el repositorio); los pesos base se citan como Apache 2.0 |
+| Formato de pesos | Safetensors (`model-00001-of-00001.safetensors`, ~19,53 GB; `mtp.safetensors`, ~0,64 GB) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo: redistribuye y optimiza la ejecucion de `thinkingmachines/Inkling-2-Mini`, un transformer con capas MoE cuyo detalle de entrenamiento (numero de tokens, composicion del dataset, fases de RLHF o DPO) no se documenta en la informacion disponible. Lo que si se describe con precision es la ruta de inferencia: 3 pasadas de bucle y 48 visitas de capa por token, pesos mixtos NVFP4/MXFP8/BF16 y un drafter especulativo de 3 capas (`mtp.safetensors`) que el runner convencional de MLX dejaba sin usar.
+El modelo base es un MoE con una innovación estructural poco habitual: un bucle de tres pasadas que reutiliza el mismo bloque de capas, de modo que cada token atraviesa 48 visitas de capa. Los expertos están almacenados en precisión mixta NVFP4 y MXFP8, mientras que la caché KV se mantiene en BF16 sin cuantizar hasta 256k tokens. El checkpoint incluye un drafter especulativo de tres capas (`mtp.safetensors`) que el runtime aprovecha para decodificación especulativa con muestreo de rechazo.
 
-Las innovaciones tecnicas del motor son las que justifican el repositorio: decodificacion especulativa en un unico command buffer de GPU para lotes B=1..4, eliminacion de los cuellos de botella de ordenacion de `SwitchGLU` en MoE, reduccion de lecturas redundantes de `lm_head`, sustitucion de mascaras de atencion densas en prefill y aumento de `max_ops_per_cb` (el baseline usaba 50) para evitar vaciados frecuentes de command buffer. El autor declara paridad numerica con PyTorch Transformers con una divergencia KL de 2,48e-10.
+Este repositorio no entrena el modelo: es un finetune/port declarado sobre `thinkingmachines/Inkling-2-Mini` y ejecuta el checkpoint "exactamente sin modificar", con las mismas tres pasadas, la misma precisión y el mismo drafter. El trabajo técnico está en el runtime: unificación de draft, verificación y rejection sampling de GPU en un único command buffer de Metal, kernels propios para Metal 4 y ANE, gestión de buffers de comando sin flush ilimitado, máscaras de atención de prefill compactas y corrección del colapso de throughput en lotes con contexto largo (de 1,87 a 93,12 tok/s en 16k con B=4). No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno sobre una API HTTP/SSE compatible con OpenAI.
-- Tool calling / function calling en formato OpenAI (soportado de forma explicita en el servidor).
-- Razonamiento agente de varios pasos, optimizado para 1-4 agentes concurrentes en local.
-- Decodificacion especulativa con el drafter `mtp.safetensors` integrado (hasta 120 tok/s en un solo agente con herramientas y temperatura 0).
-- Procesamiento por lotes de hasta B=64 en contextos cortos (512 tokens) sin swap en 64 GB de memoria unificada.
-- Prefill de prompts largos: 16k tokens con TTFT de 11,14 s (1.464 tok/s servidos).
-- Vision: el modelo base dispone de encoder de vision, pero el servidor MLX no conecta esas entradas; no hay soporte de imagen en esta implementacion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto en inglés con razonamiento y modo de pensamiento (etiquetas think en el modelo base).
+- Soporte de tool calling / function calling con API compatible con OpenAI.
+- Ejecución multiagente local: el runtime está optimizado para B=1..4 y escala hasta B=64.
+- Decodificación especulativa integrada con el drafter MTP, con salida greedy byte-idéntica al baseline.
+- Contexto largo: recuperación tipo needle verificada hasta 250k tokens (2/2 aciertos) y prefill en frío de 16k.
+- Capacidades matemáticas: 96-98% en GSM8K-50 según las pruebas del autor.
+- No se ha integrado el codificador de visión en este servidor MLX; la generación es solo de texto.
+- Compatibilidad con adaptador opcional `balllvin/BS-0.5-Mini` para el harness BS / DeepSeek Harness PTC.
 
 ## Casos de uso
 
-- Agente de codigo local en Mac: el motor mantiene hasta 120 tok/s en un unico agente con tool calling a temperatura 0, lo que permite ciclos de edicion-ejecucion-prueba sin salir del portatil ni pagar API en la nube.
-- Asistentes personales con contexto largo: con 64 GB de memoria unificada se puede mantener una cache KV BF16 de 256k tokens, suficiente para analizar repositorios completos o documentacion extensa en una sola sesion.
-- Ejecucion de varios agentes en paralelo: 4 agentes concurrentes a 117,68 tok/s agregados (27,59 tok/s por stream) permiten orquestar subtareas independientes (busqueda, sintesis, revision) en una sola maquina.
-- Procesamiento por lotes de prompts: con B=32 a 277 tok/s agregados y B=64 a 335 tok/s en contextos de 512 tokens, es viable clasificar, resumir o extraer datos de lotes de documentos pequenos en local.
-- Prefill de contextos largos para analisis de codigo: el TTFT de 11,14 s para 16k tokens y los 93,12 tok/s agregados en 4 streams con ese contexto permiten revisar pull requests o ficheros grandes con latencia interactiva.
-- Servidor de inferencia compatible con OpenAI para herramientas existentes: al exponer `/v1/chat/completions` y `/v1/models`, se puede apuntar un cliente ya escrito para la API de OpenAI al servidor local sin cambiar codigo.
-- Prototipado y evaluacion de modelos MoE en Apple Silicon: los scripts, tests y el playbook de optimizacion incluidos sirven para medir y reproducir las cifras de rendimiento en un M5.
+- Asistente de código local en Mac: el modelo puede atender peticiones de generación y refactorización con tool calling a través de `/v1/chat/completions`, integrándose en editores o CLIs que hablan el protocolo OpenAI sin coste de API.
+- Flujos multiagente en estación de trabajo: con 4 agentes concurrentes a ~117,7 tok/s agregados y 27,59 tok/s por stream, es viable orquestar varios agentes (planificador, ejecutor, revisor) en una sola máquina con 64 GB de memoria unificada.
+- Procesamiento de documentos largos: la ventana de 256k tokens y la recuperación needle verificada hasta 250k permiten resumir o consultar contratos, informes o bases de código extensas sin trocear en exceso.
+- Servicio de inferencia por lotes en local: con B=32 a 277 tok/s y B=64 a 335 tok/s (41,3 GB de pico, sin swap), sirve para generar borradores masivos, clasificación o extracción estructurada en lotes nocturnos.
+- Agente con herramientas en tiempo real: la decodificación especulativa con MTP alcanza 120 tok/s en B=1 a temperatura 0, adecuada para bucles de razonamiento con llamadas a herramientas donde la latencia percibida importa.
+- Evaluación e investigación de arquitecturas MoE con bucle: al ejecutar el checkpoint sin modificar y con fidelidad logit a logit frente a PyTorch (KL = 2,48e-10), sirve como banco de pruebas reproducible de cuantización NVFP4/MXFP8 en Apple Silicon.
+- Integración en pipelines de agentes tipo harness: el adaptador `BS-0.5-Mini` y el modo PTC de DeepSeek Harness permiten desplegar equipos de agentes con `inkling-mac serve --adapter`.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son de rendimiento de inferencia, no de calidad del modelo. Mediciones en MacBook Pro `Mac17,9` con Apple M5 Pro (18 nucleos de CPU, 20 de GPU, Metal 4), 64 GB de memoria unificada, macOS 26.5.1 y MLX 0.32.4:
+Mediciones del autor en MacBook Pro (Mac17,9), Apple M5 Pro (18 núcleos CPU, 20 núcleos GPU, Metal 4), 64 GB de memoria unificada, macOS 26.5.1, MLX 0.32.4:
 
-| Carga de trabajo | Baseline | inkling-mlx | Mejora |
+| Carga de trabajo | Antes (baseline) | Despues (`inkling-mlx`) | Mejora |
 |---|---:|---:|---:|
-| Usuario unico (B=1, ctx=512) | 25,98 tok/s | 48,97 tok/s | 1,88x |
-| Agente con herramientas (B=1, MTP, T=0,0) | 25,98 tok/s | 120,19 tok/s | 4,63x |
-| 4 agentes concurrentes (B=4, MTP, ctx=512) | 39,31 tok/s agg | 117,68 tok/s agg | 2,99x |
-| 32 streams concurrentes (B=32, ctx=512) | 36,10 tok/s agg | 277,11 tok/s agg | 7,68x |
-| Lote maximo (B=64, ctx=512) | OOM / colapso | 335,48 tok/s agg (41,3 GB pico) | no disponible |
-| TTFT prompt frio de 16k (B=1) | 20,58-21,4 s | 11,14 s (1.464,3 tok/s) | 1,85x-1,92x |
-| Decodificacion 16k con 4 streams (B=4) | 1,87 tok/s agg | 93,12 tok/s agg | 49,8x |
+| Usuario unico (B=1, sin MTP, ctx=512) | 25,98 tok/s (`mlx-vlm` estandar) | 48,97 tok/s | 1,88x |
+| Agente unico con herramientas (B=1, MTP, T=0,0) | 25,98 tok/s | 120,19 tok/s | 4,63x |
+| 4 agentes concurrentes (B=4, MTP, ctx=512) | 39,31 tok/s agregados | 117,68 tok/s agregados (27,59/stream) | 2,99x |
+| 32 streams concurrentes (B=32, ctx=512) | 36,10 tok/s agregados | 277,11 tok/s agregados (8,75/stream) | 7,68x |
+| Lote maximo (B=64, ctx=512) | OOM / colapso | 335,48 tok/s agregados (41,3 GB pico, 0 swap) | no disponible |
+| TTFT de prompt frio de 16k (B=1) | 20,58-21,4 s | 11,14 s (1.464,3 tok/s) | 1,85x-1,92x |
+| Decodificacion fria de 16k con 4 streams (B=4) | 1,87 tok/s agregados | 93,12 tok/s agregados (23,28/stream) | 49,8x |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Calidad: KL = 2,48e-10 frente a PyTorch Transformers, 16/16 en top-1 de chat, 96-98% en GSM8K-50 y 2/2 en recuperación needle hasta 250k tokens. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada: 16-24 GB no soportado (el runtime residente de texto y MTP supera los 20 GB antes de la cache KV); 32 GB es el minimo (B=1, contexto de 16k-32k, con `--no-mtp --cache-limit-gb 2.0`); 48 GB admite B=1..4 con MTP hasta 64k-128k o B=1 hasta 256k sin MTP; 64 GB es la configuracion recomendada y probada (256k de contexto con MTP, ~29,6 GiB activos y ~38,6 GB de pico, sin swap).
-- Almacenamiento: al menos 25 GB libres en SSD para la descarga de ~20,2 GB.
-- GPU: el motor esta afinado para Apple M5 (aceleradores neuronales Metal 4 por nucleo). En M1-M4 o macOS anterior a 26 hay que usar `--skip-build` para el fallback puro de MLX. No se mencionan GPU NVIDIA (A100, H100, RTX 4090) como plataforma soportada.
-- Software: macOS 26+ con Xcode Command Line Tools y Python 3.11-3.13 (o `uv`) para Metal 4 nativo; macOS 14+ en Apple Silicon para el fallback MLX.
-- Despliegue: servidor HTTP/SSE compatible con OpenAI incluido en el repositorio; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver la tabla de benchmarks; en el hardware de referencia, 48,97 tok/s en single-stream y hasta 335,48 tok/s agregados en B=64.
+- VRAM/memoria: checkpoint de ~20,2 GB; se recomiendan al menos 25 GB de SSD libre. El pico medido en B=64 es de 41,3 GB de memoria unificada sin swap.
+- Tiers de memoria unificada documentados: 16-24 GB aparece como "no soportado" en la tabla de la model card (el texto disponible se corta en ese punto); 64 GB es la configuración verificada.
+- GPU objetivo: Apple M5 (aceleradores neuronales por núcleo de Metal 4 / NAX). En M1-M4 o macOS anterior a 26 hay que usar `--skip-build` para el fallback MLX puro.
+- No cabe en GPU consumer NVIDIA: el runtime es exclusivo de Apple Silicon (MLX + Metal 4 + ANE).
+- Despliegue: servidor HTTP/SSE compatible con OpenAI mediante `inkling-mac serve`; descarga con `inkling-mac download` o `--model thinkingmachines/Inkling-2-Mini`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: 120,19 tok/s en B=1 con MTP, 117,68 tok/s agregados en B=4, 335,48 tok/s en B=64; TTFT de 11,14 s para 16k en frío y 1.739 tok/s en proceso a 4k.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-MLX (este) | no disponible (MoE) | 256k | 48,97-335,48 tok/s segun lote en M5 Pro 64 GB | MIT (repo); Apache 2.0 citada para pesos base | Hugging Face + GitHub, codigo sin pesos |
-| Inkling-2-Mini (base, stock `mlx-vlm`) | no disponible (MoE) | 256k | 25,98-39,31 tok/s en el mismo hardware | Apache 2.0 (segun model card) | Hugging Face |
-| Runners MLX genericos para MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-MLX (este) | no disponible (checkpoint ~20,2 GB) | 256k | 120 tok/s B=1 MTP en M5 Pro 64 GB; 335 tok/s B=64 | MIT (repo); pesos base Apache 2.0 | Hugging Face + GitHub |
+| thinkingmachines/Inkling-2-Mini | no disponible | 256k | Baseline de referencia del port | Apache 2.0 | Hugging Face |
+| balllvin/BS-0.5-Mini (adaptador) | no disponible | no disponible | Adaptador para harness BS / DeepSeek Harness PTC | no disponible | Hugging Face |
+| Otros modelos MoE locales en Apple Silicon | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada; la comparativa se limita al modelo base y su runner de referencia.
+No se dispone de datos de benchmarks comparativos frente a alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un espejo solo de codigo: no contiene los pesos. Al lanzarlo descarga o carga `thinkingmachines/Inkling-2-Mini` por separado (~20,2 GB).
-- El soporte de vision del modelo base no esta conectado en este servidor MLX; solo hay texto y tool calling.
-- Hardware muy restringido: 16-24 GB de memoria unificada no es viable y en M1-M4 o macOS anterior a 26 se pierde la ruta Metal 4 optimizada.
-- Las cifras de rendimiento proceden de un unico equipo (M5 Pro, 64 GB) y de mediciones del propio autor; no hay verificacion independiente en la informacion disponible.
-- Discrepancia de licencia: el repositorio declara MIT y la model card cita Apache 2.0 para los pesos base. Conviene confirmar los terminos aplicables antes de un uso comercial.
-- No se han publicado benchmarks de calidad (razonamiento, codigo, matematicas) ni evaluaciones de sesgo o alucinacion; se desconoce el comportamiento del modelo base en esos aspectos.
-- Idiomas soportados no documentados; no se puede garantizar calidad fuera del ingles sin evaluacion propia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, sin historial de mantenimiento ni comunidad que lo respalde.
+- Solo inglés: la model card declara únicamente `en`; no hay soporte multilingüe documentado.
+- Solo texto: el codificador de visión existe en el modelo base pero no está conectado en este servidor MLX.
+- Hardware muy específico: el rendimiento anunciado se midió en Apple M5 Pro con 64 GB y macOS 26.5.1; en M1-M4 o versiones anteriores de macOS el rendimiento será inferior y requiere el fallback MLX.
+- Tiers de 16-24 GB de memoria unificada aparecen como no soportados en la documentación disponible.
+- Riesgo de alucinación: no se documentan evaluaciones de factualidad ni de seguridad; las métricas publicadas son de velocidad y de calidad relativa al baseline.
+- Licencia: el repositorio es MIT, pero los pesos base se atribuyen a Apache 2.0; conviene verificar las condiciones del checkpoint original antes de uso comercial.
+- Dependencia de componentes de terceros: el runtime ANE está adaptado de `paoloanzn/ane-native`, con avisos en `THIRD_PARTY_NOTICES.md`.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte comunitario limitados.
+- El nombre del proyecto cambió de `inkling-mlx` a `inkling-mac`; el entry point antiguo se mantiene como alias de compatibilidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/balllvin/Inkling-2-Mini-MLX
-- Repositorio GitHub del motor: https://github.com/Balllvin/inkling-mlx
-- Pesos base oficiales: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Playbook de optimizacion incluido: `skills/mlx-apple-silicon-inference/SKILL.md` (dentro del repositorio)
+- Hugging Face (este repositorio): https://huggingface.co/balllvin/Inkling-2-Mini-MLX
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- GitHub del runtime: https://github.com/Balllvin/inkling-mac
+- Adaptador BS Code / DeepSeek Harness: https://huggingface.co/balllvin/BS-0.5-Mini
+- Repositorio BS: https://github.com/Balllvin/BS
+- Runtime ANE de terceros: https://github.com/paoloanzn/ane-native
+- Playbook de optimización: `skills/mlx-apple-silicon-inference/SKILL.md` (dentro del repositorio)
+- Atribuciones: `THIRD_PARTY_NOTICES.md` (dentro del repositorio)

@@ -2,110 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-HTR-SO4 es una cuantizacion calibrada del modelo Qwen4-35B-A3B (un transformer de mezcla de expertos, MoE, de 35 mil millones de parametros totales con unos 3 mil millones activos por token) publicada por el usuario hstolte. No es un checkpoint estandar de Transformers ni un GGUF: es un formato propietario del runtime HTR, disenado especificamente para ejecutar inferencia en NPUs AMD XDNA2 combinadas con CPUs Zen 5 en plataformas Strix Halo, sin usar GPU.
+Qwen4-35B-A3B-HTR-SO4 es un checkpoint cuantizado del modelo MoE Qwen/Qwen4-35B-A3B, publicado por el usuario hstolte. No es un modelo nuevo entrenado desde cero, sino una recalibración del modelo base pensada para ejecutarse en rutas de inferencia sin GPU: concretamente en NPU AMD XDNA2 (AIE2P) combinadas con CPU Zen 5 AVX-512 sobre plataformas Strix Halo. El autor empaqueta el modelo con un runtime propio (HTR-XDNA2-server) y un codec de cuantización denominado HTR-SO4.
 
-El objetivo del autor es eliminar la dependencia de VRAM de GPU en la ruta de inferencia. Para ello combina un backbone cuantizado a 5 bits (esquema SO4-K5.0, 5.000 bits por peso) con expertos enrutados a 3 bits (SO4-K3.0, 3.000 bits por peso), mantiene las embeddings por capa (PLE) en BF16 sin cuantizar y las transmite por streaming desde NVMe, e incorpora un drafter especulativo MTP nativo. El resultado declarado son 16.04 GB de pesos residentes activos y 0 GB de VRAM de GPU.
+La propuesta técnica combina un backbone cuantizado a 5 bits (SO4-K5.0) con expertos enrutados MoE a 3 bits (SO4-K3.0), embeddings por capa (PLE) en BF16 transmitidos desde NVMe y un borrador especulativo MTP nativo. El resultado declarado es de aproximadamente 16 GB de pesos residentes en RAM de host y 0 GB de VRAM de GPU, con un sidecar PLE de unos 41 GB en SSD. El repositorio ocupa 82 GB y se publica bajo licencia Apache 2.0.
 
-Es relevante ahora porque demuestra una ruta practica de despliegue local de un MoE de 35B en hardware de consumo sin GPU discreta, con un servidor compatible con la API de OpenAI. La licencia es Apache 2.0 y el modelo base es Qwen4-35B-A3B. El repositorio ocupa 81.9 GB y acumula 798 descargas.
+Su relevancia radica en que demuestra una vía práctica de inferencia local de un MoE de 35B parámetros totales con 3B activos sin depender de GPU, algo inusual en el ecosistema y orientado a estaciones de trabajo con NPU y almacenamiento NVMe rápido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen4-35B-A3B), con 256 expertos enrutados; cuantizacion HTR-XDNA-SO4-K5bb-K3moe |
-| Parametros totales | 35B (modelo base) |
-| Parametros activos | 3B (modelo base A3B) |
-| Longitud de contexto | no disponible (el runtime menciona `--max-seq 20480` en pruebas) |
-| Tipos de cuantizacion | SO4-K5.0 a 5.000 BPW en backbone (L=11, V=2, S_CB=32); SO4-K3.0 a 3.000 BPW en expertos MoE (L=11, V=4, S_CB=24); PLE en BF16 sin cuantizar (sidecar); tabla PLE `lm4` opcional a 4 bits |
-| Idiomas soportados | en, zh, multilingual |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); cuantizacion HTR-XDNA-SO4-K5bb-K3moe |
+| Parametros totales | 35B (segun nombre del modelo base) |
+| Parametros activos | 3B (segun nombre del modelo base); 256 expertos enrutados |
+| Longitud de contexto | No disponible de forma explicita; la model card menciona pruebas a 16K, 32.6K y prefijos de 11K |
+| Tipos de cuantizacion | SO4-K5.0 (5.000 BPW) en 164 matrices del backbone; SO4-K3.0 (3.000 BPW) en los 256 expertos MoE; tabla PLE en 4-bit lm4 (16 centroides Lloyd-Max), FP8G o BF16 |
+| Idiomas soportados | Ingles, chino, multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | HTR propietario (no GGUF, no safetensors estandar); shards `.bin` de pesos MoE y PLE (`ple_bf16_00..07.bin`) |
+| Formato de pesos | Formato propietario HTR (shards `.bin` y `.q4snap`), no es GGUF ni Transformers directo; sidecar PLE en BF16 (`ple_bf16_00..07.bin`) y tabla `ple_lm4` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos enrutados y aproximadamente 3B parametros activos por token sobre 35B totales. Sobre esa base, el checkpoint HTR-SO4 aplica una cuantizacion por bloques con codebooks tipo trellis: 5 bits por peso en las 164 matrices del backbone y 3 bits por peso en los 256 expertos enrutados. Las embeddings por capa (PLE) se mantienen en BF16 y se sirven como sidecar de 40.96 GB transmitido bajo demanda desde SSD mediante la libreria `libqwen4_ple_ssd.so`, con una cache LRU de filas calientes de 2 GiB.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos, con 256 expertos enrutados. Sobre ese base, el autor aplica una cuantizacion calibrada especifica: el backbone (164 matrices) se cuantiza a 5.000 bits por peso con el esquema SO4-K5.0 (parametros L=11, V=2, S_CB=32) y los expertos MoE a 3.000 bits por peso con SO4-K3.0 (L=11, V=4, S_CB=24). Los embeddings por capa (PLE) se mantienen sin cuantizar en BF16 como sidecar transmitido por NVMe, o bien en una tabla 4-bit `lm4` de 16 centroides Lloyd-Max que se incluye en el repo y se selecciona por defecto.
 
-El checkpoint incorpora un drafter especulativo MTP nativo (0.37 GB) que permite decodificacion especulativa con tasas de aceptacion declaradas del 62-76% en modo greedy. El autor no detalla en la informacion disponible el volumen ni la composicion de los datos de entrenamiento del modelo base, ni si hubo RLHF o DPO; esos datos corresponden a la model card original de Qwen4-35B-A3B, no incluida aqui. La innovacion tecnica destacable es el propio esquema de cuantizacion HTR y el pipeline NPU + CPU con streaming de PLE, que evita asignar VRAM de GPU.
+La innovacion principal no esta en el entrenamiento sino en el pipeline de ejecucion: el runtime HTR-XDNA2-server ejecuta el modelo sobre NPU AMD XDNA2 (AIE2P) de 32 nucleos y CPU Zen 5 AVX-512 de 16 nucleos, con decodificacion especulativa MTP nativa (hasta M=48 en verificacion con Deep-SAM), sampler full-vocab AVX-512, cache de prefijos persistente en NVMe (`.q4snap`) y cache LRU acotada de 2 GiB para filas PLE. No se documentan en la informacion disponible detalles del dataset de entrenamiento original ni de procesos de RLHF o DPO, ya que corresponden al modelo base Qwen4-35B-A3B y no se reproducen en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Generacion de codigo y matematicas (el autor cita prompts de prueba de math, code y zh).
-- Capacidades multilingues: ingles, chino y otros idiomas (etiqueta multilingual).
-- Decodificacion especulativa nativa mediante drafter MTP incluido en el checkpoint.
-- Servidor compatible con la API de OpenAI a traves de `HawgAuto/HTR-xdna-server`.
-- Inferencia sin GPU: ruta de ejecucion en NPU AMD XDNA2 + CPU Zen 5.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, chino y otros idiomas multilingues.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades especificas en la model card).
+- Decodificacion especulativa nativa mediante MTP (multi-token prediction) incluido en el checkpoint.
+- Servidor compatible con la API de OpenAI, con cache de prefijos persistente en disco y soporte de concurrencia multi-stream (hasta 16 slots documentados).
+- Soporte de contextos largos: se reportan pruebas a 16K, 32.6K y prefijos de 11K.
+- Modo de ejecucion sin GPU (NPU + CPU), con 0 GB de VRAM asignada.
+- No se documenta soporte explicito de tool calling, function calling, vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local sin GPU discreta: el modelo esta pensado para ejecutarse en un equipo Strix Halo con NPU XDNA2 y CPU Zen 5, usando 16.04 GB de pesos residentes y 0 GB de VRAM. Adecuado para estaciones de trabajo o mini-PC sin tarjeta grafica dedicada.
-- Servicio de chat compatible con OpenAI: el runtime expone un servidor con API compatible, lo que permite sustituir un endpoint remoto por inferencia local en aplicaciones existentes sin reescribir el cliente.
-- Asistencia de codigo en local: con prompts de codigo medidos a 89.9 tok/s en B=1 y aceptacion especulativa del 62-76%, resulta viable para autocompletado y generacion de fragmentos en un entorno de desarrollo aislado.
-- Procesamiento por lotes de documentos largos: la prefill caliente alcanza 1.469-1.497 tok/s en 4K-16K tokens, lo que permite clasificar, resumir o extraer informacion de documentos extensos en lotes.
-- Atencion al cliente automatizada multi-turno: el modelo base soporta contexto largo y el servidor mantiene sesiones; el throughput agregado sube a 127.6 tok/s en B=4, adecuado para varias conversaciones concurrentes.
-- Escenarios con requisitos de privacidad o air-gapped: al ejecutarse integramente en hardware local sin GPU ni servicios externos, los datos no salen del equipo, lo que encaja en entornos con restricciones de confidencialidad.
-- Experimentacion con cuantizacion e inferencia en NPU: util para investigadores que quieran evaluar el esquema HTR-SO4, el streaming de PLE por NVMe o la decodificacion especulativa MTP en hardware AMD.
+- Inferencia local en estaciones Strix Halo sin GPU: el modelo se ejecuta integramente sobre NPU XDNA2 y CPU Zen 5, con 16 GB de pesos residentes en RAM de host, lo que permite desplegar un MoE de 35B en equipos sin tarjeta grafica dedicada.
+- Servidor compatible con OpenAI para aplicaciones internas: el runtime expone un endpoint tipo OpenAI (`serve-qwen4-8102.sh`) con cache de prefijos, apto para integrarse en herramientas que ya consumen esa API sin cambios de codigo.
+- Atencion al cliente multi-turno con contexto largo: la cache de prefijos persistente en NVMe (hasta 11K tokens con aciertos de 15,2 ms) reduce el coste de reanudar conversaciones largas tras reinicios del servidor.
+- Procesamiento por lotes en CPU/NPU con alta concurrencia: el runtime soporta hasta 16 streams concurrentes con MTP multi-slot, alcanzando 192-222 tok/s en B=8 a B=16, adecuado para tareas de generacion masiva en entornos sin GPU.
+- Evaluacion de tecnicas de cuantizacion extrema: el checkpoint sirve como referencia reproducible para estudiar el impacto de SO4-K5/K3 con sidecar PLE frente a BF16, con metricas publicadas de SQNR (20,13 dB) y paridad greedy (120/120).
+- Prototipado de inferencia especulativa MTP: el borrador MTP nativo y los parametros Deep-SAM (M=48, 131K match-length) permiten experimentar con decodificacion especulativa en hardware NPU.
+- Despliegue en entornos con restricciones de VRAM: al no asignar VRAM de GPU, el modelo es util en servidores donde la GPU esta reservada para otras cargas o no existe.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica mediciones de rendimiento de inferencia en NPU + CPU:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas de rendimiento del runtime:
 
 | Metrica | Valor medido | Notas |
 |---|---|---|
-| Pesos residentes activos | 16.04 GB (14.94 GiB) | 15.67 GB tronco + 0.37 GB drafter MTP; 0 GB VRAM de GPU |
-| RAM de host viva (PSS) | 16.26 GiB cargado | Incluye MTP y cache LRU de PLE de 2 GiB |
-| Sidecar PLE BF16 | 40.96 GB (38.15 GiB) | 8 shards de 5.12 GB, streaming desde NVMe |
-| Descarga total | 57.00 GB (~49 archivos) | 4 shards MoE de 3.02 GB + 8 shards PLE de 5.12 GB |
-| Prefill caliente 4K / 8K / 16K | 1.492,3 / 1.497,3 / 1.469,6 tok/s | 54 W sostenidos; 4K en frio 1.802,2 tok/s |
-| Servidor en vivo, extremo a extremo | 71,84 tok/s (B=1) · 94,12 (B=2) · 127,02 (B=4) | API OpenAI, MTP nativo |
-| Decodificacion por defecto (ultima) | 89,9 (B=1, codigo) · 98,7 (B=2) · 113,2 (B=3) · 127,6 tok/s (B=4) | Greedy; a T=1.0: 68,3 / 90,2 / 113,0 / 126,7 |
-| Prefill en frio, prompts unicos | 1.189 / 1.765 / 1.539 / 1.452 tok/s | A 512 / 2.048 / 8.185 / 16.384 tokens |
-| Tiempo hasta el primer token | 430 ms / 1,16 s / 5,3 s / 11,3 s | Segun longitud de entrada |
+| Pesos activos residentes | 16,04 GB (14,94 GiB) | 15,67 GB tronco + 0,37 GB MTP; 0 GB VRAM |
+| RAM de host viva (PSS) | 16,26 GiB cargada | Incluye MTP y cache PLE LRU de 2 GiB |
+| Sidecar PLE BF16 | 40,96 GB (38,15 GiB) | 8 shards de 5,12 GB en NVMe |
+| Tabla PLE lm4 4-bit | 9,54 GiB | 16 centroides Lloyd-Max; SQNR 20,13 dB, cos 0,995133 |
+| Prefill caliente (4K/8K/16K) | 1.492,3 / 1.497,3 / 1.469,6 tok/s | 54 W sostenidos; 4K frio 1.802,2 tok/s |
+| Decode B=1 / B=4 / B=8 | 91,6 / 139,7 (pico 148,7) / 192,1-198,1 (pico 203,4) tok/s | HTTP en vivo, T=0,7 |
+| Decode B=12 / B=16 | 217,0 / 222,6 tok/s | B=16 greedy; 214,2 con T=0,7 |
+| Cache de prefijos NVMe | 15,2 ms acierto exacto; 215,2 ms parcial | Snapshot `.q4snap` de 161 MiB a 11K |
+| PHOTON v3 multi-hop | 3/3 (100%) a 32,6K | 3.323 tok/s en hop2, 2.956 tok/s en hop3 |
 
 ## Requisitos de hardware
 
 - VRAM de GPU: 0 GB en la ruta de inferencia NPU + CPU.
-- RAM de host: aproximadamente 16.26 GiB de PSS cargada, mas cache LRU de PLE de 2 GiB.
-- Almacenamiento: 57 GB de descarga autocontenida; el sidecar PLE BF16 ocupa 40.96 GB y requiere NVMe para el streaming.
-- Hardware objetivo: NPU AMD XDNA2 (AIE2P, 32 nucleos) y CPU Zen 5 de 16 nucleos con AVX-512 (`vpermi2b`), plataforma Strix Halo.
-- GPU recomendadas: no aplica; el modelo no usa GPU. No se documenta ejecucion en A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: no aplica, ya que el formato HTR no es compatible con runtimes de GPU estandar.
-- Opciones de despliegue: runtime propietario `HawgAuto/HTR-xdna-server` con servidor compatible con OpenAI. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decodificacion de 71,4-89,9 tok/s en B=1 y hasta 127,6 tok/s en B=4; prefill caliente en torno a 1.470-1.500 tok/s; variacion entre ejecuciones de aproximadamente el 5%.
+- RAM de host: aproximadamente 16,26 GiB en carga (pesos residentes mas MTP y cache PLE).
+- Almacenamiento: sidecar PLE BF16 de 40,96 GB en NVMe; descarga total del repo de 57 GB (o 82 GB segun el tamano reportado del repo en Hugging Face); la tabla PLE lm4 reduce el sidecar a 9,54 GiB.
+- Hardware objetivo: NPU AMD XDNA2 (AIE2P) de 32 nucleos y CPU Zen 5 AVX-512 de 16 nucleos en plataformas Strix Halo. No se documenta soporte para GPU NVIDIA, AMD Radeon ni otras NPU.
+- Despliegue: runtime propietario HTR-XDNA2-server con servidor compatible con OpenAI (`serve-qwen4-8102.sh`). No es compatible con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: prefill de 1.469-1.802 tok/s; decode de 91,6 tok/s en B=1 hasta 222,6 tok/s en B=16, con un consumo sostenido de 54 W (4,12 tok/s/W en B=16).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-HTR-SO4 | 35B totales, 3B activos | no disponible | Apache 2.0 | HTR propietario, NPU + CPU | Sin GPU; 16.04 GB residentes |
-| Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | Apache 2.0 | Safetensors, GPU | Requiere VRAM de GPU; calidad de referencia |
-| Alternativas GGUF del mismo tamano | no disponible | no disponible | no disponible | GGUF, llama.cpp | No se dispone de datos especificos |
-| Alternativas de 3B densos | no disponible | no disponible | no disponible | Multiples | Menor capacidad, sin MoE |
+No se dispone de datos de benchmarks de calidad del modelo base Qwen4-35B-A3B ni de sus alternativas en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales.
 
-No se dispone de datos de benchmarks del checkpoint HTR-SO4 frente al modelo base ni frente a otras cuantizaciones, por lo que la comparacion de rendimiento de calidad no esta disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-HTR-SO4 (este) | 35B totales, 3B activos (MoE) | No disponible (pruebas hasta 32,6K) | Apache 2.0 | Formato HTR propietario, runtime NPU/CPU |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos (MoE) | No disponible | Apache 2.0 | Pesos originales en Hugging Face |
+| hstolte/Inkling-2-Mini-HTR-SO4 | No disponible | No disponible | No disponible | Formato HTR, checkpoint hermano |
+| hstolte/LFM3-Omni-2B-HTR-SO4 | 2B (segun nombre) | No disponible | No disponible | Formato HTR, checkpoint hermano |
 
 ## Limitaciones y advertencias
 
-- No es un modelo drop-in de Transformers ni un GGUF: requiere el runtime HTR especifico y no funciona con vLLM, llama.cpp, Ollama o TGI.
-- Dependencia de hardware muy concreta: NPU AMD XDNA2 y CPU Zen 5 en Strix Halo. No hay ruta documentada para GPU o para otras NPUs.
-- El sidecar PLE en BF16 ocupa 40.96 GB y exige NVMe; sin almacenamiento rapido el rendimiento se degrada.
-- La tabla PLE `lm4` a 4 bits (9.54 GiB) no se incluye en el repositorio y debe generarse con un script del runtime.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se heredan los del modelo base Qwen4-35B-A3B.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta confirmada; las pruebas usan `--max-seq 20480`. Los idiomas declarados son en, zh y multilingual.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el checkpoint cuantizado.
-- Variacion de rendimiento entre ejecuciones de aproximadamente el 5%; las cifras publicadas dependen de la configuracion concreta.
-- La afirmacion de "sin GPU" aplica solo a la inferencia; la calibracion y la evaluacion de referencia en BF16 son procesos separados.
+- El checkpoint no es un GGUF ni un modelo Transformers directo: requiere el runtime HTR-XDNA2-server y el codec HTR, lo que limita su portabilidad fuera del ecosistema del autor.
+- La ruta de inferencia sin GPU esta atada a hardware AMD XDNA2 y CPU Zen 5 AVX-512; no se documenta compatibilidad con otras arquitecturas.
+- La calibracion y la evaluacion de calidad en BF16 son procesos separados de la ruta de servicio NPU + CPU, segun indica el propio autor.
+- El sidecar PLE en BF16 ocupa 40,96 GB y depende de NVMe; sin almacenamiento rapido el rendimiento puede degradarse de forma no documentada.
+- No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K), por lo que no es posible verificar la fidelidad del modelo cuantizado frente al base en tareas de razonamiento o codigo.
+- La cuantizacion a 3 bits en los expertos MoE puede introducir degradacion en tareas sensibles; solo se reporta paridad greedy en 120/120 tokens y KL 0,000000 en una comprobacion de 3 prompts para la tabla PLE lm4.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben asumirse los del modelo base Qwen4-35B-A3B.
+- La licencia Apache 2.0 permite uso comercial, pero el runtime y el codec son proyectos separados en GitHub cuyo licenciamiento no se detalla en la informacion disponible.
+- El repo tiene 82 GB y las descargas reportadas son 845 con 2 likes, lo que sugiere una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hstolte/Qwen4-35B-A3B-HTR-SO4
+- Hugging Face: https://huggingface.co/hstolte/Qwen4-35B-A3B-HTR-SO4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime y servidor OpenAI: https://github.com/HawgAuto/HTR-xdna-server
+- Runtime y servidor OpenAI: https://github.com/HawgAuto/HTR-XDNA2-server-
 - Cuantizador y especificacion del codec: https://github.com/HawgAuto/HTR
-- Documentacion del codec SO4: https://github.com/HawgAuto/HTR/blob/main/docs/XDNA_SO4.md
-- Documentacion del runtime para Qwen4: https://github.com/HawgAuto/HTR-XDNA2-server-/blob/main/docs/QWEN4.md
-- Checkpoints hermanos: https://huggingface.co/hstolte/Inkling-2-Mini-HTR-SO4 · https://huggingface.co/hstolte/LFM3-Omni-2B-HTR-SO4 · https://huggingface.co/hstolte/LFM3-1.7B-HTR-SO4 · https://huggingface.co/hstolte/d1-Omni-2B-HTR-SO4
+- Documentacion XDNA_SO4: https://github.com/HawgAuto/HTR/blob/main/docs/XDNA_SO4.md
+- Checkpoints hermanos: https://huggingface.co/hstolte/Inkling-2-Mini-HTR-SO4, https://huggingface.co/hstolte/LFM3-Omni-2B-HTR-SO4, https://huggingface.co/hstolte/LFM3-1.7B-HTR-SO4, https://huggingface.co/hstolte/d1-Omni-2B-HTR-SO4
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,88 +2,85 @@
 
 ## Resumen
 
-TACTUS (Tool, Action, Contact and Trajectory Understanding in Surgery) es un conjunto de checkpoints de PyTorch para el analisis de video quirurgico. El repositorio, publicado por el usuario abccbd, contiene los pesos de referencia de la red TactusNet, los cabezales de esta red reentrenados sobre otros codificadores congelados y las lineas base del benchmark asociado. No se trata de un modelo de lenguaje generativo, sino de un conjunto de modelos especializados en comprension de video quirurgico con tareas de clasificacion de herramienta y accion, localizacion temporal de la ventana de interaccion y deteccion de puntos clave espaciales (instrumentos y region de contacto).
+TACTUS-TactusNet es un conjunto de checkpoints de PyTorch para TACTUS (Tool, Action, Contact and Trajectory Understanding in Surgery), un benchmark y red de referencia para comprensión de vídeo quirúrgico. El modelo resuelve cuatro tareas encadenadas sobre vídeo de cirugía: clasificación semántica de herramienta y acción (cabezal Semantic), localización temporal de la ventana de interacción dentro de la ventana de acción (cabezal Temporal), detección de tres puntos de referencia del instrumento y cuatro esquinas de la región de contacto (cabezales Spatial), y refinado de puntos a resolución nativa (pixel refiner).
 
-La arquitectura combina un codificador de video congelado, V-JEPA 2.1 ViT-L en la configuracion de referencia (16 fotogramas a 384 x 384), con una serie de cabezales entrenados especificamente para cada tarea: semantico, temporal, espacial en dos etapas, decodificador de contacto y refinador a resolucion nativa. El repositorio incluye tambien variantes con codificadores alternativos (V-JEPA 2 ViT-L a 256, VideoMAE ViT-L y Endo-FM ViT-B) y checkpoints de lineas base publicadas (TSN, TSM, VideoMAE, X-CLIP, Endo-FM, ActionFormer, TriDet, QD-DETR, MS-TCN, HRNet-W32, ViTPose-B, DSTA y SegFormer-B2) entrenadas sobre el split Gold.
+La arquitectura de TactusNet no entrena un encoder desde cero: congela un encoder de vídeo V-JEPA 2.1 ViT-L (16 fotogramas a 384 × 384) y entrena únicamente cabezales sobre sus tokens. El repositorio incluye además los mismos cabezales reentrenados sobre otros encoders congelados (V-JEPA 2 ViT-L a 256², VideoMAE ViT-L a 224² y Endo-FM ViT-B a 224²) y los checkpoints de las líneas base del benchmark (TSN, TSM, VideoMAE, X-CLIP, Endo-FM, ActionFormer, TriDet, QD-DETR, MS-TCN, HRNet-W32, ViTPose-B, DSTA, SegFormer-B2).
 
-Su relevancia es acotada pero clara para el ambito de investigacion en cirugia asistida por ordenador: proporciona pesos reproducibles para un benchmark multimodal de video quirurgico, con recetas de entrenamiento publicadas en el repositorio de codigo y checksums SHA256 para verificar la integridad de los ficheros. El repositorio ocupa 15,9 GB y no registra descargas ni interacciones en el momento de la consulta.
+Es relevante porque publica pesos reproducibles y comparables para un benchmark quirúrgico concreto, con recetas de entrenamiento y sumas de verificación, algo poco habitual en el dominio de vídeo médico. El repositorio ocupa 15,9 GB, tiene 0 descargas y 2 likes en el momento de la consulta, y la licencia es mixta: MIT para los cabezales de TactusNet y las licencias heredadas de los pesos preentrenados de terceros para las líneas base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de video congelado (V-JEPA 2.1 ViT-L) con cabezales especificos por tarea (semantico, temporal, espacial, contacto, refinador) |
-| Parametros totales | No disponible (depende del checkpoint; los ficheros espaciales rondan 1,3 GB cada uno por incluir estado de entrenamiento) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible; entrada de 16 fotogramas a 384 x 384 (referencia) o 16 x 256² / 16 x 224² en variantes |
-| Tipos de cuantizacion | No disponible (checkpoints PyTorch en precision de entrenamiento) |
-| Idiomas soportados | No disponible (modelo de vision, no linguistico) |
-| Licencia | Mixta: cabezales TactusNet y `backbones/` bajo MIT; lineas base heredan licencias de pesos de terceros (algunas sin uso comercial) |
-| Formato de pesos | Checkpoints PyTorch (`.pt`) cargables con `torch.load`; checksums en `SHA256SUMS` |
+| Arquitectura | Encoder de vídeo congelado (V-JEPA 2.1 ViT-L, 16 fotogramas a 384 × 384) más cabezales entrenados para clasificación semántica, localización temporal y detección de puntos clave/contacto |
+| Parametros totales | No disponible (los cabezales Spatial ocupan unos 1,3 GB cada uno en disco porque incluyen el estado del entrenador; el encoder no se distribuye) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada de vídeo de 16 fotogramas a 384 × 384 en TactusNet) |
+| Tipos de cuantizacion | No disponible (checkpoints PyTorch en punto flotante; no se publican versiones cuantizadas) |
+| Idiomas soportados | No disponible (modelo de visión sobre vídeo, sin componente de texto) |
+| Licencia | Mixta: MIT para los cabezales de TactusNet (`tactusnet_gold/`, `tactusnet_gold_silver/`, `backbones/`); las líneas base heredan las licencias de sus pesos preentrenados, algunas sin uso comercial |
+| Formato de pesos | Checkpoints de PyTorch (`.pt`), cargables con `torch.load(path, map_location="cpu", weights_only=False)`; incluye `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El diseno sigue un esquema de codificador congelado mas cabezales entrenados. El codificador de referencia es V-JEPA 2.1 ViT-L, que procesa 16 fotogramas a 384 x 384 y no se distribuye en el repositorio: debe descargarse por separado desde la release oficial de V-JEPA 2 (`vjepa2_1_vitl_dist_vitG_384.pt`). Sobre sus tokens se entrenan cinco componentes: un cabezal semantico que predice el par valido herramienta-accion entre seis posibles, un cabezal temporal que localiza la ventana de interaccion dentro de la ventana de accion, un cabezal espacial en dos etapas (deteccion de tres puntos clave del instrumento en el fotograma completo y en el recorte ampliado), un decodificador de contacto que estima las cuatro esquinas de la region de contacto a partir de objetivos derivados de las puntas (hindsight) y un refinador de pixeles que ajusta los puntos clave a resolucion nativa.
+TactusNet es un modelo de dos etapas: un encoder de vídeo congelado (V-JEPA 2.1 ViT-L, 16 fotogramas de 384 × 384) que produce tokens espacio-temporales, y cabezales específicos de tarea entrenados sobre esos tokens. El encoder no se incluye en el repositorio y debe descargarse por separado (`vjepa2_1_vitl_dist_vitG_384.pt`, de la release oficial de V-JEPA 2). Los cabezales cubren: Semantic (predice herramienta y acción como uno de los seis pares válidos), Temporal (predice la ventana de interacción dentro de la ventana de acción), Spatial en dos etapas (tres puntos de referencia del instrumento sobre el fotograma completo y luego sobre el recorte ampliado), un decoder de contacto (cuatro esquinas de la región de contacto, entrenado con objetivos derivados de las puntas de instrumento, "hindsight") y un refinador de píxel a resolución nativa.
 
-Se ofrecen dos variantes de entrenamiento: `tactusnet_gold/`, entrenada solo con el split Gold y reportada como TactusNet, y `tactusnet_gold_silver/`, que anade el split Silver. Las recetas de entrenamiento estan publicadas en el repositorio de codigo (`training/repro/classification/train_stage2.sh`, `training/repro/action_range/train_best.sh`, `training/unitap/experiments/runs/E007k/run.sh`, `E009/run.sh`, `C006/run.sh` y `training/unitap/tools/pixel_refiner.py`). Los datos de entrenamiento proceden de videos de Cholec80, HeiChole, CRCD, SurgVU y una coleccion de YouTube. No se especifica en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no procede en un modelo de vision de este tipo).
+Se publican dos variantes de entrenamiento: `tactusnet_gold/` (división Gold, la reportada como TactusNet) y `tactusnet_gold_silver/` (Gold más Silver). Los datos de entrenamiento provienen de Cholec80, HeiChole, CRCD, SurgVU y una colección de YouTube. El repositorio también incluye los mismos cabezales reentrenados con las mismas recetas sobre tokens de otros encoders congelados: V-JEPA 2 ViT-L (16 × 256²), VideoMAE ViT-L autosupervisado en Kinetics-400 (16 × 224²) y Endo-FM ViT-B (16 × 224²). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta de las divisiones ni si se emplearon técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion semantica de herramienta y accion quirurgica como par valido entre seis combinaciones.
-- Localizacion temporal de la ventana de interaccion dentro de la ventana de accion.
-- Deteccion de tres puntos clave del instrumento en el fotograma completo (etapa 1) y en recorte ampliado (etapa 2).
-- Estimacion de la region de contacto mediante cuatro esquinas, con objetivos derivados de las puntas de instrumento.
-- Refinamiento de puntos clave a resolucion nativa de pixel.
-- Extraccion de caracteristicas de video quirurgico mediante codificadores alternativos (V-JEPA 2 ViT-L a 256, VideoMAE ViT-L, Endo-FM ViT-B).
-- Evaluacion comparativa frente a lineas base de clasificacion, localizacion temporal, puntos clave y segmentacion de contacto.
-- No dispone de generacion de texto, tool calling, capacidades de agente ni soporte multilingue; es un modelo puramente visual.
+- Clasificación semántica de herramienta y acción quirúrgica como pares válidos (seis combinaciones).
+- Localización temporal de la ventana de interacción dentro de una ventana de acción.
+- Detección de puntos clave: tres puntos de referencia del instrumento en el fotograma completo y en recorte ampliado.
+- Detección de región de contacto mediante cuatro esquinas, con objetivos derivados de las puntas del instrumento.
+- Refinado de puntos clave a resolución nativa del vídeo.
+- Comprensión de vídeo quirúrgico con entrada de 16 fotogramas a 384 × 384 (TactusNet) o resoluciones menores en los backbones alternativos.
+- No dispone de generación de texto, tool calling, capacidades de agente ni soporte multilingüe: es un modelo puramente de visión sobre vídeo.
 
 ## Casos de uso
 
-- Analisis retrospectivo de videos quirurgicos: el cabezal semantico permite etiquetar cada segmento con el par herramienta-accion, util para auditar procedimientos y construir registros estructurados a partir de grabaciones de quirófano.
-- Segmentacion temporal de fases de interaccion: el cabezal temporal localiza la ventana exacta en la que el instrumento interactua con el tejido, lo que facilita la sincronizacion con otras senales (por ejemplo, datos de sensores o anotaciones externas).
-- Seguimiento de instrumentos: los cabezales espaciales en dos etapas y el refinador permiten obtener puntos clave precisos de las puntas de los instrumentos, base para sistemas de asistencia o analisis de destreza.
-- Deteccion de region de contacto: el decodificador de contacto estima donde el instrumento toca el tejido, relevante para estudiar patrones de manipulacion y evaluar tecnicas quirurgicas.
-- Benchmark de investigacion: los checkpoints de lineas base (TSN, TSM, VideoMAE, X-CLIP, Endo-FM, ActionFormer, TriDet, QD-DETR, MS-TCN, HRNet-W32, ViTPose-B, DSTA, SegFormer-B2) permiten reproducir comparativas sobre el split Gold con configuraciones oficiales.
-- Estudio de transferencia entre codificadores: las variantes en `backbones/` permiten medir como afecta el codificador congelado (V-JEPA 2, VideoMAE, Endo-FM) al rendimiento de los mismos cabezales, util para seleccionar representaciones en nuevos proyectos.
-- Formacion y evaluacion de residentes: la deteccion de puntos clave y regiones de contacto puede integrarse en herramientas de analisis de destreza quirurgica, siempre en contexto de investigacion y no como dispositivo medico.
+- Anotación automática de vídeo quirúrgico en investigación: el cabezal Semantic etiqueta herramienta y acción por ventana y el Temporal acota la interacción, lo que permite generar propuestas de anotación para revisión humana en estudios de Cholec80 o HeiChole.
+- Análisis de destreza y cinemática de instrumentos: los puntos clave de tres referencias del instrumento en dos etapas (fotograma completo y recorte) más el refinado a resolución nativa permiten medir trayectorias y temblor del instrumental en vídeos de 384 × 384.
+- Detección de contacto tejido-instrumento: el decoder de contacto con cuatro esquinas sirve para segmentar la zona de interacción en estudios de daño tisular o de fuerza de tracción.
+- Evaluación comparativa de encoders de vídeo médico: los cabezales reentrenados sobre V-JEPA 2, VideoMAE y Endo-FM permiten comparar representaciones con recetas idénticas, útil para decidir qué encoder usar en un pipeline propio.
+- Línea base reproducible para nuevos métodos: los checkpoints de TSN, TSM, VideoMAE, X-CLIP, Endo-FM, ActionFormer, TriDet, QD-DETR, MS-TCN, HRNet-W32, ViTPose-B, DSTA y SegFormer-B2 permiten reproducir la comparativa del benchmark sin reentrenar desde cero.
+- Segmentación temporal de fases en vídeo quirúrgico: el cabezal Temporal, entrenado con ActionFormer, TriDet, QD-DETR y MS-TCN como referencia, puede emplearse para localizar ventanas de interacción en vídeos largos divididos en clips de 16 fotogramas.
+- Docencia y auditoría de procedimientos: la combinación de etiqueta de acción y localización temporal facilita indexar vídeos quirúrgicos para búsqueda y revisión posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia, los checkpoints espaciales ocupan unos 1,3 GB cada uno por incluir estado de entrenamiento, y el codificador V-JEPA 2.1 ViT-L debe cargarse aparte, lo que incrementa notablemente el consumo de memoria.
-- GPU recomendadas: no disponible. El procesamiento de 16 fotogramas a 384 x 384 con un ViT-L sugiere GPUs con al menos 16-24 GB de VRAM para inferencia comoda, aunque no se confirma en la informacion.
-- GPU de consumo: no confirmado; un ViT-L a 384 x 384 con 16 fotogramas probablemente requiera GPUs de gama alta (RTX 4090 o superior), pero no hay datos oficiales.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load(path, map_location="cpu", weights_only=False)`) y ejecucion mediante el pipeline del repositorio de codigo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, los cabezales Spatial ocupan unos 1,3 GB cada uno en disco (incluyen estado del entrenador) y el encoder V-JEPA 2.1 ViT-L debe cargarse aparte; el total en memoria depende del encoder y del lote.
+- GPU recomendadas: no disponibles en la información proporcionada. El uso de un ViT-L con 16 fotogramas a 384 × 384 sugiere GPUs con al menos 16-24 GB de VRAM para inferencia en lote pequeño, pero el autor no publica requisitos.
+- Cabe en GPU de consumo: no confirmado; no hay datos publicados.
+- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI. El flujo previsto es cargar los `.pt` con `torch.load(path, map_location="cpu", weights_only=False)` y ejecutar los scripts de evaluación del repositorio de código.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Codificador | Tareas | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TactusNet (este repo) | Cabezales sobre codificador congelado | V-JEPA 2.1 ViT-L (384) | Clasificacion, temporal, puntos clave, contacto | MIT (cabezales) | Pesos publicados, codificador aparte |
-| Lineas base incluidas (TSN, TSM, VideoMAE, X-CLIP, Endo-FM, ActionFormer, TriDet, QD-DETR, MS-TCN, HRNet-W32, ViTPose-B, DSTA, SegFormer-B2) | Metodos publicados reentrenados | Variables | Clasificacion, temporal, puntos clave, segmentacion | Heredada de pesos de terceros | Incluidas en el repo |
-| Variantes `backbones/` | Mismos cabezales sobre otros codificadores | V-JEPA 2 ViT-L (256), VideoMAE ViT-L, Endo-FM ViT-B | Clasificacion, temporal, espacial etapa 1 | MIT | Incluidas en el repo |
+| TACTUS-TactusNet | Cabezales sobre encoder de vídeo congelado (V-JEPA 2.1 ViT-L) | No disponible (encoder aparte) | 16 fotogramas a 384 × 384 | MIT (cabezales) | Hugging Face, repo de 15,9 GB |
+| TACTUS backbones (V-JEPA 2, VideoMAE, Endo-FM) | Mismos cabezales sobre otros encoders congelados | No disponible | 16 × 256² o 16 × 224² | MIT (cabezales) | Incluidos en el mismo repo |
+| Líneas base del benchmark (TSN, TSM, VideoMAE, X-CLIP, Endo-FM, ActionFormer, TriDet, QD-DETR, MS-TCN, HRNet-W32, ViTPose-B, DSTA, SegFormer-B2) | Métodos publicados adaptados | No disponible | Según método | Licencias heredadas de pesos de terceros, algunas sin uso comercial | Incluidos en el mismo repo |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre TactusNet y estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no es un dispositivo medico y no debe usarse con fines clinicos.
-- Entrenado exclusivamente con videos de Cholec80, HeiChole, CRCD, SurgVU y una coleccion de YouTube; la generalizacion a otros entornos quirurgicos, instituciones o tipos de intervencion no esta validada.
-- El codificador V-JEPA 2.1 ViT-L no se incluye y debe descargarse por separado, lo que anade una dependencia externa y posibles variaciones de version.
-- Licencia mixta: los cabezales TactusNet son MIT, pero las lineas base heredan licencias de pesos de terceros, algunas sin permiso de uso comercial. Es imprescindible revisar `THIRD_PARTY.md` en cada directorio de linea base antes de cualquier uso mas alla de la investigacion.
-- Los checkpoints espaciales incluyen estado de entrenamiento (unos 1,3 GB por fichero), lo que complica su despliegue ligero y requiere cargar con `weights_only=False`.
-- Sin informacion sobre sesgos, tasas de alucinacion o robustez ante condiciones de imagen adversas (iluminacion, oclusion, sangre, humo quirurgico).
-- Ausencia de soporte linguistico, de generacion de texto y de integracion con agentes; no es adecuado para tareas de NLP.
-- No se han publicado resultados de benchmarks en la informacion disponible, por lo que no es posible verificar el rendimiento reportado frente a alternativas.
+- Sesgos conocidos: no documentados por el autor; el entrenamiento procede de Cholec80, HeiChole, CRCD, SurgVU y una colección de YouTube, por lo que el dominio queda restringido a esos procedimientos y fuentes.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí hay riesgo de falsos positivos en detección de puntos clave y regiones de contacto en fotogramas con oclusión o instrumentos atípicos.
+- Limitaciones de contexto o idioma: entrada fija de 16 fotogramas; no hay componente de texto ni soporte multilingüe. La resolución de entrada de TactusNet es 384 × 384, con recorte ampliado para la segunda etapa espacial.
+- Restricciones de licencia: los cabezales de TactusNet son MIT, pero las líneas base heredan las licencias de sus pesos preentrenados y algunas no permiten uso comercial; hay que consultar `THIRD_PARTY.md` en cada directorio de línea base antes de cualquier uso más allá de investigación.
+- Caveat para producción: el autor indica explícitamente que los pesos están destinados a investigación y no son un dispositivo médico. No se incluye el encoder V-JEPA 2.1 ViT-L en el repositorio y debe descargarse por separado. Los archivos Spatial incluyen el estado del entrenador, lo que infla su tamaño en disco.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación independiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/abccbd/TACTUS-TactusNet
-- Codigo: https://github.com/Ruifreddie/TACTUS
-- Dataset: https://huggingface.co/datasets/hding2455/surgical-action-affordance
-- Release oficial de V-JEPA 2 (codificador): https://github.com/facebookresearch/vjepa2
+- Hugging Face: https://huggingface.co/abccbd/TACTUS-TactusNet
+- Código: https://github.com/Ruifreddie/TACTUS
+- Dataset: https://huggingface.co/datasets/hding2455/TACTUS
+- V-JEPA 2 (encoder): https://github.com/facebookresearch/vjepa2

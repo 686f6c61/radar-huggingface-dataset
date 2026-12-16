@@ -5,7 +5,7 @@
   "author": "FJ-Martinez",
   "url": "https://huggingface.co/FJ-Martinez/Qwen3.6-35B-A3B-VortiaxFlow-GGUF",
   "created_at": "2026-12-10T11:06:28.000Z",
-  "updated_at": "2026-12-14T19:22:40.000Z",
+  "updated_at": "2026-12-15T08:43:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1403,
+  "downloads_30d": 1908,
   "trending_score": 0,
   "parameters": 35025455584,
   "parameters_human": "35.03B",

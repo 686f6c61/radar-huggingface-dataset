@@ -2,101 +2,98 @@
 
 ## Resumen
 
-sam3.1-w4a4-hybrid-halo es una distribucion de pesos cuantizados del modelo Segment Anything Model 3.1 de Meta (facebook/sam3.1), publicada por el usuario robrary. No se trata de un modelo de lenguaje ni de un modelo fundacional nuevo, sino de un conjunto de pesos en safetensors optimizados para inferencia de segmentacion de imagenes y video sobre hardware AMD Strix Halo (Ryzen AI MAX+ 395 / Radeon 8060S, arquitectura gfx1151). La cuantizacion aplicada es ConvRot W4A4: pesos y activaciones en INT4 con rotacion Hadamard regular y escalado por grupo calibrado por MSE, manteniendo en FP16 las cabezas y los cuellos FPN para preservar la calidad de las mascaras.
+`robrary/sam3.1-w4a4-hybrid-halo` es una version cuantizada en W4A4 del modelo de segmentacion de imagenes SAM 3.1 de Meta (`facebook/sam3.1`), publicada por el usuario robrary. El objetivo es ejecutar segmentacion de imagenes de alta calidad en hardware AMD Strix Halo (GPU integrada Radeon 8060S, arquitectura `gfx1151`) mediante el motor Braid (`braid-halo`), un contenedor Docker de 63,2 MB sin PyTorch ni LLVM, frente a los 26,7 GB de un contenedor ROCm PyTorch convencional.
 
-El paquete incluye seis ficheros de pesos: cuatro variantes del backbone de vision (W4A4 puro con grupo 64 y 128, e hibridas que mantienen en FP16 los bloques de atencion global 7, 15, 23 y 31), el decodificador PVS en FP16 (segmentacion por clics y cajas) y el modulo PCS en FP16 (segmentacion por prompt de texto con encoder CLIP y DETR). El repositorio ocupa 2,0 GB y esta pensado para el servicio de inferencia independiente therobrary/sam31-halo, escrito en Rust con kernels HIP personalizados.
+La cuantizacion reduce los pesos de 3,50 GB a 1,01 GB en disco (2,06 GiB de memoria GPU en vivo) manteniendo una calidad de mascara casi identica al modelo original en FP16: entre 0,987 y 0,993 de Mask IoU sobre imagenes 1080p, 2K y 4K. El repositorio incluye varias variantes del backbone de vision (perfil de maxima velocidad `ms` y perfil de alta precision `hp` con bloques de atencion global en FP16), junto con los codificadores de prompt PVS y PCS, lo que permite elegir entre distintos compromisos de precision y tamano.
 
-Su relevancia es practica: demuestra que un modelo de segmentacion de gran tamano puede ejecutarse de forma interactiva en una APU consumer con memoria unificada, con latencias de decenas de milisegundos por clic y una fidelidad de mascara superior al 98 % de IoU respecto a la referencia FP16 en PyTorch. Es un artefacto de despliegue, no una investigacion nueva sobre el modelo base.
+Es relevante porque demuestra que un modelo de segmentacion de ultima generacion puede ejecutarse de forma local y de baja latencia en hardware consumer de AMD, con tiempos de codificacion de imagen de 224 ms y decodificacion de clics de 2,19 ms, sin depender de pilas de software pesadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SAM 3.1 (ViT de vision + decodificadores PVS y PCS con encoder de texto CLIP y DETR) |
+| Arquitectura | Vision Transformer (ViT) de 32 bloques con FPN dual, mas codificador de prompt PVS y PCS (CLIP text encoder, DETR y pixel decoder); cuantizacion W4A4 ConvRot con transformada de Hadamard |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (tokenizer CLIP con context_length = 32 para prompts de texto) |
-| Tipos de cuantizacion | W4A4 (INT4 con signo, grupo 64 y grupo 128), hibrida W4A4 + FP16 en atencion global; cabezas PVS/PCS en FP16 |
-| Idiomas soportados | no disponible (prompts de texto via CLIP; el modelo base no declara lista de idiomas) |
-| Licencia | SAM License (license_name: sam-license, license: other) |
-| Formato de pesos | safetensors (INT4 empaquetado 2 elementos por uint8 + escalas float16; FP16 para cabezas) |
+| Longitud de contexto | no disponible (el tokenizador CLIP usa `context_length = 32` para el prompt de texto) |
+| Tipos de cuantizacion | W4A4 (pesos y activaciones de 4 bits) en el backbone de vision, con opcion de bloques de atencion global en FP16 (perfil híbrido); PVS y PCS en FP16; grupos de cuantizacion `g=64` y `g=128` |
+| Idiomas soportados | no disponible (entrada de texto via CLIP BPE; el modelo es de segmentacion, no de generacion de lenguaje) |
+| Licencia | SAM License (`sam-license`, licencia "other" en Hugging Face) |
+| Formato de pesos | safetensors (varios ficheros por modulo: backbone de vision, PVS y PCS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base facebook/sam3.1 es un segmentador promptable con backbone ViT de 32 bloques y dos cabezas: PVS (Promptable Visual Segmentation, con clics y cajas) y PCS (Promptable Concept Segmentation, con prompts de texto mediante CLIP y un decoder tipo DETR). Esta distribucion no reentrena el modelo: aplica cuantizacion post-entrenamiento sobre los pesos originales. En el backbone de vision, cada capa lineal se transforma con una Hadamard regular de Sylvester normalizada (W_rot = W @ H) y se cuantiza a INT4 con signo en el rango [-8, 7], empaquetado dos valores por uint8 y con escalas float16 por grupo de 64 o 128 caracteristicas de entrada. El escalado se calibra por busqueda en rejilla MSE sobre el rango 0,75 a 1,00.
+El modelo deriva de `facebook/sam3.1`, un sistema de segmentacion "promptable" que acepta clics, cajas y prompts de texto para producir mascaras. El backbone de vision es un ViT de 32 bloques con FPN dual que codifica la imagen; el modulo PVS (prompt encoder y mask decoder) procesa clics y cajas, y el modulo PCS (CLIP text encoder, DETR y pixel decoder) gestiona la segmentacion guiada por texto.
 
-Las activaciones se cuantizan en linea con una transformada Hadamard por bloques a lo largo de la dimension K y escalado simetrico dinamico por grupo de tokens (scale = absmax / 7,0, con recorte a [-8, 7]). Las variantes hibridas dejan en FP16 los bloques de atencion global 7, 15, 23 y 31, lo que reduce a 112 las capas lineales cuantizadas frente a 128 en la variante pura. Los cuellos FPN duales, el decodificador PVS y los decodificadores de texto, DETR y pixel de PCS se mantienen en float16 para conservar la calidad en mascaras multiobjeto y bordes finos. No se documenta en la informacion disponible ningun proceso de RLHF, DPO ni datos de entrenamiento adicionales.
+La innovacion principal de esta version es la cuantizacion W4A4 con ConvRot y transformada de Hadamard, que reduce pesos y activaciones a 4 bits en el backbone de vision manteniendo la calidad. Se ofrecen dos perfiles: `ms` (maxima velocidad, backbone W4A4 en los 32 bloques) y `hp` (alta precision, con los bloques de atencion global `[7, 15, 23, 31]` en FP16). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo tecnicas de ajuste como RLHF o DPO; el modelo base es de segmentacion, no de lenguaje, y esta ficha se limita a los datos de la cuantizacion publicada.
 
 ## Capacidades
 
-- Segmentacion de imagenes guiada por clics y cajas (PVS), con refinamiento iterativo de la mascara.
-- Segmentacion guiada por texto (PCS): deteccion y mascara de conceptos descritos en lenguaje natural mediante encoder CLIP y decoder DETR.
-- Segmentacion multiobjeto y de bordes finos, preservada al mantener en FP16 los cuellos FPN y los decodificadores.
-- Procesamiento de imagenes de alta resolucion: se han medido 1800x1200, 2K (2560x1707) y 4K (3840x2563).
-- Soporte de video segun las etiquetas del repositorio (sam3_video), heredado del modelo base.
-- Servicio REST y WebSocket con sesiones multipart para subida de imagen y prompt interactivo.
-- No es un modelo generativo de texto: no produce lenguaje, no hace razonamiento simbolico ni tool calling.
+- Segmentacion de imagenes promptable mediante clics, cajas y prompts de texto.
+- Segmentacion guiada por texto (PCS): genera hasta 5 mascaras a partir de una descripcion textual, con el texto cacheado.
+- Refinamiento de regiones en imagenes 2K y 4K.
+- Segmentacion de video (etiqueta `sam3_video` en el repositorio).
+- Generacion de mascaras de alta fidelidad: Mask IoU de 0,989 (PVS), 0,993 (refinamiento ROI) y 0,987 (PCS) frente a FP16.
+- No es un modelo de lenguaje: no genera texto, codigo ni razonamiento conversacional; el soporte de tool calling o agentes no aplica.
+- Capacidades multilingues: no disponibles; el prompt de texto usa un tokenizador CLIP BPE con contexto de 32 tokens.
 
 ## Casos de uso
 
-- Edicion fotografica asistida: el modelo permite seleccionar objetos con un clic o una caja y devolver la mascara a resolucion completa en torno a 10,86 ms sin filtro y 22,8 ms con filtro guiado a 4K, lo que habilita herramientas de recorte interactivo en tiempo real.
-- Anotacion de datasets de vision: con PCS se pueden generar mascaras a partir de descripciones textuales, acelerando el etiquetado semantico de grandes corpus de imagenes.
-- Segmentacion en pipelines de video: la variante sam3_video del modelo base permite propagar mascaras entre fotogramas, util para seguimiento de objetos en postproduccion o videovigilancia.
-- Analisis medico o cientifico de imagenes: la alta fidelidad de mascara (IoU de 0,9925 en PVS y 0,9817 en PCS) permite aislar regiones de interes en imagenes de microscopia o radiologia con intervencion minima.
-- Automatizacion de fondos y composicion: integrado en un servicio WebSocket con RTT de 8,77 ms a 2K, sirve para retirar fondos en aplicaciones de videollamada o retransmision en directo.
-- Prototipado en hardware consumer: al ejecutarse en una APU Strix Halo con memoria unificada, permite desplegar segmentacion de calidad en estaciones de trabajo sin GPU dedicada, usando el contenedor Docker del repositorio therobrary/sam31-halo.
-- Investigacion en cuantizacion: las variantes con grupo 64 y 128 y las hibridas permiten comparar el compromiso entre compresion y fidelidad de mascara sobre el mismo backbone.
+- Edicion de imagen local en estaciones de trabajo AMD Strix Halo: el modelo permite seleccionar objetos con clics en 3,9 ms de media por HTTP, lo que hace viable una interfaz interactiva de recorte y mascaras sin servidor remoto.
+- Segmentacion guiada por texto en herramientas de catalogacion: con el PCS y el texto cacheado, se pueden generar mascaras a partir de descripciones en 47,3 ms, util para etiquetado automatico de productos o activos visuales.
+- Refinamiento de regiones en imagenes de alta resolucion: el modelo procesa regiones 2K y 4K en 278 ms, adecuado para flujos de retoque fotografico o inspeccion visual donde se necesita precision en detalles.
+- Segmentacion de video para analisis de escenas: la etiqueta `sam3_video` indica soporte de video, util para seguimiento de objetos en grabaciones de vigilancia o deportivas en equipos locales.
+- Prototipado de pipelines de vision en entornos sin GPU NVIDIA: al ejecutarse en un contenedor de 63,2 MB sin PyTorch ni LLVM, permite desplegar segmentacion en portatiles o mini-PCs con Radeon 8060S sin instalar pilas ROCm completas.
+- Investigacion en cuantizacion de modelos de vision: las variantes `g=64`/`g=128` y los perfiles `ms`/`hp` sirven para estudiar el compromiso entre precision y tamano en cuantizacion W4A4 con transformada de Hadamard.
+- Automatizacion de mascaras en produccion de contenido: la API HTTP en el puerto 8000 de `braid-halo` permite integrar la segmentacion en pipelines de generacion de miniaturas o fondos transparentes.
 
 ## Benchmarks y rendimiento
 
-Medidos de extremo a extremo en AMD Ryzen AI MAX+ 395 / Radeon 8060S (ROCm 10.2 / HIP 7.17) frente a la referencia FP16 en PyTorch, con sam3.1_vision_w4a4_convrot.safetensors:
+Datos publicados por el autor en la model card, medidos en AMD Ryzen AI MAX+ 395 / Radeon 8060S (`gfx1151`, ROCm 10.2.0) frente a `rocm/pytorch:2.15.0` con `facebookresearch/sam3`:
 
-| Metrica | Resultado |
-|---|---|
-| Mask IoU en C++/HIP puro (PVS / refinamiento ROI / PCS) | 0,99254 / 0,99013 / 0,98169 |
-| Mask IoU con pila HTTP completa (PVS / refinamiento ROI / PCS) | 0,98821 / 0,99078 / 0,98568 |
-| Triturador ViT solo (mediana) | 208,178 ms |
-| Creacion de sesion HTTP multipart (subida + decodificacion + ViT + preparacion PVS/PCS) | 232,809 ms |
-| Clic interactivo a mascara a resolucion completa (sin filtro / filtro guiado 4K, media) | 10,86 ms / 22,816 ms |
-| RTT de clic por WebSocket a 2K | 8,771 ms |
-| Deteccion por prompt de texto (prompt cacheado, media) | 104,513 ms |
+| Carga de trabajo | Baseline original | `braid-halo` actual |
+|---|---:|---:|
+| Codificacion de imagen (1008 x 1008, FPN dual) | 341-370 ms | 224 ms |
+| Decodificacion de clic (solo kernel) | 5,9-6,3 ms | 2,19 ms |
+| Clic a resolucion completa (media HTTP) | no medido | 3,9 ms |
+| Refinamiento de region 2K/4K (HTTP) | 427-434 ms | 278 ms |
+| Segmentacion por texto (5 mascaras, texto cacheado) | 50,4-53,2 ms | 47,3 ms |
 
-No se han publicado resultados de benchmarks estandar (COCO, SA-V, etc.) en la informacion disponible; las cifras anteriores son de latencia e IoU frente a la referencia, no comparativas con otros modelos.
+Calidad de mascara frente a FP16 PyTorch: Mask IoU de 0,989 para PVS, 0,993 para refinamiento ROI y 0,987 para PCS. El tronco de vision por si solo tardo 198 ms. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: AMD Strix Halo, es decir, Ryzen AI MAX+ 395 con Radeon 8060S (gfx1151). No se documenta soporte para otras GPU.
-- VRAM o memoria unificada estimada: el conjunto completo de pesos ronda los 1,6 GB (264 MB + 8,1 MB + 737 MB en la configuracion por defecto), por lo que cabe holgadamente en los 128 GB de memoria unificada de la plataforma; no se especifica un minimo.
-- GPU dedicadas (A100, H100, RTX 4090): no disponible; los kernels HIP del servicio estan escritos para gfx1151.
-- Cabe en GPU consumer: si, en la APU Strix Halo indicada; no hay datos para GPUs consumer de NVIDIA o Intel.
-- Despliegue: servicio propio therobrary/sam31-halo en Rust con HIP, empaquetado en Docker con acceso a /dev/kfd y /dev/dri. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de segmentacion.
-- Latencia y throughput: ViT en 208 ms de mediana, clic interactivo en 10,86 a 22,8 ms, prompt de texto en 104,5 ms y sesion HTTP completa en 232,8 ms (cifras del autor en el hardware objetivo).
+- VRAM estimada: 2,06 GiB de memoria GPU en vivo para el perfil `ms` (1,01 GB en disco); 2,15 GiB para el perfil `hp` (1,09 GB en disco); 272 MB de pesos si solo se usa PVS con `enable_pcs = false`.
+- GPU recomendadas: Radeon 8060S integrada en AMD Ryzen AI MAX+ 395 (Strix Halo, `gfx1151`) con ROCm 10.2.0, entorno para el que esta optimizado. No hay datos de rendimiento en otras GPU.
+- Cabe en GPU consumer: si, en hardware Strix Halo; no hay datos para GPU NVIDIA consumer.
+- Opciones de despliegue: motor Braid (`braid-halo`) mediante Docker Compose (`docker compose up -d --build`), con API HTTP en el puerto 8000; los pesos son safetensors y no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: codificacion de imagen 224 ms, clic 2,19 ms (kernel) y 3,9 ms (HTTP), refinamiento 2K/4K 278 ms y segmentacion por texto 47,3 ms, segun las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sam3.1-w4a4-hybrid-halo (este) | no disponible | no disponible | safetensors INT4/FP16 | SAM License | Hugging Face, 0 descargas |
-| facebook/sam3.1 (base) | no disponible | no disponible | PyTorch (sam3.1_multiplex.pt) | SAM License | Hugging Face |
-| Segment Anything 2 (SAM 2) | no disponible | no disponible | PyTorch | Apache 2.0 (historico) | Hugging Face, Meta |
-| Otros modelos de segmentacion promptable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `robrary/sam3.1-w4a4-hybrid-halo` | no disponible (1,01 GB en disco) | no disponible (prompt de texto de 32 tokens) | Mask IoU 0,987-0,993 frente a FP16; 224 ms por imagen | SAM License | Hugging Face, 52 descargas |
+| `facebook/sam3.1` (FP16) | no disponible (3,50 GB en disco) | no disponible | Referencia de calidad; 341-370 ms por imagen en ROCm PyTorch | SAM License | Hugging Face |
+| SAM 3 (version anterior) | no disponible | no disponible | no disponible | SAM License | Hugging Face |
+| SAM 2 | no disponible | no disponible | no disponible | SAM License | Hugging Face |
 
-La comparacion cuantitativa con SAM 2 u otras alternativas no esta disponible en la informacion proporcionada; la unica referencia directa es el modelo base sin cuantizar, frente al cual se reportan los IoU de la seccion de benchmarks.
+No se dispone de datos comparativos de benchmarks de otros modelos de segmentacion en la informacion proporcionada; la comparativa se limita a tamano, licencia y los datos de latencia publicados.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion INT4: aunque el IoU medido supera 0,98, puede haber degradacion en casos limite no cubiertos por las pruebas del autor (mascaras muy pequenas, texturas de bajo contraste, objetos ocluidos).
-- Los benchmarks proceden del propio autor y de un unico hardware (Strix Halo, gfx1151); no hay validacion independiente ni resultados en otras plataformas.
-- El repositorio registra 0 descargas y fue creado y actualizado el mismo dia, sin historial de uso ni comunidad que lo respalde.
-- La licencia SAM License no es de codigo abierto permisivo: impone restricciones de uso comercial que deben revisarse en el fichero LICENSE antes de cualquier despliegue en produccion.
-- El modelo base no declara lista de idiomas; los prompts de texto dependen del encoder CLIP con context_length = 32, lo que limita la longitud y posiblemente la cobertura linguistica de las descripciones.
-- No es un modelo de lenguaje: no genera texto, no responde preguntas ni soporta tool calling; cualquier expectativa en ese sentido es erronea.
-- La dependencia de kernels HIP personalizados para gfx1151 limita la portabilidad; no hay soporte documentado para CUDA, ROCm en otras arquitecturas ni CPU.
-- Riesgo de sesgo heredado del dataset de entrenamiento de SAM 3.1, no documentado en esta ficha.
+- La cuantizacion W4A4 introduce una perdida pequena pero medible de calidad: el Mask IoU baja a 0,987-0,993 frente al FP16, por lo que en aplicaciones que exijan exactitud maxima conviene usar el perfil `hp` o el modelo original.
+- Los datos de rendimiento estan medidos exclusivamente en AMD Strix Halo (`gfx1151`) con ROCm 10.2.0; no hay garantia de que las latencias se mantengan en otras GPU o backends.
+- La licencia SAM License impone restricciones de uso comercial; es necesario revisar el fichero `LICENSE` antes de desplegar en produccion.
+- El prompt de texto usa un tokenizador CLIP BPE con contexto de 32 tokens, lo que limita la complejidad de las descripciones textuales.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion en la informacion proporcionada; al ser un modelo de segmentacion, el riesgo se traslada a mascaras erroneas en escenas ambiguas.
+- El repositorio tiene solo 52 descargas y 0 likes, por lo que la validacion comunitaria es escasa.
+- El despliegue depende del motor `braid-halo` y de Docker; no se documentan alternativas de inferencia con otras herramientas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/robrary/sam3.1-w4a4-hybrid-halo
+- Repositorio en Hugging Face: https://huggingface.co/robrary/sam3.1-w4a4-hybrid-halo
 - Modelo base: https://huggingface.co/facebook/sam3.1
-- Servicio de inferencia: https://github.com/therobrary/sam31-halo
-- Licencia SAM: fichero LICENSE dentro del repositorio
+- Motor Braid (`braid-halo`): https://github.com/robertefreeman/braid-halo
+- Metodos y resultados de benchmarks: https://github.com/robertefreeman/braid-halo/blob/main/docs/BENCHMARKS.md
+- Repositorio de referencia de SAM 3: https://github.com/facebookresearch/sam3

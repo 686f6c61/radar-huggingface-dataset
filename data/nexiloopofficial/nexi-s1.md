@@ -2,82 +2,92 @@
 
 ## Resumen
 
-NEXI-S1 es un modelo de decisión de dominio muy específico, publicado por el usuario nexiloopofficial en Hugging Face bajo licencia Apache 2.0. No es un modelo de lenguaje generativo al uso: se trata de un scorer de atención sobre opciones que, dado un objetivo y un conjunto de acciones de interfaz de usuario tipadas (candidatas), devuelve una elección ordenada junto con una probabilidad de abstención calibrada. Su ámbito declarado es el "computer use", es decir, la selección de la siguiente acción en un entorno de interfaz gráfica o de navegador.
+NEXI-S1 es un modelo de decisión de muy pequeño tamaño (1,14 millones de parámetros) desarrollado por nexiloopofficial, diseñado específicamente como capa de decisión para agentes de uso de ordenador y navegador (computer-use / browser-use). Recibe un objetivo, el historial de pasos y los candidatos tipados de interfaz de una página (botones, campos de entrada, enlaces con sus acciones asociadas) y devuelve o bien el candidato correcto o bien una abstención explícita.
 
-El modelo es extremadamente pequeño: 1,14 millones de parámetros, con un vocabulario hasheado de 4096 palabras y una arquitectura de encoder transformer sin codificación posicional. El autor reporta un rendimiento de aproximadamente 300 ms por decisión y unos 200 MB de RSS ejecutando en CPU con 8 vCPU, lo que lo sitúa en la categoría de modelos ligeros desplegables en hardware modesto sin GPU.
+Su propuesta es sustituir las llamadas a LLM completas que habitualmente se usan como capa de decisión en pilas de agentes (que cuestan segundos y requieren red) por un scorer local de atención sobre opciones que se ejecuta en CPU en aproximadamente 300 ms por decisión con unos 200 MB de RAM. La propiedad diferencial es la abstención condicionada a los candidatos: la cabeza de abstención ve tanto el objetivo como el conjunto de candidatos, de modo que puede declarar que nada en la página sirve al objetivo, algo crítico para el control autónomo de interfaz.
 
-Su relevancia es acotada pero clara: propone un contrato de inferencia explícito y tipado (`choice`, `probs`, `abstain_prob`, `abstained`) que facilita la integración en agentes de automatización de navegador, con abstención calibrada como mecanismo de seguridad ante objetivos no cubiertos. No obstante, el repositorio tiene 0 GB de tamaño declarado, 0 descargas y 0 likes en el momento de la consulta, y la información pública disponible es muy escasa.
+El repositorio incluye los pesos (`s1_v1.pt`), la arquitectura (`model.py`), el generador de datos de entrenamiento (`data.py`) y el entrenador (`train.py`). Se publica bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer sin codificación posicional (positionless) |
-| Parametros totales | 1,14 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Scorer de atención sobre opciones (option-attention scorer) con codificador sin posiciones (positionless encoder) |
+| Parámetros totales | 1,14 millones (1.14M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en `s1_v1.pt`; no se documentan formatos cuantizados) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (tamaño del repo declarado: 0,0 GB) |
+| Formato de pesos | PyTorch (`s1_v1.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita en la model card es un encoder transformer sin codificación posicional, con un vocabulario hasheado de 4096 palabras. El mecanismo central es una "option-attention scorer": recibe un objetivo (goal) y un conjunto de acciones candidatas tipadas, y produce una distribución de probabilidad sobre ellas junto con una probabilidad de abstención. El vocabulario hasheado reduce el espacio de embeddings a un tamaño fijo y muy pequeño, coherente con los 1,14 M de parámetros.
+El modelo es un scorer de atención sobre opciones de 1,14M de parámetros. Dado un objetivo, un historial de pasos y una lista de candidatos de interfaz tipados (botones, inputs, enlaces con sus acciones), puntúa cada candidato y decide entre seleccionar uno o abstenerse. La cabeza de abstención está condicionada tanto al objetivo como a los candidatos, lo que permite la abstención consciente del contexto de la página. El codificador es sin posiciones: empareja por contenido de tokens, no por orden de palabras, lo que constituye una limitación explícita reconocida por el autor.
 
-El entrenamiento se realizó sobre episodios sintéticos de múltiples pasos, en los que el historial de pasos se incorpora al texto del objetivo mediante marcadores del tipo `[done: ...]`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO. El propio autor documenta que la calibración de la abstención en objetivos no servidos es un compromiso abierto ("documented open tradeoff"), lo que sugiere que el mecanismo de abstención no está completamente resuelto.
+El entrenamiento se realizó sobre datos de episodios sintéticos generados por `data.py`, con el entrenador incluido en `train.py`. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. No se mencionan innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Selección de la siguiente acción de interfaz de usuario a partir de un objetivo y un conjunto de acciones candidatas tipadas.
-- Devolución de una elección ordenada con distribución de probabilidad sobre las opciones (`choice`, `probs`).
-- Abstención calibrada mediante `abstain_prob` y `abstained`, pensada para no actuar cuando el objetivo queda fuera de la distribución de entrenamiento.
-- Procesamiento de historial de pasos multi-paso incorporado en el texto del objetivo (`[done: ...]`).
-- Ejecución en CPU sin GPU, con latencia declarada de ~300 ms por decisión y ~200 MB de RSS.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio, tool calling genérico ni razonamiento multi-turno conversacional.
+- Selección de candidatos de interfaz: elige el elemento correcto (botón, campo, enlace) entre los candidatos tipados de una página dado un objetivo y el historial de pasos.
+- Abstención condicionada a candidatos: puede declarar que ningún candidato de la página sirve al objetivo, propiedad de seguridad para control autónomo de UI.
+- Decisión local de baja latencia: aproximadamente 300 ms por decisión en CPU, con unos 200 MB de RAM.
+- Integración en bucles de agente: pensado como capa de decisión dentro de un driver de agente de navegador (NEXI-CUA).
+- No se documentan capacidades de generación de texto libre, razonamiento general, código, matemáticas, visión, audio, tool calling genérico, agentes multi-paso autónomos ni multilingüismo más allá de su función de scoring.
 
 ## Casos de uso
 
-- Automatización de navegador con selección de acción: dado un objetivo y las acciones disponibles en la página (clic, escritura, navegación), el modelo elige la siguiente acción y devuelve su probabilidad, integrándose en un bucle de agente CUA.
-- Agentes de escritorio con abstención de seguridad: en flujos donde una acción errónea es costosa, el campo `abstained` permite detener el agente y escalar a un humano cuando la confianza es baja.
-- Orquestación de pipelines de RPA ligeros: al ejecutarse en CPU con ~200 MB de RSS, puede desplegarse junto a otros servicios en el mismo host sin GPU dedicada.
-- Enrutado de intenciones en asistentes: usar el scorer para elegir entre un conjunto finito de acciones o herramientas tipadas a partir de un objetivo en lenguaje natural.
-- Evaluación de políticas de decisión en entornos simulados: el historial `[done: ...]` permite alimentar el estado de un episodio sintético para probar estrategias antes de llevarlas a un navegador real.
-- Filtrado previo en sistemas multi-agente: como primera etapa barata que descarta opciones inviables antes de invocar un modelo mayor y más costoso.
+- Automatización de formularios web: el modelo recibe el objetivo (por ejemplo, rellenar origen y destino de un vuelo) y los campos tipados de la página, y selecciona secuencialmente cada campo correcto; su latencia de ~300 ms en CPU permite bucles de decisión rápidos sin coste de red.
+- Control de interfaz con puerta de seguridad: en flujos con pasos sensibles (pago, datos de tarjeta), la cabeza de abstención puede vetar el avance cuando ningún candidato sirve al objetivo, como se documenta en la prueba de reserva de vuelo Melbourne-Delhi donde el agente se detuvo en el paso de tarjeta sin escribir nada.
+- Agentes de navegador en local sin GPU: al ejecutarse en CPU con ~200 MB de RAM, es adecuado para entornos de escritorio o contenedores sin acelerador, reduciendo el coste frente a llamadas a LLM por cada decisión.
+- Capa de decisión en pilas multi-agente: el driver NEXI-CUA lo integra como capa de decisión dentro de un controlador de navegador multi-agente con puertas de seguridad.
+- Evaluación de políticas de abstención: su métrica de calibración (ECE 0.023 en su distribución sintética) lo hace útil para estudiar cuándo un agente debe detenerse en lugar de actuar.
+- Prototipado de agentes computer-use: al incluir arquitectura, generador de datos y entrenador en el repositorio, permite reproducir y adaptar el pipeline de entrenamiento a dominios propios.
+- Filtrado de candidatos en pipelines de automatización de pruebas: puede puntuar elementos de UI para seleccionar el control objetivo en scripts de prueba de interfaz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card remite a `nexi-cua/BENCHMARKS.md` del repositorio `github.com/PupppyLoverr/NEXI-Models-Drivers` para resultados en navegador real y modos de fallo, pero dichos datos no se incluyen en la información proporcionada.
+| Métrica | Resultado | Condición |
+|---|---|---|
+| Precisión de elección (held-out) | 100% | Sobre su propia distribución sintética |
+| Precisión de abstención | 1.0 | Sobre su propia distribución sintética |
+| Recall de abstención | 1.0 | Sobre su propia distribución sintética |
+| ECE | 0.023 | Sobre su propia distribución sintética |
+| NEXI-CUA bench (downstream) | 75% vs 67% baseline de solapamiento de cadenas | Comparativa downstream |
+| Prueba de navegador en vivo v12 | FULL PASS | Cadena completa de reserva Melbourne-Delhi, con veto en el paso de tarjeta |
 
-Los únicos datos de rendimiento declarados son operativos: ~300 ms por decisión y ~200 MB de RSS en una máquina de 8 vCPU sin GPU.
+El autor advierte explícitamente de que las métricas de elección y abstención se midieron sobre su propia distribución sintética y que los DOM reales son más ruidosos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecución en CPU.
-- GPU recomendadas: no disponible; no se documenta soporte GPU.
-- Cabe en GPU consumer: no disponible (no se documenta); por tamaño (1,14 M de parámetros) cabría en cualquier GPU, pero no se especifica soporte.
-- CPU: el autor reporta ~300 ms por decisión en 8 vCPU y ~200 MB de RSS.
-- Opciones de despliegue: no se documentan frameworks concretos (vLLM, llama.cpp, Ollama, TGI); el contrato de inferencia es una salida JSON con `choice`, `probs`, `abstain_prob` y `abstained`.
-- Latencia y throughput: ~300 ms por decisión en la configuración de referencia; throughput no disponible.
+- VRAM/RAM estimada para inferencia: unos 200 MB de RAM en CPU; no requiere GPU.
+- GPU recomendadas: no aplica; el modelo está diseñado para ejecutarse en CPU (medido en una máquina de 8 vCPU).
+- Cabe en GPU consumer: sí, aunque su diseño objetivo es CPU; cualquier GPU consumer podría alojarlo por su tamaño de 1,14M de parámetros.
+- Opciones de despliegue: ejecución directa con PyTorch usando `model.py` y `s1_v1.pt`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: aproximadamente 300 ms por decisión en CPU (8 vCPU).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (scorers de decisión para computer use de tamaño similar), ni datos de rendimiento que permitan una comparación rigurosa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El autor compara el modelo con un baseline de solapamiento de cadenas (string-overlap baseline) en el NEXI-CUA bench (75% frente a 67%), pero no con otros modelos publicados.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NEXI-S1 | 1,14M | No disponible | 75% en NEXI-CUA bench; 100% en distribución sintética | Apache 2.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La calibración de la abstención en objetivos no servidos es un compromiso abierto reconocido por el propio autor; no debe asumirse que `abstained` sea fiable en dominios fuera de entrenamiento.
-- Entrenado sobre episodios sintéticos; el comportamiento en interfaces reales puede divergir, y la model card remite a benchmarks en navegador real que no se incluyen aquí.
-- Vocabulario hasheado de 4096 palabras: la cobertura léxica es muy limitada y puede degradar la representación de objetivos con vocabulario fuera de ese conjunto.
-- No se documentan idiomas soportados; no hay garantía de funcionamiento multilingüe.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado con datos sintéticos, puede heredar los sesgos de la generación de dichos datos.
-- Riesgo de alucinación en el sentido de seleccionar una acción con alta probabilidad cuando ninguna es adecuada; el mecanismo de abstención es la única salvaguarda documentada.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el modelo se distribuye sin garantías y con documentación mínima.
-- Repositorio con 0 descargas, 0 likes y tamaño declarado de 0,0 GB: la disponibilidad real de los pesos no está confirmada por la información proporcionada.
-- No se documentan requisitos de formato de entrada más allá del contrato de salida; la integración requiere leer el repositorio de drivers del autor.
+- Entrenado sobre datos de episodios sintéticos: la generalización a sitios web reales es trabajo abierto según el propio autor, y los DOM reales son más ruidosos que la distribución de entrenamiento.
+- Codificador sin posiciones: empareja por contenido de tokens, no por orden de palabras, lo que puede afectar a la interpretación de objetivos o historiales con dependencias de orden.
+- Métricas de elección y abstención (100%, 1.0/1.0, ECE 0.023) medidas únicamente sobre su distribución sintética; no deben extrapolarse a producción sin validación propia.
+- No es un LLM general: no genera texto libre ni razona fuera de la tarea de scoring de candidatos; su uso está restringido a capas de decisión sobre opciones tipadas.
+- Longitud de contexto e idiomas soportados no documentados: no hay garantía de comportamiento con historiales largos ni con contenido en idiomas distintos de los usados en los datos sintéticos.
+- Riesgo en control autónomo de UI: aunque la abstención condicionada a candidatos es una propiedad de seguridad, la precisión de esa abstención en dominios reales no está verificada más allá de las pruebas documentadas.
+- Licencia Apache 2.0: permite uso comercial, pero el repositorio no documenta garantías ni soporte.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; tamaño del repo 0.0 GB según la ficha de Hugging Face, lo que puede indicar que los artefactos no están completamente subidos o que la métrica no se ha actualizado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nexiloopofficial/nexi-s1
-- Repositorio de drivers y benchmarks: https://github.com/PupppyLoverr/NEXI-Models-Drivers
-- Benchmarks en navegador real: https://github.com/PupppyLoverr/NEXI-Models-Drivers (ruta `nexi-cua/BENCHMARKS.md`)
+- Driver NEXI-CUA (GitHub): https://github.com/PupppyLoverr/NEXI-Models-Drivers/tree/main/nexi-cua
+- BENCHMARKS.md del driver (referenciado en la model card): https://github.com/PupppyLoverr/NEXI-Models-Drivers/tree/main/nexi-cua (ruta BENCHMARKS.md dentro del repositorio)

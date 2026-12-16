@@ -5,13 +5,15 @@
   "author": "JMNI-Labs",
   "url": "https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE",
   "created_at": "2026-10-31T21:04:35.000Z",
-  "updated_at": "2026-11-18T15:41:14.000Z",
+  "updated_at": "2026-12-15T13:59:06.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [],
   "tags": [
+    "deepseek_v41",
+    "trellismx",
     "region:us"
   ],
   "likes": 2,

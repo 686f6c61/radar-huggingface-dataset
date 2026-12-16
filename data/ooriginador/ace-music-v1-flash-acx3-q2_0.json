@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "Ooriginador/ACE-Music-V1-Flash-ACX3-Q2_0",
+  "slug": "ooriginador-ace-music-v1-flash-acx3-q2_0",
+  "author": "Ooriginador",
+  "url": "https://huggingface.co/Ooriginador/ACE-Music-V1-Flash-ACX3-Q2_0",
+  "created_at": "2026-12-16T00:56:33.000Z",
+  "updated_at": "2026-12-16T00:57:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-music",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "multilingual"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "qwen3_5_text",
+    "image-text-to-text",
+    "music-generation",
+    "text-to-music",
+    "ternary-quantization",
+    "ace-music",
+    "qwen3.5",
+    "acx-03",
+    "en",
+    "multilingual",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "q2_0_q8emb",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1952634688,
+  "parameters_human": "1.95B",
+  "storage_bytes": 1338204397,
+  "storage_human": "1.3 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Music Generation",
+      "dataset": "WildSongBench",
+      "metric": "Cosine Similarity (vs BF16)",
+      "value": 0.82
+    },
+    {
+      "task": "Music Generation",
+      "dataset": "WildSongBench",
+      "metric": "KL Divergence (vs BF16)",
+      "value": 4.28
+    },
+    {
+      "task": "Music Generation",
+      "dataset": "WildSongBench",
+      "metric": "Top-1 Accuracy",
+      "value": 85.2
+    },
+    {
+      "task": "Music Generation",
+      "dataset": "WildSongBench",
+      "metric": "Compression Ratio",
+      "value": 3.2
+    }
+  ],
+  "sources": []
+}

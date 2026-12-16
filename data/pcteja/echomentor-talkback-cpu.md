@@ -2,98 +2,93 @@
 
 ## Resumen
 
-EchoMentor TalkBack CPU es un clasificador de texto experimental desarrollado por el usuario pcteja, orientado a un caso de uso educativo muy concreto: evaluar si la explicación de un estudiante sobre el comportamiento de la función `range()` de Python demuestra comprender si el límite superior está incluido o excluido. El modelo etiqueta cada transcripción en una de tres clases: `excludes_stop`, `includes_stop` o `unclear`.
+EchoMentor-TalkBack-CPU es un clasificador de texto experimental desarrollado por el usuario pcteja para una lección de "teach-back" sobre la función `range()` de Python en inglés. El modelo recibe una explicación textual y la clasifica en una de tres categorías: `excludes_stop`, `includes_stop` o `unclear`. No transcribe audio, no genera voz ni otorga crédito de lección; es un componente de clasificación dentro de un pipeline educativo mayor.
 
-No se trata de un modelo generativo ni de un transformer: es un clasificador lineal con cabeza softmax de tres vías sobre características dispersas de n-gramas de caracteres y palabras, entrenado desde cero en CPU. El checkpoint completo son 19.881 parámetros ajustados almacenados en un `weights.json` de 248.704 bytes, lo que lo convierte en un artefacto extremadamente ligero y reproducible con la biblioteca estándar de Python.
+Técnicamente es un modelo lineal muy ligero: 19.881 parámetros entrenados (6.626 vectores de características por 3 pesos, más tres sesgos) almacenados en un único archivo `params.json` de 248.704 bytes. Utiliza n-gramas de caracteres y palabras normalizados y dispersos, junto con características de indicios (cue features), sobre una cabeza softmax lineal de tres clases. Está diseñado para ejecutarse en CPU con la biblioteca estándar de Python, sin dependencias externas en inferencia.
 
-Su relevancia es fundamentalmente metodológica: ilustra cómo construir un clasificador educativo con datos sintéticos, mecanismos de abstención y evaluación honesta de limitaciones. El propio autor advierte que no es fiable para sustituir la puntuación del alumno ni la política de la lección, y que no se midió precisión sobre audio real ni hablantes reales.
+Su relevancia es limitada y experimental: se entrenó con 1.772 ejemplos sintéticos derivados de plantillas y se evaluó con 62 casos redactados manualmente, sin evaluación independiente ni ciega. El propio autor advierte que no es fiable para sustituir la puntuación o la política de la lección. Es un ejemplo de clasificador ultraligero para entornos educativos con restricciones de recursos, no un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador lineal (regresión softmax de tres vías) sobre características dispersas de n-gramas de caracteres y palabras, más características de señal (cue features) |
-| Parametros totales | 19.881 parámetros ajustados (6.626 vectores de características × 3 pesos, más 3 sesgos) |
+| Arquitectura | Clasificador lineal softmax de tres clases sobre n-gramas dispersos de caracteres y palabras más características de indicios |
+| Parametros totales | 19.881 (6.626 vectores de características × 3 pesos + 3 sesgos) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo procesa transcripciones cortas mediante n-gramas; no se especifica ventana) |
-| Tipos de cuantizacion | No aplica; pesos en JSON de precisión nativa (no se ofrecen variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | Inglés (`en`) |
+| Longitud de contexto | No disponible (clasificador de transcripciones; no se especifica ventana) |
+| Tipos de cuantizacion | No disponible (pesos en JSON de precisión completa) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | No disponible |
-| Formato de pesos | JSON plano (`weights.json`, 248.704 bytes, SHA-256 `186b9315fe5417db5142a900c9ea025e89136d13898a7e17eda2bf98699df90d`) |
+| Formato de pesos | JSON (`params.json`, 248.704 bytes; SHA-256 `186b9315fe5417db5142a900c9ea025e89136d13898a7e17eda2bf98699df90d`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador lineal con cabeza softmax de tres clases entrenado desde cero con inicialización a cero sobre CPU. Las entradas se representan como n-gramas dispersos y normalizados de caracteres y palabras, complementados con características de señal diseñadas manualmente (detección de límites de parada y señales de incertidumbre). Los coeficientes de estas características se aprenden durante el entrenamiento; el diseño de las señales es manual. Un umbral y una puerta de margen de clase permiten devolver la etiqueta `unclear` cuando la predicción no supera la confianza mínima.
+El modelo es un clasificador lineal de tres clases entrenado desde inicialización cero en CPU. La entrada se representa mediante n-gramas de caracteres y palabras normalizados y dispersos, complementados con características de indicios de endpoint y de incertidumbre. Las características de indicios están diseñadas manualmente, mientras que los coeficientes se aprenden. Una cabeza softmax lineal produce las tres puntuaciones (`excludes_stop`, `includes_stop`, `unclear`), y un umbral junto con una puerta de margen entre clases puede devolver `unclear` como abstención.
 
-El entrenamiento utilizó 1.772 ejemplos sintéticos derivados de plantillas. Doce casos redactados aparte fijaron el umbral y 62 casos también redactados de forma independiente se usaron para comprobar el comportamiento. Todo el texto fue escrito específicamente para el experimento: no se incluyen registros de estudiantes, grabaciones de usuarios ni archivos privados. El autor reconoce explícitamente que la evaluación no fue independiente ni ciega, ya que las iteraciones de diseño usaron el conjunto de desafío durante el desarrollo.
+El entrenamiento utilizó 1.772 ejemplos sintéticos derivados de plantillas. Doce casos redactados aparte fijaron el umbral y 62 casos redactados aparte comprobaron el comportamiento. Todo el texto fue creado para este experimento; no se incluyen registros de estudiantes, grabaciones de usuarios ni archivos privados. La evaluación no fue independiente ni ciega: las iteraciones de diseño usaron el conjunto de desafío redactado durante el desarrollo. El script `train.py` contiene las plantillas sintéticas y los casos de evaluación, y requiere NumPy; ejecutar `OPENBLAS_NUM_THREADS=1 python train.py` ajusta los pesos y emite el informe de evaluación (`evaluation.json`).
 
 ## Capacidades
 
-- Clasificación de transcripciones de texto en tres categorías: `excludes_stop`, `includes_stop` y `unclear`.
-- Detección de señales de límite de parada (si el alumno menciona que el límite superior queda excluido).
-- Detección de señales de incertidumbre en la explicación del alumno.
-- Abstención controlada mediante umbral y margen de clase para devolver `unclear`.
-- Inferencia en CPU con la biblioteca estándar de Python, sin dependencias externas en tiempo de ejecución.
-- Reproducibilidad completa del entrenamiento con NumPy (`train.py`).
-- No transcribe audio, no genera voz ni otorga créditos de lección.
-- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
-- Sin capacidades multilingües: solo inglés.
+- Clasificación de texto en tres clases: `excludes_stop`, `includes_stop` y `unclear`.
+- Abstención mediante umbral y puerta de margen entre clases para devolver `unclear`.
+- Procesamiento de explicaciones en inglés sobre la función `range()` de Python.
+- Inferencia en CPU usando solo la biblioteca estándar de Python (`inference.py`).
+- Sin soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- Sin capacidades multimodales (no transcribe audio, no genera voz, no procesa imagen).
+- Sin modo de pensamiento ni capacidades especiales más allá de la clasificación y la abstención.
 
 ## Casos de uso
 
-- Evaluación formativa en un curso introductorio de Python: el clasificador recibe la transcripción de la explicación del alumno sobre `range()` y devuelve si demuestra comprender la exclusión del límite superior, lo que permite dar retroalimentación inmediata sin intervención del docente.
-- Prototipado de sistemas de "teach-back" (explicar para aprender): sirve como componente de referencia para validar la arquitectura de un pipeline educativo antes de invertir en un modelo mayor o en datos reales.
-- Filtro de abstención en flujos de evaluación automática: la etiqueta `unclear` permite derivar a revisión humana los casos ambiguos, reduciendo falsos positivos en la corrección automática.
-- Investigación sobre clasificación con datos sintéticos: el repositorio incluye plantillas de entrenamiento y casos de evaluación separados, lo que facilita estudiar el efecto de la generación sintética en la generalización.
-- Despliegue en entornos con recursos mínimos: al ejecutarse con la biblioteca estándar de Python y pesar menos de 250 KB, puede integrarse en servidores sin GPU, contenedores ligeros o incluso dispositivos embebidos.
-- Docencia sobre evaluación de modelos: el informe `evaluation.json` y la advertencia explícita sobre evaluación no ciega lo convierten en un caso de estudio útil para enseñar buenas prácticas de validación y calibración.
-- Reproducción de experimentos: cualquier investigador puede regenerar los pesos ejecutando `OPENBLAS_NUM_THREADS=1 python train.py` y comparar el informe resultante.
+- Clasificación de explicaciones en una lección de teach-back: el modelo recibe la transcripción textual de la explicación del estudiante sobre `range()` y devuelve si excluye el límite superior, lo incluye o resulta ambigua, integrándose en el flujo de la lección como componente de señal.
+- Filtrado previo de respuestas ambiguas: gracias a la puerta de abstención, las explicaciones con margen bajo entre clases se marcan como `unclear` para revisión humana en lugar de puntuarse automáticamente.
+- Prototipado educativo en entornos sin GPU: al ejecutarse con la biblioteca estándar de Python y ocupar menos de 250 KB en disco, puede desplegarse en aulas, portátiles o contenedores mínimos sin dependencias de aceleración.
+- Investigación sobre clasificadores ultraligeros: sirve como referencia reproducible para estudiar el equilibrio entre precisión y abstención en clasificación de texto con muy pocos parámetros.
+- Componente de un pipeline de voz a texto a clasificación: el modelo se combina con el pipeline de voz del Space (Moonshine Tiny q8 o Whisper) para clasificar la transcripción resultante, manteniendo el audio en el dispositivo.
+- Evaluación de técnicas de aumento sintético de datos: los 1.772 ejemplos generados por plantillas y los conjuntos de umbral y desafío permiten reproducir experimentos sobre datos sintéticos en tareas de clasificación educativa.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de evaluación publicados proceden del conjunto de desafío de 62 casos redactados por el autor:
+Resultados publicados en la model card sobre el conjunto de desafío de 62 casos redactados manualmente:
 
 | Metrica | Resultado |
 |---|---|
-| Clasificaciones argmax correctas (sin puerta) | 48/62 |
+| Clasificaciones correctas por argmax sin abstención | 48/62 |
 | Clasificaciones correctas con puerta de abstención | 42/62 |
-| Predicciones definitivas correctas | 18/23 |
-| Ejemplos ambiguos clasificados como definitivos | 2 |
+| Predicciones definidas correctas | 18 de 23 |
+| Ejemplos ambiguos clasificados como definidos | 2 |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor indica que no se midió precisión sobre teléfono ni hablantes reales, y que la evaluación no fue independiente ni ciega.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor indica que la evaluación no fue independiente ni ciega, que no se midió precisión con voz real ni por teléfono, y que los resultados no deben extrapolarse a precisión conversacional.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB; el modelo se ejecuta en CPU.
-- GPU recomendadas: no requiere GPU; cualquier CPU convencional es suficiente.
-- Cabe en cualquier GPU de consumo y en entornos sin GPU; el checkpoint ocupa 248.704 bytes.
-- Opciones de despliegue: ejecución directa con `inference.py` usando solo la biblioteca estándar de Python; entrenamiento con `train.py` y NumPy (`OPENBLAS_NUM_THREADS=1`).
-- No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo ni usa formatos de pesos estándar de esos motores.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo y la ausencia de operaciones matriciales pesadas, se espera una latencia de milisegundos en CPU, aunque no se han publicado mediciones.
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para CPU y sus pesos ocupan 248.704 bytes en JSON.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier CPU consumer, incluso en entornos sin GPU y con memoria muy limitada.
+- Opciones de despliegue: `inference.py` con la biblioteca estándar de Python; el Space público EchoMentor-CPU incluye además un pipeline de voz en navegador con Moonshine Tiny q8 (28,2 MB de pesos) y Whisper Tiny/Base q8 como alternativas.
+- Latencia y throughput: no se publican cifras para el clasificador de texto. Para el pipeline de voz, en una prueba de humo sintética con seis clips en CPU, el tiempo mediano en caliente fue de 1,06 s con Moonshine Tiny q8 frente a 4,21 s con la ruta anterior de Whisper Tiny; el payload de pesos del encoder/decoder fue de 28,2 MB frente a 40,8 MB (31 % menor), con 17 ediciones de palabras frente a 12 y 3/6 transcripciones normalizadas exactas en ambos casos.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (clasificadores lineales educativos sobre n-gramas con abstención). Las alternativas habituales serían clasificadores basados en transformers pequeños (por ejemplo, destilaciones de BERT), pero no se dispone de datos de rendimiento de este modelo frente a ellos.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificadores lineales de texto ultraligeros para tareas educativas específicas) con datos de parámetros, contexto, rendimiento o licencia que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
 - El propio autor advierte que el modelo no es lo bastante fiable para sustituir la puntuación ni la política de la lección.
-- La evaluación no fue independiente ni ciega: las iteraciones de diseño usaron el conjunto de desafío durante el desarrollo, lo que puede inflar los resultados.
-- Solo se evaluó sobre texto escrito; no se midió precisión sobre audio telefónico ni hablantes reales.
-- Dos ejemplos ambiguos fueron clasificados como definitivos, lo que indica riesgo de falsos positivos en la puerta de abstención.
-- Los datos de entrenamiento son sintéticos y derivados de plantillas, lo que limita la generalización a explicaciones reales y diversas.
-- Solo admite inglés; no hay soporte multilingüe.
-- No transcribe audio, no genera voz ni otorga créditos de lección; su alcance es exclusivamente la clasificación de transcripciones.
+- Evaluación no independiente ni ciega: las iteraciones de diseño usaron el conjunto de desafío redactado durante el desarrollo, por lo que las métricas publicadas pueden estar sesgadas al alza.
+- Entrenado con 1.772 ejemplos sintéticos derivados de plantillas; el dominio está restringido a explicaciones en inglés sobre la función `range()` de Python y no debe extrapolarse a otros temas ni a precisión conversacional.
+- No se midió precisión con voz real ni por teléfono; el clasificador de texto y el pipeline de voz son componentes separados.
 - Las puntuaciones son salidas del modelo, no probabilidades calibradas de corrección.
-- La licencia no está disponible, por lo que no se puede confirmar el uso comercial.
-- Las diferencias de coma flotante o de versión de biblioteca pueden alterar los decimales serializados en los pesos.
-- No debe extrapolarse su precisión a la exactitud en conversación.
+- Dos ejemplos ambiguos fueron clasificados como definidos en la evaluación, lo que indica riesgo de falsos positivos en casos límite.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Diferencias de punto flotante o de bibliotecas pueden alterar los decimales serializados al reproducir el entrenamiento.
+- El pipeline de voz mantiene el audio en el dispositivo y descarga el worker tras 60 segundos de inactividad, pero el checkpoint cuantizado seleccionado debe caber en memoria; el troceado de audio no pagina pesos desde disco.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pcteja/EchoMentor-TalkBack-CPU
-- Space público de EchoMentor CPU: https://huggingface.co/spaces/pcteja/EchoMentor-CPU
-- Pesos (`weights.json`): https://huggingface.co/pcteja/EchoMentor-TalkBack-CPU/blob/main/weights.json
-- Inferencia (`inference.py`): https://huggingface.co/pcteja/EchoMentor-TalkBack-CPU/blob/main/inference.py
-- Entrenamiento (`train.py`): https://huggingface.co/pcteja/EchoMentor-TalkBack-CPU/blob/main/train.py
-- Informe de evaluación (`evaluation.json`): https://huggingface.co/pcteja/EchoMentor-TalkBack-CPU/blob/main/evaluation.json
+- Checkpoint `params.json`: https://huggingface.co/pcteja/EchoMentor-TalkBack-CPU/resolve/main/params.json?download=true
+- Runner de CPU `inference.py`: https://huggingface.co/pcteja/EchoMentor-TalkBack-CPU/resolve/main/inference.py?download=true
+- Space público EchoMentor CPU: https://huggingface.co/spaces/pcteja/EchoMentor-CPU
+- Moonshine Tiny q8 (ONNX): https://huggingface.co/onnx-community/moonshine-tiny-ONNX/tree/a6da1241cd305dcd64eab1edbd615f2bb9aabb95
+- Documentación de estadísticas de descargas de Hugging Face: https://huggingface.co/docs/hub/models-download-stats

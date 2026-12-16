@@ -2,77 +2,90 @@
 
 ## Resumen
 
-LLMCPNER es un modelo de reconocimiento de entidades nombradas (NER) específico para literatura paleontológica en inglés, desarrollado por xhd521. Combina SciBERT (allenai/scibert_scivocab_uncased) como codificador base con una arquitectura de clasificación de spans, votación multi-modelo y aprendizaje curricular ponderado por confianza. El modelo está diseñado para extraer siete tipos de entidades paleontológicas: taxa, location, section, strata, lithology, facies y age.
+LLMCPNER es un modelo de reconocimiento de entidades nombradas (NER) especializado en textos paleontológicos en inglés, desarrollado por el autor xhd521. Se trata de un modelo de clasificación de spans construido sobre el encoder SciBERT (`allenai/scibert_scivocab_uncased`), que combina supervisión débil generada con modelos de lenguaje y aprendizaje curricular para etiquetar entidades en siete categorías: taxones, localización, sección, estratigrafía, litología, facies y edad.
 
-La relevancia de este modelo radica en su enfoque especializado: la literatura paleontológica contiene terminología y estructuras de entidades muy particulares que los modelos NER genéricos no capturan bien. Al integrar técnicas de curriculum learning y weak supervision, LLMCPNER pretende mejorar la precisión en la extracción de información estructurada a partir de textos científicos, facilitando la construcción de bases de datos y recursos de conocimiento en paleontología.
+El modelo no es un modelo generativo ni un repositorio estándar de Transformers: se distribuye como diccionarios de estado de PyTorch personalizados (`model.pt` y tres votantes), acompañados de la configuración y el tokenizador del encoder. Su relevancia radica en abordar un dominio muy específico (literatura paleontológica) donde los corpus anotados son escasos, empleando etiquetado débil y currículos de confianza por tipo de entidad para refinar el entrenamiento.
 
-El checkpoint se distribuye como un state dict de PyTorch con una arquitectura personalizada, no compatible directamente con `AutoModel.from_pretrained()`. El modelo fue evaluado en un conjunto de prueba corregido manualmente con 188 textos y 1.348 entidades, alcanzando un F1 estricto de 87,86 y un F1 parcial de 90,92.
+El repositorio ocupa 1,8 GB e incluye el modelo final, tres votantes entrenados con muestras bootstrap, métricas registradas y ficheros de verificación. La longitud máxima de entrada es de 512 tokens y la licencia declarada es MIT, con la advertencia de que los textos fuente y los componentes preentrenados tienen sus propias condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Span-based NER sobre SciBERT (allenai/scibert_scivocab_uncased) con votación multi-modelo y curriculum learning |
-| Parametros totales | no disponible (el modelo base SciBERT tiene ~110M, pero el checkpoint final no especifica el total) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuye como state dict PyTorch) |
-| Idiomas soportados | inglés (según el uso previsto declarado) |
+| Arquitectura | Encoder SciBERT con clasificador de spans (representaciones de token inicial, token final y embedding de anchura) |
+| Parametros totales | No disponible (el checkpoint es un state dict; el encoder base es SciBERT, tamano exacto no indicado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens máximo por instancia |
+| Tipos de cuantizacion | No disponible (checkpoints PyTorch en punto flotante, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | Inglés (textos paleontológicos) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch state dict (`model.pt`) |
+| Formato de pesos | PyTorch state dict (`model.pt`, `voter_0.pt` a `voter_2.pt`); no es compatible con `AutoModel.from_pretrained()` |
 
 ## Arquitectura y entrenamiento
 
-LLMCPNER emplea una arquitectura de clasificación de spans (span-based) construida sobre SciBERT, un modelo BERT preentrenado con literatura científica. El sistema integra múltiples modelos (votación multi-modelo) para mejorar la robustez de las predicciones, y utiliza un esquema de curriculum learning con pesos basados en confianza para ordenar el entrenamiento de los ejemplos de menor a mayor dificultad. Además, incorpora técnicas de weak supervision para generar datos de entrenamiento adicionales.
+El modelo utiliza el encoder SciBERT (`allenai/scibert_scivocab_uncased`) para representar cada span candidato mediante la representación del token de inicio, la del token final y un embedding de anchura, seguido de un clasificador feed-forward. La anchura máxima de span es de 12 tokens. Los identificadores de etiqueta son `O=0`, `taxa=1`, `location=2`, `section=3`, `strata=4`, `lithology=5`, `facies=6` y `age=7`, donde `strata` corresponde a la categoría "unidad estratigráfica" del manuscrito.
 
-No se han publicado detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO. El autor indica que el modelo fue entrenado específicamente para NER en literatura paleontológica en inglés, y que el checkpoint corresponde al modelo final reportado en el manuscrito "LLMCPNER: Integrating Large Language Models and Curriculum Learning for Paleontological Named Entity Recognition" (actualmente en revisión).
+El entrenamiento emplea supervisión débil y aprendizaje curricular. Se entrenaron tres votantes durante dos épocas cada uno sobre muestras bootstrap del 60 % del corpus inicialmente anotado de forma débil; su puntuación se calcula en modo evaluación sin MC dropout. El modelo final aplica currículos de confianza por tipo de entidad con pesos positivos de confianza fijos, negativos muestreados siempre activos y enmascaramiento de spans positivos no admitidos. Cada etapa tiene un mínimo de dos épocas y paciencia de tres evaluaciones de desarrollo sin mejora. El checkpoint seleccionado es la etapa 3, época 5, con longitudes reales de etapa de 5, 4 y 8 épocas.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en textos paleontológicos en inglés, con siete tipos de entidades: `taxa`, `location`, `section`, `strata`, `lithology`, `facies` y `age`.
-- Clasificación de spans con coincidencia estricta y parcial de límites y tipos de entidad.
-- Extracción de información estructurada a partir de literatura científica paleontológica.
-- No soporta generación de texto, razonamiento general, código, matemáticas, visión ni tool calling, al ser un modelo NER discriminativo.
-- No se ha demostrado su rendimiento fuera del dominio paleontológico.
+- Reconocimiento de entidades nombradas en textos paleontológicos en inglés con siete tipos: taxones, localización, sección, estratigrafía, litología, facies y edad.
+- Clasificación de spans con coincidencia estricta (fronteras y tipo exactos) y parcial (mismo tipo e IoU de span >= 0,5).
+- Extracción sobre texto no etiquetado mediante una lista JSON de objetos con campo `text` y la opción `--unlabeled`.
+- Evaluación en GPU (`--device cuda:0`) o CPU (`--device cpu`).
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Construcción de bases de datos paleontológicas: extraer automáticamente menciones de taxones, localidades, estratos y litologías de artículos científicos para poblar registros estructurados.
-- Análisis bibliográfico de yacimientos: identificar secciones y facies en descripciones de campo para correlacionar estratigrafías.
-- Revisión de literatura asistida: filtrar y clasificar artículos según las entidades paleontológicas que contienen, facilitando revisiones sistemáticas.
-- Integración en pipelines de minería de textos: combinar con otros modelos para extraer relaciones entre taxones y edades geológicas.
-- Generación de índices de contenido para revistas paleontológicas: etiquetar automáticamente los artículos con sus entidades principales.
-- Apoyo a la anotación manual: pre-anotar textos con el modelo y corregir posteriormente, reduciendo el tiempo de anotación humana.
+- Extracción de taxones en publicaciones paleontológicas: el modelo identifica nombres de organismos fósiles en artículos científicos, facilitando la construcción de bases de datos taxonómicas a partir de literatura no estructurada.
+- Indexación de localidades y secciones estratigráficas: permite poblar catálogos geográficos y estratigráficos extrayendo menciones de localización, sección y unidad estratigráfica de manuscritos.
+- Caracterización litológica y de facies: útil para minería de datos sobre descripciones sedimentológicas, extrayendo litología y facies de informes de campo o artículos.
+- Datación y cronología: la etiqueta de edad permite extraer rangos temporales y edades geológicas citadas en textos, alimentando bases de datos cronoestratigráficas.
+- Anotación asistida de corpus: el modelo puede preetiquetar textos nuevos para que revisores humanos corrijan, acelerando la creación de conjuntos de datos anotados en paleontología.
+- Investigación en supervisión débil: los tres votantes y los currículos de confianza sirven como referencia reproducible para estudiar el impacto de la supervisión débil en NER de dominio específico.
+- Procesamiento por lotes de documentos largos: aunque el límite es de 512 tokens, los documentos pueden segmentarse y procesarse en lotes para extracción a escala de corpus.
 
 ## Benchmarks y rendimiento
 
-El modelo fue evaluado en un conjunto de prueba corregido manualmente con 188 textos y 1.348 entidades. Los resultados reportados son:
+Resultados registrados sobre la referencia manual de 188 textos y 1.281 entidades:
 
-| Criterio de coincidencia | Precision | Recall | F1 |
-| --- | ---: | ---: | ---: |
-| Estricto | 88,19 | 87,54 | 87,86 |
-| Parcial | 91,26 | 90,58 | 90,92 |
+| Metrica | Valor (%) |
+|---|---:|
+| Precision estricta | 83,08 |
+| Recall estricto | 86,26 |
+| F1 estricto | 84,64 |
+| F1 parcial | 89,54 |
 
-La coincidencia estricta requiere límites y tipo de entidad exactos; la parcial requiere al menos un 50% de solapamiento en los límites y el tipo correcto. No se han publicado comparaciones con otros modelos en la información disponible.
+Advertencia del autor: estos textos se usaron también para early stopping y selección de modelo, por lo que las cifras no constituyen una estimación independiente en held-out. La coincidencia estricta exige fronteras de caracteres y tipo exactos; la parcial exige el mismo tipo e IoU de span >= 0,5 con emparejamiento uno a uno.
 
 ## Requisitos de hardware
 
-No se especifican requisitos de hardware en la documentación del modelo. Dado que el modelo base es SciBERT (aproximadamente 110 millones de parámetros), es plausible que pueda ejecutarse en GPUs de consumo con al menos 8 GB de VRAM, pero no se dispone de datos confirmados sobre VRAM, GPUs recomendadas, latencia o throughput. El checkpoint se distribuye como state dict de PyTorch, por lo que requiere una implementación personalizada de la arquitectura para su carga; no es compatible con frameworks de inferencia estándar como vLLM, llama.cpp u Ollama sin adaptación previa.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un encoder tipo BERT-base con clasificador de spans, la inferencia cabe holgadamente en GPUs consumer (estimación orientativa de pocos GB, sin dato publicado).
+- GPU recomendadas: no disponible; el autor documenta ejecución en `cuda:0` o CPU.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con suficiente memoria para un modelo tipo BERT-base (no se especifica modelo concreto).
+- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI; requiere el código del repositorio de GitHub y PyTorch. La evaluación se realiza con `src/evaluate.py`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se han publicado comparativas con otros modelos NER paleontológicos o genéricos.
+No se han publicado comparativas con modelos alternativos en la información disponible. Como referencia estructural, el modelo se basa en SciBERT (`allenai/scibert_scivocab_uncased`), un encoder de dominio científico en inglés, pero no se ofrecen datos comparativos de rendimiento frente a otros sistemas de NER paleontológico.
 
 ## Limitaciones y advertencias
 
-- El rendimiento solo está establecido para literatura paleontológica en inglés; fuera de este dominio no se ha evaluado.
-- El modelo no es un drop-in de `AutoModel.from_pretrained()`; requiere el código de implementación específico del repositorio asociado.
-- Las predicciones deben revisarse antes de su uso en bases de datos científicas o recursos de conocimiento, según indica el autor.
-- No se han documentado sesgos específicos, pero al ser un modelo entrenado con weak supervision, puede heredar errores de las etiquetas generadas automáticamente.
-- La licencia MIT permite uso comercial, pero el autor no garantiza la precisión ni la idoneidad para aplicaciones críticas.
-- No se proporcionan detalles sobre el contexto máximo soportado ni sobre el manejo de textos largos.
+- Las métricas registradas se calcularon sobre los mismos textos usados para selección de modelo; no son una estimación independiente y probablemente estén optimistas.
+- Los votantes pueden compartir errores aprendidos de la misma fuente de etiquetas débiles; la confianza es una señal relativa de fiabilidad, no una probabilidad calibrada de corrección.
+- Límite estricto de 512 tokens por instancia; los documentos más largos requieren segmentación.
+- Cobertura limitada a siete tipos de entidad en inglés y a textos paleontológicos; no es un NER generalista.
+- El checkpoint es un state dict personalizado, no un repositorio estándar de Transformers; no funciona con `AutoModel.from_pretrained()`.
+- Entrenar nuevos votantes o un modelo principal nuevo requiere los pesos preentrenados de SciBERT.
+- La licencia MIT del código no licencia automáticamente los textos fuente externos ni los componentes preentrenados; deben consultarse las condiciones de `allenai/scibert_scivocab_uncased`.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y negativos en la clasificación de spans.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xhd521/LLMCPNER
-- Repositorio de código (implementación y test set): https://github.com/goodXHD/LLMCPNER-Integrating-Large-Language-Models-and-Curriculum-Learning-for-Paleontological-Named-Entity
+- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/xhd521/LLMCPNER-data
+- Repositorio de código: https://github.com/goodXHD/LLMCPNER-Integrating-Large-Language-Models-and-Curriculum-Learning-for-Paleontological-Named-Entity
+- Modelo base SciBERT: https://huggingface.co/allenai/scibert_scivocab_uncased

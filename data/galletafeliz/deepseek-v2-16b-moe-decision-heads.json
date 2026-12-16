@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ChristopherOreaGalleta/deepseek-v2-16b-moe-decision-heads",
+  "renamed_at": "2026-12-16T03:54:27.283Z",
   "benchmarks": [],
   "sources": []
 }

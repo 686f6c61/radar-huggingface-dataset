@@ -2,51 +2,46 @@
 
 ## Resumen
 
-Esta ficha describe una cuantizacion GGUF del modelo `Trelis/gemma-4-E4B-it-conversational`, publicada por mradermacher, un autor conocido en el ecosistema por generar versiones cuantizadas de modelos abiertos. El modelo base es un ajuste fino orientado a conversacion, derivado de la familia Gemma 4 (variante E4B), con licencia Apache 2.0 y un total de 7.463.013.674 parametros segun los safetensors del repositorio original. El repositorio incluye tanto el modelo de lenguaje como un proyector multimodal (mmproj), lo que indica capacidad de vision.
+`mradermacher/gemma-4-E4B-it-conversational-GGUF` es una coleccion de cuantizaciones en formato GGUF del modelo `Trelis/gemma-4-E4B-it-conversational`, un ajuste conversacional del modelo Gemma 4 E4B-it. El repositorio lo mantiene mradermacher, que publica versiones cuantizadas estaticas (Q2_K hasta Q8_0 y f16, ademas de un proyector multimodal mmproj) para facilitar la ejecucion local en hardware de consumo mediante llama.cpp y herramientas compatibles. La licencia declarada es Apache 2.0 y el idioma indicado en los metadatos es ingles.
 
-El modelo resuelve el problema de desplegar un modelo conversacional de ~7.500 millones de parametros en entornos con recursos limitados, ofreciendo un espectro amplio de cuantizaciones (desde Q2_K hasta f16) que permite ajustar el equilibrio entre calidad y consumo de memoria. Es relevante ahora porque combina una licencia permisiva (Apache 2.0), soporte multimodal y compatibilidad con endpoints, lo que lo hace candidato para prototipos y despliegues en produccion ligera.
-
-No obstante, la informacion disponible es limitada: no se han publicado benchmarks, no se detalla la composicion del dataset de entrenamiento del ajuste fino y el unico idioma declarado es el ingles. Esta ficha refleja exclusivamente lo que consta en la model card y en los metadatos del repositorio, marcando como "no disponible" cualquier dato ausente.
+El modelo base pesa aproximadamente 7.463 millones de parametros segun los metadatos del Hub y el repositorio ocupa 76,4 GB, lo que refleja la inclusion de todas las variantes de cuantizacion. La denominacion E4B y la presencia de un archivo mmproj indican que el modelo base incorpora capacidades multimodales (vision), aunque la model card no detalla la arquitectura interna ni los datos de entrenamiento. Es relevante para desarrolladores que quieren desplegar un modelo conversacional multimodal en local con un rango amplio de compromisos entre tamano y calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, variante E4B); detalles no disponibles |
-| Parametros totales | 7.463.013.674 |
+| Arquitectura | no disponible (modelo base Gemma 4 E4B-it; se infiere transformer, sin confirmar) |
+| Parametros totales | 7.463.013.674 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16; mmproj en Q8_0 y f16 |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj Q8_0 y f16 |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones); safetensors en el modelo base |
+| Formato de pesos | GGUF (cuantizaciones estaticas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Gemma 4 en su variante E4B, aunque la model card no detalla la arquitectura interna (numero de capas, dimensiones, mecanismos de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa). El total de parametros (7.463 millones) corresponde a los safetensors del modelo original, y la presencia de un proyector multimodal (mmproj) confirma que el modelo integra un codificador visual para tareas de vision-lenguaje. El ajuste fino `gemma-4-E4B-it-conversational` de Trelis esta orientado a conversacion, pero no se especifica en la informacion disponible el volumen de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La informacion disponible no describe la arquitectura interna del modelo base. Los metadatos indican que se trata de un ajuste conversacional (`-it-conversational`) de Gemma 4 E4B-it, publicado por Trelis, y que el repositorio de mradermacher contiene unicamente cuantizaciones estaticas generadas a partir de ese modelo base. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo tecnicas de RLHF, DPO o ajuste supervisado en el proceso de conversacionalizacion.
 
-La contribucion de mradermacher es la cuantizacion estatica a GGUF, con el objetivo de facilitar la ejecucion en CPU y GPU de consumo mediante llama.cpp y herramientas compatibles. La model card indica que las cuantizaciones ponderadas por imatrix no estan disponibles en el momento de la publicacion, por lo que solo se ofrecen cuantizaciones estaticas. No se documentan innovaciones tecnicas adicionales en el proceso de cuantizacion mas alla del uso de la version 2 del pipeline de cuantizacion del autor.
+La innovacion tecnica de este repositorio es la disponibilidad de un espectro completo de cuantizaciones GGUF, desde Q2_K (4,5 GB) hasta f16 (15,0 GB), junto con dos variantes del proyector multimodal (`mmproj-Q8_0` de 0,7 GB y `mmproj-f16` de 1,1 GB). La model card recomienda Q4_K_S y Q4_K_M como opciones rapidas y equilibradas, y Q6_K y Q8_0 para mayor calidad. Tambien se ofrece una version con cuantizacion ponderada/imatrix en un repositorio separado.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el ajuste fino del modelo base.
-- Procesamiento de imagenes: el repositorio incluye archivos mmproj (Q8_0 y f16), lo que habilita tareas de vision-lenguaje en llama.cpp.
-- Razonamiento y respuesta a instrucciones: el sufijo "it" del modelo base indica entrenamiento para seguir instrucciones.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun el metadato de idioma.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Capacidades de audio: no disponibles.
+- Generacion de texto conversacional en ingles, segun la denominacion `-it-conversational` del modelo base.
+- Capacidades multimodales inferidas por la presencia de archivos `mmproj` (proyector multimodal), aunque la model card no detalla que modalidades concretas soporta.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse en un equipo de sobremesa con la cuantizacion Q4_K_M (5,4 GB) para mantener conversaciones multi-turno en ingles sin depender de la nube, gracias a su tamano contenido y a la licencia permisiva.
-- Prototipado de aplicaciones de vision-lenguaje: el proyector mmproj permite alimentar imagenes junto con texto en llama.cpp, util para demos de descripcion de imagenes o extraccion de informacion visual en entornos de desarrollo.
-- Generacion de respuestas en atencion al cliente: con un ajuste fino conversacional y una licencia Apache 2.0, puede integrarse en pipelines de soporte para respuestas automatizadas en ingles, siempre que se valide la calidad con pruebas propias al no haber benchmarks publicos.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece once variantes de cuantizacion, lo que permite medir el impacto de la compresion en la calidad de las respuestas para elegir el punto optimo entre memoria y fidelidad.
-- Despliegue en entornos con GPU de consumo: las cuantizaciones Q4_K_S y Q4_K_M (5,3 y 5,4 GB) caben en GPUs con 8 GB de VRAM, lo que habilita inferencia local en estaciones de trabajo modestas.
-- Investigacion sobre ajuste fino conversacional: al ser un derivado de Gemma 4 con licencia permisiva, sirve como punto de partida para experimentos de fine-tuning adicionales o para estudiar el comportamiento de modelos conversacionales pequenos.
-- Integracion en herramientas de linea de comandos: el formato GGUF es compatible con llama.cpp y Ollama, lo que permite incorporar el modelo en scripts y flujos de trabajo de automatizacion de texto en ingles.
+- Asistente conversacional local en ingles: el modelo puede ejecutarse mediante llama.cpp u Ollama en equipos de consumo con cuantizaciones Q4_K_M (5,4 GB), ofreciendo respuestas conversacionales sin dependencia de la nube.
+- Prototipado rapido de aplicaciones de chat: los archivos GGUF permiten integrar el modelo en pipelines de desarrollo con `llama-cpp-python` o servidores compatibles con la API de OpenAI (el repositorio incluye el tag `endpoints_compatible`).
+- Evaluacion de cuantizaciones en investigacion: la disponibilidad de 12 variantes de cuantizacion permite medir el impacto de la precision en la calidad de las respuestas conversacionales.
+- Despliegue en entornos con recursos limitados: las variantes Q2_K (4,5 GB) y Q3_K_S (4,7 GB) permiten ejecutar el modelo en GPUs con 6-8 GB de VRAM o incluso en CPU.
+- Aplicaciones multimodales en local: los archivos `mmproj` habilitan el procesamiento de imagenes junto con texto en herramientas compatibles con llama.cpp, adecuado para tareas de descripcion o analisis visual sin conexion.
+- Fine-tuning y experimentacion: al estar basado en un modelo con licencia Apache 2.0, puede servir como punto de partida para ajustes especificos en dominios concretos en ingles.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +49,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos unicamente): Q2_K ~4,5 GB; Q3_K_S ~4,7 GB; Q4_K_S ~5,3 GB; Q4_K_M ~5,4 GB; Q6_K ~6,3 GB; Q8_0 ~8,1 GB; f16 ~15,0 GB. A estas cifras hay que sumar la memoria del contexto KV y, en su caso, el proyector multimodal (0,7 GB en Q8_0 o 1,1 GB en f16).
-- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones Q4 a Q8 con contexto moderado; RTX 4090 24 GB para f16 o Q8 con contexto amplio; A100 o H100 para despliegues concurrentes y contextos largos.
-- Cabe en GPU de consumo: si, desde GPUs de 8 GB con Q4_K_S o Q4_K_M, y con 12-16 GB para Q6_K y Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia, aunque no se detalla cuales.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB con Q4_K_M (5,4 GB de pesos), 6-7 GB con Q6_K (6,3 GB), 8-9 GB con Q8_0 (8,1 GB) y 15-16 GB con f16 (15,0 GB). Las variantes Q2_K y Q3_K_S requieren alrededor de 5 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 (24 GB) para las variantes de mayor calidad; A100 y H100 sobran para cualquier cuantizacion.
+- Cabe en GPU de consumo: si, en la mayoria de GPUs con 8 GB o mas de VRAM usando Q4_K_M o inferiores. Las variantes Q2_K y Q3_K_S pueden ejecutarse en GPUs de 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con la API de OpenAI (tag `endpoints_compatible`). El repositorio esta etiquetado con `transformers` y `gguf`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/gemma-4-E4B-it-conversational-GGUF | 7.463 M | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas, incluye mmproj multimodal |
-| Trelis/gemma-4-E4B-it-conversational (base) | 7.463 M | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
-| Otros derivados GGUF de Gemma 4 E4B | no disponible | no disponible | Apache 2.0 | GGUF | No se dispone de datos comparativos en la informacion proporcionada |
+| mradermacher/gemma-4-E4B-it-conversational-GGUF | 7.463 M | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas de Gemma 4 E4B-it conversacional |
+| Trelis/gemma-4-E4B-it-conversational | no disponible | no disponible | no disponible | safetensors (inferido) | Modelo base sin cuantizar |
+| mradermacher/gemma-4-E4B-it-conversational-i1-GGUF | 7.463 M | no disponible | Apache 2.0 | GGUF | Variante con cuantizacion ponderada/imatrix |
 
-No se dispone de informacion suficiente para comparar rendimiento con alternativas de la misma categoria; los datos de benchmarks de este modelo y de sus competidores no estan publicados en la informacion disponible.
+No se dispone de datos de rendimiento para comparar con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- No hay benchmarks publicados, por lo que la calidad real del ajuste fino conversacional no puede verificarse a priori.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano; no se documentan mitigaciones especificas.
-- Las cuantizaciones de menor tamano (Q2_K, Q3_K) degradan la calidad; la propia model card advierte que Q3_K_M es de "lower quality".
-- No se dispone de informacion sobre sesgos del modelo base ni del ajuste fino.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Gemma 4 de Google, ya que la model card no detalla posibles restricciones heredadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se especifica la longitud de contexto soportada, un dato critico para planificar despliegues.
-- Las cuantizaciones ponderadas por imatrix no estan disponibles, lo que puede suponer una ligera perdida de calidad frente a alternativas ponderadas.
+- Sesgos conocidos: no se documentan en la informacion disponible; al ser un modelo entrenado principalmente en ingles, es probable que presente sesgos propios de ese dominio linguistico.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como cualquier modelo generativo, puede producir contenido factuamente incorrecto.
+- Limitaciones de contexto o idioma: el idioma soportado es unicamente ingles segun los metadatos; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `Trelis/gemma-4-E4B-it-conversational` y de Gemma 4 original, ya que los terminos de Gemma pueden imponer condiciones adicionales.
+- Caveat para produccion: las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad; para produccion se recomienda Q4_K_M o superior. Los archivos `mmproj` son necesarios para el uso multimodal y deben descargarse por separado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-E4B-it-conversational-GGUF
 - Modelo base: https://huggingface.co/Trelis/gemma-4-E4B-it-conversational
+- Variante imatrix: https://huggingface.co/mradermacher/gemma-4-E4B-it-conversational-i1-GGUF
 - Pagina de descargas del autor: https://hf.tst.eu/model#gemma-4-E4B-it-conversational-GGUF
-- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- Web de nethype GmbH: https://www.nethype.de/
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos: https://huggingface.co/mradermacher/model_requests

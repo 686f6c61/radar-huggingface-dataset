@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "infboras/Qwen4-35B-A3B-UD-Q6_K_XL-Basalt",
+  "slug": "infboras-qwen4-35b-a3b-ud-q6_k_xl-basalt",
+  "author": "infboras",
+  "url": "https://huggingface.co/infboras/Qwen4-35B-A3B-UD-Q6_K_XL-Basalt",
+  "created_at": "2026-12-15T23:48:04.000Z",
+  "updated_at": "2026-12-15T23:54:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "basalt",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "basalt",
+    "gguf",
+    "mixture-of-experts",
+    "experimental",
+    "ud-q6-k-xl",
+    "text-generation",
+    "multilingual",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 53965838040,
+  "storage_human": "54.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

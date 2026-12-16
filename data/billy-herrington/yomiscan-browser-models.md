@@ -2,100 +2,111 @@
 
 ## Resumen
 
-YomiScan browser models es un paquete de artefactos de inferencia (modelos ONNX y ficheros auxiliares) publicado por Billy-Herrington para el motor en navegador de la extensión de Chrome YomiScan. No se trata de un modelo único entrenado por el autor, sino de una colección empaquetada de componentes de terceros exportados a ONNX y cuantizados para ejecutarse íntegramente en el cliente: detección de texto y bocadillos en páginas de manga, OCR de japonés, tokenización morfológica con UniDic, diccionario JMdict en SQLite y traducción japonés-inglés. El objetivo es ofrecer lectura y traducción de manga sin servidor ni cuenta de usuario.
+YomiScan browser models es un paquete de artefactos ONNX que reúne el motor de inferencia en navegador de la extensión de Chrome YomiScan. No es un modelo único, sino una colección de cinco componentes: un detector de texto y bocadillos de cómic, dos variantes cuantizadas de un OCR para japonés (manga-ocr-base), un traductor japonés-inglés (OPUS-MT) y recursos léxicos (tokenizador UniDic vía lindera-wasm y diccionario JMdict en SQLite). El objetivo es detectar texto en páginas de manga, leerlo, segmentarlo y traducirlo del japonés al inglés íntegramente dentro del navegador, sin servidor ni cuenta de usuario.
 
-El paquete combina cinco piezas con licencias distintas: un detector RT-DETR-v2 derivado de ogkalu/comic-text-and-bubble-detector (Apache-2.0), un OCR derivado de kha-white/manga-ocr-base (Apache-2.0) en dos variantes cuantizadas, un tokenizador lindera-wasm-unidic con el diccionario UniDic, una base de datos JMdict bajo CC BY-SA 4.0 y un modelo de traducción OPUS-MT ja-en de Helsinki-NLP exportado por Xenova. El repositorio ocupa 0,7 GB y se distribuye con `library_name: onnxruntime-web`, lo que indica que la ejecución prevista es vía WebGPU o CPU dentro del navegador.
+El paquete lo publica el autor Billy-Herrington (repositorio YomiScan en GitHub) con la versión yomiscan-browser-2026.11.1. La extensión descarga los archivos solo tras pulsar «Download» y verifica tamaño y SHA-256 contra valores compilados en la propia extensión, de modo que los artefactos no pueden sustituirse. El repositorio ocupa 1,3 GB y se distribuye bajo licencias mixtas: cada componente conserva su licencia original (Apache-2.0, MIT, BSD-3-Clause y CC BY-SA 4.0), y el conjunto no queda cubierto por la licencia MIT de YomiScan.
 
-Su relevancia es acotada pero concreta: demuestra un patrón de despliegue de pipelines de OCR y traducción completamente locales en el navegador, con verificación de integridad por tamaño y SHA-256 compilados en la extensión. No es un modelo de propósito general ni compite en benchmarks de razonamiento; es infraestructura de inferencia empaquetada para un caso de uso muy específico.
+Su relevancia radica en el enfoque de despliegue: inferencia local en WebGPU/CPU mediante onnxruntime-web, con cuantización q4 e int8 para reducir la huella a decenas de megabytes por componente y sin envío de datos a servidores externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline heterogéneo: detector RT-DETR-v2, OCR tipo Vision Encoder-Decoder (manga-ocr-base), tokenizador lindera + UniDic, traducción Transformer seq2seq (OPUS-MT) |
-| Parametros totales | no disponible (no se publican recuentos por componente) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 (detector y traducción), q4 (OCR variante WebGPU), int8 (OCR variante CPU) |
-| Idiomas soportados | ja, en |
-| Licencia | mixta: Apache-2.0 (detector, OCR, traducción), MIT (lindera), BSD-3-Clause (UniDic), CC BY-SA 4.0 (JMdict) |
-| Formato de pesos | ONNX (onnxruntime-web); tokenizador WebAssembly; diccionario SQLite |
-| Tamano del repositorio | 0,7 GB |
-| Componentes | detector 82,3 MiB; ocr-q4 88,2 MiB; ocr-int8 111,1 MiB; tokenizer 51,6 MiB; dictionary 119,3 MiB; translation-opus-ja-en 210,4 MiB |
-| Runtime previsto | onnxruntime-web (WebGPU o CPU) |
+| Arquitectura | Conjunto de modelos: detector RT-DETR-v2, OCR (manga-ocr-base, transformer encoder-decoder), traducción Marian (OPUS-MT) |
+| Parametros totales | No disponible (no se publican recuentos por componente) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp16, fp32, q4, int8 (según componente) |
+| Idiomas soportados | Japonés (ja) y inglés (en) |
+| Licencia | Mixta: Apache-2.0 (detector, OCR, traducción), MIT (lindera), BSD-3-Clause (UniDic), CC BY-SA 4.0 (JMdict) |
+| Formato de pesos | ONNX (onnxruntime-web) y SQLite (diccionario) |
+
+Detalle de componentes del paquete de navegador:
+
+| Componente | Archivos | Tamano | Precision | Licencia | Origen |
+|---|---:|---:|---|---|---|
+| detector | 1 | 82,3 MiB | fp16 | Apache-2.0 | ogkalu/comic-text-and-bubble-detector (RT-DETR-v2) |
+| ocr-q4 | 4 | 88,2 MiB | q4 | Apache-2.0 | kha-white/manga-ocr-base |
+| ocr-int8 | 4 | 111,1 MiB | int8 | Apache-2.0 | kha-white/manga-ocr-base |
+| tokenizer | 1 | 51,6 MiB | — | MIT + BSD-3-Clause | lindera-wasm-unidic 2.1.0 (UniDic 2.1.2) |
+| dictionary | 1 | 119,3 MiB | — | CC BY-SA 4.0 | JMdict (EDRDG) en SQLite |
+| translation-opus-ja-en | 6 | 210,4 MiB | fp16 | Apache-2.0 | Xenova/opus-mt-ja-en (Helsinki-NLP OPUS-MT) |
+
+El motor local opcional para Windows (yomiscan-local-2026.11.1) añade `detector-fp32` (163,7 MiB, 1 archivo) y `translation-opus-ja-en-fp32` (411,4 MiB, 7 archivos, con vocabularios SentencePiece de Marian), además de `ocr-int8` y `dictionary`.
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena nada: reempaqueta y exporta modelos existentes. El detector es un RT-DETR-v2 (transformer de detección de objetos en tiempo real) exportado a ONNX en fp16 desde el checkpoint `16e8a622f91fabc6b5b65c96d32d1183f8843546` de ogkalu/comic-text-and-bubble-detector, con los pesos sin modificar salvo por formato y precisión. El OCR deriva de kha-white/manga-ocr-base, un modelo encoder-decoder para reconocimiento de texto japonés, exportado a ONNX en dos variantes: q4 para WebGPU e int8 para CPU; el dispositivo descarga solo una de las dos. La traducción usa el export fp16 de Xenova/opus-mt-ja-en sobre Helsinki-NLP/opus-mt-ja-en, un transformer seq2seq de OPUS-MT.
+El paquete combina modelos preentrenados de terceros reexportados a ONNX; no se ha entrenado ningún modelo nuevo para este repositorio. El detector es un RT-DETR-v2 de ogkalu/comic-text-and-bubble-detector, exportado a fp16 (navegador) y fp32 (motor local) sin modificar los pesos. El OCR procede de kha-white/manga-ocr-base, un modelo transformer encoder-decoder para reconocimiento de texto japonés en viñetas, exportado en dos cuantizaciones: q4 (destinada a WebGPU) e int8 (destinada a CPU); el dispositivo descarga una u otra, nunca ambas. La traducción usa el export ONNX de Xenova/opus-mt-ja-en, basado en la arquitectura Marian de Helsinki-NLP (proyecto OPUS-MT), con variantes fp16 y fp32 y vocabularios SentencePiece.
 
-La capa lingüística se resuelve con lindera-wasm-unidic 2.1.0 (build WebAssembly de lindera con UniDic 2.1.2 embebido) para la segmentación morfológica del japonés, y con una base de datos SQLite derivada de JMdict (esquema 2) que conserva glosas en inglés y metadatos léxicos seleccionados, con índices de búsqueda normalizados. No se documentan detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) porque el autor no los aporta; corresponden a los proyectos upstream. La innovación destacable es de ingeniería de despliegue: pipeline completo en cliente con verificación de integridad por tamaño y SHA-256 compilados en la extensión y en `manifest.json`, sin subida de datos.
+El procesamiento lingüístico japonés se apoya en lindera-wasm-unidic 2.1.0, compilación WebAssembly de lindera que embebe el diccionario UniDic 2.1.2 para segmentación morfológica, y en una base SQLite derivada de JMdict (esquema 2) con glosas en inglés, metadatos léxicos e índices normalizados de búsqueda. La conversión de JMdict XML a SQLite la realiza el script `scripts/import_jmdict.py` del repositorio de YomiScan, y la tabla `metadata` registra el fichero de origen, su hash y la conversión. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Detección de regiones de texto y bocadillos en páginas de manga mediante el detector RT-DETR-v2.
-- OCR de texto japonés en imágenes de manga con manga-ocr-base (variantes q4 e int8).
-- Segmentación morfológica del japonés y análisis léxico con lindera + UniDic.
-- Búsqueda de palabras y glosas inglés mediante JMdict en SQLite.
-- Traducción automática japonés-inglés con OPUS-MT ja-en.
-- Ejecución completamente local en Chrome, sin servidor ni cuenta, con verificación de integridad de los ficheros descargados.
-- Selección automática de variante OCR según el backend disponible (WebGPU o CPU).
-- No soporta tool calling, function calling, agentes, visión general, audio ni modo de razonamiento explícito.
+- Detección de regiones de texto y bocadillos en páginas de manga mediante RT-DETR-v2.
+- OCR de texto japonés en viñetas con manga-ocr-base, en dos variantes cuantizadas (q4 para WebGPU, int8 para CPU).
+- Segmentación morfológica del japonés con UniDic a través de lindera-wasm.
+- Búsqueda de palabras en diccionario japonés-inglés con JMdict en SQLite (glosas en inglés e índices normalizados).
+- Traducción automática japonés-inglés con OPUS-MT (Marian), en fp16 y fp32.
+- Ejecución íntegra en el navegador con onnxruntime-web (WebGPU o CPU), sin servidor ni cuenta.
+- Verificación de integridad de los artefactos descargados mediante tamaño y SHA-256 compilados en la extensión.
+- Motor local opcional para Windows con ONNX Runtime fuera de Chrome.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Lectura asistida de manga en el navegador: la extensión detecta bocadillos, aplica OCR y muestra la traducción al inglés en la propia página, con todo el procesamiento en el cliente.
-- Aprendizaje de japonés sobre material nativo: el pipeline segmenta el texto con UniDic y consulta JMdict, de modo que el usuario puede ver la forma léxica y la glosa de cada palabra, no solo la traducción de la frase.
-- Traducción de páginas escaneadas sin conexión: al descargarse los artefactos una vez, el OCR y la traducción funcionan sin red, útil en entornos con conectividad limitada.
-- Prototipado de pipelines de OCR y traducción en navegador: sirve como referencia de empaquetado ONNX con cuantización q4/int8 y ejecución vía onnxruntime-web.
-- Distribución de modelos con integridad verificable: el patrón de SHA-256 y tamaño compilados en la extensión es reutilizable para cualquier aplicación que descargue pesos desde un CDN.
-- Investigación sobre OCR de manga: los artefactos permiten reproducir el comportamiento de manga-ocr-base en un entorno de navegador sin montar infraestructura de servidor.
-- Archivado y consulta léxica japonesa: la base JMdict en SQLite puede reutilizarse en otras herramientas que necesiten glosas inglés-japonés bajo CC BY-SA 4.0.
+- Traducción de manga en el navegador: la extensión detecta bocadillos, ejecuta OCR sobre el japonés, segmenta con UniDic, consulta JMdict y traduce con OPUS-MT, todo en local; es adecuado porque el pipeline completo cabe en decenas de megabytes por componente y evita enviar páginas a un servidor.
+- Lectura asistida con glosario: el diccionario JMdict permite mostrar glosas en inglés de cada palabra segmentada, útil para estudiantes que quieren ver el término original junto a la traducción.
+- Privacidad en material con derechos: al no subirse nada a la nube, el usuario puede procesar páginas de manga sin exponer contenido a terceros; la extensión declara que no se sube nada de vuelta.
+- Despliegue en equipos sin GPU dedicada: la variante ocr-int8 (111,1 MiB) está pensada para CPU, de modo que el OCR funciona en portátiles modestos sin WebGPU.
+- Aceleración por WebGPU: la variante ocr-q4 (88,2 MiB) reduce el peso y aprovecha WebGPU en navegadores compatibles para acelerar la inferencia.
+- Motor local en Windows: yomiscan-local-2026.11.1 ejecuta los mismos modelos con ONNX Runtime fuera de Chrome, con detector y traducción en fp32 (163,7 MiB y 411,4 MiB), útil para procesar lotes de páginas con mayor precisión numérica.
+- Integración en pipelines de investigación sobre OCR de manga: los artefactos ONNX exportados de manga-ocr-base y del detector pueden reutilizarse fuera de la extensión para evaluar detección y reconocimiento en corpus propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el consumo es de memoria del navegador. El conjunto completo ronda los 663 MiB de ficheros, y en ejecución se carga solo la variante OCR elegida (88,2 MiB q4 o 111,1 MiB int8), más detector, tokenizador, diccionario y traducción.
-- GPU recomendadas: cualquier GPU con soporte WebGPU en Chrome para la ruta `ocr-q4`; la ruta `ocr-int8` está pensada para CPU.
-- GPU de consumo: el diseño apunta a equipos de usuario final, no a aceleradores de datacenter; no se documentan modelos concretos de GPU ni requisitos mínimos.
-- Opciones de despliegue: onnxruntime-web dentro de Chrome, con tokenizador WebAssembly (lindera-wasm-unidic) y SQLite para el diccionario. No está pensado para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible. El paquete está diseñado para ejecutarse en navegador (WebGPU o CPU) y en ONNX Runtime local; los tamaños por componente van de 51,6 MiB (tokenizador) a 210,4 MiB (traducción fp16) en el paquete de navegador, y hasta 411,4 MiB (traducción fp32) en el motor local.
+- GPU recomendadas: no se especifican modelos concretos; el paquete usa WebGPU cuando está disponible y CPU en caso contrario.
+- Cabe en GPU de consumo: sí, por el tamaño de los componentes (el mayor es de 411,4 MiB en fp32), aunque no se detallan requisitos mínimos de memoria.
+- Opciones de despliegue: onnxruntime-web (WebGPU o CPU) dentro de Chrome; ONNX Runtime en el motor local de Windows; los artefactos ONNX también son reutilizables en otros runtimes compatibles con ONNX.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Formato | Contexto |
-|---|---|---|---|---|---|
-| YomiScan browser models | Pipeline OCR + traducción empaquetado | ja, en | Mixta (Apache-2.0, MIT, BSD-3, CC BY-SA 4.0) | ONNX, WASM, SQLite | no disponible |
-| kha-white/manga-ocr-base | OCR de manga | ja | Apache-2.0 | PyTorch (upstream) | no disponible |
-| Helsinki-NLP/opus-mt-ja-en | Traducción seq2seq | ja, en | Apache-2.0 | PyTorch (upstream) | no disponible |
-| ogkalu/comic-text-and-bubble-detector | Detección de texto y bocadillos | no disponible | Apache-2.0 | PyTorch (upstream) | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| YomiScan browser models | Paquete ONNX (detector + OCR + traducción + léxico) | No disponible | No disponible | ja, en | Mixta (Apache-2.0, MIT, BSD-3-Clause, CC BY-SA 4.0) | Hugging Face, 1,3 GB |
+| kha-white/manga-ocr-base | OCR japonés (componente de este paquete) | No disponible | No disponible | ja | Apache-2.0 | Hugging Face |
+| Helsinki-NLP/opus-mt-ja-en | Traducción ja-en (componente de este paquete) | No disponible | No disponible | ja, en | Apache-2.0 | Hugging Face |
+| ogkalu/comic-text-and-bubble-detector | Detector de texto y bocadillos (componente de este paquete) | No disponible | No disponible | — | Apache-2.0 | Hugging Face |
 
-La comparación relevante no es de rendimiento sino de empaquetado: YomiScan agrupa los tres modelos upstream con cuantización y verificación de integridad para ejecución en navegador, mientras que los originales se distribuyen para frameworks de servidor.
+Los tres modelos comparables son precisamente los componentes upstream que este repositorio reexporta a ONNX; la diferencia es el formato (ONNX con cuantizaciones q4/int8/fp16/fp32), el empaquetado con tokenizador y diccionario, y la verificación de integridad para uso en navegador.
 
 ## Limitaciones y advertencias
 
-- No es un modelo único ni un modelo de propósito general: es un paquete de artefactos con componentes de terceros; no debe citarse como modelo propio del autor.
-- Licencia mixta: cada componente conserva sus términos. El diccionario JMdict derivado se comparte bajo CC BY-SA 4.0 y exige atribución a EDRDG y a James William Breen; UniDic bajo BSD-3-Clause; lindera bajo MIT. El uso comercial requiere revisar cada licencia por separado.
-- Solo cubre japonés-inglés; no hay soporte documentado para otros pares de idiomas.
-- Riesgo de error en cascada: un fallo de detección o de OCR se propaga a la traducción, y la calidad final depende del eslabón más débil.
-- El OCR está especializado en texto de manga; su rendimiento en otros dominios (documentos, manuscritos, verticalidad atípica) no está documentado.
-- No se publican métricas de calidad (CER del OCR, BLEU/COMET de la traducción) ni benchmarks; no es posible comparar numéricamente con alternativas.
-- No soporta tool calling, agentes ni multimodalidad general; su ámbito es estrictamente el pipeline descrito.
-- La ejecución depende de WebGPU o CPU en Chrome; el rendimiento en otros navegadores o en equipos sin WebGPU no está documentado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso que respalde su robustez en producción.
+- Licencia mixta: los archivos no están cubiertos por la licencia MIT de YomiScan; cada componente mantiene sus términos (Apache-2.0, MIT, BSD-3-Clause, CC BY-SA 4.0) y deben respetarse por separado en uso comercial o redistribución.
+- El diccionario derivado de JMdict se comparte bajo CC BY-SA 4.0 y exige atribución a EDRDG; cualquier obra derivada debe mantenerse en la misma licencia.
+- Solo cubre japonés e inglés; no hay soporte documentado para otros idiomas.
+- No se publican benchmarks, recuentos de parámetros ni métricas de precisión del pipeline, por lo que el rendimiento real en OCR y traducción no puede evaluarse con datos del repositorio.
+- El OCR procede de manga-ocr-base, orientado a texto de viñetas japonés; su comportamiento fuera de ese dominio (texto impreso general, manuscrito, otras tipografías) no está documentado.
+- La traducción OPUS-MT ja-en es un modelo estadístico neuronal de tamaño moderado; no se documentan evaluaciones de calidad ni de alucinación en el repositorio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia pública de uso ni de validación por terceros.
+- Los artefactos están pensados para consumirse desde la extensión YomiScan con verificación de SHA-256; su uso fuera de ese contexto no está soportado oficialmente.
+- No se documentan sesgos conocidos ni limitaciones de contexto más allá de las inherentes a los modelos upstream.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Billy-Herrington/yomiscan-browser-models
-- Repositorio de la extensión YomiScan: https://github.com/GabrielTeixeira88/yomiscan
+- Repositorio YomiScan en GitHub: https://github.com/GabrielTeixeira88/yomiscan
 - Detector upstream: https://huggingface.co/ogkalu/comic-text-and-bubble-detector
 - OCR upstream: https://huggingface.co/kha-white/manga-ocr-base
-- Traducción upstream (export): https://huggingface.co/Xenova/opus-mt-ja-en
-- Traducción upstream (original): https://huggingface.co/Helsinki-NLP/opus-mt-ja-en
+- Export ONNX de traducción: https://huggingface.co/Xenova/opus-mt-ja-en
+- Traducción upstream: https://huggingface.co/Helsinki-NLP/opus-mt-ja-en
 - Proyecto OPUS-MT: https://github.com/Helsinki-NLP/Opus-MT
-- Tokenizador lindera: https://github.com/lindera/lindera
-- JMdict (EDRDG): https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html
+- lindera: https://github.com/lindera/lindera
+- JMdict / EDRDG: https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html
 - Licencia EDRDG: https://www.edrdg.org/edrdg/licence.html
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

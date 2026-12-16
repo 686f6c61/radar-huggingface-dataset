@@ -1,106 +1,119 @@
 # timbuksu/Hy4-flash-NVFP4-FLARE
 
 ## Resumen
-Hy4-flash-NVFP4-FLARE es un paquete de despliegue nativo para el runtime Flare del modelo multimodal `tencent/Hy4-flash`, exportado por el usuario timbuksu a partir de su checkpoint cuantizado `timbuksu/Hy4-flash-NVFP4`. No se trata de un modelo nuevo, sino de una distribucion empaquetada con kernels precompilados, pesos comprimidos en NVFP4/MXFP8, tablas Engram de n-gramas en 4 bits y grafos CUDA capturados, todo servido directamente desde Rust sin runtime de Python ni compilacion en tiempo de ejecucion. El objetivo es permitir el servicio del modelo en una unica GPU NVIDIA Blackwell SM120 (`gb202`) de 96 GiB con al menos 64 GiB de RAM de host.
 
-El modelo subyacente es una arquitectura hibrida de 42 capas que combina atencion MLA con indice disperso, atencion de ventana deslizante de 512 tokens, cuatro flujos iHC, cuatro capas Engram y 41 capas LatentMoE con 512 expertos, ademas de un cabezal especulativo DFly2 de 5 capas y un codificador de vision SigLIP2 de 27 capas. Soporta contexto nativo de 1.048.576 tokens y un maximo de 8 peticiones concurrentes con 4 ranuras de vision simultaneas.
+Hy4-flash-NVFP4-FLARE es un runtime core nativo de Flare para el modelo multimodal `tencent/Hy4-flash`, exportado por el usuario `timbuksu` a partir de su propio repositorio intermedio `timbuksu/Hy4-flash-NVFP4-FLARE-src`. Se trata de una cuantizacion agresiva (NVFP4 para expertos enrutados, MXFP8 para proyecciones densas y tablas Engram en 4 bits) empaquetada en un formato ejecutable por el motor Flare, pensada para servir el modelo en una unica GPU NVIDIA Blackwell de 96 GiB (SM120 / gb202) con TP=1.
 
-Su relevancia radica en que demuestra un flujo de despliegue de muy bajo nivel para un modelo MoE multimodal de gran tamano, con cuantizacion calibrada GPTQ NVFP4 en los expertos enrutados, MXFP8 selectivo en proyecciones sensibles y BF16 en capas densas de atencion, vision y borrador especulativo, manteniendo una fidelidad cercana al checkpoint BF16 original. La licencia es la Tencent Hy License, no estandar, lo que condiciona su uso comercial.
+El modelo subyacente es un transformer MoE multimodal (pipeline `image-text-to-text`) con codificador de vision SigLIP2 en BF16, capacidad de contexto largo (el core declara 1.022.976 tokens de KV en cache) y soporte de razonamiento con etiquetas think y tool calling estructurado. La relevancia practica es que demuestra que un modelo de esta escala puede ejecutarse en una sola GPU de escritorio profesional manteniendo una divergencia KL frente al BF16 original del orden de 0,01-0,03 en cinco suites de evaluacion.
+
+El repo ocupa 686,6 GB e incluye tanto el core exportado como los pesos calibrados. La licencia es `tencent-hy-license`, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida de 42 capas: 12 MLA con indice disperso + 30 MLA con SWA-512, 4 flujos iHC, 4 capas Engram, 41 capas LatentMoE con 512 expertos; cabezal DFly2 de 5 capas; vision SigLIP2 de 27 capas |
+| Arquitectura | Transformer MoE multimodal con codificador de vision SigLIP2 (BF16) y tablas Engram; runtime core Flare |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 512 expertos por capa LatentMoE) |
-| Longitud de contexto | 1.048.576 tokens (1M nativo); trozo de prefill de 4.096 tokens |
-| Tipos de cuantizacion | GPTQ NVFP4 calibrado en expertos enrutados (W4A16 en decode, W4A4 en prefill, escalas comprimidas con CSF); MXFP8 selectivo en `q_b_proj`, `linear_gate`, `o_proj`; BF16 en capas densas sensibles, atencion, vision y DFly2; tablas Engram en 4 bits `NVFP4_E4M3_GLOBAL` |
-| Idiomas soportados | no disponible |
-| Licencia | Tencent Hy License (`tencent-hy-license`, licencia "other") |
-| Formato de pesos | Paquete nativo Flare (kernels precompilados, pesos NVFP4/MXFP8 comprimidos con CSF, tablas Engram 4-bit, grafos CUDA capturados); no cargable por Transformers, vLLM, SGLang ni llama.cpp |
+| Parametros activos | no disponible (es MoE, pero el numero de parametros activos no se especifica) |
+| Longitud de contexto | Hasta 1.022.976 tokens de KV en cache segun la medicion del autor (3.996 paginas de 8,07 GiB); el contexto nominal del modelo base no se indica |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, W4A16), MXFP8 (proyecciones densas, W8A16; `lm_head` en MXFP8 A16), BF16 exacto para proyecciones sensibles (`q_a_proj`, `kv_a_proj_with_mqa`, `kv_b_proj`, `routed_expert_{down,up}_proj`, 12 `o_proj`), Engram en 4 bits `NVFP4_E4M3_GLOBAL`, compresion de escalas CSF |
+| Idiomas soportados | no disponible (la calibracion cubre chat en ingles, codigo en seis idiomas, razonamiento STEM, uso de herramientas, prosa legal de contexto largo y chino) |
+| Licencia | `tencent-hy-license` (etiqueta `other`) |
+| Formato de pesos | Runtime core propietario de Flare (`timbuksu/Hy4-flash-NVFP4-FLARE`), exportado desde `timbuksu/Hy4-flash-NVFP4-FLARE-src`; existe una variante para vLLM/SGLang en `timbuksu/Hy4-flash-NVFP4` |
 
 ## Arquitectura y entrenamiento
-La arquitectura del modelo base es un transformer hibrido con atencion MLA en dos variantes: 12 capas con indice disperso y 30 capas con atencion de ventana deslizante de 512 tokens. Incorpora cuatro flujos iHC, cuatro capas Engram que actuan como tablas de n-gramas de 4 bits residentes en RAM de host (33,19 GiB en `NVFP4_E4M3_GLOBAL`, frente a 60,84 GiB en FP8) y 41 capas LatentMoE con 512 expertos cada una. Se anade un cabezal especulativo DFly2 de 5 capas y un codificador de vision SigLIP2 de 27 capas para entrada de imagen.
 
-El paquete Flare aplica cuantizacion GPTQ calibrada a NVFP4 en los expertos enrutados, con W4A16 en decodificacion y W4A4 en prefill, escalas comprimidas mediante CSF, y mantiene MXFP8 selectivo en proyecciones sensibles (`q_b_proj`, `linear_gate`, `o_proj`). Las capas densas de atencion, vision y el borrador DFly2 permanecen en BF16 para preservar precision. La decodificacion especulativa usa DFly2 con anchos adaptativos de 1 a 6 y capacidad de 48 tokens especulativos, con cabezal borrador cuantizado en NVFP4 y verificacion exacta contra el objetivo BF16. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+El modelo base es un transformer con mezcla de expertos (MoE) y torre de vision SigLIP2. La exportacion de `timbuksu` no reentrena el modelo: parte de `Hy4-flash-NVFP4-FLARE-src` (`compact-1m`), calibrado sobre 528.759 tokens distribuidos entre chat en ingles, codigo en seis idiomas, razonamiento STEM, uso de herramientas, prosa legal de contexto largo y chino. Sobre esa calibracion se aplica cuantizacion post-entrenamiento con preservacion en BF16 de las proyecciones mas sensibles a la cuantizacion (las de atencion y las de los expertos enrutados) y compresion de escalas mediante CSF.
+
+La exportacion usa `--online-mxfp8 --online-mxfp8-scope draft-head`, lo que mantiene en MXFP8 las proyecciones densas y la cabeza de borrador de la decodificacion especulativa. El core incorpora grafos de prefill separados para tokens no terminales y terminales (permitiendo pipelining de prefill no terminal en dos tramas entre chunks), enrutado MoE acotado por `num_valid_tokens` para saltar filas de relleno, `PreparedSampling` nativo, analisis de razonamiento parametrizado con etiquetas think y analisis de llamadas a herramientas mediante `HY_ARGUMENT_TAGS`.
+
+La decodificacion especulativa usa DFly2 con 5 tokens de borrador y capacidad de 48 tokens especulativos (`--mtp-draft-tokens 5`, `--speculative-token-capacity 48`). El prefill se trocea en chunks de 4096 tokens y la concurrencia maxima configurada es 8, con concurrencia de imagen limitada a 2 solicitudes multimodales sin cache.
 
 ## Capacidades
-- Generacion de texto multimodal: el pipeline declarado es `image-text-to-text`, con codificador SigLIP2 de 27 capas y hasta 4 ranuras de vision concurrentes a 2048x2048.
-- Razonamiento y generacion de prosa: medido en tareas de ensayo con decodificacion greedy y con los valores por defecto oficiales (`temperature=0.9`, `top_p=1.0`, `top_k=-1`).
-- Generacion de codigo: se han medido cargas de codigo Rust (arbol B) y C (epoll de Linux) con velocidades de decodificacion de 98,05 y 99,87 tok/s respectivamente.
-- Decodificacion especulativa: DFly2 con anchos adaptativos 1 a 6, aceptacion medida de 2,17 tokens por ronda en 1.824 rondas de peticion.
-- Contexto largo: ventana nativa de 1.048.576 tokens con presupuesto de cache KV de 5,98 GiB, equivalente a 2.947 paginas KV MLA/C4 (754.432 tokens KV) y 298 ranuras de instantanea de prefijo compartido.
-- Concurrencia: hasta 8 peticiones simultaneas, con rendimiento agregado medido de 355,88 tok/s a B=8 (61,45 tok/s por usuario).
-- Tool calling y agentes multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking explicito, audio: no disponible en la informacion proporcionada.
+
+- Generacion de texto y razonamiento con modo thinking activable (etiquetas think parametrizadas, con soporte de `<think:opensource>`).
+- Modo `no_think` para respuestas explicativas directas sin cadena de razonamiento.
+- Comprension de imagenes mediante el codificador SigLIP2 en BF16 (entrada image-text-to-text).
+- Uso de herramientas y function calling estructurado en formato OpenAI (validado con esquema `run_shell`, `finish_reason=tool_calls`).
+- Razonamiento multi-paso y agentes, con capacidad de mantener llamadas a herramientas encadenadas.
+- Contexto largo con recuperacion precisa: el autor reporta recall exacto de cuatro entidades y cifras embebidas en un prompt de 8.112 tokens que cruza el limite de atencion dispersa (>2048) y dos fronteras de chunk de 4096.
+- Codigo y matematicas: la calibracion cubre codigo en seis idiomas y razonamiento STEM.
+- Multilingue: la calibracion incluye chino ademas de ingles y codigo multilingue; el conjunto completo de idiomas soportados no se detalla.
+- Decodificacion especulativa integrada (DFly2, 5 tokens de borrador) para acelerar la generacion.
 
 ## Casos de uso
-- Servicio de asistencia multimodal en produccion sobre una unica GPU Blackwell de 96 GiB: el paquete Flare permite levantar el modelo con `flare run` sin Python ni compilacion, con 88,38 GiB de memoria GPU cargada y 5,98 GiB reservados para cache KV, adecuado para equipos que quieran evitar la pila habitual de vLLM o TGI.
-- Analisis de documentos e imagenes de alta resolucion: con 4 ranuras de vision SigLIP2 a 2048x2048 y contexto de 1M tokens, se pueden procesar lotes de capturas, diagramas o paginas escaneadas junto con texto largo en una sola peticion.
-- Procesamiento de codigo en pipelines de CI/CD: la decodificacion medida de 98-100 tok/s en Rust y C permite generar parches, revisiones o explicaciones de codigo en flujos automatizados, siempre que la licencia Tencent Hy lo permita.
-- Analisis de repositorios o corpus extensos: el contexto nativo de 1M tokens y las 298 ranuras de prefijo compartido permiten reutilizar prefijos largos entre peticiones, util para auditoria de codigo o resumen de documentacion tecnica.
-- Despliegue en entornos con RAM de host limitada pero con NVMe: si no se dispone de 64 GiB de RAM, las tablas Engram pueden servirse desde disco en lugar de RAM, a costa de latencia adicional no cuantificada en la informacion disponible.
-- Experimentacion con decodificacion especulativa: DFly2 con anchos adaptativos y verificacion BF16 exacta sirve como banco de pruebas para estudiar aceptacion especulativa y latencia en modelos MoE multimodales.
-- Servicio interactivo de baja latencia: TTFT medido de 74,5-83,6 ms en decodificacion B=1 y 853 ms para un prompt de 5.483 tokens, adecuado para aplicaciones conversacionales con requisitos de primera respuesta por debajo del segundo.
+
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a la cache de KV de hasta 1.022.976 tokens y al prefix cache compartido (2.025 slots en RAM, 405 slots de snapshot en GPU), lo que permite reutilizar prefijos de sistema y politicas sin recomputar.
+- Analisis de documentos legales de gran extension: el autor valida recall exacto sobre prompts de 8.112 tokens con atencion dispersa y multiples chunks; es adecuado para extraccion de clausulas, entidades y cifras en contratos extensos.
+- Agentes con tool calling en produccion: el core soporta function calling estructurado y `HY_ARGUMENT_TAGS`, por lo que puede integrarse en pipelines de agentes que ejecuten comandos (shell, Python) y encadenen llamadas multi-paso.
+- Asistente de codigo multilingue: la calibracion cubre seis lenguajes de programacion; el modelo puede usarse para generacion, explicacion y refactorizacion en un entorno de desarrollo integrado.
+- Procesamiento de imagenes con texto asociado: el pipeline image-text-to-text y el codificador SigLIP2 permiten tareas de descripcion, extraccion de informacion y respuesta a preguntas sobre imagenes, con hasta 2 solicitudes multimodales concurrentes.
+- Servicio de inferencia de baja latencia en una sola GPU: con 86,27 GiB de huella residente, 1.022.976 tokens de KV y throughput medido de 184,5 tok/s en modo thinking y 254,4 tok/s agregados con batch B=4, es viable como endpoint dedicado en una RTX PRO 6000 Blackwell.
+- Razonamiento STEM y matematicas: el modo thinking con cadena de razonamiento y el soporte de contexto largo permiten resolver problemas que requieren pasos intermedios extensos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos aportados son de calidad frente al checkpoint BF16 y de rendimiento de servicio.
+
+El autor publica una evaluacion de calidad comparando el core cuantizado con el BF16 original `tencent/Hy4-flash` en cinco suites retenidas, usando divergencia KL media por token del asistente (`KL(BF16 || Quant)`, menor es mejor), en evaluacion lockstep de 42 capas:
+
+| Modelo | `legal_long` | `eng_chat` | `hermes_tools` | `code_multi` | `public_mix` |
+|---|---:|---:|---:|---:|---:|
+| `timbuksu/Hy4-flash-NVFP4-FLARE` (`gb202`) | 0.01278 | 0.03483 | 0.00976 | 0.02277 | 0.03234 |
+| Upstream `FP8` (W8A8 simulado) | 0.01694 | 0.03259 | 0.01078 | 0.02378 | 0.03124 |
+
+Rendimiento medido en una RTX PRO 6000 Blackwell (97.887 MiB de VRAM):
 
 | Metrica | Valor |
 |---|---|
-| KL divergencia (42 capas, NVFP4 selectivo vs BF16) | 0,09434 |
-| Top-1 coincidencia (NVFP4 vs BF16) | 91,02 % |
-| Perplejidad NVFP4 | 10,789 |
-| Perplejidad BF16 | 10,909 (ratio 0,9890x) |
-| KL Engram 4-bit vs Engram FP8 | 0,0560 |
+| Huella GPU residente | 86,27 GiB cargados (84,1 GiB de pesos, 117 grafos CUDA capturados, 8.302 kernels residentes) |
+| VRAM activa con KV cache | 97.167 / 97.887 MiB |
+| Capacidad de KV cache | 8,07 GiB, 3.996 paginas, 1.022.976 tokens, 405 slots de snapshot a concurrencia 8 |
+| RAM de host | 33,19 GiB para tablas Engram NVFP4 + 4,1 GiB de prefix cache (2.025 slots) |
+| Consistencia de prefix cache | 5/5 claves top-5 compartidas en prefijo de 1.573 tokens, diferencia maxima de logprob 0,0 entre frio (259,3 ms) y caliente (2,9 ms) |
+| Vision SigLIP2 | Correcto, TTFT de 61,2 ms |
+| Tool calling estructurado | Correcto (`finish_reason=tool_calls`) |
+| Recall en contexto largo | Exacto en prompt de 8.112 tokens, TTFT de 961,9 ms, 184,5 tok/s en decodificacion thinking (590 tokens) |
+| Decodificacion `no_think` | 112,0 tok/s, TTFT de 49,1 ms (320 tokens) |
+| Batch concurrente B=4 | Correcto, 254,4 tok/s agregados (1.004 tokens) |
 
-| Carga | Rendimiento |
-|---|---|
-| Prefill 5.483 tokens | TTFT 853,0 ms; 6.428,0 tok/s |
-| Prefill 21.869 tokens | TTFT 3.432,8 ms; 6.370,5 tok/s |
-| Prefill 43.804 tokens | TTFT 6.356,6 ms; 6.891,1 tok/s |
-| Decode B=1 ensayo (greedy) | 94,52 tok/s; TTFT 83,6 ms |
-| Decode B=1 ensayo (defaults) | 97,48 tok/s |
-| Decode B=1 codigo Rust | 98,05 tok/s; TTFT 75,8 ms |
-| Decode B=1 codigo C (epoll) | 99,87 tok/s; TTFT 74,5 ms |
-| B=8 concurrente (8x256 tok) | 355,88 tok/s agregados; 61,45 tok/s por usuario |
-| Multimodal PNG 128x128 | 123,21 tok/s; TTFT 77,8 ms; identificacion exacta de 4 cuadrantes |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- GPU: una unica NVIDIA Blackwell SM120 (`gb202`) de 96 GiB, con TP=1. El paquete esta ajustado con `--lock-gpu-clocks` sobre RTX PRO 6000 Blackwell.
-- RAM de host: 64 GiB o mas recomendados para mantener las tablas Engram de 33,19 GiB residentes en RAM; con menos RAM las tablas se sirven desde NVMe.
-- Memoria GPU cargada: 88,38 GiB (85,9 GiB de pesos con CSF y cabezal borrador NVFP4, 54 grafos CUDA capturados), dejando 5,98 GiB para cache KV.
-- No cabe en GPU de consumo: el paquete requiere 96 GiB de VRAM y no se puede cargar en RTX 4090 (24 GiB) ni en configuraciones por debajo de esa cifra.
-- Opciones de despliegue: exclusivamente el runtime Flare (`flare run`). Transformers, vLLM, SGLang y llama.cpp no pueden cargar este paquete; para esos entornos debe usarse el checkpoint ModelOpt en safetensors `timbuksu/Hy4-flash-NVFP4`.
-- Throughput y latencia medidos: prefill de 6.370-6.891 tok/s, decode de 94-100 tok/s a B=1, 355,88 tok/s agregados a B=8, TTFT de 74,5-83,6 ms en decode y espera media de 12,3 microsegundos por paso para la disponibilidad de la GPU con tablas Engram en RAM (1.207 pasos, cero lecturas a disco).
+
+- VRAM estimada para inferencia: 86,27 GiB residentes segun el autor, con 97.167 MiB activos incluyendo KV cache en una GPU de 97.887 MiB.
+- GPU recomendada: una unica NVIDIA Blackwell SM120 / gb202 de 96 GiB, como la RTX PRO 6000 Blackwell. No se soportan GPUs no SM120 ni TP>1.
+- Memoria de host: 64 GiB o mas de RAM (33,19 GiB para tablas Engram NVFP4 mas 4,1 GiB de prefix cache).
+- No cabe en GPUs de consumo (RTX 4090, 5090, etc.) por el requisito de 96 GiB de VRAM y de arquitectura SM120.
+- Opciones de despliegue: runtime Flare v0.5.3+ (imagen `ghcr.io/timothysu/hyperflare-inference:hy4-flash`) con el comando `flare run timbuksu/Hy4-flash-NVFP4-FLARE --gpus 0 --embedding-table-storage ram --prefix-cache-memory 4G`. Para vLLM o SGLang existe la variante `timbuksu/Hy4-flash-NVFP4` con los mismos pesos calibrados.
+- Latencia y throughput: TTFT de 49,1 ms en `no_think` y 961,9 ms en prompt de 8.112 tokens; 112,0 tok/s en `no_think`, 184,5 tok/s en thinking y 254,4 tok/s agregados con batch B=4.
 
 ## Comparativa con modelos similares
-No se dispone de datos de modelos comparables en la informacion proporcionada. El paquete es una distribucion de despliegue especifica del modelo `tencent/Hy4-flash`, por lo que la comparacion natural es contra su propio checkpoint BF16 y contra el checkpoint ModelOpt `timbuksu/Hy4-flash-NVFP4`; no se han aportado cifras de terceros.
 
-| Criterio | Hy4-flash-NVFP4-FLARE | Hy4-flash-NVFP4 (ModelOpt) | Hy4-flash BF16 (upstream) |
-|---|---|---|---|
-| Formato | Paquete nativo Flare | Safetensors ModelOpt | Safetensors BF16 |
-| Runtime compatible | Solo Flare | Transformers, vLLM, SGLang, llama.cpp | Transformers, vLLM, SGLang |
-| Precision | NVFP4/MXFP8/BF16 selectivo | Cuantizado NVFP4 | BF16 |
-| Contexto | 1.048.576 tokens | no disponible | no disponible |
-| Licencia | Tencent Hy License | Tencent Hy License | Tencent Hy License |
-| Hardware objetivo | 1x SM120 96 GiB | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `timbuksu/Hy4-flash-NVFP4-FLARE` | no disponible | 1.022.976 tokens de KV en cache | KL 0,00976-0,03483 frente a BF16 en cinco suites | `tencent-hy-license` | Hugging Face, runtime Flare SM120 |
+| `tencent/Hy4-flash` (BF16 upstream) | no disponible | no disponible | Referencia BF16 | `tencent-hy-license` | Hugging Face |
+| `timbuksu/Hy4-flash-NVFP4` (vLLM/SGLang) | no disponible | no disponible | Mismos pesos calibrados que la variante FLARE | `tencent-hy-license` | Hugging Face |
+| Upstream FP8 (W8A8 simulado) | no disponible | no disponible | KL 0,01078-0,03259 frente a BF16 | `tencent-hy-license` | Referencia de comparacion del autor |
+
+No se dispone de comparativas con modelos de otras familias (por ejemplo, otros MoE multimodales de contexto largo) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El paquete no es cargable por las pilas estandar (Transformers, vLLM, SGLang, llama.cpp); queda atado al runtime Flare y a hardware Blackwell SM120 de 96 GiB, lo que reduce la portabilidad.
-- La licencia Tencent Hy License no es una licencia open source estandar; es responsabilidad del usuario revisar sus terminos antes de cualquier uso comercial.
-- La cuantizacion NVFP4 introduce una perdida medible de calidad: KL de 0,09434 y top-1 del 91,02 % frente a BF16, con perplejidad ligeramente inferior (10,789 frente a 10,909); no es una replica exacta del modelo original.
-- Las tablas Engram en RAM consumen 33,19 GiB de host; en equipos con menos de 64 GiB se sirven desde NVMe, con impacto en latencia no cuantificado en la informacion disponible.
-- No se dispone de informacion sobre sesgos, tasas de alucinacion, cobertura idiomatica ni comportamiento en dominios especializados.
-- El limite de concurrencia es de 8 peticiones y 4 ranuras de vision; cargas superiores requieren escalado horizontal con varias GPU.
-- El paquete esta ajustado con bloqueo de relojes de GPU (`--lock-gpu-clocks`); el rendimiento medido puede no reproducirse en configuraciones sin ese ajuste.
-- La firma Ed25519 y la aprobacion explicita de la clave del publicador son requisitos del flujo de arranque; en entornos automatizados hay que pasar `--dangerously-accept-publisher` y `--dangerously-approve-key` con la huella SHA-256 indicada.
+
+- Solo soporta una unica GPU gb202 (SM120) con TP=1; GPUs no SM120 y TP>1 no estan soportados.
+- El frontend rechaza entradas de video y limita la concurrencia multimodal a 2 solicitudes sin cache.
+- No se han ejecutado benchmarks de codigo end-to-end (como Aider Polyglot) contra este core exportado.
+- La divergencia KL frente al BF16 es pequena pero no nula; en tareas sensibles a la precision numerica conviene validar con datos propios.
+- La licencia `tencent-hy-license` es "other" y no es una licencia permisiva estandar; es necesario revisar sus terminos antes de uso comercial.
+- El repo ocupa 686,6 GB, lo que exige almacenamiento considerable y tiempo de descarga elevado.
+- El modelo puede alucinar, como cualquier LLM; no se documentan sesgos especificos en la informacion disponible.
+- El conjunto completo de idiomas soportados no esta documentado; la calibracion solo cubre ingles, chino, codigo multilingue y prosa legal.
+- El modo thinking incrementa la latencia y el consumo de tokens; para respuestas directas debe usarse `no_think`.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/timbuksu/Hy4-flash-NVFP4-FLARE
-- Checkpoint base cuantizado: https://huggingface.co/timbuksu/Hy4-flash-NVFP4
-- Variante de 1M+ tokens KV: https://huggingface.co/timbuksu/Hy4-flash-NVFP4-1M-FLARE
-- Modelo original: https://huggingface.co/tencent/Hy4-flash
-- Licencia Tencent Hy: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
+
+- Hugging Face: https://huggingface.co/timbuksu/Hy4-flash-NVFP4-FLARE
+- Repositorio fuente de la exportacion: https://huggingface.co/timbuksu/Hy4-flash-NVFP4-FLARE-src
+- Variante para vLLM/SGLang: https://huggingface.co/timbuksu/Hy4-flash-NVFP4
+- Modelo base: https://huggingface.co/tencent/Hy4-flash
+- Licencia: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
+- Imagen de runtime Flare: ghcr.io/timothysu/hyperflare-inference:hy4-flash

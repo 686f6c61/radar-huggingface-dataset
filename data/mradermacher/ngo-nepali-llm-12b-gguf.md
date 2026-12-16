@@ -2,51 +2,50 @@
 
 ## Resumen
 
-ngo-nepali-llm-12b-GGUF es la version cuantizada en formato GGUF del modelo nepalgetonline/ngo-nepali-llm-12b, un modelo de lenguaje de aproximadamente 11.900 millones de parametros especializado en nepalí y en sus variantes escritas (devanagari, nepalí romanizado y "nenglish", mezcla de nepalí e ingles). El trabajo de cuantizacion lo firma mradermacher, un conocido publicador de versiones GGUF de modelos open source, mientras que el modelo base original proviene de nepalgetonline.
+ngo-nepali-llm-12b-GGUF es la version cuantizada en formato GGUF del modelo nepalgetonline/ngo-nepali-llm-12b, un modelo de lenguaje de 12.000 millones de parametros orientado al nepali (devanagari y romanizado, tambien conocido como nenglish) y al ingles. La cuantizacion la realiza mradermacher, un autor conocido por publicar versiones GGUF de modelos open source para su uso con llama.cpp y herramientas compatibles.
 
-El modelo parte de una arquitectura de la familia Gemma (la model card lo etiqueta como "gemma4") y ha sido afinado mediante LoRA sobre el modelo base, incorporando datasets como CohereLabs/aya_dataset y ai4bharat/Aksharantar. Su proposito es cubrir las necesidades de generacion de texto conversacional y de negocio en nepalí, un idioma con escasa representacion en los grandes modelos multilingues genericos, ofreciendo ademas soporte de ingles.
+El modelo base esta etiquetado con la arquitectura gemma4 y fue ajustado mediante LoRA sobre un modelo de la familia Gemma, con datos de CohereLabs/aya_dataset y ai4bharat/Aksharantar, lo que sugiere un enfoque en tareas conversacionales y de negocio en nepali. Su relevancia radica en cubrir un idioma de bajos recursos como el nepali con un modelo de 12B parametros y licencia Apache 2.0, algo poco comun frente al dominio de modelos centrados en ingles o chino.
 
-Esta version GGUF es relevante porque permite ejecutar un modelo de casi 12.000 millones de parametros en hardware de consumo mediante llama.cpp y herramientas compatibles (Ollama, LM Studio, etc.), con cuantizaciones que van desde Q2_K hasta Q8_0. La licencia Apache 2.0 facilita su adopcion en entornos comerciales y de investigacion.
+La ficha se centra en la version GGUF distribuida por mradermacher, que incluye cuantizaciones desde Q2_K hasta Q8_0, ademas de ficheros mmproj para uso multimodal, lo que permite desplegar el modelo en hardware de consumo con llama.cpp, Ollama o LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Gemma (etiquetado "gemma4" en la model card) |
-| Parametros totales | 11.907.350.576 (11,9 B) |
+| Arquitectura | Transformer (etiquetado como gemma4 en la model card) |
+| Parametros totales | 12B (segun el nombre del modelo; recuento de parametros no verificado) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, ademas de mmproj-f16 y mmproj-Q8_0 (multi-modal) |
-| Idiomas soportados | nepalí (devanagari y romanizado), nenglish, ingles (ne, en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 y mmproj (f16, Q8_0) |
+| Idiomas soportados | ne (nepali), en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (transformers en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de la familia Gemma con 11,9 mil millones de parametros. Segun las etiquetas de la model card, se ha afinado mediante LoRA (adaptadores de bajo rango) sobre el modelo base nepalgetonline/ngo-nepali-llm-12b, lo que sugiere un ajuste fino orientado a dominios especificos del nepalí en lugar de un preentrenamiento desde cero.
+La model card identifica la arquitectura como gemma4 y el modelo base como nepalgetonline/ngo-nepali-llm-12b, con ajuste mediante LoRA. Los datasets citados son CohereLabs/aya_dataset (dataset multilingue conversacional) y ai4bharat/Aksharantar (corpus de transliteracion para idiomas indios), lo que indica un entrenamiento orientado a conversacion y a manejo de nepali en devanagari y en romanizacion (nenglish).
 
-Los datos de entrenamiento declarados incluyen CohereLabs/aya_dataset, un corpus multilingue de instrucciones, y ai4bharat/Aksharantar, un gran dataset de transliteracion para lenguas indias. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La presencia de archivos mmproj (multi-modal supplement) indica que el modelo base incorpora capacidad de vision, aunque la model card no detalla la arquitectura del codificador visual.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card tambien menciona etiquetas como business-nepali, lo que sugiere especializacion en dominios de negocio, aunque no se aportan detalles tecnicos sobre ese ajuste. La cuantizacion GGUF se genero con el flujo habitual de mradermacher (convert_type hf, quantize_version 2, output_tensor_quantised 1).
 
 ## Capacidades
 
-- Generacion de texto conversacional en nepalí (devanagari y romanizado) e ingles.
-- Manejo de "nenglish", la mezcla code-switching de nepalí e ingles habitual en contextos urbanos y de negocio nepaleses.
-- Capacidad multi-modal (vision) segun la presencia de archivos mmproj en el repositorio.
-- Soporte de transliteracion y procesamiento de texto en escritura devanagari, gracias al entrenamiento con Aksharantar.
-- Orientacion a contextos de negocio ("business-nepali" en las etiquetas).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en nepali (devanagari y romanizado) e ingles.
+- Manejo de nenglish, la mezcla de nepali romanizado con ingles frecuente en contextos digitales nepaleses.
+- Capacidades multimodales indicadas por la presencia de ficheros mmproj (f16 y Q8_0) en el repositorio GGUF.
+- Orientacion a dominios de negocio en nepali (etiqueta business-nepali).
+- Soporte de transliteracion y manejo de escritura devanagari, inferido del uso de Aksharantar.
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso.
+- No se documenta modo de razonamiento extendido (thinking mode) ni capacidades de audio.
 
 ## Casos de uso
 
-- Atencion al cliente en nepalí: el modelo puede gestionar conversaciones multi-turno en nepalí y nenglish, adecuado para empresas que operan en Nepal y necesitan atender a usuarios que alternan idiomas. La cuantizacion Q4_K_M permite desplegarlo en servidores modestos.
-- Traduccion y transliteracion nepalí-ingles: util para digitalizar documentos en devanagari o convertir nepalí romanizado a devanagari, aprovechando el entrenamiento con Aksharantar.
-- Generacion de contenido de negocio en nepalí: redaccion de correos, comunicados y documentacion interna para pymes nepalesas, un nicho poco cubierto por modelos genericos.
-- Procesamiento de documentos con OCR asistido: combinando la capacidad multi-modal (mmproj) con la generacion de texto, puede extraer y resumir contenido de imagenes de documentos en nepalí.
-- Chatbot educativo o de informacion publica: para ONGs y administraciones que necesitan ofrecer informacion en nepalí a poblaciones con acceso limitado a herramientas en su idioma.
-- Investigacion linguistica: analisis y generacion de texto en variantes del nepalí (romanizado, nenglish) para estudios de NLP de bajos recursos.
-- Despliegue en local para privacidad: al ejecutarse con llama.cpp u Ollama en hardware de consumo, permite procesar datos sensibles sin enviarlos a la nube.
+- Atencion al cliente en nepali: el modelo puede gestionar conversaciones multi-turno en nepali y nenglish, adecuado para empresas nepalesas que atienden a usuarios que mezclan idiomas en redes sociales y mensajeria.
+- Traduccion y transliteracion nepali-ingles: el entrenamiento con Aksharantar y aya_dataset lo hace util para convertir texto entre devanagari, romanizacion y ingles en pipelines de localizacion.
+- Procesamiento de documentos de negocio en nepali: con la etiqueta business-nepali, puede resumir o extraer informacion de contratos, facturas o comunicaciones comerciales en nepali.
+- Chatbots de bajo coste en hardware de consumo: las cuantizaciones Q4_K_M (7,5 GB) y Q4_K_S (7,1 GB) permiten ejecutar el modelo en GPUs consumer con 8-12 GB de VRAM via llama.cpp u Ollama.
+- Asistentes para ONG y administracion local en Nepal: el nombre del modelo (ngo-nepali-llm) sugiere aplicaciones en organizaciones no gubernamentales, donde el nepali es el idioma operativo principal.
+- Generacion de contenido en nenglish: redaccion de publicaciones y respuestas para audiencias nepalesas que escriben en romanizacion, un caso frecuente en comercio electronico y redes.
+- Investigacion en NLP de bajos recursos: como modelo de referencia para evaluar tecnicas de ajuste LoRA y cuantizacion en idiomas con pocos datos.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (tamano del archivo GGUF):
-  - Q2_K: ~4,9 GB
-  - Q3_K_S: ~5,6 GB; Q3_K_M: ~6,2 GB; Q3_K_L: ~6,7 GB
-  - Q4_K_S: ~7,1 GB; Q4_K_M: ~7,5 GB (recomendado por el autor)
-  - Q5_K_S: ~8,4 GB; Q5_K_M: ~8,6 GB
-  - Q6_K: ~9,9 GB
-  - Q8_0: ~12,8 GB
-- GPU recomendadas: para Q4_K_M basta una GPU con 8 GB de VRAM (RTX 3060 Ti, RTX 4060); para Q6_K o Q8_0 se recomienda 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090). En entornos de servidor, A100 o H100 permiten mayor throughput y contexto.
-- Cabe en GPU de consumo: si, practicamente todas las cuantizaciones Q4 y Q5 caben en GPUs de 8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF. La model card indica "endpoints_compatible".
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (segun tamano de ficheros GGUF): Q2_K ~4,9 GB, Q3_K_M ~6,2 GB, Q4_K_S ~7,1 GB, Q4_K_M ~7,5 GB, Q5_K_M ~8,6 GB, Q6_K ~9,9 GB, Q8_0 ~12,8 GB. Hay que anadir overhead de contexto KV cache.
+- GPU recomendadas: para Q4_K_M, una RTX 3060 12 GB, RTX 4070 12 GB o RTX 4090 24 GB; para Q8_0, RTX 4090 o GPUs de datacenter como A100/H100 si se busca mayor contexto.
+- Cabe en GPU consumer: si, en modelos con 8 GB o mas usando cuantizaciones Q4 o inferiores; Q8_0 requiere 16 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base usa transformers y la model card menciona endpoints_compatible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables directos en la informacion proporcionada. Como referencia cualitativa, se trata de un modelo especializado en nepalí de ~12 B parametros, categoria en la que existen pocas alternativas publicas; los modelos multilingues genericos (por ejemplo, de la familia Gemma o Llama) cubren el nepalí de forma limitada pero no estan especializados. No se aportan cifras comparativas.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mradermacher/ngo-nepali-llm-12b-GGUF | 12B | no disponible | ne, en | apache-2.0 | GGUF en HF |
+| nepalgetonline/ngo-nepali-llm-12b (base) | 12B | no disponible | ne, en | apache-2.0 | Pesos transformers en HF |
+| mradermacher/ngo-nepali-llm-12b-i1-GGUF | 12B | no disponible | ne, en | apache-2.0 | GGUF con quants imatrix en HF |
+| Modelos Gemma de Google (familia base) | 2B-27B | variable | multilingue | Gemma license | HF, GGUF |
+
+La comparativa con otros modelos especializados en nepali no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en un nicho linguistico: su rendimiento en otros idiomas distintos del nepalí e ingles no esta garantizado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad factual.
-- No se documenta la longitud de contexto, lo que dificulta planificar casos de uso con documentos largos.
-- Sesgos: no se dispone de informacion sobre sesgos conocidos ni sobre el proceso de alineacion.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original (nepalgetonline/ngo-nepali-llm-12b) y de los datasets empleados (aya_dataset, Aksharantar), que pueden tener sus propias restricciones.
-- Las cuantizaciones de baja calidad (Q2_K, Q3_K_M) degradan notablemente la calidad; el autor recomienda Q4_K_M o superiores.
-- No hay garantias de soporte ni mantenimiento del repositorio (0 descargas, 1 like en el momento de la consulta).
+- El recuento de parametros no esta verificado; el tamano de 12B proviene del nombre del modelo.
+- No hay datos publicados sobre sesgos, tasas de alucinacion ni evaluaciones de calidad en nepali.
+- La longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones con ventanas largas.
+- El modelo esta orientado principalmente a nepali e ingles; su rendimiento en otros idiomas no esta garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Gemma subyacente si aplica.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; la model card recomienda Q4_K_S/Q4_K_M para uso general y Q6_K/Q8_0 para maxima calidad.
+- La model card no documenta soporte de tool calling ni agentes; no asumir estas capacidades en produccion sin validacion.
+- El modelo base es un ajuste LoRA sobre un modelo de la familia Gemma; posibles restricciones de la licencia Gemma podrian afectar a la redistribucion, aunque la ficha declara apache-2.0.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/ngo-nepali-llm-12b-GGUF
 - Modelo base: https://huggingface.co/nepalgetonline/ngo-nepali-llm-12b
-- Pagina de descargas del autor: https://hf.tst.eu/model#ngo-nepali-llm-12b-GGUF
-- Dataset aya_dataset: https://huggingface.co/datasets/CohereLabs/aya_dataset
-- Dataset Aksharantar: https://huggingface.co/datasets/ai4bharat/Aksharantar
+- Quants imatrix (i1-GGUF): https://huggingface.co/mradermacher/ngo-nepali-llm-12b-i1-GGUF
+- Pagina de descarga de mradermacher: https://hf.tst.eu/model#ngo-nepali-llm-12b-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Dataset CohereLabs/aya_dataset: https://huggingface.co/datasets/CohereLabs/aya_dataset
+- Dataset ai4bharat/Aksharantar: https://huggingface.co/datasets/ai4bharat/Aksharantar

@@ -2,106 +2,99 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-PRIME-VAULT es una cuantizacion de tercera parte del modelo Nanbeige4.3-3B, publicada por el usuario batteryphil. El modelo base es un transformer con bucles recurrentes (22 capas fisicas reutilizadas dos veces por token, lo que da 44 capas efectivas) desarrollado por Nanbeige, con un tamano de 3.000 millones de parametros y soporte de contexto largo. Esta version aplica una cuantizacion GPTQ de 4 bits en dos pasadas (Schur-GPTQ P4_G32, 4,50 bpw) sobre las activaciones de ambos bucles, lo que reduce el peso de 8,3 GB en BF16 a 2,35 GB.
+Nanbeige4.3-3B-PRIME-VAULT es una cuantización de 4 bits del modelo Nanbeige4.3-3B, publicada por el usuario batteryphil. El modelo base es un transformer con arquitectura de bucle recurrente (22 capas físicas que se ejecutan dos veces, dando 44 capas efectivas) y 3.000 millones de parámetros, desarrollado por Nanbeige. Esta versión aplica una cuantización Schur-GPTQ dual-pass de 4,50 bits por peso, reduciendo el peso del modelo a 2,35 GB.
 
-El paquete anade ademas dos componentes propios: un puente FastKAN de 2,17 millones de parametros que conecta la recurrencia del bucle 0 con la del bucle 1 (opcional, orientado a matematicas y cadena de pensamiento) y VAULT, un mecanismo de cache KV con presupuesto O(1) que mantiene el uso de VRAM en unos 234 MB independientemente de la longitud del contexto, permitiendo alcanzar 32K tokens en unos 3,11 GB de pico. Incluye un runner CLI, un servidor compatible con la API de OpenAI y kernels para ROCm (RDNA4) y CUDA (Triton).
+La relevancia de esta ficha radica en que el autor añade un conjunto de optimizaciones de inferencia (kernels HIP para GPU RDNA4, decodificación especulativa sin pérdida con T=5, caché KV con presupuesto O(1) denominada VAULT y un puente FastKAN de 2,17 millones de parámetros) que permiten ejecutar el modelo en aproximadamente 2,75 GB de VRAM residente, con velocidades de 62,5 tok/s en modo T=1 y hasta 115,3 tok/s con decodificación especulativa en una GPU de consumo AMD Radeon RX 9060 XT de 16 GB.
 
-La relevancia de esta ficha es doble: por un lado, demuestra tecnicas agresivas de cuantizacion y compresion de cache KV sobre un modelo pequeno; por otro, su licencia es inusual y restrictiva (gratuita para uso personal, academico y sin animo de lucro, con un 5% de los beneficios netos para despliegues comerciales), lo que condiciona seriamente su adopcion en produccion.
+El modelo está orientado a generación de texto conversacional en inglés y chino, con soporte de tool calling, modo de razonamiento (etiquetas think) y contexto largo de hasta 32K tokens. La licencia es personalizada: gratuita para uso personal, académico y sin ánimo de lucro, con un 5% de participación en beneficios netos para despliegues comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles recurrentes (22 capas fisicas x 2 bucles = 44 efectivas), GQA, SwiGLU |
-| Parametros totales | 3.000 millones (modelo base); el puente FastKAN anade 2,17 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K tokens verificado con VAULT; el modelo base soporta contexto largo (longitud nativa no especificada) |
-| Tipos de cuantizacion | GPTQ 4 bits en dos pasadas (Schur-GPTQ P4_G32, 4,50 bpw); cache KV en INT8 opcional; VAULT con presupuesto configurable |
-| Idiomas soportados | Ingles y chino |
-| Licencia | bartsch-personal-free-5pct-commercial (gratuita para uso personal, academico y sin animo de lucro; 5% de beneficios netos en uso comercial). Pesos y arquitectura originales bajo Apache 2.0 |
-| Formato de pesos | safetensors (pesos GPTQ) + .pt (puente FastKAN); requiere `trust_remote_code` |
+| Arquitectura | Transformer con bucle recurrente (looped transformer): 22 capas físicas x 2 bucles = 44 capas efectivas |
+| Parametros totales | 3.000 millones (modelo base Nanbeige4.3-3B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 32K tokens (con VAULT O(1) KV cache) |
+| Tipos de cuantizacion | Schur-GPTQ P4_G32 (4,50 bpw), 4-bit |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | bartsch-personal-free-5pct-commercial (gratuita para uso personal, académico y sin ánimo de lucro; 5% de beneficios netos para uso comercial) |
+| Formato de pesos | safetensors (2,35 GB) + archivo FastKAN .pt (4,34 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B emplea una arquitectura de transformer con bucles: 22 capas fisicas que se ejecutan dos veces por token, generando 44 capas efectivas con un coste de memoria de 22. Usa atencion con query agrupadas (GQA) y activacion SwiGLU. Sobre esta base, la version PRIME-VAULT aplica una cuantizacion GPTQ de 4 bits en dos pasadas que calcula las matrices de Hessian por separado en el bucle 0 y en el bucle 1, aplica transformadas de Hadamard en las proyecciones V/O de GQA (H_128) y equilibrado de canales en SwiGLU. El resultado son pesos de 2,35 GB a 4,50 bits por peso.
+El modelo base Nanbeige4.3-3B emplea una arquitectura de transformer con bucles recurrentes: 22 capas físicas que se ejecutan dos veces, resultando en 44 capas efectivas. Esta versión PRIME-VAULT aplica una cuantización Schur-GPTQ dual-pass denominada P4_G32 (4,50 bits por peso) que utiliza los Hessianos de ambos bucles (Loop-0 y Loop-1), transformadas Hadamard V/O con GQA H_128 y balanceo de canales SwiGLU. El proceso de cuantización está diseñado para preservar la paridad de calidad con el modelo BF16 original.
 
-El componente FastKAN es un puente de 2,17 millones de parametros (rango 256, rejilla de 8, proyeccion residual con inicializacion a cero) que modela la transicion entre la recurrencia del bucle 0 y la del bucle 1. Se activa opcionalmente y mejora tareas de razonamiento matematico. VAULT es un mecanismo de cache KV con presupuesto fijo que descarga segmentos de 64 tokens y aplica recuperacion por rareza de shingles, manteniendo el uso de KV en 234 MB sea cual sea la longitud del contexto. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si se aplico RLHF o DPO.
+Sobre el modelo cuantizado, el autor añade un puente FastKAN de 2,17 millones de parámetros (rank=256, grid=8, proyección residual con inicialización a cero) que mejora el razonamiento matemático y reduce la perplejidad en tareas de razonamiento. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens utilizados ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable de esta ficha es la combinación de kernels HIP nativos para RDNA4 (gfx1200), decodificación especulativa sin pérdida con T=5 mediante PromptLookupSuffixDrafter (que no consume VRAM adicional), y una caché KV con presupuesto O(1) llamada VAULT que permite manejar contexto de 32K tokens con solo 3,14 GB de VRAM pico.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento matematico y resolucion de problemas verbales (GSM8K) con el modo FastKAN activado.
-- Generacion de codigo (HumanEval evaluado en la model card).
-- Tool calling / function calling: 5/5 en la evaluacion del autor en modo por defecto.
-- Modo de razonamiento con etiquetas think, activable mediante `--think` o `/think`.
-- Contexto largo de hasta 32K tokens con VAULT y recuperacion tipo haystack.
-- Servidor compatible con la API de OpenAI (`/v1/chat/completions`) integrado.
-- Conmutacion dinamica del puente FastKAN (`off`, `auto` solo en modo think, `on`) sin recargar pesos.
-- Soporte de ejecucion en GPU AMD (ROCm, RDNA4) y NVIDIA (CUDA, Triton).
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento matemático y resolución de problemas verbales (GSM8K: 19/20 con FastKAN activado).
+- Generación de código (HumanEval: 15/16 con decodificación especulativa).
+- Modo de razonamiento activable mediante etiquetas think (--think), con mejora en tareas de trampas cognitivas (10/10 con think).
+- Tool calling / function calling (5/5 en pruebas de llamadas a herramientas).
+- Soporte de agentes y razonamiento multi-paso.
+- Contexto largo de hasta 32K tokens mediante VAULT O(1) KV cache con recuperación por shingles.
+- Decodificación especulativa sin pérdida (T=5) con modo automático.
+- Servidor API compatible con OpenAI (/v1/chat/completions) integrado.
+- Modo interactivo de terminal con comandos (/think, /nothink, /kan, /spec, /reset, /stats).
+- Soporte de cuantización INT8 para la caché KV.
 
 ## Casos de uso
 
-- Asistencia matematica paso a paso: con `--kan-mode on` y modo think, el modelo alcanza 19/20 en GSM8K con una media de 250,6 tokens por respuesta y cero truncamientos, adecuado para tutoria o resolucion de problemas verbales.
-- Generacion de codigo en pipelines locales: el modelo obtiene 15/16 en HumanEval y puede desplegarse como servidor compatible con OpenAI para integrarse en herramientas de autocompletado o revision en entornos con GPU de gama media.
-- Agentes con tool calling: la precision 5/5 en llamadas a herramientas permite construir agentes que consulten APIs externas, con la salvedad de que activar FastKAN reduce esta metrica a 4/5.
-- Analisis de documentos largos: VAULT mantiene el contexto hasta 32K tokens con solo 3,11 GB de pico de VRAM, lo que permite resumir o extraer informacion de documentos extensos en GPUs de consumo.
-- Despliegue en hardware AMD: los kernels HIP nativos para RDNA4 y AOTriton SDPA permiten ejecutar el modelo en tarjetas Radeon (probado en RX 9060 XT de 16 GB) sin depender de CUDA.
-- Prototipado e investigacion academica: la licencia gratuita para uso academico y sin animo de lucro facilita experimentar con tecnicas de cuantizacion y compresion de cache KV.
-- Chat interactivo en terminal: el runner incluye comandos `/think`, `/kan`, `/reset`, `/stats` y `/quit` para sesiones de conversacion multi-turno con contexto largo.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32K tokens gracias a la caché VAULT O(1), manteniendo un consumo de VRAM de aproximadamente 3,14 GB pico, lo que permite desplegarlo en GPUs de consumo.
+- Generación de código en producción: soporta tool calling (5/5 en pruebas) y puede integrarse en pipelines de CI/CD para autocompletado o revisión de código, con una velocidad de 115,3 tok/s en HumanEval-16 usando decodificación especulativa.
+- Razonamiento matemático asistido: con el puente FastKAN activado (--kan-mode on) y modo think, el modelo alcanza 19/20 en GSM8K, siendo adecuado para tutores matemáticos o resolución de problemas paso a paso.
+- Servidor de API local compatible con OpenAI: el script run_nanbeige_prime.py incluye un servidor HTTP en el puerto 8080 que expone /v1/chat/completions, permitiendo integrar el modelo en aplicaciones existentes que ya usan la API de OpenAI sin modificar el código cliente.
+- Procesamiento de documentos largos en chino e inglés: con 32K tokens de contexto y recuperación por shingles, el modelo puede resumir o extraer información de documentos extensos en ambos idiomas.
+- Asistente de terminal para desarrolladores: el modo interactivo (--interactive) permite chatear desde la línea de comandos con comandos para activar razonamiento, FastKAN o decodificación especulativa, útil para consultas rápidas de código o matemáticas.
+- Investigación académica en modelos cuantizados: al ser gratuito para uso académico y sin ánimo de lucro, sirve como banco de pruebas para experimentar con cuantización GPTQ de 4 bits, decodificación especulativa y cachés KV con presupuesto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en una AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2:
+Los siguientes datos provienen de la model card del autor, medidos en una AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2:
 
-| Variante | VRAM residente / pico | Decodificacion | WT2 PPL | Code PPL | MMLU-57 | GSM8K-20 | HumanEval-16 | Trampas cognitivas (no-think / think) | Tool calls |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| HF BF16 Eager | 8.341 MB / — | 11,5-11,6 tok/s | — | — | — | — | — | — | — |
-| FastRunner BF16 | 9.079 / 9.932 MB | 15,75 tok/s | 77,69 | 8,63 | 70,18% (40/57) | 17/20 | 16/16 | 7/10 / 9/10 | 5/5 |
-| PRIME-P4 GPTQ (kan=off) | 2.749 / 4.106 MB | 29,03 tok/s | 87,55 | 9,46 | 70,18% (40/57) | 16/20 | 15/16 | 8/10 / 10/10 | 5/5 |
-| PRIME-P4 GPTQ + FastKAN (0,75) | 2.752 / 4.109 MB | 29,16 tok/s | 73,00 | 8,38 | 66,67% (38/57) | 19/20 | 15/16 | 9/10 / 9/10 | 4/5 |
+| Variante / Runtime | VRAM residente / pico | Decode (T=1 / carga) | Prefill (2K / 4K) | WT2 PPL (32) | Code PPL | MMLU-57 | GSM8K-20 | HumanEval-16 | Traps (no-think / think) | Tool Calls |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| HF BF16 Eager | 8.341 MB / — | 11,5–11,6 tok/s | — | — | — | — | — | — | — | — |
+| FastRunner (BF16) | 9.079 / 9.932 MB | 15,75 tok/s | 2.099 / — tok/s | 77,69 | 8,63 | 70,18% (40/57) | 17/20 (no-think) | 16/16 | 7/10 / 9/10 | 5/5 |
+| PRIME-P4 Eager Baseline | 2.749 / 4.106 MB | 28,05–29,03 tok/s | 756 / 401 tok/s | 87,55 | 9,46 | 70,18% (40/57) | 16/20 (no-think) | 15/16 (28,1 tok/s) | 8/10 / 10/10 | 5/5 |
+| PRIME-P4 + RDNA4 HIP Graph + T=5 Spec (auto) | 2.748 / 4.105 MB | 62,5 tok/s (T=1) · 73,1–115,3 tok/s (spec) | 2.710 / 2.475 tok/s | 87,55 | 9,46 | 70,18% (40/57) | 15/20 (75,7 tok/s) · 16/20 think (75,0 tok/s) | 15/16 (115,3 tok/s) | 9/10 / 10/10 | 5/5 |
+| PRIME-P4 + FastKAN (0.75) + HIP Graph | 2.752 / 4.109 MB | 61,7 tok/s (T=1) · 73,7 tok/s (spec) | — | 73,00 | 8,38 | 66,67% (38/57) | 19/20 (250,6 avg tok, 0 trunc) | 15/16 | 9/10 / 9/10 | 4/5 |
 
-Prueba de contexto largo (haystack de 8K a 32K):
-
-| Configuracion | 8K | 16K | 24K | 32K |
-|---|---|---|---|---|
-| BF16 (KV BF16) | Acierto (1,44 GB KV, 10,80 GB pico) | Acierto (2,88 GB KV, 13,18 GB pico) | OOM | OOM |
-| PRIME-P4 + KV INT8 | Acierto (0,73 GB KV, 4,13 GB pico) | Acierto (1,46 GB KV, 5,84 GB pico) | OOM | OOM |
-| PRIME-P4 + VAULT-2048 | Acierto (234 MB KV, 3,11 GB pico, 16,3 tok/s) | Acierto (234 MB KV, 3,11 GB pico, 15,9 tok/s) | Acierto (234 MB KV, 3,11 GB pico, 15,9 tok/s) | Acierto (234 MB KV, 3,11 GB pico, 15,7 tok/s) |
+Datos adicionales de carga de trabajo (bench_final.json): media de 73,08 tok/s en 5 cargas reales con spec_mode=auto, incluyendo razonamiento matemático a 68,30 tok/s y código Python a 67,40 tok/s. A B=8 con decodificación especulativa se alcanzan 259,7 tok/s agregados.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 2,75 GB residentes en modo GPTQ sin FastKAN; 3,11 GB de pico con VAULT y contexto de 32K; 4,11 GB de pico en configuracion por defecto.
-- GPU recomendadas: probado en AMD Radeon RX 9060 XT de 16 GB (ROCm 7.2, RDNA4). Compatible con NVIDIA CUDA mediante kernels Triton y fallback de PyTorch; no se especifican modelos concretos de NVIDIA.
-- Cabe en GPUs de consumo: si, con al menos 4-5 GB de VRAM libre; en BF16 requiere unos 9-10 GB.
-- Opciones de despliegue: runner CLI propio (`run_nanbeige_prime.py`), servidor OpenAI-compatible integrado, runtime `PrimeLiveModule` con kernels HIP para RDNA4 y Triton. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 29 tok/s en decodificacion con GPTQ (2,52 veces mas rapido que HF BF16 a 11,5 tok/s); 15,7-16,3 tok/s con VAULT en contextos de 8K a 32K.
+- VRAM estimada para inferencia: 2,75–3,21 GB residente (3,14 GB pico con contexto de 32K mediante VAULT). El modelo BF16 original requiere 8,3–9,9 GB.
+- GPU recomendadas: AMD Radeon RX 9060 XT 16 GB (probado con ROCm 7.2 y kernels HIP nativos para RDNA4 gfx1200); GPUs NVIDIA CUDA con kernels Triton fusionados y fallback de PyTorch.
+- Cabe en GPU de consumo: sí, en GPUs con al menos 4 GB de VRAM (por ejemplo, RX 9060 XT 16 GB, RTX 4060, RTX 3060). El modelo BF16 no cabe en GPUs de 8 GB.
+- Opciones de despliegue: script propio run_nanbeige_prime.py (CLI, modo interactivo y servidor OpenAI-compatible en el puerto 8080); integración con transformers; kernels HIP para ROCm y Triton para CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: 62,5 tok/s en T=1, 73,1–115,3 tok/s con decodificación especulativa T=5, 259,7 tok/s agregados a B=8, prefill de 2.710 tok/s a 2K y 2.475 tok/s a 4K (en RX 9060 XT 16 GB con ROCm 7.2).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | GSM8K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Nanbeige4.3-3B-PRIME-VAULT | 3B (22 capas x 2 bucles) | 32K con VAULT | 70,18% (40/57) | 19/20 con FastKAN | Personal/academica gratuita, 5% comercial | Hugging Face |
-| Nanbeige4.3-3B (BF16) | 3B | Contexto largo (no especificado) | 70,18% (40/57) | 17/20 | Apache 2.0 | Hugging Face |
-| Alternativas de 3B de proposito general | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento destacado |
+|---|---|---|---|---|---|
+| Nanbeige4.3-3B-PRIME-VAULT (esta ficha) | 3B (cuantizado 4-bit, 2,35 GB) | 32K | Personal/académico gratis, 5% comercial | Hugging Face (65 descargas) | MMLU 70,18%, GSM8K 19/20 con FastKAN, 62,5–115,3 tok/s |
+| Nanbeige4.3-3B (BF16 original) | 3B | No disponible | Apache 2.0 (según NOTICE) | Hugging Face | MMLU 70,18%, 11,5–15,75 tok/s, 8,3–9,9 GB VRAM |
+| No disponible | — | — | — | — | — |
 
-No se dispone de datos de benchmarks de otros modelos de 3B en la informacion proporcionada para establecer una comparacion cuantitativa fiable.
+La información proporcionada no incluye datos de otros modelos comparables de la misma categoría (3B, cuantización 4-bit, contexto largo). La única comparación directa disponible es con el modelo base BF16, que ofrece la misma calidad (MMLU 70,18%) pero requiere el triple de VRAM y es 4–5 veces más lento.
 
 ## Limitaciones y advertencias
 
-- La licencia `bartsch-personal-free-5pct-commercial` exige un 5% de los beneficios netos atribuibles en despliegues comerciales; es una licencia no estandar que requiere revision legal antes de produccion.
-- Solo soporta ingles y chino; no hay soporte declarado de castellano.
-- La cuantizacion GPTQ de 4 bits introduce degradacion: la perplejidad en WikiText-2 sube de 77,69 (BF16) a 87,55 sin FastKAN.
-- Activar FastKAN mejora GSM8K y perplejidad, pero reduce MMLU de 40/57 a 38/57 y tool calling de 5/5 a 4/5; requiere elegir el modo segun la tarea.
-- Los benchmarks son autoinformados por el autor, con muestras pequenas (57 preguntas MMLU, 20 GSM8K, 16 HumanEval) y en una unica GPU AMD; no hay validacion independiente.
-- Riesgo de alucinacion inherente a un modelo de 3B, especialmente en tareas de conocimiento factual.
-- El repositorio tiene cero descargas y cero likes, y fue creado en diciembre de 2026; no hay evidencia de uso en comunidad ni mantenimiento a largo plazo.
-- Requiere `trust_remote_code` y codigo personalizado (`custom_code`), lo que implica ejecutar codigo del autor.
-- No se documentan sesgos conocidos del modelo base ni detalles del dataset de entrenamiento.
-- El rendimiento en NVIDIA esta descrito de forma generica (Triton y fallback); las cifras verificadas son solo para ROCm en RDNA4.
+- Sesgos conocidos: no se dispone de información sobre sesgos del modelo base ni de la cuantización.
+- Riesgo de alucinación: no se han publicado métricas específicas de alucinación; el modelo tiene un MMLU de 70,18%, lo que indica un rendimiento moderado en conocimiento general.
+- Limitaciones de contexto o idioma: solo soporta inglés y chino; el contexto máximo es de 32K tokens con VAULT, pero no se especifica el comportamiento más allá de esa longitud.
+- Restricciones de licencia: la licencia bartsch-personal-free-5pct-commercial exige un 5% de los beneficios netos atribuibles para despliegues comerciales; el uso personal, académico y sin ánimo de lucro es gratuito. Los pesos del modelo base son Apache 2.0 según el archivo NOTICE.
+- Caveats para producción: el rendimiento medido (62,5–115,3 tok/s) corresponde a una GPU AMD Radeon RX 9060 XT con ROCm 7.2 y kernels HIP específicos para RDNA4; en GPUs NVIDIA el rendimiento puede variar al usar kernels Triton o fallback de PyTorch. El modelo tiene solo 65 descargas y 1 like en Hugging Face, lo que indica una adopción muy limitada y poca validación comunitaria. La cuantización GPTQ de 4 bits puede degradar ligeramente tareas no evaluadas (por ejemplo, MMLU baja de 70,18% a 66,67% con FastKAN activado). El puente FastKAN mejora GSM8K pero reduce MMLU y tool calling (4/5 frente a 5/5).
+- La decodificación especulativa T=5 es sin pérdida según el autor, pero depende de la coincidencia de prefijos en el prompt; en cargas sin repetición puede no aportar aceleración.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/batteryphil/Nanbeige4.3-3B-PRIME-VAULT
+- Hugging Face: https://huggingface.co/batteryphil/Nanbeige4.3-3B-PRIME-VAULT
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Licencia del modelo: https://huggingface.co/batteryphil/Nanbeige4.3-3B-PRIME-VAULT/blob/main/LICENSE
-- Aviso de licencias upstream: https://huggingface.co/batteryphil/Nanbeige4.3-3B-PRIME-VAULT/blob/main/NOTICE
+- Licencia: https://huggingface.co/batteryphil/Nanbeige4.3-3B-PRIME-VAULT/blob/main/LICENSE
+- Aviso de atribución: https://huggingface.co/batteryphil/Nanbeige4.3-3B-PRIME-VAULT/blob/main/NOTICE

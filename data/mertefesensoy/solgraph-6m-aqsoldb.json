@@ -55,6 +55,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Aqueous solubility regression from molecular graphs",
+      "dataset": "AqSolDB · SolGraph scaffold split (1,452 molecules)",
+      "metric": "MAE (logS)",
+      "value": 0.803863
+    },
+    {
+      "task": "Aqueous solubility regression from molecular graphs",
+      "dataset": "AqSolDB · SolGraph scaffold split (1,452 molecules)",
+      "metric": "RMSE (logS)",
+      "value": 1.092332
+    },
+    {
+      "task": "Aqueous solubility regression from molecular graphs",
+      "dataset": "AqSolDB · SolGraph scaffold split (1,452 molecules)",
+      "metric": "R²",
+      "value": 0.817752
+    }
+  ],
   "sources": []
 }

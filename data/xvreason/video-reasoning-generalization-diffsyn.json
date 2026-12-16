@@ -30,8 +30,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "xvreason-private/video-reasoning-generalization-diffsyn",
+  "renamed_at": "2026-12-15T21:00:25.125Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "tnyldrm23/banking77-roberta-lora-intent",
+  "slug": "tnyldrm23-banking77-roberta-lora-intent",
+  "author": "tnyldrm23",
+  "url": "https://huggingface.co/tnyldrm23/banking77-roberta-lora-intent",
+  "created_at": "2026-12-15T21:44:41.000Z",
+  "updated_at": "2026-12-15T21:50:07.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "banking",
+    "intent-classification",
+    "lora",
+    "text-classification",
+    "en",
+    "dataset:PolyAI/banking77",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:adapter:FacebookAI/roberta-base",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124704845,
+  "parameters_human": "124.7M",
+  "storage_bytes": 498843524,
+  "storage_human": "499 MB",
+  "context_length": null,
+  "base_model": "FacebookAI/roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

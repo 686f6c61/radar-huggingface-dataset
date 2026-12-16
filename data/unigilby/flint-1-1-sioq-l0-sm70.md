@@ -2,107 +2,85 @@
 
 ## Resumen
 
-Flint-1.1-SiOQ-L0-sm70 es un contenedor de pesos cuantizados publicado por el usuario unigilby, derivado del modelo RecursiveSI/flint-v1.1 (a su vez repack del checkpoint oficial flint-v1.1-nvfp4). No se trata de un modelo nuevo entrenado desde cero, sino de un empaquetado en el formato propietario SiOQ0001 (Silicon-Optimized Quantization) pensado especificamente para inferencia sobre GPU NVIDIA Tesla V100-PCIE-32GB con arquitectura Volta (sm_70), una plataforma sin soporte nativo para NVFP4 ni BF16 acelerado.
+Flint-1.1-SiOQ-L0-sm70 es un paquete de pesos cuantizados en formato SiOQ (TensorFold) del modelo base RecursiveSI/flint-v1.1, publicado por el usuario unigilby. No se trata de un modelo entrenado desde cero, sino de una conversión a un contenedor canónico alineado a 16 KiB (SIOQ_ABI_CANONICAL = 16) orientado a ejecución zero-copy sobre GPUs NVIDIA Volta (sm_70). El repositorio ocupa 22,9 GB y se distribuye bajo licencia Apache 2.0.
 
-El objetivo es doble: por un lado, ofrecer una ruta de despliegue funcional del modelo Flint-1.1 (un modelo MoE con capacidades de razonamiento y modo think siempre activo) en hardware Volta, que de otro modo queda fuera del soporte de los kernels modernos; por otro, preservar la fidelidad numerica del checkpoint NVFP4 original, sin perdida de bits respecto al upstream. El contenedor ocupa 21,289 GiB en dos shards alineados a 4 KiB y contiene 632 tensores, sin ficheros .safetensors.
+La model card indica que este repositorio ha sido movido a la organización OpenSiOQ, donde todos los lanzamientos SiOQ se consolidan en un único repositorio universal por modelo (OpenSiOQ/Flint-1.1, subcarpeta L0/). Ese paquete canónico es compatible tanto con Blackwell sm_12x como con Volta sm_70, eliminando la duplicación por ABI de hardware. El runtime necesario es la rama `sioq` de gilby/TensorFold.
 
-La relevancia actual es acotada pero concreta: permite reutilizar parques de V100-32GB (una GPU de 2017 que sigue siendo abundante en entornos academicos y de laboratorio) para servir un modelo MoE de razonamiento con contexto de 262K tokens y decodificacion especulativa, mediante el motor TensorFold (rama sioq) y un drafter companion empaquetado en el mismo formato. La licencia es Apache 2.0.
+La relevancia de esta ficha es limitada: el repositorio original está marcado como movido y no aporta información sobre arquitectura, parámetros, contexto o datos de entrenamiento del modelo subyacente. Cualquier evaluación técnica debe hacerse sobre el repositorio consolidado OpenSiOQ/Flint-1.1 y sobre la documentación de RecursiveSI/flint-v1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (modelo base RecursiveSI/flint-v1.1); empaquetado SiOQ con kernels sm_70 |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base se describe como MoE) |
-| Longitud de contexto | 262.144 tokens (262K), con KV Q8_g32 FlashDecode |
-| Tipos de cuantizacion | Mezcla NATIVE_BF16 (16,00 bpw) y NATIVE_NVFP4 (4,50 bpw); perfil L0_LOSSLESS; drafter companion a 5,2 bpw |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | SiOQ (contenedor canónico alineado a 16 KiB, SIOQ_ABI_CANONICAL = 16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor SIOQ0001 (2 shards alineados a 4 KiB, 21,289 GiB, 632 tensores, 0 ficheros .safetensors) |
+| Formato de pesos | SiOQ (runtime TensorFold, rama `sioq`); no se indica safetensors ni GGUF |
+| Modelo base | RecursiveSI/flint-v1.1 |
+| Tamano del repositorio | 22,9 GB |
+| ABI de hardware objetivo | NVIDIA Volta sm_70 (el paquete universal cubre también Blackwell sm_12x) |
+| Libreria declarada | tensorfold |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Flint-1.1 es un transformer con mezcla de expertos (MoE) orientado a razonamiento, con modo think siempre activo segun la model card. No se dispone de informacion sobre el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos ni las etapas de alineamiento (RLHF/DPO) en la informacion proporcionada.
+No hay información disponible sobre la arquitectura del modelo subyacente (transformer, MoE, SSM o híbrida), el número de parámetros, la longitud de contexto ni el proceso de entrenamiento (tokens, composición del dataset, RLHF/DPO). La model card de este repositorio únicamente describe el formato de empaquetado.
 
-Lo especifico de este repositorio es la capa de empaquetado: el contenedor SiOQ0001 en perfil L0_LOSSLESS conserva 294 tensores en BF16 nativo (convertidos a FP16 al cargar en sm_70) y 338 tensores en NVFP4 nativo, sin bits perdidos respecto al checkpoint NVFP4 upstream. El motor de inferencia es TensorFold (rama sioq, modulo engines/flint_sioq), con kernels CUDA compilados con nvcc -O3 -arch=sm_70, un all-reduce TP2 sobre memoria host mapeada con formato FP16 escalado a potencias de dos (sin necesidad de P2P), atencion FlashDecode con KV cuantizada Q8_g32, y decodificacion especulativa mediante el drafter Flint-DFlash2-SiOQ-5.2bpw-sm70, emparejado criptograficamente con el target mediante drafter_target_sha256.
+La innovación técnica documentada es el formato SiOQ v0.9.3 en su variante canónica universal: contenedores alineados a 16 KiB que permiten ejecución zero-copy sobre distintos ABI de GPU sin duplicar artefactos por hardware. El paquete L0 está pensado para cargarse directamente en GPUs Volta sm_70 y, según la model card, el mismo contenedor canónico funciona en Blackwell sm_12x. El runtime de referencia es TensorFold (rama `sioq`), que interpreta los contenedores y gestiona la carga sin copias intermedias.
 
 ## Capacidades
 
-- Generacion de texto conversacional y modo razonamiento con etiquetas think siempre activo.
-- Razonamiento multi-paso (multi-step reasoning) segun la model card del modelo base.
-- Generacion de codigo, incluyendo el protocolo de evaluacion "DFlash2 Code" empleado en las mediciones de rendimiento.
-- Servicio compatible con API OpenAI mediante flint_openai_server.py (endpoint HTTP en el puerto configurable).
-- Decodificacion especulativa con drafter companion para acelerar la generacion.
-- Contexto largo verificado hasta 250K tokens en pruebas needle (3/3 a 65K, 1/1 a 250K en TP2).
-- Soporte de concurrencia: hasta 4 asientos simultaneos con contexto de 32K en TP2.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Vision y audio: no disponible.
+- Generación de texto: el pipeline declarado en Hugging Face es text-generation.
+- Capacidades de razonamiento, código, matemáticas o visión: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas del repositorio está vacío).
+- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
+- Ejecución zero-copy en GPUs Volta sm_70 mediante contenedores SiOQ alineados a 16 KiB.
 
 ## Casos de uso
 
-- Servicio de razonamiento sobre parque V100 existente: instituciones con Tesla V100-32GB pueden desplegar un modelo MoE con modo think usando TensorFold y el drafter companion, evitando migrar a GPU Ampere o superior. El rendimiento medido de 176 tok/s en decode c=1 (TP1) lo hace viable para uso interactivo.
-- Analisis de documentos largos: con 262K tokens de contexto y resultados needle 3/3 a 65K, el modelo puede resumir o extraer informacion de contratos, informes o codebases completos en una sola pasada, manteniendo una unica instancia en 27,1 GiB de VRAM en TP1.
-- Asistente de codigo en laboratorio: el modelo base esta orientado a codigo y el protocolo de evaluacion incluye tareas "Code"; se puede servir via API OpenAI y conectar a editores o pipelines internos, con decodificacion especulativa para reducir latencia.
-- Evaluacion comparativa de cuantizacion: investigadores que estudien el impacto de formatos NVFP4/BF16 mixtos pueden usar este contenedor como referencia lossless (0 bits perdidos) frente al checkpoint original, con paridad de logits medida (KL_fp64 = 3,11e-8 en prefill).
-- Despliegue multi-asiento en 2x V100: con TP2 y 4 asientos concurrentes a 32K de contexto (378,7 tok/s agregados), es adecuado para entornos de evaluacion donde varios usuarios comparten dos GPU sin P2P.
-- Reproduccion de benchmarks en hardware legacy: el contenedor incluye una suite de calidad (quality_suite.py, digest cb6d38c977a7) con 228 items que permite reproducir la puntuacion de 150/228 y comparar con aceleradores modernos como Blackwell GB10.
-- Prototipado de decodificacion especulativa: el emparejamiento criptografico target-drafter y los kernels sm_70 permiten estudiar el impacto del drafter en throughput sin reentrenar nada.
+- Despliegue en infraestructura Volta (V100): el paquete está compilado para sm_70 y permite cargar los pesos en GPUs V100 sin recompilación ni conversión adicional, usando el runtime TensorFold en la rama `sioq`.
+- Evaluación de formato SiOQ: sirve como caso de prueba para validar la carga zero-copy de contenedores canónicos de 16 KiB en pipelines de investigación sobre formatos de pesos.
+- Integración en entornos con ABI heterogéneo: al existir un contenedor universal que cubre sm_70 y sm_12x, se puede servir el mismo artefacto en clústeres mixtos con V100 y GPUs Blackwell sin mantener dos copias de los pesos.
+- Reproducción de experimentos sobre el modelo base: al estar el modelo base identificado como RecursiveSI/flint-v1.1, este paquete permite reproducir inferencias de ese modelo en el formato SiOQ para comparar con otras cuantizaciones.
+- Archivado y distribución interna: el repositorio de 22,9 GB puede emplearse como artefacto versionado en un registro interno, descargando solo los ficheros necesarios con el comando `hf download` indicado en la model card.
+- Punto de partida para migración a OpenSiOQ: cualquier flujo que aún apunte a este repositorio debe redirigirse a OpenSiOQ/Flint-1.1 (subcarpeta L0/), por lo que este paquete sirve para identificar dependencias obsoletas en pipelines existentes.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre V100-PCIE-32GB a 200 W con el drafter companion:
-
-| Metrica | TP1 (1x V100-32GB) | TP2 (2x V100-32GB, no P2P) |
-|---|---:|---:|
-| Decode T=1.0 c=1 (Code / Chat) | 176,2 / 142,7 tok/s | 170,0 / 150,1 tok/s |
-| Decode greedy T=0 c=1 (Plain / DFlash2 Code) | 168,95 / 172,98 tok/s | 172,68 / 190,75 tok/s |
-| Decode concurrente c=4 (suma) | 365,5 tok/s | 378,7 tok/s |
-| Prefill frio pp2K / pp8K | 4.718,2 / 4.012,4 tok/s | 5.161,0 / 4.686,9 tok/s |
-| Needle 65K / 250K | 3/3 (1.444 tok/s) / 3/3 (447 tok/s) | 3/3 (2.115 tok/s) / 1/1 (702 tok/s) |
-| Carga fria del modelo (32K/c=4) | 7,39 s (25.794 MiB VRAM) | 8,06 s (13.916 / 13.180 MiB VRAM) |
-| quality_suite.py (228 items) | 150/228 (65,8%) | 150/228 (65,8%) |
-| Paridad de logits TP1 vs TP2 | — | KL_fp64 = 3,11e-8 (prefill) / 1,49e-5 (step) |
-
-Nota del autor: la suite impone un limite fijo de 512 tokens por item y el modelo tiene think siempre activo, por lo que los items que agotan el presupuesto dentro de las etiquetas think se puntuan como fallo; el autor senala que TP2 (148/228) iguala o supera a Blackwell GB10 (147/228). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 25.794 MiB en TP1 para contexto 32K con c=4; 27,1 GiB para un asiento con 262K de contexto; 13.916 / 13.180 MiB por GPU en TP2.
-- GPU objetivo: NVIDIA Tesla V100-PCIE-32GB (sm_70, HBM2 a 900 GB/s, limite de 200 W). Configuraciones TP1 (una GPU) y TP2 (dos GPU, PCIe Gen3 sin P2P).
-- No cabe en GPU consumer: el contenedor requiere 21,289 GiB solo de pesos y kernels sm_70 especificos; no hay soporte para RTX 4090, A100 ni H100 en este empaquetado.
-- Despliegue: exclusivamente mediante TensorFold (rama sioq, engines/flint_sioq), compilando libflint_sioq_sm70.so con nvcc -O3 -arch=sm_70 y sirviendo con flint_openai_server.py. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decode de 142,7 a 190,75 tok/s segun configuracion; prefill de 4.012 a 5.161 tok/s; carga fria de 7,39 a 8,06 s gracias al mmap zero-copy.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 22,9 GB, por lo que la huella en memoria será del orden de esa cifra más overhead del runtime, sin poder confirmarlo con los datos proporcionados.
+- GPU objetivo declarada: NVIDIA Volta sm_70 (V100). El contenedor canónico también es compatible con Blackwell sm_12x según la model card.
+- GPU consumer: no se indica compatibilidad con GPUs consumer; sm_70 corresponde a la familia Volta de datacenter, no a tarjetas de consumo actuales.
+- Opciones de despliegue: runtime TensorFold (rama `sioq`, repositorio gilby/TensorFold). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Flint-1.1-SiOQ-L0-sm70 | no disponible (MoE) | 262K | SIOQ0001 / V100 sm_70 | Apache 2.0 | Hugging Face |
-| RecursiveSI/flint-v1.1 (base) | no disponible (MoE) | no disponible | BF16 / NVFP4, GPU modernas | no disponible en la informacion | Hugging Face |
-| Flint-DFlash2-SiOQ-5.2bpw-sm70 (drafter) | no disponible | no disponible | SIOQ0001 / V100 sm_70 | no disponible | Hugging Face |
-
-No se dispone de datos de benchmarks estandar ni de especificaciones del modelo base que permitan una comparacion cuantitativa con alternativas de la misma categoria; la unica referencia de rendimiento publicada es la comparacion cualitativa con Blackwell GB10 en la suite de calidad (147/228).
+No disponible. La información proporcionada no incluye datos de arquitectura, parámetros ni rendimiento que permitan comparar este paquete con alternativas de la misma categoría. El único punto de referencia identificable es el modelo base RecursiveSI/flint-v1.1, del que tampoco se aportan especificaciones.
 
 ## Limitaciones y advertencias
 
-- Ambito de hardware muy restringido: solo funciona en V100-32GB (sm_70) con el motor TensorFold; no es portable a otras GPU sin reempaquetado.
-- Requiere compilar manualmente la libreria CUDA y clonar dos repositorios (TensorFold rama sioq y sioq); no hay instalacion via pip ni integracion con frameworks estandar.
-- El modo think esta siempre activo, lo que incrementa el consumo de tokens y puede agotar limites de generacion en tareas simples.
-- Riesgo de alucinacion inherente al modelo base; no hay evaluaciones de robustez publicadas en la informacion disponible.
-- Idiomas soportados no especificados; el comportamiento multilingue no esta verificado.
-- Sesgos conocidos: no disponible.
-- La licencia Apache 2.0 cubre el empaquetado, pero el modelo base declara su propia licencia que no se detalla en la informacion proporcionada; conviene verificar antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de uso en produccion ni validacion independiente.
-- El drafter companion es imprescindible para alcanzar los rendimientos publicados y debe descargarse por separado.
-- La puntuacion de calidad (150/228) esta medida con un limite artificial de 512 tokens por item, lo que infravalora el modelo en tareas que requieren razonamiento largo.
+- Repositorio movido: la model card indica que todo el contenido se ha consolidado en OpenSiOQ/Flint-1.1 (subcarpeta L0/). Este repositorio puede quedar obsoleto o sin mantenimiento.
+- Ausencia total de especificaciones del modelo: no hay datos de arquitectura, parámetros, contexto, idiomas ni entrenamiento, lo que impide evaluar su idoneidad para producción.
+- Dependencia de un runtime específico: requiere TensorFold en la rama `sioq`; no hay constancia de soporte en frameworks estándar como vLLM, llama.cpp o TGI.
+- Compatibilidad de hardware restringida: el paquete está orientado a sm_70 (y sm_12x en la versión canónica); no se documenta funcionamiento en otras arquitecturas.
+- Riesgo de alucinación y sesgos: no evaluables con la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse la licencia del modelo base RecursiveSI/flint-v1.1, no incluida en esta información.
+- Idiomas no declarados: el campo de idiomas del repositorio está vacío, por lo que no se garantiza soporte multilingüe.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/unigilby/Flint-1.1-SiOQ-L0-sm70
+- Repositorio en Hugging Face: https://huggingface.co/unigilby/Flint-1.1-SiOQ-L0-sm70
+- Repositorio consolidado: https://huggingface.co/OpenSiOQ/Flint-1.1
+- Organización OpenSiOQ: https://huggingface.co/OpenSiOQ
 - Modelo base: https://huggingface.co/RecursiveSI/flint-v1.1
-- Checkpoint NVFP4 oficial: https://huggingface.co/RecursiveSI/flint-v1.1-nvfp4
-- Drafter companion: https://huggingface.co/unigilby/Flint-DFlash2-SiOQ-5.2bpw-sm70
-- Motor TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
-- Repositorio sioq: https://github.com/gilby/sioq
+- Runtime TensorFold (rama `sioq`): https://github.com/gilby/TensorFold/tree/sioq

@@ -5,7 +5,7 @@
   "author": "KnighTec",
   "url": "https://huggingface.co/KnighTec/marigold-v2-irradiance",
   "created_at": "2026-12-15T08:50:33.000Z",
-  "updated_at": "2026-12-15T16:48:35.000Z",
+  "updated_at": "2026-12-15T17:01:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",

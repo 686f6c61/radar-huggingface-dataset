@@ -2,107 +2,105 @@
 
 ## Resumen
 
-LFM3-1.7B-Hindsight-Unified-v2-GGUF es la cuantizacion en formato GGUF del modelo ytfsic/LFM3-1.7B-Hindsight-Unified-v2, un ajuste fino de un modelo Liquid AI de 1.700 millones de parametros orientado especificamente a la memoria de agentes de IA locales. El modelo esta disenado para integrarse con el framework Hindsight y cubrir cuatro funciones de memoria: Retain (extraccion de hechos y entidades), Consolidation (fusion de memorias), Mental Models (actualizacion de modelos mentales) y Reflect (respuestas basadas en memorias). Su proposito es sustituir al modelo de frontera en las tareas de sintesis de memoria sin tocar los modelos de embedding, recuperacion, reranking o decision ya existentes.
+LFM3-1.7B-Hindsight-Unified-v2-GGUF es la distribucion cuantizada en formato GGUF del modelo ytfsic/LFM3-1.7B-Hindsight-Unified-v2, un ajuste fino de un modelo de la familia LFM3 (Liquid AI) de 1.728.801.600 parametros orientado a memoria de agentes de IA. El modelo se especializa en las operaciones que Hindsight necesita para gestionar una memoria a largo plazo: extraccion de hechos y entidades (Retain), consolidacion de memorias, actualizacion de modelos mentales y respuesta a preguntas sobre memorias almacenadas (Reflect).
 
-El modelo es bilingue ingles-portugues, admite salida estructurada en JSON con esquemas y soporta tool calling. Se distribuye bajo licencia LFM1.0 (licencia "other" en Hugging Face) y esta disponible en cuantizaciones Q8_0 (1,846 GB) y Q6_K (1,428 GB), ademas de variantes MLX, BF16 safetensors y ONNX BF16 en repositorios separados. El checkpoint base declara 1.728.801.600 parametros reales en safetensors.
+Con 1,7B de parametros activos y un pipeline de text-generation, el modelo esta pensado para ejecutarse en local, en CPU o GPU de consumo, y se ofrece en cuantizaciones Q8_0 y Q6_K con ficheros de 1.846 GB y 1.428 GB respectivamente. El autor lo presenta como una pieza de memoria para agentes que convive con los modelos de embedding, recuperacion, reranking y decision que el usuario ya tenga desplegados.
 
-La relevancia actual radica en que permite ejecutar localmente un subsistema de memoria de agentes con un modelo pequeno, reduciendo la dependencia de APIs de frontera y el coste por token. Segun la model card, en 200 comparaciones de sintesis frente a un modelo de frontera, la cuantizacion Q8_0 obtuvo 105 victorias, 51 empates y 44 derrotas, con mejor rendimiento en la redaccion de consultas de busqueda y en la llamada a recall, y peor en el acortamiento de respuestas y la fusion de memorias.
+La relevancia actual radica en que permite mantener una memoria persistente de agente sin depender de APIs externas ni de modelos de frontera, con salida estructurada en JSON y soporte bilingue ingles-portugues. El autor reporta que, en 200 comparaciones de sintesis frente a un modelo de frontera, la cuantizacion Q8_0 obtuvo 105 victorias, 51 empates y 44 derrotas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Liquid AI LFM3; detalles de arquitectura no especificados en la informacion) |
+| Arquitectura | no disponible (etiqueta "liquid" en el repositorio; familia LFM3 de Liquid AI) |
 | Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible; el ejemplo de despliegue usa `-c 4096` como prueba de humo |
-| Tipos de cuantizacion | Q8_0 (1,846 GB), Q6_K (1,428 GB); tambien MLX 8-bit, MLX 6-bit mixto, BF16 safetensors y ONNX BF16 en repositorios separados |
-| Idiomas soportados | Ingles (en) y portugues (pt) |
-| Licencia | LFM1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (repositorio principal); safetensors BF16 y ONNX BF16 en repositorios alternativos |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de prueba usa 4096 tokens) |
+| Tipos de cuantizacion | GGUF Q8_0 y Q6_K; el autor menciona pruebas con Q5_K_M y Q4_K_M |
+| Idiomas soportados | en, pt |
+| Licencia | lfm1.0 (campo license: other, license_name: lfm1.0) |
+| Formato de pesos | GGUF (llama.cpp); existen variantes MLX 8-bit y 6-bit mixto, BF16 Safetensors y ONNX BF16 |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la informacion proporcionada la arquitectura interna del modelo base ni la composicion exacta del dataset de ajuste fino. El modelo deriva de un checkpoint Liquid AI (familia LFM3) de 1.700 millones de parametros, sobre el que se ha aplicado un ajuste especifico para tareas de memoria de agentes dentro del framework Hindsight. El autor lo describe como un modelo "unificado" que cubre Retain, Consolidation, Mental Models y Reflect en un unico checkpoint.
+La informacion disponible no detalla la arquitectura interna del modelo base. Los metadatos incluyen la etiqueta "liquid", lo que apunta a la familia LFM3 de Liquid AI, y el modelo se distribuye como checkpoint ajustado (fine-tune) del que no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documenta si el modelo base es un transformer denso o una arquitectura hibrida.
 
-La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se documenta el uso de salida estructurada con esquemas JSON y la integracion con tool calling, lo que sugiere un entrenamiento orientado a generar respuestas validas contra esquemas y a invocar funciones de recuperacion de memoria. El despliegue de referencia emplea llama.cpp build b12774 con LLGuidance habilitado para restringir la generacion a esquemas JSON, y un formato de razonamiento "deepseek" con etiquetas think desactivables mediante `enable_thinking:false`.
+El ajuste se orienta a tareas de memoria de agente y el autor recomienda usar JSON Schema constraints en llama.cpp para forzar salida estructurada. La build de referencia citada es b12774, commit `171527522`, con LLGuidance habilitado. El repositorio incluye scripts de comprobacion (`check_modes.py`, `hindsight_local.py`) que verifican las respuestas JSON y el campo de razonamiento separado, con soporte para el parametro `enable_thinking` y formato de razonamiento `deepseek`.
 
 ## Capacidades
 
-- Extraccion de hechos y entidades (Retain) a partir de conversaciones, con salida JSON estructurada.
-- Consolidacion de memorias: fusion y deduplicacion de recuerdos almacenados.
-- Actualizacion de modelos mentales (Mental Models) del agente.
-- Reflect: respuesta a preguntas a partir de la memoria acumulada, incluyendo la generacion de consultas de busqueda y la llamada a recall.
-- Tool calling y function calling para integrarse en el pipeline de memoria.
-- Salida estructurada validada contra JSON Schema mediante LLGuidance.
-- Capacidades bilingues en ingles y portugues.
-- Modo de razonamiento configurable (etiquetas think), desactivable por peticion.
-- Atribucion de hablante y manejo de correcciones en la extraccion de hechos (con limitaciones segun la cuantizacion).
+- Extraccion de hechos y entidades (operacion Retain) con salida JSON estructurada.
+- Consolidacion de memorias y actualizacion de modelos mentales.
+- Recuperacion y respuesta a preguntas sobre memorias almacenadas (operacion Reflect).
+- Generacion de consultas de busqueda para llamadas de recall.
+- Soporte de tool calling y function calling, con salida JSON compatible con esquemas.
+- Razonamiento multi-paso en el contexto de operaciones de memoria de agente.
+- Capacidad bilingue: ingles y portugues.
+- Modo de razonamiento controlable mediante `enable_thinking` y campo de razonamiento separado.
+- Compatibilidad con llama.cpp, Ollama y LM Studio.
 
 ## Casos de uso
 
-- Memoria a largo plazo de agentes conversacionales: el modelo extrae hechos y entidades de cada turno (Retain) y los almacena en la base de memoria del agente, de modo que conversaciones futuras recuperan contexto sin reenviar todo el historial.
-- Consolidacion periodica de memoria: ejecutado en lote, fusiona memorias duplicadas o contradictorias y actualiza los modelos mentales del agente, reduciendo el ruido en la recuperacion.
-- Generacion de consultas de busqueda para recall: el modelo redacta las consultas que el sistema de recuperacion usara para localizar memorias relevantes; segun la model card es su tarea mas fuerte frente al modelo de frontera.
-- Asistentes personales locales y privados: al ejecutarse en llama.cpp, Ollama o LM Studio, permite mantener la memoria del usuario en local sin enviar datos a APIs externas.
-- Extraccion de informacion estructurada en pipelines de datos: convierte texto libre en JSON validado (hechos, entidades, relaciones) para ingesta en bases de datos o grafos de conocimiento.
-- Agentes multilingues en ingles y portugues: cubre flujos de atencion o documentacion en ambos idiomas manteniendo un unico modelo de memoria.
-- Prototipado de sistemas de memoria de agentes: su tamano permite iterar en portatiles y estaciones de trabajo consumer antes de escalar a un modelo mayor.
+- Memoria persistente de agentes locales: el modelo se integra en un banco de memoria Hindsight para extraer hechos de conversaciones y consolidarlos, sin depender de APIs externas y con latencia baja al ejecutarse en CPU o GPU de consumo.
+- Extraccion de entidades en pipelines de informacion: dado un texto en ingles o portugues, el modelo devuelve JSON con entidades y hechos, util para alimentar bases de datos o grafos de conocimiento.
+- Consolidacion periodica de memoria: el modelo puede fusionar memorias duplicadas o contradictorias en tareas programadas, reduciendo el ruido del banco de memoria.
+- Generacion de consultas de recuperacion: el modelo produce queries de busqueda para llamar a un motor de recall, tarea en la que el autor reporta su mejor rendimiento.
+- Asistentes con memoria a largo plazo en portugués: al soportar pt de forma nativa, es adecuado para aplicaciones de atencion al cliente o asistentes personales en ese idioma.
+- Agentes de investigacion multi-turno: combinado con modelos de embedding y reranking existentes, el modelo actualiza modelos mentales a partir de nueva informacion y responde preguntas con base en memorias previas.
+- Despliegue en entornos sin GPU: las cuantizaciones Q8_0 y Q6_K pasaron las comprobaciones de llama.cpp en CPU, lo que permite ejecutar el modelo en portatiles o servidores sin acelerador.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado |
+| Prueba | Resultado |
 |---|---|
-| 200 comparaciones de sintesis Hindsight frente a modelo de frontera (Q8_0) | 105 victorias, 51 empates, 44 derrotas |
-| Pantalla corta de 120 casos (Q8_0) | 110 de 120 |
-| Pantalla corta de 120 casos (Q4_K_M) | 111 de 120 (pero fallo un caso de atribucion de hablante que Q8_0 si supero) |
-| 24 pruebas estrictas de Retain (Q8_0) | 20 superadas |
-| 24 pruebas estrictas de Retain (Q6_K) | 19 superadas |
-| 24 pruebas estrictas de Retain (Q5_K_M) | 18 superadas |
-| 24 pruebas estrictas de Retain (Q4_K_M) | 19 superadas |
+| 200 comparaciones de sintesis frente a modelo de frontera (Q8_0) | 105 victorias, 51 empates, 44 derrotas |
+| Pantalla corta de 120 casos (Q4_K_M) | 111 aciertos frente a 110 de Q8_0 |
+| 24 tests estrictos de Retain (Q8_0) | 20 aprobados |
+| 24 tests estrictos de Retain (Q6_K) | 19 aprobados |
+| 24 tests estrictos de Retain (Q5_K_M) | 18 aprobados |
+| 24 tests estrictos de Retain (Q4_K_M) | 19 aprobados |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor indica que Q8_0 fue mas fuerte escribiendo consultas de busqueda y llamando a recall, y mas debil acortando respuestas y fusionando memorias. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q8_0 requiere aproximadamente 1,9 GB de pesos; Q6_K aproximadamente 1,5 GB. Con cache KV y overhead del runtime, el consumo total en GPU se situa en torno a 2,5-4 GB segun contexto y batch.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM puede alojar Q8_0; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradas. El ejemplo de referencia usa CPU (`-ngl 0`).
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1660 6 GB en adelante), y tambien en CPU.
-- Opciones de despliegue: llama.cpp (build con soporte LFM3 y LLGuidance, referencia b12774), Ollama, LM Studio, MLX en Apple Silicon, ONNX Runtime en CPU y Transformers con safetensors BF16.
-- Latencia y throughput: no disponibles de forma numerica; el modelo es de 1,7B parametros, por lo que la inferencia en CPU es viable y en GPU consumer es de baja latencia, aunque no se publican cifras concretas.
+- VRAM estimada: aproximadamente 1,85 GB para Q8_0 y 1,43 GB para Q6_K, mas el overhead del runtime.
+- GPU recomendadas: no se especifican modelos concretos; el autor indica que ambas cuantizaciones pasaron las comprobaciones de llama.cpp en CPU.
+- Cabe en GPU de consumo: si, dado el tamano de los ficheros (1,4-1,9 GB), cualquier GPU con al menos 2-3 GB de VRAM libre puede alojar el modelo.
+- Opciones de despliegue: llama.cpp (build b12774 con LLGuidance), Ollama, LM Studio, Docker y, para otras variantes, MLX en Apple Silicon, Transformers con BF16 Safetensors y ONNX Runtime en CPU.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Hindsight-Unified-v2-GGUF | 1,7B | no disponible | en, pt | LFM1.0 | GGUF, safetensors, ONNX |
-| Modelo de frontera usado como referencia en la model card | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de memoria de agentes de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM3-1.7B-Hindsight-Unified-v2-GGUF | 1,73B | no disponible | lfm1.0 | GGUF | Especializado en memoria de agente, bilingue en/pt |
+| LFM3-1.7B-Hindsight-Unified-v2 (BF16) | 1,73B | no disponible | lfm1.0 | Safetensors | Checkpoint fuente del GGUF |
+| LFM3-1.7B-Hindsight-Unified-v2-MLX-8bit | 1,73B | no disponible | lfm1.0 | MLX | Variante para Apple Silicon |
+| LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16 | 1,73B | no disponible | lfm1.0 | ONNX | Variante para ONNX Runtime en CPU |
 
-La informacion proporcionada solo permite comparar contra el modelo de frontera no identificado usado en las 200 comparaciones de sintesis. No se dispone de datos de otros modelos comparables de la misma categoria para completar la tabla.
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles y portugues; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- La cuantizacion agresiva degrada habilidades especificas: Q4_K_M fallo un caso de atribucion de hablante que Q8_0 supero, pese a obtener una puntuacion global similar en la pantalla corta. El autor recomienda partir de Q8_0.
-- En Retain, el autor advierte de revisar los hechos propuestos antes de guardarlos en una base de memoria real; el ejemplo de la model card impone "exactamente un hecho" solo con fines de prueba y no debe copiarse a un banco en produccion.
-- Riesgo de alucinacion en la extraccion y consolidacion de hechos: al generar JSON estructuralmente valido, un hecho incorrecto puede pasar desapercibido si solo se valida el esquema.
-- El modelo es mas debil en el acortamiento de respuestas y en la fusion de memorias que en la generacion de consultas y la llamada a recall, segun las comparaciones del autor.
-- Requiere una build de llama.cpp con soporte LFM3 y LLGuidance para el modo de salida estructurada de referencia; otras builds pueden no reproducir el comportamiento documentado.
-- Licencia LFM1.0: es necesario revisar los terminos del archivo LICENSE del repositorio antes de un uso comercial, ya que se etiqueta como "other".
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion externa es practicamente nula.
-- El contexto de despliegue documentado en el ejemplo es de 4096 tokens y solo para prueba de humo; no se especifica la longitud de contexto real soportada.
+- Las cuantizaciones agresivas pueden hacer que el modelo pierda una habilidad concreta aunque el JSON parezca correcto; el autor recomienda verificar atribucion de hablante, correcciones e inputs que no deberian producir hechos antes de usar quants menores.
+- En Retain, el autor recomienda revisar los hechos propuestos antes de guardarlos, ya que la extraccion puede producir errores.
+- El ejemplo de prueba impone exactamente un hecho porque su entrada contiene exactamente uno; el autor advierte de no copiar esa restriccion a un banco real, ya que las entradas reales pueden producir cero o muchos hechos.
+- El modelo esta orientado a tareas de memoria y extraccion; no se documentan capacidades generales de razonamiento, codigo o matematicas.
+- Solo se soportan ingles y portugues.
+- La licencia lfm1.0 es de tipo "other" y no se detallan en la informacion disponible las restricciones para uso comercial.
+- El autor recomienda usar Hindsight con sus propios prompts y esquemas para tareas reales, en lugar de los ejemplos de prueba.
+- Debe verificarse el soporte de ambos modos en la version instalada de llama.cpp antes de conectar un banco de memoria.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-GGUF
-- Checkpoint base (BF16 safetensors): https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2
-- Variante MLX 8-bit: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-8bit
-- Variante MLX 6-bit mixta: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed
-- Variante ONNX BF16: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16
+- Repositorio Hugging Face: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-GGUF
+- Checkpoint fuente: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2
 - Coleccion Hindsight Unified v2: https://huggingface.co/collections/ytfsic/hindsight-unified-v2-6b1da37e09012bdd9f220a5c
-- Framework Hindsight: https://github.com/hindsightai/hindsight
+- Variante MLX 8-bit: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-8bit
+- Variante MLX 6-bit mixto: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed
+- Variante ONNX BF16: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16
+- Proyecto Hindsight: https://github.com/hindsightai/hindsight
+- Discusiones del modelo: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2/discussions
 - Guia de despliegue (DEPLOYMENT.md): https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-GGUF/blob/main/DEPLOYMENT.md
-- Foro de discusion: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2/discussions
-- Paper referenciado arxiv:2612.00514: https://arxiv.org/abs/2612.00514
-- Paper referenciado arxiv:2512.12818: https://arxiv.org/abs/2512.12818
+- Referencias arXiv citadas en los tags: arxiv:2612.00514 y arxiv:2512.12818

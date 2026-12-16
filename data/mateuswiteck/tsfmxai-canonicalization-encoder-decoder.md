@@ -2,84 +2,84 @@
 
 ## Resumen
 
-`tsfmxai-canonicalization-encoder-decoder` es un modelo de canonicalización de árboles de recurrencia para regresión simbólica sobre series temporales, desarrollado por el usuario de Hugging Face `mateuswiteck` como parte del proyecto `tsfmxai`. El modelo está entrenado sobre 30 millones de árboles muestreados a partir de 6 series fuente, con el objetivo de producir una ecuación canónica por cada entrada. Se distribuye en dos variantes (`transformer_skeleton` y `transformer_joint`) y separa explícitamente el codificador (`encoder.safetensors`) del decodificador (`model.safetensors`).
+`tsfmxai-canonicalization-encoder-decoder` es un modelo encoder-decoder basado en transformer desarrollado por Mateus Witeck dentro del proyecto de codigo abierto `tsfmxai`. Su tarea es la canonicalizacion de expresiones simbolicas: dado un conjunto de series temporales (seis series fuente por ejemplo), el modelo predice una ecuacion canonica que las representa dentro de un arbol de recurrencia. El entrenamiento se realizo sobre 30.000.000 de filas, de las cuales el 50 % corresponden a ecuaciones ejecutadas por el generador de forecasting y el 50 % a arboles muestreados.
 
-La relevancia del modelo es acotada y muy específica: no es un modelo de lenguaje general, sino un componente de un pipeline de descubrimiento de ecuaciones (symbolic regression) sobre datos de series temporales. La model card no documenta arquitectura detallada, número de parámetros, longitud de contexto ni idiomas, y el repositorio ocupa 0.0 GB, lo que sugiere pesos de pequeño tamaño o un empaquetado incompleto.
+El modelo se publica en dos variantes, `transformer_skeleton` (solo esqueleto de la ecuacion, sin prediccion de coeficientes) y `transformer_joint` (esqueleto y coeficientes de forma conjunta). Es relevante para investigadores en regresion simbolica, descubrimiento de ecuaciones y forecasting interpretable que necesiten un componente de canonicalizacion reproducible, con trazabilidad de codigo y configuracion documentada por hash.
 
-Se trata de un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta, publicado bajo licencia CC-BY-4.0 y con trazabilidad explícita a commits concretos del repositorio de GitHub. No debe confundirse con un modelo fundacional: su función es la canonicalización estructural de expresiones, no la generación de texto libre.
+El repositorio tiene un tamano de 0,0 GB y no declara pipeline, idiomas ni numero de parametros en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (según nombre del modelo y variantes `transformer_skeleton` / `transformer_joint`); detalles no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no se documenta como MoE) |
+| Arquitectura | Transformer encoder-decoder (variantes `transformer_skeleton` y `transformer_joint`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo lingüístico; opera sobre representaciones de árboles) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (`encoder.safetensors`, `model.safetensors`) |
-| Librería | PyTorch (torch 2.6.0+cu124) |
-| Tamaño del repositorio | 0.0 GB |
-| Datos de entrenamiento | 30.000.000 de árboles de recurrencia muestreados de 6 series fuente |
-| Fecha de creación | 2026-11-12 |
-| Última actualización | 2026-11-16 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (tarea simbolica, no linguistica) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors (`encoder.safetensors` y `model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un transformer encoder-decoder orientado a la canonicalización de árboles de recurrencia. La variante `transformer_skeleton` se emplea para objetivos de solo esqueleto (sin predicción de coeficientes), mientras que `transformer_joint` se orienta a un objetivo conjunto; la model card no detalla la diferencia interna entre ambas más allá de esa descripción. El codificador se distribuye por separado en `encoder.safetensors`, y el par completo encoder-decoder en `model.safetensors`.
+El modelo sigue una arquitectura transformer encoder-decoder implementada en PyTorch (torch 2.6.0+cu124, Python 3.11.18, entrenado en cuda:0). La variante `transformer_skeleton` contiene unicamente el encoder en `encoder.safetensors` y el modelo completo en `model.safetensors`; la variante `transformer_joint` anade la prediccion de coeficientes. El objetivo es generar una representacion canonica de una ecuacion de recurrencia a partir de seis series temporales de entrada.
 
-El entrenamiento se realizó sobre 30 millones de árboles de recurrencia muestreados a partir de 6 series fuente, generando una ecuación por entrada. La model card documenta la procedencia con hashes de commits de GitHub (`10dc8440a9` para entrenamiento y generación, `7b43b66ef7` para el código de carga), un SHA-256 de configuración (`9858ba096ab2f9a47351a9045781dccf9b00e99c3f79f8277731f87c71a15c88`) y el entorno de ejecución (Python 3.11.18, torch 2.6.0+cu124, `cuda:0`). No se documentan número de tokens, composición del dataset, ni uso de RLHF/DPO, lo cual es coherente con un modelo de regresión simbólica y no de alineamiento lingüístico.
+El entrenamiento se realizo sobre 30.000.000 de filas, con una composicion del 50 % de ecuaciones ejecutadas por el generador de forecasting y el 50 % de arboles muestreados. La procedencia es verificable: commit `45d97ba98a` del repositorio `MateusWiteck/tsfmxai` (rama `canonicalization-30m`), con 67 archivos fuente verificados frente a los hashes registrados durante la ejecucion, y codigo de carga (`CanonicalEncoder`) del commit `6a48e779a6`. La configuracion tiene SHA-256 `c8091f74b69cd8bfd94eb72b1c7a6746b82032dd2c9cdea5566c5a19cc51cf42`. No se documentan detalles sobre RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Canonicalización de árboles de recurrencia: transforma una representación de árbol en una forma canónica, con una ecuación de salida por entrada.
-- Predicción de esqueleto estructural (variante `transformer_skeleton`), sin predicción de coeficientes.
-- Objetivo conjunto estructural y de coeficientes (variante `transformer_joint`), según la nomenclatura de las variantes.
-- Integración con el paquete `tsfmxai` mediante la clase `CanonicalEncoder.from_pretrained((repo_id, variante), revision=commit_sha)`.
-- Carga determinista por revisión (commit SHA) para reproducibilidad.
-- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
+- Canonicalizacion de ecuaciones simbolicas a partir de series temporales de entrada.
+- Prediccion de esqueleto de arbol de recurrencia (`transformer_skeleton`).
+- Prediccion conjunta de esqueleto y coeficientes (`transformer_joint`).
+- Integracion mediante la clase `CanonicalEncoder` del paquete `tsfmxai.symbolic_regression.canonical_models`.
+- Carga reproducible por `revision=commit_sha`.
+- No se documentan capacidades de generacion de texto, codigo, matematicas generales, vision, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Descubrimiento de ecuaciones en series temporales: el modelo se usaría como etapa de canonicalización dentro de un pipeline de regresión simbólica, tomando árboles de recurrencia candidatos y normalizándolos para compararlos o deduplicarlos. Es adecuado porque su entrenamiento se basa en 30 millones de árboles muestreados de 6 series fuente.
-- Deduplicación de expresiones simbólicas: al producir una forma canónica por entrada, permite agrupar árboles estructuralmente equivalentes en un repositorio de ecuaciones descubiertas, reduciendo el espacio de búsqueda en experimentos de symbolic regression.
-- Preprocesado para modelos de ajuste de coeficientes: la variante `transformer_skeleton` puede emplearse para obtener solo la estructura y delegar la estimación de coeficientes a un módulo posterior, separando responsabilidades en el pipeline.
-- Reproducibilidad de experimentos científicos: la carga por `commit_sha` y la verificación por hashes de los ficheros fuente permiten reproducir exactamente la canonicalización en un artículo o una auditoría interna.
-- Integración en herramientas de análisis de series temporales: como componente de la librería `tsfmxai`, puede incorporarse a flujos que ya usan ese ecosistema para interpretar dinámicas de series.
-- Evaluación comparativa de canonicalizadores: sirve como referencia para medir si una implementación propia de canonicalización coincide con la forma canónica aprendida por el modelo.
+- Descubrimiento de ecuaciones en forecasting: usar `transformer_joint` para obtener una ecuacion canonica con coeficientes a partir de seis series temporales, facilitando modelos interpretables en lugar de cajas negras.
+- Regresion simbolica en investigacion: emplear `transformer_skeleton` para obtener solo la estructura del arbol y resolver los coeficientes con un optimizador numerico posterior.
+- Analisis de series temporales cientificas: canonicalizar relaciones entre variables medidas (por ejemplo, sensores) para identificar recurrencias subyacentes.
+- Generacion de features interpretables: extraer la ecuacion canonica como feature derivada para modelos de forecasting aguas abajo.
+- Reproducibilidad de experimentos: cargar el modelo por `commit_sha` para replicar exactamente los resultados de un pipeline de investigacion.
+- Evaluacion de metodos de canonicalizacion: usar el modelo como baseline frente a otros enfoques de descubrimiento de ecuaciones.
+- Integracion en pipelines de analisis de datos: invocar `CanonicalEncoder.from_pretrained` dentro de un flujo Python/PyTorch para procesar lotes de series.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio ocupa 0.0 GB y no se documenta el número de parámetros).
-- GPU recomendadas: no disponible; el entrenamiento se realizó en `cuda:0` con torch 2.6.0+cu124, sin especificar el modelo de GPU.
-- Viabilidad en GPU de consumo: no disponible; por el tamaño del repositorio (0.0 GB) es plausible que quepa en GPU de consumo, pero no hay confirmación documentada.
-- Opciones de despliegue: carga mediante la clase `CanonicalEncoder` del paquete `tsfmxai`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el tamano del repo es 0,0 GB y no se declaran parametros).
+- GPU recomendadas: no disponible; el entrenamiento se realizo en `cuda:0`, sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante PyTorch y la clase `CanonicalEncoder` del paquete `tsfmxai`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de canonicalización de árboles de recurrencia ni datos de rendimiento que permitan una comparación fundamentada.
+No se dispone de datos de parametros, contexto ni rendimiento de este modelo, ni de alternativas comparables documentadas en la informacion proporcionada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tsfmxai-canonicalization-encoder-decoder | no disponible | no disponible | no disponible | cc-by-4.0 | Hugging Face (0 descargas, 0 likes) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: no es un modelo de lenguaje general; no debe esperarse generación de texto, razonamiento conversacional ni capacidades multimodales.
-- Documentación incompleta: no se especifican parámetros, contexto, cuantizaciones ni composición del dataset, lo que dificulta evaluar su calidad y reproducibilidad más allá de los hashes indicados.
-- Sesgos: no documentados; al entrenarse sobre solo 6 series fuente, la distribución de árboles puede estar sesgada hacia los patrones de esas series y generalizar mal a otras.
-- Riesgo de alucinación estructural: puede producir canonicalizaciones incorrectas o colapsar árboles distintos en la misma forma canónica; no se documentan métricas de error.
-- Idiomas: no aplica como modelo lingüístico, pero tampoco se documenta soporte multilingüe.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor y mantener el aviso de licencia, y no se ofrece garantía alguna.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; sin evidencia de uso en producción ni de mantenimiento continuado.
-- Dependencia del ecosistema `tsfmxai`: la carga requiere el paquete y la revisión concreta (`commit_sha`), lo que añade acoplamiento a una versión específica del código.
+- No se documentan sesgos conocidos, pero el modelo se entrena con datos generados sinteticamente (ecuaciones ejecutadas y arboles muestreados), lo que puede limitar su generalizacion a series reales fuera de esa distribucion.
+- Riesgo de alucinacion estructural: al predecir arboles de recurrencia, puede producir ecuaciones sintacticamente validas pero sin significado fisico o estadistico.
+- Dominio restringido: la tarea es la canonicalizacion de ecuaciones sobre seis series fuente; no es un modelo de proposito general.
+- No se declaran idiomas soportados; no debe asumirse capacidad linguistica.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion; verificar los terminos exactos antes de produccion.
+- Caveat de trazabilidad: el modelo depende de una version concreta del paquete `tsfmxai` y de commits especificos; cambios en la libreria pueden romper la carga.
+- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado, lo que indica un estado experimental y sin validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mateuswiteck/tsfmxai-canonicalization-encoder-decoder
-- Repositorio GitHub: https://github.com/MateusWiteck/tsfmxai
-- Commit de entrenamiento y generación: https://github.com/MateusWiteck/tsfmxai/commit/10dc8440a9b0003aad4b6cb8db339746a6d6da19
-- Commit del código de carga: https://github.com/MateusWiteck/tsfmxai/commit/7b43b66ef7c9ee9a160cf7988052803836cdc214
+- Hugging Face: https://huggingface.co/mateuswiteck/tsfmxai-canonicalization-encoder-decoder
+- Repositorio GitHub: https://github.com/MateusWiteck/tsfmxai (rama `canonicalization-30m`)
+- Commit de entrenamiento: https://github.com/MateusWiteck/tsfmxai/commit/45d97ba98a4e3f483a95c38e6179a268982925f3
+- Commit de codigo de carga: https://github.com/MateusWiteck/tsfmxai/commit/6a48e779a62852a8e743c15acc0f4447d463a440

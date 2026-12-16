@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Plötzliche Audio-Dropouts/DPC-Spikes unter Windows 11 mit UR22C …",
-      "url": "https://extreme.pcgameshardware.de/threads/ploetzliche-audio-dropouts-dpc-spikes-unter-windows-11-mit-ur22c-rtx-4080.667432/",
-      "snippet": "Auch tragen Windows 10/11 + Windows Game Mode ebenfalls dazu bei, auch diese werden immer das Game vor Audio priorisieren. …Read more"
-    }
-  ]
+  "sources": []
 }

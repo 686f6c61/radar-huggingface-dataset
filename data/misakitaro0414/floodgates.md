@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Floodgates es una colección de siete "drafters" (modelos borrador) entrenados para decodificación especulativa sobre modelos de lenguaje con bucles de recurrencia (looped/recurrent language models). El repositorio lo publica MisakiTaro0414 bajo licencia Apache 2.0 y acompaña al trabajo "Looped Models are Fast Multi-Token Predictors", cuyo código reside en un repositorio de GitHub del mismo autor. No se trata de un modelo de lenguaje autónomo, sino de un conjunto de adaptadores de bajo rango (LoRA) más un embedding de máscara que se acoplan a un modelo base para acelerar la generación.
+Floodgates es un conjunto de siete adaptadores drafter de decodificacion especulativa publicados por MisakiTaro0414 junto al articulo "Looped Models are Fast Multi-Token Predictors" (arXiv:2611.33896, 2026). No es un modelo base generativo autonomo, sino un paquete de pesos auxiliares: cada carpeta contiene un fichero `drafter.pt` con adaptadores de bajo rango (LoRA) y una embedding de mascara, mas un `args.json` con los argumentos de entrenamiento. Se usan junto al codigo del repositorio GitHub del autor para acelerar la inferencia de modelos base con arquitecturas recurrentes o iteradas (looped).
 
-La propuesta técnica es relevante porque la decodificación especulativa clásica asume un transformer de profundidad fija, mientras que los modelos con recurrencia o bucles reutilizan capas varias veces y rompen ese supuesto. Floodgates entrena drafters específicos para cada arquitectura base: dos variantes de Ouro (1.4B y 2.6B, en versiones estándar y "Thinking"), dos variantes recurrentes derivadas de Llama 3.2 y TinyLlama, y Huginn-0125. El objetivo es predecir varios tokens por paso para reducir el número de llamadas al modelo grande sin degradar la calidad de la salida.
+Los drafters cubren siete modelos base: cuatro variantes de la familia Ouro de ByteDance (1.4B, 2.6B y sus versiones Thinking), dos modelos recurrentes derivados de Llama (Recurrent-Llama-3.2 y Recurrent-TinyLlama-3T) y huginn-0125. El objetivo es aprovechar que los modelos looped o recurrentes pueden predecir varios tokens por paso, y entrenar un drafter ligero que proponga candidatos que el modelo base verifica en paralelo, reduciendo la latencia de decodificacion sin cambiar la distribucion de salida del modelo original.
 
-Cada carpeta contiene `drafter.pt` (adaptadores y embedding de máscara) y `args.json` (argumentos de entrenamiento), y se usa junto con los scripts del repositorio de GitHub (`scripts/download_checkpoints.sh`, `scripts/bench_greedy.sh`). El tamaño del repositorio es de 2,2 GB. No se publican en la información disponible datos de pipeline, idiomas soportados ni resultados de benchmarks propios.
+Es relevante ahora porque la decodificacion especulativa se ha consolidado como tecnica estandar para reducir latencia en produccion, y este trabajo extiende la idea a arquitecturas no estandar (looped/recurrentes) donde los drafters convencionales no funcionan directamente. El repositorio pesa 2,2 GB en total y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA de decodificación especulativa sobre modelos base con recurrencia/bucles (Ouro, Recurrent-Llama, Recurrent-TinyLlama, Huginn) |
-| Parametros totales | no disponible (el drafter es un conjunto de adaptadores de bajo rango; el tamaño depende del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptadores LoRA de bajo rango + embedding de mascara sobre modelos base looped/recurrentes (Ouro, Recurrent-Llama, Recurrent-TinyLlama, Huginn) |
+| Parametros totales | No disponible (depende del modelo base; repo de 2,2 GB para siete drafters) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `drafter.pt` (PyTorch) y `args.json` por cada drafter |
+| Formato de pesos | PyTorch (`drafter.pt`) + `args.json` |
 
 ## Arquitectura y entrenamiento
 
-Floodgates no es un transformer monolítico, sino un componente de decodificación especulativa diseñado para modelos cuya computación interna itera sobre capas recurrentes o bucles. Cada drafter se compone de adaptadores de bajo rango (LoRA) y un embedding de máscara, entrenados de forma específica para un modelo base concreto. La lista de pares drafter/base es: `floodgates-Ouro-1.4B` sobre ByteDance/Ouro-1.4B, `floodgates-Ouro-2.6B` sobre ByteDance/Ouro-2.6B, sus versiones "Thinking" sobre los Ouro correspondientes, `floodgates-Recurrent-Llama-3.2-train-recurrence-32` sobre smcleish/Recurrent-Llama-3.2-train-recurrence-32, `floodgates-Recurrent-TinyLlama-3T-train-recurrence-32` sobre smcleish/Recurrent-TinyLlama-3T-train-recurrence-32 y `floodgates-huginn-0125` sobre tomg-group-umd/huginn-0125.
+Floodgates no entrena un transformer completo, sino drafters especulativos acoplados a modelos base concretos. Cada drafter combina adaptadores LoRA de bajo rango con una embedding de mascara, lo que sugiere un mecanismo de prediccion multi-token condicionado por posicion o mascara dentro del bucle de iteracion del modelo base. El entrenamiento se realizo por separado para cada uno de los siete modelos base, con argumentos registrados en `args.json`.
 
-La innovación reside en adaptar la predicción multi-token a arquitecturas que no son transformers estándar de profundidad fija. Los modelos con bucles aplican el mismo bloque varias veces, de modo que un drafter convencional no captura bien la dinámica de estados intermedios. El entrenamiento se documenta mediante `args.json`, pero la información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. Tampoco se especifican mecanismos adicionales como atención lineal o decodificación especulativa con árbol.
+La innovacion tecnica central del trabajo asociado es explotar la naturaleza iterada de los modelos looped: al ejecutar varias iteraciones del mismo bloque, el modelo puede emitir varios tokens por paso de verificacion, y el drafter aprende a proponer esos tokens candidatos. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Predicción multi-token especulativa: genera varios tokens candidatos por paso para que el modelo base los verifique, acelerando la decodificación.
-- Compatibilidad con modelos con bucles y recurrencia: cubre Ouro (1.4B y 2.6B), Recurrent-Llama-3.2, Recurrent-TinyLlama y Huginn-0125.
-- Soporte de variantes "Thinking": drafters específicos para los modelos Ouro en modo razonamiento.
-- Integración mediante scripts: descarga de checkpoints y benchmark greedy incluidos en el repositorio de GitHub.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo en la información disponible.
+- Decodificacion especulativa multi-token sobre modelos base looped y recurrentes.
+- Aceleracion de inferencia greedy (el script de referencia es `scripts/bench_greedy.sh`).
+- Compatibilidad con tareas de razonamiento matematico (el ejemplo de la model card usa `TASK=gsm8k`).
+- Integracion con siete modelos base distintos, incluidas variantes con modo de razonamiento (Thinking) de la familia Ouro.
+- No es un modelo de proposito general: no genera texto por si solo, requiere el modelo base y el codigo del repositorio.
+- Soporte de tool calling, agentes, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción con Ouro-1.4B: desplegar el drafter `floodgates-Ouro-1.4B` junto al modelo base para reducir el número de pasos de decodificación en tareas de generación de texto, manteniendo la calidad del modelo verificador.
-- Razonamiento matemático con modelos "Thinking": usar `floodgates-Ouro-1.4B-Thinking` o `floodgates-Ouro-2.6B-Thinking` en pipelines de resolución de problemas (por ejemplo, GSM8K) donde la latencia de las cadenas de razonamiento largas es crítica.
-- Investigación en decodificación especulativa: emplear los siete drafters como banco de pruebas para comparar la eficacia de la predicción multi-token entre arquitecturas recurrentes y transformers convencionales.
-- Evaluación de modelos con bucles: integrar `floodgates-huginn-0125` en experimentos con Huginn para medir el impacto de la decodificación especulativa en modelos de recurrencia profunda.
-- Prototipado en entornos con recursos limitados: usar `floodgates-Recurrent-TinyLlama-3T-train-recurrence-32` para probar aceleración especulativa en GPUs de gama media con modelos pequeños.
-- Reproducción de experimentos académicos: ejecutar `scripts/bench_greedy.sh` con cada drafter para replicar los resultados del trabajo "Looped Models are Fast Multi-Token Predictors" en tareas como GSM8K.
+- Aceleracion de inferencia en produccion con modelos Ouro: desplegar `floodgates-Ouro-1.4B` o `floodgates-Ouro-2.6B` junto al modelo base para reducir la latencia por token en tareas de generacion greedy, manteniendo la salida del modelo original.
+- Evaluacion de razonamiento matematico: usar el script `bench_greedy.sh` con `TASK=gsm8k` para medir el impacto del drafter en exactitud y velocidad sobre GSM8K.
+- Servicio de chat de baja latencia con modelos Thinking: emplear los drafters `Ouro-1.4B-Thinking` y `Ouro-2.6B-Thinking` para acelerar la fase de razonamiento de modelos con modo thinking, donde la generacion es larga y la latencia importa.
+- Investigacion en decodificacion especulativa: comparar el rendimiento de drafters LoRA sobre arquitecturas recurrentes (Recurrent-Llama-3.2, Recurrent-TinyLlama-3T) frente a drafters convencionales sobre transformers estandar.
+- Experimentos con modelos Huginn: utilizar `floodgates-huginn-0125` para estudiar la prediccion multi-token en arquitecturas con recursion, un nicho con pocas herramientas publicas.
+- Reproducibilidad de resultados del paper: descargar los siete checkpoints con `scripts/download_checkpoints.sh` y reproducir las cifras del articulo arXiv:2611.33896 en un entorno controlado.
+- Prototipado en entornos con GPU limitada: al ser adaptadores de bajo rango, el coste de memoria adicional sobre el modelo base es reducido, lo que facilita probar la tecnica en GPUs de gama media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye el script `scripts/bench_greedy.sh` para ejecutar evaluaciones greedy (por ejemplo, con `TASK=gsm8k`), pero no se proporcionan cifras de MMLU, HumanEval, GSM8K ni métricas de aceleración (tokens por segundo, tasa de aceptación) en la model card ni en los metadatos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo referencia el script `scripts/bench_greedy.sh` y la tarea GSM8K como ejemplo de evaluacion, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 2,2 GB, pero el drafter se ejecuta junto al modelo base, por lo que el requisito real depende del modelo base (Ouro-1.4B, Ouro-2.6B, Recurrent-Llama-3.2, Recurrent-TinyLlama o Huginn-0125).
-- GPU recomendadas: no disponibles. Para los modelos base pequeños (TinyLlama, Ouro-1.4B) cabría esperar GPUs consumer, pero no se confirma en la información.
-- Cabe en GPU consumer: no confirmado; depende del modelo base y de la cuantización empleada.
-- Opciones de despliegue: el flujo documentado usa PyTorch con los scripts del repositorio de GitHub (`scripts/download_checkpoints.sh` y `scripts/bench_greedy.sh`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma directa; el repo completo ocupa 2,2 GB, pero la memoria de inferencia depende del modelo base (Ouro-1.4B, Ouro-2.6B, Recurrent-Llama-3.2, Recurrent-TinyLlama-3T, Huginn) y del drafter LoRA adicional.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano de los modelos base (1,4B a 2,6B en la familia Ouro), caben previsiblemente en GPUs consumer de gama alta (RTX 3090/4090) con cuantizacion o en precision completa en GPUs de datacenter (A100, H100).
+- Cabe en GPU consumer: probable para los modelos base de 1,4B y 2,6B, aunque no hay datos oficiales de VRAM en la model card.
+- Opciones de despliegue: el flujo oficial es el repositorio GitHub del autor con scripts bash (`download_checkpoints.sh`, `bench_greedy.sh`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Floodgates (este repo) | Drafters de decodificación especulativa para modelos con bucles | Adaptadores LoRA (tamaño variable) | no disponible | Apache 2.0 | Hugging Face + GitHub |
-| EAGLE / EAGLE-2 | Drafters de decodificación especulativa para transformers | no disponible | no disponible | no disponible | Repositorios académicos |
-| Medusa | Cabezas de decodificación especulativa | no disponible | no disponible | no disponible | Repositorio académico |
-| Lookahead decoding | Decodificación especulativa sin drafter | no disponible | no disponible | no disponible | Implementaciones de referencia |
+| Floodgates (este) | Drafters especulativos LoRA para modelos looped/recurrentes | No disponible (adaptadores sobre base de 1,4B-2,6B y otros) | Heredado del base | Apache 2.0 | Hugging Face + GitHub |
+| Drafters EAGLE / Medusa | Cabezas o adaptadores especulativos para transformers estandar | Tipicamente cientos de millones | Heredado del base | Varía por implementacion | Amplia en Hugging Face |
+| ByteDance/Ouro-1.4B y Ouro-2.6B | Modelos base looped | 1,4B / 2,6B | No disponible | No disponible en esta ficha | Hugging Face |
 
-La comparación es cualitativa: Floodgates se distingue por dirigirse a arquitecturas con recurrencia y bucles (Ouro, Recurrent-Llama, Huginn), un nicho que EAGLE, Medusa y Lookahead no cubren de forma específica. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La diferencia clave de Floodgates frente a drafters convencionales como EAGLE o Medusa es su orientacion a arquitecturas looped y recurrentes, donde los mecanismos de prediccion multi-token estandar no aplican directamente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje autónomo: requiere el modelo base correspondiente y el código del repositorio de GitHub para funcionar.
-- Sin datos de benchmarks: no se han publicado métricas de aceleración, tasa de aceptación ni degradación de calidad.
-- Idiomas no especificados: la model card no declara lenguas soportadas.
-- Contexto no especificado: no se indica la longitud máxima de contexto, que además viene determinada por el modelo base.
-- Riesgo de alucinación: al ser un componente de decodificación especulativa, los tokens propuestos se verifican contra el modelo base, lo que mitiga el riesgo, pero no se documenta el comportamiento en dominios especializados.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero conviene revisar las licencias de los modelos base (Ouro, Recurrent-Llama, Huginn) antes de desplegar en producción.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, creado en noviembre de 2026; no hay evidencia de validación externa.
-- Sin soporte documentado de tool calling, agentes, visión ni audio.
+- No es un modelo autonomo: requiere el modelo base correspondiente y el codigo del repositorio GitHub para funcionar.
+- Sin datos publicados de benchmarks, latencia ni throughput en la informacion disponible; no se puede verificar la ganancia real de velocidad.
+- Idiomas soportados no disponibles; la cobertura linguistica dependera del modelo base.
+- Riesgo de alucinacion: heredado del modelo base, ya que la decodificacion especulativa preserva la distribucion de salida del modelo original si la verificacion es exacta.
+- Restricciones de licencia: Apache 2.0 para los drafters, pero el uso comercial depende tambien de la licencia de cada modelo base (Ouro, Recurrent-Llama-3.2, Recurrent-TinyLlama-3T, huginn-0125), que debe verificarse por separado.
+- Proyecto con 0 descargas y 1 like en el momento de la consulta: madurez y soporte comunitario limitados.
+- La integracion depende de scripts bash y de un formato propio (`drafter.pt` + `args.json`), sin soporte documentado en frameworks de inferencia estandar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MisakiTaro0414/floodgates
-- Repositorio de código: https://github.com/MisakiTaro0414/floodgates
+- Hugging Face: https://huggingface.co/MisakiTaro0414/floodgates
+- Repositorio GitHub: https://github.com/MisakiTaro0414/floodgates
+- Articulo arXiv: https://arxiv.org/abs/2611.33896
 - Modelo base ByteDance/Ouro-1.4B: https://huggingface.co/ByteDance/Ouro-1.4B
 - Modelo base ByteDance/Ouro-2.6B: https://huggingface.co/ByteDance/Ouro-2.6B
 - Modelo base ByteDance/Ouro-1.4B-Thinking: https://huggingface.co/ByteDance/Ouro-1.4B-Thinking

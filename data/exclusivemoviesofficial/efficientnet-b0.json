@@ -5,7 +5,7 @@
   "author": "ExclusiveMoviesOfficial",
   "url": "https://huggingface.co/ExclusiveMoviesOfficial/efficientnet-b0",
   "created_at": "2026-12-09T04:09:45.000Z",
-  "updated_at": "2026-12-15T02:56:49.000Z",
+  "updated_at": "2026-12-15T13:34:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "Luigi/gemma-3-270m-qat-dinercall-ner-v2",
+  "slug": "luigi-gemma-3-270m-qat-dinercall-ner-v2",
+  "author": "Luigi",
+  "url": "https://huggingface.co/Luigi/gemma-3-270m-qat-dinercall-ner-v2",
+  "created_at": "2026-12-15T21:53:57.000Z",
+  "updated_at": "2026-12-15T21:56:07.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "gemma3_text",
+    "text-generation",
+    "ner",
+    "restaurant-reservation",
+    "zh-tw",
+    "baho",
+    "jetson-nano",
+    "pulsar-asm",
+    "qat",
+    "q8_0",
+    "dinercall-ner",
+    "conversational",
+    "zh",
+    "en",
+    "dataset:Luigi/dinercall-ner-surface",
+    "base_model:google/gemma-3-270m-qat-q4_0-unquantized",
+    "base_model:quantized:google/gemma-3-270m-qat-q4_0-unquantized",
+    "license:gemma",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 268098176,
+  "parameters_human": "268.1M",
+  "storage_bytes": 859330012,
+  "storage_human": "859 MB",
+  "context_length": null,
+  "base_model": "google/gemma-3-270m-qat-q4_0-unquantized",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Luigi — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Luigi",
+      "snippet": "Bébé Luigi se fait surtout remarquer par ses pleurs, comme dans Mario et Luigi : Les Frères du temps, où il pleure à plusieurs …"
+    },
+    {
+      "title": "Luigi - Super Mario Wiki, the Mario encyclopedia",
+      "url": "https://www.mariowiki.com/Luigi",
+      "snippet": "6 days ago · Luigi is Mario's younger but taller twin brother, the secondary protagonist of the Super Mario franchise, and the main …"
+    },
+    {
+      "title": "Luigi (character) - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Luigi_(character)",
+      "snippet": "Luigi first appeared in Mario Bros., a 1983 platform game, in which he was originally designed as a palette swap of Mario with a …"
+    },
+    {
+      "title": "Luigi - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Luigi",
+      "snippet": "This disambiguation page lists articles associated with the title Luigi. If an internal link incorrectly led you here, you may wish to …"
+    },
+    {
+      "title": "Luigi | Wiki Mario | Fandom",
+      "url": "https://mario.fandom.com/fr/wiki/Luigi",
+      "snippet": "Luigi existe depuis Mario Bros. et revient dans presque tous les opus. À première vue, Luigi se présente comme un peureux …"
+    }
+  ]
+}

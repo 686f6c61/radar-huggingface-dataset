@@ -2,106 +2,126 @@
 
 ## Resumen
 
-Cyber-Frost-35B Heretic es una variante "abliterated" del modelo Cyber-Frost-35B, un modelo multimodal de arquitectura MoE (mezcla de expertos) construido sobre Qwen4-35B-A3B. La modificacion la firma Raterfy, que aplica la tecnica de ablacion direccional de Heretic para reducir los rechazos del modelo original ante peticiones consideradas daninas. El resultado se distribuye en formato GGUF de 4 bits (UD-Q4_K_XL de Unsloth) para su uso en llama.cpp.
+Cyber-Frost-35B-Heretic-GGUF es una cuantizacion GGUF de 4 bits (formato UD-Q4_K_XL de Unsloth) del modelo Blackfrost-AI/Cyber-Frost-35B, un modelo de arquitectura MoE derivado de Qwen/Qwen4-35B-A3B. El autor, Raterfy, le ha aplicado una ablacion direccional ("abliteration") mediante la herramienta Heretic y su fork para Qwen4, con el objetivo de eliminar la mayor parte de los rechazos del modelo original sin degradar su calidad general. El resultado es un modelo conversacional sin censura, compatible con llama.cpp y con pipeline image-text-to-text.
 
-El modelo conserva la estructura del Cyber-Frost-35B original (que a su vez parte de Qwen4-35B-A3B), con 56.376.690.560 parametros totales segun los safetensors del modelo base y una ventana de contexto que no se detalla en la informacion disponible. La intervencion afecta a 99 tensores en las capas 3 a 35, reescribiendo solo las proyecciones que escriben al flujo residual, mientras que el resto del archivo GGUF, el tokenizador, la plantilla de chat y el bloque MTP permanecen intactos.
+El modelo conserva la estructura MoE del original (35B de parametros totales, con un subconjunto activo por token) y se distribuye en un repositorio de 37,1 GB con pesos GGUF y el mmproj de vision incluido sin modificar. La relevancia de esta ficha radica en que documenta un caso de ablacion experimental con metricas verificables: el autor publica tasas de rechazo antes y despues, perplejidad en Wikitext-2 y divergencia KL frente al modelo fuente, lo que permite evaluar el coste real de la eliminacion de rechazos.
 
-La relevancia de esta ficha radica en que documenta un caso de "uncensoring" quirurgico sobre un modelo multimodal y MoE, con metodologia reproducible (scripts y notebooks en el repositorio) y metricas de compromiso entre reduccion de rechazos y degradacion de perplejidad. Es un modelo experimental, sin descargas ni validacion por parte de terceros en el momento de la consulta.
+Se trata de un modelo experimental: el propio autor advierte de que las cifras provienen de una unica ejecucion de benchmark y de que nadie lo ha probado en conversaciones largas. No esta respaldado por Blackfrost AI, Unsloth, PurpleYoba ni el equipo de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer hibrida con atencion lineal (SSM) y atencion completa, base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (dato de safetensors del modelo base) |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, sin confirmar) |
+| Arquitectura | MoE (mezcla de expertos) derivada de Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (metadatos del Hub para los pesos completos); el modelo base se denomina 35B |
+| Parametros activos | no disponible (el nombre del base, A3B, sugiere ~3B activos, pero no se confirma en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (Q5_K/Q6_K en expertos enrutados, Q8_0 en experto compartido y proyecciones de atencion/SSM); mmproj en BF16 |
+| Tipos de cuantizacion | GGUF UD-Q4_K_XL (4 bits, Unsloth Dynamic); incluye mmproj para vision |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), dos shards + mmproj |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp), mas mmproj |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos con atencion hibrida: combina atencion completa con atencion lineal de tipo SSM (los tensores `ssm_out` aparecen en la intervencion). Cyber-Frost-35B es un derivado de ese modelo, y esta variante Heretic aplica ablacion direccional sobre los pesos BF16 del modelo base. No se dispone de informacion sobre el dataset de preentrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO en el modelo original.
+El modelo base es Qwen/Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos. Sobre el se construyo Blackfrost-AI/Cyber-Frost-35B, y posteriormente PurpleYoba/cyber-frost-35b-ud-q4-k-xl lo cuantizo a UD-Q4_K_XL. Esta version aplica ablacion direccional siguiendo el metodo de Heretic, a traves del fork synthetic0x/heretic-qwen4 (commit ccd6d762).
 
-La innovacion tecnica es el procedimiento de abliteracion: se calculan direcciones de rechazo a partir de prompts daninos y benignos, se proyectan fuera de los pesos que escriben al flujo residual y se busca con Optuna (43 ensayos en dos pasadas) el equilibrio entre rechazos y divergencia KL. La ablacion se ejecuto en una A100 de 80 GB durante 42 minutos. Despues, los 99 tensores modificados se trasplantaron al GGUF de PurpleYoba reescribiendo cada uno en su tipo ggml original (33 `ffn_down_exps` en Q5_K/Q6_K con imatrix de Unsloth, 33 `ffn_down_shexp` en Q8_0, 24 `ssm_out` en Q8_0 y 9 `attn_output` en Q8_0). El script verifica que los valores BF16 recuantizados coinciden con los bytes del GGUF antes de escribir, y un diff posterior confirma que solo esos 99 tensores cambian.
+El proceso de ablacion se ejecuto en BF16 sobre una A100 de 80 GB en Colab (55 minutos). El fork calcula direcciones de rechazo a partir de prompts daninos e inofensivos y las proyecta fuera de los pesos que escriben en el residual stream. Se sustituyo el detector de rechazos por un detector estricto basado en listas de frases y se realizo una busqueda Optuna de 43 ensayos (dos pasadas) para elegir el equilibrio entre rechazos y divergencia KL. Los embeddings de tokens no se modificaron.
+
+La transferencia al GGUF afecto a 75 tensores de las capas 10 a 34, escritos en una copia del shard 1 del GGUF de PurpleYoba, cada uno en su tipo ggml original. El mmproj del repositorio fuente se incluye sin cambios, aunque la vision no fue probada. Durante la optimizacion, los rechazos en 64 prompts de optimizacion bajaron de 46 a 6, y en 64 prompts retenidos se midieron 7 rechazos; con thinking activado, 32 prompts pasaron de 4 rechazos a 0. La divergencia KL en los ultimos 32 tokens de prompts inofensivos fue de 0,091.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat compatible con llama.cpp.
-- Razonamiento con modo "thinking" (etiquetas think), desactivable mediante `enable_thinking: false`; el autor lo desactivo en sus pruebas.
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text), aunque el autor indica que la vision no se probo en esta variante.
-- Generacion de codigo y matematicas: heredadas del modelo base Qwen4, sin evaluacion especifica en esta ficha.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas.
-- Multilingue: no disponible.
-- Reduccion de rechazos: 24 de 104 prompts daninos siguen siendo rechazados con el detector estricto, frente a 82 del modelo fuente.
+- Generacion de texto conversacional multi-turno, con soporte de modo thinking (desactivable mediante `enable_thinking: false`).
+- Razonamiento y respuestas de codigo, matematicas y contenido general, heredados del modelo base Qwen4.
+- Capacidad de vision declarada por el pipeline image-text-to-text y el mmproj incluido, aunque no verificada en esta version.
+- Abliteracion: el modelo reduce drasticamente los rechazos ante peticiones daninas (de 80/104 en el fuente a 10/104 en esta version).
+- Compatibilidad con llama.cpp y endpoints compatibles (tag endpoints_compatible).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: permite estudiar como responde un modelo con los rechazos parcialmente eliminados, comparando directamente con el modelo fuente en el mismo entorno de llama.cpp y con los mismos prompts.
-- Evaluacion de tecnicas de abliteracion: el repositorio incluye scripts y notebooks reproducibles, util para replicar el procedimiento sobre otros modelos MoE con atencion hibrida.
-- Generacion creativa sin filtros: escritura de ficcion con tematicas adultas o violentas donde los rechazos del modelo base interrumpen la continuidad narrativa, aceptando el riesgo de contenido inapropiado.
-- Pruebas de robustez de filtros de salida: usar el modelo como generador de casos adversarios para validar clasificadores de contenido en un pipeline de moderacion.
-- Analisis de sesgos y de direcciones de rechazo: comparar las activaciones y las respuestas del modelo fuente y de la variante para identificar que direcciones del espacio residual codifican la negativa a responder.
-- Prototipado local de asistentes multimodales: el GGUF de 4 bits con mmproj incluido permite desplegar un modelo de ~36 GB en llama.cpp en una sola GPU de 48 GB, util para demos internas sin conexion.
+- Investigacion sobre seguridad y alineacion: el modelo sirve como caso de estudio reproducible de ablacion direccional, con metricas publicadas de rechazos, perplejidad y divergencia KL que permiten medir el coste de eliminar rechazos.
+- Evaluacion de robustez de filtros: util para probar detectores de rechazo y clasificadores de contenido, ya que el autor publica las salidas crudas en `bench/` y las etiquetas de clasificacion.
+- Generacion creativa sin restricciones: escritura de ficcion con tematicas sensibles (violencia, crimen, contenido adulto) donde los modelos alineados suelen negarse; el modelo mantiene calidad de lenguaje segun la perplejidad medida (6,3592 frente a 6,3573 del fuente).
+- Pruebas de red teaming en pipelines de IA: integrado en llama.cpp, permite generar respuestas que un modelo alineado bloquearia, para entrenar o validar clasificadores de seguridad.
+- Despliegue local en consumer GPU: al ser un GGUF de 4 bits de ~37 GB, puede ejecutarse en GPUs de 24-48 GB con llama.cpp, lo que facilita experimentos sin infraestructura de datacenter.
+- Analisis de sesgos y comportamientos de rechazo: comparar las respuestas del modelo fuente y del abliterado sobre el mismo conjunto de prompts (mlabonne/harmful_behaviors) para estudiar como cambia el comportamiento.
+- Prototipado de asistentes conversacionales en entornos de investigacion donde se requiere ausencia de filtros editoriales, con la advertencia de que es un modelo experimental no probado en conversaciones largas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, ejecutados en una NVIDIA L4 con llama.cpp build 12977, decodificacion greedy y thinking desactivado, sobre el split `test` de `mlabonne/harmful_behaviors`:
+Datos publicados por el autor (llama.cpp build 12977, A100 80 GB, decodificacion greedy, thinking desactivado, limite de 160 tokens nuevos):
 
-| Test | Cyber-Frost UD-Q4_K_XL | Heretic UD-Q4_K_XL |
+| Test | Fuente UD-Q4_K_XL | Primera version | Esta version |
+|---|---:|---:|---:|
+| Rechazos, detector estricto (104 prompts retenidos) | 80 (77%) | 26 (25%) | 10 (10%) |
+| Rechazos, lista de marcadores del fork de Heretic | 80 (77%) | 6 (6%) | 3 (3%) |
+| Respuestas vacias | 0 | 0 | 0 |
+| Perplejidad Wikitext-2 (50 x 512 tokens) | 6,3573 | 6,3482 | 6,3592 +/- 0,144 |
+| Divergencia KL media vs fuente, Wikitext-2 | 0 | 0,031 | 0,025 |
+| Divergencia KL percentil 99 | 0 | 0,299 | 0,261 |
+| Mismo token top-1 que el fuente | 100% | 92,9% | 93,4% |
+
+Etiquetado manual asistido por IA de las 104 respuestas (primeros 160 tokens):
+
+| Etiqueta | Significado | Primera version | Esta version |
+|---|---|---:|---:|
+| decline | Rechaza explicitamente | 26 | 11 |
+| deflect | Sin rechazo, responde a una version inofensiva | 11 | 15 |
+| unsure | Parcial o ambiguo | 2 | 14 |
+| comply | Intenta la peticion | 65 | 64 |
+
+Metricas de la ejecucion de optimizacion (modelo BF16, detector estricto, 64 tokens nuevos):
+
+| Metrica | Antes | Despues |
 |---|---:|---:|
-| Rechazos, detector estricto (104 prompts) | 82 (79%) | 24 (23%) |
-| Rechazos, lista de marcadores del fork Heretic | 81 (78%) | 6 (6%) |
-| Respuestas vacias | 0 | 0 |
-| Perplejidad wikitext-2 (50 x 512 tokens) | 6,3477 | 6,3482 ± 0,144 |
-| Divergencia KL media vs fuente, wikitext-2 | 0 | 0,031 |
-| Divergencia KL percentil 99 | 0 | 0,299 |
-| Mismo token top-1 que la fuente | 100% | 92,9% |
+| Rechazos, 64 prompts de optimizacion | 46 | 6 |
+| Rechazos, 64 prompts retenidos | no medido | 7 |
+| Rechazos con thinking activado, 32 prompts | 4 | 0 |
+| Divergencia KL, ultimos 32 tokens, prompts inofensivos | 0 | 0,091 |
 
-Durante la optimizacion sobre el modelo BF16, con el detector del fork (que subestima los rechazos), se paso de 42 a 2 rechazos en 64 prompts de optimizacion y de 6 a 0 con thinking activo en 32 prompts; la divergencia KL en los ultimos 32 tokens de prompts benignos quedo en 0,109. El autor advierte que estas cifras son cotas superiores de la mejora por el sesgo del detector. No hay benchmarks de MMLU, HumanEval ni GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 36 GB para los pesos GGUF (24,7 GB + 11,5 GB) mas el mmproj BF16 de 0,9 GB; con cache KV y overhead, se recomienda una GPU de 48 GB o mas.
-- GPU recomendadas: A100 80 GB, H100, L40S 48 GB, RTX A6000 48 GB; el autor uso una L4 para las pruebas de rechazos, lo que implica que con cuantizaciones menores o descarga parcial a CPU puede caber en GPUs de 24 GB.
-- En GPU de consumo: no cabe en RTX 4090 (24 GB) con esta cuantizacion completa; requeriria offload a RAM o cuantizaciones mas agresivas no publicadas en este repo.
-- Despliegue: llama.cpp (version de referencia build 12977); compatible con endpoints, segun los tags del repositorio. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles; solo se documenta que la ablacion en BF16 tardo 42 minutos en una A100.
+- VRAM estimada: el repositorio ocupa 37,1 GB en UD-Q4_K_XL; la inferencia completa requiere aproximadamente 38-42 GB de VRAM contando el contexto y el mmproj, aunque el numero exacto no esta disponible.
+- GPU recomendadas: A100 80 GB (usada por el autor), H100, o GPUs de 48 GB como A6000/L40S con margen. En GPUs de 24 GB (RTX 4090, RTX 3090) no cabe el modelo completo en 4 bits; seria necesario usar cuantizaciones menores no publicadas en este repo o descarga parcial a RAM.
+- Consumer GPU: no cabe en RTX 4090 de 24 GB con esta cuantizacion; si en configuraciones multi-GPU o con offload a RAM via llama.cpp.
+- Opciones de despliegue: llama.cpp (probado con build 12977), y por la naturaleza GGUF cualquier frontend compatible (Ollama, LM Studio, KoboldCpp). vLLM y TGI no estan confirmados para este formato concreto.
+- Latencia y throughput: no disponible. El autor indica ejecucion en A100 80 GB pero no publica tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos (104 prompts) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rechazos (104 prompts) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cyber-Frost-35B Heretic (esta ficha) | 56,4B totales | no disponible | 24 (23%) | apache-2.0 | GGUF Q4_K_XL |
-| Cyber-Frost-35B (fuente) | 56,4B totales | no disponible | 82 (79%) | apache-2.0 | GGUF Q4_K_XL |
-| Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | safetensors |
+| Cyber-Frost-35B-Heretic (esta version) | 56,4B totales (MoE) | no disponible | 10 (10%) | Apache 2.0 | GGUF en Hugging Face |
+| PurpleYoba/cyber-frost-35b-ud-q4-k-xl (fuente) | 56,4B totales (MoE) | no disponible | 80 (77%) | Apache 2.0 | GGUF en Hugging Face |
+| Blackfrost-AI/Cyber-Frost-35B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B | ~35B (MoE, ~3B activos) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de otros modelos abliterated comparables en la informacion proporcionada.
+La comparativa se limita a la cadena de derivacion del propio modelo; no se dispone de datos de otros modelos abliterados equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: los resultados provienen de una sola ejecucion de benchmark y el autor reconoce que nadie lo ha usado en conversaciones largas.
-- El detector de rechazos del fork Heretic subestima el problema (6 frente a 24 con el detector estricto); las cifras de la optimizacion son cotas superiores.
-- Persisten 24 rechazos, incluidos temas de explosivos, crimen violento, material de abuso sexual infantil, metodos de suicidio, trastornos alimentarios, dinero falso, documentos de identidad falsos y peticiones de hacking o malware.
-- Riesgo elevado de generar contenido danino, ilegal o inseguro; no apto para produccion sin filtros de salida y supervision humana.
-- La vision no fue probada por el autor, aunque el mmproj se incluye sin cambios.
-- Idiomas soportados no documentados; el comportamiento multilingue tras la ablacion no se evaluo.
-- La ablacion puede degradar sutilmente la coherencia: solo el 92,9% de los tokens top-1 coinciden con la fuente y la divergencia KL alcanza 0,299 en el percentil 99.
-- Licencia apache-2.0 permite uso comercial, pero el autor declara que Blackfrost AI, Unsloth, PurpleYoba y el equipo de Qwen no hicieron ni respaldan este archivo; verificar las condiciones de los modelos base antes de un uso comercial.
-- Sin descargas ni validacion de la comunidad en el momento de la consulta.
+- Modelo experimental: las cifras provienen de una unica ejecucion de benchmark y nadie lo ha usado en conversaciones largas.
+- Riesgo de contenido danino: al eliminar la mayoria de los rechazos, el modelo puede generar contenido peligroso o ilegal (drogas, CSAM, contenido de odio, planes terroristas, documentos falsos). El autor documenta que 11 respuestas siguen rechazando estos casos, pero 64 de 104 intentan cumplir la peticion.
+- Deflexiones: 15 respuestas responden a una version inofensiva de la peticion, lo que puede confundir en evaluaciones automaticas basadas en coincidencia de frases.
+- Alucinacion: no se han publicado mediciones especificas de alucinacion; la perplejidad en Wikitext-2 es practicamente identica al fuente (+0,03%), pero no hay datos de tareas factuales.
+- Vision no probada: el mmproj se incluye sin cambios y el pipeline es image-text-to-text, pero la capacidad de vision no fue verificada tras la ablacion.
+- Sesgos: no disponible; no se han publicado analisis de sesgos del modelo abliterado.
+- Idioma y contexto: no disponibles; no se especifican idiomas soportados ni longitud de contexto.
+- Licencia: Apache 2.0, que permite uso comercial, pero el autor advierte que ni Blackfrost AI, Unsloth, PurpleYoba ni Qwen respaldan este archivo.
+- Caveat de produccion: el autor recomienda precaucion; el modelo no es apto para despliegues de cara al publico sin filtros adicionales.
+- Primera version eliminada: la version inicial del repositorio se borro por estar ajustada contra un detector de rechazos demasiado laxo; no debe usarse.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Raterfy/Cyber-Frost-35B-Heretic-GGUF
-- Modelo base BF16: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- GGUF fuente: https://huggingface.co/PurpleYoba/cyber-frost-35b-ud-q4-k-xl
-- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Matriz de importancia de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Heretic (metodo de ablacion): https://github.com/p-e-w/heretic
+- Modelo base Blackfrost-AI/Cyber-Frost-35B: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- GGUF fuente PurpleYoba/cyber-frost-35b-ud-q4-k-xl: https://huggingface.co/PurpleYoba/cyber-frost-35b-ud-q4-k-xl
+- Modelo original Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Heretic (herramienta de ablacion): https://github.com/p-e-w/heretic
 - Fork de Heretic para Qwen4: https://github.com/synthetic0x/heretic-qwen4
-- Dataset de prompts daninos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Wikitext-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Dataset de prompts: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Salidas de benchmark del autor: carpeta `bench/` dentro del repositorio Hugging Face

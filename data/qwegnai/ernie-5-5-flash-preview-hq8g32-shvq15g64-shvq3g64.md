@@ -2,107 +2,121 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por Baidu, con 280.000 millones de parámetros totales y 14.000 millones activos por token. Esta ficha concreta no es el modelo original, sino un pack de pesos cuantizados publicado por el usuario `qwegnai` para el motor de inferencia Qwegn, un runtime nativo en Swift 6.2 y Metal 4 diseñado específicamente para Apple Silicon. El pack comprime el modelo original hasta 81,57 GiB mediante una combinación de cuantización HQ8 en el tronco denso y cuantización vectorial esférica Hadamard (SHVQ) en los expertos enrutados del MoE.
+ERNIE-5.5-Flash-Preview-hq8g32-shvq15g64-shvq3g64 es un pack de pesos cuantizados de alta precision del modelo MoE Baidu ERNIE-5.5-Flash-Preview (280B parametros totales, 14B activos), publicado por el usuario qwegnai. No es un modelo entrenado desde cero ni un checkpoint en formato estandar: es un contenedor propietario `QWP1` disenado exclusivamente para el motor de inferencia Qwegn (Swift 6.2 + Metal 4) sobre Apple Silicon, con cuantizacion mixta que combina `HQ8_G32` en el tronco denso y atencion, y cuantizacion vectorial esferica Hadamard (`SHVQ15_G64` / `SHVQ3_G64`) en los expertos enrutados del MoE.
 
-La relevancia de este artefacto es práctica: permite ejecutar un modelo de 280B con contexto nativo de 1.048.576 tokens de forma 100% residente en un Mac con 128 GB de memoria unificada, algo imposible con los formatos convencionales (safetensors, GGUF o MLX). Incluye además un borrador especulativo (`DSpark`) y un índice disperso (`FlashIndexer`) empaquetados junto a los pesos, así como un índice QLSA para caché de prefijos.
+El pack comprime los 280B parametros hasta 81,57 GiB (2,52 bits por parametro) e incluye un drafter especulativo `DSpark`, un indice disperso `FlashIndexer` y un indice `QLSA`. Su relevancia radica en que permite ejecutar un modelo de 280B parametros con 1.048.576 tokens de contexto de forma 100% residente en un Mac de 128 GB de memoria unificada, algo inviable con safetensors en BF16 o con GGUF convencional.
 
-No obstante, conviene subrayar que este pack no es un archivo safetensors ni GGUF: usa el contenedor propietario `QWP1` y solo carga en Qwegn v0.41.0 o superior. Para cualquier otro runtime, el punto de partida debe ser el modelo base `baidu/ERNIE-5.5-Flash-Preview`.
+Conviene senalar que la ficha describe un artefacto de terceros sobre el modelo base de Baidu: los datos de arquitectura y benchmarks provienen de la model card del cuantizador y de las mediciones del motor Qwegn, no de documentacion oficial de Baidu.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `ernie5_5_moe`: transformer MoE con 43 capas (37 HCA 128:1 + SWA 128 tok + 6 MLA-DSA con RoPE desacoplado), atención multi-cabeza latente y compresión agresiva |
-| Parametros totales | 280 B |
-| Parametros activos | 14 B por token (512 expertos enrutados, top-10 + 1 experto compartido) |
+| Arquitectura | Transformer MoE (`ernie5_5_moe`): 43 capas, 37 HCA (Heavily Compressed Attention 128:1) con SWA de 128 tokens + 6 MLA-DSA con RoPE desacoplado y `FlashIndexer` Walsh-Hadamard de 64 cabezas; 1 capa densa L0 + 42 capas MoE L1-L42 con 512 expertos enrutados, top-10 sigmoide dual-split + 1 experto compartido (intermedio 2048); mHC Sinkhorn-20 de 4 flujos; `MultiMax` lm_head |
+| Parametros totales | 280B |
+| Parametros activos | 14B por token |
 | Longitud de contexto | 1.048.576 tokens (contexto nativo) |
-| Tipos de cuantizacion | HQ8_G32 (tronco denso, 8,5 bpw), SHVQ15_G64 (expertos `gate_proj`/`up_proj`, 1,75 bpw), SHVQ3_G64 (expertos `down_proj`, 3,25 bpw), BF16/F32 (embeddings, routers, normas); media de 2,52 bits/parámetro |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor propietario `QWP1` (`model.qwp`, `dspark.qwp`, `flashindexer.qwp`, `assets/model.qlsa`); no es safetensors, GGUF ni MLX |
+| Tipos de cuantizacion | Mixta: `HQ8_G32` (8,5 bpw) en tronco denso, atencion, expertos compartidos y lm_head; `SHVQ15_G64` (1,75 bpw) en `gate_proj`/`up_proj` de expertos enrutados; `SHVQ3_G64` (3,25 bpw) en `down_proj`; `BF16`/`F32` en embeddings, routers, normas y mHC. Media: 2,52 bits/parametro |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `QWP1` (contenedor propietario de Qwegn; no es safetensors, GGUF ni MLX) |
+| Tamano del repo | 92,3 GB |
+| Tamano del pack | `model.qwp` 81,57 GiB (87.585.753.270 bytes, arena GPU 80,02 GiB, 65.605 tensores) + `dspark.qwp` 4,39 GiB + `flashindexer.qwp` 3,00 MiB |
+| Vocabulario | 201.216 tokens |
+| Dimension oculta | 4096 |
+| Libreria / runtime | `qwegn` (Qwegn v0.52.0+ recomendado, v0.41.0+ minimo) |
+| Modelo base | `baidu/ERNIE-5.5-Flash-Preview` (revision `de3ffd3e8d55ec0f68ca51cbcec52d2a6490cf3b`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE denominada `ernie5_5_moe` con 43 capas. La mayoría de capas (37) usan atención fuertemente comprimida (HCA) con una ratio de compresión 128:1 combinada con una ventana deslizante de 128 tokens; las 6 capas restantes emplean atención multi-cabeza latente (MLA-DSA) con RoPE desacoplado y un `FlashIndexer` basado en transformada de Walsh-Hadamard de 64 cabezas. El bloque MoE consta de 512 expertos enrutados con activación dual-split sigmoid top-10 más un experto compartido con 2048 dimensiones intermedias y `moe_latent_size=2048`. La dimensión oculta es 4096 y el vocabulario 201.216 tokens. Incorpora además un mecanismo de compresión multi-cabeza Sinkhorn-20 de 4 flujos (mHC) y una cabeza de salida `MultiMax`.
+El modelo base sigue una arquitectura MoE de 43 capas con dos mecanismos de atencion diferenciados: 37 capas usan Heavily Compressed Attention (HCA) con compresion 128:1 y ventana deslizante de 128 tokens, mientras que 6 capas emplean MLA-DSA con RoPE desacoplado y un `FlashIndexer` basado en transformada de Walsh-Hadamard de 64 cabezas para seleccion dispersa. El enrutamiento MoE usa 512 expertos por capa con top-10 sigmoide de doble particion mas un experto compartido de dimension intermedia 2048 y `moe_latent_size=2048`. La capa 0 es densa. Se anade un mecanismo mHC (multi-stream, Sinkhorn-20, 4 flujos) y una cabeza de salida `MultiMax`. El tokenizador cubre 201.216 entradas y la plantilla nativa es `chatv2p3`, con soporte de etiquetas `<ernie:tool_call>` en paralelo.
 
-No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la documentación proporcionada. El pack de `qwegnai` no reentrena el modelo: únicamente aplica un esquema de cuantización mixta y añade artefactos de inferencia (borrador especulativo `DSpark` de 4,39 GiB, índice `FlashIndexer` de 3 MiB y caché de prefijos QLSA). La innovación técnica destacable es la cuantización vectorial esférica Hadamard sobre los expertos enrutados, que reduce el peso de los mismos a 1,75 y 3,25 bits por peso manteniendo el tronco denso en 8,5 bpw para preservar calidad en código y tool calling.
+No se dispone de informacion sobre el proceso de entrenamiento del modelo base: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineamiento no aparecen en la informacion proporcionada. Lo que si documenta el pack es la estrategia de cuantizacion: `HQ8_G32` en 398 tensores del tronco (8,5 bpw), `SHVQ15_G64` en 43.008 tensores de `gate_proj`/`up_proj` (1,75 bpw con tabla esferica) y `SHVQ3_G64` en 21.504 tensores de `down_proj` (3,25 bpw), con 265 tensores en BF16 y 430 en F32 para embeddings, puertas de router (84 tensores), normas y mHC. El drafter especulativo `DSpark` (4,39 GiB, 86 tensores) combina `SHVQ4_G32`, `SHVQ15_G64` y un cabezal Markov `HQ8_G32`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento configurable (`--reasoning low/off`).
-- Generación de código: 47/50 en HumanEval y 34–36/50 en MBPP según la configuración de decodificación.
-- Soporte nativo de tool calling mediante la sintaxis paralela `<ernie:tool_call>` y el formato de chat `chatv2p3`.
-- Capacidad agéntica: 72/88 (81,8%) en la suite de evaluación agéntica de `llmprobe`.
-- Capacidades multilingües limitadas a inglés y chino.
-- Contexto largo verificado: 3/3 needles verbatim a 16K y escalado de prefill hasta 65,6K tokens.
-- Decodificación especulativa integrada mediante `DSpark` con programación de confianza (`--dspark-confidence-schedule`).
-- Caché de prefijos cálido con aceleración de 77,2× (de 1.389 ms a 18 ms).
-- Fidelidad determinista: 36/36 (100%) con probabilidad top-1 media de 0,999 y 3/3 en repetibilidad.
+- Generacion de texto conversacional en ingles y chino con contexto nativo de 1.048.576 tokens.
+- Razonamiento con modo `--reasoning low` documentado en las evaluaciones del motor.
+- Generacion de codigo: 47/50 en HumanEval y 36/50 en MBPP en la evaluacion `Code-100` (83/100 con modo off).
+- Llamada a herramientas nativa: plantilla `chatv2p3` con etiquetas `<ernie:tool_call>` en paralelo.
+- Uso agentico y razonamiento multi-paso: 58/88 en la evaluacion agentica del motor.
+- Recuperacion de agujas en contexto largo: 3/3 a 16K, 65K y 126K tokens, con admision verificada a 1M.
+- Decodificacion especulativa integrada mediante el drafter `DSpark` (hasta 7,38 tokens por paso).
+- Cache de prefijo con reutilizacion de 997,4x (de 6.982 ms a 7 ms en caliente).
+- Indice disperso `FlashIndexer` y `QLSA` v1 para atencion eficiente en contextos largos.
+- No se documentan capacidades de vision, audio ni multimodalidad en la informacion disponible.
 
 ## Casos de uso
 
-- **Asistencia de código en local sobre Mac**: el pack permite ejecutar un modelo de 280B con 47/50 en HumanEval directamente en un Mac de 128 GB, sin depender de la nube, usando el motor Qwegn y la decodificación especulativa `DSpark` para alcanzar 62,78 tok/s en salida JSON.
-- **Análisis de repositorios completos**: con 1.048.576 tokens de contexto nativo y prefill de 1.000 tok/s a 16K, el modelo puede ingerir bases de código extensas o documentación técnica completa en una sola pasada.
-- **Agentes autónomos con tool calling**: la conformidad del 100% en la API de `llmprobe` (292/292) y el soporte de `<ernie:tool_call>` paralelo lo hacen adecuado para pipelines agénticos que encadenan llamadas a herramientas.
-- **Atención al cliente multilingüe (en/zh)**: conversaciones multi-turno con contexto largo y caché de prefijos cálido (18 ms) para reutilizar el system prompt y el historial entre peticiones.
-- **Generación de JSON estructurado**: la configuración `DSpark` con programación de confianza alcanza 5,77 tokens por ronda en salida JSON, útil para extracción de datos y APIs.
-- **Prototipado de investigación en Apple Silicon**: desarrolladores que necesitan evaluar un MoE de 280B en hardware de consumo profesional (M5 Max) sin infraestructura de GPU dedicada.
-- **Procesamiento de documentos legales o técnicos largos**: la ventana de 1M tokens y la fidelidad verbatim en needles a 16K permiten tareas de recuperación y resumen sobre corpus extensos.
+- Analisis de repositorios completos: con 1M tokens de contexto nativo y el indice `FlashIndexer`, el modelo puede ingerir un codebase entero y responder preguntas de arquitectura o localizar definiciones sin trocear el contexto; la cache de prefijo de 997,4x amortiza consultas repetidas sobre el mismo repositorio.
+- Asistentes de codigo en local sobre Apple Silicon: el pack corre 100% residente en un Mac de 128 GB con 84,97 tok/s en decodificacion JSON sin perdida y 47/50 en HumanEval, lo que permite integrarlo en editores sin enviar codigo a la nube.
+- Atencion al cliente multilingue (en/zh): conversaciones multi-turno con historial largo gracias al contexto de 1M y a la plantilla `chatv2p3`; el modo `--reasoning low` reduce latencia manteniendo el 100% (36/36) en la evaluacion de capacidades del motor.
+- Pipelines agenticos con tool calling: el soporte nativo de `<ernie:tool_call>` en paralelo y la puntuacion agentica de 58/88 permiten orquestar llamadas a APIs externas en flujos de varios pasos, con el drafter `DSpark` acelerando la generacion de JSON estructurado (80,60 tok/s con presupuesto 36).
+- Procesamiento de documentos legales o normativos extensos: la recuperacion de 3/3 agujas hasta 126K tokens y los 9/9 PASS en Law 28 QA respaldan tareas de QA sobre contratos o normativa de cientos de miles de tokens.
+- Razonamiento y matematicas de nivel basico-medio: 8/10 en `Core-10` del motor, adecuado para asistencia en calculo y explicaciones paso a paso en entornos de escritorio.
+- Prototipado de investigacion en cuantizacion: el pack expone la distribucion exacta de formatos por clase de tensor (HQ8_G32, SHVQ15_G64, SHVQ3_G64), util para estudiar el impacto de la cuantizacion mixta en calidad (fidelidad 36/36 con 0,9988 de probabilidad top-1 media).
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor del pack en un Apple M5 Max (128 GB, GPU de 40 núcleos, macOS 26.2+) con Qwegn v0.41.0+ y `--kv-mode q4 --temperature 0`:
+Mediciones del motor Qwegn v0.52.0+ en un Apple M5 Max (`Mac17,6`, 128 GB de memoria unificada, GPU Apple10 NAX de 40 nucleos, macOS 26.2+) con `--kv-mode q4 --temperature 0 --no-profile`:
 
 | Metrica | Resultado |
 |---|---|
-| Prefill CLI a 4K | 1.051,3 tok/s (1.049,1 wall) |
-| Prefill CLI a 16K | 1.000,0 tok/s (3/3 needles verbatim) |
-| Decodificación serial CLI (`mtp=0`) | 30,86–32,15 tok/s |
-| Decodificación `DSpark` (JSON) | 62,78 tok/s (5,77 tok/ronda) |
-| Prefill `llmprobe` (513 → 65,6K) | 723 / 1.005 / 1.012 / 976 / 944 / 915 tok/s |
-| Decodificación `llmprobe` (513 → 65,6K) | 33,5 → 32,3 tok/s |
-| Caché de prefijos cálido | 77,2× (1.389 → 18 ms) |
-| Conformidad API | 292/292 (100%) |
-| Capacidad | 100% (`strong`) |
-| Agéntico | 72/88 (81,8%) |
-| Fidelidad | 36/36 (100%), top-1 medio 0,999 |
-| Code-100 con `DSpark` | 81/100 (47/50 HumanEval, 34/50 MBPP) |
-| Code-100 a `d=0` | 83/100 (47/50 HumanEval, 36/50 MBPP) |
+| Prefill CLI (4,4K / 17,2K) | 1.367,5 tok/s GPU (1.359,1 wall) / 1.202,6 tok/s |
+| Decodificacion serial CLI (`mtp=0`) | 35,82 tok/s (100% repetibilidad SHA-256) |
+| Decodificacion `DSpark d=7` (128 tok) | 84,97 tok/s JSON sin perdida (5,77 tok/ronda); 80,60 con presupuesto 36; 45,11 en codigo; 44,74 en prosa |
+| Decodificacion predictiva `DSpark` | 94,9-104,8 tok/s (7,38 tok/paso) |
+| Escalado de prefill `llmprobe` (514 a 65,6K) | 1.008 / 1.214 / 1.181 / 1.183 / 1.161 / 1.135 tok/s; 1.268,1 tok/s no visto, 179 ms TTFT |
+| Escalado de decodificacion `llmprobe` (514 a 65,6K) | 56,0 / 50,9 / 50,7 / 50,6 / 54,6 / 50,8 tok/s |
+| Cache de prefijo en caliente | 997,4x (6.982 ms a 7 ms) |
+| Conformidad API | 291/291 (100%) |
+| Capacidad (`--reasoning low`) | 100% (36/36, strong) |
+| Fidelidad | 36/36 (100%), probabilidad top-1 media 0,9988 |
+| Evaluacion agentica | 58/88 |
+| `Code-100` | 83/100 (off: 47/50 HumanEval, 36/50 MBPP; low: 82/100) |
+| `Core-10` | 8/10 |
+| Recuperacion 3 agujas | 3/3 (100%) a 16K (991,5), 65K (957,0), 126K (881,8 tok/s) |
+| Admision a 1M | Aceptada (plan 81,95 GiB / RAM 85,12 GiB) |
+| Law 28 QA | 9/9 PASS (0 errores) |
+| Asignaciones en regimen estable | 0 |
 
-No se han publicado resultados de benchmarks del modelo base frente a otros modelos en la información disponible; los datos anteriores miden el pack cuantizado en el motor Qwegn, no el modelo original en otros runtimes.
+No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con otros motores o modelos en tareas estandar (MMLU, GSM8K, etc.); las cifras anteriores son mediciones internas del runtime Qwegn.
 
 ## Requisitos de hardware
 
-- **Memoria**: 81,57 GiB de pesos (`80,02 GiB` de arena GPU) más 4,39 GiB del borrador `DSpark`; residencia total de 80,77–80,90 GiB en CLI corto y 85,73–85,82 GiB en CLI de 4K–16K.
-- **Hardware objetivo**: Apple Silicon con 128 GB de memoria unificada; el autor reporta ejecución 100% residente en un M5 Max (`Mac17,6`).
-- **GPU dedicadas**: no aplica; el pack solo carga en Qwegn, que es un runtime Metal para Apple Silicon. No hay soporte para A100, H100 ni RTX 4090.
-- **GPU de consumo**: cabe en Macs de 128 GB; no cabe en Macs de 64 GB ni en GPUs de consumo convencionales por el tamaño del pack.
-- **Despliegue**: exclusivamente Qwegn v0.41.0+ (instalación desde GitHub y `qwg pull`). No es compatible con vLLM, llama.cpp, Ollama, TGI ni MLX.
-- **Rendimiento**: prefill de 1.051,3 tok/s a 4K y 1.000 tok/s a 16K; decodificación de 30,86–32,15 tok/s en serial y 62,78 tok/s con `DSpark`; cero asignaciones en estado estacionario.
+- Memoria unificada: el pack requiere un Mac con 128 GB de memoria unificada para mantener los 81,57 GiB de pesos 100% residentes a traves de 1M de contexto (85,12-86,49 GiB de RAM, 81,95 GiB planificados a 1M). En Macs de 64 GB o menos no cabe el pack completo.
+- GPU: disenado para Apple Silicon con Metal 4; las mediciones se hicieron en un Apple M5 Max con GPU Apple10 NAX de 40 nucleos. No hay soporte documentado para NVIDIA (A100, H100, RTX 4090) ni AMD.
+- VRAM en GPU discreta: no disponible, porque el formato `QWP1` solo carga en Qwegn y Qwegn solo corre sobre Apple Silicon.
+- Despliegue: exclusivamente mediante el motor Qwegn (v0.52.0+ recomendado, v0.41.0+ minimo), con los ficheros `model.qwp`, `dspark.qwp`, `flashindexer.qwp` y `assets/model.qlsa`. No es compatible con vLLM, llama.cpp, Ollama, TGI, MLX ni transformers.
+- Latencia y throughput: prefill de 1.367,5 tok/s a 4,4K y 1.135 tok/s a 65,6K; TTFT de 179 ms en el caso no visto; decodificacion de 84,97-104,8 tok/s con `DSpark` activo y 35,82 tok/s sin especulacion; cache de prefijo en caliente con 7 ms de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview (este pack, HQ8_G32) | 280B / 14B activos | 1.048.576 | Apache 2.0 | QWP1 (Qwegn) | Máxima calidad en código y tool calling; 81,57 GiB |
-| ERNIE-5.5-Flash-Preview (variante HQ4_G32_M5) | 280B / 14B activos | 1.048.576 | Apache 2.0 | QWP1 (Qwegn) | Prefill 1.544,9 tok/s y decode 110,6 tok/s con `DSpark`; 77,91 GiB; menor precisión en el tronco |
-| `baidu/ERNIE-5.5-Flash-Preview` (original) | 280B / 14B activos | 1.048.576 | Apache 2.0 | safetensors (presumiblemente) | Modelo base sin cuantizar; no ejecutable en Mac de 128 GB |
-| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativas publicadas en la información proporcionada |
+| ERNIE-5.5-Flash-Preview-hq8g32-shvq15g64-shvq3g64 (este pack) | 280B totales / 14B activos | 1.048.576 | `QWP1` / Qwegn (Apple Silicon) | Apache-2.0 | 60 descargas, 0 likes |
+| `qwegnai/ERNIE-5.5-Flash-Preview-QWP-Mixed-Fast` | 280B totales / 14B activos | 1.048.576 | `QWP1` / Qwegn (Apple Silicon) | Apache-2.0 | Variante Track B: 77,91 GiB, prefill 1.417,5 tok/s, decode 119,4 tok/s con `DSpark`, tronco `HQ4_G32_M5` |
+| `baidu/ERNIE-5.5-Flash-Preview` (modelo base) | 280B totales / 14B activos | 1.048.576 | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Modelo original de Baidu |
+| Alternativas de otros fabricantes (Llama, Qwen, DeepSeek) | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La unica comparativa directa disponible es con el modelo base de Baidu y con la variante `QWP-Mixed-Fast` del mismo autor: este pack (Track A, `HQ8_G32`) prioriza calidad de codigo y herramientas (83/100 en `Code-100`) a costa de 3,66 GiB adicionales y menor throughput que la variante `HQ4_G32_M5` (82/100 en `Code-100`, 119,4 tok/s de decodificacion). No se dispone de datos comparativos con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad restringida**: el pack solo carga en Qwegn v0.41.0+; no es safetensors, GGUF ni MLX. Cualquier otro runtime requiere el modelo base.
-- **Idiomas**: solo inglés y chino; no hay soporte declarado de castellano ni de otros idiomas.
-- **Hardware**: requiere un Mac con 128 GB de memoria unificada; no es viable en equipos de 64 GB ni en GPUs NVIDIA/AMD.
-- **Sesgos y alucinaciones**: no se documentan evaluaciones de sesgo ni tasas de alucinación en la información disponible; como todo LLM, presenta riesgo de generar contenido incorrecto, especialmente en dominios especializados.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el pack depende del modelo base de Baidu y de su licencia; conviene verificar los términos del modelo original antes de producción.
-- **Cuantización agresiva**: los expertos enrutados se comprimen a 1,75 y 3,25 bits por peso; aunque el autor reporta fidelidad top-1 de 0,999, puede haber degradación en tareas fuera de las evaluadas (código, agentes, needles).
-- **Madurez**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 25 de noviembre de 2026; es un artefacto reciente y de un único autor, sin validación independiente.
-- **Caché y determinismo**: los resultados de rendimiento se midieron con `--temperature 0` y `--kv-mode q4`; otros ajustes pueden alterar latencia y calidad.
+- Portabilidad nula: el formato `QWP1` solo se carga en Qwegn, un runtime propietario para Apple Silicon. No sirve para servidores NVIDIA, clusters Linux ni despliegues en contenedores.
+- Requisito de hardware severo: 128 GB de memoria unificada en un Mac; no cabe en equipos de 64 GB ni en GPUs de consumo.
+- Licencia: el pack declara Apache-2.0, pero la licencia del modelo base `baidu/ERNIE-5.5-Flash-Preview` no aparece en la informacion proporcionada; conviene verificarla antes de uso comercial, ya que el pack es una obra derivada (cuantizacion) del modelo de Baidu.
+- Idiomas limitados a ingles y chino: no hay soporte documentado de espanol ni de otros idiomas, lo que puede degradar la calidad en prompts en castellano.
+- Riesgo de alucinacion: no se han publicado evaluaciones de calibracion ni de tasa de alucinacion fuera de la fidelidad top-1 (0,9988) medida por el propio runtime; los benchmarks son internos del motor y no han sido replicados por terceros.
+- Los benchmarks presentados (HumanEval, MBPP, `Core-10`, `Code-100`) son mediciones del autor del pack en su propio runtime, con `temperature 0` y configuraciones concretas; no equivalen a evaluaciones independientes.
+- Dependencia de version: requiere Qwegn v0.41.0+ como minimo y v0.52.0+ recomendado; versiones anteriores pueden no cargar el pack o el drafter `DSpark`.
+- El drafter `DSpark` y el indice `FlashIndexer` anaden 4,39 GiB y 3 MiB respectivamente; desactivarlos reduce el throughput de decodificacion de ~85-105 tok/s a 35,82 tok/s.
+- Reputacion del repositorio: 60 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Pack en Hugging Face: https://huggingface.co/qwegnai/ERNIE-5.5-Flash-Preview-hq8g32-shvq15g64-shvq3g64
+- Repositorio del pack: https://huggingface.co/qwegnai/ERNIE-5.5-Flash-Preview-hq8g32-shvq15g64-shvq3g64
 - Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
-- Variante HQ4_G32_M5: https://huggingface.co/qwegnai/ERNIE-5.5-Flash-Preview-hq4g32m5-hq8head-shvq15g64-shvq3g64
-- Motor Qwegn: https://github.com/qwegnai/qwegn
+- Variante Track B (Mixed-Fast): https://huggingface.co/qwegnai/ERNIE-5.5-Flash-Preview-QWP-Mixed-Fast
+- Motor de inferencia Qwegn: https://github.com/qwegnai/qwegn
+- Imagen de portada de la model card: `media/qwegn_model_ernie55_flash_preview.png` (ruta relativa dentro del repositorio)

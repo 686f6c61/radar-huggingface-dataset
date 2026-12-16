@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "billybuilds-tech/afroxlmr-swahili-sentiment",
+  "slug": "billybuilds-tech-afroxlmr-swahili-sentiment",
+  "author": "billybuilds-tech",
+  "url": "https://huggingface.co/billybuilds-tech/afroxlmr-swahili-sentiment",
+  "created_at": "2026-12-15T18:48:52.000Z",
+  "updated_at": "2026-12-15T20:08:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "sw"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "sw",
+    "arxiv:2302.08956",
+    "base_model:Davlan/afro-xlmr-base",
+    "base_model:finetune:Davlan/afro-xlmr-base",
+    "license:mit",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278045955,
+  "parameters_human": "278.0M",
+  "storage_bytes": 1129291071,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "Davlan/afro-xlmr-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

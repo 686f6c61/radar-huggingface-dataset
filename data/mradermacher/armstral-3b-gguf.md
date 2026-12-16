@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Armstral-3B es un modelo de lenguaje conversacional de aproximadamente 3.429 millones de parametros (3,4B), publicado originalmente por el usuario `styal` en Hugging Face y distribuido en formato GGUF por `mradermacher` bajo el identificador `mradermacher/Armstral-3B-GGUF`. El repositorio que se documenta aqui no contiene los pesos originales, sino una coleccion de cuantizaciones estaticas generadas a partir del modelo base, lo que permite su ejecucion en hardware de consumo mediante llama.cpp y herramientas compatibles.
+Armstral-3B-GGUF es la version cuantizada en formato GGUF de Armstral-3B, un modelo de vision-lenguaje-accion (VLA) de 3.429 millones de parametros desarrollado por el usuario styal y distribuido en cuantizaciones por mradermacher. El modelo esta orientado a robotica, concretamente al control del brazo robotico SO-101 en el entorno LeRobot, y fue entrenado en el contexto de la competicion White Circle Halo. La ficha que nos ocupa corresponde al repositorio de cuantizaciones GGUF, no al modelo original en pesos completos.
 
-La relevancia de esta ficha es fundamentalmente practica: se trata de un artefacto de cuantizacion orientado a despliegue local. El modelo base del que deriva no cuenta con model card detallada en la informacion disponible, por lo que aspectos como la composicion del dataset de entrenamiento, el regimen de alineacion o los idiomas soportados no pueden confirmarse. Se sabe, por los metadatos del repositorio, que el modelo tiene 3.429.006.336 parametros reales en safetensors y que el pipeline declarado es conversacional.
+El modelo resuelve el problema de traducir instrucciones en lenguaje natural y observaciones visuales en acciones de control para un brazo robotico de bajo coste. Su relevancia actual radica en que permite ejecutar un VLA de 3B en hardware de consumo mediante cuantizacion GGUF, algo impracticable con los pesos en precision completa (7 GB en f16) en GPUs modestas o en CPU.
 
-El repositorio ocupa 32,5 GB e incluye un conjunto amplio de cuantizaciones que van desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS. El nombre "Armstral" sugiere una posible relacion con la familia Mistral/Ministral, pero esta vinculacion no esta confirmada en la informacion proporcionada. No se dispone de datos sobre licencia, idiomas ni resultados de benchmarks.
+La informacion disponible procede principalmente de la model card del repositorio de cuantizacion y de los metadatos del Hub; no se dispone de detalles sobre la arquitectura interna, el dataset de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, no confirmado) |
-| Parametros totales | 3.429.006.336 (3,4B) |
+| Arquitectura | Vision-language-action (VLA); arquitectura interna no disponible |
+| Parametros totales | 3.429.006.336 (aproximadamente 3,43B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repositorio de cuantizaciones); modelo base en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; proyector multimodal mmproj en Q8_0 y f16 |
+| Idiomas soportados | ingles (segun metadatos del modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con archivos mmproj separados para el componente multimodal) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base `styal/Armstral-3B`. Por el tamano (3,4B parametros) y el nombre, podria tratarse de un transformer decoder-only de la familia Mistral o de un fine-tune derivado, pero no hay confirmacion en la informacion proporcionada. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Los tags indican que se trata de un modelo de vision-language-action (VLA) para robotica, con soporte multimodal (los archivos mmproj confirman la presencia de un proyector vision-lenguaje). El pipeline declarado en el Hub es "robotics" y el modelo base es styal/Armstral-3B, del que este repositorio es una cuantizacion estatica realizada por mradermacher.
 
-Lo unico verificable es el proceso de cuantizacion: el repositorio de `mradermacher` contiene cuantizaciones estaticas generadas con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica una conversion desde pesos Hugging Face a GGUF mediante la herramienta de cuantizacion de llama.cpp. La ausencia de `vocab_type` y de `skip_mmproj` sugiere que no se ha modificado el vocabulario ni se ha omitido un proyector multimodal, aunque no se puede confirmar que el modelo base no sea multimodal.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Los tags mencionan el entorno SO-101, LeRobot y la competicion White Circle Halo, lo que sugiere que el entrenamiento se realizo sobre datos de demostraciones o interacciones con ese brazo robotico, pero no hay detalles tecnicos confirmados.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es `conversational`, lo que indica un modelo ajustado para dialogos multi-turno.
-- Razonamiento y generacion de texto general: capacidades esperables en un modelo de 3,4B, sin datos especificos publicados.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede servirse a traves de infraestructura compatible con la API de Hugging Face.
+- Generacion de acciones de control para robotica de manipulacion (brazo SO-101) a partir de entradas multimodales.
+- Procesamiento de vision y lenguaje combinados (modelo VLA con proyector multimodal).
+- Integracion con el ecosistema LeRobot para despliegue en robots reales.
+- Conversacion en ingles (tag "conversational" y "en").
+- Compatibilidad con endpoints de inferencia (tag "endpoints_compatible").
+- No se dispone de informacion sobre soporte de tool calling, agentes, modo de razonamiento o capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse con llama.cpp u Ollama en un equipo de sobremesa para mantener conversaciones multi-turno sin conexion, gracias a sus cuantizaciones Q4_K_M y Q5_K_M que reducen el peso a un rango manejable en GPU de consumo.
-- Prototipado rapido de chatbots: al ser un modelo de 3,4B con cuantizaciones ligeras (Q2_K, Q3_K_S), permite iterar sobre prompts y flujos conversacionales en portatiles sin GPU dedicada, antes de migrar a un modelo mayor.
-- Pruebas de integracion en pipelines de inferencia: el tag `endpoints_compatible` facilita conectar el modelo a servidores compatibles con la API de Hugging Face para validar integraciones de backend.
-- Educacion e investigacion: un modelo pequeno y cuantizado es adecuado para estudiar el comportamiento de modelos conversacionales, medir latencia y consumo de memoria, o comparar el efecto de distintas cuantizaciones sobre la calidad de las respuestas.
-- Generacion de texto en entornos con recursos limitados: en dispositivos con poca VRAM o incluso en CPU, las cuantizaciones Q3 y Q4 permiten ejecutar el modelo con throughput aceptable para tareas de generacion no interactiva.
-- Base para fine-tuning o experimentacion: al disponer de pesos en safetensors en el modelo original, puede servir como punto de partida para ajustes especificos, aunque la falta de licencia clara obliga a verificar los terminos antes de usarlo comercialmente.
+- Control de brazo robotico SO-101 en laboratorio: el modelo recibe imagenes de la camara y una instruccion en lenguaje natural y genera la accion de control correspondiente, integrándose en el bucle de control de LeRobot.
+- Prototipado de tareas de manipulacion en entornos de investigacion: al caber en GPU de consumo en cuantizaciones Q4_K_M (2,2 GB), permite iterar sobre politicas VLA sin acceso a clusters.
+- Reproduccion de la competicion White Circle Halo: el modelo esta entrenado para ese escenario, por lo que sirve como referencia o baseline en la competicion.
+- Educacion y formacion en robotica: la cuantizacion Q4_K_S o Q4_K_M permite ejecutar el modelo en portatiles con GPU modesta o incluso en CPU, facilitando demostraciones docentes.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion mas dos proyectores, lo que permite medir el impacto de la cuantizacion en la calidad de las acciones generadas.
+- Despliegue en robot con computo embebido: las variantes Q2_K (1,6 GB) y Q3_K_S (1,7 GB) reducen el requisito de memoria para placas como Jetson, a costa de calidad.
+- Integracion en pipelines de investigacion via transformers o llama.cpp: el tag "transformers" y el formato GGUF permiten cargar el modelo en distintos runtimes segun el hardware disponible.
 
 ## Benchmarks y rendimiento
 
@@ -52,29 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 GB para Q2_K, 2,5 GB para Q3_K_M, 3 GB para Q4_K_M, 3,5 GB para Q5_K_M, 4 GB para Q6_K y 4,5 GB para Q8_0 (estimaciones basadas en 3,4B parametros; no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor velocidad; A100/H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 6 GB o mas para cuantizaciones Q4_K_M y superiores; las cuantizaciones Q2/Q3 pueden ejecutarse en GPU de 4 GB o en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de Hugging Face (`endpoints_compatible`), y potencialmente vLLM o TGI si se convierten los pesos, aunque no se documenta soporte explicito.
-- Latencia y throughput estimados: no disponibles; dependeran del hardware y de la cuantizacion elegida.
+- VRAM estimada para inferencia (solo pesos del modelo, sin contar el proyector ni el contexto): aproximadamente 1,6 GB en Q2_K, 2,2 GB en Q4_K_M, 2,9 GB en Q6_K, 3,8 GB en Q8_0 y 7,0 GB en f16. El proyector multimodal anade 0,6 GB (Q8_0) o 0,9 GB (f16).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4 o superiores; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son opciones validas, aunque el modelo es lo bastante pequeno para no requerir GPUs de datacenter.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas en cuantizaciones Q4_K_M o superiores; en Q2_K o Q3_K_S puede ejecutarse en GPUs de 2 GB o en CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y cualquier runtime compatible con GGUF; el modelo base tambien es compatible con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria (por ejemplo, otros modelos conversacionales de 3-4B). Se recomienda consultar la model card original de `styal/Armstral-3B` para obtener datos comparativos.
+No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos VLA comparables (como OpenVLA u otros modelos de robotica de tamano similar), ya que no hay datos de benchmarks ni especificaciones detalladas del modelo base en la documentacion proporcionada.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Armstral-3B-GGUF | 3,43B | no disponible | Apache 2.0 | GGUF | VLA para SO-101 / LeRobot |
+| Alternativas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento, no se pueden evaluar sesgos especificos.
-- Riesgo de alucinacion: inherente a los modelos de 3,4B; la falta de benchmarks impide cuantificarlo.
-- Limitaciones de contexto o idioma: se desconoce la longitud de contexto y los idiomas soportados; no se debe asumir soporte multilingue sin verificar.
-- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada; es imprescindible consultar el repositorio original antes de cualquier uso comercial.
-- Caveat de produccion: este repositorio contiene solo cuantizaciones GGUF generadas por un tercero; para uso en produccion conviene validar la calidad frente al modelo base en safetensors y verificar la procedencia y los terminos del modelo original.
-- Fecha de creacion: el repositorio figura creado en 2026-12-12, lo que puede indicar una fecha futura o un error de metadatos; conviene contrastarlo con la fuente original.
+- La documentacion disponible es muy escasa: no hay datos de arquitectura, contexto, entrenamiento ni benchmarks, lo que dificulta evaluar su calidad antes de desplegarlo.
+- El modelo esta especializado en un unico entorno robotico (SO-101 / LeRobot); su generalizacion a otros robots o tareas no esta documentada.
+- El idioma soportado es unicamente ingles, lo que limita su uso con instrucciones en castellano.
+- Las cuantizaciones agresivas (Q2_K, Q3_K_S) pueden degradar significativamente la precision de las acciones generadas; para robotica real se recomienda Q4_K_M o superior.
+- Riesgo de alucinacion y de acciones inseguras en robotica: al ser un modelo VLA, los errores se traducen en movimientos fisicos, por lo que requiere limites de seguridad en el controlador.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener restricciones adicionales no documentadas aqui.
+- El repositorio tiene 0 likes y 680 descargas en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- No se ofrecen cuantizaciones con imatrix/weighted por parte del autor en el momento de la publicacion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Armstral-3B-GGUF
 - Modelo base: https://huggingface.co/styal/Armstral-3B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- Repositorio de peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- GitHub del autor: https://github.com/mradermacher
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Armstral-3B-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes del cuantizador: https://huggingface.co/mradermacher/model_requests

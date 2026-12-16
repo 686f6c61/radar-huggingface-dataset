@@ -2,91 +2,90 @@
 
 ## Resumen
 
-hy3-family-mini-qwen35b-mtp-v1 es un artefacto de cuantizacion y ablacion publicado por Wisp Science Lab (bajo la cuenta de Hugging Face philipjohnbasile), derivado del modelo Qwen/Qwen3.6-35B-A3B. Se trata de un modelo Mixture-of-Experts (MoE) de aproximadamente 34.660 millones de parametros totales, construido sobre el tronco de 4 bits de mlx-community y al que se le ha injertado la cabeza NextN/MTP (multi-token prediction) procedente de la version limpia de Qwen, con el objetivo de habilitar decodificacion autoespeculativa.
+hy3-family-mini-qwen35b-mtp-v1 es un artefacto de cuantizacion y ablacion publicado por Wisp Science Lab (bajo la cuenta de Hugging Face philipjohnbasile) a partir del modelo base Qwen/Qwen3.6-35B-A3B. Se trata de una variante de 4 bits en formato MLX para Apple Silicon que incorpora una cabeza MTP (Multi-Token Prediction, tambien llamada NextN) procedente de la conversion limpia mlx-community/Qwen3.6-35B-A3B-MTP-4bit, pensada para decodificacion autoespeculativa. El tronco parte de mlx-community/Qwen3.6-35B-A3B-4bit con un ajuste LoRA filtrado por verificador (val 0.639, 8/10 en pruebas de estres ejecutadas) que el autor documenta en su modelo hermano autoregresivo.
 
-El modelo no es un entrenamiento original, sino un "graft" experimental: parte del tronco cuantizado a 4 bits con un ajuste LoRA filtrado por verificador (val 0.639, 8/10 en pruebas de estres) y anade la cabeza MTP para acelerar la generacion mediante prediccion de varios tokens por paso. Esta pensado para ejecutarse sobre Apple Silicon a traves de la libreria MLX, no para GPU CUDA.
+El modelo hereda la arquitectura Mixture-of-Experts del Qwen3.6-35B-A3B, con un total de 35.000 millones de parametros de los que solo una fraccion se activa por token, lo que reduce el coste de inferencia frente a un denso equivalente. El interes practico de esta ficha concreta es limitado: el propio autor indica que la verificacion en tiempo de ejecucion de la cabeza MTP esta pendiente y que el checkpoint no ha sido cualificado de extremo a extremo tras la publicacion del soporte de backend en MTPLX 2.1.0. Para inferencia real recomienda usar el hermano autoregresivo hy3-family-mini-qwen35b-v1.
 
-Su relevancia es doble: por un lado demuestra tecnicas de injerto de cabezas especulativas sobre modelos MoE cuantizados; por otro, es un ejemplo de artefacto con estado de verificacion incompleto. La propia model card advierte de que la variante MTP esta "staged/recognized, not yet verified-runnable" y recomienda usar el hermano autorregresivo (AR sibling) como ruta de inferencia documentada. La licencia es Apache 2.0 y el idioma declarado es unicamente ingles.
+La relevancia de este artefacto es, por tanto, de investigacion: documenta un injerto de cabeza MTP sobre un tronco cuantizado a 4 bits y sirve como material de referencia para quien quiera reproducir o auditar la decodificacion especulativa en MLX. No es un modelo recomendado para produccion en su estado actual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con cabeza MTP/NextN injertada; tipo qwen3_5_mtp |
-| Parametros totales | 34.660.608.768 (34,66 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (tronco mlx-community 4-bit); pesos en safetensors |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria mlx) |
+| Arquitectura | Transformer Mixture-of-Experts (Qwen3.6-35B-A3B) con cabeza MTP/NextN injertada; runtime MLX |
+| Parametros totales | 35B (segun nombre y modelo base Qwen3.6-35B-A3B; recuento no verificado) |
+| Parametros activos | No disponible (MoE; el modelo base declara A3B, es decir, aproximadamente 3B activos por token) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4-bit (tronco mlx-community 4-bit y cabeza MTP 4-bit) |
+| Idiomas soportados | Ingles (tag `language: en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX); 19,98 GB (18,61 GiB) de ficheros `.safetensors` en la raiz; tamano de repo 21,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3.6-35B-A3B, un transformer con mezcla de expertos (MoE) del que se ha tomado el tronco cuantizado a 4 bits de mlx-community. Sobre ese tronco, Wisp Science Lab aplico un ajuste LoRA "verifier-filtered" (filtrado por verificador) y posteriormente injerto la cabeza MTP (mtp.*) procedente de mlx-community/Qwen3.6-35B-A3B-MTP-4bit. La cabeza MTP es un componente de borrador (draft) pensado para decodificacion autoespeculativa: el modelo predice varios tokens por paso y un verificador valida cuales se aceptan.
+El tronco es el Qwen3.6-35B-A3B en su conversion MLX de 4 bits, una arquitectura Mixture-of-Experts en la que solo se activa un subconjunto de expertos por token (el sufijo A3B del nombre indica del orden de 3.000 millones de parametros activos). Sobre ese tronco, Wisp Science Lab aplico un ajuste LoRA filtrado por verificador cuyo resultado reporta como val 0.639 y 8/10 en pruebas de estres ejecutadas; los detalles del dataset de ese ajuste no se especifican en la model card. No se fusionaron adaptadores de dominio privado en este build.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO, ya que el artefacto es un derivado de cuantizacion e injerto y no un entrenamiento desde cero. La innovacion tecnica destacable es precisamente el injerto de la cabeza MTP sobre un tronco MoE cuantizado, junto con el ajuste LoRA filtrado por verificador (con valor de validacion 0.639 y 8/10 en pruebas de estres ejecutadas). El autor indica que no se han fusionado adaptadores privados de dominio en esta build.
+La innovacion tecnica del artefacto es el injerto de la cabeza MTP (`mtp.*`), tomada de mlx-community/Qwen3.6-35B-A3B-MTP-4bit, para habilitar decodificacion autoespeculativa: la cabeza propone varios tokens candidatos y el modelo principal los verifica en paralelo. El autor advierte explicitamente de que la presencia de la cabeza y su reconocimiento por el backend no demuestran tokens aceptados ni aceleracion. El script de injerto y los recibos de ejecucion estan publicados en el repositorio GitHub hy3-demolition-mlx. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: el pipeline declarado es text-generation con soporte conversacional.
-- Razonamiento y codigo: heredadas del modelo base Qwen3.6-35B-A3B (no verificadas de forma independiente en este artefacto).
-- Decodificacion autoespeculativa: la cabeza MTP esta disenada para predecir multiples tokens y acelerar la inferencia, aunque la verificacion en runtime esta pendiente.
-- Ejecucion en Apple Silicon: optimizado para MLX, lo que permite inferencia en hardware de Apple.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Tool calling, agentes y vision: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles (pipeline `text-generation`).
+- Razonamiento y generacion de codigo heredados del modelo base Qwen3.6-35B-A3B; no se detallan capacidades especificas en la model card.
+- Decodificacion autoespeculativa mediante cabeza MTP/NextN, en estado pendiente de verificacion en tiempo de ejecucion.
+- Ejecucion en Apple Silicon a traves de MLX.
+- Capacidades de tool calling, agentes, vision, audio o modo de razonamiento: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre decodificacion especulativa: el artefacto sirve para estudiar el injerto de cabezas MTP sobre troncos MoE cuantizados y medir la tasa de aceptacion de tokens en MLX.
-- Reproducibilidad de ablaciones: permite replicar el proceso de "graft" documentado en el repositorio hy3-demolition-mlx y comparar con el hermano AR.
-- Prototipado local en Mac: al ejecutarse con MLX sobre Apple Silicon, es util para experimentar con un MoE de ~35B en equipos de escritorio Apple de gama alta.
-- Evaluacion de cuantizacion 4-bit: sirve como banco de pruebas para medir la degradacion de calidad del tronco cuantizado frente al modelo original.
-- Docencia y formacion: util para explicar en un entorno practico como funciona la prediccion multi-token y la verificacion de tokens aceptados.
-- Base para experimentos de aceleracion: investigadores pueden partir de este checkpoint para validar backends como MTPLX 2.1.0 y medir latencia y throughput reales.
-- No recomendado como base de produccion: dada la advertencia de verificacion pendiente, su uso en produccion deberia limitarse al hermano autorregresivo.
+- Investigacion sobre decodificacion especulativa en MLX: el artefacto permite estudiar el injerto de cabezas MTP sobre troncos cuantizados a 4 bits, comparando tasas de aceptacion de tokens y aceleracion frente al hermano autoregresivo, una vez implementada la verificacion.
+- Auditoria de artefactos de cuantizacion: los recibos del repositorio hy3-demolition-mlx documentan el proceso de injerto y el ajuste LoRA, lo que sirve para reproducir o revisar la metodologia en un entorno de laboratorio.
+- Experimentos academicos en Apple Silicon: al estar en formato MLX y 4 bits, puede cargarse en equipos con memoria unificada de gama alta para pruebas de inferencia local en un entorno controlado, siempre que se asuma que la ruta MTP no esta cualificada.
+- Linea base para comparativas de cuantizacion: permite medir el impacto del ajuste LoRA filtrado por verificador (val 0.639) frente al tronco original de mlx-community en tareas de evaluacion en ingles.
+- Desarrollo de herramientas de runtime: quien trabaje en MTPLX o en backends MLX puede usar este checkpoint como caso de prueba para el reconocimiento y la carga de pesos `qwen3_5_mtp`, dado que el fallo historico de carga esta documentado.
+- Referencia para despliegues en produccion: no recomendado; el autor indica que la ruta documentada de inferencia es el hermano autoregresivo hy3-family-mini-qwen35b-v1, por lo que este artefacto solo deberia emplearse como material de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta el valor de validacion del ajuste LoRA (0.639) y un resultado de 8/10 en pruebas de estres ejecutadas, que no constituyen benchmarks comparables de MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas del ajuste LoRA del tronco (val 0.639, 8/10 en pruebas de estres ejecutadas) y advierte de que la aceleracion por MTP no esta verificada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repo ocupa 21,7 GB y los tensores raiz suman 19,98 GB (18,61 GiB); se requiere memoria unificada suficiente para cargar el modelo completo (el autor advierte que el tamano de fichero no equivale al pico de RAM).
-- Hardware objetivo: Apple Silicon (MLX); no esta pensado para GPU CUDA.
-- GPU recomendadas: no disponible para CUDA; en Apple, equipos con memoria unificada amplia (Mac Studio o MacBook Pro de gama alta).
-- Cabe en consumer GPU: no aplica en el sentido CUDA; en Apple Silicon requiere configuraciones de memoria unificada elevada.
-- Opciones de despliegue: libreria MLX y backend MTPLX (version 2.1.0 segun el autor); no se indica soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible; la aceleracion por MTP no esta verificada end-to-end en este checkpoint.
+- VRAM/RAM estimada: el autor indica que los 19,98 GB (18,61 GiB) de ficheros safetensors son un total de tamano de fichero, no el pico de RAM. No se proporciona una estimacion de pico de memoria.
+- Entorno objetivo: Apple Silicon con MLX (tags `mlx`, `apple-silicon`); no se mencionan rutas CUDA.
+- GPU recomendadas: no disponible; por el formato MLX, el despliegue previsto es en Mac con memoria unificada, no en GPU NVIDIA.
+- Cabe en GPU de consumo: no disponible para NVIDIA; en Apple Silicon depende de la memoria unificada del equipo, dato no especificado.
+- Opciones de despliegue: runtime MLX; el autor menciona MTPLX 2.1.0 como backend que incorpora soporte Qwen y Hy3. No se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: no disponibles; el autor advierte de que la aceleracion por MTP no esta demostrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| hy3-family-mini-qwen35b-mtp-v1 | 34,66 mil millones (MoE) | no disponible | Apache 2.0 | Artefacto MLX con MTP injertado; verificacion pendiente |
-| hy3-family-mini-qwen35b-v1 (AR sibling) | ~34,66 mil millones (MoE) | no disponible | Apache 2.0 | Mismo tronco sin MTP; ruta de inferencia documentada |
-| Qwen/Qwen3.6-35B-A3B (upstream) | ~35 mil millones (MoE) | no disponible | Apache 2.0 | Modelo base original de Qwen |
-| mlx-community/Qwen3.6-35B-A3B-4bit | ~34,66 mil millones (MoE) | no disponible | Apache 2.0 | Tronco cuantizado 4-bit de referencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+|---|---|---|---|---|---|
+| hy3-family-mini-qwen35b-mtp-v1 | 35B totales (MoE) | No disponible | MLX safetensors 4-bit | Apache-2.0 | Verificacion MTP pendiente |
+| hy3-family-mini-qwen35b-v1 (hermano AR) | 35B totales (MoE) | No disponible | MLX safetensors 4-bit | Apache-2.0 | Ruta de inferencia documentada |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales, ~3B activos | No disponible | safetensors | Apache-2.0 | Modelo upstream |
+| mlx-community/Qwen3.6-35B-A3B-MTP-4bit | 35B totales (MoE) | No disponible | MLX 4-bit | Apache-2.0 (heredada) | Fuente de la cabeza MTP |
 
 ## Limitaciones y advertencias
 
-- Verificacion en runtime pendiente: la cabeza MTP esta reconocida y cargada por el backend, pero no se ha demostrado la aceptacion de tokens ni la aceleracion real en este checkpoint.
-- El fallo original de carga (`Model type qwen3_5_mtp not supported`) es historico; el autor confirma que MTPLX 2.1.0 incorpora soporte, pero no ha recalificado este artefacto end-to-end.
-- Solo ingles: la etiqueta de idioma es unicamente "en", lo que limita su uso en castellano u otros idiomas.
-- Riesgo de alucinacion: heredado del modelo base; no se han publicado evaluaciones de fidelidad en este derivado.
-- Sesgos: no se documentan sesgos especificos en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se aplican los terminos del modelo upstream Qwen.
-- Uso en produccion desaconsejado: el autor recomienda explicitamente el hermano autorregresivo como ruta documentada de inferencia.
-- Estado de mantenimiento: el trabajo activo sobre este injerto MTP ha finalizado; el checkpoint queda disponible solo para investigacion.
+- La verificacion en tiempo de ejecucion de la cabeza MTP esta pendiente; el checkpoint no ha sido cualificado de extremo a extremo tras MTPLX 2.1.0.
+- La presencia de pesos MTP y su reconocimiento por el backend no garantizan tokens aceptados ni aceleracion.
+- El fallo historico de carga (`Model type qwen3_5_mtp not supported`) describe la release probada en su momento, no necesariamente las versiones actuales.
+- El mantenimiento activo del injerto MTP ha finalizado; el checkpoint queda como material de investigacion.
+- Idioma limitado a ingles (`language: en`); no se declara soporte multilingue.
+- Longitud de contexto no documentada en la informacion disponible.
+- Riesgo de alucinacion y sesgos: no documentados en la model card; deben asumirse los del modelo base Qwen3.6-35B-A3B.
+- Licencia Apache-2.0, permisiva para uso comercial, pero los terminos del modelo upstream siguen aplicando.
+- Para produccion, el propio autor recomienda el hermano autoregresivo hy3-family-mini-qwen35b-v1.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/philipjohnbasile/hy3-family-mini-qwen35b-mtp-v1
-- Modelo base upstream: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Hermano autorregresivo (AR sibling): https://huggingface.co/philipjohnbasile/hy3-family-mini-qwen35b-v1
-- Repositorio de scripts y recibos del injerto: https://github.com/PhilipJohnBasile/hy3-demolition-mlx
-- Registro de release MTPLX 2.1.0: https://github.com/youssofal/MTPLX/pull/142
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Hermano autoregresivo: https://huggingface.co/philipjohnbasile/hy3-family-mini-qwen35b-v1
 - Guia del modelo (Space): https://huggingface.co/spaces/philipjohnbasile/local-ai-guide
-- Perfil del autor: https://huggingface.co/philipjohnbasile
+- Repositorio de injerto y recibos: https://github.com/PhilipJohnBasile/hy3-demolition-mlx
+- Release de MTPLX 2.1.0: https://github.com/youssofal/MTPLX/pull/142
 - Wisp Science Lab: https://wisp.science/
-- Registro de modelos de Wisp: https://wisp.science/models/
+- Registro de modelos: https://wisp.science/models/
+- Perfil del autor: https://huggingface.co/philipjohnbasile

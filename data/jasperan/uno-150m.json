@@ -59,6 +59,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.783
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.1405
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.0745
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.0938
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "uno-decisions test",
+      "metric": null,
+      "value": 0.754
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "uno-decisions test",
+      "metric": null,
+      "value": 0.033
+    }
+  ],
   "sources": []
 }

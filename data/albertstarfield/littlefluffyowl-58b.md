@@ -2,92 +2,90 @@
 
 ## Resumen
 
-LittleFluffyOwl-58B es un modelo derivado de Qwen/Qwen4-35B-A3B, reconstruido y modificado por el desarrollador independiente albertstarfield para funcionar en equipos muy modestos (el autor cita un portátil con 12-16 GB de RAM). Se distribuye en formato MLX (orientado a Apple Silicon) y combina una arquitectura de mezcla de clusters dispersos (MoC, equivalente funcional a MoE) con tablas de embeddings n-gram y PLE, decodificación especulativa, prefill disperso y cuantización mixta del KV-cache.
+LittleFluffyOwl-58B es un modelo de lenguaje y visión de tipo mixtura de clústeres (Mixture of Clusters, MoC; configurado internamente como MoE) publicado por el usuario albertstarfield en Hugging Face. Se construye a partir del checkpoint base Qwen/Qwen4-35B-A3B y de Qwen/Qwen3-Embedding-0.6B, e incorpora una tabla de embeddings n-gram/PLE de aproximadamente 21B parámetros que eleva el recuento lógico total hasta unos 58,0B. El repositorio ocupa 28,3 GB e incluye, además del checkpoint principal, un draft de 0,8B para SpecPrefill/chat y un embedder de 0,6B para la ruta 2.
 
-El checkpoint real, según los safetensors publicados, contiene 56.823.261.843 parámetros (unos 56,8 B), de los cuales aproximadamente 35 B corresponden al transformer y a los clusters enrutados y unos 21 B a la tabla de embeddings n-gram/PLE. La cuantización se realizó con oQe (oMLX v0.8.5) a partir de un checkpoint bf16, con una precisión efectiva de aproximadamente 3,84 bits por peso. Soporta entradas de imagen y texto (pipeline image-text-to-text) y declara 19 idiomas.
+El proyecto está orientado a ejecución local en hardware modesto (el autor lo diseñó para un portátil con 12-16 GB de RAM), mediante cuantización de 2 bits, offload de clústeres a SSD, caché KV TurboQuant de 2 bits, decodificación especulativa MTP y prefill disperso. La librería declarada es MLX (Apple Silicon), con pipeline image-text-to-text y licencia Apache 2.0. Soporta 19 idiomas, incluido el castellano.
 
-La relevancia del proyecto es doble: por un lado, demuestra técnicas agresivas de compresión y offload (expertos a SSD, KV-cache cuantizado, caché de lectura de pesos) para llevar un modelo de decenas de miles de millones de parámetros a hardware de consumo; por otro, el propio autor advierte de que el repositorio es un trabajo en curso y que el modelo es semidinámico: adapta su comportamiento según la interacción, lo que introduce riesgos de persistencia entre sesiones.
+Es relevante ahora porque explora una arquitectura híbrida semidinámica en la que los pesos n-gram/PLE se modifican en tiempo real mediante escrituras registradas en journal, de modo que el modelo no es un artefacto congelado. El propio autor advierte de que el repositorio está en construcción y puede no funcionar correctamente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de clusters dispersos (MoC, configurada como MoE), embeddings n-gram y PLE; decodificacion especulativa y prefill disperso |
-| Parametros totales | 56.823.261.843 (≈56,8 B; ≈35 B transformer + clusters enrutados, ≈21 B tabla n-gram/PLE) |
-| Parametros activos | No disponible con precision (el modelo base es 35B-A3B, pero la model card no detalla los activos del checkpoint final) |
+| Arquitectura | Transformer MoE / Mixture of Clusters (MoC), híbrida semidinámica con embeddings n-gram/PLE |
+| Parámetros totales | ≈58,0B lógicos en el checkpoint completo (≈35B en transformer + clústeres enrutados; ≈21B en tabla n-gram/PLE) |
+| Parámetros activos | No disponible (el modelo base se denomina 35B-A3B, pero no se detalla el número exacto de activos tras la modificación) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | oQ mixta con imatrix (≈3,84 bits/peso efectivos); 2-bit; KV-cache cuantizado (turboquant) |
-| Idiomas soportados | en, zh, ja, id, de, fr, es, ko, ru, pt, it, nl, tr, vi, th, ar, hi, pl, uk (19) |
+| Tipos de cuantización | 2 bits (cuantización con imatrix); caché KV TurboQuant de 2 bits |
+| Idiomas soportados | en, zh, ja, id, de, fr, es, ko, ru, pt, it, nl, tr, vi, th, ar, hi, pl, uk |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria mlx); requiere trust-remote-code |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint bf16 Qwen/Qwen4-35B-A3B, cuantizado con oQe (oMLX v0.8.5) mediante una matriz de importancia (imatrix) y un mapa de sensibilidad por capa que permiten precisión mixta. Sobre esa base, el autor ha añadido componentes propios: un motor lógico escrito en Ada/SPARK, embeddings n-gram con PLE, decodificación especulativa (specprefill), prefill disperso, offload de expertos a SSD, caché de lectura de pesos, KV-cache cuantizado y mecanismos anti-loop. El modelo auxiliar de borrador es mlx-community/Qwen3.5-0.8B-4bit y también se emplea mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ.
+El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura MoE de Qwen, y la modifica hacia lo que el autor denomina Mixture of Clusters: los "expertos" se renombran como clústeres porque, según el autor, no existe verificación de pericia real. Sobre esa base se añade una tabla de embeddings n-gram/PLE de unos 21B parámetros, lo que explica la diferencia entre el nombre 58B (recuento completo del checkpoint) y el 35B del modelo upstream. El código y la configuración mantienen la nomenclatura `moe` (`moe_expert_offload`, `num_experts_per_tok`).
 
-No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO adicionales; el autor indica que el trabajo consiste en modificar y optimizar el checkpoint cuantizado, no en un reentrenamiento desde cero. La innovación principal es de despliegue: un modelo semidinámico que ajusta pesos n-gram según la interacción, con el objetivo declarado de introducir sesgo hacia comportamientos repetidos, no de garantizar exactitud absoluta.
+La innovación principal es el carácter híbrido semidinámico: los pesos n-gram/PLE se actualizan en tiempo real mediante escrituras registradas en journal ("weight-auto-writing"), de modo que el modelo se adapta a la interacción y persiste memoria entre sesiones. El autor aclara que el objetivo es añadir sesgo a comportamientos repetidos, no alcanzar precisión absoluta. El motor incluye un núcleo lógico escrito en Ada/SPARK y características heredadas de oMLX: streaming de clústeres MoE a SSD, caché KV TurboQuant de 2 bits, decodificación especulativa MTP y prefill disperso. Lo propio del repositorio es el ajuste automático acotado y fail-soft de parámetros como `ttl_seconds`, `moe_expert_offload_resident_fraction`, `max_tokens`, `specprefill_keep_pct` y `specprefill_threshold`, con interruptor de seguridad `OMLX_AUTOTUNE_APPLY=0`. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text, etiqueta vlm).
-- Capacidades multilingües en 19 idiomas, incluidos español, inglés, chino, japonés, coreano, árabe e hindi.
-- Decodificación especulativa y prefill disperso para acelerar la inferencia.
-- Offload de expertos y de KV-cache a SSD, pensado para memoria limitada.
-- Mecanismos anti-loop para generaciones largas.
-- Modo semidinámico con memoria persistente entre sesiones (con los riesgos asociados).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto y razonamiento con arquitectura MoE/MoC y decodificación especulativa MTP.
+- Capacidades de visión: pipeline image-text-to-text (VLM), con entrada de imagen y texto.
+- Soporte multilingüe en 19 idiomas, incluidos castellano, inglés, chino, japonés, coreano, árabe, hindi y ruso.
+- Prefill disperso (SpecPrefill) con un draft de 0,8B para acelerar la fase de prefill.
+- Embeddings mediante el checkpoint auxiliar Qwen3-Embedding-0.6B (ruta 2).
+- Adaptación dinámica de pesos n-gram/PLE con persistencia entre sesiones.
+- Offload de clústeres y de la tabla PLE a SSD para reducir memoria residente.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso.
 
 ## Casos de uso
 
-- Asistente local en portátil de gama media: el modelo está diseñado para ejecutarse con 12-16 GB de RAM mediante offload de expertos y KV-cache a SSD, lo que permite disponer de un asistente conversacional sin conexión en Apple Silicon.
-- Procesamiento de documentos con imagen: al aceptar entradas image-text-to-text, puede extraer y resumir información de capturas, escaneos o diagramas en flujos de trabajo de escritorio.
-- Traducción y atención multilingüe: los 19 idiomas declarados permiten construir un asistente de soporte que responda en el idioma del usuario, útil en entornos con plantillas diversas.
-- Prototipado de investigación en compresión: sirve como banco de pruebas para técnicas de cuantización mixta, offload y decodificación especulativa antes de llevarlas a modelos mayores.
-- Generación asistida en local para privacidad: al ejecutarse íntegramente en el dispositivo, encaja en escenarios donde los datos no pueden salir del equipo (borradores, notas, correos).
-- Experimentación con memoria persistente: el comportamiento semidinámico permite estudiar cómo un modelo adapta sesgos de repetición a lo largo de sesiones, siempre en entornos controlados y con aislamiento entre usuarios.
+- Inferencia local en portátiles con poca RAM: el diseño con cuantización de 2 bits, offload de clústeres a SSD y caché KV de 2 bits permite ejecutar un modelo de 58B lógicos en equipos de 12-16 GB, escenario para el que fue concebido.
+- Asistentes conversacionales con memoria persistente: las escrituras n-gram/PLE registradas en journal permiten que el modelo retenga sesgos de comportamiento entre sesiones, útil en asistentes personales de uso continuado en una misma máquina.
+- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite describir imágenes, extraer información de capturas o combinar contexto visual y textual.
+- Búsqueda semántica y recuperación: el embedder auxiliar Qwen3-Embedding-0.6B habilita indexación y recuperación multilingüe dentro del mismo despliegue.
+- Experimentación en arquitecturas híbridas: investigadores pueden estudiar el efecto de la adaptación dinámica de pesos n-gram/PLE y del prefill disperso sobre la calidad y la latencia.
+- Despliegue en Apple Silicon: al usar MLX, encaja en flujos de trabajo en macOS con GPU integrada, aprovechando el offload a SSD para modelos que no caben en memoria unificada.
+- Evaluación de técnicas de cuantización: la combinación de imatrix, 2 bits y TurboQuant KV sirve como banco de pruebas para medir el impacto de cuantizaciones agresivas en un MoE grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repo ocupa 28,3 GB; con cuantización de aproximadamente 3,84 bits/peso y offload a SSD, el autor apunta a equipos con 12-16 GB de RAM unificada.
-- GPU recomendadas: no disponible de forma explícita; el formato MLX está orientado a Apple Silicon (M-series). No se documentan requisitos para A100, H100 o RTX 4090.
-- ¿Cabe en GPU de consumo? El diseño apunta a portátiles Apple Silicon con memoria unificada; para GPUs NVIDIA de consumo no hay datos.
-- Opciones de despliegue: MLX (librería declarada), con requisitos previos de instalación indicados en el README. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: no disponible de forma exacta; el repositorio pesa 28,3 GB y el autor indica que el objetivo es ejecutarlo en equipos de 12-16 GB de RAM mediante offload a SSD y cuantización de 2 bits.
+- GPU recomendadas: no disponible. La librería MLX apunta a Apple Silicon (GPU integrada de Mac); no se documentan requisitos para GPU NVIDIA.
+- Cabe en GPU de consumo: sí, según el diseño del autor, en equipos con 12-16 GB de memoria unificada, siempre que se instalen los prerrequisitos y se acepte el offload a SSD.
+- Opciones de despliegue: MLX (librería declarada), con el motor oMLX y sus funciones de offload de clústeres, caché KV TurboQuant, MTP y prefill disperso. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| LittleFluffyOwl-58B | ≈56,8 B (≈35 B transformer + clusters) | No disponible | Apache 2.0 | Hugging Face, formato MLX | Trabajo en curso, orientado a hardware modesto |
-| Qwen/Qwen4-35B-A3B (base) | ≈35 B (A3B) | No disponible en la informacion | No disponible en la informacion | Hugging Face | Checkpoint bf16 original del que deriva |
-| d9beuD/Qwen4-35B-A3B-oQ2e-mtp | ≈35 B | No disponible en la informacion | No disponible en la informacion | Hugging Face | Cuantizacion oQ2e original, sin las modificaciones locales |
-| Qwen/Qwen3.5-0.8B | ≈0,8 B | No disponible en la informacion | No disponible en la informacion | Hugging Face | Modelo auxiliar de borrador usado por LittleFluffyOwl |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LittleFluffyOwl-58B | ≈58,0B lógicos (≈35B transformer + ≈21B n-gram/PLE) | No disponible | Apache 2.0 | Hugging Face (MLX, en construcción) |
+| Qwen/Qwen4-35B-A3B (base) | ≈35B | No disponible | No disponible en la información | Hugging Face |
+| Qwen/Qwen3-Embedding-0.6B (base auxiliar) | 0,6B | No disponible | No disponible en la información | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el repositorio está "under construction" y que la instantánea publicada puede no funcionar correctamente; no es una versión estable ni soportada.
-- Modelo semidinámico con memoria persistente: puede filtrar información entre sesiones si se comparte el equipo o el procesador con terceros; requiere aislamiento.
-- El objetivo declarado es introducir sesgo hacia comportamientos repetidos, no garantizar exactitud; el riesgo de alucinación es relevante y no se mitiga con verificación factual.
-- La nomenclatura "Mixture of Clusters" sustituye a "expertos" porque, según el autor, no hay expertise demostrada; conviene no sobreinterpretar la calidad de los clusters.
-- Requiere trust-remote-code y la instalación de los requisitos previos indicados; sin ellos el modelo no se ejecuta.
-- No hay datos publicados de benchmarks, latencia ni throughput, lo que impide evaluar su calidad frente a alternativas.
-- Aunque la licencia es Apache 2.0, las dependencias del pipeline y los modelos base pueden tener condiciones propias que conviene revisar antes de un uso comercial.
-- Soporte de tool calling, agentes y contexto máximo no documentado; no asumir estas capacidades en producción.
+- El repositorio está marcado como "under construction": es una copia de seguridad y puede no funcionar correctamente; la instantánea publicada puede ir por detrás de la carpeta de trabajo.
+- El modelo es híbrido semidinámico y persiste memoria entre sesiones; el autor advierte de que puede filtrar información entre sesiones si se comparte el equipo o el procesador con personas no confiables.
+- Requiere instalar prerrequisitos específicos para poder ejecutarse.
+- El objetivo declarado es añadir sesgo a comportamientos repetidos, no garantizar precisión absoluta; riesgo de alucinación no cuantificado.
+- La nomenclatura "clústeres" en lugar de "expertos" refleja que no hay pericia verificada en los módulos enrutados.
+- Longitud de contexto no documentada, lo que impide evaluar su idoneidad para tareas de contexto largo.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de obra en construcción y la falta de benchmarks desaconsejan su uso en producción sin validación previa.
+- Compatibilidad limitada a MLX/Apple Silicon según la información disponible; no se documentan alternativas de despliegue en GPU NVIDIA.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/albertstarfield/LittleFluffyOwl-58B
+- Licencia: https://huggingface.co/albertstarfield/LittleFluffyOwl-58B/blob/main/LICENSE
+- GitHub del autor: https://github.com/albertstarfield
+- Documentación interna citada en la model card: Motivation.md, README-specs.md, README-security.md, LittleFluffyOwl_Engine/ARCHITECTURE.md (rutas relativas dentro del repositorio)
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo auxiliar: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo de embeddings: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Cuantización original: https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ2e-mtp
-- Herramienta oQe/oMLX: https://github.com/jundot/omlx
-- Repositorio del autor: https://github.com/albertstarfield
-- Modelo auxiliar MLX: https://huggingface.co/mlx-community/Qwen3.5-0.8B-4bit
-- Embeddings MLX: https://huggingface.co/mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ
+- Modelo base auxiliar: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B

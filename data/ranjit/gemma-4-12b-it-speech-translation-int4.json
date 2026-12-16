@@ -73,13 +73,13 @@
       "task": "Speech translation English→German",
       "dataset": "ACL 60/60 (eval split)",
       "metric": "COMET (wmt22-comet-da, ×100)",
-      "value": 73.81
+      "value": 73.43
     },
     {
       "task": "Speech translation English→Chinese",
       "dataset": "ACL 60/60 (eval split)",
       "metric": "COMET (wmt22-comet-da, ×100)",
-      "value": 77.56
+      "value": 78.55
     }
   ],
   "sources": []

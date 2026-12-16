@@ -2,79 +2,80 @@
 
 ## Resumen
 
-`sorghum-kernel-transfer` es un repositorio de investigacion publicado en Hugging Face por el usuario Diveshj que acompana a un articulo cientifico sobre clasificacion de defectos en granos de sorgo. No es un modelo generativo ni un LLM, sino un paquete de codigo, checkpoints, predicciones por imagen y tablas de resultados para estudiar como de bien generalizan los clasificadores de defectos de granos de sorgo entrenados en el conjunto de datos GrainSet cuando se aplican a un segundo conjunto, GrainDet, y que tecnicas ayudan a recuperar el rendimiento perdido por el cambio de dominio.
+`Diveshj/sorghum-kernel-transfer` es un repositorio de investigación publicado en Hugging Face que acompaña a un artículo sobre clasificadores de defectos en granos de sorgo. No es un modelo generativo ni un LLM: contiene los checkpoints de 21 modelos de clasificación de imágenes (familias ViT, ConvNeXt, EfficientNet, entre otras) entrenados sobre el conjunto público GrainSet y evaluados en el conjunto público GrainDet para medir la pérdida de precisión por cambio de dominio y la recuperación tras fine-tuning.
 
-El repositorio incluye 21 modelos clasificadores de imagen evaluados (familias ViT y EfficientNet, entre otras) con una receta de ajuste fino unica, junto con utilidades estadisticas especificas del dominio: intervalos de confianza agrupados por bandeja de captura, test de McNemar y correccion de Holm. La unidad de incertidumbre son las bandejas de fotografias, no los recortes individuales, lo que refleja que las imagenes de una misma bandeja se capturaron juntas.
+El problema que aborda es el de la adaptación de dominio en inspección agrícola: un clasificador entrenado con imágenes de una fuente (GrainSet) pierde exactitud cuando se aplica a imágenes capturadas con otro protocolo (GrainDet), y el repositorio cuantifica esa caída y cuánto se recupera con una receta única de fine-tuning aplicada a todos los modelos. Es relevante porque proporciona código reproducible, predicciones por imagen, tablas de resultados y auditorías estadísticas (intervalos agrupados por bandeja, test de McNemar, corrección de Holm) sin necesidad de redistribuir las imágenes.
 
-Es relevante para investigadores en vision por computador aplicada a agricultura y para ingenieros que necesiten reproducir resultados de transferencia de dominio con datos de inspeccion de grano, ya que publica predicciones por imagen que permiten reconstruir todas las tablas del articulo sin reentrenar ni descargar las imagenes originales.
+El repositorio ocupa 2,8 GB e incluye código (`src/kernel_transfer/`), scripts de reproducción, listas de partición de 8.640 recortes de GrainDet, predicciones por imagen de los 21 modelos antes y después de fine-tuning, tablas CSV de resultados, figuras y checkpoints. La licencia del código es MIT; las imágenes de GrainSet y GrainDet no se incluyen y mantienen sus términos originales (CC BY 4.0 en figshare).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diversas familias de clasificadores de imagen (ViT small, EfficientNet-B0, entre otras; 21 modelos evaluados en la tabla 5) |
+| Arquitectura | No disponible (repositorio con 21 modelos de clasificación de imágenes de familias diversas: ViT-Small, ConvNeXt V2-Tiny, EfficientNet-B0 y otras; arquitectura concreta por checkpoint en `checkpoints/MANIFEST.md`) |
 | Parametros totales | No disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificacion de imagen) |
+| Longitud de contexto | No aplica (clasificación de imágenes, no modelo de lenguaje) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (clasificacion de imagen, sin procesamiento de lenguaje) |
-| Licencia | MIT (codigo); las imagenes de GrainSet y GrainDet conservan sus terminos originales |
-| Formato de pesos | Checkpoints PyTorch (`.pt`), segun `checkpoints/MANIFEST.md` |
+| Idiomas soportados | No disponible (tarea de visión; etiquetas de clase en inglés) |
+| Licencia | MIT (código); imágenes de GrainSet y GrainDet con sus licencias originales (CC BY 4.0) |
+| Formato de pesos | Checkpoints PyTorch (`.pt`, según los ejemplos de los scripts) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa varias familias de clasificadores de imagen (ViT small, EfficientNet-B0 y otras hasta 21 modelos) bajo una unica receta de ajuste fino: misma tasa de aprendizaje, mismos epochs y mismo aumento de datos para todos, de modo que las diferencias observadas entre modelos no se atribuyan a diferencias en el entrenamiento. Los modelos se entrenan primero en el lado GrainSet y se evaluan en GrainDet (8.640 recortes de grano individual de 47 bandejas, organizados por clase; la clase "F&S" aparece en la carpeta `FS`).
+El repositorio agrupa 21 clasificadores de imágenes entrenados sobre GrainSet (parte de sorgo, DOI 10.6084/m9.figshare.22988981.v2) y evaluados sobre GrainDet (DOI 10.6084/m9.figshare.24416932.v1), usando los recortes pre-cortados de grano individual `rec_crops/test`: 8.640 recortes procedentes de 47 bandejas, con una carpeta por clase (la clase "F&S" se almacena en la carpeta `FS`). Las familias de modelos incluidas en el código (`models.py`) abarcan ViT-Small, ConvNeXt V2-Tiny, EfficientNet-B0 y variantes adicionales; el manifiesto `checkpoints/MANIFEST.md` indica qué fichero corresponde a cada modelo.
 
-El repositorio menciona variantes adversariales y de normalizacion de instancia empleadas en el entrenamiento del lado GrainSet, aunque el codigo que las entrena no forma parte de esta release limpia; solo se listan los checkpoints resultantes. La evaluacion estadistica trata las bandejas como unidad de incertidumbre: los intervalos de confianza remuestrean bandejas completas dentro de cada clase, y se aplican test de McNemar y correccion de Holm para comparaciones multiples. El codigo lee la fecha de captura del nombre de fichero para controlar el solapamiento entre clase y sesion de captura (tres clases fotografiadas en fechas propias, cinco que comparten una misma fecha).
+Todos los modelos se entrenan con una única receta (misma tasa de aprendizaje, mismo número de épocas y misma aumentación de datos), de modo que las diferencias observadas entre modelos no se atribuyen a diferencias de receta. La incertidumbre se calcula agrupando por bandeja, no por recorte, porque los granos de una bandeja se fotografiaron juntos; se aplican intervalos de confianza con remuestreo de bandejas dentro de cada clase, test de McNemar y corrección de Holm. El repositorio advierte de solapamientos entre clase y sesión de captura: tres clases se fotografiaron en fechas propias y cinco comparten una misma fecha, dato que el código extrae del nombre de fichero. No se publican detalles sobre número de tokens ni sobre el uso de RLHF/DPO, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Clasificacion de imagenes de granos de sorgo en categorias de defecto (clasificacion multiclase por recorte individual).
-- Transferencia de dominio entre conjuntos de datos de inspeccion de grano (GrainSet a GrainDet).
-- Ajuste fino reproducible con una receta unica para multiples familias de modelos.
-- Analisis estadistico con intervalos agrupados por bandeja, test de McNemar y correccion de Holm.
-- Reconstruccion de tablas de resultados a partir de predicciones publicadas, sin necesidad de imagenes.
-- Auditoria de bandejas y comprobacion de sesion de captura a partir de los nombres de fichero.
-- No soporta tool calling, agentes, generacion de texto ni capacidades multilingues.
+- Clasificación de imágenes de granos de sorgo en clases de defecto (etiquetas definidas por los conjuntos GrainSet y GrainDet).
+- Evaluación de transferencia de dominio entre dos conjuntos públicos con protocolos de captura distintos.
+- Fine-tuning supervisado sobre GrainDet con una receta común para todos los modelos.
+- Reproducción de resultados sin imágenes ni GPU: los scripts `tests/test_rebuild_numbers.py`, `scripts/02_rebuild_table5.py` y `scripts/03_rebuild_audit_and_session.py` reconstruyen las tablas principales, la auditoría por bandeja y la comprobación de sesión de captura a partir de los ficheros de predicciones.
+- Auditoría estadística: intervalos agrupados por bandeja, test de McNemar y corrección de Holm implementados en `src/kernel_transfer/stats.py`.
+- Ejecución de un smoke test en CPU con `scripts/01_finetune.py --smoke`.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Reproduccion de resultados cientificos: el script `tests/test_rebuild_numbers.py` reconstruye las cifras principales del articulo a partir de las predicciones publicadas, sin descargar imagenes, lo que permite verificar los numeros sin reentrenar.
-- Evaluacion de transferencia de dominio en vision agricola: los 21 checkpoints permiten comparar como degrada cada familia de modelo al pasar de GrainSet a GrainDet y medir el efecto de la adaptacion.
-- Inspeccion automatica de grano en linea de procesado: un clasificador ViT small o EfficientNet-B0 ajustado con `scripts/01_finetune.py` puede desplegarse sobre recortes de grano individual para separar lotes por tipo de defecto.
-- Auditoria de calidad con incertidumbre realista: el uso de intervalos agrupados por bandeja evita sobreestimar la fiabilidad cuando varias imagenes provienen de la misma captura, algo critico en control de calidad industrial.
-- Analisis de sesgo por sesion de captura: el codigo extrae la fecha del nombre de fichero y permite detectar si el rendimiento depende de la sesion de fotografiado, un problema habitual en datasets agricolas.
-- Prototipado rapido en CPU: el modo `--smoke` con EfficientNet-B0 permite validar el pipeline de datos y el cableado del modelo en CPU antes de lanzar entrenamientos completos.
-- Benchmark interno de modelos de clasificacion: la receta unica y las tablas de resultados sirven como referencia para comparar nuevas arquitecturas bajo condiciones controladas.
+- Inspección automatizada de calidad de grano de sorgo: los checkpoints clasifican recortes de grano individual en clases de defecto, lo que permite sustituir la revisión manual en líneas de clasificación agrícola.
+- Evaluación de robustez ante cambio de dominio: el repositorio permite medir cuánta precisión se pierde al pasar de GrainSet a GrainDet y cuánta se recupera con fine-tuning, útil para decidir si un clasificador entrenado en un laboratorio es desplegable en campo.
+- Selección de arquitectura para producción agrícola: la comparación de 21 modelos con una receta idéntica permite elegir el compromiso entre exactitud y coste computacional (por ejemplo, EfficientNet-B0 frente a ViT-Small) sin sesgo de receta.
+- Reproducción y auditoría de resultados científicos: los ficheros de predicciones por imagen y los scripts permiten recalcular las tablas del artículo sin acceso a las imágenes ni a GPU, lo que facilita la revisión por pares.
+- Análisis estadístico con dependencia por bandeja: los intervalos agrupados por bandeja y el test de McNemar sirven como plantilla para evaluar modelos en conjuntos donde las muestras no son independientes.
+- Integración en pipelines de control de calidad: los checkpoints en PyTorch pueden cargarse en un servicio de inferencia de imágenes para clasificar lotes de grano y emitir alertas por clase de defecto.
+- Estudio de eficiencia de etiquetado: las ejecuciones de eficiencia de etiquetas y de semillas incluidas en `all_results/` permiten estimar cuántas imágenes etiquetadas hacen falta para alcanzar un nivel de macro-F1 objetivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. El repositorio remite a las tablas generadas por `scripts/02_rebuild_table5.py` y a los ficheros de `all_results/`, pero los valores concretos no se incluyen en la model card proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye tablas CSV en `all_results/` y las tablas del artículo (Tabla 1 y Tabla Suplementaria S5) que pueden reconstruirse con `scripts/02_rebuild_table5.py`, pero los valores numéricos concretos no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de clasificadores tipo ViT small y EfficientNet-B0, la inferencia cabe holgadamente en GPUs de consumo, aunque no se publican cifras.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el modo `--smoke` esta disenado para ejecutarse en CPU.
-- Cabe en GPU de consumo: si, para las arquitecturas ligeras mencionadas (ViT small, EfficientNet-B0); el resto de las 21 variantes no se detalla.
-- Opciones de despliegue: scripts propios en PyTorch (`scripts/01_finetune.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a clasificacion de imagen.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio es de 2,8 GB, lo que incluye 21 checkpoints, predicciones, figuras y código.
+- GPU recomendadas: no disponible. El repositorio indica que la reconstrucción de tablas y la auditoría no requieren GPU, y que el smoke test de fine-tuning funciona en CPU.
+- Cabe en GPU de consumo: no disponible; los modelos de la familia ViT-Small, ConvNeXt V2-Tiny y EfficientNet-B0 son de tamaño reducido y suelen caber en GPU de consumo, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: scripts Python propios (`scripts/01_finetune.py`, `scripts/02_rebuild_table5.py`, `scripts/03_rebuild_audit_and_session.py`) con dependencias en `requirements.txt`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a clasificación de imágenes.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye resultados numericos ni modelos alternativos comparables de la misma categoria con los que contrastar parametros, contexto o rendimiento.
+No disponible. La información proporcionada no incluye datos de rendimiento de modelos comparables ni referencias a alternativas concretas de clasificación de defectos en granos de sorgo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; cualquier uso en esos escenarios es inadecuado.
-- El repositorio no redistribuye las imagenes de GrainSet ni GrainDet; es necesario obtenerlas de sus fuentes originales (Figshare DOI 10.6084/m9.figshare.22988981.v2 y github.com/hellodfan/GrainDet) y respetar sus terminos.
-- El codigo de entrenamiento de las variantes adversariales y de normalizacion de instancia del lado GrainSet no esta incluido en esta release; solo se listan los checkpoints.
-- Riesgo de sobreajuste a la sesion de captura: tres clases se fotografiaron en fechas propias y cinco comparten fecha, lo que puede inflar el rendimiento aparente si no se controla por bandeja y sesion.
-- Las predicciones y listas de split se derivan de nombres de fichero y etiquetas de GrainDet y se ofrecen unicamente para reproducir los numeros del articulo.
-- La licencia MIT cubre solo el codigo del repositorio; las imagenes y los datasets originales conservan sus propias condiciones, que deben revisarse antes de cualquier uso comercial.
-- No se han publicado cifras de latencia, throughput ni requisitos de VRAM, por lo que cualquier planificacion de produccion requiere medicion propia.
+- Las imágenes de GrainSet y GrainDet no se redistribuyen; para ejecutar el fine-tuning hay que descargarlas de figshare y respetar sus licencias (CC BY 4.0).
+- El código que entrenó las variantes adversariales y de normalización de instancia del lado GrainSet no forma parte de la publicación; los checkpoints resultantes sí se incluyen, pero esas variantes no pueden reentrenarse con los scripts del repositorio.
+- Solapamiento entre clase y sesión de captura: tres clases se fotografiaron en fechas propias y cinco comparten una misma fecha, lo que puede introducir sesgos en la evaluación si no se controla.
+- La incertidumbre debe calcularse agrupando por bandeja, no por recorte; ignorar esta dependencia infravalora los intervalos de confianza.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso externo ni de validación independiente.
+- No se proporcionan datos de sesgo, alucinación ni limitaciones de idioma porque el modelo no es generativo; las etiquetas de clase están en inglés y la clase "F&S" se almacena como `FS`, lo que exige mapeo explícito.
+- Licencia MIT para el código, pero el uso comercial de los checkpoints derivados debe verificarse frente a los términos de las imágenes originales de GrainSet y GrainDet.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Diveshj/sorghum-kernel-transfer
-- GrainSet (Fan et al., Scientific Data 2023), parte de sorgo en Figshare: https://doi.org/10.6084/m9.figshare.22988981.v2
-- GrainDet (Fan et al., IEEE Robotics and Automation Letters 2024): https://github.com/hellodfan/GrainDet
+- Hugging Face: https://huggingface.co/Diveshj/sorghum-kernel-transfer
+- GrainSet (Fan et al., Scientific Data 2023), parte de sorgo en figshare: https://doi.org/10.6084/m9.figshare.22988981.v2
+- GrainDet (Fan et al., IEEE Robotics and Automation Letters 2024), sorgo en bruto en figshare: https://doi.org/10.6084/m9.figshare.24416932.v1
+- Página del proyecto GrainDet: https://github.com/hellodfan/GrainDet

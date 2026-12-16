@@ -2,83 +2,94 @@
 
 ## Resumen
 
-vartrace-optimizer-arms-520m es una coleccion de tres modelos de lenguaje de 520 millones de parametros publicados por el usuario WUrbane en Hugging Face. No se trata de un modelo unico, sino de un experimento controlado de investigacion sobre optimizadores: cada subcarpeta contiene un checkpoint completo entrenado a partir de una base preentrenada con AdamW o Muon (`OptimizerStudy/adamw_*` o `OptimizerStudy/muon_*`) y afinado con una configuracion distinta de "brazos" (arms) del optimizador Muon.
+vartrace-optimizer-arms-520m es un repositorio de investigación publicado por WUrbane que agrupa 42 modelos fine-tuned de 520M de parámetros (799,6M totales, 536,9M sin embeddings) entrenados para estudiar cómo distintos optimizadores (AdamW y Muon) afectan al razonamiento y al enlace de variables (variable binding). Cada subcarpeta corresponde a un "brazo" experimental: en los brazos de componente, Muon actualiza un subconjunto de matrices ocultas de atención y MLP mientras AdamW actualiza el resto; en los brazos espectrales, todas las matrices ocultas se actualizan con U Σ^p V^T, donde p = 0 equivale a Muon con ortogonalización exacta y p = 1 conserva los valores singulares del momento.
 
-El objetivo del experimento es estudiar que matrices ocultas actualiza Muon (los denominados component arms: k, q o none) y la forma espectral de la actualizacion (spectral arms). Los tres checkpoints comparten el mismo numero de pasos (682), la misma semilla de rotacion (k0 / 20261021) y la misma clase de host (H100), variando solo el brazo del optimizador y la tasa de aprendizaje principal, lo que permite aislar el efecto del componente actualizado sobre el resultado del ajuste fino.
+El modelo parte de dos checkpoints preentrenados con 42B tokens (`OptimizerStudy/adamw_520m_4` y `OptimizerStudy/muon_520m_4`) y se fine-tunea durante una época sobre el dataset sintético VarTrace, orientado a problemas de razonamiento generados por reglas. La evaluación RebindEval mide si el modelo ejecuta el cómputo aprendido o depende de la memoria, probándolo con números nuevos (Seen) y con nombres entrenados trasladados a roles que nunca ocuparon (Rebind).
 
-Por su naturaleza, es un artefacto de investigacion mas que un modelo listo para produccion: el repositorio pesa 9,6 GB (los tres checkpoints completos), no declara licencia, idiomas ni pipeline, y no incluye resultados de evaluacion en la model card. Resulta relevante para quienes investigan optimizadores de segundo orden o variantes de Muon en modelos pequenos, no para despliegues de usuario final.
+Su relevancia es metodológica: no es un modelo de producción, sino un artefacto de investigación para comparar optimizadores a escala 520M con arquitectura Llama (32 capas, hidden size 1.024, MLP 4.096, 16 cabezas). El repo ocupa 134,4 GB y contiene 42 subcarpetas de modelos en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (AutoModelForCausalLM); detalles internos no disponibles |
-| Parametros totales | 520M (segun el nombre del repositorio) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Llama (transformer denso), 32 capas, hidden size 1.024, MLP 4.096, 16 cabezas |
+| Parametros totales | 799,6M (536,9M sin embeddings) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin indicacion de variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | inglés (en) |
+| Licencia | other / base-model-terms |
+| Formato de pesos | safetensors |
+| Pipeline | text-generation |
+| Libreria | transformers |
+| Dataset de fine-tuning | WUrbane/vartrace-v1 |
+| Modelos base | OptimizerStudy/adamw_520m_4, OptimizerStudy/muon_520m_4 |
+| Tamano del repo | 134,4 GB (42 subcarpetas) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna (numero de capas, dimension oculta, atencion, tokenizador). Lo que si se documenta es el proceso de ajuste fino: cada checkpoint parte de un modelo base preentrenado con AdamW o Muon, y se afina durante 682 pasos con una de tres configuraciones de "arm" del optimizador Muon. El brazo `k` y el brazo `q` usan una tasa de aprendizaje principal de 1e-4, mientras que el brazo `none` (sin actualizacion de esas matrices por Muon) usa 3e-6, lo que sugiere que en ese caso el ajuste recae sobre otros parametros. Todos los experimentos se ejecutaron en H100 con precision matmul tf32 y la misma semilla (k0 / 20261021), lo que hace comparables los tres checkpoints entre si.
+La arquitectura es un transformer denso tipo Llama con 32 capas, dimensión oculta de 1.024, tamaño de MLP de 4.096 y 16 cabezas de atención. Los checkpoints base se preentrenaron con 42B tokens, uno con AdamW y otro con Muon, y después se fine-tunearon durante una época sobre VarTrace, un dataset sintético de problemas de razonamiento generados por reglas.
 
-La innovacion tecnica del repositorio no esta en el modelo sino en la metodologia: aislar el efecto de que matrices actualiza Muon y de la forma espectral de la actualizacion, manteniendo constante el resto de hiperparametros. Cada subcarpeta incluye un `EXPORT.json` con hiperparametros, hashes y modelo base, lo que facilita la reproducibilidad. No se documentan volumen de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO.
+La innovación técnica está en el diseño experimental del optimizador. En los brazos de componente, Muon actualiza un subconjunto de las matrices ocultas (W_Q, W_K, W_V, W_O, gate, up, down o combinaciones) y AdamW el resto, cubriendo desde el 0 % (AdamW puro) hasta el 100 % (Muon puro) de los parámetros ocultos. En los brazos espectrales, todas las matrices ocultas se actualizan con U Σ^p V^T a partir de la SVD del momento, con p = 0 (ortogonalización exacta, equivalente a Muon) y p = 1 (conservando los valores singulares). Las tasas de aprendizaje varían según el brazo: 3e-5 o 3e-6 para el brazo `none`, 1e-3 para AdamW y 1e-4 para Muon en el resto de brazos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva como modelo causal estandar de transformers (`AutoModelForCausalLM`).
-- Capacidad de ajuste fino y evaluacion comparativa de optimizadores (proposito principal del artefacto).
-- No se documentan capacidades especificas de razonamiento, codigo, matematicas, vision, tool calling, agentes o modo thinking.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto en inglés con arquitectura Llama de 520M de parámetros.
+- Razonamiento sobre problemas sintéticos generados por reglas (tarea VarTrace).
+- Evaluación de enlace de variables (variable binding): el modelo se prueba con números nuevos (Seen) y con nombres entrenados reasignados a roles nuevos (Rebind).
+- Capacidad de comparación de optimizadores: cada subcarpeta representa una configuración distinta de AdamW/Muon o de actualización espectral.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües: solo inglés según la model card.
 
 ## Casos de uso
 
-- Investigacion de optimizadores: comparar el efecto de los brazos k, q y none de Muon sobre el mismo modelo base y presupuesto de pasos, usando los tres checkpoints como condiciones experimentales controladas.
-- Reproducibilidad de experimentos: el `EXPORT.json` de cada subcarpeta permite reconstruir hiperparametros, hashes y modelo base para replicar el ajuste fino en H100 con tf32.
-- Estudio de la forma espectral de las actualizaciones: analizar como cambia el espectro de pesos entre brazos para entender la dinamica de Muon frente a AdamW en modelos de 520M.
-- Punto de partida para ajuste fino posterior: cargar uno de los checkpoints con `from_pretrained(repo, subfolder=...)` y continuar el entrenamiento en una tarea concreta, aprovechando que ya esta en formato transformers.
-- Docencia y formacion: usar un modelo pequeno (520M) para ilustrar en clase el impacto de la eleccion de optimizador sin requerir infraestructura grande.
-- Evaluacion de infraestructura: medir throughput y latencia de inferencia de un modelo de 520M en H100 con tf32 como referencia para experimentos mayores.
+- Investigación sobre optimizadores: comparar cómo AdamW y Muon afectan al rendimiento en razonamiento y enlace de variables usando los 42 brazos como condiciones experimentales controladas.
+- Estudio de generalización vs. memorización: usar la evaluación RebindEval (Seen vs. Rebind) para medir si el modelo ejecuta el cómputo aprendido o depende de la memoria de los datos de entrenamiento.
+- Análisis de actualizaciones espectrales: evaluar el efecto de conservar o no los valores singulares del momento (p = 0 vs. p = 1) en la capacidad de rebinding.
+- Reproducción de experimentos: los checkpoints base y el dataset VarTrace permiten reproducir el pipeline de fine-tuning con tasas de aprendizaje documentadas por brazo.
+- Ablaciones por componente: aislar el efecto de Muon en matrices concretas (atención Q/K/V/O, MLP gate/up/down) para estudiar qué componentes concentran la diferencia entre optimizadores.
+- Benchmarking metodológico: servir como referencia para diseñar nuevos benchmarks de razonamiento con problemas generados por reglas y evaluaciones de reasignación de variables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia la sección "Why the Deficit Arises" del paper y el apéndice "Update-Level Interventions", pero no incluye cifras concretas de MMLU, HumanEval, GSM8K ni de RebindEval en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 520M en fp16 se situaria en torno a 1-1,5 GB de pesos mas overhead de activaciones y cache KV, pero es una estimacion no confirmada por el autor.
-- GPU recomendadas: el autor entreno en H100; para inferencia, cualquier GPU con al menos unos pocos GB de VRAM deberia bastar, aunque no se documenta.
-- Cabe en GPU consumer: previsiblemente si (RTX 3060 12 GB, RTX 4090, etc.), sin confirmacion del autor.
-- Opciones de despliegue: transformers (soporte oficial segun la model card); vLLM, llama.cpp, Ollama o TGI no estan confirmados para este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 799,6M de parámetros en fp16 serían aproximadamente 1,6 GB de pesos, más overhead de activaciones y KV cache.
+- GPU recomendadas: no disponible en la documentación; por tamaño, cabría en GPUs consumer como RTX 3090 o RTX 4090.
+- Cabe en GPU consumer: sí, por el tamaño del modelo (520M), aunque no se documentan requisitos oficiales.
+- Opciones de despliegue: transformers (librería declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Nota: el repo completo ocupa 134,4 GB por contener 42 subcarpetas de modelos; el despliegue de un brazo concreto requiere solo los pesos de esa subcarpeta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| WUrbane/vartrace-optimizer-arms-520m | 520M | no disponible | no disponible | Experimentos de optimizador (Muon vs AdamW) |
-| Modelos base `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` | no disponible | no disponible | no disponible | Bases preentrenadas de las que parten estos checkpoints |
-| Alternativas de 500M-1B de proposito general | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vartrace-optimizer-arms-520m | 799,6M totales (536,9M sin embeddings) | no disponible | no disponible | other / base-model-terms | Hugging Face (42 subcarpetas) |
+| OptimizerStudy/adamw_520m_4 | 520M (checkpoint base) | no disponible | no disponible | no disponible | Hugging Face |
+| OptimizerStudy/muon_520m_4 | 520M (checkpoint base) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de informacion suficiente para una comparativa cuantitativa con modelos de la misma categoria.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: no es un modelo pensado para produccion ni para uso de usuario final.
-- Sin licencia declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de cualquier despliegue.
-- Sin idiomas ni pipeline declarados: se desconoce el rendimiento real en tareas de generacion.
-- Sin benchmarks: no hay evidencia publicada de calidad del modelo en MMLU, HumanEval, GSM8K u otras tareas.
-- Riesgo de alucinacion: inherente a cualquier modelo causal de este tamano; no se documenta mitigacion.
-- Sesgos: no documentados por el autor.
-- Repositorio pesado (9,6 GB) por contener tres checkpoints completos; conviene descargar solo la subcarpeta necesaria.
-- Fecha de creacion futura (2026-11-25) en los metadatos de Hugging Face, lo que puede indicar manipulacion de metadatos o un error; conviene verificar la procedencia antes de usarlo.
-- Cero descargas y cero likes: no hay validacion de la comunidad.
+- Modelo de investigación: no está pensado para uso en producción ni para tareas generales de generación de texto.
+- Idioma limitado al inglés según la model card.
+- Licencia "other" con términos de modelo base (base-model-terms): es necesario revisar las condiciones del modelo base antes de cualquier uso comercial.
+- Riesgo de alucinación no evaluado en la información disponible; el entrenamiento sobre datos sintéticos generados por reglas puede limitar la generalización fuera de la tarea VarTrace.
+- Longitud de contexto no documentada, lo que impide planificar despliegues con ventanas largas.
+- No se documentan sesgos conocidos, cuantizaciones soportadas ni opciones de despliegue optimizadas.
+- El repo contiene 42 modelos en subcarpetas; es necesario seleccionar el brazo experimental concreto y no cargar el repositorio completo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/WUrbane/vartrace-optimizer-arms-520m
-- Modelos base referenciados en la model card: `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` (no se proporcionan URLs directas)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Página del proyecto RebindEval: https://wenbinwang12.github.io/RebindEval/
+- Repositorio de código: https://github.com/WenbinWang12/RebindEval
+- Colección de modelos RebindEval: https://huggingface.co/collections/WUrbane/rebindeval-models-6b02e99f64daa99e5a95a36a
+- Dataset VarTrace: https://huggingface.co/datasets/WUrbane/vartrace-v1
+- Registros de evaluación: https://huggingface.co/datasets/WUrbane/rebindeval-results
+- Modelo base AdamW: https://huggingface.co/OptimizerStudy/adamw_520m_4
+- Modelo base Muon: https://huggingface.co/OptimizerStudy/muon_520m_4

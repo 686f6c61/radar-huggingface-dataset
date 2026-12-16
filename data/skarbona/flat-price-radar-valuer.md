@@ -2,90 +2,97 @@
 
 ## Resumen
 
-flat-price-radar-valuer es un ajuste fino (fine-tuning) del modelo meta-llama/Llama-3.2-3B, publicado por el usuario skarbona en Hugging Face. Se trata de un modelo derivado entrenado mediante SFT (supervised fine-tuning) con la librería TRL de Hugging Face, según declara la propia model card. El nombre sugiere una especialización en valoración de precios inmobiliarios ("flat price radar valuer"), aunque la model card no documenta el conjunto de datos ni la tarea concreta de entrenamiento.
+Flat Price Radar valuer es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base Llama 3.2 3B de Meta, desarrollado por el usuario skarbona. Su proposito es estimar el precio de oferta por metro cuadrado (en zlotys polacos, zł) de pisos nuevos en la ciudad de Wroclaw, Polonia, a partir de una descripcion del inmueble, los pisos mas similares de su misma promocion inmobiliaria y los de promociones cercanas, junto con sus precios de oferta publicados.
 
-El modelo hereda la arquitectura transformer decoder-only de Llama 3.2 3B, con aproximadamente 3.200 millones de parámetros y una ventana de contexto de 128.000 tokens (característica de la familia Llama 3.2). Al ser un derivado de un modelo base con licencia Llama 3.2 Community License, las condiciones de uso vienen determinadas por dicha licencia, aunque el campo de licencia del repositorio no está cumplimentado.
+El adaptador forma parte del proyecto Flat Price Radar, que monitoriza los precios de oferta que las promotoras publican en dane.gov.pl. La propuesta es interesante porque demuestra que un adaptador de bajo coste (entrenado en una GPU T4 de Google Colab en 2 horas 16 minutos sobre 9.338 pisos) puede acercarse al rendimiento de un LLM comercial con recuperacion (gpt-6-luna) en una tarea vertical de valoracion inmobiliaria, eliminando el coste por inferencia asociado a la API.
 
-Su relevancia es limitada en el momento de publicación: cero descargas, cero likes y una model card mínima que no aporta detalles sobre datos de entrenamiento, evaluación ni rendimiento. Resulta útil únicamente como ejemplo de pipeline de SFT con TRL sobre Llama 3.2 3B, no como modelo listo para producción sin una evaluación adicional por parte del usuario.
+El modelo tiene un tamano de repositorio de 0,1 GB, usa la libreria PEFT y se distribuye bajo la licencia llama3.2, lo que implica que su uso esta sujeto a los terminos del modelo base, que ademas esta restringido (gated) en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2), ajustado con SFT |
-| Parametros totales | ~3.200 millones (heredados de Llama-3.2-3B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada de Llama-3.2-3B; no verificada en este ajuste) |
-| Tipos de cuantizacion | no disponible en el repositorio (pesos en safetensors, probablemente fp16/bf16); cuantizaciones GGUF/AWQ no publicadas |
-| Idiomas soportados | no disponibles (se heredan los de Llama 3.2, oficialmente 8 idiomas: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
-| Licencia | no disponible en el campo del repositorio; el modelo base se rige por Llama 3.2 Community License |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,1 GB (posiblemente solo adaptadores LoRA o pesos parciales) |
-| Libreria | transformers |
-| Framework de entrenamiento | TRL 1.20.0, Transformers 5.27.1, PyTorch 2.14.1+cu130, Datasets 5.2.0, Tokenizers 0.23.3 |
+| Arquitectura | Transformer decoder-only (Llama 3.2 3B) con adaptador LoRA (rank 32, alpha 64, dropout 0,1) en las capas de atencion |
+| Parametros totales | No disponible (el adaptador LoRA se anade sobre Llama 3.2 3B, cuyos parametros totales no se detallan en la informacion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QLoRA (base en 4 bits durante el entrenamiento); no se detallan cuantizaciones de inferencia |
+| Idiomas soportados | Ingles (en) y polaco (pl) |
+| Licencia | llama3.2 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama-3.2-3B, un transformer decoder-only con atención por grupos (GQA) y RoPE, entrenado originalmente por Meta sobre billones de tokens. Sobre esta base se aplicó un ajuste supervisado (SFT) mediante TRL, la librería de Hugging Face para entrenamiento con transformers. La model card no especifica si se entrenaron todos los parámetros o solo adaptadores, ni el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO posteriores.
+El modelo es un adaptador LoRA de rango 32 (alpha 64, dropout 0,1) aplicado sobre las capas de atencion de Llama 3.2 3B. El entrenamiento se realizo con QLoRA, manteniendo el modelo base cuantizado en 4 bits, en una GPU T4 de Google Colab durante 2 horas y 16 minutos, con una sola epoca sobre 9.338 pisos listados antes de abril de 2026 del dataset `skarbona/flat-price-radar-prompts`. La tasa de aprendizaje fue de 1e-4 con un schedule coseno, y la funcion de perdida solo computa el token del precio (no el resto del prompt). El notebook de entrenamiento esta publicado en el repositorio del proyecto.
 
-El tamaño del repositorio (0,1 GB) es llamativamente pequeño para un modelo de 3.200 millones de parámetros en fp16 (que ocuparía unos 6,4 GB). Esto sugiere que el repositorio podría contener únicamente adaptadores LoRA/PEFT o pesos en algún formato comprimido, aunque no hay confirmación en la información disponible. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal u otras).
+La innovacion principal no es arquitectonica sino de dominio: el prompt se construye de forma estructurada con la descripcion del piso, los pisos mas similares de su misma promocion y los de promociones cercanas, junto con sus precios de oferta previos. El adaptador aprende a predecir el precio por metro cuadrado en zł directamente a partir de ese contexto recuperado, funcionando como un valuador especializado con retrieval integrado en el prompt.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada de Llama 3.2 3B.
-- Razonamiento básico y respuesta a instrucciones conversacionales (formato chat con roles user/assistant, según el ejemplo de la model card).
-- Capacidad multilingüe heredada del modelo base (oficialmente 8 idiomas en Llama 3.2).
-- Posible especialización en valoración de precios inmobiliarios por el nombre del modelo, aunque no documentada.
-- Soporte de tool calling / function calling: no documentado en este ajuste (el modelo base Llama 3.2 lo soporta, pero el SFT podría haber degradado esta capacidad).
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto especializada en valoracion de precios de oferta de pisos nuevos en Wroclaw.
+- Prediccion de precio por metro cuadrado (zł/m²) a partir de descripcion del inmueble y contexto de comparables.
+- Razonamiento sobre contexto estructurado de comparables (pisos similares de la misma promocion y de promociones cercanas).
+- Soporte multilingue limitado a ingles y polaco.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidad de inferencia determinista con `do_sample=False` y generacion corta (`max_new_tokens=4`), lo que sugiere que el modelo emite directamente el valor numerico del precio.
 
 ## Casos de uso
 
-- Prototipado de valoración inmobiliaria: usar el modelo como generador de estimaciones o explicaciones de precios a partir de descripciones de inmuebles, siempre con validación humana y datos externos, dado el nombre del modelo.
-- Experimentación con pipelines de SFT: sirve como referencia de cómo TRL y Transformers pueden ajustar Llama 3.2 3B y publicar el resultado en Hugging Face.
-- Generación de texto conversacional en prototipos: integrarlo en un pipeline de `transformers` para pruebas de concepto de chatbots, con la cautela de que no hay evaluación publicada.
-- Fine-tuning adicional: al ser un checkpoint de 3B, puede servir como punto de partida para nuevos ajustes con datasets propios.
-- Investigación sobre degradación de capacidades: útil para estudiar cómo un SFT pequeño afecta a las capacidades del modelo base (tool calling, multilingüismo, etc.).
-- Docencia y demostraciones: ejemplo didáctico de model card generada automáticamente y de buenas prácticas de documentación (o de su ausencia).
+- Valoracion automatizada de pisos nuevos en Wroclaw: el modelo recibe la descripcion del inmueble y los comparables recuperados, y devuelve el precio de oferta por m² en zł, sirviendo como estimador de referencia para compradores o analistas.
+- Monitorizacion de precios de promotoras: integrado en un pipeline que procesa los precios publicados en dane.gov.pl, el adaptador permite generar valoraciones de referencia para detectar desviaciones o cambios de estrategia de precios.
+- Analisis de mercado inmobiliario local: al ejecutarse en local sin coste por inferencia, permite valorar grandes volumenes de pisos de forma periodica (el proyecto lo compara con XGBoost reentrenado mensualmente).
+- Deteccion de anomalias en listados: comparar el precio de oferta publicado con la valoracion del adaptador para senalar pisos potencialmente sobrevalorados o infravalorados.
+- Investigacion academica o prototipado en valoracion inmobiliaria con LLMs: el adaptador y su notebook de entrenamiento sirven como ejemplo reproducible de QLoRA aplicado a un dominio vertical con retrieval en el prompt.
+- Evaluacion comparativa de metodos de valoracion: el proyecto publica una comparativa frente a XGBoost y a un LLM comercial con retrieval, por lo que el adaptador puede usarse como baseline local en estudios de metodologia.
+- Despliegue en entornos con restricciones de privacidad o coste: al ser un adaptador local sobre Llama 3.2 3B, evita enviar datos de inmuebles a APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados publicados en la model card miden el error mediano del precio de oferta por m² en pisos listados despues de los usados en entrenamiento:
+
+| Valoracion | Abril a junio 2026 | Desde julio 2026 (test) | Test, nuevas promociones | Test, sesgo |
+|---|---|---|---|---|
+| XGBoost | 4,4% | 10,4% | 13,0% | -5,0% |
+| LLM con retrieval (gpt-6-luna) | 4,3% | 7,1% | 9,4% | +0,0% |
+| Mezcla de ambos (valoracion del radar) | 3,8% | 6,8% | 9,0% | -1,0% |
+| Este adaptador | 5,0% | 7,6% | 9,3% | -4,0% |
+
+XGBoost se reentrena mensualmente con los mismos pisos; el LLM recibe los mismos prompts; la mezcla es una media geometrica ponderada (80% LLM, 20% XGBoost). El adaptador se acerca al LLM con retrieval sin coste por valoracion, pero requiere GPU. El adaptador aprendio los precios hasta marzo de 2026 y en los meses de test sus estimaciones son un 4% demasiado bajas, porque los pisos nuevos se han listado mas caros desde entonces.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: ~6,4 GB para los pesos de 3B, más overhead de KV cache (crece con la longitud de contexto).
-- VRAM estimada en cuantización 8 bits: ~3,5 GB; en 4 bits (si se generan pesos GGUF/AWQ, no publicados): ~2 GB.
-- GPU recomendadas: NVIDIA RTX 3090/4090 (24 GB) para fp16 con contexto largo; A100 40/80 GB o H100 para despliegues con contexto de 128K y concurrencia.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB o superiores en fp16 con contexto moderado; en 8 GB con cuantización.
-- Opciones de despliegue: `transformers` (pipeline), vLLM, TGI, llama.cpp/Ollama (requiere convertir los pesos a GGUF, no publicado), así como `text-generation-inference`.
-- Latencia y throughput: no disponibles; no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de Llama 3.2 3B en bfloat16, se estima un requisito en torno a 6-8 GB de VRAM, aunque la informacion proporcionada no lo confirma.
+- GPU recomendadas: no disponible; el entrenamiento se realizo en una GPU T4 de Google Colab.
+- Cabe en GPU de consumo: no confirmado en la informacion, aunque el tamano del modelo base (3B) sugiere compatibilidad con GPUs de consumo de gama media-alta.
+- Opciones de despliegue: la model card muestra uso con `transformers` y `peft` (`AutoPeftModelForCausalLM`), con `device_map="auto"` y `dtype=torch.bfloat16`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento (error mediano test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| skarbona/flat-price-radar-valuer | ~3,2B | 128K (heredado) | no disponible (base: Llama 3.2 Community License) | Hugging Face, 0 descargas | SFT sin documentar |
-| meta-llama/Llama-3.2-3B | ~3,2B | 128K | Llama 3.2 Community License | Hugging Face, ampliamente usado | Modelo base oficial de Meta |
-| Qwen2.5-3B | ~3,1B | 32K (128K en variantes) | Apache 2.0 | Hugging Face | Alternativa abierta con licencia permisiva |
-| Phi-3.5-mini | ~3,8B | 128K | MIT | Hugging Face | Buen rendimiento en razonamiento y código |
+| Flat Price Radar valuer (este adaptador) | Adaptador LoRA sobre Llama 3.2 3B | No disponible | 7,6% | llama3.2 | Hugging Face (requiere aceptar licencia del base) |
+| LLM con retrieval (gpt-6-luna) | No disponible | No disponible | 7,1% | No disponible | API comercial |
+| XGBoost (proyecto) | No aplica | No aplica | 10,4% | No disponible | Entrenamiento propio |
+| Mezcla LLM + XGBoost (radar) | No disponible | No disponible | 6,8% | No disponible | Proyecto Flat Price Radar |
 
 ## Limitaciones y advertencias
 
-- Model card mínima: no se documentan datos de entrenamiento, evaluación ni intención de uso; el modelo no es apto para producción sin evaluación propia.
-- Riesgo elevado de alucinación: al ser un SFT sobre Llama 3.2 3B sin datos de evaluación, no hay garantía de fidelidad en las respuestas.
-- Sesgos heredados del modelo base (Llama 3.2), incluyendo sesgos de género, culturales y lingüísticos; el SFT podría amplificarlos si el dataset era sesgado.
-- Licencia no especificada en el repositorio: es imprescindible verificar las condiciones de la Llama 3.2 Community License antes de cualquier uso comercial, ya que el modelo base la impone.
-- Tamaño del repositorio (0,1 GB) inconsistente con un modelo de 3B completo: posible que solo contenga adaptadores o pesos incompletos; verificar antes de cargar.
-- Contexto de 128K heredado pero no verificado tras el SFT; el rendimiento en contextos largos puede degradarse.
-- Idiomas: no documentados; el SFT podría haber reducido el multilingüismo del modelo base.
-- Sin métricas, sin demos y con cero descargas: no hay evidencia de la comunidad sobre su calidad.
+- El modelo valora precios de oferta de pisos nuevos en Wroclaw segun las listas de precios de promotoras, no los precios de venta reales.
+- El prompt debe construirse exactamente como lo hace el proyecto: mediante `prompts` en `flat_price_radar.llm_valuation` y `as_prompt` en `flat_price_radar.fine_tuning`. Un formato distinto degrada la calidad de la prediccion.
+- Sesgo temporal: el adaptador aprendio precios hasta marzo de 2026 y en los meses de test subestima un 4% porque los pisos nuevos se han listado mas caros desde entonces.
+- El modelo base `meta-llama/Llama-3.2-3B` esta restringido (gated) en Hugging Face: es necesario aceptar su licencia antes de usarlo.
+- La licencia llama3.2 impone restricciones de uso comercial derivadas del modelo base; conviene revisar los terminos de Meta antes de un despliegue productivo.
+- Riesgo de alucinacion no evaluado en la informacion disponible; al ser un modelo de generacion de texto, puede producir valores numericos plausibles pero incorrectos fuera de la distribucion de entrenamiento.
+- Cobertura geografica y de dominio muy acotada (Wroclaw, pisos nuevos); no es un modelo generalista.
+- Idiomas limitados a ingles y polaco.
+- Requiere GPU para ejecutarse, a diferencia de XGBoost, lo que condiciona el coste de despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/skarbona/flat-price-radar-valuer
+- Modelo en Hugging Face: https://huggingface.co/skarbona/flat-price-radar-valuer
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B
-- TRL (framework de entrenamiento): https://github.com/huggingface/trl
-- Documentación de TRL: https://huggingface.co/docs/trl
-- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
+- Dataset de prompts: https://huggingface.co/datasets/skarbona/flat-price-radar-prompts
+- Repositorio del proyecto: https://github.com/Skarbona/flat-price-radar
+- Notebook de entrenamiento: https://github.com/Skarbona/flat-price-radar/blob/main/notebooks/09_fine_tune_on_colab.ipynb
+- Fuente de datos de precios: https://dane.gov.pl

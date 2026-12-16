@@ -2,121 +2,110 @@
 
 ## Resumen
 
-Halo-muse-hiring-decisions es un adaptador LoRA de rango 16 desarrollado por el equipo praxelhq para la competición White Circle Halo. Se construye sobre el modelo base meta-models/Muse-Glimmer-30B (revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`) y está especializado en una tarea muy concreta: puntuar menús de acciones definidos por el llamante ante preguntas sobre un único requisito de una oferta de empleo. Cada acción recibe una probabilidad, lo que permite al sistema decidir si conviene solicitar un dato faltante del candidato, leer un documento de la vacante o emitir un veredicto cuando la regla y los hechos lo permiten.
+`praxelhq/halo-muse-hiring-decisions` es un adaptador LoRA (PEFT) sobre el modelo base `meta-models/Muse-Glimmer-30B`, desarrollado por el equipo Praxel HQ para la competición White Circle Halo. No es un modelo generativo de propósito general: es un clasificador de decisiones que puntúa un menú de acciones definido por el llamante ante una pregunta sobre un requisito concreto de una oferta de empleo. Cada acción recibe una probabilidad, permitiendo al sistema pedir un dato faltante del candidato, consultar el documento de la vacante o emitir un veredicto cuando la regla y los hechos lo respaldan.
 
-El modelo no es un asistente conversacional generalista ni un generador de texto libre: es un cabezal de decisión entrenado con SFT supervisado sobre 1.792 decisiones ShARC adaptadas y 256 ejemplos ficticios de contratación. Su relevancia radica en que demuestra un patrón de uso de modelos grandes como evaluadores de acciones estructuradas en dominios de cumplimiento normativo y recursos humanos, con métricas reproducibles y trazas interactivas publicadas. El repositorio ocupa 1,3 GB e incluye el adaptador original en la raíz y una variante exploratoria bajo `variants/benefit-1701/`.
+El adaptador se entrenó con SFT (rank-16 LoRA, una época, una sola GPU B200) sobre 1.792 decisiones ShARC adaptadas y 256 ejemplos ficticios de contratación, usando el dataset `praxelhq/halo-hiring-evidence-data`. El checkpoint raíz corresponde a la semilla 1701, designada para publicación antes de comparar resultados; las semillas alternativas y variantes experimentales (Muse Decide, benefit, workplace) se distribuyen en subdirectorios del repositorio.
 
-La información pública no detalla la arquitectura interna del modelo base Muse-Glimmer-30B ni su licencia, por lo que los datos de esta ficha se limitan a lo declarado en la model card y en los artefactos asociados.
+Su relevancia radica en el enfoque de evaluación: en lugar de medir generación libre, mide la capacidad de abstenerse y solicitar evidencia cuando falta información, un comportamiento crítico en flujos de RR. HH. automatizados. El repositorio incluye un cliente autónomo descargable y scripts de evaluación reproducibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base transformer (Muse-Glimmer-30B); rango 16 |
-| Parámetros totales | No disponible (adaptador LoRA; el base se denomina Muse-Glimmer-30B) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Arquitectura | LoRA (PEFT, rank 16) sobre transformer `meta-models/Muse-Glimmer-30B` |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base es de 30B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (librería PEFT) |
-| Modelo base | meta-models/Muse-Glimmer-30B (revisión 1297fd7dfeac4598948a5d15886968435c81c2b7) |
-| Dataset de entrenamiento | praxelhq/halo-hiring-evidence-data |
-| Tamaño del repositorio | 1,3 GB |
-| Fecha de creación | 2026-12-07 |
-| Última actualización | 2026-12-12 |
+| Formato de pesos | safetensors (PEFT) |
+| Libreria | peft |
+| Revision del modelo base | `1297fd7dfeac4598948a5d15886968435c81c2b7` |
+| Tamano del repositorio | 1,3 GB |
+| Dataset de entrenamiento | `praxelhq/halo-hiring-evidence-data` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 entrenado durante una época mediante SFT (supervised fine-tuning) en una única GPU B200. El corpus de entrenamiento combina 1.792 decisiones ShARC adaptadas (incluyendo acciones posteriores a una aclaración) y 256 ejemplos ficticios de contratación. La selección del currículo se realizó mediante una regla de desarrollo evaluada sobre tres semillas; la semilla 1701 fue designada para publicación antes de la comparación y las otras dos obtuvieron 133 y 126 sobre las mismas 160 preguntas de reglas, frente a 127 de la semilla publicada.
+El adaptador es un LoRA de rango 16 entrenado mediante White Circle Halo SFT durante una época sobre una única GPU B200. El modelo base es Muse Glimmer, revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`. El fichero de entrenamiento contiene 1.792 decisiones ShARC adaptadas y 256 ejemplos ficticios de contratación, incluyendo acciones posteriores a una aclaración. Se entrenaron tres semillas con el mismo currículo y se seleccionó la semilla 1701 mediante una regla de desarrollo, con la primera semilla designada para publicación antes de la comparación.
 
-La tarea modelada es la puntuación de un menú de acciones definido por el llamante: el modelo recibe una pregunta sobre un requisito concreto de una oferta y un conjunto de acciones posibles (solicitar un hecho faltante del candidato, leer un documento de la vacante, emitir un veredicto), y devuelve una probabilidad por acción. El repositorio incluye además una variante exploratoria (`variants/benefit-1701/`) con un umbral de aclaración al empleador ajustado sobre publicaciones de desarrollo separadas. La reproducibilidad está documentada: un reentrenamiento limpio de la semilla 1701 en una B200 tardó 424 segundos incluyendo evaluación y obtuvo 126/160, y una repetición HTTP local con los pesos descargados reprodujo las 159 elecciones y probabilidades brutas de ambos conjuntos de benchmark.
+La tarea no es generación de texto libre sino puntuación de un menú de acciones: el modelo asigna probabilidades a acciones como solicitar un hecho del candidato, leer un documento de la vacante o devolver un veredicto. El repositorio documenta variantes adicionales: Muse Decide (entrenada con 1.280 decisiones ShARC y 768 casos ficticios de política), benefit-1701 (experimento sobre términos de empleador) y workplace-1701 (experimento sobre ubicaciones de trabajo). La variante Decide se entrenó con tres semillas desde la misma base, y en 160 decisiones ficticias retenidas obtuvo 143 aciertos frente a 71 del base Muse y 81 del adaptador raíz; las otras dos semillas lograron 147 y 144.
 
 ## Capacidades
 
-- Puntuación de menús de acciones con probabilidades calibradas para preguntas sobre un requisito de empleo.
-- Decisión entre tres tipos de acción: solicitar un hecho faltante del candidato, leer un documento de la vacante o emitir un veredicto.
-- Manejo de acciones posteriores a una aclaración (el modelo puede decidir después de recibir información adicional).
-- Procesamiento de términos de ofertas en tres formatos estandarizados y en texto libre.
-- Capacidad de abstenerse de emitir un veredicto cuando la regla o los hechos no lo soportan (aunque con errores documentados, ver limitaciones).
-- No se declaran capacidades de tool calling genérico, agentes multi-paso, visión, audio ni modo thinking más allá del mecanismo de selección de acciones descrito.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Puntuación de menús de acciones: asigna una probabilidad a cada acción candidata definida por el llamante.
+- Decisión de evidencia: puede elegir entre solicitar un hecho faltante del candidato, leer un documento de la vacante o emitir un veredicto.
+- Razonamiento de dos condiciones: la lógica de entrenamiento combina dos condiciones por pregunta (regla y hechos del solicitante).
+- Abstención ante evidencia ausente: en la variante Decide, de 80 preguntas con evidencia faltante emitió 11 respuestas no respaldadas, diez de ellas rechazos.
+- Lectura controlada: en 100 preguntas BoolQ emparejadas con un segundo pasaje no relacionado acertó 91.
+- Soporte de aclaraciones: el conjunto de entrenamiento incluye acciones posteriores a una aclaración.
+- Capacidad multilingüe: no disponible.
+- Tool calling, agentes y modo thinking: no documentados en la información disponible.
 
 ## Casos de uso
 
-- Triaje de solicitudes de empleo: el modelo evalúa si un candidato cumple un requisito concreto de la vacante y decide si necesita más evidencia antes de emitir un veredicto, lo que permite automatizar la primera fase de cribado con trazabilidad de la decisión.
-- Detección de información faltante en candidaturas: ante una pregunta sobre un requisito, el modelo puede seleccionar la acción de solicitar el dato ausente al candidato en lugar de asumir un valor, reduciendo falsos positivos en procesos de selección.
-- Lectura dirigida de documentos de vacantes: cuando la regla no es explícita en los datos del candidato, el modelo puede optar por consultar el documento de la vacante, integrable en pipelines de extracción documental.
-- Auditoría de cumplimiento en ofertas de empleo: la variante `benefit-1701` con umbral de aclaración al empleador permite verificar términos de publicaciones laborales y solicitar aclaraciones cuando un término queda oculto o ambiguo.
-- Evaluación estructurada de políticas de contratación: el patrón de menú de acciones puntuadas es reutilizable para validar reglas internas de RR. HH. contra expedientes ficticios o históricos.
-- Investigación en evaluación de modelos como decisores: las trazas interactivas y los conjuntos congelados permiten reproducir experimentos de comparación entre modelos (Muse base, Jev, Gemini) sobre las mismas preguntas y menús.
-- Despliegue local controlado: el cliente de inferencia standalone y el servidor HTTP incluidos permiten servir preguntas de elección de texto en local sin dependencia de APIs externas, útil en entornos con requisitos de privacidad.
+- Cribado automatizado de candidatos: el modelo puntúa, ante una pregunta sobre un requisito concreto, si conviene pedir un dato faltante al candidato, consultar el documento de la vacante o emitir veredicto. Es adecuado porque su entrenamiento se centra en la lógica de dos condiciones (regla más hechos).
+- Sistemas de RR. HH. con abstención controlada: en flujos donde la evidencia puede faltar, el adaptador decide solicitar información en lugar de inventar una respuesta, lo que reduce falsos veredictos en producción.
+- Verificación de términos de ofertas de empleo: la variante benefit-1701 responde términos visibles y solicita los ocultos; en 48 publicaciones federales seleccionadas prospectivamente respondió todos los términos visibles y solicitó todos los ocultos.
+- Auditoría de políticas de contratación: la variante Decide permite servir menús de elección locales y reproducir pruebas de política y lectura con el cliente descargable.
+- Evaluación de evidencia documental: el modelo puede integrarse en pipelines que comprueban si una afirmación sobre un requisito está respaldada por el documento de la vacante antes de emitir un veredicto.
+- Investigación reproducible en decisiones estructuradas: el repositorio incluye scripts de evaluación (`ask.py`, `decide_evaluate.py`, `serve.py`) y un cliente con SHA-256 verificable que reproduce 360 elecciones registradas, útil para validar experimentos de decisión.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card (base frente a adaptador):
-
-| Evaluación | Base | Adaptador |
+| Evaluacion | Base | Este adaptador |
 |---|---:|---:|
-| Decisiones de reglas ShARC balanceadas | 113/160 | 127/160 |
-| Decisiones de reglas ShARC congeladas | 196/320 | 241/320 |
+| Decisiones de regla ShARC balanceadas | 113/160 | 127/160 |
+| Decisiones de regla ShARC congeladas | 196/320 | 241/320 |
 | Fixture ficticio de reclutamiento | 34/45 | 35/45 |
-| Primera acción en criterios públicos de Praxy | 31/36 | 33/36 |
-| Respuesta final soportada por evidencia en esos criterios | 30/36 | 27/36 |
-| Comprobación de inferencia WANLI | 66/90 | 64/90 |
-| Respuestas soportadas para vacantes de NYC | 292/384 | 351/384 |
-| Términos de publicación revisados por humanos (test oficial) | 35/63 | 37/63 |
+| Primera accion en criterios publicos de Praxy | 31/36 | 33/36 |
+| Respuesta final respaldada por evidencia en esos criterios | 30/36 | 27/36 |
+| Comprobacion de inferencia WANLI | 66/90 | 64/90 |
+| Respuestas respaldadas para vacantes de NYC | 292/384 | 351/384 |
+| Terminos de publicacion revisados por humanos, test oficial | 35/63 | 37/63 |
 
-Comparaciones adicionales citadas en la model card:
-
-| Evaluación | Adaptador | Jev | Gemini |
-|---|---:|---:|---:|
-| Términos no especificados con respuesta sí/no incorrecta (test externo) | 22/31 | 3 | 1 |
-| Pares completados en 48 publicaciones federales | — | 42/48 | — |
-| Pares consistentes en cuatro órdenes de acciones (benefit-1701) | 44 | 37 | — |
-| Texto libre (benefit-1701 calibrado) | 54/63 | 55/63 | 58/63 |
-| Test oficial de términos revisados (benefit-1701 calibrado) | 54/63 | 55 | 58 |
-
-Un parser de campos específico para los tres formatos estandarizados obtuvo 48/48 en el orden original. El reentrenamiento limpio de la semilla 1701 obtuvo 126/160 en ShARC balanceado en 424 segundos en una B200.
+Las otras dos semillas de entrenamiento obtuvieron 133 y 126 en las mismas 160 preguntas de regla. En la variante Decide, sobre 160 decisiones ficticias retenidas: 143 aciertos frente a 71 del base Muse y 81 del adaptador raíz; las otras dos semillas lograron 147 y 144. En la variante benefit, sobre el test oficial de términos revisados, obtuvo 37/63; con un multiplicador de aclaración ajustado en publicaciones de desarrollo separadas subió a 54/63, con tres conjeturas no respaldadas y cuatro preguntas innecesarias al empleador (Jev 55, Gemini 58). En la variante workplace completó 30 de 35 extractos emparejados, frente a 33 de una regla de texto fija y 34 de Jev.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el adaptador pesa 1,3 GB, pero requiere cargar el modelo base Muse-Glimmer-30B completo.
-- GPU utilizada en entrenamiento: una NVIDIA B200 (entorno Halo Blackwell).
-- GPU recomendadas: no disponibles más allá de la B200 citada; para un base de 30B se necesitaría al menos una GPU de 80 GB en precisión completa, aunque este dato no está confirmado en la documentación.
-- ¿Cabe en GPU de consumo? No disponible; depende del base y de la cuantización, no documentada.
-- Opciones de despliegue: cliente de inferencia standalone incluido en `hiring-client.zip` (commit `100f24e7`, SHA-256 `bcc1980c89b75f1da956841c45525ac254a1ba42fc87c4c59764d202b381ce89`), servidor HTTP local con `python decision_bench/hiring/serve.py --profile posting-clarification`, endpoint POST en `http://127.0.0.1:8787/api/alpha/decisions`.
-- Latencia y throughput: no disponibles; solo se documenta el tiempo de entrenamiento (424 s por época en B200).
+- El adaptador raíz ocupa 1,3 GB en disco, pero la inferencia requiere cargar el modelo base Muse Glimmer de 30B.
+- El entrenamiento se realizó en una única GPU B200; el cliente autónomo se ejecuta en la imagen oficial Halo Blackwell 1.3.0 sobre una B200.
+- VRAM estimada para inferencia: no disponible en la información proporcionada.
+- GPU recomendadas: B200 (documentada para entrenamiento y ejecución del cliente); no se especifican alternativas.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: cliente autónomo `decide-client.zip` con `serve.py` para servir menús de elección locales; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Rendimiento en test oficial (términos revisados) | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| halo-muse-hiring-decisions (este) | LoRA sobre Muse-Glimmer-30B | No disponible | 37/63 (54/63 con variante calibrada) | No disponible | Hugging Face |
-| Jev | No disponible | No disponible | 55/63 | No disponible | Citado en la model card |
-| Gemini | No disponible | No disponible | 58/63 | No disponible | Citado en la model card |
-| Muse-Glimmer-30B (base) | Transformer | No disponible | 35/63 | No disponible | meta-models |
-
-La comparación se limita al benchmark de términos de publicación revisados por humanos y al conjunto de publicaciones federales; no hay datos de MMLU, HumanEval ni GSM8K para estos modelos en la información disponible.
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `praxelhq/halo-muse-hiring-decisions` (adaptador) | LoRA rank 16 sobre base 30B | No disponible | 127/160 ShARC balanceado; 351/384 NYC | No disponible | Hugging Face, 27 descargas |
+| Base Muse Glimmer 30B | 30B | No disponible | 113/160 ShARC balanceado; 292/384 NYC | No disponible | Referenciado como base |
+| Jev | No disponible | No disponible | 55/63 en términos de publicación; 42/48 pares federales | No disponible | Comparativa en la model card |
+| Gemini | No disponible | No disponible | 58/63 en términos de publicación | No disponible | Comparativa en la model card |
 
 ## Limitaciones y advertencias
 
-- El modelo dio una respuesta sí/no incorrecta a 22 de 31 términos no especificados en el test externo, frente a 3 de Jev y 1 de Gemini; tiende a forzar veredictos cuando debería abstenerse.
-- En el conjunto de criterios públicos de Praxy, la respuesta final soportada por evidencia empeoró respecto al base (27/36 frente a 30/36), lo que sugiere sobreajuste a la selección de acciones en detrimento de la respuesta final.
-- La comprobación WANLI también retrocedió (64/90 frente a 66/90 del base).
-- El test oficial ya había sido observado cuando se diseñó la variante calibrada `benefit-1701`, por lo que sus 54/63 no constituyen una evaluación prospectiva limpia.
-- La variante calibrada produjo tres conjeturas no soportadas y cuatro preguntas innecesarias al empleador.
-- La licencia no está declarada, lo que impide confirmar el uso comercial.
-- No se documentan idiomas soportados ni sesgos conocidos; el dominio es exclusivamente de contratación y cumplimiento de ofertas de empleo.
-- El modelo no es un asistente general: fuera del patrón de menú de acciones puntuadas su comportamiento no está caracterizado.
-- El experimento evalúa preguntas sobre un único requisito con historiales de candidatos fabricados; no hay decisiones reales de candidatos involucradas.
-- El uso en producción requeriría validación adicional con datos propios y revisión humana de las decisiones, dado el riesgo de falsos veredictos en contextos de RR. HH.
+- El modelo no es un generador de propósito general: solo puntúa menús de acciones definidos por el llamante.
+- En el test externo de publicaciones, dio incorrectamente una respuesta sí/no a 22 de 31 términos no especificados; Jev dio tres y Gemini una.
+- En la variante Decide, emitió 11 respuestas no respaldadas sobre 80 preguntas con evidencia faltante (diez rechazos).
+- El test ficticio comparte la lógica de dos condiciones de las plantillas de entrenamiento y los controles de lectura son artificiales, por lo que la generalización a dominios reales no está garantizada.
+- El experimento evalúa preguntas sobre un requisito declarado, sin decisiones reales de solicitantes.
+- La respuesta final respaldada por evidencia en criterios públicos de Praxy empeoró respecto al base (27/36 frente a 30/36).
+- La comprobación WANLI también empeoró ligeramente (64/90 frente a 66/90).
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- Idiomas soportados no disponibles.
+- El benchmark original de publicaciones se etiquetó primero con un LLM y luego se revisó a mano, lo que introduce posible sesgo de anotación.
+- En la variante benefit, el multiplicador de aclaración se ajustó en publicaciones de desarrollo separadas, por lo que su rendimiento depende de esa calibración.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/praxelhq/halo-muse-hiring-decisions
+- Variante Muse Decide: https://huggingface.co/praxelhq/halo-muse-hiring-decisions/tree/aba4d35f9200d39b209b5cd221d2915298acd14f/variants/decide-1701
+- Variante workplace: https://huggingface.co/praxelhq/halo-muse-hiring-decisions/tree/72d7ab99293e21faf138c876b915b8d889f3ad9f/variants/workplace-1701
+- Cliente autónomo: https://huggingface.co/praxelhq/halo-muse-hiring-decisions/resolve/main/decide-client.zip
 - Dataset de entrenamiento: https://huggingface.co/datasets/praxelhq/halo-hiring-evidence-data
-- Write-up y trazas interactivas: https://huggingface.co/spaces/praxelhq/halo-hiring-evidence
-- Cliente de inferencia standalone: https://huggingface.co/praxelhq/halo-muse-hiring-decisions/resolve/de65b10dbc0310adafc055f468e616da5cd0eaf6/hiring-client.zip
-- Dataset externo y método: https://github.com/mattmuldoon48/structured-eval-job-postings/tree/aa308f4c7b4c546779330d4814d5e547e265d540
-- Modelo base: meta-models/Muse-Glimmer-30B (revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`)
+- Estudio de decisiones y errores: https://github.com/praxelhq/halo/blob/work/competition/decide-study.md
+- Space con trazas interactivas: https://huggingface.co/spaces/praxelhq/halo-hiring-evidence
+- Dataset externo de evaluación: https://github.com/mattmuldoon48/structured-eval-job-postings/tree/aa308f4c7b4c546779330d4814d5e547e265d540

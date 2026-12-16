@@ -2,90 +2,87 @@
 
 ## Resumen
 
-`ns1703/desklib-ai-text-detector-onnx` es una exportación a ONNX con cuantización dinámica int8 del modelo `desklib/ai-text-detector-v1.01`, un clasificador binario diseñado para detectar si un texto ha sido generado por inteligencia artificial. El autor del repositorio, ns1703, no entrena un modelo nuevo: conserva los pesos originales, los exporta al formato ONNX y los cuantiza para que puedan ejecutarse directamente en el navegador mediante `onnxruntime-web` y `transformers.js`. El resultado es un artefacto de aproximadamente 0,4 GB pensado para inferencia ligera en cliente, sin necesidad de servidor.
+`ns1703/desklib-ai-text-detector-onnx` es un export en formato ONNX con cuantización int8 del modelo `desklib/ai-text-detector-v1.01`, un clasificador binario de texto disenado para detectar si un fragmento ha sido generado por inteligencia artificial. Lo publica el usuario `ns1703` como artefacto derivado, sin cambios en los pesos originales, con el objetivo de ejecutarlo directamente en el navegador mediante `onnxruntime-web` y `transformers.js`.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de despliegue de un detector de texto IA en el edge (navegador), lo que permite verificar contenido sin enviar los textos a un servicio externo. Por otro, sirve de advertencia sobre las limitaciones de los clasificadores de texto IA cuantizados: la propia model card reconoce que la cuantización int8 introduce desviaciones respecto al modelo original.
+El modelo resuelve una tarea concreta de clasificacion de secuencia: recibe `input_ids` y `attention_mask` (int64) y devuelve un tensor `logits` de forma `[batch, 1]`, al que se aplica una sigmoide para obtener la probabilidad de que el texto sea generado por IA. Su relevancia practica radica en que permite desplegar deteccion de texto IA en cliente (sin backend) con un unico fichero de 0,9 GB de repositorio y licencia MIT.
 
-No se dispone de información sobre la arquitectura interna del modelo base, el número de parámetros, la longitud de contexto ni los datos de entrenamiento, ya que la model card del repositorio ONNX no los detalla y no se ha proporcionado la del modelo original. La licencia es MIT, lo que permite uso comercial y modificación con atribución.
+No se dispone de datos sobre arquitectura interna, numero de parametros, longitud de contexto ni idiomas soportados en la informacion proporcionada; el autor solo documenta el proceso de exportacion y cuantizacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `desklib/ai-text-detector-v1.01`; presumiblemente transformer encoder, sin confirmar) |
+| Arquitectura | no disponible (clasificador de secuencia transformer; arquitectura concreta no documentada) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 dinámica (ONNX) |
+| Tipos de cuantizacion | int8 (8 bits) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | ONNX (`onnx/model_quantized.onnx`) |
-| Entradas | `input_ids`, `attention_mask` (int64) |
-| Salida | `logits` [batch, 1]; sigmoide sobre el logit da la probabilidad de texto IA |
-| Tamaño del repositorio | 0,4 GB |
-| Runtime objetivo | `onnxruntime-web` / `transformers.js` (navegador) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base `desklib/ai-text-detector-v1.01`. Por el uso declarado (clasificación de texto con entradas `input_ids` y `attention_mask` y una única salida de logits) y por el ecosistema `transformers.js`, es compatible con un transformer encoder de tipo BERT o similar, pero esto no está confirmado en la información proporcionada.
+La model card no describe la arquitectura del modelo base `desklib/ai-text-detector-v1.01`. Por la firma de entradas y salidas (entradas `input_ids` y `attention_mask` en int64, salida `logits` de forma `[batch, 1]` con sigmoide posterior) se trata de un clasificador binario de secuencia compatible con la libreria `transformers`, exportado a ONNX. El autor indica explicitamente que los pesos son los del modelo original sin modificar, solo convertidos a ONNX y cuantizados a 8 bits, por lo que las salidas presentan pequenas desviaciones respecto al original.
 
-El proceso documentado en este repositorio es únicamente de conversión y compresión: exportación de los pesos originales a ONNX y cuantización dinámica a int8. No se indica ningún reentrenamiento, ajuste fino ni destilación. La model card advierte explícitamente de que la cuantización provoca pequeñas desviaciones en los valores de salida respecto al modelo original, por lo que las probabilidades no son idénticas a las del checkpoint de referencia.
+No se documentan datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de ajuste (RLHF, DPO) ni innovaciones tecnicas. Tampoco se especifica el metodo exacto de cuantizacion (por ejemplo, QDQ estatico o dynamic quantization) ni el conjunto de calibracion empleado.
 
 ## Capacidades
 
-- Clasificación binaria de texto: distingue entre texto generado por IA y texto humano.
-- Salida de probabilidad calibrada mediante sigmoide sobre el logit de salida.
-- Ejecución en navegador mediante `onnxruntime-web` y `transformers.js`, sin backend.
-- Procesamiento por lotes (`batch`) en la dimensión de entrada.
-- Inferencia local: los textos analizados no salen del dispositivo del usuario.
-- No se documentan capacidades de generación, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes; es un clasificador, no un modelo generativo.
-- Capacidades multilingües: no disponibles.
+- Clasificacion binaria de texto: deteccion de contenido generado por IA frente a contenido humano.
+- Salida probabilistica: la sigmoide sobre `logits` proporciona una probabilidad interpretable de texto IA.
+- Ejecucion en navegador: disenado para `onnxruntime-web` y `transformers.js` sin backend.
+- Inferencia sobre lotes: la salida tiene forma `[batch, 1]`, por lo que admite procesamiento por lotes.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni capacidades de agente.
+- No se documenta soporte multilingue ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Detección de texto IA en el navegador: integrar el modelo en una extensión o aplicación web que analice textos pegados por el usuario y devuelva una probabilidad de generación automática sin enviar datos a un servidor, gracias al runtime `onnxruntime-web`.
-- Moderación de contenido en foros y comentarios: clasificar en cliente los mensajes antes de publicarlos y marcar automáticamente aquellos con alta probabilidad de ser generados por IA, reduciendo carga en el backend.
-- Verificación editorial en redacciones: herramienta interna para que editores comprueben la procedencia de borradores recibidos de colaboradores externos, con la ventaja de que el contenido sensible no abandona la máquina del editor.
-- Filtrado de datasets: preprocesar corpus recopilados de la web para descartar muestras con alta probabilidad de ser sintéticas antes de usarlas en entrenamiento o evaluación.
-- Educación y evaluación académica: asistente para docentes que quieran una señal adicional (no concluyente) sobre la autoría de un texto entregado, ejecutándose localmente para preservar la privacidad del alumnado.
-- Demostraciones y prototipos: al ser un ONNX int8 de 0,4 GB con licencia MIT, sirve para montar demos de detección de IA en Spaces de Hugging Face o páginas estáticas sin infraestructura de GPU; de hecho, el autor lo usa en el Space `ns1703/ki-detektor`.
+- Moderacion de contenido en plataformas: filtrar automaticamente publicaciones o comentarios sospechosos de ser generados por IA antes de su publicacion, usando la probabilidad de salida con un umbral configurable.
+- Verificacion en formularios y encuestas: marcar respuestas abiertas que probablemente hayan sido producidas por un modelo generativo, para revisarlas manualmente o excluirlas de analisis estadisticos.
+- Deteccion en cliente sin backend: integrar el modelo en una extension de navegador o en una aplicacion web con `transformers.js`, de modo que el texto del usuario no salga del dispositivo y se preserve la privacidad.
+- Revision academica preliminar: aplicar un primer filtro sobre entregas o articulos para priorizar la revision humana de los casos con mayor probabilidad de texto IA.
+- Analisis de corpus y datasets: etiquetar grandes colecciones de textos antes de entrenar otros modelos, para separar muestras humanas de muestras sinteticas y evitar contaminacion del dataset.
+- Monitorizacion de foros y redes sociales: procesar en lote comentarios y publicaciones para estimar la proporcion de contenido generado por IA en una comunidad a lo largo del tiempo.
+- Control de calidad en generacion de contenido: verificar que textos etiquetados como humanos en un flujo editorial no hayan sido generados por IA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; al ser un ONNX int8 de un clasificador, el grueso del repositorio (0,4 GB) corresponde a los pesos y la inferencia es ligera. No se especifica el tamaño exacto del fichero `model_quantized.onnx`.
-- GPU recomendadas: no aplica; el destino declarado es CPU en navegador mediante WebAssembly/WebGPU a través de `onnxruntime-web`.
-- Compatibilidad con GPU de consumo: irrelevante para el caso de uso previsto; puede ejecutarse en CPU de escritorio o portátil.
-- Opciones de despliegue: `onnxruntime-web` y `transformers.js` en navegador; también es posible usar `onnxruntime` en Python, Node.js o servidores con CPU.
-- Latencia y throughput: no disponibles. Dependerán del tamaño real del modelo, del dispositivo y del backend de ejecución (WASM frente a WebGPU).
+- VRAM estimada: no disponible de forma exacta porque no se documenta el numero de parametros. El repositorio ocupa 0,9 GB y el fichero cuantizado int8 es el artefacto de inferencia; el consumo de memoria en runtime sera del orden del tamano del fichero mas las activaciones.
+- GPU recomendadas: no disponible. El modelo esta pensado para ejecucion en CPU via WebAssembly (navegador) y para ONNX Runtime en CPU; no requiere GPU dedicada.
+- GPU de consumo: irrelevante para el caso de uso previsto; puede ejecutarse en CPU de portatil y en navegador.
+- Opciones de despliegue: `onnxruntime-web` y `transformers.js` en navegador; ONNX Runtime en Python, C++, Java o Node.js; conversiones adicionales a otros runtimes no documentadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre modelos comparables de detección de texto IA en formato ONNX para construir una comparativa con datos verificables. Se indica "no disponible".
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ns1703/desklib-ai-text-detector-onnx | no disponible | no disponible | MIT | ONNX int8 | Este modelo |
-| desklib/ai-text-detector-v1.01 | no disponible | no disponible | MIT (según este repo) | safetensors/transformers | Modelo base sin cuantizar |
-| Alternativas de detección de texto IA | no disponible | no disponible | no disponible | no disponible | No se han identificado en la información proporcionada |
+| `ns1703/desklib-ai-text-detector-onnx` | no disponible | no disponible | Deteccion de texto IA | MIT | ONNX int8, navegador |
+| `desklib/ai-text-detector-v1.01` | no disponible | no disponible | Deteccion de texto IA | MIT (segun el derivado) | Pesos originales en Hugging Face |
+| Otros detectores de texto IA | no disponible | no disponible | Deteccion de texto IA | no disponible | no disponible |
+
+La comparativa se limita al modelo base, ya que no se dispone de especificaciones de alternativas en la informacion proporcionada. La diferencia principal frente al original es el formato: ONNX int8 para navegador frente a pesos originales, con pequenas desviaciones numericas introducidas por la cuantizacion.
 
 ## Limitaciones y advertencias
 
-- La cuantización int8 dinámica introduce desviaciones en los logits y, por tanto, en la probabilidad de salida respecto al modelo original; no debe asumirse equivalencia numérica.
-- Es un clasificador binario: no explica qué fragmentos del texto son sintéticos ni aporta justificación de la decisión.
-- Riesgo de falsos positivos y falsos negativos inherente a los detectores de texto IA; no se han publicado métricas de precisión, recall ni AUC en la información disponible.
-- No se documentan los idiomas de entrenamiento; el rendimiento en castellano es desconocido.
-- No se documenta la longitud máxima de secuencia; textos largos pueden truncarse y degradar la clasificación.
-- No se han publicado datos sobre sesgos del modelo base ni sobre su comportamiento por dominio (código, poesía, texto técnico, etc.).
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución; conviene conservar el aviso de copyright original y los créditos a los autores del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
-- Para producción, tratar la salida como una señal probabilística más, nunca como prueba concluyente de autoría.
+- La cuantizacion int8 introduce desviaciones en las salidas respecto al modelo original, segun advierte el propio autor.
+- No se documenta la arquitectura, el tamano ni el contexto maximo, lo que dificulta estimar el rendimiento y los requisitos de memoria.
+- No se documentan idiomas soportados; el comportamiento en castellano o en textos multilingues es desconocido.
+- Los detectores de texto IA presentan falsos positivos y falsos negativos, especialmente con textos editados, traducidos o generados por modelos no vistos en entrenamiento.
+- No se documenta el dataset de entrenamiento ni el conjunto de evaluacion, por lo que no hay garantias de generalizacion.
+- El modelo es un clasificador: no genera texto ni admite instrucciones; cualquier uso fuera de la clasificacion binaria requiere otro artefacto.
+- La licencia MIT permite uso comercial, pero los derechos del modelo original corresponden a sus autores; conviene revisar la model card de `desklib/ai-text-detector-v1.01` antes de produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ns1703/desklib-ai-text-detector-onnx
+- Modelo en Hugging Face: https://huggingface.co/ns1703/desklib-ai-text-detector-onnx
 - Modelo base: https://huggingface.co/desklib/ai-text-detector-v1.01
-- Space de demostración del autor: https://huggingface.co/spaces/ns1703/ki-detektor
+- Demo (Space): https://huggingface.co/spaces/ns1703/ki-detektor
+- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Transformers.js: https://huggingface.co/docs/transformers.js

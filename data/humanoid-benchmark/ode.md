@@ -2,95 +2,91 @@
 
 ## Resumen
 
-ODE Policy es un modelo de política neuronal para control robótico de humanoides, publicado por el proyecto Humanoid Benchmark bajo el identificador `humanoid-benchmark/ode`. No es un modelo de lenguaje: es un checkpoint de imitación (imitation learning) entrenado para ejecutar una tarea concreta de manipulación y locomoción —recoger un barril de chips de un carrito, caminar hasta un cubo de pedal y depositarlo dentro— sobre el robot Unitree G1 con manos Inspire. La implementación sigue el port de ODE Policy para el G1 del repositorio NTUMARS/ODE-POLICY (rama `real-g1`), sustituyendo el backbone GR00T del port por el codificador de imágenes propio de ODE Policy.
+ODE Policy — Humanoid Benchmark es un conjunto de checkpoints de políticas de imitación para robots humanoides, publicados por el usuario `humanoid-benchmark` en Hugging Face. No es un modelo de lenguaje: es un modelo de control robótico basado en un campo de velocidad ODE (ODE-MLP con FiLM residual) que, a partir del estado proprioceptivo y de dos cámaras RGB, genera acciones de articulación para tareas de manipulación y locomoción del benchmark Humanoid Benchmark.
 
-Técnicamente, el modelo es un ODE-MLP: un campo de velocidad parametrizado por un MLP residual con modulación FiLM de 512 unidades y 4 capas, que integra 64 valores de motion-token mediante Euler explícito, un paso por fila de acción. Dos ResNet18 entrenadas desde cero procesan las vistas `ego_view` y `chest` a resolución 168x224. El conjunto suma 26,5 M de parámetros, de los cuales 22,4 M corresponden a los dos codificadores visuales.
+El paquete agrupa 16 carpetas, cada una correspondiente a una tarea distinta (abrir nevera, cerrar armario, meter un onigiri en el microondas, desatornillar una bombilla, empujar un carrito, etc.) sobre dos robots: Unitree G1 con manos Inspire y Unitree H2 con manos Sharpa. Todas las políticas se entrenaron con un batch global de 512 y 5.000 pasos (8.000 en B6), y el checkpoint evaluado es `step-005000` en todos los casos.
 
-Es relevante ahora porque forma parte del esfuerzo de estandarización de baselines del Humanoid Benchmark: publica no solo pesos, sino el protocolo completo de entrenamiento (receta, curvas de MSE, hashes SHA-256, código exacto y `pip freeze`), lo que permite reproducir el experimento. El checkpoint evaluado está aún pendiente de selección por la evaluación estándar del benchmark.
+Su relevancia es doble: por un lado, es una línea base reproducible del benchmark (formato `hb_baselines/1`, cargable con `evaluation/policy/ODEMLP`), y por otro documenta de forma explícita las recetas de entrenamiento, los datasets de imitación asociados con sus commits y las excepciones de protocolo, lo que facilita la comparación entre políticas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ODE-MLP (campo de velocidad: MLP residual con FiLM, 512 unidades, 4 capas) + 2x ResNet18 (GroupNorm, desde cero) |
-| Parametros totales | 26,5 M (22,4 M en los dos ResNet18) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (sin contexto textual); entrada: estado 44-D + 2 frames RGB 168x224; salida: 16 filas de acción de dimensión 76, se ejecutan 12 por consulta |
-| Tipos de cuantizacion | no disponible (pesos en FP32/BF16 mixto durante entrenamiento; no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
+| Arquitectura | ODE-MLP: campo de velocidad modelado como MLP residual con capas FiLM (existe una variante ODE-DiT en el código, no entrenada aquí) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de política robótica; ventana de observación por paso, no contexto textual) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `model.pt` (PyTorch) + `config.json`, con formato `hb_baselines/1`; carga mediante `evaluation/policy/ODEMLP` |
+| Formato de pesos | formato propio `hb_baselines/1` (checkpoints `step-XXXXXX`), cargable con `evaluation/policy/ODEMLP` |
+| Tamaño del repositorio | 2,2 GB |
+| Entrada G1 (`g1_sonic_dfx6`) | estado de 44 dimensiones (29 ángulos articulares, 6+6 valores medidos de manos Inspire, 3 de gravedad proyectada) + RGB de `ego_view` y `chest` |
+| Entrada H2 (`h2_sharpa`) | estado de 78 dimensiones (`observation.state` de 75 + 3 de gravedad proyectada) + RGB de `head` y `chest` |
+| Robots soportados | Unitree G1 (manos Inspire), Unitree H2 (manos Sharpa) |
+| Tareas incluidas | 16 carpetas (B6, A3, A7, B1, A14, A17, A18, A9, A10, A20, A21, A29, B4, B5, B5 standing start, B8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de difusión/ODE determinista sobre tokens de movimiento. Cada cámara pasa por una ResNet18 independiente entrenada desde cero con GroupNorm; las características visuales se proyectan con `Linear(LayerNorm(...))` a una condición `c` de 512 dimensiones. El estado del robot (44-D: 29 ángulos articulares, 6+6 valores medidos de las manos Inspire y 3 componentes de gravedad proyectada) entra únicamente en el campo de velocidad, no en la condición. Los 64 valores de motion-token constituyen el estado del ODE y se integran con Euler explícito, una fila por paso, partiendo de la fila de acción ejecutada previamente (o de un BOS normalizado a cero en el primer frame). Las manos se generan con una cabeza `Linear-SiLU-Linear` que produce 16x12 valores continuos en unidades normalizadas, recortados a [0,1] por el runner. La pérdida es MSE enmascarado en unidades normalizadas, con pesos 64:12 entre tokens y manos.
+El modelo es una política de imitación que parametriza un campo de velocidad mediante una ODE: la acción se obtiene integrando ese campo, implementado como un MLP residual con modulación FiLM. La variante entrenada en todas las carpetas es ODE-MLP; la ODE-DiT está presente en el código pero no se ha entrenado en esta publicación. La política sigue el port para Unitree G1 de ODE Policy (`NTUMARS/ODE-POLICY`, rama `real-g1` @fd8bec47, Apache-2.0) con el codificador de imagen propio de ODE Policy (main @cea26d94) en lugar del backbone GR00T del port.
 
-El entrenamiento se realizó sobre el dataset `b6-pedal-bin` v6 (542 episodios, 331.577 frames) con batch global de 512 en una única RTX 5090, 8.000 pasos de AdamW (lr 1e-4, betas 0.95/0.999, weight decay 1e-6, warm-up lineal de 500 pasos y decaimiento coseno), EMA estilo Diffusion Policy (power 0.75, max 0.9999) y autocast bf16 en el codificador con la cabeza ODE en FP32. La aumentación incluye el spec v2 de Humanoid Benchmark (15 efectos fotométricos, geométricos, de sensor e iluminación, con uno amplificado a 1.5x por muestra), un sesgo por muestra U(±2°) más ruido N(0, 0.25°) en las 29 articulaciones del cuerpo, y semillas deterministas derivadas de `numpy default_rng([42, torch.initial_seed(), worker id])`. La normalización q01/q99 está almacenada en los pesos.
+El entrenamiento se realizó sobre datasets de episodios expertos alojados en Hugging Face, con commits fijados por tarea. El tamaño de los datasets varía entre 100 episodios (por ejemplo A9, 22.763 fotogramas) y 542 episodios (B6, 331.577 fotogramas). Todas las tareas usan batch global 512 y 5.000 pasos desde cero con schedule coseno, salvo C6 (10.000 pasos) y B6, que se entrenó 8.000 pasos y cuya checkpoint oficial es `step-005000` (por tanto, con el learning rate sin decaer a 0). Esta excepción está registrada en `hb_training/REPRODUCIBILITY.md` (sección 7), `protocol.yaml` y los `protocol.json` de B6.
 
 ## Capacidades
 
-- Control visuomotor de un humanoide Unitree G1 con manos Inspire para una tarea de picking, locomoción y manipulación (B6 pedal bin).
-- Política de imitación condicionada por dos vistas RGB (`ego_view` y `chest`) y por el estado propioceptivo de 44 dimensiones.
-- Generación de chunks de 16 filas de acción de dimensión 76 (64 tokens de movimiento SONIC + 12 valores de mano), con ejecución de 12 filas antes de la siguiente consulta.
-- Integración de ODE determinista con Euler, un paso por fila, lo que da control sobre el coste de inferencia.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No incorpora visión general, audio ni modo de razonamiento explícito (thinking mode).
+- Generación de acciones de control para robots humanoides a partir de observaciones multimodales (estado propioceptivo + dos cámaras RGB).
+- Ejecución de tareas de manipulación: abrir nevera, cerrar armario, cerrar cajón, desatornillar bombilla y botella, verter agua, limpiar mesa, transferir cestas, colocar cojín.
+- Ejecución de tareas de locomoción y cuerpo completo: empujar carrito, empujar silla (incluida variante con inicio de pie), pulsar pedalera con el pie, recoger barril y depositarlo en papelera con pedal.
+- Soporte para dos morfologías distintas (Unitree G1 y Unitree H2) mediante contratos de observación separados (`g1_sonic_dfx6`, `h2_sharpa`, `h2_sharpa_planner`).
+- Integración con el planificador SONIC en la tarea A14 (acción 82).
+- Carga reproducible en el trainer de líneas base de Humanoid Benchmark (`evaluation/baselines/train.py --policy ode_mlp --contract ...`).
+- No dispone de generación de texto, tool calling, razonamiento multi-paso, capacidades multilingües ni modo de pensamiento.
 
 ## Casos de uso
 
-- Baseline de referencia en Humanoid Benchmark: sirve para comparar nuevas políticas sobre la tarea B6 pedal bin con una receta reproducible y métricas de MSE en bucle cerrado pendientes de publicar.
-- Investigación en imitation learning visuomotor: permite estudiar el efecto de la aumentación online spec v2, del sesgo articular U(±2°) y del ruido N(0, 0.25°) sobre la robustez de la política.
-- Estudio de integradores ODE en políticas robóticas: al ser un ODE-MLP con Euler de un paso por fila, facilita experimentos controlados sobre número de pasos, estabilidad y coste computacional frente a alternativas de difusión con múltiples pasos.
-- Reproducción de experimentos: el `protocol.json`, `SHA256SUMS`, `pip freeze` y el código exacto en `code_b4b94d29/` permiten reentrenar y verificar curvas de MSE dentro del ruido entre ejecuciones.
-- Despliegue en el robot real Unitree G1: el modelo está entrenado para el contrato `g1_sonic_dfx6` y ejecuta acciones directamente sobre el hardware con manos Inspire.
-- Análisis de sobreajuste y selección de checkpoints: la curva de MSE en entrenamiento (mínimo en el paso 5.250 con 0,1228, con repunte posterior por las dimensiones de mano) permite estudiar la discrepancia entre MSE offline y tasa de éxito en bucle cerrado.
-- Docencia y divulgación en robótica: el tamaño reducido (26,5 M de parámetros, repo de 0,3 GB) permite ejecutar y modificar el modelo en hardware de consumo.
+- Evaluación de líneas base en Humanoid Benchmark: cargar cada checkpoint con `evaluation/policy/ODEMLP` y ejecutar la evaluación oficial para comparar políticas ODE-MLP frente a otros métodos bajo el mismo protocolo y datasets.
+- Reproducción de experimentos de imitación: reentrenar desde los datasets referenciados (commits fijados) con el mismo batch 512 y schedule coseno para verificar los resultados publicados.
+- Investigación en políticas basadas en ODE: usar ODE-MLP como referencia para medir el impacto de sustituir el MLP residual por ODE-DiT u otras parametrizaciones del campo de velocidad.
+- Desarrollo de control para Unitree G1 en tareas domésticas: reutilizar los checkpoints de A3, A7, A29, B8 o B5 como punto de partida para ajuste fino en entornos de laboratorio con manos Inspire.
+- Control para Unitree H2 con manos Sharpa: emplear A14, A17 y A18 (con observaciones de `head` y `chest`) como base para tareas de destornillado y vertido de líquidos.
+- Estudio de transferencia entre morfologías: comparar el rendimiento de políticas G1 y H2 sobre tareas análogas (por ejemplo, B5 frente a A22) para analizar el efecto de la configuración de sensores y del estado de 44 frente a 78 dimensiones.
+- Análisis de protocolos de entrenamiento: aprovechar la documentación de excepciones (B6 con LR sin decaer, C6 con 10.000 pasos) para estudiar sensibilidad al schedule en tareas largas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye la curva de MSE normalizado en entrenamiento (evaluación sobre 10 episodios de entrenamiento, semilla 1234):
-
-| Paso | 1.000 | 2.000 | 4.000 | 5.000 | 5.250 | 6.000 | 7.000 | 8.000 |
-|---|---|---|---|---|---|---|---|---|
-| nMSE | 0,222 | 0,160 | 0,126 | 0,123 | 0,1228 (mínimo) | 0,126 | 0,131 | 0,1357 |
-
-El repunte tras el paso 5.250 se atribuye a las dimensiones de mano (de 0,529 a 0,629), mientras que la parte de tokens sigue bajando (de 0,047 a 0,043). El MSE offline sobre frames de entrenamiento desciende durante toda la ejecución (0,00672 en el paso 8.000). La columna "Evaluated" del checkpoint de referencia figura como `pending`: la tasa de éxito en bucle cerrado no está publicada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 26,5 M de parámetros en FP32 el peso ronda los 106 MB, más activaciones de dos ResNet18 a 168x224, por lo que debería caber holgadamente en GPUs de consumo con 8 GB o menos.
-- GPU de entrenamiento documentada: una única RTX 5090 con batch 512 y sin acumulación de gradientes, 8.000 pasos.
-- GPU recomendadas para inferencia: cualquier GPU consumer reciente (RTX 3060 en adelante) es suficiente por tamaño; para el robot real se requiere el cómputo embarcado del Unitree G1 o un enlace de inferencia externo.
-- Cabe en GPU de consumo: sí, por el tamaño del modelo; no se documentan requisitos mínimos oficiales.
-- Opciones de despliegue: el runner del Humanoid Benchmark (`evaluation/baselines/train.py --policy ode_mlp --contract g1_sonic_dfx6`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2,2 GB, pero corresponde a 16 carpetas de checkpoints, no al peso de una sola política.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante `evaluation/policy/ODEMLP` y el trainer de líneas base de Humanoid Benchmark (`evaluation/baselines/train.py --policy ode_mlp --contract g1_sonic_dfx6` o `h2_sharpa`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ODE Policy (este checkpoint) | 26,5 M | 2 RGB 168x224 + estado 44-D | B6 pedal bin en Unitree G1 | Apache-2.0 | Pesos y protocolo publicados en HF |
-| ODE-DiT (variante en el mismo código) | no disponible | no disponible | misma familia ODE | Apache-2.0 (código) | Existe en el código, no entrenada aquí |
-| Port ODE-POLICY `real-g1` con backbone GR00T | no disponible | no disponible | Unitree G1 | Apache-2.0 | Repositorio GitHub NTUMARS/ODE-POLICY |
-| Otras políticas del Humanoid Benchmark (`ode_mlp` frente a otros baselines del trainer) | no disponible | no disponible | mismas tareas del benchmark | no disponible | En `evaluation/baselines/train.py` |
+| Modelo | Tipo | Robots | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ODE Policy — Humanoid Benchmark | Política de imitación ODE-MLP | Unitree G1, Unitree H2 | Apache-2.0 | Hugging Face (`humanoid-benchmark/ode`) |
+| ODE Policy (NTUMARS/ODE-POLICY, rama `real-g1`) | Política de imitación ODE con backbone GR00T en el port | Unitree G1 | Apache-2.0 | GitHub |
+| ODE Policy (NTUMARS/ODE-POLICY, main) | Política de imitación ODE con codificador de imagen propio | no disponible | Apache-2.0 | GitHub |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo específico de una única tarea (B6 pedal bin) y un único robot (Unitree G1 con manos Inspire): no generaliza a otras tareas, morfologías ni entornos sin reentrenamiento.
-- El checkpoint de referencia para evaluación figura como `pending`; no hay tasa de éxito en bucle cerrado publicada, por lo que el rendimiento real en el robot no está validado en la documentación.
-- El MSE en entrenamiento repunta tras el paso 5.250 por las dimensiones de mano; el MSE no sustituye a la tasa de éxito en bucle cerrado, de ahí que se evalúen los tres checkpoints (`step-005000`, `step-006000`, `step-008000`).
-- Dependencia de dos cámaras concretas (`ego_view`, `chest`) y de una resolución fija de 168x224; la cámara en tercera persona de los datasets es solo para revisión y nunca es entrada del modelo.
-- La aumentación y la normalización están fijadas en los pesos y en el protocolo; cambios en la distribución de estados o iluminación en producción pueden degradar el comportamiento.
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de acciones fuera de distribución: el runner recorta las manos a [0,1] y el modelo puede producir comandos no válidos ante estados no vistos.
-- No se documentan sesgos demográficos ni lingüísticos por no procesar texto ni imágenes de personas; los sesgos relevantes serían de dominio (condiciones de iluminación, materiales, fondo) presentes en los 542 episodios de entrenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo depende del código de ODE-POLICY (también Apache-2.0) y del Humanoid Benchmark; conviene verificar la licencia de los datasets `b6-pedal-bin` v6 antes de un despliegue comercial.
-- No hay garantías de determinismo bit a bit entre ejecuciones: los kernels de GPU no son deterministas, aunque las curvas se reproducen dentro del ruido entre ejecuciones con la misma semilla (42) y layout.
+- Cada checkpoint está especializado en una única tarea y morfología; no hay evidencia de generalización a tareas no vistas.
+- Las políticas dependen del contrato de observación exacto (`g1_sonic_dfx6`, `h2_sharpa`, `h2_sharpa_planner`); un cambio en el orden o la dimensión del estado o en las cámaras invalida la política.
+- El checkpoint oficial de B6 (`step-005000`) se entrenó con 8.000 pasos y su learning rate no había decaído a 0, por lo que no es directamente comparable con el resto en términos de schedule.
+- Los tamaños de dataset son pequeños (desde 100 episodios y ~22.000 fotogramas), lo que limita la robustez ante variaciones de entorno, iluminación u objetos.
+- No se han publicado métricas de éxito ni benchmarks en la información disponible, por lo que no es posible verificar el rendimiento real de los checkpoints.
+- No se documentan sesgos, riesgos de alucinación ni restricciones de uso comercial más allá de la licencia Apache-2.0.
+- El formato de pesos `hb_baselines/1` es propio del benchmark; no es convertible directamente a formatos estándar sin herramientas del proyecto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/humanoid-benchmark/ode
-- Repositorio ODE-POLICY (NTUMARS): https://github.com/NTUMARS/ODE-POLICY
-- Guía de reproducibilidad de HumanWAM (sección 4.7, ODE): https://github.com/zuo-kuangji/HumanWAM/blob/main/hb_training/REPRODUCIBILITY.md
-- Cita: Jindou Jia et al., ODE Policy (NTUMARS/ODE-POLICY, Apache-2.0)
+- Repositorio ODE Policy (rama `real-g1`): https://github.com/NTUMARS/ODE-POLICY/tree/real-g1
+- Repositorio ODE Policy (main): https://github.com/NTUMARS/ODE-POLICY
+- Documentación de reproducibilidad citada: `hb_training/REPRODUCIBILITY.md` (sección 7), `protocol.yaml` y `protocol.json` de B6 en el repositorio del benchmark.

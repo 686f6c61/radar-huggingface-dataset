@@ -2,117 +2,115 @@
 
 ## Resumen
 
-Bilge-9B-Talimat es un ajuste fino por supervisión (SFT) del modelo base Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM, y adaptado por el usuario independiente DenizDius. Se trata de un modelo de lenguaje de 9.031 millones de parámetros orientado a conversación e instrucciones, con el turco como idioma prioritario y el inglés como secundario. La model card subraya explícitamente que se trata de un trabajo comunitario no oficial, no respaldado ni probado por TÜBİTAK.
+Bilge-9B-Talimat es un ajuste fino de tipo instrucción y conversación sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por el usuario DenizDius (Deniz) como una iniciativa comunitaria independiente, no oficial de TÜBİTAK ni de TÜBİTAK BİLGEM. El modelo tiene 9.031.693.312 parámetros y está orientado al turco como idioma principal, con soporte secundario de inglés. Hereda la arquitectura tipo Qwen3 del modelo base (etiquetado como `qwen3` en los metadatos del Hub) y se publica en formato safetensors con licencia `bilge-community-1.0`.
 
-El modelo parte de la arquitectura Qwen3 del modelo base y aplica un ajuste fino sobre una mezcla de conjuntos de datos turcos (instrucciones, chat, matemáticas, razonamiento y comprensión lectora) combinada con datasets generales en inglés como Tulu-3 y SmolTalk2. El resultado es un modelo conversacional con formato ChatML, pensado para sustituir el comportamiento de completación del modelo base por respuestas de chat coherentes y con mucho menor índice de repetición.
+El modelo ha pasado por un pipeline de alineamiento en varias etapas: ajuste supervisado (SFT) sobre una mezcla de datasets en turco e inglés, seguido de DPO y dos rondas de GRPO. Incorpora capacidades de llamada a herramientas en formato Hermes con etiquetas `tool_call` y un modo de razonamiento opcional activado mediante el sufijo `/think` en el mensaje del usuario. La versión actual (v1.5, actualizada el 15 de diciembre de 2026) convive con la versión anterior v1.4, accesible mediante la rama `v1.4` del repositorio.
 
-Su relevancia actual radica en que cubre un hueco poco poblado: modelos de ~9B con calidad conversacional específicamente en turco, comparado contra otros ajustes finos de la misma base (KTS, Tigin, Mert). La model card publica una batería de benchmarks en turco e inglés que sitúan al modelo en cabeza en varias pruebas de comprensión e instrucciones, aunque por detrás en otras.
+Su relevancia radica en ser uno de los pocos modelos de 9B con entrenamiento intensivo en turco que publica mediciones reproducibles frente a otros ajustes de la misma familia (KTS, Tigin, Mert), con mejoras notables en GSM8K-TR (77,6 % sin ejemplos) y TokSuite (82,8 %) respecto al modelo base y a la versión v1.4.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3, según tags) |
-| Parámetros totales | 9.031.693.312 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 8.192 tokens (configuración recomendada en vLLM); entrenado con secuencias de 4.096 tokens |
-| Tipos de cuantización | bf16 nativo; GGUF en preparación (repo separado Bilge-9B-Talimat-GGUF) |
-| Idiomas soportados | Turco (prioritario), inglés |
-| Licencia | bilge-community-1.0 (licencia "other", enlace a bilge.gov.tr/license) |
-| Formato de pesos | safetensors; GGUF en preparación |
+| Arquitectura | Transformer tipo Qwen3 (heredada de BILGEM-AI/Bilge-9B-base) |
+| Parametros totales | 9.031.693.312 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de vLLM usa `--max-model-len 8192`) |
+| Tipos de cuantizacion | no disponible en la model card; existen versiones GGUF en repositorio separado |
+| Idiomas soportados | turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 (etiquetada como `other` en el Hub) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) del checkpoint Bilge-9B-base, que a su vez se apoya en la arquitectura Qwen3 según los tags del repositorio. No se documenta en la información disponible si hubo fases de RLHF o DPO posteriores al SFT; la model card solo menciona entrenamiento supervisado sobre todos los parámetros del modelo base ("tüm parametreleri ... denetimli ince ayardan geçirilmiştir"), lo que sugiere un ajuste completo y no LoRA.
+El modelo parte de BILGEM-AI/Bilge-9B-base, un transformer decoder-only de 9.031 millones de parámetros con arquitectura etiquetada como `qwen3` en los metadatos del Hub. Sobre ese base se aplicó un ajuste fino completo (todos los parámetros) con una mezcla de datos centrada en turco pero con componentes en inglés. El pipeline de alineamiento documentado consta de tres fases: SFT, DPO y dos rondas de GRPO, lo que indica un entrenamiento por preferencias seguido de optimización con recompensa verificable.
 
-La mezcla de datos combina corpus turcos específicos (Turkce-Atlas-Instruct, Marul-SFT-TR, turkish-chat-sft-v4, turkish-chat-max-25k, Turkish-SFT-Dataset-v1.0, Turkish-CoT-Instruct-Dataset, turkish-math-186k, turkish-general-reasoning-28k, preguntas de examen universitario, TQuAD2, gsm8k-tr) con datasets generales en inglés (openai/gsm8k, MetaMathQA, tulu-3-sft-mixture, smoltalk2). Las secuencias de entrenamiento fueron de 4.096 tokens; no se documenta el número total de tokens vistos ni la composición porcentual exacta. El formato de chat es ChatML y la plantilla viene incluida en el repositorio. Los ajustes de generación recomendados son temperatura 0,6, top_p 0,9 y repetition_penalty 1,0.
+Los datasets empleados en SFT son numerosos y en su mayoría en turco: AlicanKiraz0/Turkce-Atlas-Instruct, MarulAI/Marul-SFT-TR, serhatkagans/turkish-chat-sft-v4, cisimcik/turkish-chat-max-25k, AlicanKiraz0/Turkish-SFT-Dataset-v1.0, AlicanKiraz0/Turkish-CoT-Instruct-Dataset, ituperceptron/turkish-math-186k, ituperceptron/turkish-general-reasoning-28k, yeniguno/turkish-university-entrance-exam-questions, husnu/tquad2, malhajar/gsm8k-tr, BEG19/GSM8K-TR-Math-SFT, zonay/turkish-instruct-50k, egenksban10/tohum-tr-talimat y barandinho/turkish-reasoning-distilled-sft. Se complementan con datasets en inglés y multilingües como openai/gsm8k, meta-math/MetaMathQA, allenai/tulu-3-sft-mixture, HuggingFaceTB/smoltalk2, OpenCoder-LLM/opc-sft-stage2 y bigcode/self-oss-instruct-sc2-exec-filter-50k. Para la llamada a herramientas se usan bilalabic/turkish-tool-calling, atasoglu/turkish-tool-calling-10k y Tuguberk/turkish-hermes-function-calling. No se han publicado en la model card el número total de tokens de entrenamiento ni la composición exacta por fase.
+
+La innovación técnica destacable es la combinación de DPO y dos rondas de GRPO sobre un modelo de 9B entrenado específicamente para turco, junto con un modo de razonamiento opcional que el modelo activa cuando el usuario añade `/think` al final del mensaje, produciendo contenido de razonamiento en etiquetas think antes de la respuesta final. El formato de chat es ChatML y la plantilla viene incluida en el repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en turco e inglés, con formato ChatML.
-- Instrucciones y seguimiento de restricciones (IFEval en inglés: 45,9 % estricto a nivel de prompt, 60,2 % flexible a nivel de instrucción).
-- Razonamiento y conocimiento general en turco (TurkishMMLU 39,7 %, ARC-TR 70,5 %).
-- Comprensión lectora en turco (TQuAD2 incluido en el entrenamiento; Belebele turco 76,7 %, INCLUDE turco 54,9 %).
-- Matemáticas básicas y razonamiento aritmético (GSM8K inglés sin ejemplos 64,7 %, GSM8K-TR 56,5 %).
-- Reducción drástica de bucles de repetición: del 68,1 % en el base al 0,5 % en este ajuste, y respuestas bien terminadas en el 99,6 % de los casos.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generación de texto conversacional multi-turno en turco e inglés.
+- Razonamiento aritmético y matemático, con mejoras sustanciales en GSM8K-TR (77,6 % sin ejemplos) y GSM8K en inglés (74,3 % sin ejemplos).
+- Razonamiento de sentido común y comprensión lectora en turco (ARC-TR, HellaSwag-TR, PIQA-TR, Belebele, INCLUDE, TokSuite, Global PIQA).
+- Llamada a herramientas y function calling: con el parámetro `tools`, el modelo invoca funciones en formato Hermes dentro de etiquetas `tool_call` con payload JSON.
+- Modo de razonamiento opcional: añadiendo `/think` al final del mensaje del usuario, el modelo genera razonamiento interno en etiquetas think antes de responder.
+- Capacidades de agente y razonamiento multi-paso, habilitadas por la combinación de tool calling y modo think.
+- Capacidades multilingües limitadas a turco e inglés.
+- No se documentan capacidades de visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Asistente conversacional en turco para atención al cliente: el modelo mantiene diálogos multi-turno con contexto de hasta 8.192 tokens y un formato ChatML estable, adecuado para integrarse en un backend con vLLM y API compatible con OpenAI.
-- Generación de contenido y resúmenes en turco: su buen rendimiento en Belebele e INCLUDE (comprensión lectora y conocimiento cultural) lo hace útil para tareas de resumen y respuesta sobre documentos turcos.
-- Tutoría educativa en turco: entrenado con preguntas de examen universitario turco (yeniguno/turkish-university-entrance-exam-questions) y con TurkishMMLU como referencia, puede apoyar la resolución guiada de preguntas tipo test y explicaciones.
-- Razonamiento matemático básico en turco e inglés: con GSM8K-TR al 56,5 % y GSM8K inglés al 64,7 % sin ejemplos, sirve para asistentes de problemas aritméticos de nivel escolar, no para matemáticas avanzadas.
-- Chatbot de soporte en inglés con instrucciones estrictas: el 45,9 % en IFEval estricto permite usarlo en flujos donde se requiere cumplir restricciones de formato, aunque conviene validar la salida.
-- Prototipado e investigación en PLN turco: al ser un ajuste fino abierto con benchmarks reproducibles (vLLM 0.28.0, bf16), es útil como línea base para comparar futuros ajustes sobre Bilge-9B.
-- Despliegue en infraestructura propia sin dependencia de APIs externas: al publicarse pesos safetensors y estar previsto GGUF, permite inferencia local con vLLM o llama.cpp.
+- Atención al cliente en turco: el modelo gestiona conversaciones multi-turno con formato ChatML y responde con `temperature=0.6` y `top_p=0.9`. Su entrenamiento en datasets conversacionales turcos (Marul-SFT-TR, turkish-chat-sft-v4, turkish-chat-max-25k) lo hace adecuado para asistentes de soporte en ese idioma.
+- Asistente matemático educativo en turco: con GSM8K-TR en 77,6 % sin ejemplos, puede resolver problemas aritméticos escolares y de exámenes de acceso a la universidad (dataset yeniguno/turkish-university-entrance-exam-questions).
+- Integración en pipelines con function calling: el soporte de tool calling en formato Hermes permite conectar el modelo a APIs externas, bases de datos o servicios internos mediante el parámetro `tools`, útil en agentes de automatización de tareas.
+- Generación de código asistida: los datasets OpenCoder-LLM/opc-sft-stage2 y bigcode/self-oss-instruct-sc2-exec-filter-50k aportan capacidad de generación de código, aprovechable en asistentes de programación en turco o inglés.
+- Razonamiento con modo think para tareas complejas: activando `/think`, el modelo produce una cadena de razonamiento antes de la respuesta, útil en depuración de problemas lógicos, análisis de casos o explicaciones paso a paso.
+- Servicio de inferencia con vLLM y API compatible con OpenAI: el modelo se sirve con `vllm serve DenizDius/Bilge-9B-Talimat --dtype bfloat16 --max-model-len 8192` y expone un endpoint compatible con el cliente OpenAI, lo que facilita su integración en aplicaciones existentes.
+- Evaluación comparativa de modelos en turco: por su publicación de mediciones reproducibles frente a KTS, Tigin y Mert, sirve como referencia para equipos que investigan ajustes de la familia Bilge en turco.
 
 ## Benchmarks y rendimiento
 
-Puntuaciones en porcentaje, media de 10 ejecuciones ± desviación típica en las filas generativas. Medido con vLLM 0.28.0 en bf16.
+Los resultados publicados en la model card son porcentajes, con medias ± desviación estándar sobre 10 ejecuciones en las filas de generación. Todos los modelos se midieron con el mismo script sobre vLLM 0.28.0 en bf16.
 
-| Benchmark | Bilge-9B-base | Bilge-9B-Talimat | KTS | Tigin | Mert |
-|---|---|---|---|---|---|
-| ARC-TR | 9,2 ± 0,7 | 70,5 ± 0,8 | 70,2 ± 1,1 | 47,8 ± 1,0 | 58,7 ± 1,0 |
-| HellaSwag-TR | 40,1 ± 1,1 | 68,0 ± 1,3 | 69,6 ± 1,2 | 65,1 ± 0,9 | 68,5 ± 0,9 |
-| PIQA-TR | 4,6 ± 0,4 | 71,0 ± 0,7 | 73,8 ± 0,7 | 73,0 ± 0,8 | 72,2 ± 0,9 |
-| TurkishMMLU | 18,5 ± 1,4 | 39,7 ± 0,9 | 35,6 ± 1,1 | 12,6 ± 0,8 | 20,1 ± 0,6 |
-| Belebele (turco) | 57,2 ± 0,7 | 76,7 ± 0,9 | 74,1 ± 0,7 | 64,5 ± 0,7 | 60,4 ± 1,0 |
-| INCLUDE (turco) | 39,7 ± 1,6 | 54,9 ± 0,5 | 51,9 ± 1,4 | 42,4 ± 0,8 | 41,5 ± 1,1 |
-| TokSuite (turco) | 38,2 ± 1,2 | 85,1 ± 0,8 | 87,2 ± 0,7 | 81,3 ± 1,1 | 72,2 ± 1,4 |
-| Global PIQA (turco) | 10,9 ± 2,3 | 81,2 ± 2,7 | 81,5 ± 2,7 | 80,3 ± 2,5 | 84,4 ± 2,0 |
-| MMLU (inglés, 1 de cada 3 preguntas) | 8,3 ± 0,4 | 50,7 ± 0,4 | 51,3 ± 0,2 | 51,9 ± 0,5 | 51,0 ± 0,5 |
-| GSM8K-TR, chat, sin ejemplos | 47,5 ± 1,9 | 56,5 ± 1,1 | 61,3 ± 1,0 | 65,6 ± 0,7 | 63,6 ± 1,1 |
-| GSM8K (inglés), chat, sin ejemplos | 35,4 ± 1,5 | 64,7 ± 0,9 | 62,2 ± 0,9 | 59,9 ± 1,5 | 59,7 ± 1,6 |
-| GSM8K-TR, 4 ejemplos | 57,4 ± 2,4 | 58,7 ± 1,6 | 58,5 ± 2,5 | 54,6 ± 2,4 | 58,9 ± 2,6 |
-| GSM8K (inglés), 4 ejemplos | 48,5 ± 2,8 | 52,1 ± 2,4 | 51,5 ± 2,1 | 46,9 ± 3,2 | 52,6 ± 3,3 |
-| IFEval (inglés), estricto a nivel de prompt | 21,5 ± 1,7 | 45,9 ± 1,2 | 29,2 ± 1,7 | 27,9 ± 0,9 | 36,5 ± 0,9 |
-| IFEval (inglés), flexible a nivel de instrucción | 37,1 ± 1,8 | 60,2 ± 1,3 | 42,3 ± 1,3 | 42,1 ± 1,4 | 49,6 ± 1,0 |
-| Respuestas con bucle de repetición ↓ | 68,1 ± 2,7 | 0,5 ± 0,9 | 0,7 ± 0,9 | 0,4 ± 0,8 | 0,4 ± 0,6 |
-| Respuestas bien terminadas | 23,8 ± 4,3 | 99,6 ± 0,6 | 99,0 ± 1,0 | 99,6 ± 0,8 | 84,6 ± 3,0 |
+| Medición | Bilge-9B-base | Bilge-9B-Talimat | v1.4 | KTS | Tigin | Mert |
+|---|---|---|---|---|---|---|
+| ARC-TR | 9,2 ± 0,7 | 71,6 ± 0,7 | 70,5 ± 0,8 | 70,2 ± 1,1 | 47,8 ± 1,0 | 58,7 ± 1,0 |
+| HellaSwag-TR | 40,1 ± 1,1 | 67,0 ± 1,0 | 68,0 ± 1,3 | 69,6 ± 1,2 | 65,1 ± 0,9 | 68,5 ± 0,9 |
+| PIQA-TR | 4,6 ± 0,4 | 73,4 ± 0,5 | 71,0 ± 0,7 | 73,8 ± 0,7 | 73,0 ± 0,8 | 72,2 ± 0,9 |
+| TurkishMMLU | 18,5 ± 1,4 | 38,8 ± 1,0 | 39,7 ± 0,9 | 35,6 ± 1,1 | 12,6 ± 0,8 | 20,1 ± 0,6 |
+| Belebele (turco) | 57,2 ± 0,7 | 76,1 ± 0,9 | 76,7 ± 0,9 | 74,1 ± 0,7 | 64,5 ± 0,7 | 60,4 ± 1,0 |
+| INCLUDE (turco) | 39,7 ± 1,6 | 54,3 ± 1,2 | 54,9 ± 0,5 | 51,9 ± 1,4 | 42,4 ± 0,8 | 41,5 ± 1,1 |
+| TokSuite (turco) | 38,2 ± 1,2 | 82,8 ± 1,1 | 85,1 ± 0,8 | 87,2 ± 0,7 | 81,3 ± 1,1 | 72,2 ± 1,4 |
+| Global PIQA (turco) | 10,9 ± 2,3 | 84,2 ± 1,9 | 81,2 ± 2,7 | 81,5 ± 2,7 | 80,3 ± 2,5 | 84,4 ± 2,0 |
+| MMLU (ingles, 1 de cada 3 preguntas) | 8,3 ± 0,4 | 51,3 ± 0,2 | 50,7 ± 0,4 | 51,3 ± 0,2 | 51,9 ± 0,5 | 51,0 ± 0,5 |
+| GSM8K-TR, chat, sin ejemplos | 47,5 ± 1,9 | 77,6 ± 1,1 | 56,5 ± 1,1 | 61,3 ± 1,0 | 65,6 ± 0,7 | 63,6 ± 1,1 |
+| GSM8K (ingles), chat, sin ejemplos | 35,4 ± 1,5 | 74,3 ± 0,9 | 64,7 ± 0,9 | 62,2 ± 0,9 | 59,9 ± 1,5 | 59,7 ± 1,6 |
+| GSM8K-TR, 4 ejemplos | 57,4 ± 2,4 | 61,5 ± 2,0 | 58,7 ± 1,6 | 58,5 ± 2,5 | 54,6 ± 2,4 | 58,9 ± 2,6 |
+| GSM8K (ingles), 4 ejemplos | 48,5 ± 2,8 | 55,0 ± 3,7 | 52,1 ± 2,4 | 51,5 ± 2,1 | 46,9 ± 3,2 | 52,6 ± 3,3 |
 
-La propia model card reconoce que Talimat es el mejor en TurkishMMLU, Belebele, INCLUDE e IFEval, pero queda por detrás de los otros tres ajustes en GSM8K-TR conversacional, PIQA-TR y TokSuite. También indica que en log-probabilidad de HellaSwag-TR y probabilidad de texto de Wikipedia es ligeramente peor que el modelo base.
+La fila de IFEval (inglés, nivel de prompt, estricto) aparece truncada en la información disponible: el valor del modelo base es 21,5 ± 1,7 y el de Bilge-9B-Talimat comienza por "4", sin que se pueda leer el resto. No se han publicado en la información disponible resultados de HumanEval, MBPP ni otros benchmarks de código.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 18 GB solo para pesos, más overhead de KV cache; en la práctica se recomienda al menos 24 GB para inferencia con contexto moderado.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 9-10 GB de pesos, viable en GPUs consumer de 12-16 GB.
-- VRAM estimada en cuantización de 4 bits (GGUF Q4): aproximadamente 5-6 GB de pesos, viable en GPUs consumer de 8 GB (RTX 3060 Ti, RTX 4060, etc.), aunque con contexto limitado.
-- GPUs recomendadas: A100 40/80 GB o H100 para despliegue en producción con contexto completo; RTX 4090 (24 GB) para bf16 en una sola GPU; RTX 3090 también válida.
-- Consumer GPU: sí, en bf16 cabe en RTX 4090/3090; en cuantización 4-8 bits cabe en GPUs de 8-16 GB.
-- Opciones de despliegue: vLLM (comando documentado en la model card), Transformers >= 5 con `dtype="bfloat16"` y `device_map="auto"`, llama.cpp/Ollama cuando esté disponible el GGUF (anunciado como "en preparación").
-- Latencia y throughput: no se publican cifras concretas de latencia ni tokens por segundo en la información disponible.
+- VRAM estimada para inferencia en bf16: alrededor de 18 GB solo para pesos (9.031 millones de parámetros × 2 bytes), más overhead de activaciones y KV cache; el ejemplo de vLLM usa `--max-model-len 8192`.
+- GPU recomendadas para bf16: A100 40 GB, H100 80 GB, L40S 48 GB o A6000 48 GB; también cabe en RTX 4090 24 GB con contexto reducido y cuantización o con `max-model-len` ajustado.
+- Cabe en GPU de consumo con cuantización GGUF (repositorio Bilge-9B-Talimat-GGUF); no se detallan los niveles de cuantización disponibles en la model card.
+- Opciones de despliegue: vLLM (comando documentado con `--dtype bfloat16 --max-model-len 8192`), Transformers (requiere `transformers>=5` según la model card), endpoints compatibles con OpenAI y text-generation-inference (etiqueta del Hub). Existen versiones GGUF para llama.cpp y Ollama, aunque no se documenta el procedimiento en la model card.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Bilge-9B-Talimat | 9,03B | 8.192 tokens (recomendado) | bilge-community-1.0 | Hugging Face (safetensors), GGUF en preparación | Mejor en TurkishMMLU, Belebele, INCLUDE e IFEval del grupo |
-| KTS-Bilge-9B-Sohbet | no disponible | no disponible | no disponible | Hugging Face | Mejor en PIQA-TR y TokSuite; similar en ARC-TR |
-| Tigin-9B-Instruct | no disponible | no disponible | no disponible | Hugging Face | Mejor en GSM8K-TR conversacional; peor en TurkishMMLU |
-| Mert-Bilge-9B-Instruct-TR | no disponible | no disponible | no disponible | Hugging Face | Mejor en Global PIQA turco; peor en TurkishMMLU del grupo |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Bilge-9B-Talimat | 9,03B | no disponible | bilge-community-1.0 | Hugging Face (DenizDius), GGUF en repo separado |
+| KTS-Bilge-9B-Sohbet | 9B (derivado de Bilge-9B) | no disponible | no disponible | Hugging Face (AlperKTS) |
+| Tigin-9B-Instruct | 9B (derivado de Bilge-9B) | no disponible | no disponible | Hugging Face (OrkhonAI) |
+| Mert-Bilge-9B-Instruct-TR | 9B (derivado de Bilge-9B) | no disponible | no disponible | Hugging Face (merterbak) |
 
-Los tres comparadores son ajustes finos sobre la misma base Bilge-9B y comparten la limitación de que sus fichas técnicas no están detalladas en la información disponible.
+En rendimiento, Bilge-9B-Talimat lidera en ARC-TR (71,6), PIQA-TR (73,4), Global PIQA (84,2) y GSM8K en ambas variantes sin ejemplos; KTS lidera en TokSuite (87,2) y HellaSwag-TR (69,6); Mert lidera ligeramente en Global PIQA (84,4) y HellaSwag-TR (68,5). En TurkishMMLU, Belebele e INCLUDE las diferencias entre Bilge-9B-Talimat y KTS son pequeñas (menos de 3 puntos). No se dispone de datos de contexto ni de licencia de los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo comunitario no oficial: la model card indica expresamente que no es una versión oficial de TÜBİTAK ni de TÜBİTAK BİLGEM, y que no ha sido aprobado, probado ni respaldado por esas instituciones.
-- Licencia "bilge-community-1.0": es una licencia personalizada (no OSI estándar) enlazada a bilge.gov.tr/license; conviene revisar sus términos antes de cualquier uso comercial, ya que no se detallan en la información disponible.
-- Riesgo de alucinación: como todo LLM de 9B, puede generar información falsa; no se documentan mecanismos de mitigación específicos.
-- Rendimiento matemático limitado en turco: GSM8K-TR sin ejemplos está por debajo de los otros tres ajustes comparados (56,5 % frente a 61-65 %), lo que desaconseja su uso como solver matemático principal en turco.
-- Contexto efectivo de 4.096 tokens en entrenamiento: aunque vLLM se configure a 8.192, la model card advierte que no se midió el comportamiento en conversaciones más largas, por lo que la calidad más allá de 4.096 tokens no está garantizada.
-- Idiomas: aunque declara inglés, los benchmarks en inglés muestran un rendimiento moderado (MMLU 50,7 % en un subconjunto de un tercio de preguntas); no es un modelo multilingüe generalista.
-- Sesgos: no se documenta ninguna evaluación de sesgos, toxicidad o seguridad en la información disponible.
-- Sin datos de tool calling ni agentes: no se debe asumir soporte de function calling en producción sin validación previa.
-- GGUF aún no publicado: el despliegue en CPU o GPUs de gama baja queda pendiente de la disponibilidad del repositorio GGUF.
+- Es un trabajo comunitario independiente, no oficial de TÜBİTAK ni de TÜBİTAK BİLGEM, y no ha sido aprobado, probado ni respaldado por esas instituciones.
+- La licencia `bilge-community-1.0` es de tipo `other`; las condiciones exactas de uso comercial deben consultarse en el archivo LICENSE del repositorio, no disponibles en la información proporcionada.
+- El alcance lingüístico se limita a turco e inglés; el rendimiento en otros idiomas no está documentado.
+- La longitud de contexto no está documentada en la model card; el ejemplo de vLLM sugiere 8192 tokens, pero no se confirma como máximo oficial.
+- Los benchmarks en inglés muestran valores moderados (MMLU 51,3 % muestreando 1 de cada 3 preguntas; IFEval truncado), por lo que el modelo está optimizado para turco y no para tareas generales en inglés.
+- El modo `/think` y el tool calling dependen de seguir el formato Hermes y ChatML; un formateo incorrecto del prompt puede degradar el comportamiento.
+- El código de DPO y GRPO no está publicado en el repositorio de GitHub (solo el de entrenamiento de v1.4 y el de medición), lo que limita la reproducibilidad completa del pipeline.
+- Riesgo de alucinación no cuantificado en la información disponible; al ser un modelo de 9B, conviene validar salidas en dominios factuales.
+- La versión v1.4 sigue accesible en la rama `v1.4`; hay que fijar la revisión adecuada para reproducir resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DenizDius/Bilge-9B-Talimat
+- Versión GGUF: https://huggingface.co/DenizDius/Bilge-9B-Talimat-GGUF
+- Rama v1.4: https://huggingface.co/DenizDius/Bilge-9B-Talimat/tree/v1.4
+- Repositorio de código: https://github.com/Denizdius/bilge-9b-talimat
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- GGUF (en preparación): https://huggingface.co/DenizDius/Bilge-9B-Talimat-GGUF
-- Repositorio de código y evaluación: https://github.com/Denizdius/bilge-9b-talimat
 - Licencia Bilge: https://bilge.gov.tr/license
-- Comparador KTS: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
-- Comparador Tigin: https://huggingface.co/OrkhonAI/Tigin-9B-Instruct
-- Comparador Mert: https://huggingface.co/merterbak/Mert-Bilge-9B-Instruct-TR
+- KTS-Bilge-9B-Sohbet: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
+- Tigin-9B-Instruct: https://huggingface.co/OrkhonAI/Tigin-9B-Instruct
+- Mert-Bilge-9B-Instruct-TR: https://huggingface.co/merterbak/Mert-Bilge-9B-Instruct-TR

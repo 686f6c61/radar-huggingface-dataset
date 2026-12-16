@@ -2,95 +2,100 @@
 
 ## Resumen
 
-Aloha-bimanual-toss-catch-model es un modelo de política de control robótico entrenado con aprendizaje por refuerzo (PPO) para una tarea de manipulación dinámica bimanual: lanzar y atrapar una pelota en vuelo balístico con un robot de doble brazo de 14 grados de libertad (configuración ALOHA). Lo desarrolla hwihwalab y se distribuye a través de Hugging Face con la librería LeRobot y licencia MIT. No es un modelo de lenguaje: es una política neuronal que mapea observaciones del entorno simulado (MuJoCo 3.x) a comandos de par articular, con control a 50 Hz.
+`aloha-bimanual-toss-catch-model` es un modelo de politica para control robotico de doble brazo (14 grados de libertad) desarrollado por hwihwalab, orientado a la tarea dinamica de lanzar y atrapar una pelota en entornos simulados. Se distribuye como checkpoint compatible con LeRobot y se entrena mediante aprendizaje por refuerzo (PPO con Stable-Baselines3) sobre un entorno Gymnasium propio (`AlohaTossCatch-v0`) construido con MuJoCo 3.x.
 
-El problema que aborda es la intercepción balística dinámica con amortiguación activa (active damping) y control compliant, un caso exigente porque requiere predicción de trayectoria, coordinación de dos brazos y suavidad en el par para evitar picos de jerk. El repositorio incluye además el entorno Gymnasium (`AlohaTossCatch-v0`), un cockpit de telemetría a 60 fps y un conjunto de datos de telemetría asociado.
+El modelo resuelve el problema de intercepcion balistica bimanual: predecir la trayectoria de un proyectil aereo y coordinar ambos brazos para atraparlo con control complaciente y amortiguamiento activo. Es relevante porque combina manipulacion dinamica de alta velocidad (no solo pick-and-place estatico) con una infraestructura reproducible de simulacion, telemetria a 60 fps y un panel interactivo de evaluacion.
 
-Su relevancia es acotada pero concreta: sirve como benchmark reproducible de sim-to-real para manipulación dinámica bimanual, con domain randomization y una interfaz compatible con LeRobot. El tamaño del repositorio es de 0,1 GB y no se especifican el número de parámetros de la red ni la longitud de contexto (no aplica en el sentido de LLM).
+El repositorio ocupa aproximadamente 0,1 GB y se publica bajo licencia MIT, con documentacion en ingles y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal de control (reinforcement learning, PPO con Stable-Baselines3); no se detalla la topología de la red |
+| Arquitectura | Politica de control para RL (PPO, Stable-Baselines3) sobre entorno MuJoCo 3.x; red neuronal no detallada en la informacion disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; observaciones por paso de simulación) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de control, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, ko (documentación y model card) |
+| Idiomas soportados | en, ko (documentacion) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio LeRobot, 0,1 GB; no se detalla el formato de checkpoint) |
+| Formato de pesos | Checkpoint LeRobot (compatible con PyTorch); formato exacto de fichero no disponible |
 
 ## Arquitectura y entrenamiento
 
-La política se entrena mediante PPO (Proximal Policy Optimization) sobre Stable-Baselines3, en un entorno Gymnasium (`AlohaTossCatch-v0`) construido sobre MuJoCo 3.x. El robot es una configuración bimanual ALOHA de 14 grados de libertad, con control a 50 Hz. La tarea consiste en lanzar y atrapar proyectiles balísticos, con mecanismos de amortiguación activa y control compliant para suavizar el par articular. El entrenamiento emplea domain randomization orientada a sim-to-real.
+El modelo es una politica entrenada con PPO (Proximal Policy Optimization) mediante Stable-Baselines3 sobre un entorno Gymnasium denominado `AlohaTossCatch-v0`, simulado en MuJoCo 3.x. El agente controla un robot ALOHA de doble brazo con 14 grados de libertad y debe ejecutar una tarea de lanzamiento e intercepcion balistica: el proyectil sigue una trayectoria parabolica y el robot debe coordinar ambos brazos para atraparlo.
 
-La model card menciona explícitamente decodificación de intercepción balística, telemetría a 60 fps y un HUD de cuatro fases, pero no aporta datos sobre el número de tokens o pasos de entrenamiento, la composición del dataset de entrenamiento ni detalles de la topología de la red (capas, unidades, entradas/salidas exactas). No se indica si hubo fases de RLHF o DPO, lo cual es esperable al no tratarse de un modelo generativo de lenguaje.
+Entre las tecnicas destacadas en la model card figuran el control complaciente con amortiguamiento activo (`compliant-control`, `active-damping`), la randomizacion de dominio (`domain-randomization`) orientada a transferencia sim-to-real, y una infraestructura de telemetria a 60 fps con HUD. No se especifican en la informacion disponible el numero de pasos de entrenamiento, el tamano del dataset ni la composicion exacta de la red neuronal.
 
 ## Capacidades
 
-- Control bimanual de 14 grados de libertad en simulación MuJoCo 3.x.
-- Intercepción balística dinámica: lanzamiento y captura de proyectiles en vuelo.
-- Control compliant con amortiguación activa para reducir picos de par (métrica de jerk reportada).
-- Coordinación de dos brazos para tareas de manipulación dinámica.
-- Compatibilidad con LeRobot y Gymnasium (`AlohaTossCatch-v0`).
-- Domain randomization para transferencia sim-to-real.
-- Telemetría en tiempo real a 60 fps con HUD de cuatro fases, radar de intercepción y cámaras PiP de muñeca.
-- Modos de operación en el cockpit: manual, automático y "chaos rush" con trayectorias aleatorias en 3D.
-- No soporta tool calling, function calling, agentes multi-paso ni capacidades de lenguaje, visión general o audio; es una política de control específica de tarea.
+- Control bimanual coordinado de 14 grados de libertad sobre robot ALOHA.
+- Intercepcion balistica de proyectiles lanzados en trayectoria parabolica.
+- Control complaciente con amortiguamiento activo para reducir picos de par.
+- Evaluacion en simulacion MuJoCo 3.x con telemetria a 60 fps.
+- Modos de operacion en el cockpit: manual, automatico y "Chaos Rush" con trayectorias aleatorizadas en pitch y yaw.
+- Seleccion de tipos de lanzamiento (bullet, lob, hook, beast) y control de yaw de apuntado entre -15 y +15 grados.
+- Compatibilidad con LeRobot para integracion en pipelines de robotica.
+- Soporte de randomizacion de dominio para sim-to-real.
+- No es un modelo de lenguaje: no genera texto ni codigo, ni soporta tool calling ni razonamiento multi-paso en el sentido de un LLM.
 
 ## Casos de uso
 
-- Benchmark de manipulación dinámica bimanual: usar el entorno `AlohaTossCatch-v0` y la política PPO como línea base reproducible para comparar nuevos algoritmos de RL en tareas de lanzamiento y captura.
-- Investigación en sim-to-real: entrenar o ajustar políticas con domain randomization y evaluar la transferencia a un robot físico de doble brazo tipo ALOHA.
-- Estudio de control compliant: analizar el efecto de la amortiguación activa sobre el jerk del par articular (métrica reportada de 0,946) en tareas de contacto dinámico.
-- Docencia y demostraciones: el cockpit interactivo a 60 fps permite visualizar fases de vuelo, delta de ápice e intercepción en tiempo real sin instalación, útil en cursos de robótica y aprendizaje por refuerzo.
-- Generación de datos de telemetría: el dataset asociado a 60 fps puede emplearse para entrenar modelos de predicción de trayectoria o de imitación.
-- Pruebas de robustez: el modo "chaos rush" con trayectorias aleatorias en pitch y yaw sirve para evaluar la generalización de políticas ante perturbaciones.
-- Integración en pipelines LeRobot: reutilizar el checkpoint y el entorno dentro del ecosistema LeRobot para experimentos de política robótica estandarizados.
+- **Benchmark de manipulacion dinamica bimanual**: usar el entorno `AlohaTossCatch-v0` y el checkpoint como referencia reproducible para comparar algoritmos de RL en tareas de intercepcion balistica, gracias a las metricas declaradas (tasa de captura, tiempo de intercepcion, suavidad de par).
+- **Investigacion en control complaciente**: el modelo sirve como punto de partida para estudiar amortiguamiento activo y reduccion de jerk en robots de doble brazo, con un valor de jerk declarado de 0,946.
+- **Desarrollo de transferencia sim-to-real**: la randomizacion de dominio incluida permite entrenar y evaluar politicas en simulacion antes de desplegarlas en un ALOHA fisico, reduciendo el coste de experimentacion con hardware.
+- **Generacion de datos de telemetria**: el modelo y el cockpit a 60 fps permiten grabar episodios de lanzamiento y captura para construir datasets de robotica (el autor publica un dataset de telemetria asociado).
+- **Evaluacion de latencia y throughput en entornos headless**: con un throughput declarado de 12.500 fps en Colab sin interfaz grafica, es adecuado para barridos de hiperparametros y evaluaciones masivas en la nube.
+- **Docencia y demos interactivas**: el espacio de Hugging Face Spaces permite probar el modelo en navegador sin instalacion, util para presentar conceptos de RL y robotica fisica en cursos o talleres.
+- **Prototipado de politicas de captura en cadena de montaje**: como base para tareas de recogida de objetos en movimiento en lineas de produccion simuladas, ajustando el entorno y reentrenando con PPO.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados, `verified: false`):
+Datos declarados por el autor (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| Catch Intercept Rate (success_rate) | 100 |
-| Time to Intercept (time_to_success) | 0,59 s |
-| Control Frequency (frequency) | 50 Hz |
-| Headless Throughput (Colab) (throughput_fps) | 12.500 fps |
-| Torque Smoothness (Jerk) (jerk_metric) | 0,946 |
+| Metrica | Valor | Tipo |
+|---|---|---|
+| Catch Intercept Rate | 100 | success_rate |
+| Time to Intercept | 0,59 s | time_to_success |
+| Control Frequency | 50 Hz | frequency |
+| Headless Throughput (Colab) | 12.500 fps | throughput_fps |
+| Torque Smoothness (Jerk) | 0,946 | jerk_metric |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), que además no aplican a este tipo de política.
+Tarea: Dynamic Bimanual Ballistic Toss and Catch. Dataset: `aloha-bimanual-toss-catch-telemetry` (simulacion). No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB y la política es ligera, pero no se detalla el tamaño de la red.
-- GPU recomendadas: no disponible. El autor reporta un throughput headless de 12.500 fps en Google Colab, lo que sugiere que la inferencia es viable en hardware modesto.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repositorio y el throughput reportado en Colab, aunque no se confirma en la información disponible.
-- Opciones de despliegue: LeRobot, entorno Gymnasium con MuJoCo 3.x, PyTorch 2.0+, Stable-Baselines3; cockpit interactivo vía `run_live_cockpit.py` o Hugging Face Spaces.
-- Latencia y throughput: control a 50 Hz en simulación; 12.500 fps en modo headless (Colab, dato del autor).
+- **VRAM estimada**: no disponible; el repo ocupa 0,1 GB, por lo que el checkpoint es pequeno y probablemente quepa en GPU consumer, aunque no se confirma en la informacion proporcionada.
+- **GPU recomendadas**: no disponible. El autor reporta 12.500 fps en modo headless sobre Google Colab, lo que sugiere que la evaluacion es viable en GPU de gama media en la nube.
+- **GPU consumer**: no confirmado, pero el tamano del repositorio (0,1 GB) indica que no requiere hardware de datacenter.
+- **Opciones de despliegue**: LeRobot (libreria declarada), PyTorch 2.0+, MuJoCo 3.x, Gymnasium, Stable-Baselines3. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un modelo de control).
+- **Latencia y throughput**: control a 50 Hz; throughput headless de 12.500 fps en Colab segun el autor.
+- **Demo interactiva**: Hugging Face Spaces con cockpit a 60 fps, ejecutable en navegador.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia cualitativa, este modelo se sitúa en la categoría de políticas de RL para manipulación bimanual dinámica (familia ALOHA/ACT/LeRobot), pero no se aportan parámetros, contexto ni rendimiento de alternativas, por lo que la comparación cuantitativa no está disponible.
+No se han identificado en la informacion disponible modelos comparables de la misma categoria (politicas RL bimanuales para lanzar y atrapar en MuJoCo) con datos publicados que permitan una comparativa rigurosa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| aloha-bimanual-toss-catch-model | no disponible | no aplica | 100 % captura, 0,59 s intercepcion (autor) | MIT | Hugging Face, GitHub, Spaces |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de benchmarks están marcados como no verificados (`verified: false`) y proceden de simulación; no hay evidencia de transferencia real a hardware físico.
-- El modelo está especializado en una única tarea (lanzamiento y captura balística bimanual); no generaliza a otras tareas de manipulación sin reentrenamiento.
-- No es un modelo de lenguaje ni multimodal: no soporta texto, visión general, audio ni tool calling.
-- Riesgo de sobreajuste al simulador MuJoCo 3.x y a la configuración concreta del robot; la brecha sim-to-real no está cuantificada.
-- La documentación está en inglés y coreano; no hay versión en castellano.
-- Licencia MIT: permite uso comercial, pero conviene revisar las dependencias (MuJoCo, Stable-Baselines3, LeRobot) por sus propias licencias.
-- No se detallan sesgos, composición del dataset de entrenamiento ni protocolo de evaluación, lo que limita la reproducibilidad rigurosa.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un proyecto reciente y sin validación comunitaria.
+- Las metricas de benchmarks estan declaradas por el autor y marcadas como no verificadas (`verified: false`); deben interpretarse con cautela.
+- El modelo esta entrenado y evaluado en simulacion (MuJoCo 3.x); el rendimiento en un ALOHA fisico no esta documentado en la informacion disponible.
+- No se especifican el tamano de la red, el numero de pasos de entrenamiento ni la composicion del dataset, lo que dificulta evaluar la robustez y la reproducibilidad.
+- La tarea es muy especifica (lanzar y atrapar); no es un modelo generalista y no debe esperarse transferencia directa a otras tareas de manipulacion sin reentrenamiento.
+- La documentacion esta en ingles y coreano; no hay version en castellano.
+- Aunque la licencia MIT permite uso comercial, la ausencia de datos sobre rendimiento sim-to-real supone un riesgo para despliegues en produccion.
+- El modelo no es un LLM: no tiene capacidades de lenguaje, razonamiento simbolico ni tool calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hwihwalab/aloha-bimanual-toss-catch-model
-- Demo interactiva en Hugging Face Spaces: https://huggingface.co/spaces/hwihwalab/aloha-bimanual-toss-catch
-- Dataset de telemetría: https://huggingface.co/datasets/hwihwalab/aloha-bimanual-toss-catch-telemetry
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/hwihwalab/aloha-bimanual-toss-catch
+- Dataset de telemetria: https://huggingface.co/datasets/hwihwalab/aloha-bimanual-toss-catch-telemetry
 - Repositorio GitHub: https://github.com/Hwihwa-Lab/aloha-bimanual-toss-catch
 - MuJoCo: https://mujoco.org
 - Gymnasium: https://gymnasium.farama.org

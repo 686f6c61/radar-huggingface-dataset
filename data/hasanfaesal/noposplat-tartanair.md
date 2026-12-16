@@ -2,91 +2,113 @@
 
 ## Resumen
 
-NoPoSplat-TartanAir es un ajuste fino (fine-tuning) del modelo NoPoSplat de Ye et al. (ICLR 2025) sobre el conjunto de datos de robótica TartanAir. NoPoSplat es un modelo feed-forward de 3D Gaussian Splatting generalizable que reconstruye escenas 3D a partir de pares de imagenes sin pose de camara conocida, eliminando la necesidad de optimizacion por escena o de COLMAP en tiempo de test. Este checkpoint adapta concretamente el codificador transformer libre de pose y el decodificador de splats a trayectorias roboticas de 6 grados de libertad, con rotaciones angulares rapidas, cambios agresivos de pitch y roll y geometria industrial interior.
+NoPoSplat-TartanAir es un modelo feed-forward de 3D Gaussian Splatting (3DGS) sin poses, desarrollado por el usuario hasanfaesal como ajuste fino del modelo base NoPoSplat (Ye et al., ICLR 2025 Oral) sobre trayectorias robóticas 6-DoF del dataset TartanAir. A partir de dos fotogramas RGB de 256×256 sin pose conocida, el modelo predice Gaussianas 3D canónicas en aproximadamente 85 ms sobre una A100, lo que permite síntesis de vistas novedosas y estimación relativa de pose de cámara 6-DoF sin recurrir a COLMAP.
 
-El autor, hasanfaesal, parte de los pesos de NoPoSplat entrenados sobre RealEstate10K (re10k.ckpt) junto con el backbone MASt3R ViT-Large, y reentrena sobre 39 trayectorias de TartanAir distribuidas en cinco entornos (office, office2, abandonedfactory, carwelding y oldtown). El entrenamiento se realizo en una unica NVIDIA H100 de 80 GB con batch de 16 a resolucion 256x256, consumiendo entre 50 y 52 GB de VRAM. El repositorio ocupa 5,9 GB e incluye dos checkpoints, configuraciones, registros de entrenamiento, telemetria de GPU y 47 escenas de splats pre-renderizadas en formato .ply.
+El modelo resuelve el cuello de botella clásico de los pipelines de reconstrucción 3D basados en Structure-from-Motion: la dependencia de un paso previo de estimación de poses y calibración. Al ser feed-forward, elimina esa etapa y reduce el coste computacional por escena a decenas de milisegundos, lo que lo hace relevante para robótica, drones y sistemas de percepción que necesitan reconstrucción densa en línea.
 
-El modelo resulta relevante para la comunidad de robotica y vision por computador porque demuestra la adaptacion de un foundation model de novel view synthesis a dominios con movimiento no suave, tipico de drones y robots terrestres, donde los modelos entrenados en secuencias inmobiliarias o de conduccion suave suelen degradarse. La licencia Apache 2.0 facilita su reutilizacion comercial, aunque la ausencia de metricas formales de evaluacion (PSNR, SSIM, LPIPS) publicadas limita por ahora su validacion cuantitativa.
+El repositorio ocupa 18,3 GB e incluye checkpoints de entrenamiento, mallas de evaluación y ficheros `.ply` de Gaussianas. La licencia es Apache 2.0 y el pipeline declarado en Hugging Face es `image-to-3d`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer feed-forward con codificador libre de pose y decodificador de 3D Gaussian Splatting; backbone MASt3R ViT-Large |
+| Arquitectura | Feed-forward pose-free 3D Gaussian Splatting (NoPoSplat), basada en transformer con predicción directa de Gaussianas canónicas |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de vision, opera sobre pares de imagenes, no sobre tokens de texto) |
-| Tipos de cuantizacion | no disponible (se distribuyen checkpoints .ckpt en precision de entrenamiento; no se publican variantes GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de 2 fotogramas RGB de 256×256 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de visión 3D, sin capacidades de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoints PyTorch (.ckpt, ~2,4 GB cada uno) y escenas 3D Gaussian Splatting en .ply |
+| Formato de pesos | checkpoints `.ckpt` (PyTorch) y ficheros `.ply` de Gaussianas 3D |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura hereda el diseno de NoPoSplat: un transformer generalizable que procesa pares de imagenes sin pose y produce directamente un conjunto de gaussianas 3D, sin optimizacion por escena ni estimacion de pose en tiempo de inferencia. El backbone visual es MASt3R ViT-Large, cuyas caracteristicas se combinan con los pesos iniciales de NoPoSplat entrenados sobre RealEstate10K. Sobre esa base, el autor reentrena el codificador libre de pose y el decodificador de splats para trayectorias de robotica de 6 grados de libertad.
+NoPoSplat es un modelo feed-forward que, dadas dos imágenes sin pose, regresa un conjunto de Gaussianas 3D en un espacio canónico y, de forma implícita, la pose relativa entre ambas cámaras. La arquitectura se apoya en un backbone transformer con mecanismos de atención cruzada entre las dos vistas; el ajuste fino sobre TartanAir especializa el modelo para trayectorias 6-DoF de robótica aérea e industrial, con movimientos más agresivos que los del dataset original RE10K.
 
-El ajuste fino se realizo sobre 39 trayectorias de TartanAir en cinco entornos, con conversion de los marcos NED a coordenadas OpenCV estandar (+X derecha, +Y abajo, +Z adelante). El entrenamiento uso batch de 16 a 256x256, con una funcion de perdida conjunta de MSE y LPIPS basada en VGG sobre vistas novelas renderizadas. Por restricciones de presupuesto de computo (creditos H100 con vencimiento), no se alcanzo el objetivo de 150.000 pasos: se completaron 80.000 pasos en una primera fase y se reanudo con un watchdog automatico de 6 horas hasta detenerse en torno al paso 121.670. Los scripts de evaluacion offline (compute_metrics.py para PSNR, SSIM y LPIPS) no se ejecutaron antes del apagado del computo.
+El entrenamiento parte del checkpoint NoPoSplat (RE10K) y se continúa sobre el dataset `theairlabcmu/tartanair`. La model card documenta checkpoints a 2.000, 4.000 y 5.000 pasos, así como una evaluación sobre 60 pares deterministas (180 vistas objetivo) en cuatro trayectorias retenidas de TartanAir, con huecos de 15, 35 y 65 fotogramas. El autor advierte de que los checkpoints heredados de la raíz (`checkpoints/` y `splats/` de una ejecución v1 en H100) están obsoletos por un bug de marco de coordenadas que provocaba colapso silencioso a NaN; los pesos verificados son los de `v2/checkpoints/`, con 0 de 1.145 tensores NaN.
 
 ## Capacidades
 
-- Reconstruccion 3D de escenas a partir de pares de imagenes sin pose de camara conocida (pose-free).
-- Novel view synthesis feed-forward, sin optimizacion por escena ni COLMAP.
-- Generacion directa de escenas 3D Gaussian Splatting exportables en formato .ply, compatibles con visores WebGL como PlayCanvas o SuperSplat.
-- Adaptacion a trayectorias roboticas de 6 DoF con rotaciones rapidas y cambios de pitch y roll, gracias al ajuste sobre TartanAir.
-- Generalizacion a entornos industriales interiores y exteriores diversos (oficina, fabrica abandonada, soldadura de coches, casco antiguo).
-- No dispone de capacidades de texto, codigo, matematicas, tool calling, agentes ni procesamiento de audio; es un modelo puramente visual 3D.
+- Síntesis de vistas novedosas (novel view synthesis) a partir de dos imágenes RGB sin pose.
+- Estimación relativa de pose de cámara 6-DoF sin COLMAP ni calibración previa.
+- Reconstrucción 3D densa en forma de Gaussianas 3D exportables a `.ply`.
+- Inferencia feed-forward de un solo paso, con latencia aproximada de 85,4 ms por escena en A100-SXM4-40GB.
+- Generalización zero-shot a entornos no vistos (verificado en la trayectoria `office2/Easy/P000`, 100 % no vista).
+- Manejo de movimiento 6-DoF agresivo (régimen Hard de TartanAir).
+- No dispone de capacidades de lenguaje, tool calling, agentes ni razonamiento multimodal textual.
 
 ## Casos de uso
 
-- Reconstruccion 3D en robotica movil: el modelo puede generar mapas de splats a partir de pares de imagenes capturadas por camaras de robot terrestre o dron, sin necesidad de estimar pose ni ejecutar SLAM denso, lo que simplifica pipelines de percepcion embarcada.
-- Navegacion y planificacion en entornos industriales: gracias al ajuste sobre abandonedfactory y carwelding, resulta adecuado para reconstruir geometria interior de plantas y naves con iluminacion baja y movimientos rapidos de camara.
-- Novel view synthesis para simulacion: permite generar vistas novelas de escenas roboticas para entrenamiento de politicas o validacion de algoritmos de vision, partiendo de pares de imagenes existentes.
-- Digitalizacion rapida de entornos con dron: el modelo tolera rotaciones angulares agresivas, tipicas de trayectorias aereas, y produce splats exportables para inspeccion visual inmediata en visores WebGL.
-- Prototipado de percepcion 3D sin calibracion: al no requerir poses, se puede desplegar en plataformas donde la calibracion de camara es costosa o poco fiable, obteniendo reconstrucciones preliminares con fines de diagnostico.
-- Analisis cualitativo de geometria en investigacion: los 47 splats pre-renderizados en el repositorio permiten comparar visualmente la calidad geometrica entre escenas faciles y dificiles antes de integrar el modelo en un pipeline mayor.
-- Fine-tuning adicional sobre dominios propios: la licencia Apache 2.0 y la estructura de configuraciones (tartanair.yaml, tartanair_h100.yaml) facilitan reentrenar sobre nuevos conjuntos de trayectorias roboticas.
+- Navegación de drones y robots aéreos: el modelo estima la pose relativa entre dos fotogramas consecutivos sin COLMAP, lo que permite alimentar un bucle de odometría visual con latencias de decenas de milisegundos y sin infraestructura de calibración.
+- Inspección industrial de células de soldadura: la evaluación en `carwelding/Easy/P001` muestra mejora de AUC@20° de 33,6 % (zero-shot) a 67,0 % (step 4000), lo que lo hace adecuado para reconstruir escenas de fábrica con movimientos de cámara no controlados.
+- Gemelos digitales rápidos de interiores: con dos capturas de un operario se obtiene un `.ply` de Gaussianas visibles en PlayCanvas SuperSplat, útil para documentación de espacios de oficina o almacenes.
+- Percepción en robots de servicio: al no requerir poses previas, el modelo se integra en pipelines donde la cámara no está calibrada o cambia de configuración entre sesiones.
+- Simulación y aumentación de datos: las Gaussianas predichas permiten renderizar vistas sintéticas intermedias para aumentar datasets de entrenamiento de detectores o planificadores.
+- Localización relativa en entornos desconocidos: la transferencia zero-shot confirmada en `office2` (AUC@20° de 83,2 % frente a 50,9 % del baseline) respalda su uso en despliegues donde el entorno no aparece en el conjunto de entrenamiento.
+- Evaluación comparativa de métodos 3DGS: el repositorio incluye un índice de evaluación determinista (`v2/eval/evaluation_index_tartanair.json`) que sirve como banco de pruebas reproducible para comparar variantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que los scripts de evaluacion formal (PSNR, SSIM, LPIPS) no se ejecutaron antes del apagado del computo y que planea subir las metricas proximamente. En su lugar, el repositorio incluye registros de entrenamiento (train.log, train_extended.log), telemetria de GPU (gpu_telemetry.csv) y 47 escenas .ply para inspeccion cualitativa.
+Evaluación sobre 60 pares deterministas (180 vistas objetivo) en 4 trayectorias retenidas de TartanAir, con huecos de 15, 35 y 65 fotogramas, en A100-SXM4-40GB (~85,4 ms/escena, ~3,4 GB de VRAM pico en inferencia).
+
+| Checkpoint | Pasos | Aligned PSNR ↑ | Aligned SSIM ↑ | Aligned LPIPS ↓ | Pose AUC@5° ↑ | Pose AUC@10° ↑ | Pose AUC@20° ↑ |
+|---|---|---|---|---|---|---|---|
+| `re10k.ckpt` (zero-shot baseline) | 0 | 15,38 | 0,520 | 0,500 | 6,1 % | 21,6 % | 40,0 % |
+| `epoch_124-step_2000.ckpt` | 2.000 | 17,34 | 0,593 | 0,456 | 38,8 % | 57,4 % | 69,3 % |
+| `epoch_249-step_4000.ckpt` | 4.000 | 17,37 | 0,592 | 0,451 | 40,2 % | 57,8 % | 70,9 % |
+| `epoch_312-step_5000.ckpt` | 5.000 | 17,40 | 0,599 | 0,451 | 38,3 % | 54,8 % | 68,3 % |
+
+Desglose por escena (extracto):
+
+| Escena (régimen) | Modelo | Aligned PSNR ↑ | Aligned SSIM ↑ | Aligned LPIPS ↓ | Mediana e_R (°) ↓ | Mediana e_t (°) ↓ | AUC@20° ↑ |
+|---|---|---|---|---|---|---|---|
+| `office/Easy/P001` | re10k_zeroshot | 18,45 | 0,717 | 0,371 | 3,77 | 21,19 | 27,3 % |
+| `office/Easy/P001` | tartanair_step4000 | 22,11 | 0,779 | 0,293 | 1,33 | 1,41 | 76,4 % |
+| `office/Hard/P000` | re10k_zeroshot | 11,74 | 0,463 | 0,619 | 5,43 | 6,45 | 55,1 % |
+| `office/Hard/P000` | tartanair_step5000 | 13,13 | 0,541 | 0,593 | 3,44 | 5,70 | 58,0 % |
+| `carwelding/Easy/P001` | re10k_zeroshot | 14,36 | 0,342 | 0,532 | 3,60 | 18,26 | 33,6 % |
+| `carwelding/Easy/P001` | tartanair_step4000 | 15,61 | 0,423 | 0,481 | 2,31 | 3,46 | 67,0 % |
+| `office2/Easy/P000` (entorno no visto) | re10k_zeroshot | 16,95 | 0,559 | 0,478 | 3,51 | 6,16 | 50,9 % |
+| `office2/Easy/P000` (entorno no visto) | tartanair_step4000 | 19,33 | 0,661 | 0,432 | 0,00 | 0,56 | 83,2 % |
+| `office2/Easy/P000` (entorno no visto) | tartanair_step5000 | 19,45 | 0,667 | 0,426 | 0,00 | 1,58 | 83,0 % |
 
 ## Requisitos de hardware
 
-- Entrenamiento: se realizo en una unica NVIDIA H100 de 80 GB (PCIe), con batch de 16 a 256x256 y consumo sostenido de 50 a 52 GB de VRAM.
-- Inferencia: no se publican requisitos especificos de VRAM para inferencia; el checkpoint pesa aproximadamente 2,4 GB, pero el backbone MASt3R ViT-Large y las activaciones intermedias elevan el consumo por encima del peso de los parametros.
-- GPU recomendadas: no disponible como dato oficial; por el perfil de entrenamiento, GPUs de datacenter (H100, A100) son las mas adecuadas, y GPUs consumer de gama alta con suficiente VRAM podrian ser viables para inferencia a baja resolucion, aunque no esta confirmado por el autor.
-- Cabe en GPU consumer: no confirmado; no se dispone de mediciones de VRAM en inferencia.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vision 3D); el uso previsto es cargar los checkpoints .ckpt con el codigo de NoPoSplat y exportar splats .ply para visores WebGL.
-- Latencia y throughput: no disponibles.
+- VRAM pico en inferencia: aproximadamente 3,4 GB según la model card (A100-SXM4-40GB, ~85,4 ms/escena).
+- GPU de referencia: NVIDIA A100-SXM4-40GB. El autor menciona además una ejecución previa en H100 para la versión v1 descartada.
+- Cabe en GPU de consumo: con ~3,4 GB de VRAM pico, el modelo es compatible con tarjetas de 8 GB o superiores (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070), siempre que el framework de inferencia no añada sobrecoste por lotes grandes.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo 3DGS). El repositorio de código del autor (GitHub `hasanfaesal/NoPoSplat`) y los `.ply` cargables en PlayCanvas SuperSplat son las vías de uso descritas.
+- Latencia y throughput: ~85,4 ms por escena en A100-SXM4-40GB; no se publican cifras para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pose de entrada | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Pose requerida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NoPoSplat-TartanAir (este) | 3DGS feed-forward generalizable | Sin pose | Fine-tuning sobre TartanAir desde NoPoSplat RE10K | Apache 2.0 | Hugging Face (hasanfaesal/NoPoSplat-TartanAir) |
-| NoPoSplat (botaoye/noposplat) | 3DGS feed-forward generalizable | Sin pose | RealEstate10K | no disponible en la informacion | Hugging Face (botaoye/noposplat) |
-| MASt3R | Estimacion de correspondencias y reconstruccion densa | Sin pose (pipeline propio) | Conjuntos de pares de imagenes diversos | no disponible en la informacion | Repositorio oficial de los autores |
-| 3D Gaussian Splatting clasico | Optimizacion por escena | Requiere poses (COLMAP) | Optimizacion por escena | no disponible en la informacion | Codigo oficial INRIA |
+| NoPoSplat-TartanAir (este) | 3DGS feed-forward ajustado a TartanAir | 2 imágenes 256×256 | No | Apache 2.0 | Hugging Face |
+| NoPoSplat (RE10K) | 3DGS feed-forward base | 2 imágenes 256×256 | No | Apache 2.0 (según base) | Hugging Face (`botaoye/noposplat`) |
+| Métodos 3DGS clásicos (p. ej. 3D Gaussian Splatting original) | 3DGS con optimización por escena | Múltiples vistas + poses | Sí (COLMAP) | no disponible en esta ficha | Repositorios académicos |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+El ajuste sobre TartanAir mejora el baseline RE10K en todas las métricas de pose y síntesis evaluadas: AUC@20° pasa de 40,0 % a 70,9 % en el checkpoint de 4.000 pasos, y el PSNR alineado de 15,38 a 17,40. Frente a los métodos 3DGS clásicos, la ventaja estructural es la ausencia de poses y de optimización por escena, a costa de una resolución de entrada fija de 256×256.
 
 ## Limitaciones y advertencias
 
-- Ausencia de metricas cuantitativas: no se han publicado PSNR, SSIM ni LPIPS, por lo que la calidad real frente a NoPoSplat original o a otros modelos no esta validada formalmente.
-- Entrenamiento incompleto: se detuvo en torno al paso 121.670 frente a un objetivo de 150.000, lo que puede dejar margen de mejora en convergencia.
-- Dominio acotado: el ajuste cubre solo cinco entornos de TartanAir (office, office2, abandonedfactory, carwelding, oldtown); el rendimiento fuera de esos dominios no esta caracterizado.
-- Resolucion de entrenamiento baja: 256x256, lo que puede limitar el detalle geometrico en escenas de alta resolucion o con texturas finas.
-- Sin capacidades linguisticas ni multimodales de texto: no es utilizable para tareas de NLP, codigo, agentes o tool calling.
-- Riesgo de artefactos geometricos en escenas con oclusiones severas, superficies reflectantes o iluminacion extrema, no cuantificado por el autor.
-- Sesgos de dominio: al derivar de RealEstate10K y TartanAir, puede heredar sesgos de composicion de escena (interiores inmobiliarios y entornos sinteticos de robotica).
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los modelos base (NoPoSplat y MASt3R) y del dataset TartanAir antes de un despliegue en produccion.
-- Los splats .ply pre-renderizados son muestras cualitativas, no un conjunto de evaluacion; no deben usarse como evidencia de rendimiento.
+- Entrada restringida a dos imágenes RGB de 256×256; no se documenta soporte para resoluciones mayores ni para más de dos vistas.
+- Los checkpoints de la raíz del repositorio (`checkpoints/` y `splats/` de la ejecución v1 en H100) están obsoletos por un bug de marco de coordenadas que provocaba colapso a NaN. Solo deben usarse los de `v2/checkpoints/`.
+- El modelo está especializado en trayectorias de TartanAir (robótica aérea e industrial); su generalización a dominios muy distintos (interiores domésticos, escenas con objetos deformables) no está verificada en la información disponible.
+- Riesgo de deriva en huecos de fotogramas grandes: los benchmarks cubren hasta 65 fotogramas de separación, y el error de traslación mediano empeora en el régimen Hard (`office/Hard/P000`, 5,70° con step 5000).
+- No hay información sobre sesgos, idiomas ni capacidades de lenguaje porque el modelo no procesa texto.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset TartanAir tienen sus propias condiciones que conviene revisar antes de producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por terceros más allá de la evaluación del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hasanfaesal/NoPoSplat-TartanAir
-- Modelo base NoPoSplat: https://huggingface.co/botaoye/noposplat
-- Paper NoPoSplat (Ye et al., ICLR 2025): no disponible como URL en la informacion proporcionada
-- Paper TartanAir (Wang et al., IROS 2020): no disponible como URL en la informacion proporcionada
-- Repositorio de codigo NoPoSplat: no disponible como URL en la informacion proporcionada
-- Visores de splats WebGL mencionados: PlayCanvas y SuperSplat (URLs no proporcionadas en la informacion)
+- Modelo base NoPoSplat (RE10K): https://huggingface.co/botaoye/noposplat
+- Dataset TartanAir: https://huggingface.co/datasets/theairlabcmu/tartanair
+- Código en GitHub: https://github.com/hasanfaesal/NoPoSplat
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Visor interactivo SuperSplat (escena `office_Easy_P001`): https://playcanvas.com/supersplat/editor?load=https://huggingface.co/hasanfaesal/NoPoSplat-TartanAir/resolve/main/v2/splats/office_Easy_P001_frame_120_145.ply
+- Visor interactivo SuperSplat (escena `office_Hard_P000`): https://playcanvas.com/supersplat/editor?load=https://huggingface.co/hasanfaesal/NoPoSplat-TartanAir/resolve/main/v2/splats/office_Hard_P000_frame_120_145.ply
+- Visor interactivo SuperSplat (escena `carwelding_Easy_P001`): https://playcanvas.com/supersplat/editor?load=https://huggingface.co/hasanfaesal/NoPoSplat-TartanAir/resolve/main/v2/splats/carwelding_Easy_P001_frame_120_145.ply
+- Visor interactivo SuperSplat (escena `office2_Easy_P000`, entorno no visto): https://playcanvas.com/supersplat/editor?load=https://huggingface.co/hasanfaesal/NoPoSplat-TartanAir/resolve/main/v2/splats/office2_Easy_P000_frame_94_119.ply
+- Índice de evaluación: https://huggingface.co/hasanfaesal/NoPoSplat-TartanAir/blob/main/v2/eval/evaluation_index_tartanair.json

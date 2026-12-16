@@ -2,103 +2,93 @@
 
 ## Resumen
 
-kai-decider-26b-inkling2-mini es un modelo de decisión desarrollado por kroonen-ai, construido como un fine-tuning con LoRA del modelo base thinkingmachines/Inkling-2-Mini (revision fcd43a4). No es un generador de texto: lee un estado (texto o JSON) y una o varias preguntas tipadas (`choice`, `noul`, `score`) y devuelve una probabilidad para cada opción de cada pregunta, extraída de la distribución del siguiente token sobre las etiquetas de las opciones. El modelo no escribe texto en la respuesta.
+kai-decider-26b-inkling2-mini es un modelo de decisión derivado de thinkingmachines/Inkling-2-Mini (revisión `fcd43a4`), afinado mediante LoRA y publicado por kroonen-ai. A diferencia de un modelo generativo convencional, no escribe texto: lee un estado (texto o JSON) junto con una o varias preguntas tipadas (`choice`, `noul`, `score`) y devuelve, para cada opción de cada pregunta, la probabilidad extraída de la distribución del siguiente token sobre las etiquetas de las opciones. Las opciones se etiquetan de A a Z y luego AA a ZZ, hasta 255 por pregunta.
 
-El modelo tiene 26.386.412.544 parámetros (unos 26,4 mil millones) y se distribuye en formato safetensors con un repositorio de 52,8 GB. Su propósito es convertir un LLM en un clasificador de decisiones calibrado: en lugar de generar una respuesta en lenguaje natural, produce probabilidades calibradas por tipo de pregunta (temperaturas `choice` 0,979, `noul` 0,882, `score` 1,07, ajustadas sobre un split de calibración reservado).
-
-Es relevante porque aborda un problema práctico en producción: obtener decisiones estructuradas y calibradas (veredictos de política, gating de llamadas a herramientas, enrutado, severidad) a partir de estados JSON, con hasta 255 opciones por pregunta y etiquetas A–Z y AA–ZZ. Fue creado para la White Circle Halo Competition y se distribuye bajo la licencia muse-spark-open.
+El modelo está pensado para tareas de clasificación y enrutado con salida probabilística calibrada: `decision.json` almacena una temperatura por tipo de pregunta (`choice` 0,979, `noul` 0,882, `score` 1,07), ajustada sobre una partición de calibración reservada. Se distribuye con licencia `muse-spark-open` (etiqueta `other` en Hugging Face) y soporte únicamente para inglés. Su relevancia actual radica en que ofrece una interfaz de decisión estructurada y calibrada sobre un modelo base de 26b, integrable en pipelines de agentes, moderación y enrutado sin necesidad de parsear texto libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tuning LoRA del base thinkingmachines/Inkling-2-Mini; tag de arquitectura inkling2_loop) |
-| Parametros totales | 26.386.412.544 (26,4 B) |
+| Arquitectura | Transformer (modelo base thinkingmachines/Inkling-2-Mini, tag `inkling2_loop`); no se detalla la arquitectura interna |
+| Parametros totales | 26b (según el nombre del modelo; recuento no verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (entrenamiento con secuencias empaquetadas de 8.192 tokens) |
-| Tipos de cuantizacion | bfloat16 (repositorio principal); GGUF (Ollama/llama.cpp); MLX 4-bit y 8-bit |
-| Idiomas soportados | en (inglés) |
-| Licencia | muse-spark-open (license: other) |
-| Formato de pesos | safetensors (transformers); GGUF; MLX |
+| Longitud de contexto | no disponible (el empaquetado de entrenamiento usa 8.192 tokens) |
+| Tipos de cuantizacion | bfloat16 (referencia), GGUF (llama.cpp/Ollama), MLX 4-bit y MLX 8-bit |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | `muse-spark-open` (etiqueta `other` en Hugging Face) |
+| Formato de pesos | safetensors (repo principal); GGUF y MLX en repos derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de thinkingmachines/Inkling-2-Mini (tag de arquitectura `inkling2_loop`) y se obtiene mediante supervised fine-tuning con LoRA de rango 64 y alpha 128 sobre las proyecciones de atención, 1 época con learning rate 0,0001 (coseno), secuencias empaquetadas de 8.192 tokens y gradient clipping a 1,0, sobre una única GPU H200. La pérdida se calcula solo sobre el turno de respuesta. El adaptador se fusiona en los pesos base. La inferencia se realiza leyendo la distribución del siguiente token sobre las etiquetas de las opciones, con una temperatura de calibración por tipo de pregunta almacenada en `decision.json`.
+El modelo parte de thinkingmachines/Inkling-2-Mini, revisión `fcd43a4`, y se afina con LoRA (r 64, alpha 128 sobre las proyecciones de atención), 1 época, tasa de aprendizaje 0,0001 con decaimiento coseno y empaquetado de secuencias de 8.192 tokens. La pérdida se calcula únicamente sobre el turno de respuesta. El adaptador se fusiona en el checkpoint final. La inferencia no genera texto: se lee la distribución del siguiente token sobre las etiquetas de opciones (A–Z, AA–ZZ, hasta 255), lo que convierte al modelo en un clasificador probabilístico de opciones tipadas.
 
-El entrenamiento usó 117.870 filas en seis familias, publicadas en el dataset kroonen-ai/kai-decider-data. Cada etiqueta proviene de la anotación gold de un dataset o de construcción (el código que genera la fila fija su etiqueta); ninguna es el juicio de un modelo. Las familias son: typed_public (30.000 filas, recast de anotaciones de datasets públicos con opciones hasta 255), policy_verdict (23.999, veredictos bajo política con pares de intercambio de política), tool_gating (23.998, gating de llamadas a herramientas), routing (20.000, enrutado a equipos o escalado, con ~10% de intenciones no vistas en entrenamiento), typed (13.879) y policy_severity (5.994, escala ordinal de niveles 2 a 10). El teacher, Muse Spark Open sobre Baseten, escribe el texto de los escenarios sintéticos según una especificación y una segunda llamada descarta escenarios cuyo texto no coincide con la especificación. Se reservaron 6.726 filas de test y 1.886 de calibración, divididas por grupo, con tipos de escenario e intenciones no vistos en entrenamiento.
+El conjunto de entrenamiento contiene 117.870 filas repartidas en seis familias: `typed_public` (30.000 filas, decisiones tipadas recastadas de anotaciones de 420 datasets públicos), `policy_verdict` (23.999 filas, veredictos de política con pares de intercambio de política), `tool_gating` (23.998 filas, decisión de ejecutar, corregir o bloquear una llamada a herramienta), `routing` (20.000 filas, enrutado a equipos con ~10 % de intenciones no vistas en entrenamiento), `typed` (13.879 filas sintéticas etiquetadas por construcción) y `policy_severity` (5.994 filas, severidad ordinal de 2 a 10). Todas las etiquetas provienen de anotación gold o de construcción, no de juicios de un modelo. El profesor Muse Spark Open (Baseten) redacta los escenarios sintéticos a partir de una especificación y una segunda llamada descarta los que no coinciden con ella. Se reservan 6.726 filas de test y 1.886 de calibración, divididas por grupo, con tipos de escenario e intenciones no vistos en entrenamiento.
 
 ## Capacidades
 
-- Decisiones tipadas: responde preguntas `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
+- Decisiones tipadas con salida probabilística: `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
 - Hasta 255 opciones por pregunta, etiquetadas de A a Z y de AA a ZZ.
-- Procesa estados en texto o JSON.
-- Probabilidades calibradas por tipo de pregunta mediante temperaturas ajustadas.
-- Gating de llamadas a herramientas: decidir si ejecutar, corregir o bloquear una llamada propuesta (errores de argumentos, llamadas fuera de tarea, instrucciones inyectadas en resultados de herramientas, reglas de operador).
-- Enrutado de mensajes a equipos o escalado, con la tabla de enrutado en el estado.
-- Veredictos de política (flagged o no) con intercambio de política, y severidad en escala ordinal de 2 a 10.
-- No genera texto: la respuesta es siempre una distribución de probabilidad.
-- Capacidades multilingües: solo inglés.
-- No se documentan capacidades de visión, audio ni tool calling generativo; el modelo es un clasificador de decisiones, no un agente.
+- Entrada en texto libre o en JSON estructurado, con la política o tabla de enrutado embebida en el estado.
+- Veredictos de política con pares de intercambio de política (mismo contenido, distinta política).
+- Gating de llamadas a herramientas: ejecutar, corregir o bloquear, incluyendo detección de instrucciones plantadas en resultados de herramientas.
+- Enrutado de mensajes a equipos o escalado, con ~10 % de intenciones no vistas en entrenamiento.
+- Severidad en escala ordinal de 2 a 10.
+- Calibración de probabilidades por tipo de pregunta mediante temperaturas ajustadas en una partición reservada.
+- No genera texto libre; no se documentan capacidades de visión, audio ni razonamiento multi-paso autónomo, pese a que el tag de pipeline incluya `image-text-to-text`.
 
 ## Casos de uso
 
-- Veredicto de moderación bajo política: dado un contenido y una política escrita en el estado, el modelo devuelve la probabilidad de que se marque; los pares de intercambio de política permiten evaluar el mismo contenido bajo reglas distintas, útil para auditar sistemas de moderación.
-- Gating de llamadas a herramientas en agentes: antes de ejecutar una llamada propuesta por un LLM, el modelo decide si ejecutarla, corregirla o bloquearla, detectando errores de argumentos e instrucciones inyectadas en resultados de herramientas.
-- Enrutado de tickets de soporte: con la tabla de enrutado en el estado, el modelo asigna un mensaje al equipo adecuado o decide escalar, incluso con intenciones no vistas en entrenamiento (~10% del conjunto de routing).
-- Priorización de facturas y alertas financieras: el ejemplo de la model card muestra un estado JSON de factura con preguntas `choice` (estado), `noul` (alertar a finanzas) y `score` (urgencia), devolviendo probabilidades y valor esperado para priorizar colas de trabajo.
-- Clasificación de severidad en contenido dañino: con una escala ordinal de 2 a 10, el modelo produce la probabilidad por nivel y el valor esperado, adecuado para colas de revisión con umbrales configurables.
-- Extracción de decisiones estructuradas en pipelines: integrado vía `transformers` 5.26 o superior (pipeline "decision" o `POST /v1/systemone` con `transformers serve`), permite sustituir clasificadores ad hoc por un único modelo calibrado sobre estados JSON.
-- Evaluación de calibración en investigación: las temperaturas por tipo de pregunta y el split de calibración reservado permiten estudiar la fiabilidad de las probabilidades en decisiones de producción.
+- Enrutado de tickets de soporte: el modelo recibe el mensaje y la tabla de enrutado en el estado y devuelve la probabilidad de cada equipo o de escalado; el ~10 % de intenciones no vistas en entrenamiento lo hace adecuado para colas con tráfico abierto.
+- Moderación de contenido con política variable: los pares de intercambio de política permiten aplicar una política escrita en el estado y obtener la probabilidad de "flagged" sin reentrenar.
+- Gating de agentes basados en herramientas: antes de ejecutar una llamada propuesta, el modelo puntúa si debe ejecutarse, corregirse o bloquearse, incluyendo llamadas con instrucciones inyectadas en resultados de herramientas.
+- Priorización de facturas y alertas financieras: con un estado JSON (proveedor, importe, vencimiento, pagado), las preguntas `choice`, `noul` y `score` devuelven estado, necesidad de alerta y urgencia esperada.
+- Triaje de severidad en plataformas de contenido: la salida `score` con niveles ordinales 2–10 y valor esperado permite ordenar la cola de revisión humana.
+- Clasificación de alta cardinalidad: hasta 255 opciones por pregunta lo hacen apto para taxonomías de intenciones o categorías amplias donde un clasificador clásico requeriría salida estructurada adicional.
+- Calibración de umbrales en producción: al estar calibradas las probabilidades, los umbrales de aceptación o derivación a humano se pueden fijar por tipo de pregunta sin recalibrar el modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test reservado de 6.726 filas, comparados con el modelo base:
-
-| Metrica | kai-decider-26b-inkling2-mini | Base (Inkling-2-Mini) |
-|---|---|---|
-| Decision score | 81,79 | 73,56 |
-| Micro accuracy | 86,1% | 78,0% |
-| Calibración | no disponible (dato truncado en la model card) | no disponible |
-
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la existencia de una partición de test de 6.726 filas y de calibración de 1.886 filas, pero no incluye cifras de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: en torno a 53 GB para los pesos (repositorio de 52,8 GB), más overhead de activaciones y KV cache; se recomienda GPU con 80 GB (A100, H100, H200) para bfloat16.
-- Cuantizaciones GGUF para Ollama y llama.cpp: permiten ejecución en CPU, Apple silicon y GPUs NVIDIA con requisitos de VRAM menores según el nivel de cuantización (no se detallan tamaños por cuantización en la información disponible).
-- MLX 4-bit y 8-bit para Apple silicon (repositorios rob-x-ai/kai-decider-26b-inkling2-mini-MLX-4bit y -MLX-8bit).
-- Cabe en GPU de consumo solo mediante cuantización (GGUF o MLX); no se especifican modelos concretos de GPU de consumo ni VRAM exacta.
-- Despliegue: transformers 5.26 o superior (pipeline "decision", `transformers serve` con `POST /v1/systemone`), Ollama, llama.cpp, MLX. vLLM 0.35.0 y SGLang 1.0.0 no cargan este checkpoint (comprobado por el autor); en GPUs NVIDIA se recomienda Ollama o llama.cpp.
-- Latencia y throughput: no disponibles.
+- El tamaño del repo es de 52,8 GB, coherente con pesos en bfloat16 de un modelo de 26b; la VRAM de inferencia en bfloat16 se estima en torno a 55–60 GB, aunque no se publica una cifra oficial.
+- GPU recomendadas para bfloat16: A100 80 GB, H100 80 GB o configuraciones multi-GPU; no se documentan requisitos exactos.
+- En consumer GPU: las variantes GGUF (llama.cpp/Ollama) y MLX 4-bit/8-bit permiten ejecución en Apple silicon y en GPUs NVIDIA de consumo, sin cifras de VRAM publicadas.
+- Despliegue: `transformers` 5.26 o posterior (que lee `decision.json` y `decision_template.jinja`), `transformers serve` con el endpoint `POST /v1/systemone`, Ollama (`ollama pull kroonen-ai/kai-decider-26b-inkling2-mini`), llama.cpp (GGUF de rob-x-ai) y MLX en Apple silicon. vLLM 0.35.0 y SGLang 1.0.0 no cargan todavía este checkpoint (comprobado por el autor).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kai-decider-26b-inkling2-mini | 26,4 B | no disponible | Modelo de decisión calibrado (choice/noul/score) | muse-spark-open | Hugging Face, Ollama, GGUF, MLX |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | LLM generativo multimodal (image-text-to-text) | no disponible | Hugging Face |
-| Clasificadores BERT/RoBERTa ajustados | ~0,1–0,4 B | 512 tokens típicamente | Clasificación de texto supervisada | MIT/Apache-2.0 habitualmente | Hugging Face |
+| kai-decider-26b-inkling2-mini | 26b (no verificado) | no disponible | Decisión tipada calibrada (choice/noul/score) | muse-spark-open | HF, Ollama, GGUF, MLX |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | Modelo base generativo | no disponible | HF |
+| Clasificadores de texto clásicos (p. ej. basados en BERT) | típicamente <1b | típicamente 512 tokens | Clasificación de etiqueta única | variable | amplia |
 
-No se dispone de datos de benchmarks de modelos comparables de la misma categoría (modelos de decisión calibrados) en la información proporcionada.
+No se dispone de datos de rendimiento del modelo base ni de alternativas de decisión tipada comparables en la información proporcionada; la comparativa se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; no hay soporte multilingüe documentado.
-- No genera texto: no sirve para tareas generativas, resumen, diálogo ni código.
-- Riesgo de alucinación estructural: las probabilidades se leen de la distribución del siguiente token sobre etiquetas; si el estado o las instrucciones son ambiguos, la distribución puede no reflejar la incertidumbre real.
-- La calibración se ajustó sobre un split reservado concreto; puede degradarse con distribuciones de entrada distintas a las del entrenamiento.
-- El 10% de intenciones del conjunto de routing no aparecen en entrenamiento; el rendimiento en intenciones totalmente nuevas no está cuantificado en la información disponible.
-- Licencia muse-spark-open (license: other): es necesario revisar el archivo LICENSE-MUSE-SPARK-OPEN.md antes de uso comercial; no se detallan restricciones en la información proporcionada.
-- vLLM 0.35.0 y SGLang 1.0.0 no cargan el checkpoint, lo que limita el despliegue en esos servidores de alto rendimiento.
-- Requiere transformers 5.26 o superior para leer `decision.json` y `decision_template.jinja`.
-- Sesgos conocidos: no documentados en la información disponible; los datos de policy_verdict y policy_severity provienen de datasets de moderación que pueden incorporar sesgos de anotación.
+- Solo soporta inglés; no se documenta cobertura multilingüe.
+- No genera texto: cualquier caso de uso que requiera explicaciones o salida libre queda fuera de su diseño.
+- Riesgo de alucinación no aplica en el sentido generativo, pero las probabilidades dependen de la calidad de las etiquetas de opción y de la formulación de los criterios; no se publican métricas de calibración en test.
+- La licencia `muse-spark-open` (etiqueta `other`) impone condiciones que deben revisarse antes de uso comercial; el enlace a la licencia está en el repo.
+- La longitud de contexto no está documentada; el empaquetado de entrenamiento a 8.192 tokens no garantiza ese límite en inferencia.
+- El recuento de parámetros del nombre (26b) no está verificado y no debe usarse para estimar VRAM.
+- vLLM 0.35.0 y SGLang 1.0.0 no cargan el checkpoint; en NVIDIA hay que usar Ollama o llama.cpp.
+- El modelo se publicó para la White Circle Halo Competition; su mantenimiento y soporte a largo plazo no están garantizados.
+- El pipeline declarado en Hugging Face es `text-classification`, pero los tags incluyen `image-text-to-text`; no hay evidencia de capacidades de visión en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kroonen-ai/kai-decider-26b-inkling2-mini
+- Licencia: https://huggingface.co/kroonen-ai/kai-decider-26b-inkling2-mini/blob/main/LICENSE-MUSE-SPARK-OPEN.md
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Dataset de entrenamiento: https://huggingface.co/datasets/kroonen-ai/kai-decider-data
-- Licencia: https://huggingface.co/kroonen-ai/kai-decider-26b-inkling2-mini/blob/main/LICENSE-MUSE-SPARK-OPEN.md
+- Writeup: https://huggingface.co/spaces/kroonen-ai/kai-decider-writeup-inkling2-mini
+- Código (rama `ft-inkling`): https://github.com/rob-x-ai/halo/tree/ft-inkling/kai-decider
 - Repositorio Halo: https://github.com/whitecircle/halo
 - Ollama: https://ollama.com/kroonen-ai/kai-decider-26b-inkling2-mini
 - GGUF: https://huggingface.co/rob-x-ai/kai-decider-26b-inkling2-mini-GGUF

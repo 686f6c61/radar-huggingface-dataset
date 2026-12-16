@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Light Whisper ITN r2 es un modelo de lenguaje de 0,6 mil millones de parámetros especializado en normalización inversa de texto (inverse text normalization, ITN) para mandarín. Su función es convertir la salida en bruto de un sistema de reconocimiento automático de voz (ASR) en texto escrito correctamente formateado: cifras, horas, nombres de dispositivos, versiones de software y lecturas mixtas dentro de identificadores. Por ejemplo, transforma `宝马叉六` en `宝马X6`.
+Light Whisper ITN (r2) es un modelo de lenguaje de 0,6 mil millones de parametros derivado de Qwen3-0.6B, especializado en normalizacion inversa de texto (inverse text normalization, ITN) para dictado en mandarin. Lo desarrolla el autor yipengsun y se distribuye en formato GGUF cuantizado para llama.cpp. Su funcion concreta es transformar transcripciones habladas en texto escrito bien formateado: convierte expresiones habladas de cantidades, horas, nombres de dispositivos y versiones de software en su representacion escrita canonica (por ejemplo, "宝马叉六" pasa a "宝马X6").
 
-Lo desarrolla el autor independiente yipengsun (repositorio `sypsyp97/light-whisper`) y se construye mediante un ajuste LoRA de rango 8 en BF16 sobre Qwen/Qwen3-0.6B, partiendo del modelo base original y entrenando con pares sintéticos de texto hablado y escrito, con una segunda pasada centrada en recuentos aproximados y ratios numéricos. El adaptador se fusiona en el modelo base y se exporta como GGUF en BF16 para su uso con llama.cpp.
+El modelo parte del Qwen3-0.6B de Alibaba y fue ajustado mediante un LoRA de rango 8 en BF16 sobre pares sinteticos de texto hablado y escrito, con una segunda pasada centrada en recuentos aproximados y ratios numericos. El adaptador se fusiono en la base y se exporto a GGUF en BF16 y en cuantizacion Q8_0. Es relevante porque resuelve un paso critico del pipeline de reconocimiento de voz (ASR) a texto limpio, con un modelo pequeno que puede ejecutarse localmente en CPU.
 
-Su relevancia es práctica: el ITN es un paso crítico en cualquier pipeline de dictado o transcripción, y un modelo dedicado de tamaño reducido permite ejecutarlo en local con latencia baja y sin depender de servicios externos. La model card advierte que el modelo está pensado para usarse junto con la aplicación Light Whisper, que añade comprobaciones de entrada, valida las ediciones propuestas y recurre a reglas locales cuando es necesario.
+La licencia es Apache 2.0, el idioma declarado es chino (zh) y el contexto, parametros activos y demas datos no indicados en la informacion disponible se marcan como tales a continuacion.
 
 ## Especificaciones tecnicas
 
@@ -14,75 +14,78 @@ Su relevancia es práctica: el ITN es un paso crítico en cualquier pipeline de 
 |---|---|
 | Arquitectura | Transformer decoder-only (derivado de Qwen3-0.6B) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 GGUF (el repo incluye el GGUF BF16; no se documentan otras cuantizaciones) |
-| Idiomas soportados | zh (mandarín) |
+| Tipos de cuantizacion | BF16 GGUF y Q8_0 GGUF |
+| Idiomas soportados | zh (mandarin) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (BF16), 1.198.182.080 bytes; SHA-256 `c5d6f2eeed791b97bd332dd713f68c38352387572acabd58758534e331725d76` |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, un transformer decoder-only de 0,6 mil millones de parámetros, y se ajusta mediante un LoRA de rango 8 en BF16 entrenado sobre el modelo base original. El corpus de entrenamiento consiste en pares sintéticos de texto hablado y texto escrito, con una segunda pasada dedicada a recuentos aproximados y ratios numéricos. El conjunto incluye además contextos en los que el texto no debe modificarse, de modo que el modelo aprenda a no alterar fragmentos fuera del ámbito de normalización.
+El modelo es un transformer decoder-only de 0,6B parametros basado en Qwen3-0.6B. Sobre la base original se entreno un LoRA de rango 8 en BF16 utilizando pares sinteticos de texto hablado y texto escrito, con una segunda pasada dedicada a recuentos aproximados y ratios numericos. El corpus incluye contextos donde el texto debe permanecer sin cambios, de modo que el modelo aprenda a no alterar spans que no requieren normalizacion. El adaptador se fusiono en los pesos base y se exporto a GGUF en BF16 y en Q8_0.
 
-El adaptador resultante se fusiona en los pesos base y se exporta como GGUF en BF16 para inferencia con llama.cpp. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron fases de RLHF o DPO. La innovación principal no es arquitectónica sino de propósito: un modelo pequeño y especializado que sustituye a reglas heurísticas o a modelos generalistas grandes en el paso de ITN de un pipeline de dictado.
+La innovacion tecnica principal es el enfoque de aplicacion asistida: el modelo no se usa de forma aislada, sino integrado en la herramienta Light Whisper, que anade comprobaciones de entrada, valida las ediciones propuestas y recurre a reglas locales cuando es necesario. El autor advierte que el modelo por si solo puede omitir formateos o modificar texto fuera del span previsto. La cuantizacion Q8_0 ocupa 639.446.720 bytes (46,6 % menos que BF16) y, en una comparativa local en CPU sobre Windows, produjo el mismo texto final que BF16 en 141 entradas tras aplicar las comprobaciones de la aplicacion.
 
 ## Capacidades
 
-- Normalización inversa de texto para mandarín: convierte cantidades, horas, nombres de dispositivos y versiones de software de su forma hablada a su forma escrita.
-- Manejo de lecturas mixtas dentro de identificadores, por ejemplo `宝马叉六` a `宝马X6`.
-- Tratamiento de recuentos aproximados y ratios numéricos (segunda pasada de entrenamiento).
-- Capacidad de dejar texto sin cambios cuando el contexto así lo indica, gracias a los ejemplos de contexto incluidos en el corpus.
-- Generación de texto conversacional (pipeline text-generation, tag `conversational`).
-- No se documentan soporte de tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
+- Normalizacion inversa de texto (ITN) para transcripciones de dictado en mandarin.
+- Formateo de cantidades, horas, nombres de dispositivos y versiones de software.
+- Manejo de lecturas mixtas de idiomas dentro de identificadores (por ejemplo, "宝马叉六" a "宝马X6").
+- Conservacion de texto que no debe modificarse (contexto de no edicion incluido en el entrenamiento).
+- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al chino (zh) segun los metadatos.
+- Capacidades especiales: no disponible (no se documenta vision, audio ni modo de razonamiento).
 
 ## Casos de uso
 
-- Dictado por voz en mandarín: el modelo recibe la transcripción en bruto del ASR y devuelve el texto formateado con cifras, horas y unidades correctas, integrándose en la aplicación Light Whisper que valida las ediciones.
-- Postprocesado de transcripciones de reuniones: convierte referencias habladas a versiones de software y nombres de dispositivos en su forma escrita canónica antes de archivarlas o indexarlas.
-- Asistentes de voz en local: al ser un modelo de 0,6B en GGUF, puede ejecutarse en el mismo dispositivo que el ASR sin enviar audio ni texto a la nube.
-- Normalización de notas de campo: transcripciones de técnicos o comerciales que incluyen modelos de producto, números de serie y cantidades se formatean de forma consistente.
-- Preprocesado para motores de búsqueda o bases de datos: homogeniza cifras y horas en las transcripciones antes de la indexación, mejorando la coincidencia de consultas numéricas.
-- Sustitución de reglas heurísticas de ITN: allí donde las expresiones regulares fallan con lecturas mixtas o recuentos aproximados, el modelo aporta generalización, con la aplicación actuando como red de seguridad.
-- Evaluación y desarrollo de pipelines ASR: sirve como componente de referencia para medir la calidad del formateo en un flujo de dictado completo.
+- Postprocesado de dictado en mandarin: el modelo recibe la transcripcion ASR y devuelve texto escrito con cantidades, horas y nombres de dispositivos formateados correctamente, reduciendo la edicion manual del usuario.
+- Integracion en la herramienta Light Whisper: se usa como formateador local con comprobaciones de entrada y validacion de ediciones, con respaldo a reglas locales cuando el modelo falla.
+- Normalizacion de versiones de software en notas dictadas: convierte lecturas habladas de versiones e identificadores mixtos en su forma escrita canonica.
+- Procesado local en CPU: al ser un modelo de 0,6B en GGUF Q8_0, puede ejecutarse en equipos sin GPU para tareas de formateo de texto en tiempo real.
+- Pipeline de accesibilidad para usuarios con discapacidad motriz que dictan en lugar de teclear: el modelo limpia la salida del ASR antes de insertarla en el documento.
+- Generacion de datos de entrenamiento para ITN: el modelo puede servir como normalizador de referencia en la construccion de corpus de texto hablado y escrito.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| Casos de texto reservados (held-out), con comprobaciones de la aplicación activadas | 93 de 96 coincidencias exactas |
-| Reproducción de transcripciones de 30 grabaciones humanas | 29 objetivos de formateo coincidentes |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor reporta metricas propias de la tarea:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores proceden de la model card y corresponden a evaluaciones propias del autor sobre la tarea de ITN.
+| Evaluacion | Resultado |
+|---|---|
+| Casos de texto retenidos (BF16 con comprobaciones de la aplicacion) | 93 de 96 coincidencias exactas |
+| Reproduccion de transcripciones de 30 grabaciones humanas | 29 objetivos de formateo coincidentes |
+| Comparativa Q8_0 frente a BF16 en CPU (Windows, 141 entradas) | Texto final identico en las 141; 137 objetivos coincidentes en ambas variantes |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF BF16 ocupa 1.198.182.080 bytes (aproximadamente 1,2 GB), por lo que la inferencia requiere del orden de 1,5 a 2 GB de memoria, incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; cabe en tarjetas de consumo como GTX 1650, RTX 3050, RTX 4060 o superiores. También puede ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo e incluso en placas integradas con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp (formato nativo del repo), y por extensión servidores compatibles con GGUF como Ollama o llama-server. No se documenta soporte para vLLM o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en GPU y de decenas a cientos de milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; por tamano de pesos, el GGUF Q8_0 de 639 MB y el BF16 de 1,2 GB caben en memoria de cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el autor documenta una comparativa en CPU sobre Windows.
+- Cabe en GPU consumer: si, dado el tamano de los pesos (0,6B parametros).
+- Opciones de despliegue: llama.cpp (libreria declarada), Light Whisper como aplicacion de referencia; otros motores no documentados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Light Whisper ITN r2 | 0,6B | no disponible | Apache 2.0 | GGUF BF16 | ITN para mandarín |
-| Qwen3-0.6B (base) | 0,6B | no disponible | Apache 2.0 | safetensors, GGUF | LLM generalista |
-| Qwen3-1.7B (base) | 1,7B | no disponible | Apache 2.0 | safetensors, GGUF | LLM generalista |
+| Light Whisper ITN (r2) | 0,6B | no disponible | ITN para dictado en mandarin | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3-0.6B (base) | 0,6B | no disponible | Generacion de texto general | Apache 2.0 | Hugging Face |
+| Alternativas ITN especializadas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación relevante es con el modelo base: Light Whisper ITN r2 añade la tarea específica de normalización inversa sobre Qwen3-0.6B, a costa de un uso más restringido. Frente a un LLM generalista del mismo tamaño, la ventaja es la especialización y el tamaño reducido del artefacto; la desventaja es que no se documentan sus capacidades generales. No se dispone de datos de benchmarks comparativos con otros modelos de ITN.
+La informacion disponible no identifica otros modelos de ITN comparables; la comparativa se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- El modelo espera una transcripción como entrada; no está diseñado para otras tareas de generación.
-- Sin las comprobaciones de la aplicación Light Whisper, el modelo puede omitir formateos o modificar texto fuera del ámbito previsto. La model card recomienda explícitamente usar la aplicación o llama.cpp con el system prompt suministrado.
-- En algunas entradas, horas sin contexto o dígitos dentro de identificadores pueden quedar en su forma hablada; se documenta el caso de `一百多位` que se convirtió en `100多位` en una grabación.
-- Solo soporta mandarín (zh); no se documentan otros idiomas.
-- No se documentan sesgos específicos, pero al ser un modelo ajustado sobre datos sintéticos puede presentar un comportamiento limitado ante dominios no cubiertos en el corpus.
-- Riesgo de alucinación inherente a los modelos generativos: puede proponer ediciones no deseadas, mitigado por la validación de la aplicación.
-- Licencia Apache 2.0, permisiva para uso comercial, sin restricciones adicionales documentadas.
-- No se documentan la longitud de contexto ni el número de tokens de entrenamiento, lo que dificulta estimar su comportamiento con transcripciones muy largas.
+- El modelo por si solo puede omitir formateos o modificar texto fuera del span previsto; el autor recomienda usarlo con las comprobaciones de la aplicacion Light Whisper.
+- En algunos casos, horas sin contexto e identificadores con digitos pueden quedar tal como se hablaron (por ejemplo, "一百多位" se convirtio en "100多位" en una grabacion).
+- El modelo espera una transcripcion como entrada; no esta disenado para texto ya escrito.
+- Idioma limitado a chino (zh) segun los metadatos; no se documenta soporte de otros idiomas.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no documentado de forma especifica; el autor advierte de cambios de texto no deseados fuera del span previsto.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion y avisos de licencia.
+- Caveat para produccion: las metricas reportadas corresponden a conjuntos propios y a una comparativa local concreta; no hay evaluacion independiente publicada.
 
 ## Enlaces
 

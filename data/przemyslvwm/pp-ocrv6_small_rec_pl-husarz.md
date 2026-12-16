@@ -2,105 +2,127 @@
 
 ## Resumen
 
-PP-OCRv6_small_rec_pl-husarz es un modelo de reconocimiento de líneas de texto (etapa `rec` dentro de un pipeline OCR) especializado en documentos en polaco. Lo desarrolla el usuario independiente przemyslvwm como un ajuste fino (fine-tune) del modelo base PaddlePaddle/PP-OCRv6_small_rec, posteriormente convertido a ONNX. El problema que resuelve es concreto: el modelo base pierde sistemáticamente los diacríticos polacos (ą→a, ł→l, Ę→E, Ź→Ż), incluso sobre impresión limpia, lo que inutiliza su salida para documentos oficiales o jurídicos en polaco.
+PP-OCRv6_small_rec_pl-husarz es un modelo de reconocimiento de líneas de texto (rec) para OCR de documentos en polaco, desarrollado por el usuario przemyslvwm como un fine-tune de PaddlePaddle/PP-OCRv6_small_rec y convertido a formato ONNX. Resuelve un problema concreto del modelo base: la pérdida de caracteres diacríticos polacos (ą→a, ł→l, Ę→E, Ź→Ż) incluso en texto impreso limpio. La versión v3, la recomendada, corrige además regresiones introducidas en v2 sobre caracteres ajenos al alfabeto polaco (ß, ×), ceros iniciales, mayúsculas en siglas y numeración romana.
 
-La versión ajustada mantiene exactamente el mismo formato de entrada y salida y el mismo diccionario de caracteres que el modelo base, de modo que puede sustituirse sin cambios en el código de la aplicación (por ejemplo, en RapidOCR). El artefacto distribuido es un único fichero ONNX de 21,2 MB en FP32, sin cuantizar, con entrada `float32 [N, 3, 48, W]` (altura fija de 48 px y anchura variable) y salida `[N, T, 18710]` con softmax sobre clases CTC.
-
-Es relevante ahora porque demuestra que un fine-tune sintético pequeño (unas 40 000 líneas generadas, 20 minutos en una RTX 5090) puede cerrar una brecha de calidad lingüística muy específica con coste de cómputo mínimo, y porque su formato de distribución es directamente interoperable con el ecosistema RapidOCR/PaddleOCR.
+El modelo mantiene el mismo formato de entrada, salida y diccionario que el modelo base, de modo que puede sustituirse sin cambios en el código de aplicación (por ejemplo, en RapidOCR). El repositorio se denominó anteriormente PP-OCRv6_small_rec_pl-husarz y la dirección antigua redirige a la actual. Es un proyecto privado no asociado a PaddlePaddle ni a Baidu, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Reconocimiento de texto CTC sobre backbone convolucional/recurrente de PaddleOCR (PP-OCRv6 small rec); arquitectura sin cambios respecto al modelo base |
+| Arquitectura | Red neuronal de reconocimiento de texto (rec) de la familia PP-OCRv6, con salida CTC; arquitectura interna no detallada en la información disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen `[N, 3, 48, W]` con anchura variable, salida de secuencia CTC de longitud T |
-| Tipos de cuantizacion | FP32 únicamente (sin cuantización en el fichero distribuido) |
-| Idiomas soportados | Polaco (pl) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`PP-OCRv6_rec_small_pl-v2.onnx`, 21,2 MB); diccionario de 18 710 caracteres embebido en metadatos ONNX bajo la clave `character` |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de reconocimiento de líneas de texto; entrada de altura fija 48 px y anchura variable) |
+| Tipos de cuantizacion | FP32, sin cuantización |
+| Idiomas soportados | polaco (pl) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (archivos PP-OCRv6_rec_small_pl-v3.onnx y PP-OCRv6_rec_small_pl-v2.onnx, 21,2 MB cada uno) |
+
+Especificaciones adicionales relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Entrada | float32 [N, 3, 48, W] (altura 48 px, anchura variable) |
+| Salida | [N, T, 18710], softmax sobre clases CTC |
+| Diccionario | 18 708 caracteres (ppocrv6_dict.txt de PaddleOCR sin cambios), embebido en metadatos ONNX bajo la clave `character` |
+| Modelo base | PaddlePaddle/PP-OCRv6_small_rec (finetune) |
+| Libreria | onnx |
+| Pipeline | image-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor de líneas de texto de PaddleOCR, la etapa `rec` del pipeline det + cls + rec. Se trata de un fine-tune completo (no de adaptadores) sobre PaddlePaddle/PP-OCRv6_small_rec, realizado con PaddleOCR 3.7.0 y paddlepaddle-gpu 3.4.0, sin modificar la arquitectura ni el diccionario de caracteres. La salida es una secuencia CTC con softmax sobre 18 710 clases, lo que permite mantener la compatibilidad binaria con el modelo base.
+El modelo es un fine-tune del reconocedor de líneas PP-OCRv6_small_rec de PaddlePaddle, convertido a ONNX. La entrada es una imagen de línea de texto normalizada a 48 px de altura con anchura variable; la salida es una secuencia de logits sobre un vocabulario de 18 708 caracteres decodificada mediante CTC. El diccionario de caracteres se almacena dentro de los metadatos del propio archivo ONNX, por lo que no se necesita un archivo de vocabulario externo.
 
-Los datos de entrenamiento son íntegramente sintéticos: aproximadamente 40 000 líneas de entrenamiento y 2 000 de validación, generadas a partir de formas léxicas del diccionario SJP `pl_PL` y de plantillas de números, fechas y referencias documentales, renderizadas con unos 200 tipos de letra y degradadas con efectos de fotocopia, fotografía, escala de grises, iluminación pobre y ángulos. Las líneas tienen hasta 35 caracteres y un 15 % no contiene letras polacas, como muestras de regresión. No se emplearon documentos reales. El entrenamiento consistió en 20 épocas con lr 1e-4 (cosine, warmup de una época) y batch 128, con un tiempo aproximado de 20 minutos en una RTX 5090. La exportación se hizo con Paddle 3.3 (PIR) y paddle2onnx 2.1.0, y el autor verificó que la ruta de exportación reproduce resultados idénticos a los del ONNX oficial sobre los pesos base.
+El entrenamiento se centró en corregir la pérdida de diacríticos polacos del modelo base y, en la versión v3, en evitar la sobrecorrección: se añadieron datos con caracteres ajenos al alfabeto polaco (ß, ×, ä, ü, ö, é), ceros iniciales en números, siglas en mayúsculas y numeración romana, junto con ejemplos contra la sobrecorrección. Los conjuntos de test se congelaron antes del entrenamiento de cada versión y no se usaron para seleccionar el checkpoint (la selección se hizo sobre un conjunto de validación). No se detallan en la información disponible el número de tokens, la composición exacta del dataset ni el uso de RLHF/DPO (no aplicable a un modelo de reconocimiento).
 
 ## Capacidades
 
-- Reconocimiento de líneas de texto impreso en polaco, incluyendo diacríticos (ą, ć, ę, ł, ń, ó, ś, ź, ż) que el modelo base pierde.
-- Compatibilidad drop-in con RapidOCR: mismo nombre de entrada (`x`), mismo formato de salida y mismo diccionario embebido en metadatos ONNX.
-- Funcionamiento en CPU con ONNX Runtime (probado con `rapidocr 3.9.2` y `onnxruntime 1.32.0`).
-- Robusteza declarada frente a degradaciones sintéticas: fotocopia, fotografía, escala de grises, iluminación deficiente y ángulos.
-- Reconocimiento de cadenas cortas (hasta 35 caracteres por línea) con dígitos, fechas y referencias documentales.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos generativos: es un modelo discriminativo de image-to-text.
-- No cubre escritura manuscrita (no evaluado).
+- Reconocimiento de líneas de texto en imágenes, con salida de secuencia de caracteres mediante CTC.
+- Reconocimiento correcto de diacríticos polacos (ą, ć, ę, ł, ń, ó, ś, ź, ż) en texto impreso, incluyendo degradaciones como fotocopia o foto.
+- Manejo de caracteres ajenos al alfabeto polaco presentes en documentos (ß, ×, ä, ü, ö, é).
+- Conservación de ceros iniciales en números (0,5%, 0-100), mayúsculas en siglas (ZUS, NFZ, PPK) y numeración romana (I., II., III.).
+- Integración directa como módulo `rec` en RapidOCR, sustituyendo al modelo base sin cambios de código.
+- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos generativos; es exclusivamente un modelo de image-to-text para OCR.
 
 ## Casos de uso
 
-- Digitalización de expedientes y documentos jurídicos en polaco: el modelo reconoce diacríticos en texto impreso tipo legal, lo que evita errores en nombres propios, referencias normativas y fechas que el modelo base corrompería.
-- Sustitución directa de la etapa `rec` en pipelines RapidOCR existentes: al conservar entrada, salida y diccionario, se puede reemplazar el modelo base sin tocar el código de la aplicación, como muestra el propio autor en la model card.
-- Procesamiento OCR en CPU sin GPU: el ONNX FP32 de 21,2 MB se ejecuta con ONNX Runtime en CPU, lo que permite desplegarlo en servidores sin acelerador o en entornos de escritorio.
-- Extracción de campos en formularios y facturas escaneadas: al mejorar la fidelidad de letras polacas, reduce la tasa de error en la posterior validación de importes, fechas y números de referencia.
-- Indexación y búsqueda full-text de corpus escaneados en polaco: una salida con diacríticos correctos permite búsquedas exactas y mejora la calidad de los índices léxicos.
-- Preprocesado para pipelines de NLP posteriores: la salida limpia en polaco evita tener que aplicar correcciones heurísticas de diacríticos (el autor comprueba que, sobre este modelo, la corrección por diccionario SJP ya no aporta).
-- Digitalización de material impreso fotografiado con móvil: el entrenamiento incluye degradaciones de fotografía, ángulo e iluminación, adecuadas para capturas no profesionales.
+- Digitalización de documentos administrativos polacos: el modelo reconoce líneas de texto con diacríticos correctos, lo que permite extraer texto de formularios, cartas y expedientes sin perder caracteres como ą o ł, críticos para búsqueda y validación posterior.
+- OCR en aplicaciones móviles de escaneo: la versión v3 mantiene un 98,7% de palabras con caracteres polacos en imágenes preparadas como en app móvil (detección de página, enderezado, JPEG, escalado a 2000 px), por lo que es adecuada para pipelines de captura con cámara.
+- Procesamiento de documentos legales y notariales: en líneas sintéticas de estilo jurídico con datos ficticios, v3 alcanza un 98,4% de precisión en caracteres polacos y un CER del 0,62%, lo que lo hace apto para extracción de cláusulas y referencias normativas.
+- Reconocimiento de numeración y referencias en documentos: la mejora en numeración romana (98/95/93% en I./II./III.) y en ceros iniciales (97-98%) lo hace útil para indexar apartados, artículos y cantidades monetarias.
+- Sustitución directa en pipelines RapidOCR existentes: al conservar el mismo formato de entrada, salida y diccionario, se puede reemplazar el modelo `rec` sin modificar el código, lo que facilita la actualización de sistemas OCR ya en producción.
+- Procesamiento de documentos con caracteres extranjeros: la capacidad de leer ß y × correctamente (100% en el test) es relevante para documentos comerciales o técnicos que incluyan marcas, unidades o nombres extranjeros.
+- Extracción de texto en entornos sin GPU: el modelo es FP32 ONNX de 21,2 MB y se ha probado en CPU con onnxruntime, lo que permite desplegarlo en servidores modestos o dispositivos edge.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor son preliminares, de una sola ejecución sobre muestras pequeñas, con el conjunto de test congelado antes del entrenamiento.
+Los resultados publicados son preliminares, obtenidos en un único paso sobre muestras pequeñas, con los mismos scripts y entorno para todos los motores. Los conjuntos de test se congelaron antes del entrenamiento de cada versión.
 
-Páginas reales: 33 fotografías de móvil de textos ficticios impresos (867 palabras con letras polacas en el patrón).
+Páginas reales (33 fotos de teléfono de textos ficticios impresos, con papel arrugado, fondos, luz y ángulos variados; métrica: porcentaje de palabras con letras polacas del patrón presentes en el resultado, 867 palabras):
 
-| Motor | Palabras con PL recuperadas | CER de página |
+| Motor | Palabras con PL | CER de página |
 |---|---|---|
-| PP-OCRv6 small (base) | 75,2 % (652/867) | 4,83 % |
-| PP-OCRv6 small + corrección léxica de diacríticos (SJP) | 90,1 % (781/867) | 3,68 % |
-| PP-OCRv6_small_rec_pl-husarz (v2) | 95,8 % (831/867) | 3,62 % |
+| PP-OCRv6 small (base) | 75,2% (652/867) | 4,83% |
+| PP-OCRv6 small + corrección léxica de diacríticos (SJP) | 90,1% (781/867) | 3,68% |
+| v2 | 95,8% (831/867) | 3,62% |
+| v3 | 97,6% (846/867) | 3,30% |
 
-Líneas sintéticas: 480 líneas de estilo jurídico con datos ficticios en 4 clases de degradación, con tipos de letra excluidos del entrenamiento. `pl_acc` es la precisión de letras con diacríticos polacos, con IC95 bootstrap por líneas.
+En 19 de esas fotos preparadas como en app móvil: v2 385/396 palabras con PL (97,2%), v3 391/396 (98,7%).
+
+Líneas sintéticas (480 líneas de texto polaco de estilo jurídico con datos ficticios, 4 clases de degradación, fuentes de test excluidas del entrenamiento; `pl_acc` es la precisión en caracteres con diacríticos polacos; entre corchetes, IC95 por bootstrap):
 
 | Motor | CER | pl_acc | pl_acc `ksero` | pl_acc `zdjecie` | CER `czysty` |
 |---|---|---|---|---|---|
-| PP-OCRv6 small (base) | 1,60 % | 87,6 % [84,8-90,0] | 77,0 % | 86,3 % | 0,24 % |
-| Tesseract 5.5.4 `pol` (psm 7) | 2,56 % | 96,1 % [94,2-97,8] | 91,8 % | 93,4 % | no disponible |
-| PP-OCRv6_small_rec_pl-husarz (v2) | 0,69 % | 98,2 % [97,2-99,1] | 93,4 % [89,6-96,4] | 99,6 % | 0,13 % |
+| PP-OCRv6 small (base) | 1,60% | 87,6% [84,8-90,0] | 77,0% | 86,3% | 0,24% |
+| Tesseract 5.5.4 `pol` (psm 7) | 2,56% | 96,1% [94,2-97,8] | 91,8% | 93,4% | - |
+| v2 | 0,69% | 98,2% [97,2-99,1] | 93,4% [89,6-96,4] | 99,6% | 0,13% |
+| v3 | 0,62% | 98,4% [97,3-99,2] | 93,8% [89,8-96,8] | 100% | 0,04% |
 
-Nota del autor: Tesseract acierta bien los diacríticos en líneas sueltas, pero en páginas completas desordena el layout; en 4 de 14 páginas su CER fue del 46-85 %. El CER de página depende del orden de lectura de líneas que fija el detector, no del reconocedor.
+Caracteres fuera del alfabeto, números, siglas y numeración (1 200 líneas sintéticas, 300 textos × 4 clases de degradación, fuentes y vocabulario disjuntos del entrenamiento; entre paréntesis, sin la clase `ksero`):
+
+| Objetivo | PP-OCRv6 small (base) | v2 | v3 |
+|---|---|---|---|
+| `ß` | 100% (100%) | 20% (17%) | 100% (100%) |
+| `×` | 95% (100%) | 7,5% (7%) | 100% (100%) |
+| `ä` / `ü` / `ö` / `é` | 87,5-97,5% (100%) | 15-87,5% (13-100%) | 90-96% (100%) |
+| `0,5%`, `0,25 zł` | 86,5% (99%) | 27% (19%) | 97% (100%) |
+| `0-100` | 96,7% (100%) | 47% (38%) | 98% (100%) |
+| Siglas en frase (`ZUS`, `NFZ`...) | 95,2% (99%) | 52,6% (52%) | 93,0% (94,6%) |
+| `I.` / `II.` / `III.` | 87 / 78 / 63% | 62 / 67 / 65% | 98 / 95 / 93% |
+| Caracteres extranjeros falsos (apariciones) | 96 | 0 | 1 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero ONNX es de 21,2 MB en FP32; la huella en memoria es mínima y cabe holgadamente en cualquier GPU con más de 1 GB de VRAM.
-- GPU recomendadas: no requiere GPU; el autor lo probó en CPU con ONNX Runtime. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) acelera el proceso, pero no es necesaria.
-- Cabe en cualquier GPU de consumo y también en entornos sin GPU.
-- Opciones de despliegue: ONNX Runtime (probado), RapidOCR 3.9.2 como envoltorio de pipeline, y cualquier runtime compatible con ONNX. No se documenta soporte nativo de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El único dato de tiempo publicado es el de entrenamiento (unos 20 minutos en una RTX 5090), no el de inferencia.
+- VRAM estimada para inferencia: el modelo es FP32 ONNX de 21,2 MB; la memoria necesaria es mínima y cabe en cualquier GPU consumer, e incluso en CPU.
+- GPU recomendadas: no requiere GPU; se ha probado en CPU con onnxruntime 1.32.0 y rapidocr 3.9.2. Cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 4090, A100, H100) puede acelerar la inferencia, pero no es necesaria.
+- Cabe en GPU consumer: sí, en todas, dado su tamaño reducido.
+- Opciones de despliegue: ONNX Runtime (probado), RapidOCR como motor de integración. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Diacríticos PL | Licencia | Formato | Disponibilidad |
+| Modelo | Tipo | Idioma | CER (líneas sintéticas) | pl_acc | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| PP-OCRv6_small_rec_pl-husarz (v2) | Reconocedor OCR CTC | pl | 98,2 % pl_acc en líneas sintéticas; 95,8 % de palabras PL en páginas reales | Apache-2.0 | ONNX | Hugging Face |
-| PaddlePaddle/PP-OCRv6_small_rec (base) | Reconocedor OCR CTC | multilingüe | 87,6 % pl_acc; 75,2 % de palabras PL en páginas reales | Apache-2.0 | Paddle / ONNX | Hugging Face, PaddleOCR |
-| Tesseract 5.5.4 `pol` (psm 7) | Motor OCR clásico | pl | 96,1 % pl_acc en líneas; desordena layout en páginas completas | Apache-2.0 | binario propio | Repositorio de Tesseract |
+| PP-OCRv6_small_rec_pl-husarz (v3) | OCR rec ONNX | pl | 0,62% | 98,4% | Apache 2.0 | Hugging Face |
+| PP-OCRv6 small (base) | OCR rec | multilingüe | 1,60% | 87,6% | Apache 2.0 (según modelo base) | Hugging Face |
+| Tesseract 5.5.4 `pol` (psm 7) | OCR completo | pl | 2,56% | 96,1% | Apache 2.0 | Open source |
+| v2 | OCR rec ONNX | pl | 0,69% | 98,2% | Apache 2.0 | Hugging Face (misma repo) |
 
-La comparación se limita a estos tres motores porque son los que el autor evalúa con los mismos scripts y entorno. No se dispone de datos de otros reconocedores polacos en la información proporcionada.
+La comparativa se limita a los motores incluidos en los benchmarks del autor; no se dispone de datos de otros modelos OCR polacos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se evaluó con fotocopias reales: la clase `ksero` del test es únicamente sintética.
-- No se probó con documentos reales (escritos, facturas, formularios) ni con escritura manuscrita.
-- El diccionario base no incluye la comilla tipográfica de apertura polaca `„`, por lo que el modelo nunca la devolverá.
-- El blanqueamiento agresivo o la binarización de la página antes del OCR degradan claramente el resultado sobre impresión fina y clara: con un filtro de este tipo, 3 páginas de texto gris pequeño pasaron de 40/42 a 26/42 palabras con PL (dato preliminar sobre 3 páginas). Es preferible alimentar el OCR con la imagen sin ese procesado.
-- La corrección léxica de diacríticos (SJP) sobre la salida de este modelo ya no aporta; en el test restó 4 palabras.
-- El cambio de modelo altera la distribución de la puntuación `score`; los umbrales de confianza calibrados para el modelo base deben recalibrarse.
-- Los resultados publicados son preliminares: una sola ejecución, muestras pequeñas y sin repetición.
-- Licencia Apache-2.0, que permite uso comercial, pero el autor declara que es un proyecto privado no vinculado a PaddlePaddle ni a Baidu.
-- Riesgo de alucinación en el sentido de sustituciones de caracteres en textos degradados; los sesgos idiomáticos concretos más allá de los diacríticos no se detallan.
+- Los resultados de benchmarks son preliminares: provienen de un único paso sobre muestras pequeñas y deben interpretarse con cautela.
+- El CER de página depende del orden de lectura de las líneas, que determina el módulo de detección y no el reconocedor; el modelo solo reconoce líneas.
+- El modelo está especializado en polaco; no se ha evaluado su rendimiento en otros idiomas.
+- Riesgo de alucinación de caracteres: el modelo base insertaba caracteres extranjeros falsos (96 apariciones); v3 reduce esto a 1 aparición en el test, pero el riesgo no es cero.
+- En siglas en frase, v3 obtiene un 93,0% frente al 95,2% del modelo base, una ligera regresión respecto al base en ese caso concreto.
+- El proyecto es privado y no está asociado a PaddlePaddle ni a Baidu; no hay garantía de mantenimiento ni soporte oficial.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base PaddlePaddle/PP-OCRv6_small_rec.
+- No se dispone de información sobre sesgos, latencia ni throughput en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/przemyslvwm/PP-OCRv6_small_rec_pl-husarz
+- Hugging Face: https://huggingface.co/przemyslvwm/PP-OCRv6_small_rec_pl-husarz
 - Modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec
-- Repositorio PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR

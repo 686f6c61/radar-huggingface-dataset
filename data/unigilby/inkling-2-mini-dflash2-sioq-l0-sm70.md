@@ -2,96 +2,79 @@
 
 ## Resumen
 
-Inkling-2-Mini-DFlash2-SiOQ-L0-sm70 es un drafter especulativo (modelo borrador para decodificacion especulativa) empaquetado por el usuario unigilby a partir del modelo base incoai/Inkling-2-Mini-DFlash2. Se distribuye en el formato propietario SiOQ (Silicon-Optimized Quantization) v0.8.0, un contenedor de pesos con mmap de copia cero y empaquetado de precision mixta disenado para maximizar el rendimiento del ancho de banda de memoria en una generacion concreta de hardware. En este caso, el layout ABI esta fijado a NV_SM70, es decir, exclusivamente para GPU NVIDIA Volta, en concreto la Tesla V100-PCIE de 32 GB.
+Inkling-2-Mini-DFlash2-SiOQ-L0-sm70 es un paquete de pesos cuantizados en formato SiOQ del modelo base `incoai/Inkling-2-Mini-DFlash2`, publicado por el usuario `unigilby` bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de una conversión de cuantización de un modelo existente, empaquetada con la librería `tensorfold` y orientada a una arquitectura de destino concreta (la etiqueta `sm70` sugiere un target SM 7.0, es decir, GPU de arquitectura Volta como la V100, aunque no se confirma en la documentación).
 
-El modelo no es un generador autonomo, sino un componente auxiliar que se empareja con un modelo objetivo (unigilby/Inkling-2-Mini-SiOQ-L0-sm70) dentro del stack gilby/TensorFold. Su funcion es proponer tokens candidatos que el modelo objetivo verifica, acelerando la generacion sin perdida de calidad (lossless) respecto al modelo base. La model card reporta una mejora medible en V100-32GB: 63,64 tok/s en codigo y 54,37 tok/s en chat con temperatura 1.0, frente a 48,44 y 48,36 tok/s del modelo sin drafter.
+La model card indica explícitamente que este repositorio ha sido trasladado a `OpenSiOQ/Inkling-2-Mini` (subcarpeta `DFlash2-L0/`), donde se consolidan todas las publicaciones SiOQ bajo un contenedor canónico universal `SIOQ_ABI_CANONICAL = 16` sin duplicación por ABI de hardware. El repositorio original ocupa 1.0 GB y registra 46 descargas y 0 likes en el momento de la consulta.
 
-El repositorio ocupa 1,0 GB y no contiene ficheros .safetensors: el peso esta empaquetado en un unico contenedor SIOQ0001 de 0,92 GiB con paginas alineadas a 4 KiB. La licencia es Apache 2.0 y la libreria de carga es tensorfold, por lo que no es utilizable con transformers, vLLM ni llama.cpp de forma directa.
+Su relevancia es limitada y de nicho: interesa únicamente a quienes necesiten ejecutar el modelo base `incoai/Inkling-2-Mini-DFlash2` mediante el runtime TensorFold en su rama `sioq`, o a quienes estudien formatos de cuantización alternativos a GGUF/AWQ/GPTQ. Para cualquier otro caso, conviene acudir al repositorio canónico en la organización OpenSiOQ.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (drafter especulativo derivado de incoai/Inkling-2-Mini-DFlash2; la model card no detalla la arquitectura interna) |
+| Arquitectura | no disponible (modelo base: `incoai/Inkling-2-Mini-DFlash2`) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (valor de `--context` en el ejemplo de despliegue) |
-| Tipos de cuantizacion | SiOQ mixed-precision; drafter en 4 bits (`--drafter-bits 4`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | SiOQ (nivel L0, target `sm70`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor SIOQ0001 v0.8.0, paginas alineadas a 4 KiB, mmap de copia cero, layout_abi=NV_SM70; sin ficheros .safetensors |
+| Formato de pesos | SiOQ (contenedor canónico `SIOQ_ABI_CANONICAL = 16`, librería `tensorfold`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del drafter. Se sabe que deriva de incoai/Inkling-2-Mini-DFlash2 (revision 4f9088ea66c21f2b99ed657d1941c306b03e84d2) y que su proposito es la decodificacion especulativa: propone secuencias de tokens candidatos que el modelo objetivo valida en paralelo, de modo que la salida final coincide con la del modelo objetivo (el autor lo describe como lossless). El tag qwen3 del repositorio sugiere una base de la familia Qwen 3, aunque la model card no lo confirma explicitamente.
+No se dispone de información sobre la arquitectura interna del modelo base `incoai/Inkling-2-Mini-DFlash2` en la documentación proporcionada: no se especifica si es un transformer denso, un MoE, un modelo híbrido o basado en SSM, ni el número de parámetros, capas o cabezas de atención. Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF, DPO o similares.
 
-El empaquetado SiOQ (Silicon-Optimized Quantization) es la innovacion tecnica central: un formato de pesos con mmap de copia cero y kernel stack de precision mixta ajustado por generacion de ISA. En esta variante el layout ABI es NV_SM70 (Volta), lo que implica kernels y disposicion de memoria especificos para esa arquitectura. La cuantizacion del drafter a 4 bits reduce su huella y su coste de memoria, algo critico en un componente que debe ejecutarse junto al modelo objetivo. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+Lo único documentado es el proceso de empaquetado posterior: el modelo ha sido convertido a un contenedor SiOQ de nivel L0 con target `sm70`, gestionado por la librería `tensorfold` y consolidado en el repositorio universal `OpenSiOQ/Inkling-2-Mini` bajo el ABI canónico 16. La etiqueta `DFlash2` del nombre sugiere una variante o familia del modelo base, pero no se detalla en qué consiste.
 
 ## Capacidades
 
-- Decodificacion especulativa: genera tokens candidatos para el modelo objetivo unigilby/Inkling-2-Mini-SiOQ-L0-sm70, acelerando la inferencia sin alterar la distribucion de salida.
-- Generacion de texto (pipeline text-generation): hereda las capacidades del modelo base incoai/Inkling-2-Mini-DFlash2.
-- Rendimiento medido en tareas de codigo y chat sobre V100-32GB.
-- Recuperacion en contexto largo: la prueba de needles a 29K tokens supera 3 de 3 casos, con tasas de 1.123 a 1.181 tok/s.
-- Suite de calidad de 228 items: 188/228 (82,5%) superados.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto: el pipeline declarado en Hugging Face es `text-generation`.
+- Capacidades de razonamiento, código, matemáticas o visión: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas figura como no disponible).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en infraestructura Volta existente: el caso principal. En parques con Tesla V100-32GB, el par objetivo+drafter permite pasar de 48,44 a 63,64 tok/s en generacion de codigo, un incremento de aproximadamente el 31%, sin sustituir el hardware.
-- Servicio de chat de baja latencia: con 54,37 tok/s en chat a temperatura 1.0 y contexto de 65.536 tokens, es adecuado para asistentes conversacionales multi-turno desplegados en V100.
-- Generacion de codigo en pipelines internos: la mayor ganancia medida se da en codigo (63,64 tok/s), por lo que encaja en herramientas de autocompletado o generacion de tests que corren sobre GPU Volta.
-- Procesamiento de documentos largos: la prueba de needles a 29K tokens con resultado 3/3 lo hace apto para tareas de recuperacion de informacion en contextos extensos.
-- Despliegue con multiples peticiones concurrentes: el ejemplo de arranque usa `--parallel 2`, lo que permite atender dos secuencias simultaneas en una sola V100-32GB.
-- Entornos con requisitos de integridad: el repositorio incluye SHA256SUMS, de modo que puede verificarse la integridad de los pesos antes de desplegarlos en produccion.
+- Evaluación de formatos de cuantización SiOQ: el paquete permite comparar la calidad de salida del modelo base frente a otras cuantizaciones (GGUF Q4/Q8, AWQ, GPTQ) en el mismo hardware, siempre que se disponga del runtime TensorFold en la rama `sioq`.
+- Despliegue en GPU Volta (V100): la etiqueta `sm70` apunta a un target de arquitectura Volta, por lo que el paquete resultaría adecuado para entornos con V100 donde no se puedan usar kernels optimizados para Ampere o superiores.
+- Integración en pipelines de generación de texto con `transformers`/`tensorfold`: al declarar el pipeline `text-generation`, puede cargarse como modelo de texto en aplicaciones que ya usen la librería `tensorfold`.
+- Reproducción de experimentos de la organización OpenSiOQ: útil para validar el contenedor canónico `SIOQ_ABI_CANONICAL = 16` y verificar la paridad de salidas con el repositorio consolidado `OpenSiOQ/Inkling-2-Mini`.
+- Archivado y trazabilidad de artefactos: al estar marcado como `moved`, el repositorio sirve como referencia histórica del traslado a la organización OpenSiOQ y de la evolución del formato SiOQ v0.9.3.
+- Pruebas de compatibilidad de runtime: permite comprobar que la rama `sioq` de TensorFold carga correctamente pesos con target `sm70` antes de migrar a producción con el repositorio canónico.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor reportado (V100-32GB) |
-|---|---|
-| Throughput codigo, T=1.0, con drafter (R6c) | 63,64 tok/s |
-| Throughput chat, T=1.0, con drafter (R6c) | 54,37 tok/s |
-| Throughput chat, R5, con drafter | 58,89 tok/s |
-| Throughput codigo sin drafter | 48,44 tok/s |
-| Throughput chat sin drafter | 48,36 tok/s |
-| Needles a 29K tokens | 3/3 PASS (1.123–1.181 tok/s) |
-| Suite de calidad (228 items) | 188/228 (82,5%) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: exclusivamente NVIDIA Volta con layout NV_SM70; el objetivo declarado es Tesla V100-PCIE-32GB. No funciona en Ampere, Ada ni Hopper sin un repack con el ABI correspondiente.
-- VRAM: el contenedor del drafter ocupa 0,92 GiB; debe sumarse la huella del modelo objetivo y la cache KV para el contexto configurado (hasta 65.536 tokens).
-- GPU de consumo: no compatible con RTX 4090, RTX 3090 ni similares, al requerir sm_70 y el stack TensorFold.
-- Despliegue: exclusivamente mediante `tensorfold-native serve` del repositorio gilby/TensorFold (rama sioq). No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 63,64 tok/s en codigo y 54,37 tok/s en chat con drafter a 4 bits, medidos en V100-32GB.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 1.0 GB, lo que da una cota inferior aproximada del espacio en disco de los pesos cuantizados, pero no se especifica el consumo en VRAM ni el overhead del runtime.
+- GPU recomendadas: la etiqueta `sm70` sugiere compatibilidad con GPU de arquitectura Volta (por ejemplo, V100). No se confirma soporte para Ampere (A100), Hopper (H100) ni Ada (RTX 4090) en la documentación.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: runtime `gilby/TensorFold` (rama `sioq`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-DFlash2-SiOQ-L0-sm70 | no disponible | 65.536 | 63,64 tok/s codigo (V100, con objetivo) | Apache 2.0 | Hugging Face, formato SIOQ |
-| incoai/Inkling-2-Mini-DFlash2 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| unigilby/Inkling-2-Mini-SiOQ-L0-sm70 (objetivo) | no disponible | 65.536 | 48,44 tok/s codigo sin drafter (V100) | Apache 2.0 | Hugging Face, formato SIOQ |
-
-No se dispone de datos de otros drafters especulativos comparables en la informacion proporcionada.
+No disponible. La información proporcionada no incluye datos de rendimiento, tamaño de parámetros ni contexto que permitan comparar este paquete con alternativas de la misma categoría (otras cuantizaciones del mismo modelo base, como GGUF o AWQ, o modelos de tamaño equivalente). La única comparación documentada es con el propio repositorio canónico `OpenSiOQ/Inkling-2-Mini`, que contiene la misma información bajo el contenedor universal.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: solo funciona en GPU NVIDIA Volta (sm_70) con el layout ABI NV_SM70; no es portable a otras generaciones sin reempaquetado.
-- Dependencia de software: requiere el stack TensorFold y el modelo objetivo emparejado; no es utilizable de forma autonoma ni con herramientas estandar.
-- No es un modelo generativo independiente: sin el objetivo unigilby/Inkling-2-Mini-SiOQ-L0-sm70 no produce salida util.
-- Idiomas soportados no documentados: no puede confirmarse cobertura multilingue.
-- Calidad medida en 82,5% sobre una suite de 228 items, lo que implica que aproximadamente uno de cada seis casos evaluados no se supera.
-- Sin datos de sesgos, alucinacion ni comportamiento en dominios sensibles.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Uso comercial permitido por Apache 2.0, pero conviene verificar la licencia del modelo base incoai/Inkling-2-Mini-DFlash2 antes de desplegar en produccion.
+- Repositorio trasladado: la model card indica que el contenido se ha movido a `OpenSiOQ/Inkling-2-Mini` (subcarpeta `DFlash2-L0/`). Este repositorio puede quedar obsoleto o sin mantenimiento.
+- Dependencia de un runtime específico: los pesos están en formato SiOQ y requieren la librería `tensorfold` en la rama `sioq`; no son directamente cargables con `transformers`, `llama.cpp` ni `vLLM`.
+- Target de hardware restringido: la etiqueta `sm70` apunta a un ABI de hardware concreto; no hay garantía de funcionamiento en GPU más modernas sin reconversión.
+- Ausencia total de documentación técnica: no se especifican arquitectura, parámetros, contexto, idiomas ni datos de entrenamiento, lo que impide evaluar sesgos, riesgo de alucinación o idoneidad para producción.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el modelo base `incoai/Inkling-2-Mini-DFlash2` debería verificarse por si impone condiciones adicionales no reflejadas aquí.
+- Sin métricas de calidad: no hay benchmarks que permitan estimar la degradación introducida por la cuantización SiOQ L0 respecto al modelo base.
+- Bajo nivel de adopción: 46 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/unigilby/Inkling-2-Mini-DFlash2-SiOQ-L0-sm70
+- Repositorio en Hugging Face: https://huggingface.co/unigilby/Inkling-2-Mini-DFlash2-SiOQ-L0-sm70
+- Repositorio canónico (destino del traslado): https://huggingface.co/OpenSiOQ/Inkling-2-Mini
+- Organización OpenSiOQ: https://huggingface.co/OpenSiOQ
 - Modelo base: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Modelo objetivo emparejado: https://huggingface.co/unigilby/Inkling-2-Mini-SiOQ-L0-sm70
-- Repositorio TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
+- Runtime TensorFold (rama `sioq`): https://github.com/gilby/TensorFold/tree/sioq

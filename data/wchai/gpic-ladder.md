@@ -2,115 +2,105 @@
 
 ## Resumen
 
-GPIC final ladder es una familia de siete modelos de difusion texto-a-imagen en espacio de pixeles, entrenados por el autor independiente wchai sobre el conjunto de datos GPIC Full a resolucion de 256 x 256. No se trata de un unico modelo, sino de una escalera (ladder) de siete variantes que cubren presupuestos de computo desde 3,6e18 hasta 2,3e20 FLOPs, cada una con el tamano que obtuvo la menor perdida en validacion dentro de su presupuesto. El objetivo declarado es servir como material empirico para el estudio de leyes de escala en generacion de imagenes, documentado en el articulo "How to Scale Text-to-image Models: a Handbook".
+GPIC ladder es una familia de doce modelos de difusion texto-a-imagen en espacio de pixeles, entrenados por wchai sobre el conjunto de datos GPIC Full a resolucion de 256 x 256 pixeles, con tamanos que van de 171M a 4.51B de parametros. El objetivo no es competir con generadores de imagenes de gran escala, sino servir como estudio empirico de leyes de escala (scaling laws) en difusion texto-a-imagen: siete de los modelos forman la "escalera" final, con una configuracion por presupuesto de computo entre 3.6e18 y 2.3e20 FLOPs, y cinco modelos adicionales se entrenan mas alla del rango ajustado para validar la ley.
 
-La arquitectura es un diffusion transformer en espacio de pixeles (JiT para texto-a-imagen) con parches de 16 x 16, lo que produce 256 tokens por imagen. Las caracteristicas de texto provienen de Qwen3-1.7B (2048 dimensiones, hasta 320 tokens) y se inyectan mediante capas de texto dedicadas a las que atienden las capas de imagen. La familia abarca desde 171M hasta 1681M parametros, con anchos de 768 a 1792 y un numero creciente de capas.
+La arquitectura es un diffusion transformer en espacio de pixeles (JiT) con parches de 16 x 16 (256 tokens por imagen) que atiende a caracteristicas de texto extraidas de Qwen/Qwen3-1.7B (2048 dimensiones, hasta 320 tokens). Cada carpeta del repositorio contiene los pesos en fp32 (sin EMA) y un config.yaml con los hiperparametros y las metricas de la ejecucion. El repositorio pesa 80.7 GB y esta publicado bajo licencia MIT.
 
-Su relevancia es fundamentalmente metodologica y de investigacion: todos los pesos se publican en fp32 sin EMA, junto con las recetas de entrenamiento y las puntuaciones, lo que permite reproducir y analizar el escalado de forma controlada. No es un modelo orientado a produccion ni a calidad fotografica de ultima generacion, sino una herramienta para estudiar como escala el rendimiento con el computo en difusion pixel-space.
+Su relevancia actual es metodologica: proporciona pesos, receta de entrenamiento y codigo de evaluacion reproducibles para estudiar como escala la perdida de flow-matching y la calidad generativa (FD-DINOv2) con el tamano del modelo y los FLOPs de entrenamiento, algo poco habitual en modelos de difusion abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer en espacio de pixeles (JiT para texto-a-imagen), parches 16 x 16 |
-| Parametros totales | 171M (d10) a 1681M (d18); siete variantes |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens de imagen por muestra; hasta 320 tokens de texto (Qwen3-1.7B, 2048-d) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | no disponible (caption features via Qwen3-1.7B) |
+| Arquitectura | Diffusion transformer en espacio de pixeles (JiT texto-a-imagen), parches 16 x 16, 256 tokens por imagen |
+| Parametros totales | De 171M (d10) a 4.51B (d24-1.9e21); siete modelos de la escalera entre 171M y 1.68B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como contexto de texto; hasta 320 tokens de caption (2048-d, Qwen3-1.7B) y 256 tokens de imagen |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32) |
+| Idiomas soportados | No disponible (las caracteristicas de texto provienen de Qwen3-1.7B) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (fp32) + config.yaml |
-
-Desglose de la escalera:
-
-| Modelo | Ancho | Capas imagen + texto | Parametros | Matrices imagen N | FLOPs de entrenamiento | Pasos | Perdida held-out | FD-DINOv2 |
-|---|---|---|---|---|---|---|---|---|
-| d10 | 768 | 10 + 2 | 171M | 106M | 3,6e18 | 21.248 | 0,06788 | 949,8 |
-| d11 | 896 | 11 + 2 | 252M | 159M | 7,1e18 | 28.800 | 0,06707 | 828,5 |
-| d12 | 1024 | 12 + 3 | 377M | 226M | 1,4e19 | 40.192 | 0,06628 | 673,3 |
-| d13 | 1152 | 13 + 3 | 508M | 311M | 2,9e19 | 59.136 | 0,06558 | 534,8 |
-| d14 | 1280 | 14 + 3 | 666M | 413M | 5,7e19 | 89.600 | 0,06487 | 443,5 |
-| d16 | 1536 | 16 + 4 | 1122M | 679M | 1,1e20 | 108.800 | 0,06416 | 373,5 |
-| d18 | 1792 | 18 + 4 | 1681M | 1040M | 2,3e20 | 143.872 | 0,06351 | 325,3 |
+| Formato de pesos | safetensors (fp32) + config.yaml por modelo |
 
 ## Arquitectura y entrenamiento
 
-Cada modelo es un diffusion transformer que opera directamente sobre pixeles, sin VAE ni espacio latente comprimido. La imagen se tokeniza en parches de 16 x 16, generando 256 tokens por imagen a 256 x 256. Las caracteristicas de los captions se extraen con Qwen3-1.7B (vector de 2048 dimensiones, hasta 320 tokens), pasan por capas de texto dedicadas y las capas de imagen las atienden mediante atencion cruzada. La red predice la imagen limpia sobre la trayectoria lineal x_t = t x + (1 - t) e, formulacion de flow matching.
+Cada modelo es un diffusion transformer en espacio de pixeles del tipo JiT (Just-in-time text-to-image): la imagen se divide en parches de 16 x 16 (256 tokens), las caracteristicas del caption se obtienen con Qwen/Qwen3-1.7B (2048 dimensiones, hasta 320 tokens) y pasan por capas de texto que las capas de imagen atienden. La red predice la imagen limpia sobre el camino lineal x_t = t x + (1 - t) e (flow matching). El tamano se parametriza por anchura y numero de capas de imagen y texto: desde 768 de anchura y 10 + 2 capas (171M) hasta 2560 de anchura y 24 + 5 capas (4.51B). El tamano que cuenta la ley de escala es N = 18 x capas de imagen x anchura^2, y el computo C = 6ND, con D los tokens de imagen vistos (256 por imagen).
 
-El entrenamiento usa Muon para las matrices y AdamW para el resto de parametros, con un tamano de lote de 1024, un cooldown lineal durante el 50 % final de los pasos y 8 GPU H100 por ejecucion. El conjunto de datos es GPIC Full (Stanford Vision Lab). La metrica de escalado se define como N = 18 x capas de imagen x ancho^2 y C = 6ND, con D el numero de tokens de imagen vistos (256 por imagen). No se aplica EMA: los pesos publicados son los del ultimo paso. El modelo se entrena sin caption dropout, por lo que la evaluacion se hace sin classifier-free guidance.
+El entrenamiento usa Muon para las matrices y AdamW para el resto, batch de 1024, un cooldown lineal durante el ultimo 50% de los pasos y 8 GPU H100 por ejecucion. Los modelos se entrenan sin caption dropout y sin EMA. La escalera final cubre presupuestos de 3.6e18 a 2.3e20 FLOPs con siete configuraciones; los cinco modelos extra (tres tamanos a 4.7e20, d22 a 9.5e20 y d24 a 1.9e21) quedan dentro del 0.2% de la perdida predicha por la ley, lo que valida la extrapolacion.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a 256 x 256 pixeles a partir de captions.
-- Modelado generativo en espacio de pixeles puro, sin VAE intermedio.
-- Familia escalable de siete tamanos que permite estudiar el efecto del computo y los parametros en la calidad.
-- Evaluacion reproducible mediante perdida de flow matching en datos held-out y FD-DINOv2.
-- Integracion de un encoder de texto externo (Qwen3-1.7B) para condicionamiento por caption.
-- No soporta tool calling, agentes, vision de entrada ni modos de razonamiento explicitos.
-- Capacidades multilingues: no documentadas; dependen del encoder Qwen3-1.7B y no se han validado.
+- Generacion de imagenes texto-a-imagen a 256 x 256 pixeles en espacio de pixeles, sin VAE ni decoder latente.
+- Modelado de captions largos: hasta 320 tokens de caracteristicas de texto de Qwen3-1.7B.
+- Prediccion de la imagen limpia con flow matching lineal, muestreable con sampler Euler (50 llamadas en la evaluacion publicada).
+- Evaluacion reproducible de perdida held-out y FD-DINOv2 sobre las 50.000 captions oficiales de test de GPIC.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo generativo de imagenes, no un modelo de lenguaje.
+- No dispone de modo thinking, vision de entrada, audio ni otras modalidades.
+- Capacidades multilingues: no disponibles; dependen del codificador de texto Qwen3-1.7B y de los captions de GPIC.
 
 ## Casos de uso
 
-- Investigacion sobre leyes de escala: comparar las siete variantes bajo la misma receta para ajustar curvas de perdida y FD-DINOv2 frente a FLOPs, parametros y tokens vistos.
-- Reproduccion de experimentos: los pesos fp32, el config.yaml y el repositorio nano-gpic permiten reentrenar o re-evaluar cada punto de la escalera con recetas identicas.
-- Estudio de difusion en espacio de pixeles: analizar el comportamiento de un transformer pixel-space sin VAE en tareas de sintesis condicionada por texto.
-- Docencia y formacion: modelos de 171M a 1681M parametros con codigo abierto para explicar flow matching, atencion cruzada texto-imagen y Muon frente a AdamW.
-- Generacion de imagenes de baja resolucion para prototipado o datasets sinteticos de 256 x 256 en entornos de investigacion.
-- Benchmarking de pipelines de inferencia: medir latencia y throughput de muestreadores Euler a 50 pasos sobre distintos tamanos de modelo.
-- Analisis de metrica FD-DINOv2: usar la escalera como caso de estudio de como se comporta esta metrica al crecer el modelo.
+- Estudio de leyes de escala en difusion: usar los doce puntos (tamano, FLOPs, perdida held-out, FD-DINOv2) para ajustar y validar leyes de escala en proyectos propios de generacion de imagenes.
+- Investigacion academica reproducible: el repositorio incluye pesos, config.yaml y codigo de evaluacion (jobs/eval_final_ladder.sh), lo que permite replicar las metricas publicadas sin reentrenar.
+- Prototipado de pipelines texto-a-imagen en espacio de pixeles: modelos de 171M a 1.68B son lo bastante pequenos para experimentar con arquitecturas JiT y flow matching en una sola GPU.
+- Generacion de imagenes sinteticas a baja resolucion (256 x 256) para aumento de datos o pruebas de concepto en vision por computador.
+- Benchmarking interno de infraestructura: medir throughput y latencia de inferencia de diffusion transformers con el sampler Euler a 50 pasos y sin classifier-free guidance.
+- Docencia y formacion: la escalera cubre dos ordenes de magnitud de computo con la misma receta, lo que sirve para explicar empiricamente el compromiso entre tamano del modelo y pasos de entrenamiento.
+- Base para fine-tuning experimental: al estar bajo MIT y en fp32 con configuracion explicita, se puede adaptar a dominios concretos con conjuntos de captions propios.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son la perdida held-out de flow matching y FD-DINOv2 sobre los 50.000 captions de test oficiales, con muestreador Euler a 50 llamadas y sin classifier-free guidance.
+Resultados publicados en la model card (perdida held-out de flow matching y FD-DINOv2 sobre 50.000 captions oficiales de test, sampler Euler a 50 llamadas, sin classifier-free guidance):
 
-| Modelo | Perdida held-out | FD-DINOv2 (menor es mejor) |
-|---|---|---|
-| d10 | 0,06788 | 949,8 |
-| d11 | 0,06707 | 828,5 |
-| d12 | 0,06628 | 673,3 |
-| d13 | 0,06558 | 534,8 |
-| d14 | 0,06487 | 443,5 |
-| d16 | 0,06416 | 373,5 |
-| d18 | 0,06351 | 325,3 |
+| Modelo | Anchura | Capas imagen + texto | Parametros | FLOPs de entrenamiento | Pasos | Held-out loss | FD-DINOv2 |
+|---|---|---|---|---|---|---|---|
+| d10 | 768 | 10 + 2 | 171M | 3.6e18 | 21.248 | 0.06788 | 949.8 |
+| d11 | 896 | 11 + 2 | 252M | 7.1e18 | 28.800 | 0.06707 | 828.5 |
+| d12 | 1024 | 12 + 3 | 377M | 1.4e19 | 40.192 | 0.06628 | 673.3 |
+| d13 | 1152 | 13 + 3 | 508M | 2.9e19 | 59.136 | 0.06558 | 534.8 |
+| d14 | 1280 | 14 + 3 | 666M | 5.7e19 | 89.600 | 0.06487 | 443.5 |
+| d16 | 1536 | 16 + 4 | 1.12B | 1.1e20 | 108.800 | 0.06416 | 373.5 |
+| d18 | 1792 | 18 + 4 | 1.68B | 2.3e20 | 143.872 | 0.06351 | 325.3 |
+| d18-4.7e20 | 1792 | 18 + 4 | 1.68B | 4.7e20 | 287.744 | 0.06285 | 255.7 |
+| d20-4.7e20 | 2048 | 20 + 4 | 2.40B | 4.7e20 | 199.680 | 0.06286 | 287.0 |
+| d22-4.7e20 | 2304 | 22 + 5 | 3.40B | 4.7e20 | 143.040 | 0.06299 | 298.9 |
+| d22-9.5e20 | 2304 | 22 + 5 | 3.40B | 9.5e20 | 286.144 | 0.06223 | 234.8 |
+| d24-1.9e21 | 2560 | 24 + 5 | 4.51B | 1.9e21 | 427.200 | 0.06154 | 193.8 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandar de generacion de imagenes (FID, CLIP score) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, HumanEval u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos se publican en fp32, por lo que d18 (1681M) ocupa aproximadamente 6,7 GB solo en pesos; d10 (171M) unos 0,7 GB. La memoria real depende del grafo de inferencia y del muestreador.
-- GPU recomendadas: cualquier GPU con al menos 8-16 GB para las variantes pequenas; las variantes d16 y d18 requieren mas margen. El entrenamiento se realizo en 8 x H100.
-- Cabe en GPU de consumo: si, las variantes d10 a d13 en tarjetas de 8-16 GB (RTX 3060, RTX 4070, RTX 4090); d16 y d18 en RTX 4090 de 24 GB con margen.
-- Opciones de despliegue: el codigo de referencia es PyTorch puro (safetensors + config.yaml); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a difusion pixel-space.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la evaluacion usa Euler a 50 pasos, lo que implica 50 llamadas al modelo por imagen.
+- VRAM estimada para inferencia: los pesos se publican en fp32, por lo que en ese formato ocupan aproximadamente 0.68 GB (d10, 171M), 4.5 GB (d16, 1.12B), 6.7 GB (d18, 1.68B) y 18 GB (d24-1.9e21, 4.51B), mas el codificador de texto Qwen3-1.7B y las activaciones. No se han publicado cifras de VRAM medidas ni variantes cuantizadas.
+- GPU recomendadas: el entrenamiento se hizo con 8 x H100 por ejecucion; para inferencia no se especifican GPU recomendadas.
+- Cabe en GPU de consumo: los modelos de la escalera hasta 1.68B en fp32 caben en GPU de consumo de 16-24 GB (por ejemplo, RTX 4090) junto con Qwen3-1.7B; el modelo de 4.51B en fp32 requiere alrededor de 18 GB solo para pesos, por lo que necesita GPU de 24 GB o superior o conversion a menor precision.
+- Opciones de despliegue: la model card solo documenta carga directa con PyTorch y safetensors (load_file y la clase JiT_T2I de wenhaochai/nano-gpic); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles; la evaluacion usa sampler Euler con 50 llamadas y sin classifier-free guidance, pero no se publican tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GPIC ladder (d18) | 1681M | 256 x 256, 256 tokens imagen | Difusion pixel-space, flow matching | MIT | Pesos fp32 en HF |
-| GPIC ladder (d10) | 171M | 256 x 256, 256 tokens imagen | Difusion pixel-space, flow matching | MIT | Pesos fp32 en HF |
-| PixelGen / JiT (baseline) | no disponible | 256 x 256 | Difusion pixel-space | MIT | Codigo en nano-gpic |
-| Modelos texto-a-imagen latentes de gran escala | no disponible | resoluciones mayores | Difusion en espacio latente con VAE | variable | variable |
+| GPIC ladder (d18) | 1.68B | 256 x 256, caption hasta 320 tokens | Held-out loss 0.06351, FD-DINOv2 325.3 | MIT | Pesos fp32 en Hugging Face |
+| GPIC ladder (d24-1.9e21) | 4.51B | 256 x 256, caption hasta 320 tokens | Held-out loss 0.06154, FD-DINOv2 193.8 | MIT | Pesos fp32 en Hugging Face |
+| Alternativas de difusion texto-a-imagen de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa con modelos de produccion no es directa: la escalera GPIC esta disenada para investigacion de escalado a 256 x 256 y no compite en calidad fotografica con sistemas latentes de mayor resolucion. No se dispone de datos comparativos de rendimiento frente a alternativas en la informacion proporcionada.
+No se dispone de datos de modelos comparables en la informacion proporcionada; las alternativas habituales de difusion texto-a-imagen no publican metricas directamente comparables (misma resolucion, mismo dataset de evaluacion y mismo sampler).
 
 ## Limitaciones y advertencias
 
-- Resolucion fija de 256 x 256; no esta pensado para imagenes de alta resolucion.
-- Entrenado sin classifier-free guidance y sin caption dropout, lo que limita las estrategias habituales de mejora de calidad en inferencia.
-- Pesos en fp32 sin EMA: mayor huella de memoria y posiblemente mayor varianza que recetas con media movil.
-- Calidad limitada por el presupuesto de computo y el tamano del modelo; las variantes pequenas muestran FD-DINOv2 elevado (949,8 en d10).
-- Riesgo de sesgos y alucinaciones visuales heredado de GPIC Full; no se documentan analisis de sesgo.
-- Idiomas soportados no documentados; el condicionamiento depende de Qwen3-1.7B y no se ha validado multilingue.
-- Sin soporte documentado de tool calling, agentes ni entradas multimodales.
-- Uso comercial permitido por licencia MIT, pero el dataset GPIC Full tiene sus propios terminos que deben respetarse.
-- No apto como sustituto de modelos de produccion para aplicaciones finales de generacion de imagenes.
+- Resolucion fija de 256 x 256 pixeles y parches de 16 x 16: no es un generador de imagenes de alta resolucion ni esta pensado para produccion.
+- Entrenado sobre GPIC Full: hereda los sesgos y la distribucion del dataset; no se documentan analisis de sesgo.
+- Riesgo de alucinacion visual y de fidelidad limitada al caption, especialmente en modelos pequenos de la escalera (d10-d12), con FD-DINOv2 por encima de 670.
+- No se entreno con caption dropout, por lo que no se uso classifier-free guidance en la evaluacion; el muestreo con guidance no esta validado.
+- Pesos en fp32 sin EMA: el almacenamiento es mas pesado que en fp16/bf16 y no se ofrecen versiones cuantizadas.
+- Idiomas soportados no documentados: el rendimiento multilingue depende de Qwen3-1.7B y de los captions de GPIC.
+- Licencia MIT para los pesos y el codigo de entrenamiento, pero el dataset GPIC se rige por los terminos de stanford-vision-lab/gpic, que deben revisarse antes de uso comercial o redistribucion de datos.
+- El modelo es una herramienta de investigacion sobre scaling laws, no un sistema listo para produccion; no hay garantias de soporte ni mantenimiento (0 descargas, 2 likes en el momento de la consulta).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wchai/gpic-ladder
-- Articulo "How to Scale Text-to-image Models: a Handbook": https://wenhaochai.com/blogs/scaling-generative-models-101.html
-- Codigo de entrenamiento y evaluacion (nano-gpic): https://github.com/wenhaochai/nano-gpic
+- Hugging Face: https://huggingface.co/wchai/gpic-ladder
+- Codigo de entrenamiento y evaluacion: https://github.com/wenhaochai/nano-gpic
+- Post sobre leyes de escala: https://wenhaochai.com/blogs/scaling-generative-models-101.html
 - Dataset GPIC: https://huggingface.co/datasets/stanford-vision-lab/gpic
-- Encoder de texto Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Subcarpetas de la escalera: https://huggingface.co/wchai/gpic-ladder/tree/main/d10 (y analogamente d11, d12, d13, d14, d16, d18)
+- Codificador de texto: https://huggingface.co/Qwen/Qwen3-1.7B

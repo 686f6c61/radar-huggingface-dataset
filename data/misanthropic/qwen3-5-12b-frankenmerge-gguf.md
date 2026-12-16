@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Qwen3.5-12B Frankenmerge es una coleccion de modelos GGUF cuantizados en Q4_K_M generados por el usuario MisAnthropic a partir de dos merges de tipo frankenmerge (replicacion de capas mediante `passthrough` en mergekit) sobre la arquitectura Qwen3.5. Parte de dos modelos base de 9B (Qwythos-9B y Nurdich-9B) y los expande hasta 48 capas, dando como resultado dos permutaciones de aproximadamente 12,41 mil millones de parametros (12,87 mil millones en la version HF completa con vision). El repositorio incluye dos variantes GGUF, el proyector visual `mmproj-Qwen3.5-9B-BF16.gguf` y la plantilla de chat.
+Qwen3.5-12B Frankenmerge GGUF es una colección de pesos cuantizados en formato GGUF (Q4_K_M) generada por el usuario MisAnthropic a partir de dos modelos fusionados de 12B obtenidos mediante técnicas de frankenmerge con replicación de capas (passthrough). El modelo parte de dos bases de 9B (Qwen3.5-9B y variantes derivadas) que se expanden de 32 a 48 capas, dando lugar a dos permutaciones complementarias: `qwythos-nurdich-12b` (contexto de 256K) y `nurdich-qwythos-12b` (contexto de 1M mediante YaRN con factor 4.0).
 
-El interes del modelo reside en su enfoque de construccion: no hay entrenamiento posterior al merge, sino una replicacion directa de capas que duplica parcialmente el bloque del modelo base para aumentar la profundidad sin reentrenar. Esto produce dos variantes con ventanas de contexto muy distintas: una con 262.144 tokens (256K, rope por defecto) y otra con 1.048.576 tokens (1M, mediante YaRN con factor 4.0). Ambas conservan el codificador visual original de Qwen3.5-9B, por lo que admiten inferencia multimodal en llama.cpp y front-ends compatibles.
-
-Es relevante ahora como ejemplo de merge experimental de bajo coste: permite obtener un modelo de 12B con contexto extendido y vision a partir de piezas de 9B, sin GPU de entrenamiento. No obstante, al no haberse aplicado fine-tuning posterior, su calidad real esta pendiente de evaluacion formal, y el autor lo presenta explicitamente como material de pruebas.
+La relevancia de esta ficha radica en que combina dos innovaciones poco habituales: por un lado, el uso de layer replication para aumentar la profundidad efectiva del modelo sin entrenamiento adicional; por otro, la preservación íntegra del codificador visual original de Qwen3.5-9B, lo que permite inferencia multimodal (texto + imagen) usando el proyector `mmproj-Qwen3.5-9B-BF16.gguf` en llama.cpp, LM Studio y front-ends compatibles. El modelo se distribuye bajo licencia Apache 2.0 y está pensado para experimentación con agentes y contextos largos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso derivado de Qwen3.5, con replicacion de capas (frankenmerge passthrough); 48 capas expandidas desde 32 |
-| Parametros totales | 12.413.584.128 (12,41B, solo texto); 12,87B en la version HF completa con vision |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens (256K) en `qwythos-nurdich-12b`; 1.048.576 tokens (1M, YaRN factor 4.0) en `nurdich-qwythos-12b` |
-| Tipos de cuantizacion | Q4_K_M (unica incluida en este repo); los safetensors BF16 estan en los repos base |
-| Idiomas soportados | Ingles y multilingue |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (Q4_K_M); BF16 safetensors en los repositorios base |
-| Vision | Proyector `mmproj-Qwen3.5-9B-BF16.gguf` (~880 MiB), compatible con ambas variantes |
-| Plantilla de chat | `chat_template.jinja` (ChatML / Qwen3.5, con etiquetas think y soporte de tool-call) |
-| Tamano del repo | 16,5 GB |
+| Arquitectura | Transformer decoder-only con replicación de capas (passthrough frankenmerge, 48 capas expandidas desde 32) |
+| Parametros totales | 12.413.584.128 (~12,41B texto) / ~12,87B multimodal completo |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens (256K) en `qwythos-nurdich-12b`; 1.048.576 tokens (1M) en `nurdich-qwythos-12b` vía YaRN (factor 4.0) |
+| Tipos de cuantizacion | Q4_K_M (única cuantización publicada) |
+| Idiomas soportados | Inglés y multilingüe |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (Q4_K_M) y safetensors BF16 en los repositorios base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso basado en Qwen3.5. El proceso de construccion es un frankenmerge de tipo `passthrough` con replicacion de capas: se toma el bloque de 32 capas de un modelo de 9B y se expande a 48 capas duplicando parcialmente segmentos. En concreto, la variante `qwythos-nurdich-12b` combina `Qwythos-9B [0,16]` con `Nurdich-9B [8,24] + [16,32]` (base Nurdich-9B), mientras que `nurdich-qwythos-12b` invierte los roles (base Qwythos-9B). El codificador visual (`model.visual.blocks`) se conserva intacto del Qwen3.5-9B original, lo que permite reutilizar el proyector visual original.
+Arquitectura transformer decoder-only basada en Qwen3.5-9B, expandida mediante frankenmerge con replicación de capas en modo passthrough: se toman bloques de capas de dos modelos de 9B y se concatenan para obtener 48 capas en lugar de las 32 originales. El resultado son dos permutaciones: `qwythos-nurdich-12b` (base Nurdich-9B, contexto 256K con RoPE por defecto) y `nurdich-qwythos-12b` (base Qwythos-9B, contexto 1M con YaRN factor 4.0). El codificador visual (`model.visual.blocks`) se conserva intacto del Qwen3.5-9B original, lo que permite reutilizar el proyector `mmproj-Qwen3.5-9B-BF16.gguf` para inferencia multimodal.
 
-No se ha aplicado fine-tuning ni entrenamiento posterior al merge: son merges en crudo. No hay datos publicados sobre numero de tokens de entrenamiento, composicion del dataset, RLHF, DPO ni ninguna innovacion de decodificacion. La unica innovacion tecnica destacable es la extension de contexto mediante YaRN (factor 4.0) en la variante de 1M, y la replicacion de capas como mecanismo para aumentar profundidad sin coste de entrenamiento.
+No se ha aplicado fine-tuning posterior a la fusión. Los modelos base declarados son `MisAnthropic/qwythos-nurdich-12b` y `MisAnthropic/nurdich-qwythos-12b`, que a su vez derivan de `empero-ai/Qwythos-9B-Claude-Mythos-5-1M` y `nurdich/Qwen3.8-9B-Distill-uncensored-heretic`. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en las bases.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Razonamiento y soporte de modo thinking mediante etiquetas think en la plantilla de chat.
-- Tool calling / function calling segun la plantilla ChatML / Qwen3.5 incluida.
-- Uso como agente: el autor indica que ambas variantes superaron su comprobacion de agente (agentic sanity check).
-- Capacidades multimodales (vision + texto) al cargar el proyector `mmproj-Qwen3.5-9B-BF16.gguf` en llama.cpp o front-ends compatibles.
-- Soporte multilingue (ingles y otros idiomas, segun la model card).
-- Contexto largo: 256K en una variante y 1M en la otra.
-- Inferencia verificada en `llama-cli` sin desajustes de tensores y con generacion coherente.
+- Generación de texto conversacional en inglés y multilingüe.
+- Razonamiento de múltiples pasos y modo de pensamiento (etiquetas think en la plantilla de chat).
+- Soporte de tool calling / function calling según la plantilla `chat_template.jinja` (ChatML / Qwen3.5 con soporte de think y tool-call).
+- Capacidad multimodal (texto + imagen) mediante el proyector `mmproj-Qwen3.5-9B-BF16.gguf` en llama.cpp y front-ends compatibles.
+- Uso como agente: el autor declara que ambos modelos pasaron su "agentic sanity check".
+- Ventana de contexto muy extendida (256K y 1M tokens según variante) apta para tareas de contexto largo.
+- No se documentan capacidades de audio, vídeo ni generación de imágenes.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: la variante de 1M tokens permite procesar libros, expedientes o bases de codigo completas en una sola pasada sin fragmentar el contexto, util para resumen y extraccion de entidades.
-- Asistente conversacional con memoria larga: la ventana de 256K de la variante `qwythos-nurdich-12b` permite mantener historiales de conversacion muy extensos en atencion al cliente sin perder el hilo.
-- Procesamiento multimodal de imagenes: con el proyector `mmproj-Qwen3.5-9B-BF16.gguf`, el modelo puede describir imagenes, responder preguntas sobre capturas o extraer informacion de documentos escaneados en llama.cpp.
-- Agente automatizado con tool calling: la plantilla ChatML con soporte de tool-call permite integrar el modelo en pipelines de agentes que invocan APIs o funciones externas en varios pasos.
-- Prototipado e investigacion de merges: sirve como banco de pruebas para estudiar el efecto de la replicacion de capas y YaRN sobre la coherencia y el contexto, comparando las dos permutaciones.
-- Despliegue en hardware de consumo: al ocupar ~7,27 GiB en Q4_K_M, cabe en GPUs de consumo y permite ejecutar un modelo de 12B con vision y contexto largo en estaciones de trabajo modestas.
-- Generacion de codigo asistida en local: la variante cuantizada puede integrarse en editores o CLI mediante llama.cpp para autocompletado y explicacion de codigo sin conexion.
+- **Atención al cliente multi-turno con contexto largo**: la variante de 256K o 1M permite mantener conversaciones extensas con historial completo sin truncar, útil en soporte técnico con documentación adjunta.
+- **Agentes autónomos con tool calling**: la plantilla de chat incluye soporte de think y tool-call, lo que permite integrar el modelo en pipelines de agentes que invocan funciones externas (APIs, bases de datos, buscadores).
+- **Análisis de documentos extensos**: la ventana de 1M tokens de `nurdich-qwythos-12b` (vía YaRN) permite resumir, extraer información o responder preguntas sobre libros, contratos o repositorios completos en una sola pasada.
+- **Descripción y razonamiento sobre imágenes**: con el proyector `mmproj-Qwen3.5-9B-BF16.gguf` se pueden hacer tareas de captioning, VQA o extracción de información de capturas y diagramas en local.
+- **Generación de código asistida en local**: el modelo puede ejecutarse en GPUs de consumo con Q4_K_M (~7,27 GiB), lo que permite usarlo como asistente de programación offline en entornos sin acceso a la nube.
+- **Experimentación en investigación sobre merges**: al ser un frankenmerge sin fine-tuning posterior, es un banco de pruebas útil para estudiar el efecto de la replicación de capas en calidad, coherencia y degradación con contexto largo.
+- **Despliegue en LM Studio o llama.cpp para uso personal**: el formato GGUF Q4_K_M y el tamaño de ~7,27 GiB facilitan la ejecución en estaciones de trabajo con GPU de gama media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las evaluaciones formales, las pruebas needle-in-a-haystack de contexto largo y las pruebas multimodales estan pendientes.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que las evaluaciones formales, las pruebas needle-in-a-haystack de contexto largo y las pruebas multimodales con el proyector están pendientes y son bienvenidas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 7,27 GiB para el modelo Q4_K_M, mas ~880 MiB del proyector visual si se usa multimodalidad (en torno a 8-9 GiB en total con overhead de contexto).
-- GPU recomendadas: cualquier GPU con 10-12 GB o mas de VRAM para uso comodo; RTX 3090, RTX 4090, A100 o H100 para contextos muy largos (256K o 1M), donde la KV cache crece de forma significativa.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas (RTX 3060 12GB, RTX 4070, RTX 4080, RTX 4090). En 8 GB puede requerir offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-mtmd-cli` para vision), LM Studio y front-ends compatibles con GGUF. No se menciona soporte verificado en vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM estimada para inferencia (Q4_K_M)**: ~7,27 GiB de pesos (7440,39 MiB) para el modelo de texto; añadir ~880 MiB si se usa el proyector visual `mmproj-Qwen3.5-9B-BF16.gguf`. Con overhead de contexto y KV cache, se recomienda al menos 10-12 GiB de VRAM para contexto moderado; para 256K o 1M tokens el KV cache crece de forma significativa y exige GPUs con mucha memoria o técnicas de cuantización del KV cache.
+- **GPU recomendadas**: RTX 4090 (24 GB) para contexto medio; A100 40/80 GB o H100 para contexto largo (256K-1M) y despliegue en producción.
+- **Consumer GPU**: cabe en GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080) para contexto corto o medio; en GPUs de 8 GB es ajustado y requeriría contextos muy reducidos.
+- **Opciones de despliegue**: llama.cpp (`llama-cli`, `llama-mtmd-cli` para multimodal), LM Studio y front-ends compatibles con GGUF. No se documenta soporte específico para vLLM, TGI u Ollama en la model card, aunque la compatibilidad GGUF suele permitir su uso en Ollama.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-12B Frankenmerge (este) | 12,41B (texto) / 12,87B (HF) | 256K o 1M (YaRN) | Si (mmproj 9B) | no disponible | GGUF Q4_K_M, safetensors BF16 |
-| Qwen3.5-9B (base de los merges) | ~9B | no disponible | Si (proyector original) | no disponible | safetensors, GGUF |
-| MisAnthropic/qwythos-nurdich-12b | 12,87B | 256K | Si | no disponible | safetensors BF16 |
-| MisAnthropic/nurdich-qwythos-12b | 12,87B | 1M (YaRN) | Si | no disponible | safetensors BF16 |
+| Qwen3.5-12B Frankenmerge GGUF (este) | ~12,41B texto / ~12,87B multimodal | 256K o 1M (según variante) | Apache 2.0 | GGUF Q4_K_M, safetensors BF16 | Frankenmerge passthrough sin fine-tuning posterior |
+| Qwen3.5-9B original (base) | ~9B | 256K (según Qwen3.5-9B) | Apache 2.0 | safetensors, GGUF | Modelo base sin replicación de capas |
+| MisAnthropic/qwythos-nurdich-12b | ~12,87B | 256K | Apache 2.0 | safetensors BF16 | Versión completa del merge, sin cuantizar |
+| MisAnthropic/nurdich-qwythos-12b | ~12,87B | 1M (YaRN) | Apache 2.0 | safetensors BF16 | Versión completa del merge, sin cuantizar |
 
-Los unicos comparables documentados en la informacion disponible son los propios modelos base y los repositorios safetensors de los que deriva esta cuantizacion. No hay datos de rendimiento que permitan una comparacion cuantitativa con otras familias.
+No se dispone de comparativas de rendimiento frente a otros modelos de la misma categoría (p. ej. Llama 3.x 8B/13B, Mistral 7B/12B) porque no hay benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Ausencia de fine-tuning posterior al merge: al ser merges en crudo con replicacion de capas, la coherencia y la calidad pueden degradarse respecto a los modelos base; no hay evaluacion formal que lo cuantifique.
-- Riesgo de alucinacion: no disponible en la informacion, pero inherente a modelos sin evaluacion publicada.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Contexto: la ventana de 1M depende de YaRN (factor 4.0) y no se ha validado con pruebas needle-in-a-haystack; el rendimiento real en contextos muy largos es incierto.
-- Licencia no disponible: no se puede confirmar el uso comercial; conviene verificar la licencia de los modelos base (Qwen3.5-9B y los merges de MisAnthropic) antes de produccion.
-- Idiomas: la model card solo declara ingles y multilingue de forma generica, sin lista cerrada ni evaluacion por idioma.
-- Compatibilidad: el soporte multimodal se ha probado en llama.cpp y LM Studio; no hay verificacion en vLLM, TGI u Ollama.
-- Repositorio con 0 descargas y 0 likes: ecosistema sin validacion por parte de la comunidad.
+- **Sin fine-tuning posterior al merge**: los modelos son fusiones crudas por replicación de capas; es esperable cierta degradación de calidad frente a los modelos base y no hay evaluación formal que la cuantifique.
+- **Riesgo de alucinación**: no se han publicado evaluaciones de fidelidad; el uso en producción debe acompañarse de validación y, si procede, RAG.
+- **Contexto largo no verificado**: las ventanas de 256K y 1M están configuradas (RoPE / YaRN), pero el autor reconoce que no se han ejecutado pruebas needle-in-a-haystack.
+- **Multimodal no verificado**: la compatibilidad del proyector Qwen3.5-9B con los merges se afirma por diseño, pero no hay pruebas publicadas de calidad de la inferencia visual.
+- **Idiomas**: el modelo está etiquetado como inglés y multilingüe, pero no se especifica la cobertura real por idioma; el castellano no está garantizado.
+- **Licencia Apache 2.0**: permite uso comercial, pero los modelos base derivan de fuentes con nombres que sugieren orígenes no oficiales (p. ej. "Claude-Mythos", "uncensored-heretic"); conviene revisar las licencias de los modelos base antes de un uso comercial.
+- **Cuantización única**: solo se publica Q4_K_M; no hay Q5, Q6, Q8 ni versiones sin cuantizar en este repositorio (sí en los repositorios safetensors enlazados).
+- **Advertencia sobre etiquetas think**: la plantilla de chat incluye etiquetas think; en producción conviene filtrarlas o gestionarlas explícitamente.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/MisAnthropic/qwen3.5-12b-frankenmerge-gguf
-- Modelo base BF16 (256K): https://huggingface.co/MisAnthropic/qwythos-nurdich-12b
-- Modelo base BF16 (1M): https://huggingface.co/MisAnthropic/nurdich-qwythos-12b
-- mergekit (herramienta de merge): no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Repositorio Hugging Face (este modelo): https://huggingface.co/MisAnthropic/qwen3.5-12b-frankenmerge-gguf
+- Modelo base safetensors 256K: https://huggingface.co/MisAnthropic/qwythos-nurdich-12b
+- Modelo base safetensors 1M: https://huggingface.co/MisAnthropic/nurdich-qwythos-12b
+- Modelo base citado: `empero-ai/Qwythos-9B-Claude-Mythos-5-1M` (no se proporciona URL directa en la información)
+- Modelo base citado: `nurdich/Qwen3.8-9B-Distill-uncensored-heretic` (no se proporciona URL directa en la información)
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

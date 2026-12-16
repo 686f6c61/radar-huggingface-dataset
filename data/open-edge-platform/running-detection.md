@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Running Detection es un caso de uso de analítica de vídeo (Metro Analytics) publicado por open-edge-platform en Hugging Face. No es un modelo de lenguaje, sino un pipeline de detección de objetos, seguimiento multi-objeto y estimación de velocidad que identifica a personas que corren o se desplazan por encima de un umbral configurable. Se construye sobre YOLO26 (Ultralytics, por defecto) o DETR (Facebook, alternativa), exportado a OpenVINO IR y combinado con el tracker `gvatrack` de DLStreamer (filtro de Kalman).
+Running detection es un caso de uso de analitica para entornos de metro, publicado por open-edge-platform, que detecta personas que corren o se desplazan por encima de un umbral de velocidad configurable. Se construye sobre YOLO26 (Ultralytics, por defecto) o DETR (Facebook, como alternativa), ambos detectores de objetos entrenados con COCO, y se exporta a OpenVINO IR con soporte para FP32, FP16 e INT8.
 
-El sistema detecta la clase `person` (clase 0 de COCO), asigna un ID de seguimiento persistente a cada persona entre fotogramas y estima su velocidad a partir del desplazamiento del centro del bounding box. Una persona se marca como "corriendo" cuando la velocidad estimada supera el umbral durante una ventana sostenida breve, lo que suprime el ruido de un solo fotograma. Está pensado para despliegues en CPU, GPU y NPU mediante OpenVINO, con variantes YOLO26n/s/m/l y precisiones FP32, FP16 e INT8.
+El pipeline combina deteccion de objetos, seguimiento multiobjeto mediante el `gvatrack` de DLStreamer (filtro de Kalman) y estimacion de velocidad por desplazamiento del centro de la caja delimitadora entre fotogramas. Cada persona detectada recibe un ID de seguimiento persistente y se marca como "corriendo" cuando la velocidad estimada supera el umbral durante una ventana sostenida, lo que suprime el ruido de un solo fotograma.
 
-Su relevancia actual reside en la optimización para edge: cuantización INT8 con NNCF, exportación a OpenVINO IR y soporte de NPU permiten inferencia de alta tasa de fotogramas en hardware de bajo consumo, algo crítico en vigilancia ferroviaria y control de flujos de multitudes.
+Es relevante porque ofrece una implementacion lista para desplegar en CPU, GPU y NPU de Intel mediante OpenVINO, con variantes de distinto tamano para equilibrar rendimiento y recall en escenas densas, y con la opcion de cambiar a un detector transformer con licencia permisiva (Apache-2.0) cuando el licenciamiento AGPL de YOLO26 no es aceptable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector YOLO26 (Ultralytics) o DETR ResNet-50 (Facebook) + tracker `gvatrack` (filtro de Kalman) de DLStreamer |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | FP32, FP16, INT8 (post-training quantization con NNCF) |
-| Idiomas soportados | en (etiqueta declarada; el modelo no procesa texto) |
-| Licencia | MIT (repo); los pesos base YOLO26 son AGPL-3.0 y DETR es Apache-2.0 |
-| Formato de pesos | OpenVINO IR (`.xml`/`.bin`); pesos fuente PyTorch (Ultralytics / Transformers) |
+| Arquitectura | Detector YOLO26 (Ultralytics, por defecto) o DETR (Facebook, alternativa) + tracker `gvatrack` de DLStreamer (filtro de Kalman) |
+| Parametros totales | No disponible (depende de la variante: `yolo26n`, `yolo26s`, `yolo26m`, `yolo26l` o `detr-resnet-50`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | FP32, FP16, INT8 (mixed-precision con NNCF) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | MIT (repositorio); los pesos base tienen su propia licencia: YOLO26 AGPL-3.0, DETR Apache-2.0 |
+| Formato de pesos | OpenVINO IR (`.xml`/`.bin`) y directorio `*_openvino_model/`; pesos originales PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina dos componentes. El detector es YOLO26, un detector de objetos en tiempo real de Ultralytics entrenado sobre COCO, del que se usan las variantes n, s, m y l con entrada de 640×640 y salida `[1, 300, 6]`. Como alternativa se ofrece DETR ResNet-50, un detector transformer sin NMS entrenado sobre COCO con entrada de 800×800 y salida `[1, 100, 6]`; el script de exportación incrusta la normalización, la decodificación de cajas y el remapeo de clases en el IR de OpenVINO para que ambos modelos produzcan el mismo formato de salida. Sobre las detecciones actúa `gvatrack`, un tracker de filtro de Kalman de DLStreamer que asigna IDs persistentes entre fotogramas.
+El pipeline parte de un detector de objetos entrenado sobre COCO y filtrado en tiempo de ejecucion a la clase `person` (clase 0 de COCO). La variante por defecto es YOLO26 en cuatro tamanos (`yolo26n`, `yolo26s`, `yolo26m`, `yolo26l`) con entrada de 640 x 640 y salida `[1, 300, 6]`. Como alternativa se ofrece DETR (`detr-resnet-50`), un detector basado en transformer y libre de NMS, con entrada de 800 x 800 y salida `[1, 100, 6]`; el script de exportacion incrusta en el IR de OpenVINO la normalizacion, la decodificacion de cajas y el remapeo de clases, de modo que ambos modelos producen el mismo formato de salida y los mismos IDs de clase.
 
-No se proporcionan datos sobre el número de tokens ni la composición del dataset de entrenamiento (los detectores base se entrenan sobre COCO). La innovación técnica destacable es el pipeline de despliegue: exportación a OpenVINO IR, cuantización INT8 con NNCF usando un fotograma de calibración extraído del vídeo de muestra, y estimación de velocidad por desplazamiento del centro del bounding box con umbral en píxeles por segundo (`RUNNING_SPEED = 250.0`) y ventana de sostenimiento temporal para suprimir el jitter.
+Sobre las detecciones se aplica el tracker `gvatrack` de DLStreamer, que asigna un ID persistente a cada persona entre fotogramas. La velocidad se estima a partir del desplazamiento del centro de la caja delimitadora entre fotogramas consecutivos, y la condicion de "corriendo" exige que la velocidad supere el umbral durante una ventana corta y sostenida. La cuantizacion INT8 se realiza con cuantizacion post-entrenamiento de NNCF usando un fotograma de calibracion extraido del video de ejemplo; la model card advierte que para precision de produccion debe sustituirse por un conjunto de calibracion representativo. No se detallan en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento, mas alla de que los detectores base se entrenaron con COCO.
 
 ## Capacidades
 
-- Detección de objetos de la clase `person` (clase 0 de COCO) en vídeo.
-- Seguimiento multi-objeto con IDs persistentes por persona mediante `gvatrack`.
-- Estimación de velocidad por track a partir del desplazamiento del centro del bounding box.
-- Clasificación de "corriendo" mediante umbral de velocidad sostenido en el tiempo.
-- Ejecución en CPU, GPU y NPU mediante OpenVINO.
-- Cuantización INT8 con NNCF para despliegue de alto rendimiento en edge.
-- Compatibilidad con los samples de OpenVINO y DLStreamer, seleccionando el modelo con la constante `MODEL`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto.
+- Deteccion de objetos de la clase `person` en video, con variantes de distinto tamano para ajustar rendimiento y recall.
+- Seguimiento multiobjeto con IDs persistentes por persona mediante filtro de Kalman (`gvatrack`).
+- Estimacion de velocidad por persona a partir del desplazamiento de la caja delimitadora entre fotogramas.
+- Clasificacion de "corriendo" mediante umbral de velocidad configurable y ventana de sostenimiento temporal.
+- Ejecucion en CPU, GPU y NPU de Intel mediante OpenVINO, con precisiones FP32, FP16 e INT8.
+- Compatibilidad con el mismo pipeline de DLStreamer tanto para YOLO26 como para DETR, seleccionable con la constante `MODEL` en cada ejemplo.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes; es un modelo de vision por computador.
 
 ## Casos de uso
 
-- Seguridad en plataformas ferroviarias: detectar personas que corren hacia puertas que se cierran o cruzan la plataforma a toda velocidad, usando el umbral de velocidad y la ventana de sostenimiento para evitar falsos positivos por jitter.
-- Detección de incidentes: identificar carreras súbitas que puedan indicar persecuciones, altercados o emergencias, con IDs de track para seguir a la persona implicada entre fotogramas.
-- Monitorización de flujo de multitudes: distinguir el paso normal del movimiento anómalamente rápido en vestíbulos y pasillos, desplegando la variante YOLO26n o s en CPU para alta tasa de fotogramas.
-- Zonas de velocidad restringida: hacer cumplir áreas de solo caminar en escaleras mecánicas, rampas y escaleras, con el umbral ajustable en píxeles por segundo.
-- Despliegue en edge con NPU: usar la precisión FP16 o INT8, compatibles con NPU, para procesar vídeo en dispositivos de bajo consumo sin GPU dedicada.
-- Integración en pipelines de vídeo existentes: los samples de OpenVINO y DLStreamer permiten encadenar detección, tracking y estimación de velocidad con `ffmpeg` para codificar la salida.
-- Sustitución por licencia permisiva: emplear DETR ResNet-50 (Apache-2.0) en lugar de YOLO26 (AGPL-3.0) cuando la licencia del detector sea un requisito, aceptando menor tasa de fotogramas.
+- Seguridad en andenes: detectar personas que corren hacia puertas de tren que se cierran o cruzan el anden a toda velocidad, usando el seguimiento persistente para no confundir una deteccion aislada con una carrera real.
+- Deteccion de incidentes: identificar carreras repentinas que puedan indicar una persecucion, una reyerta o una emergencia, aprovechando la ventana de sostenimiento para reducir falsos positivos por ruido de un fotograma.
+- Monitorizacion de flujo de personas: distinguir el paso normal del movimiento rapido anormal en vestibulos y pasillos, con variantes grandes (`yolo26m`, `yolo26l`) para mejorar el recall en escenas densas.
+- Zonas de velocidad restringida: aplicar un umbral de velocidad en escaleras mecanicas, rampas y escaleras fijas para marcar incumplimientos de zonas de solo caminar.
+- Despliegue en edge de alta tasa de fotogramas: usar `yolo26n` o `yolo26s` en INT8 sobre CPU o NPU de Intel para procesar video en directo con baja latencia.
+- Sustitucion por licencia: emplear DETR (`detr-resnet-50`, Apache-2.0) en lugar de YOLO26 (AGPL-3.0) cuando el producto distribuido no pueda asumir obligaciones AGPL, aceptando un menor rendimiento por fotograma.
+- Analitica retrospectiva de grabaciones: procesar video almacenado con el mismo pipeline de OpenVINO y DLStreamer para extraer eventos de carrera y revisar incidentes.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publican cifras de memoria por variante).
-- GPU recomendadas: no se especifican modelos concretos; el pipeline declara soporte de CPU, GPU y NPU vía OpenVINO.
-- Cabe en GPU de consumo: no se indica explícitamente; las variantes YOLO26n y s están recomendadas para despliegue edge de alta tasa de fotogramas.
-- Opciones de despliegue: OpenVINO (runtime principal), DLStreamer con `gvatrack`, y scripts de exportación basados en Ultralytics y Hugging Face Transformers; cuantización INT8 con NNCF.
-- Latencia y throughput estimados: no disponibles; la documentación solo indica que YOLO26 ofrece máximo throughput en edge y que DETR es más pesado y corre a menor tasa de fotogramas.
-- Requisitos de software: Python 3.11+, `ffmpeg`, y un entorno virtual creado con `--system-site-packages` para acceder a OpenVINO y DLStreamer del sistema.
-- Compatibilidad de precisión: FP32 en CPU y GPU (no NPU); FP16 e INT8 en CPU, GPU y NPU.
+- Hardware soportado: CPU, GPU y NPU de Intel mediante OpenVINO. FP32 solo en CPU y GPU; FP16 e INT8 en CPU, GPU y NPU.
+- VRAM estimada: no disponible. Depende de la variante elegida (`yolo26n` a `yolo26l` o `detr-resnet-50`) y de la precision; la model card no publica cifras.
+- GPU recomendadas: no disponible. El modelo esta orientado a aceleracion OpenVINO en hardware Intel (CPU, GPU integrada o discreta y NPU); no se indican modelos concretos.
+- Cabe en GPU de consumo: no disponible, aunque las variantes `yolo26n` y `yolo26s` en INT8 estan pensadas para despliegue edge de alta tasa de fotogramas.
+- Opciones de despliegue: OpenVINO (runtime de inferencia), DLStreamer con `gvatrack` para el pipeline de video, y los scripts de exportacion y cuantizacion incluidos (`export_and_quantize.sh`). Requiere Python 3.11+ y `ffmpeg` para codificar el video de salida.
+- Latencia y throughput estimados: no disponible. La model card solo indica cualitativamente que YOLO26 ofrece el maximo throughput en dispositivos edge y que DETR es mas pesado y funciona a una tasa de fotogramas menor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Notas |
+| Modelo | Variantes | Entrada | Salida | Licencia | Notas |
 |---|---|---|---|---|---|
-| YOLO26 (n/s/m/l) | Detector CNN en tiempo real | 640×640 | `[1, 300, 6]` | AGPL-3.0 | Máximo throughput en edge; variantes mayores mejoran recall en escenas densas |
-| DETR ResNet-50 | Detector transformer sin NMS | 800×800 | `[1, 100, 6]` | Apache-2.0 | Más pesado y menor tasa de fotogramas; licencia permisiva |
-| Running Detection (pipeline) | Detección + tracking + velocidad | Según detector base | Flags de "corriendo" por track | MIT (repo) | Combina detector y `gvatrack`; depende de la licencia del detector base |
+| YOLO26 (por defecto) | `yolo26n`, `yolo26s`, `yolo26m`, `yolo26l` | 640 x 640 | `[1, 300, 6]` | AGPL-3.0 | Maximo throughput en edge; recomendado para alta tasa de fotogramas |
+| DETR | `detr-resnet-50` | 800 x 800 | `[1, 100, 6]` | Apache-2.0 | Detector transformer sin NMS; mas pesado y con menor tasa de fotogramas |
 
-No se dispone de comparativas con otros pipelines de detección de carrera en la información proporcionada.
+No se dispone en la informacion proporcionada de comparativas con otros modelos de deteccion o de analitica de velocidad.
 
 ## Limitaciones y advertencias
 
-- El umbral de velocidad se expresa en píxeles por segundo (`RUNNING_SPEED = 250.0`), por lo que depende de la resolución, la perspectiva y la calibración de la cámara; requiere ajuste por emplazamiento.
-- La calibración INT8 por defecto usa un único fotograma extraído del vídeo de muestra; para precisión en producción debe sustituirse por un conjunto representativo de fotogramas del sitio de despliegue.
-- Solo detecta la clase `person`; no reconoce otros objetos ni actividades distintas de correr.
-- Riesgo de falsos positivos y negativos en escenas densas, oclusiones o con movimiento de cámara; las variantes mayores mejoran el recall a costa de rendimiento.
-- La licencia del repositorio es MIT, pero los pesos de YOLO26 son AGPL-3.0, lo que impone restricciones importantes para uso comercial y distribución; DETR (Apache-2.0) es la alternativa permisiva.
-- No se publican métricas de precisión, sesgos ni benchmarks; no hay datos sobre sesgo demográfico en la detección de personas.
-- No procesa texto ni soporta tool calling, agentes o razonamiento multi-paso; las etiquetas de idioma (`en`) no implican capacidades lingüísticas.
-- La validación previa se realizó con el stack de desarrollo RC1; conviene revisar la matriz de soporte de dispositivos antes de elegir runtime.
+- La licencia MIT del repositorio no cubre los pesos base: YOLO26 se distribuye bajo AGPL-3.0, lo que impone obligaciones de copyleft en uso comercial o distribuido; DETR es Apache-2.0 y evita ese problema a cambio de menor rendimiento.
+- La cuantizacion INT8 del script usa un unico fotograma de calibracion extraido del video de ejemplo; la model card advierte que para precision de produccion debe sustituirse por un conjunto de calibracion representativo.
+- La estimacion de velocidad se basa en el desplazamiento en pixeles del centro de la caja entre fotogramas, por lo que depende de la calibracion de la camara y de la perspectiva; no se documenta conversion a unidades fisicas.
+- Solo se detecta la clase `person`; no hay deteccion de otros objetos ni de atributos como direccion, edad o porte.
+- El pipeline requiere DLStreamer y el tracker `gvatrack`, lo que limita el despliegue a entornos compatibles con esa pila; la validacion previa se hizo con la pila de desarrollo RC1.
+- No hay datos publicados de benchmarks, latencia, throughput ni tasas de falsos positivos, por lo que la evaluacion en produccion debe hacerse con datos propios.
+- El modelo esta etiquetado solo para ingles (`en`), aunque al ser un detector de vision el impacto linguistico es limitado.
+- Riesgo de sesgos y alucinacion: no disponible en la informacion proporcionada; al ser un detector, el riesgo principal es de falsos positivos y falsos negativos en escenas densas u oclusiones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/open-edge-platform/running-detection
-- Documentación de YOLO26 (Ultralytics): https://docs.ultralytics.com/models/yolo26/
+- Hugging Face: https://huggingface.co/open-edge-platform/running-detection
+- Documentacion de YOLO26 (Ultralytics): https://docs.ultralytics.com/models/yolo26/
 - DETR ResNet-50 (Facebook): https://huggingface.co/facebook/detr-resnet-50
-- Paper de DETR: https://arxiv.org/abs/2005.12872
-- Script de exportación y cuantización: https://huggingface.co/open-edge-platform/running-detection/resolve/main/export_and_quantize.sh
+- Guia de instalacion de OpenVINO GenAI: https://docs.openvino.ai/2026/get-started/install-openvino/install-openvino-genai.html
+- Guia de instalacion de DLStreamer en Ubuntu: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/install/install_guide_ubuntu.html
+- Script de exportacion y cuantizacion: https://huggingface.co/open-edge-platform/running-detection/resolve/main/export_and_quantize.sh
+- Paper de DETR (arXiv:2005.12872): https://arxiv.org/abs/2005.12872

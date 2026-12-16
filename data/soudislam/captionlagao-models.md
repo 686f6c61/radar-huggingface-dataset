@@ -2,47 +2,47 @@
 
 ## Resumen
 
-CaptionLagao models es un repositorio de Hugging Face publicado por el usuario `soudislam` que agrupa dos conversiones de modelos de reconocimiento automatico del habla (ASR) de la familia Whisper, empaquetadas en formato ggml con cuantizacion q5_1 para inferencia en dispositivo mediante el proyecto whisper.cpp. El repositorio no contiene pesos entrenados desde cero ni un modelo original: es un artefacto de distribucion de conversiones derivadas de modelos existentes de OpenAI y de `anuragshas`, orientado a la aplicacion CaptionLagao.
+`captionlagao-models` es un repositorio de pesos convertidos de modelos de reconocimiento automatico del habla (ASR) basados en la familia Whisper de OpenAI, publicados por el usuario `soudislam` para su uso en la aplicacion CaptionLagao. El repositorio agrupa tres variantes en formato GGML cuantizado a `q5_1`: un modelo bengali "Special" derivado de `anuragshas/whisper-small-bn`, un modelo bengali "Special Pro" derivado de `bengaliAI/tugstugi_bengaliai-asr_whisper-medium` y un modelo de alta precision basado en Whisper small original de OpenAI.
 
-El primer componente es una conversion del modelo `anuragshas/whisper-small-bn`, un Whisper small ajustado para bengali bajo licencia Apache-2.0. El segundo es una conversion del Whisper small original de OpenAI, publicado bajo licencia MIT. Ambos se presentan como modelos "on-device", es decir, pensados para ejecutarse localmente en el dispositivo del usuario en lugar de en un servidor, lo que explica la eleccion de la cuantizacion q5_1 (5 bits con escalares compartidos) y del formato ggml.
+El objetivo declarado es la inferencia en dispositivo ("on-device") mediante el proyecto whisper.cpp, lo que permite transcripcion de voz sin depender de servicios en la nube. El repositorio ocupa 2,1 GB y no cuenta con descargas registradas ni pipeline declarado en la plataforma.
 
-La relevancia de este repositorio es limitada fuera del contexto de la aplicacion CaptionLagao: no aporta arquitectura nueva, no publica benchmarks propios, no documenta el proceso de conversion mas alla de mencionar whisper.cpp y no declara licencia a nivel de repositorio, aunque los modelos de origen si la tienen. El tamano del repositorio (0,4 GB) es coherente con dos conversiones cuantizadas de Whisper small, cuyo checkpoint original ronda los 967 millones de parametros en precision completa.
+Su relevancia es limitada pero concreta: ofrece checkpoints ASR ya convertidos a GGML cuantizado, un paso de ingenieria que suele ser tedioso para desarrolladores que quieren integrar Whisper en aplicaciones moviles o de escritorio con recursos limitados. No es un modelo entrenado desde cero, sino un paquete de distribucion de derivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper small, heredada de los modelos de origen) |
-| Parametros totales | No disponible en la informacion proporcionada (Whisper small tiene aproximadamente 967 M en el modelo original, dato no confirmado en este repositorio) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (Whisper procesa ventanas de audio de 30 segundos por segmento en su formulacion original) |
-| Tipos de cuantizacion | ggml q5_1 (5 bits) |
-| Idiomas soportados | Bengali (modelo especial) e idiomas cubiertos por Whisper small de OpenAI; lista concreta no disponible |
-| Licencia | No disponible a nivel de repositorio; los modelos de origen son Apache-2.0 (whisper-small-bn) y MIT (Whisper small de OpenAI) |
-| Formato de pesos | ggml (q5_1) |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
+| Parametros totales | No disponible de forma explicita; las variantes derivan de Whisper small (~244 M) y Whisper medium (~769 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (Whisper usa ventanas de audio de 30 s) |
+| Tipos de cuantizacion | GGML `q5_1` (5 bits con escala) |
+| Idiomas soportados | Bengali (variantes Special y Special Pro); multilingue en la variante Whisper small de OpenAI (no detallado en el repositorio) |
+| Licencia | No disponible a nivel de repositorio; los modelos base son Apache-2.0 (bengali) y MIT (Whisper small) |
+| Formato de pesos | GGML (compatible con whisper.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo: distribuye conversiones a ggml q5_1 de dos checkpoints Whisper small preexistentes, realizadas con whisper.cpp. Whisper es una arquitectura transformer encoder-decoder para ASR y traduccion de voz, entrenada originalmente por OpenAI sobre un corpus multilingue debilmente supervisado de audio y transcripciones. El modelo "especial" para bengali parte de `anuragshas/whisper-small-bn`, un ajuste fino del Whisper small sobre datos en bengali, mientras que el modelo de "alta precision" es el Whisper small original.
+Los tres modelos siguen la arquitectura Whisper: un transformer encoder-decoder entrenado para transcripcion de audio a texto sobre ventanas de 30 segundos, con tokenizacion BPE multilingue. La variante "High-accuracy" corresponde a Whisper small de OpenAI; las variantes bengali derivan de fine-tunings comunitarios de Whisper small y Whisper medium orientados a bengali.
 
-No se documentan en la informacion disponible el numero de tokens de audio de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO (Whisper no las usa en su formulacion original). La unica innovacion tecnica mencionada es la conversion a ggml q5_1 con whisper.cpp para reducir el peso y permitir inferencia en CPU o dispositivos con recursos limitados, a costa de una perdida de precision no cuantificada en la model card.
+No se ha realizado entrenamiento nuevo en este repositorio: el trabajo consiste en la conversion de los pesos originales a formato GGML con cuantizacion `q5_1` mediante el proyecto whisper.cpp. No se documentan detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, ya que esa informacion pertenece a los modelos base y no se reproduce en la model card.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en bengali con el modelo especial.
-- Transcripcion multilingue y traduccion de voz a texto en ingles con el modelo Whisper small de OpenAI, segun las capacidades heredadas del modelo base.
-- Ejecucion en dispositivo (on-device) mediante whisper.cpp, sin dependencia de servicios en la nube.
-- Inferencia en CPU y en hardware de gama baja gracias a la cuantizacion q5_1.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en bengali (variantes Special y Special Pro).
+- Transcripcion multilingue en la variante basada en Whisper small de OpenAI, sujeta a las capacidades del modelo original.
+- Inferencia local en dispositivo mediante whisper.cpp, sin conexion a red.
+- Ejecucion con pesos cuantizados `q5_1`, que reduce el uso de memoria frente a los pesos en punto flotante.
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Subtitulado local en bengali dentro de la aplicacion CaptionLagao: el modelo especial transcribe audio en bengali en el dispositivo, lo que evita enviar grabaciones a servidores externos y reduce latencia y coste de infraestructura.
-- Subtitulado y transcripcion multilingue en la misma aplicacion: el modelo Whisper small de OpenAI cubre el resto de idiomas soportados por Whisper, permitiendo alternar entre el modelo especial y el general segun el idioma detectado.
-- Procesamiento de audio sin conectividad: al ejecutarse con whisper.cpp en local, el modelo puede transcribir grabaciones en entornos sin red, util para aplicaciones moviles o de campo.
-- Prototipado rapido de pipelines ASR: el formato ggml q5_1 se integra directamente en whisper.cpp y en herramientas compatibles, lo que facilita pruebas de concepto de transcripcion sin montar infraestructura GPU.
-- Generacion de subtitulos para contenido audiovisual en bengali: la transcripcion puede alimentar un pipeline de postproduccion que genere ficheros de subtitulos para videos.
-- Evaluacion comparativa de calidad entre un modelo ajustado a bengali y el Whisper small generico: al incluir ambas conversiones, el repositorio permite medir en el mismo entorno la mejora del ajuste fino frente al modelo base para ese idioma.
+- Transcripcion de voz en aplicaciones moviles: la cuantizacion `q5_1` y el formato GGML permiten ejecutar Whisper small o medium en telefonos y portatiles sin GPU dedicada, integrándolo en la app CaptionLagao.
+- Subtitulado de video en bengali: las variantes Special y Special Pro estan ajustadas a bengali, lo que mejora la precision frente a Whisper generico en contenido hablado en ese idioma.
+- Notas de voz a texto en escritorio: whisper.cpp ofrece un binario ligero que puede envolverse en scripts para transcribir grabaciones locales sin enviar audio a servidores externos.
+- Prototipado de pipelines ASR: el repositorio evita al desarrollador tener que convertir manualmente los pesos originales a GGML, acelerando la puesta en marcha de pruebas.
+- Transcripcion offline en entornos con privacidad estricta: al ejecutarse en local, el audio no sale del dispositivo, lo que encaja en escenarios sanitarios, legales o industriales.
+- Evaluacion comparativa de cuantizacion: al incluir variantes small y medium en `q5_1`, sirve para medir el compromiso entre tamano y calidad de transcripcion en un mismo formato.
 
 ## Benchmarks y rendimiento
 
@@ -50,33 +50,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 0,4 GB, lo que sugiere que cada conversion cuantizada q5_1 puede cargarse en menos de 1 GB de memoria, pero no se confirma en la model card.
-- GPU recomendadas: no se especifican. Al ser formato ggml para whisper.cpp, el modelo esta pensado para CPU y, opcionalmente, aceleracion por GPU compatible con whisper.cpp.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del repositorio, aunque no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: whisper.cpp (mencionado explicitamente); otras herramientas compatibles con ggml no se detallan.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: Whisper small en `q5_1` ronda los 150-200 MB de pesos; Whisper medium en `q5_1` ronda los 500-600 MB. El repositorio completo ocupa 2,1 GB.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Con GPU, cualquier tarjeta consumer moderna (RTX 3060 o superior) acelera la inferencia.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM libre, y tambien en CPU.
+- Opciones de despliegue: whisper.cpp (formato nativo GGML); conversiones adicionales a otros runtimes no estan documentadas.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CaptionLagao models (este repositorio) | No disponible (derivado de Whisper small) | No disponible | ggml q5_1 | No disponible a nivel de repo; origenes Apache-2.0 y MIT | Hugging Face, 0 descargas |
-| openai/whisper-small | Aproximadamente 967 M (dato del modelo original) | Ventanas de 30 s por segmento | safetensors, pytorch | MIT | Hugging Face, ampliamente usado |
-| anuragshas/whisper-small-bn | Derivado de Whisper small | Ventanas de 30 s por segmento | No disponible | Apache-2.0 | Hugging Face |
+| captionlagao-models (Whisper small `q5_1`) | ~244 M | Ventanas de 30 s | GGML | MIT (base) | Hugging Face |
+| captionlagao-models (Whisper medium `q5_1`, bengali) | ~769 M | Ventanas de 30 s | GGML | Apache-2.0 (base) | Hugging Face |
+| openai/whisper-small | ~244 M | Ventanas de 30 s | Safetensors/PyTorch | MIT | Hugging Face |
+| anuragshas/whisper-small-bn | ~244 M | Ventanas de 30 s | Safetensors/PyTorch | Apache-2.0 | Hugging Face |
+| bengaliAI/tugstugi_bengaliai-asr_whisper-medium | ~769 M | Ventanas de 30 s | Safetensors/PyTorch | Apache-2.0 | Hugging Face |
+
+La diferencia principal frente a los modelos base es el formato: este repositorio entrega pesos GGML `q5_1` listos para whisper.cpp, mientras que los originales requieren conversion previa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no declara licencia propia; el uso comercial depende de las licencias de los modelos de origen (Apache-2.0 y MIT), pero la ausencia de licencia a nivel de repo genera ambiguedad legal.
-- La cuantizacion q5_1 introduce perdida de precision respecto al modelo en punto flotante; no se documenta su impacto en la tasa de error de transcripcion.
-- No hay model card detallada, ni idiomas declarados, ni benchmarks, ni instrucciones de uso mas alla de la mencion a whisper.cpp.
-- Riesgo de alucinacion y de transcripciones erroneas inherente a los modelos ASR, especialmente con audio ruidoso, acentos no representados en el entrenamiento o idiomas distintos de los cubiertos.
-- El modelo especial esta ajustado a bengali; su uso en otros idiomas no esta garantizado.
-- El repositorio tiene 0 descargas y 1 like, sin evidencia de validacion por parte de la comunidad.
-- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en produccion.
+- El repositorio no declara licencia propia; el uso comercial depende de las licencias de los modelos base (MIT para Whisper small, Apache-2.0 para los fine-tunings bengali) y de la verificacion de sus terminos.
+- La cuantizacion `q5_1` introduce perdida de precision respecto a los pesos originales en punto flotante; no se documenta la degradacion medida.
+- Las variantes bengali estan especializadas en ese idioma y pueden rendir peor en otros.
+- Whisper tiene ventanas de 30 segundos y puede alucinar texto en silencios o audio de baja calidad, especialmente en modelos pequenos.
+- No hay informacion sobre sesgos, evaluaciones de robustez ni resultados de benchmarks en la model card.
+- El repositorio tiene 0 descargas y 1 like, sin pipeline declarado; no hay evidencia publica de validacion en produccion.
+- La fecha de creacion y actualizacion registradas (2026) no coinciden con el estado tipico de un repositorio consolidado, lo que sugiere que debe tratarse con cautela hasta verificar su contenido.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/soudislam/captionlagao-models
-- Modelo de origen para bengali: https://huggingface.co/anuragshas/whisper-small-bn
-- Modelo de origen de OpenAI: https://huggingface.co/openai/whisper-small
+- Modelo base bengali small: https://huggingface.co/anuragshas/whisper-small-bn
+- Modelo base bengali medium: https://huggingface.co/bengaliAI/tugstugi_bengaliai-asr_whisper-medium
+- Whisper small de OpenAI: https://huggingface.co/openai/whisper-small
 - Proyecto whisper.cpp: https://github.com/ggerganov/whisper.cpp

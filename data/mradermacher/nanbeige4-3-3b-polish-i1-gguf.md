@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Polish-i1-GGUF es una cuantizacion en formato GGUF del modelo Nanbeige4.3-3B-Polish, publicada por el usuario mradermacher. Se trata de una conversion de pesos a cuantizaciones de baja precision (desde IQ1_S hasta Q6_K) generadas con el metodo i1 (imatrix) de llama.cpp, pensadas para facilitar la inferencia en hardware modesto mediante llama.cpp u Ollama. El modelo base es una adaptacion al polaco del modelo Nanbeige4.3-3B, desarrollada por el usuario shefowl.
+Nanbeige4.3-3B-Polish-i1-GGUF es la version cuantizada en formato GGUF, generada por mradermacher, del modelo shefowl/Nanbeige4.3-3B-Polish, un modelo de lenguaje de aproximadamente 3B parametros basado en la arquitectura Nanbeige 4.3 (looped transformer) y adaptado al polaco mediante continued pretraining. El modelo original parte de una base Nanbeige y se especializa en generacion de texto en polaco e ingles, con enfasis en tareas de escritura y conversacion.
 
-La relevancia de esta publicacion es practica: ofrece un abanico amplio de cuantizaciones (mas de veinte variantes, incluyendo Q2_K, Q4_K_M, Q5_K_M, Q6_K e IQ4_XS) para un modelo de aproximadamente 3.000 millones de parametros, lo que permite desplegarlo en GPUs de consumo. La model card es minima y no documenta arquitectura, datos de entrenamiento ni evaluaciones.
+Esta ficha cubre la publicacion cuantizada con metodo imatrix (etiqueta i1), que ofrece un rango amplio de niveles de cuantizacion desde IQ1_S (1,3 GB) hasta Q6_K (3,5 GB), permitiendo desplegar el modelo en hardware muy modesto. El repo ocupa 50,8 GB en total por incluir todas las variantes. La licencia Apache 2.0 facilita el uso comercial.
 
-La informacion disponible es muy limitada: no se declaran licencia, idiomas ni pipeline, y el repositorio aparece practicamente vacio (0,0 GB) en el momento de la consulta. El dato de parametros reportado por la plataforma (1.421.266) no es coherente con el nombre del modelo (3B) y probablemente corresponde a un recuento parcial o erroneo, por lo que debe tratarse con cautela.
+La relevancia actual radica en disponer de un modelo pequeno (3B) afinado para polaco, un idioma con menor cobertura en modelos generalistas, y en formato GGUF listo para llama.cpp, Ollama y otros motores de inferencia local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Nanbeige4.3-3B; arquitectura no documentada en la informacion) |
-| Parametros totales | aproximadamente 3.000 millones segun el nombre del modelo; la plataforma reporta 1.421.266 (dato no fiable) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Looped transformer (familia Nanbeige 4.3), transformer con bucles de capas |
+| Parametros totales | 4.169.800.704 segun metadatos del Hub (etiquetado como 3B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible (el nombre indica adaptacion al polaco) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas i1/imatrix) |
+| Idiomas soportados | polaco (pl), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado con imatrix); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Nanbeige4.3-3B en la documentacion proporcionada. Por el nombre y el tamano, se trata de un transformer de aproximadamente 3.000 millones de parametros, pero no se confirma ni la familia arquitectonica ni detalles de atencion, normalizacion o tokenizador.
+El modelo base shefowl/Nanbeige4.3-3B-Polish se construye sobre la arquitectura Nanbeige 4.3, descrita en las etiquetas como "looped transformer", un diseno en el que un bloque de capas se reutiliza en varios bucles para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. El proceso de adaptacion al polaco se realizo mediante continued pretraining sobre datasets polacos y multilingues: HuggingFaceFW/fineweb-2, HuggingFaceFW/fineweb-edu, SlayerLab/polish-dynaword y shefowl/polish-writing-eval.
 
-Respecto al entrenamiento, la model card no incluye datos sobre volumen de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni el proceso de adaptacion al polaco llevado a cabo por shefowl. La unica informacion tecnica disponible es el proceso de cuantizacion: las variantes se han generado con cuantizacion ponderada e imatrix (etiqueta i1), lo que suele mejorar la calidad en cuantizaciones de baja precision respecto a las cuantizaciones estandar de llama.cpp.
+No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion exacta del dataset, uso de RLHF/DPO ni detalles del proceso de cuantizacion mas alla de que se empleo imatrix (etiqueta i1) generado por mradermacher. La cuantizacion imatrix utiliza una matriz de importancia calibrada para reducir la perdida de calidad en niveles bajos de bits.
 
 ## Capacidades
 
-- Generacion de texto en el idioma del modelo base, con adaptacion declarada al polaco segun el nombre del repositorio.
-- Razonamiento y generacion de codigo: capacidades propias del modelo base, no documentadas en esta ficha.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el nombre sugiere especializacion en polaco.
-- Modo thinking, vision o audio: no disponible.
-- Despliegue local en CPU/GPU mediante llama.cpp, Ollama u otros runners compatibles con GGUF.
+- Generacion de texto en polaco e ingles, con especializacion en escritura en polaco (continued pretraining sobre corpus polacos).
+- Conversacion multi-turno (etiqueta "conversational").
+- Razonamiento y generacion de texto general heredados del modelo base Nanbeige.
+- Compatibilidad con endpoints de inferencia (etiqueta "endpoints_compatible").
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, vision, audio o modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPUs con 4-6 GB de VRAM o en CPU, adecuado para prototipos y pruebas offline.
-- Procesamiento de texto en polaco: el modelo base esta adaptado a este idioma, por lo que puede emplearse en tareas de redaccion, resumen o clasificacion de textos en polaco, siempre que se valide la calidad empiricamente.
-- Generacion de texto asistida en entornos con recursos limitados: las variantes Q2_K e IQ2 permiten desplegar el modelo en dispositivos con muy poca memoria, a costa de perdida de calidad.
-- Educacion e investigacion: util para estudiar el efecto de distintas cuantizaciones (de IQ1 a Q6_K) sobre la calidad de salida en un mismo modelo.
-- Integracion en pipelines de llama.cpp: el formato GGUF permite incorporar el modelo a aplicaciones de escritorio o servidores ligeros sin infraestructura de GPU dedicada.
-- Experimentacion con adaptaciones linguisticas: sirve como punto de partida para evaluar la calidad de un modelo de 3B ajustado a un idioma concreto frente a modelos multilingues de mayor tamano.
+- Generacion de contenido en polaco: redaccion de articulos, resumenes y correos en polaco aprovechando el continued pretraining sobre fineweb-2 y polish-dynaword, con calidad superior a modelos generalistas de 3B en ese idioma.
+- Asistente conversacional local en polaco: despliegue en llama.cpp u Ollama con cuantizacion Q4_K_M (2,7 GB) para atencion al cliente o asistencia en escritorio con recursos limitados.
+- Traduccion y adaptacion de textos entre polaco e ingles: el modelo maneja ambos idiomas, util para pipelines de localizacion de contenido.
+- Evaluacion de calidad de escritura: el dataset polish-writing-eval sugiere uso en tareas de generacion y evaluacion de textos polacos.
+- Prototipado rapido en entornos sin GPU: las cuantizaciones IQ2/IQ3 (1,5-2,4 GB) permiten ejecutar el modelo en CPU en portatiles modestos.
+- Integracion en pipelines de transformers: el modelo base en formato transformers permite fine-tuning adicional o evaluacion con la libreria estandar.
+- Generacion de texto en entornos con restricciones de memoria: la disponibilidad de 27 variantes de cuantizacion permite elegir el compromiso tamano/calidad adecuado para cada despliegue.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, para un modelo de 3B en GGUF):
-  - Q2_K / IQ2: en torno a 1,5-2 GB.
-  - Q4_K_M / IQ4_XS: en torno a 2-2,5 GB.
-  - Q5_K_M: en torno a 2,5-3 GB.
-  - Q6_K: en torno a 3-3,5 GB.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (RTX 3050, RTX 4060, GTX 1660) para cuantizaciones medias; A100/H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas modernas con 4-8 GB de VRAM; las cuantizaciones mas bajas pueden ejecutarse incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runner compatible con GGUF; no se indica soporte para vLLM o TGI en formato GGUF.
-- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion elegida.
+- VRAM estimada para inferencia (segun cuantizacion): desde aproximadamente 1,5-2 GB con IQ1/IQ2 hasta 3,5-4 GB con Q6_K, mas overhead de contexto KV.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060); en GPU de datacenter (A100, H100) el modelo es sobredimensionado para su tamano y no aprovecha su capacidad.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas; tambien en CPU con cuantizaciones bajas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, kobold.cpp y otros motores compatibles con GGUF; el modelo base en transformers para vLLM o TGI (no confirmado para esta variante cuantizada).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-Polish (i1 GGUF) | ~3B | no disponible | no disponible | GGUF | Hugging Face (este repo) |
-| Qwen2.5-3B | 3B | 32K (segun documentacion publica del modelo base) | Apache 2.0 (segun documentacion publica) | safetensors, GGUF | Hugging Face |
-| Llama 3.2 3B | 3B | 128K (segun documentacion publica) | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
+| Nanbeige4.3-3B-Polish-i1-GGUF | ~4,17B (metadatos) | no disponible | pl, en | Apache 2.0 | GGUF |
+| shefowl/Nanbeige4.3-3B-Polish | ~4,17B (metadatos) | no disponible | pl, en | Apache 2.0 | transformers |
+| Nanbeige4.3-3B-Polish-GGUF (mradermacher, static) | ~4,17B | no disponible | pl, en | Apache 2.0 | GGUF |
+| Modelos polacos de ~3B (p. ej. Bielik, Qwen adaptados) | no disponible | no disponible | pl | variable | variable |
 
-La comparativa con Qwen2.5-3B y Llama 3.2 3B se ofrece como referencia de categoria (modelos de ~3B); los datos de esos modelos provienen de su documentacion publica y no de la informacion proporcionada para este repositorio. No se dispone de datos de rendimiento del modelo Nanbeige4.3-3B-Polish para comparar calidad.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta licencia, por lo que el uso comercial no puede verificarse; es imprescindible consultar la licencia del modelo base (shefowl/Nanbeige4.3-3B-Polish) antes de cualquier despliegue en produccion.
-- El repositorio aparece con 0,0 GB y 0 descargas en el momento de la consulta, lo que sugiere que los pesos pueden no estar subidos o que la publicacion es reciente; verificar la integridad de los archivos antes de usarlos.
-- El recuento de parametros reportado por la plataforma (1.421.266) es incoherente con el nombre del modelo (3B); no debe usarse como referencia.
-- Las cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K) degradan notablemente la calidad y pueden producir salidas incoherentes; para uso real se recomienda Q4_K_M o superior.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma; se desconoce el comportamiento fuera del polaco.
-- Al ser una adaptacion linguistica de un modelo de 3B, es previsible un rendimiento inferior en tareas complejas de razonamiento o codigo frente a modelos mayores; no hay datos que lo confirmen.
+- Modelo pequeno (~3B parametros): capacidad de razonamiento y conocimiento factual limitada frente a modelos de 7B o superiores; riesgo de alucinacion elevado en tareas factuales.
+- Cobertura linguistica restringida a polaco e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Las cuantizaciones por debajo de Q4 (especialmente IQ1/IQ2) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- No se dispone de informacion sobre longitud de contexto, sesgos conocidos ni evaluaciones de seguridad del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base shefowl/Nanbeige4.3-3B-Polish y de los datasets utilizados.
+- El repo ocupa 50,8 GB por incluir todas las variantes; descargar solo el archivo GGUF deseado.
+- No hay informacion sobre soporte de tool calling ni capacidades de agente, por lo que no debe asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Polish-i1-GGUF
-- Modelo base referenciado en la model card: https://huggingface.co/shefowl/Nanbeige4.3-3B-Polish
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/shefowl/Nanbeige4.3-3B-Polish
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Polish-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Nanbeige4.3-3B-Polish-i1-GGUF
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

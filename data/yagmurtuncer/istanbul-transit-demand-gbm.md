@@ -2,88 +2,83 @@
 
 ## Resumen
 
-`yagmurtuncer/istanbul-transit-demand-gbm` es un modelo de regresion tabular publicado en Hugging Face por el usuario yagmurtuncer. No se trata de un modelo de lenguaje ni de una red neuronal profunda, sino de un estimador de gradient boosting entrenado con scikit-learn para predecir la demanda horaria de transporte publico en Estambul. El pipeline declarado es `tabular-regression` y el artefacto se distribuye en formato `skops`, lo que permite serializar y cargar el modelo de forma segura sin recurrir a `pickle`.
+`yagmurtuncer/istanbul-transit-demand-gbm` es un modelo de regresión tabular publicado por el usuario yagmurtuncer en Hugging Face, orientado a la predicción de demanda de transporte público en Estambul. Se distribuye como artefacto de scikit-learn serializado con `skops` (formato seguro de la librería sklearn) y está etiquetado como `tabular-regression` y `time-series-forecasting`. No es un modelo de lenguaje ni una red neuronal profunda: es un modelo de gradient boosting entrenado sobre datos tabulares de ridership del sistema de transporte de Estambul entre 2020 y 2024, según el dataset referenciado en sus etiquetas.
 
-El modelo se apoya en el dataset `yagmurtuncer/istanbul-public-transport-hourly-2024`, una serie temporal horaria con datos de transporte publico de la ciudad durante 2024. Su proposito es servir como componente de forecasting para planificacion de capacidad, analisis de movilidad urbana y sistemas de informacion al viajero. La relevancia es acotada: es un modelo de nicho, sin descargas ni interacciones en el momento de la consulta, y con acceso restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de descargarlo.
-
-La informacion publica disponible es muy limitada: no se detallan hiperparametros, tamaño del conjunto de entrenamiento, metricas ni composicion exacta de las variables. Esta ficha refleja unicamente lo que puede verificarse a partir de los metadatos del repositorio y marca explicitamente como "no disponible" todo aquello que no se ha publicado.
+El modelo resuelve un problema acotado de previsión de demanda (forecasting) sobre series temporales agregadas por línea, estación o franja horaria, un caso típico de planificación operativa en transporte público. Su relevancia es limitada fuera de ese dominio: no ofrece generación de texto, razonamiento, visión ni capacidades de agente, y no se han publicado métricas ni documentación técnica extensa en la información disponible. El repositorio figura con 0 descargas y 1 like en el momento de la consulta, y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting sobre datos tabulares (libreria scikit-learn); variante concreta no disponible |
-| Parametros totales | no disponible (modelo de arboles, no aplica recuento de parametros neuronales) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (modelo tabular; ventana temporal definida por las features de entrada) |
-| Tipos de cuantizacion | no disponible (no aplica cuantizacion de pesos neuronales) |
-| Idiomas soportados | no disponible (modelo numerico, sin procesamiento de lenguaje) |
+| Arquitectura | Gradient boosting sobre features tabulares (implementación sklearn, probablemente `HistGradientBoostingRegressor` o `GradientBoostingRegressor`; no confirmado) |
+| Parametros totales | No disponible (los modelos de gradient boosting no se describen en número de parámetros; el tamaño del repo es 0.0 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de contexto; la ventana de features depende del pipeline de entrenamiento, no publicada) |
+| Tipos de cuantizacion | No aplica (no es un modelo de pesos neuronales; se serializa con `skops`) |
+| Idiomas soportados | No disponible (modelo numérico/tabular, sin procesamiento de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | skops (serializacion segura de scikit-learn) |
+| Formato de pesos | Artefacto `skops` (serialización segura de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia de gradient boosting para regresion tabular, implementado con scikit-learn y serializado con skops. La etiqueta `time-series-forecasting` sugiere que las features de entrada incluyen componentes temporales (hora del dia, dia de la semana, estacionalidad) construidas a partir de la serie horaria de 2024. No se ha publicado informacion sobre el algoritmo exacto (por ejemplo, `HistGradientBoostingRegressor` frente a `GradientBoostingRegressor`), el numero de estimadores, la profundidad, la tasa de aprendizaje ni la estrategia de validacion temporal.
+La arquitectura es un modelo de gradient boosting para regresión tabular, empaquetado con la librería `skops` de scikit-learn. Este formato permite serializar pipelines completos (preprocesadores, codificadores y estimador final) de forma segura, evitando el uso de `pickle` clásico. No se ha publicado información sobre el número de árboles, profundidad máxima, tasa de aprendizaje, función de pérdida ni hiperparámetros concretos.
 
-Tampoco se detalla el volumen de tokens o de filas de entrenamiento, la particion train/validation/test ni si se aplico busqueda de hiperparametros. El dataset de origen es `yagmurtuncer/istanbul-public-transport-hourly-2024`, de resolucion horaria, pero se desconoce el numero de registros, las estaciones o lineas cubiertas y las variables predictoras exactas. No consta el uso de tecnicas de regularizacion especificas ni de validacion cruzada con ventanas temporales.
+El entrenamiento se asocia al dataset `yagmurtuncer/istanbul-public-transport-ridership-2020-2024`, que cubre datos de ridership del transporte público de Estambul entre 2020 y 2024. No se dispone de detalles sobre el número de filas, la composición de features (por ejemplo, lags, variables calendario, festivos, meteorología), la división train/validation/test ni si se aplicó validación temporal o aleatoria. Tampoco consta que se haya realizado ajuste de hiperparámetros, calibración de incertidumbre ni validación cruzada documentada. No hay innovaciones técnicas destacables descritas en la información disponible.
 
 ## Capacidades
 
-- Regresion tabular: predice un valor continuo de demanda de transporte publico a partir de features numericas y temporales.
-- Forecasting de series temporales horarias: orientado a la prevision de demanda por franjas horarias.
-- Integracion con scikit-learn: compatible con pipelines, `Pipeline`, `ColumnTransformer` y utilidades de validacion del ecosistema sklearn.
-- Carga segura mediante skops, que evita la ejecucion de codigo arbitrario asociada a `pickle`.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene capacidades multilingues: opera sobre datos numericos, no sobre lenguaje natural.
-- No incluye modo de razonamiento (thinking), audio ni ninguna modalidad adicional.
+- Regresión tabular: predicción de una variable objetivo numérica continua a partir de features tabulares, en el dominio de demanda de transporte público.
+- Forecasting de series temporales: adecuado para previsión de ridership por línea, estación o intervalo temporal, siempre que las features de entrada se construyan externamente (lags, ventanas móviles, calendario).
+- Integración con pipelines de scikit-learn: al estar serializado con `skops`, puede cargarse dentro de un pipeline sklearn y combinarse con transformadores estándar.
+- No soporta generación de texto, razonamiento, código, matemáticas simbólicas, visión, audio ni tool calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües: no procesa lenguaje natural.
+- No dispone de modo "thinking" ni funcionalidades especiales de inferencia.
 
 ## Casos de uso
 
-- Planificacion de capacidad de flota: el modelo estima la demanda horaria esperada y permite dimensionar el numero de autobuses o trenes por linea y franja, reduciendo esperas en horas punta.
-- Cuadro de mando de movilidad urbana: se integra en un backend Python que consulta predicciones por hora y las expone en dashboards para gestores de transporte.
-- Ajuste de frecuencias en tiempo casi real: alimentado con features temporales actualizadas, sirve para recalcular frecuencias recomendadas cada hora.
-- Analisis de estacionalidad: al comparar predicciones con observaciones reales, permite detectar patrones semanales y festivos en la red de transporte.
-- Simulacion de escenarios: variando las features de entrada (por ejemplo, dia de la semana o franja horaria) se pueden explorar demandas hipoteticas para estudios de capacidad.
-- Investigacion academica en movilidad: como baseline reproducible con licencia MIT para comparar tecnicas de forecasting de demanda de transporte publico.
-- Sistemas de informacion al viajero: predicciones de ocupacion que alimentan avisos de "alta demanda" en aplicaciones ciudadanas.
+- Planificación de frecuencia de autobuses: el modelo puede predecir la demanda esperada por línea y franja horaria a partir de features calendario y lags históricos, permitiendo ajustar la frecuencia de servicio en horas punta y valle. Es adecuado porque el gradient boosting captura relaciones no lineales entre variables temporales y demanda con bajo coste computacional.
+- Dimensionamiento de personal en estaciones: a partir de la predicción de ridership por estación y turno, los operadores pueden asignar personal de atención, seguridad o taquilla de forma proporcional a la demanda prevista.
+- Detección de anomalías operativas: comparando la demanda predicha con la observada en tiempo real, se pueden identificar caídas anómalas de servicio (averías, cortes, eventos) que se desvían del patrón esperado.
+- Evaluación de impacto de eventos: si se incorporan features de eventos (partidos, conciertos, festivos), el modelo puede estimar el incremento de demanda asociado y apoyar la planificación de refuerzos.
+- Análisis de recuperación post-pandemia: con datos de 2020-2024, el modelo puede modelar la evolución de la demanda tras la COVID-19 y proyectar escenarios de normalización por línea.
+- Integración en dashboards de movilidad: el artefacto `skops` puede cargarse en un servicio Python (Flask, FastAPI) que sirva predicciones a un panel de control operativo, dado su bajo coste de inferencia en CPU.
+- Investigación académica sobre transporte urbano: como baseline reproducible para comparar con modelos más complejos (LSTM, Temporal Fusion Transformer) en el mismo dataset.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. No constan métricas como MAE, RMSE, MAPE ni comparaciones con baselines en la model card ni en los metadatos del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en CPU. El consumo de memoria depende del numero de arboles y de la profundidad, no publicados.
-- GPU recomendadas: no aplica; no se requiere aceleracion por GPU para inferencia de gradient boosting tabular.
-- GPU de consumo: irrelevante; cualquier CPU moderna es suficiente.
-- Despliegue: carga directa con `skops.load()` en Python, servido mediante FastAPI, Flask o un job batch; no requiere vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; en modelos de gradient boosting tabulares la inferencia por fila suele ser de orden microsegundos a milisegundos, pero no se ha publicado una medicion concreta.
+- VRAM estimada para inferencia: 0 GB. Es un modelo de gradient boosting sobre CPU; no requiere GPU.
+- GPU recomendadas: no aplica. Cualquier CPU moderna es suficiente.
+- Cabe en consumer GPU: sí, aunque no es necesario; el modelo se ejecuta en CPU.
+- Opciones de despliegue: carga directa con `skops.load()` en Python; servicio HTTP con FastAPI o Flask; integración en pipelines de scikit-learn; contenedores Docker con Python y scikit-learn. No aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles. En modelos de gradient boosting tabulares con pocas features, la latencia típica por inferencia es del orden de microsegundos a milisegundos en CPU, pero no se ha medido para este artefacto concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| yagmurtuncer/istanbul-transit-demand-gbm | Gradient boosting tabular | no disponible | no disponible | MIT | Gated en Hugging Face |
-| XGBoost (referencia generica) | Gradient boosting | configurable | no aplica | Apache 2.0 | Publico |
-| LightGBM (referencia generica) | Gradient boosting | configurable | no aplica | MIT | Publico |
-| CatBoost (referencia generica) | Gradient boosting | configurable | no aplica | Apache 2.0 | Publico |
+No disponible. No se han identificado en la información proporcionada modelos comparables publicados en Hugging Face para predicción de demanda de transporte público en Estambul. Como referencia conceptual de la categoría, cabría comparar con otros modelos tabulares de gradient boosting (XGBoost, LightGBM, CatBoost) o con baselines de forecasting (Prophet, ARIMA), pero no se dispone de datos de rendimiento de este modelo para establecer una comparación cuantitativa.
 
-No se dispone de modelos especificos comparables de demanda de transporte publico de Estambul con los que contrastar metricas; la comparativa anterior es de frameworks, no de modelos entrenados equivalentes.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| istanbul-transit-demand-gbm | No disponible | No aplica | No disponible | MIT | Gated en HF |
+| XGBoost (genérico) | No aplica | No aplica | No comparable sin datos | Apache 2.0 | Público |
+| LightGBM (genérico) | No aplica | No aplica | No comparable sin datos | MIT | Público |
+| Prophet (genérico) | No aplica | No aplica | No comparable sin datos | MIT | Público |
 
 ## Limitaciones y advertencias
 
-- Sesgos: al entrenarse con datos de 2024 de Estambul, el modelo puede reflejar patrones estacionales o anomalias puntuales de ese año (obras, eventos, cambios de servicio) que no se generalizan a otros periodos.
-- Alucinacion: no aplica en sentido generativo, pero existe riesgo de extrapolacion erronea si las features de entrada caen fuera del rango visto en entrenamiento.
-- Ambito geografico y temporal: las predicciones estan acotadas a la red de transporte de Estambul y al periodo cubierto por el dataset; no son transferibles a otras ciudades sin reentrenamiento.
-- Idioma: no procesa texto; no admite entradas en lenguaje natural.
-- Licencia: MIT permite uso comercial y modificacion, pero el acceso al repositorio es restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de la descarga.
-- Falta de documentacion: sin hiperparametros, metricas ni ficha de datos publicados, la validacion en produccion corre por cuenta del integrador.
-- Sin garantias de mantenimiento: cero descargas y cero interacciones en el momento de la consulta indican un proyecto sin comunidad ni soporte.
+- Sesgos conocidos: no documentados. Al entrenarse sobre datos de Estambul 2020-2024, el modelo puede reflejar sesgos específicos de ese sistema (estacionalidad local, festivos turcos, efectos COVID-19) y no generalizar a otras ciudades o periodos.
+- Riesgo de alucinación: no aplica en el sentido habitual (no genera texto), pero sí existe riesgo de predicciones fuera de rango si las features de entrada se salen de la distribución de entrenamiento.
+- Limitaciones de contexto o idioma: no procesa lenguaje natural; no tiene capacidades multilingües. La ventana temporal de features no está documentada.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con obligación de incluir el aviso de copyright y la licencia. No obstante, el acceso al repositorio está restringido (gated) en Hugging Face, por lo que es necesario aceptar condiciones adicionales de la plataforma antes de la descarga.
+- Caveats para producción: el repositorio tiene 0 descargas y 1 like, sin documentación técnica publicada (ni hiperparámetros, ni métricas, ni esquema de features). Antes de usarlo en producción sería necesario auditar el artefacto `skops`, reproducir el entrenamiento, validar el rendimiento en datos recientes y confirmar que el pipeline de features es consistente entre entrenamiento e inferencia. La serialización `skops` es más segura que `pickle`, pero conviene verificar la versión de scikit-learn con la que se generó para evitar incompatibilidades al cargar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yagmurtuncer/istanbul-transit-demand-gbm
-- Dataset de origen: https://huggingface.co/datasets/yagmurtuncer/istanbul-public-transport-hourly-2024
-- Documentacion de skops: https://skops.readthedocs.io/
-- Documentacion de scikit-learn: https://scikit-learn.org/stable/
+- Hugging Face: https://huggingface.co/yagmurtuncer/istanbul-transit-demand-gbm
+- Dataset asociado (referenciado en tags): https://huggingface.co/datasets/yagmurtuncer/istanbul-public-transport-ridership-2020-2024
+- Documentación de skops: https://skops.readthedocs.io/
+- Documentación de scikit-learn: https://scikit-learn.org/stable/

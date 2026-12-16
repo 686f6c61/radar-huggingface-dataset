@@ -2,106 +2,101 @@
 
 ## Resumen
 
-CleanTie v2Sing Hybrid es una familia de checkpoints derivados de MiniMax-H3 Ref2VA, publicada por el usuario sandpies en Hugging Face, orientada a la generacion de video con audio sincronizado (audio-video generation) dentro de ComfyUI. No se trata de un modelo de lenguaje, sino de un conjunto de pesos de difusion empaquetados como single-file para el pipeline image-to-video, con el turbo de 8 pasos y una atencion INT8 de 52 capas ya integrados en los pesos. El objetivo practico es ofrecer variantes especializadas ("spines") segun el caso de uso: CleanTie para 1-2 voces y uso diario, HeavyRef para 3 o mas voces concurrentes, y ramas derivadas como SilkTie, HandTie, MotionTie e InkTie para multiples referencias, anatomia, movimiento o anime 2D.
+CleanTie & HandTie V2 es una familia de checkpoints derivados de MiniMax-H3 en su variante Ref2VA (referencia a vídeo y audio), empaquetados como ficheros únicos para ComfyUI dentro de la librería `diffusion-single-file`. El autor, sandpies, publica tres variantes principales (Handtie-V2-Core, Handtie-V2-NsfwPLUS y SilktieX10Eros-Pure) construidas sobre una "columna vertebral" V2 común que fusiona FL2VA con Singularity V2 e inyecta enrutado dual `b25..49 K` para mejorar el agarre de múltiples referencias, con `adaln_proj` en FP32 y protección `NoTR` del refinador de tokens.
 
-La familia se construye sobre dos espinas podadas de aproximadamente 21 GiB cada una: la Track A parte de una mezcla de FL2VA y SingV2, mientras que la Track B se rebasa sobre Ref2VA puro sin FL2VA. Todos los checkpoints comparten el mismo tamano de fichero (entre 20,96 y 21,05 GiB en INT8 MinMaxxed), lo que facilita el intercambio segun la VRAM disponible. El repositorio completo ocupa 819 GB e incluye variantes BF16, INT8, W6A8 y W4/W6 compactas.
+El modelo resuelve la generación conjunta de audio y vídeo en 8 pasos de inferencia (modo turbo) a partir de referencias, con audio estéreo a 32 kHz y soporte multi-voz. Su relevancia práctica radica en que ofrece una jerarquía de cuantizaciones calibradas con captura hessiana U-sigma de 24 ítems y 4 pasadas, que reducen el error de cuantización hasta un NRMSE medio de 0,2859 %–0,2875 % en INT8, permitiendo desplegar el modelo en GPUs de 16-24 GB con ficheros de 14,26 GiB a 21,41 GiB, frente a los 37,54 GiB del maestro BF16.
 
-La relevancia actual radica en que resuelve un problema concreto de produccion: generar clips cortos con multiples personajes y voces clonadas de forma concurrente, manteniendo coherencia de referencia (hasta 3-4 imagenes de referencia y 3 voces simultaneas en las variantes RefPlus y HeavyRef), y todo ello con requisitos de VRAM que bajan hasta 16 GB en las compilaciones compactas. La licencia es la MiniMax-H3 Community License Agreement, no una licencia open source estandar.
+No se dispone de datos sobre arquitectura interna detallada, número de parámetros, longitud de contexto ni idiomas soportados en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Difusion (MiniMax-H3 Ref2VA), single-file para ComfyUI, con atencion INT8 de 52 capas y turbo de 8 pasos integrado |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de video, no de texto) |
-| Tipos de cuantizacion | BF16, INT8 (MinMaxxed), W6A8 (g16 HQ), W4/W6 Compact, GPTQ |
+| Arquitectura | no disponible (modelo de difusión derivado de MiniMax-H3 Ref2VA; pipeline `image-to-video` con generación de audio) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | BF16, INT8 MinMaxxed, W6_g16 HQ (W6), W4W6 Compact (W4/W6), GPTQ, convrot |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (license: other) |
-| Formato de pesos | safetensors (diffusion-single-file) |
-| Tamano del repo | 819,0 GB |
-| Tamano por checkpoint (INT8) | 20,96-21,05 GiB |
-| Resolucion de demo | 1024x576, 15 s, 8 pasos |
-| Pasos de inferencia | 8 (turbo integrado en FP32) |
-| Sampler recomendado | dpmpp_2m (10/3) o lcm (12/3) + beta_57 |
-| Flow shift | shift_video 10,0-12,0 / shift_audio 3,0 |
-| Modelos base | MiniMaxAI/MiniMax-H3, Comfy-Org/MiniMax-H3, WarmBloodAban/Minimax-h3_Singularity, Pika-Labs/Pika-H3-Flex, ZhengmingYu/DMAD, TenStrip/10Eros-Max |
-| Descargas | 26.859 |
-| Likes | 31 |
+| Licencia | minimax-h3-community-license-agreement (etiqueta `other`) |
+| Formato de pesos | safetensors (single-file para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-La familia se apoya en MiniMax-H3 Ref2VA, un modelo de difusion para generacion de video con audio. El autor no describe la arquitectura interna del modelo base (numero de bloques, tipo de atencion o diseno del VAE), por lo que los detalles estructurales mas alla de lo indicado quedan como no disponibles. Lo que si documenta es el proceso de derivacion: dos espinas podadas de aproximadamente 21 GiB, una construida sobre una mezcla de FL2VA y SingV2 (Track A) y otra rebasada ortogonalmente sobre Ref2VA puro sin FL2VA (Track B, HeavyRef). Sobre esas espinas se aplican refinamientos especificos por variante: correccion ortogonal con 10Eros en SilkTie, ajuste anatomico en HandTie, audio anulado empiricamente en MotionTie, y CWB Anime v1 en InkTie.
+Los checkpoints se construyen sobre MiniMax-H3 Ref2VA y una "columna vertebral" V2 que combina FL2VA con Singularity V2. Esa columna incorpora enrutado dual inyectado en las capas `b25..49 K` para mejorar la fidelidad con múltiples referencias, proyección `adaln_proj` en FP32 y protección `NoTR` sobre el refinador de tokens. Cada variante aplica una receta de fusión distinta: Handtie-V2-Core usa un trío CoreTrio (10Eros_v1raw_ortho, MysticV5 y S3_filtered con K=0 y NoTR); Handtie-V2-NsfwPLUS amplía el donante Anatomy_V2_Lean; y SilktieX10Eros-Pure combina la columna V2 con 10Eros_Max_raw_v1.0_ref2va sin turbo y un PureTurbo_NoTR único.
 
-El turbo de 8 pasos y la atencion INT8 de 52 capas estan horneados en los pesos, lo que evita apilar LoRAs adicionales de turbo. El autor advierte explicitamente de no doble-apilar PureTurbo, PureTurbo_Ref2VA_PikaHD_NoTR ni motiontie_8step_turbo_sep_fro99, ni una segunda pila anatomica sobre HeavyRef HandTie, HandTie, SilkTie, InkTie o MotionTie, ni sandpies_cwb_anime_v1 sobre InkTie. La variante HandTie RefPlus incorpora desbloqueo de K/TR/Cond y AdaLN en FP32, lo que le permite manejar 3-4 imagenes de referencia y bloqueo de 3 voces. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; estos datos no estan disponibles.
+La calibración se realiza mediante captura hessiana U-sigma ponderada por sigma, con 24 ítems y 4 pasadas, lo que según el autor produce un NRMSE medio en INT8 de 0,2859 %–0,2875 % frente a BF16, aproximadamente 2,64 veces más limpio que una cuantización INT8 sin datos. Se ofrecen variantes turbo (8 pasos) y unturbo (base para fusiones). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video image-to-video con audio sincronizado, en clips de hasta 15 segundos a 1024x576 en la demo publicada.
-- Generacion de audio con multiples voces clonadas concurrentes: hasta 3 voces simultaneas con etiquetas de audio tipo `<Audio 1>`, `<Audio 2>`, `<Audio 3>` en HeavyRef HandTie.
-- Soporte de multiples imagenes de referencia (multi-RefMod): 3-4 imagenes de referencia y 3 hojas de personaje en HandTie RefPlus y SilkTie.
-- Coherencia de identidad y anatomia en primer plano y planos cercanos, con variantes especificas para anatomia (HandTie, HandTie RefPlus) y movimiento (MotionTie).
-- Conversion real-a-anime y anatomia 2D en estilo cel para la variante InkTie.
-- Especulares suaves de piel y referencias pesadas de imagen en SilkTie.
-- Inferencia en 8 pasos con turbo integrado, sin necesidad de LoRAs adicionales.
-- Integracion con ComfyUI mediante el nodo de difusion single-file y samplers dpmpp_2m, lcm o euler.
-- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
+- Generación conjunta de vídeo y audio (audio-vídeo), con audio estéreo a 32 kHz.
+- Generación de vídeo a partir de imagen o referencias (`image-to-video`, `ref2va`, `fl2va`).
+- Soporte multi-voz y diálogo con múltiples referencias (etiqueta `multi-voice`; benchmark de diálogo a tres voces).
+- Control de movimiento y seguimiento de extremidades en escenas de acción rápida.
+- Inferencia rápida en 8 pasos (modo turbo) con `lcm` / `beta_57`, `shift_video 12.0` y `shift_audio 3.0`.
+- Integración con ComfyUI mediante ficheros únicos de difusión.
+- Variantes orientadas a anime y a contenido explícito (etiquetas `anime`, `handtie`, `silktie`, `inktie`, `motiontie`).
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo textual.
 
 ## Casos de uso
 
-- Produccion de videoclips musicales con 1-2 voces: CleanTie actua como caballo de batalla diario para MVs y lienzos limpios de LoRA, generando clips con audio sincronizado en 8 pasos y 20,96 GiB de VRAM.
-- Escenas con 3 o mas personajes hablando a la vez: HeavyRef HandTie permite mantener tres voces clonadas concurrentes con etiquetas de audio separadas, adecuado para dialogos de grupo o podcasts animados.
-- Fichas de personaje y referencias multiples: HandTie RefPlus admite 3-4 imagenes de referencia y bloqueo de 3 voces, util para series con personajes recurrentes que deben mantener identidad entre episodios.
-- Anime 2D de cel: InkTie convierte referencias reales a estilo anime y resuelve anatomia 2D, pensado para cortos de animacion o aperturas de serie.
-- Planos cercanos y anatomia en produccion: MotionTie y HandTie ofrecen mayor nitidez en close-ups y mejor regeneracion a 2K, utiles en publicidad o moda donde la anatomia es critica.
-- Iteracion rapida en GPU de 16-24 GB: las compilaciones W6 g16 HQ (18,39-19,20 GiB) y W4/W6 Compact (14,17 GiB) permiten prototipar en RTX 4090 o GPUs de 16 GB antes de escalar a un A100 de 32 GB.
-- Integracion en pipelines de ComfyUI: el formato single-file y los samplers documentados facilitan automatizar la generacion por lotes mediante el repo ComfyUI-Hand-Tie-Clips del autor.
+- Producción de vídeo con audio sincronizado en ComfyUI: el modelo genera vídeo y pista estéreo de 32 kHz en una sola pasada de 8 pasos, lo que permite montar escenas con voz y sonido sin un pipeline de audio separado.
+- Diálogo entre varios personajes: la variante Handtie-V2-Core está calibrada para diálogo multi-voz con tres referencias, adecuada para cortos animados o escenas de conversación donde cada personaje mantiene su timbre.
+- Animación a partir de referencias de personaje: el enrutado dual `b25..49 K` y la protección `NoTR` buscan mantener la identidad del personaje entre planos cuando se aportan varias imágenes de referencia.
+- Escenas de acción con movimiento rápido: Handtie-V2-NsfwPLUS, con el donante Anatomy_V2_Lean, responde mejor al movimiento y a la acción explícita, útil para secuencias de combate o coreografías.
+- Acabado mate y natural en piel y texturas: SilktieX10Eros-Pure evita el brillo doble de turbo y está pensado para planos de close-up donde el aspecto de la piel importa.
+- Despliegue en equipos de 16 GB: la cuantización W4W6 Compact (14,26 GiB) permite ejecutar el pipeline en GPUs de 16 GB, útil para prototipado en estaciones de trabajo consumer.
+- Fusión y ajuste fino de modelos: los checkpoints BF16 unturbo (37,54 GiB) sirven como base para fusiones posteriores o para entrenar LoRA sobre la columna V2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta una aceleracion relativa de 1,9x-2,8x frente a BF16 en caliente, atribuida al turbo de 8 pasos y a la atencion INT8 de 52 capas integrada.
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) por tratarse de un modelo de generación de vídeo y audio. Sí incluye métricas de fidelidad de cuantización frente a BF16 y una tabla cualitativa de escenas de prueba en vídeo.
+
+| Cuantización | Tamaño | VRAM objetivo | NRMSE medio V2 (vs BF16) |
+|---|---|---|---|
+| INT8 MinMaxxed | 21,41 GiB | 24 GB+ / offload | 0,2859 %–0,2875 % |
+| W6_g16 HQ | 19,29 GiB | 24 GB ajustado | 0,5912 %–0,5928 % |
+| W4W6 Compact | 14,26 GiB | GPUs de 16 GB | W4 2,07 % / W6 0,74 % |
+| BF16 Master (8-Step Turbo) | 37,54 GiB | 48 GB+ | 0,0000 % |
+| BF16 Unturbo (base / fusiones) | 37,54 GiB | 48 GB+ | 0,0000 % |
+
+Escenas de prueba SFW evaluadas en las tres variantes (8 pasos, INT8 MinMaxxed, audio y vídeo): diálogo multi-voz a tres referencias y seguimiento de extremidades en combate rápido. No se proporcionan métricas numéricas de calidad de vídeo o audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20,96-21,05 GiB para INT8 MinMaxxed (recomendado en GPUs de 32 GB); 18,39-19,20 GiB para W6 g16 HQ (GPUs de 24 GB); 14,17 GiB para W4/W6 Compact (GPUs de 16 GB).
-- GPU recomendadas: A100 de 32 GB o superior para INT8 MinMaxxed con maxima fidelidad; RTX 4090 (24 GB) para W6 g16 HQ; GPUs de 16 GB para las compilaciones compactas.
-- Cabe en GPU de consumo: si, en RTX 4090 con W6 g16 HQ y en GPUs de 16 GB con W4/W6 Compact.
-- Opciones de despliegue: ComfyUI con el nodo diffusion-single-file; samplers dpmpp_2m, lcm o euler; scheduler beta_57. No se documentan vLLM, llama.cpp, Ollama ni TGI por tratarse de un modelo de difusion de video.
-- Latencia y throughput: no disponibles de forma absoluta; solo la aceleracion relativa de 1,9x-2,8x frente a BF16 indicada por el autor.
+- VRAM estimada para inferencia: 14,26 GiB (W4W6 Compact), 19,29 GiB (W6_g16 HQ), 21,41 GiB (INT8 MinMaxxed) y 37,54 GiB (BF16).
+- GPUs recomendadas: 48 GB o más (A6000, A100 80 GB, H100) para BF16; 24 GB (RTX 3090, RTX 4090, L4) para INT8 y W6; 16 GB para W4W6 Compact.
+- Cabe en GPU consumer: sí, en RTX 4090/3090 con INT8 o W6, y en GPUs de 16 GB con W4W6 Compact; en 24 GB ajustado puede requerir offload.
+- Opciones de despliegue: ComfyUI con ficheros `diffusion-single-file`; el resto de backends (vLLM, llama.cpp, Ollama, TGI) no aplican a este tipo de modelo y no están documentados.
+- Latencia y throughput: no disponibles; la model card solo indica que la inferencia turbo se realiza en 8 pasos con `lcm` / `beta_57`, `shift_video 12.0` y `shift_audio 3.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño de pesos | Pasos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CleanTie v2Sing Hybrid (esta ficha) | no disponible | no aplica | 8 pasos, 1,9x-2,8x vs BF16 | MiniMax-H3 Community License | Hugging Face, 26.859 descargas |
-| MiniMaxAI/MiniMax-H3 (base) | no disponible | no aplica | no disponible | MiniMax-H3 Community License | Hugging Face |
-| Pika-Labs/Pika-H3-Flex | no disponible | no aplica | no disponible | no disponible | Hugging Face |
-| WarmBloodAban/Minimax-h3_Singularity | no disponible | no aplica | no disponible | no disponible | Hugging Face |
+| CleanTie & HandTie V2 (este) | Difusión vídeo+audio Ref2VA | 14,26–37,54 GiB según cuantización | 8 (turbo) | MiniMax-H3 Community | Hugging Face, repo de 1278,2 GB |
+| MiniMax-H3 (base) | Difusión vídeo+audio Ref2VA | no disponible | no disponible | MiniMax-H3 Community | Hugging Face (MiniMaxAI/MiniMax-H3) |
+| Comfy-Org/MiniMax-H3 | Empaquetado para ComfyUI | no disponible | no disponible | MiniMax-H3 Community | Hugging Face |
+| Pika-H3-Flex | Derivado de MiniMax-H3 | no disponible | no disponible | no disponible | Hugging Face (Pika-Labs) |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a la relacion de dependencia (todos son modelos base o derivados de MiniMax-H3) y a la licencia.
+Los modelos comparables son derivados o empaquetados del mismo MiniMax-H3, por lo que comparten licencia y pipeline; las diferencias documentadas se limitan a la receta de fusión y a la calibración de cuantización de este repositorio.
 
 ## Limitaciones y advertencias
 
-- Licencia MiniMax-H3 Community License Agreement: no es una licencia open source estandar; es imprescindible revisar sus terminos antes de cualquier uso comercial.
-- Riesgo de alucinacion visual y auditiva: como modelo de difusion, puede generar artefactos anatomicos, incoherencias entre fotogramas o voces que no correspondan a las referencias.
-- No apto para doble-apilamiento de LoRAs: el turbo de 8 pasos ya esta integrado en FP32; apilar PureTurbo, PureTurbo_Ref2VA_PikaHD_NoTR, motiontie_8step_turbo_sep_fro99 o sandpies_cwb_anime_v1 sobre InkTie degrada el resultado.
-- Restricciones de sampler: evitar euler 12/3 y res_multistep/simple en HandTie RefPlus.
-- Limitacion de voces: CleanTie esta pensado para 1-2 voces; para 3 o mas es necesario cambiar a la espina HeavyRef.
-- Idioma: no se especifican idiomas soportados; la generacion de audio esta ligada a las voces clonadas de referencia, no a un catalogo linguistico declarado.
-- Tamano del repo: 819 GB en total, lo que exige planificar el almacenamiento y descargar unicamente el checkpoint necesario.
-- Sesgos conocidos: no documentados por el autor; no disponibles.
-- Fecha de creacion y actualizacion (2026) coherente con el ecosistema MiniMax-H3, pero sin garantia de mantenimiento futuro por parte del autor.
+- Sesgos conocidos: no se documentan en la información disponible; el repositorio incluye variantes orientadas a contenido explícito (NsfwPLUS) y etiquetas de anime, lo que condiciona su uso en entornos públicos.
+- Riesgo de alucinación: no aplica en el sentido textual, pero no hay métricas objetivas de fidelidad de vídeo o audio publicadas.
+- Limitaciones de contexto o idioma: no disponibles; no se especifican idiomas soportados.
+- Restricciones de licencia: la licencia MiniMax-H3 Community License Agreement (`other`) impone condiciones propias; debe revisarse antes de cualquier uso comercial.
+- Caveats para producción: el repo ocupa 1278,2 GB, por lo que conviene descargar solo los ficheros de la variante y cuantización necesarias; los checkpoints turbo de 8 pasos pueden introducir artefactos de brillo, mitigados en SilktieX10Eros-Pure; las variantes unturbo son base para fusiones y no están pensadas para inferencia directa; el soporte de cuantización está calibrado para ComfyUI y no se garantiza en otros backends.
+- No se proporcionan datos de parámetros, contexto ni entrenamiento, lo que limita la evaluación técnica independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid
+- Repositorio Hugging Face: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid
 - Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
 - Licencia MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Repo ComfyUI-Hand-Tie-Clips: https://github.com/sandpies/ComfyUI-Hand-Tie-Clips
-- Demo HeavyRef 3 voces: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/resolve/main/benchmarks/ct_heavyref_3voice_showcase.mp4
-- Modelo base Comfy-Org/MiniMax-H3: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Modelo base WarmBloodAban/Minimax-h3_Singularity: https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
-- Modelo base Pika-Labs/Pika-H3-Flex: https://huggingface.co/Pika-Labs/Pika-H3-Flex
-- Modelo base ZhengmingYu/DMAD: https://huggingface.co/ZhengmingYu/DMAD
-- Modelo base TenStrip/10Eros-Max: https://huggingface.co/TenStrip/10Eros-Max
+- Carpeta Handtie-V2-Core: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main/v2/Handtie-V2-Core
+- Carpeta Handtie-V2-NsfwPLUS: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main/v2/Handtie-V2-NsfwPLUS
+- Carpeta SilktieX10Eros-Pure: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main/v2/SilktieX10Eros-Pure
+- Carpeta Handtie-V2-Spine: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main/v2/Handtie-V2-Spine
+- Vídeos de benchmark SFW: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main/v2/benchmarks

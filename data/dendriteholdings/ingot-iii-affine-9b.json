@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "dendriteholdings/Ingot-III-Affine-9B",
+  "slug": "dendriteholdings-ingot-iii-affine-9b",
+  "author": "dendriteholdings",
+  "url": "https://huggingface.co/dendriteholdings/Ingot-III-Affine-9B",
+  "created_at": "2026-12-15T22:03:49.000Z",
+  "updated_at": "2026-12-15T22:04:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "ingot",
+    "bittensor",
+    "text-generation",
+    "base_model:dendriteholdings/Affine-9B-head",
+    "base_model:quantized:dendriteholdings/Affine-9B-head",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8953803264,
+  "parameters_human": "8.95B",
+  "storage_bytes": 6009132000,
+  "storage_human": "6.0 GB",
+  "context_length": 262144,
+  "base_model": "dendriteholdings/Affine-9B-head",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ingot · Open models, cast small",
+      "url": "https://theingot.ai/",
+      "snippet": "Open models shrunk to fit your device, kept close to their originals by an open competition. How to participateGet the model. Affine 9B Qwen3.8-27B Qwen4-35B- ..."
+    }
+  ]
+}

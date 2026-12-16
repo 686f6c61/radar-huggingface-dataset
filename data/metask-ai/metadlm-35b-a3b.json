@@ -1,0 +1,95 @@
+{
+  "schema": 2,
+  "id": "metask-ai/MetaDlm-35B-A3B",
+  "slug": "metask-ai-metadlm-35b-a3b",
+  "author": "metask-ai",
+  "url": "https://huggingface.co/metask-ai/MetaDlm-35B-A3B",
+  "created_at": "2026-12-16T01:58:27.000Z",
+  "updated_at": "2026-12-16T02:04:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "metadlm",
+    "text-generation",
+    "block-diffusion",
+    "diffusion-llm",
+    "multimodal",
+    "video-understanding",
+    "long-context-1m",
+    "moe",
+    "gated-deltanet",
+    "overtone",
+    "sglang",
+    "image-text-to-text",
+    "custom_code",
+    "en",
+    "zh",
+    "arxiv:2611.24636",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 242530143,
+  "storage_human": "243 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "AIME 2026 (avg@8)",
+      "metric": "Accuracy (%) — Auto mode",
+      "value": 93.75
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500",
+      "metric": "Accuracy (%) — Auto mode",
+      "value": 98.2
+    },
+    {
+      "task": "Scientific Reasoning",
+      "dataset": "GPQA Diamond",
+      "metric": "Accuracy (%) — Auto mode",
+      "value": 84.85
+    },
+    {
+      "task": "Frontier Knowledge",
+      "dataset": "Humanity's Last Exam (Text-Only)",
+      "metric": "Accuracy (%) — Auto mode",
+      "value": 23.4
+    },
+    {
+      "task": "Long-Context Reasoning",
+      "dataset": "AA-LCR (n=100)",
+      "metric": "Accuracy (%) — Auto mode",
+      "value": 77
+    }
+  ],
+  "sources": []
+}

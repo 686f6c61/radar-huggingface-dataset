@@ -2,47 +2,51 @@
 
 ## Resumen
 
-custos-1.1-GGUF es la distribucion en formato GGUF del modelo custos-1.1 desarrollado por QianqianTech, publicada por el usuario mradermacher, especializado en generar cuantizaciones estaticas de modelos de terceros para su uso con llama.cpp y herramientas compatibles. El repositorio contiene unicamente los pesos cuantizados en diversos niveles (de Q2_K a Q8_0, ademas de f16 e IQ4_XS), no el modelo original ni su model card completa.
+custos-1.1 es un modelo de lenguaje de aproximadamente 9.200 millones de parametros desarrollado por QianqianTech y especializado en ciberseguridad (etiquetas "cybersecurity" y "nsec" en el repositorio). Se trata de un fine-tuning sobre una arquitectura de la familia Qwen 3.5, orientado a tareas de seguridad ofensiva y defensiva, analisis de codigo y razonamiento tecnico en chino e ingles.
 
-El modelo base cuenta con 9.197.093.888 parametros (aproximadamente 9,2 mil millones), lo que lo situa en la categoria de modelos de tamano medio aptos para inferencia en GPU de consumo con cuantizaciones agresivas. La informacion disponible sobre arquitectura, datos de entrenamiento, licencia e idiomas es practicamente nula: la model card del repositorio GGUF se limita a indicar que se trata de cuantizaciones estaticas del modelo original alojado en QianqianTech/custos-1.1.
+La ficha que nos ocupa corresponde a la version cuantizada en GGUF publicada por mradermacher, que ofrece el modelo en formatos desde Q2_K (4,1 GB) hasta f16 (18,5 GB), lo que permite desplegarlo en hardware muy diverso, desde GPUs de consumo hasta servidores. El modelo base original esta disponible en QianqianTech/custos-1.1 bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en pipelines propios.
 
-Su relevancia es limitada y practica: sirve para desplegar el modelo base en entornos locales con llama.cpp u Ollama sin necesidad de convertir pesos manualmente. Al no haber descargas ni likes registrados y carecer de documentacion tecnica, debe tratarse como un artefacto de conveniencia mas que como un modelo evaluado.
+Su relevancia actual radica en la combinacion de un tamano moderado (9B), una especializacion vertical en ciberseguridad y una licencia permisiva, tres factores que lo hacen atractivo para equipos de SecOps que quieran desplegar asistencia automatizada de analisis sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 9.197.093.888 (~9,2 B) |
+| Arquitectura | Transformer (familia Qwen 3.5, segun tags del repositorio) |
+| Parametros totales | 9.197.093.888 (~9,2B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo original) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | chino (zh), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La informacion proporcionada no incluye detalles sobre la arquitectura del modelo base (tipo de transformer, atencion, posible mezcla de expertos), el volumen o composicion de los datos de entrenamiento, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El unico dato estructural cierto es el numero de parametros del modelo original en safetensors (9.197.093.888).
+El modelo sigue la arquitectura de la familia Qwen 3.5, un transformer decoder-only con atencion por grupos (GQA) y las innovaciones habituales de esta generacion, aunque la model card no detalla la configuracion exacta de capas, cabezas o dimension de atencion. El numero de parametros (9,2B) sugiere un tamano intermedio dentro de la familia, adecuado para inferencia en una sola GPU.
 
-Lo unico documentado en el repositorio es el proceso de cuantizacion: se generaron cuantizaciones estaticas a partir de QianqianTech/custos-1.1 mediante el pipeline de mradermacher, con la etiqueta interna de version de cuantizacion 2 y conversion desde formato Hugging Face.
+El entrenamiento parte de un checkpoint base de Qwen 3.5 y se ha afinado especificamente para tareas de ciberseguridad, segun las etiquetas "cybersecurity", "nsec" y "fine-tuned" del repositorio. No se ha publicado informacion sobre el numero de tokens utilizados en el fine-tuning, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla de las propias de la arquitectura Qwen 3.5.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la unica etiqueta funcional presente en el repositorio es "conversational", lo que sugiere un modelo ajustado para dialogo.
-- Compatibilidad con endpoints: el repositorio incluye la etiqueta "endpoints_compatible", indicando que puede servirse mediante la infraestructura de endpoints de Hugging Face.
-- Capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling o agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Generacion de texto y razonamiento tecnico en chino e ingles.
+- Analisis y generacion de codigo, con especial enfasis en codigo relacionado con seguridad (scripts, exploits, analisis de vulnerabilidades).
+- Razonamiento de multiples pasos orientado a tareas de ciberseguridad (identificacion de vulnerabilidades, analisis de trafico, revision de configuraciones).
+- Conversacion multi-turno (tag "conversational").
+- Compatibilidad con endpoints y despliegue via vLLM (tag "endpoints_compatible", "vllm").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponible en la informacion proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un asistente conversacional: al estar en formato GGUF, el modelo puede ejecutarse con llama.cpp u Ollama en una estacion de trabajo, usando la cuantizacion Q4_K_M como equilibrio entre calidad y memoria para un modelo de 9,2 B.
-- Prototipado rapido de chatbots: la etiqueta "conversational" y la compatibilidad con endpoints permiten montar un servicio de dialogo de prueba sin gestionar la conversion de pesos.
-- Experimentacion en entornos sin GPU dedicada: las cuantizaciones Q2_K y Q3_K_S reducen el peso a un rango manejable por CPU con RAM convencional, adecuado para pruebas de concepto.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes, lo que permite medir la degradacion de calidad entre Q2_K y Q8_0 sobre el mismo modelo base en tareas de generacion.
-- Integracion en pipelines de inferencia con llama.cpp: util para equipos que ya usan el ecosistema GGUF y quieren incorporar este modelo sin escribir codigo de conversion.
-- Base para fine-tuning ligero posterior: partir de los pesos f16 del repositorio para adaptaciones con LoRA en entornos con recursos limitados, dado el tamano moderado del modelo.
+- Analisis de vulnerabilidades en revisiones de codigo: el modelo puede revisar fragmentos de codigo y senalar patrones inseguros (inyeccion SQL, XSS, deserializacion insegura) en un flujo de revision de pull requests, aprovechando su fine-tuning en ciberseguridad.
+- Asistencia en triaje de alertas SOC: integrado en un pipeline que recibe alertas de un SIEM, el modelo puede resumir el evento, proponer hipotesis de compromiso y sugerir pasos de contencion en conversaciones multi-turno con el analista.
+- Generacion de reglas de deteccion (Sigma, YARA, Suricata): el modelo puede redactar reglas a partir de descripciones en lenguaje natural, acelerando la creacion de firmas personalizadas.
+- Formacion y concienciacion en seguridad: como asistente conversacional que explica conceptos de ciberseguridad, tecnicas de ataque y defensa, con la ventaja de ejecutarse en local sin enviar datos sensibles a terceros.
+- Analisis de logs y artefactos: con el formato GGUF y despliegue en llama.cpp o vLLM, puede procesar logs de servidor, trazas de red o salidas de herramientas como nmap o tcpdump para resumir hallazgos.
+- Automatizacion de informes de pentesting: el modelo puede redactar secciones de un informe (descripcion de hallazgos, impacto, recomendaciones) a partir de notas estructuradas, reduciendo el tiempo de documentacion.
+- Despliegue en entornos air-gapped: al ser un modelo de 9B con cuantizaciones desde 4,1 GB, puede ejecutarse en estaciones de trabajo aisladas, algo critico en equipos de seguridad que no pueden usar servicios en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos mas cache KV, sin margen adicional): Q2_K en torno a 3,5-4 GB; Q4_K_M en torno a 5,5-6,5 GB; Q8_0 en torno a 10 GB; f16 en torno a 18,5 GB.
-- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones Q4_K_M y Q5_K_M; RTX 4090 24 GB para Q8_0 y f16; A100 o H100 para despliegues concurrentes de alta throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para Q4_K_M y superiores; las cuantizaciones Q2_K y Q3_K pueden ejecutarse parcial o totalmente en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; la etiqueta "endpoints_compatible" sugiere tambien despliegue via endpoints de Hugging Face. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan los pesos originales en safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K (4,1 GB): ~5 GB de VRAM.
+  - Q4_K_M (5,9 GB): ~7 GB de VRAM, recomendado para uso general.
+  - Q8_0 (9,9 GB): ~11 GB de VRAM.
+  - f16 (18,5 GB): ~20 GB de VRAM.
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M; RTX 4090 24 GB para Q8_0 o f16 con contexto amplio; A100 40/80 GB o H100 para despliegues concurrentes con vLLM.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando cuantizaciones Q4 o inferiores; con 12 GB se puede usar Q5/Q6 con contexto moderado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (el repositorio incluye tag "vllm" y "endpoints_compatible"), TGI mediante conversion a safetensors del modelo base.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato disponible |
-|---|---|---|---|---|
-| custos-1.1 (este) | ~9,2 B | no disponible | no disponible | GGUF, safetensors (original) |
-| Qwen3-8B | ~8 B | no disponible en la informacion | no disponible | GGUF via mradermacher y otros |
-| Qwen3-30B-A3B | ~30 B (MoE) | no disponible en la informacion | no disponible | GGUF via mradermacher |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| custos-1.1 | ~9,2B | no disponible | Ciberseguridad | Apache 2.0 | GGUF y base en HF |
+| Qwen 3.5 (base) | ~9B (segun familia) | no disponible | Generalista | Apache 2.0 | HF |
+| Llama 3.1 8B | 8B | 128K | Generalista | Llama Community License | HF |
+| Mistral 7B | 7,2B | 32K | Generalista | Apache 2.0 | HF |
 
-La comparacion se limita a la categoria por tamano; no hay datos de rendimiento del modelo custos-1.1 que permitan una comparacion cuantitativa con alternativas.
+La comparativa se limita a modelos de tamano similar porque no se dispone de informacion sobre otros modelos especializados en ciberseguridad de este tamano en la documentacion proporcionada. Frente a los generalistas, custos-1.1 aporta el fine-tuning vertical en seguridad; frente a modelos mas grandes (70B), ofrece un coste de despliegue mucho menor a cambio de menor capacidad de razonamiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para produccion.
-- Licencia desconocida: no se puede confirmar si el uso comercial esta permitido; debe consultarse el repositorio original QianqianTech/custos-1.1 antes de cualquier despliegue.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; sin benchmarks ni evaluaciones publicadas no es posible acotarlo.
-- Sesgos: no evaluados ni documentados.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Degradacion por cuantizacion: las variantes Q2_K y Q3_K_S pueden perder calidad de forma notable en tareas de razonamiento; se recomienda Q4_K_M o superior para uso serio.
-- Sin garantia de mantenimiento: el repositorio se creo y actualizo en una unica fecha (12 de diciembre de 2026), sin historial posterior.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al estar entrenado principalmente en chino e ingles, el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: como todo LLM de 9B, puede inventar CVE, comandos o referencias tecnicas; en contextos de seguridad es critico validar sus salidas antes de ejecutar acciones.
+- Limitaciones de contexto o idioma: solo se declaran chino e ingles; la longitud de contexto no esta documentada en la model card.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el uso del modelo para generar contenido ofensivo (exploits, malware) puede tener implicaciones legales independientemente de la licencia.
+- Caveats para produccion: las cuantizaciones Q2/Q3 degradan notablemente la calidad; se recomienda Q4_K_M o superior. Las cuantizaciones con imatrix/weighted no estan disponibles segun el autor. El modelo no ha sido evaluado con benchmarks publicos, por lo que su rendimiento real en tareas de seguridad debe validarse internamente.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/custos-1.1-GGUF
-- Modelo original: https://huggingface.co/QianqianTech/custos-1.1
-- Perfil del cuantizador en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio GitHub del cuantizador: https://github.com/mradermacher
-- Solicitudes de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
+- Modelo base: https://huggingface.co/QianqianTech/custos-1.1
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#custos-1.1-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del cuantizador: https://www.nethype.de/

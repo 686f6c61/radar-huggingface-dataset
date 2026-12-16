@@ -2,48 +2,50 @@
 
 ## Resumen
 
-PMM-9B-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo PMM-9B, publicado originalmente por el usuario Shadow-Weave en Hugging Face y convertido a GGUF por mradermacher, un perfil conocido por producir versiones cuantizadas de modelos para su uso con llama.cpp y herramientas compatibles. El repositorio contiene únicamente los pesos cuantizados, no el modelo base ni documentación técnica propia, por lo que la información disponible sobre arquitectura, entrenamiento y capacidades es muy limitada.
+PMM-9B-GGUF es la version cuantizada en formato GGUF del modelo PMM-9B, desarrollado por Shadow-Weave y convertido por mradermacher. El modelo cuenta con 9.197.093.888 parametros y esta etiquetado para tareas de comprension de video largo, memoria multimodal y uso como agente, lo que sugiere una arquitectura multimodal orientada a mantener contexto extendido sobre entradas de video.
 
-El modelo cuenta con 9.197.093.888 parámetros totales según los datos de safetensors, lo que lo sitúa en la categoría de modelos de aproximadamente 9.000 millones de parámetros. El repositorio tiene un tamaño de 85,6 GB, coherente con un conjunto amplio de cuantizaciones que van desde Q2_K hasta F16. La etiqueta "conversational" sugiere un uso orientado a diálogo, aunque no se especifica el pipeline ni los idiomas soportados.
+La ficha de Hugging Face lo clasifica como modelo conversacional con licencia Apache 2.0 y lo etiqueta para el idioma ingles. El repositorio ofrece un conjunto amplio de cuantizaciones GGUF estaticas (desde Q2_K hasta f16) junto con ficheros mmproj para el componente multimodal, lo que facilita su despliegue en entornos con recursos limitados mediante llama.cpp u Ollama.
 
-La relevancia de esta ficha es limitada: se trata de una conversión de cuantización, no de un modelo original con documentación técnica. No se dispone de información sobre la arquitectura del modelo base, los datos de entrenamiento, la licencia ni los resultados de benchmarks. Cualquier evaluación rigurosa requeriría consultar el repositorio del modelo original (Shadow-Weave/PMM-9B), que no forma parte de la información proporcionada.
+Su relevancia radica en que permite ejecutar localmente un modelo de 9B con capacidades multimodales y de memoria extendida sin depender de infraestructura en la nube, aunque la informacion publica disponible sobre arquitectura, entrenamiento y rendimiento es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 9.197.093.888 |
+| Parametros totales | 9.197.093.888 (~9,2B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base PMM-9B. El repositorio es una conversión de cuantización generada con herramientas de llama.cpp (los metadatos indican `convert_type: hf` y `quantize_version: 2`), lo que implica que el modelo original estaba en formato Hugging Face y fue convertido a GGUF y posteriormente cuantizado. No se especifica si se trata de un transformer denso, un modelo MoE, híbrido o de otro tipo.
+No se ha publicado informacion detallada sobre la arquitectura del modelo base Shadow-Weave/PMM-9B en los datos disponibles. Los tags de la model card indican que se trata de un modelo multimodal (incluye ficheros mmproj para el proyector multimodal) orientado a comprension de video largo, memoria multimodal y uso como agente, lo que apunta a un transformer con un componente de proyeccion visual y mecanismos de memoria extendida.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, si se aplicaron técnicas de RLHF, DPO u otras optimizaciones, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debería consultarse en el repositorio del modelo original, que no está incluido en la documentación disponible.
+Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. El proceso de cuantizacion realizado por mradermacher es estatico (quantize_version 2, output_tensor_quantised 1) y no incluye cuantizaciones con imatrix o ponderadas en el momento de la publicacion.
 
 ## Capacidades
 
-- Generación de texto y conversación: la etiqueta "conversational" del repositorio indica que el modelo está orientado a diálogo multi-turno, aunque no se detallan capacidades específicas.
-- Razonamiento, código, matemáticas o visión: no disponible.
+- Generacion de texto conversacional en ingles.
+- Comprension de video largo (segun los tags del modelo).
+- Memoria multimodal, orientada a mantener informacion de entradas visuales a lo largo de la interaccion.
+- Uso como agente, con soporte implicito para flujos multi-paso.
+- Procesamiento multimodal mediante los ficheros mmproj (Q8_0 y f16).
+- Capacidades de razonamiento, codigo o matematicas: no disponibles en la informacion proporcionada.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Despliegue local en entornos con recursos limitados: al ofrecer cuantizaciones desde Q2_K hasta F16, el modelo puede ejecutarse en estaciones de trabajo con GPU de consumo mediante llama.cpp u Ollama, aunque se desconoce su calidad real en cada nivel de cuantización.
-- Prototipado de asistentes conversacionales: la etiqueta "conversational" sugiere su uso en chatbots de propósito general, pero sin benchmarks ni documentación no es posible garantizar su idoneidad para producción.
-- Evaluación comparativa de cuantizaciones: el repositorio permite estudiar la degradación de calidad entre Q2_K, Q4_K_M, Q8_0 y F16 sobre un mismo modelo base de 9B, útil para investigación sobre técnicas de cuantización.
-- Integración en pipelines con llama.cpp: al ser GGUF, puede cargarse en herramientas compatibles como llama.cpp, Ollama o servidores con endpoints compatibles, según indica la etiqueta `endpoints_compatible`.
-- Experimentación académica: investigadores que necesiten un modelo de ~9B en formato GGUF para pruebas de inferencia local pueden usar este repositorio, siempre que verifiquen la licencia del modelo original.
-- Fine-tuning posterior sobre cuantizaciones: no recomendado en general para GGUF; para ajuste fino sería necesario el modelo base en safetensors.
+- Analisis de video largo en local: el modelo puede procesar secuencias de video extensas gracias a su orientacion a long-video-understanding, permitiendo resumir o responder preguntas sobre grabaciones sin enviar datos a la nube.
+- Agentes autonomos con memoria: su etiqueta de agent y multimodal-memory lo hace adecuado para asistentes que recuerdan informacion visual entre turnos, por ejemplo en tareas de seguimiento de documentos o pantallas.
+- Asistente conversacional en ingles con entrada visual: integrable en aplicaciones de escritorio que necesiten describir imagenes o fotogramas de video en tiempo real.
+- Prototipado de pipelines multimodales: con las cuantizaciones Q4_K_S o Q4_K_M (5,6-5,9 GB) se puede desplegar en una GPU de consumo para experimentar con memoria multimodal.
+- Revision de contenido audiovisual: clasificacion y resumen de videos largos en entornos con requisitos de privacidad, ejecutando el modelo con llama.cpp.
+- Educacion y accesibilidad: generacion de descripciones y resumenes de material audiovisual en ingles para personas con discapacidad visual, con coste de infraestructura reducido.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +53,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo de ~9,2B parámetros, las cuantizaciones Q4_K_M ocupan aproximadamente 5-6 GB, Q8_0 alrededor de 9-10 GB y F16 en torno a 18-19 GB (estimaciones basadas en el tamaño de parámetros, no en datos publicados del repositorio).
-- GPU recomendadas: no disponible en la documentación. Por tamaño, una RTX 4090 (24 GB) podría ejecutar F16 con holgura y una RTX 3060 (12 GB) las cuantizaciones Q4 y Q5.
-- Cabe en GPU de consumo: sí, previsiblemente en modelos con 8 GB o más para cuantizaciones Q4/Q5, aunque no se confirma en la información disponible.
-- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con endpoints (según la etiqueta `endpoints_compatible`). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni overhead):
+  - Q2_K (4,1 GB): ~5 GB de VRAM.
+  - Q4_K_S / Q4_K_M (5,6-5,9 GB): ~6-7 GB de VRAM.
+  - Q8_0 (9,9 GB): ~11 GB de VRAM.
+  - f16 (18,5 GB): ~20 GB de VRAM.
+  - Anadir 0,7-1,0 GB si se usa el proyector multimodal mmproj.
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4; RTX 4090 o A100/H100 para Q8_0 o f16 con contexto largo.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando cuantizaciones Q3/Q4; en 12 GB o mas con Q5/Q6.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base puede cargarse con transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre el modelo base PMM-9B ni sobre alternativas comparables en la documentación proporcionada, por lo que no es posible establecer una comparativa rigurosa con otros modelos de ~9B parámetros.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PMM-9B-GGUF | ~9,2B | no disponible | si (mmproj) | Apache 2.0 | GGUF en HF |
+| Qwen2.5-VL-7B | 7B | 32K+ (segun version) | si | Apache 2.0 | HF, GGUF comunitario |
+| Llama-3.2-11B-Vision | 11B | 128K | si | Llama 3.2 Community | HF, GGUF comunitario |
+| InternVL2-8B | 8B | no disponible | si | MIT | HF, GGUF comunitario |
+
+La comparativa se ofrece como referencia de categoria; no se dispone de datos de rendimiento de PMM-9B para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Licencia desconocida: no se indica la licencia del modelo original ni de la conversión, lo que impide confirmar si el uso comercial está permitido. Es imprescindible consultar el repositorio Shadow-Weave/PMM-9B antes de cualquier uso en producción.
-- Falta de documentación técnica: no hay información sobre arquitectura, entrenamiento, idiomas o sesgos, lo que dificulta evaluar su calidad y adecuación.
-- Riesgo de alucinación: desconocido, al no haber benchmarks ni evaluaciones publicadas.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Calidad de cuantizaciones bajas: las cuantizaciones Q2_K y Q3_K_S pueden degradar notablemente la calidad en modelos de este tamaño; se recomienda Q4_K_M o superior para uso real.
-- Repositorio sin descargas ni likes: el modelo no tiene tracción ni validación comunitaria en el momento de la consulta, lo que añade incertidumbre sobre su calidad.
-- Fecha de creación futura: el repositorio figura creado el 2026-12-12, lo que puede indicar un error en los metadatos o una fecha programada; conviene verificar la integridad de los archivos.
+- La informacion publica sobre arquitectura, contexto y entrenamiento es muy escasa; no se puede verificar el rendimiento real del modelo.
+- El modelo esta etiquetado unicamente para ingles, por lo que su uso en castellano u otros idiomas puede degradarse.
+- Al ser un modelo de 9B cuantizado, las versiones Q2_K y Q3 pueden perder calidad notablemente; se recomienda Q4_K_M o superior para produccion.
+- Riesgo de alucinacion inherente a modelos de este tamano, especialmente en tareas de memoria multimodal de largo alcance.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Shadow-Weave/PMM-9B por si impone restricciones adicionales.
+- No se han publicado evaluaciones de sesgos ni de seguridad.
+- El repositorio ocupa 85,6 GB por incluir todas las cuantizaciones; descargar solo el fichero necesario.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/PMM-9B-GGUF
 - Modelo base: https://huggingface.co/Shadow-Weave/PMM-9B
+- Listado de cuantizaciones: https://hf.tst.eu/model#PMM-9B-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

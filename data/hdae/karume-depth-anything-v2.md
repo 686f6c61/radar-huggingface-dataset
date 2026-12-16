@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Karume Depth Anything V2 es una conversión no oficial del checkpoint Depth Anything V2 Small de depth-anything al formato de contenedor del runtime de inferencia WebGPU Karume (`.krm`). El modelo original resuelve la estimación de profundidad monocular relativa: dado un fotograma RGB, produce un mapa de profundidad denso donde valores mayores indican mayor cercanía. La conversión la mantiene el usuario hdae y no está afiliada ni respaldada por el equipo de Depth Anything.
+`hdae/karume-depth-anything-v2` es una conversión no oficial del modelo Depth Anything V2 Small (de depth-anything) al formato de contenedor del runtime de inferencia WebGPU Karume (`.krm`). El modelo original realiza estimación de profundidad monocular **relativa**: dado un mapa de píxeles RGB, devuelve un valor `f32` de profundidad por píxel a la misma resolución que la entrada, donde un valor mayor indica mayor cercanía.
 
-La relevancia de esta ficha es doble. Por un lado, permite ejecutar un modelo de profundidad de calidad en el navegador y en Deno sin backend Python, gracias al runtime Karume y a WebGPU. Por otro lado, al conservar los pesos f32 originales sin cuantización, sirve como referencia de fidelidad numérica frente a otras distribuciones del mismo checkpoint.
+La relevancia de esta conversión reside en que permite ejecutar el modelo directamente en el navegador, en Node (con una implementación de WebGPU) y en Deno, sin depender de Python ni de `transformers`. El pipeline incluye el preprocesado (redimensionado a 518×518 y normalización) y el postprocesado (reescalado del mapa a la resolución original), pero no la decodificación de PNG/JPEG, que queda a cargo del consumidor.
 
-Arquitectónicamente es un transformer híbrido: backbone DINOv2 más cabeza DPT, según el paper arXiv:2406.09414. El paquete ocupa 0,2 GB en el repositorio y la descarga de pesos es de 94,5 MiB en f32. No es un checkpoint de profundidad métrica: no hay unidades ni origen, y los valores no son comparables entre imágenes distintas.
+El modelo base es Depth Anything V2 Small (DINOv2 como backbone con cabeza DPT), entrenado con aproximadamente 600 000 imágenes sintéticas etiquetadas y 62 millones de imágenes reales sin etiquetar. Esta conversión no aplica cuantización ni reentrenamiento: los pesos son los valores `f32` originales del checkpoint Small. El repositorio ocupa 0,2 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv2 (backbone ViT) + cabeza DPT |
+| Arquitectura | DINOv2 backbone + cabeza DPT (transformer para visión) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 518 × 518 píxeles) |
-| Tipos de cuantizacion | f32 únicamente (sin cuantización en esta conversión) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | contenedor Karume `.krm` (partes numeradas, manifiesto `karume.json` versión `karume/5`) |
+| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
+| Tipos de cuantizacion | f32 (único quant disponible; sin cuantización) |
+| Idiomas soportados | no disponible (modelo de visión, sin entrada de texto) |
+| Licencia | apache-2.0 |
+| Formato de pesos | Contenedor Karume (`.krm`, secuencia de partes con grafo y descriptores embebidos); no legible por `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de Depth Anything V2: un backbone DINOv2 que extrae características y una cabeza DPT que las fusiona y reensambla en un mapa de profundidad denso. Según la model card, Depth Anything V2 se destila de un profesor entrenado con datos sintéticos y después se entrena con imágenes reales pseudoetiquetadas; los detalles de composición del dataset deben consultarse en las fuentes upstream.
+El modelo emplea la arquitectura de Depth Anything V2: un backbone DINOv2 seguido de una cabeza DPT (Dense Prediction Transformer) que produce un mapa de profundidad denso. El checkpoint Small es el único redistribuido en este repositorio; los checkpoints Base y Large del proyecto original están bajo licencia `cc-by-nc-4.0` y no se han convertido.
 
-La conversión no implica reentrenamiento ni ajuste fino, y no aplica cuantización: los pesos son los valores f32 del checkpoint original. El grafo exportado corresponde al `forward` upstream con dos reescrituras puramente de layout (el upsample de la última etapa de fusión recibe un tamaño de salida explícito en lugar de un factor de escala, y la interpolación del position embedding se fija a la resolución de preentrenamiento, donde es la identidad; ambas son bit-exactas). Además, las convoluciones transpuestas de la etapa de reensamblado DPT se sustituyen por una convolución 1×1 seguida de pixel shuffle; al cumplirse `kernel == stride`, ambas formulaciones son la misma suma en distinto orden, con un error máximo medido de 6,1e-06 sobre valores de profundidad con RMS cercano a 1. El exportador utilizado es `karume/0.13.0`.
+Según la model card del modelo original, el entrenamiento usa aproximadamente 600 000 imágenes sintéticas etiquetadas y 62 millones de imágenes reales sin etiquetar, con un modelo maestro de mayor capacidad para obtener predicciones más finas y robustas. No se especifica en la información disponible si hubo RLHF, DPO ni otras fases de ajuste.
+
+La conversión a Karume se realizó con el exportador `karume/0.13.0` y el manifiesto `karume.json` (`karume/6`). Los cambios respecto al `forward` original son dos reescrituras de layout (el upsample de la última etapa de fusión recibe un tamaño de salida explícito en lugar de un factor de escala, y la interpolación de position embeddings se fija a la resolución de preentrenamiento donde es la identidad; ambas son bit-exactas) y una reescritura de módulo equivalente salvo redondeo en coma flotante: las convoluciones transpuestas de la etapa de reassemble de DPT se sustituyen por una convolución 1×1 seguida de pixel shuffle, con un error máximo medido de 6,1e-06 sobre valores de profundidad con RMS cercano a 1.
 
 ## Capacidades
 
-- Estimación de profundidad monocular relativa: devuelve un valor f32 por píxel, a la misma resolución de la imagen de entrada.
-- Preprocesado y posprocesado integrados en el pipeline: redimensiona a 518 × 518, normaliza con las constantes del checkpoint, ejecuta el grafo y reescala el mapa a la resolución original.
-- Ejecución en navegador y en Deno mediante WebGPU, sin dependencias de Python.
-- Entrada en RGB8 row-major (3 bytes por píxel); la decodificación de PNG/JPEG queda a cargo del llamador (`createImageBitmap` en navegador o cualquier decodificador en Deno).
-- Salida cruda en f32, sin normalización a [0, 1] ni coloreado: la decisión de escala y mapa de color es del consumidor.
-- Gestión de sesión GPU persistente: las llamadas concurrentes se encolan y los pesos se descargan una sola vez, con verificación de `size` y `sha256` del manifiesto.
-- No soporta tool calling, agentes ni procesamiento de lenguaje: es un modelo puramente visual.
+- Estimación de profundidad monocular relativa: entrada de píxeles RGB y salida de un valor `f32` por píxel a la resolución original de la imagen.
+- Preprocesado y postprocesado integrados: redimensionado a 518×518, normalización con las constantes del pipeline y reescalado del mapa de profundidad a la resolución de entrada.
+- Ejecución en navegador mediante WebGPU, en Node con una implementación de WebGPU y en Deno.
+- No incluye decodificación de imágenes: el consumidor debe aportar los píxeles RGB8 en orden row-major (3 bytes por píxel), por ejemplo con `createImageBitmap` en navegador.
+- No devuelve una imagen normalizada a `[0, 1]`: entrega el mapa `f32` en bruto, y la normalización y el coloreado son responsabilidad del consumidor.
+- No es un checkpoint de profundidad métrica: los valores no tienen unidad ni origen y no son comparables entre imágenes distintas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al ser un modelo de visión puro.
 
 ## Casos de uso
 
-- Efectos de desenfoque de fondo en aplicaciones web: el pipeline devuelve un mapa de profundidad por píxel que permite aplicar un desenfoque selectivo en canvas o WebGL sin salir del navegador, aprovechando la ejecución WebGPU.
-- Reconstrucción 3D aproximada y mapas de relieve: a partir del orden relativo de profundidad se pueden generar mallas o nubes de puntos para previsualizaciones interactivas, asumiendo que la escala no es métrica.
-- Segmentación por profundidad en edición de imagen: usar el mapa como canal auxiliar para separar primer plano y fondo en herramientas de recorte o composición.
-- Realidad aumentada en web: estimar la oclusión relativa entre objetos virtuales y la escena capturada por la cámara, integrándolo en experiencias WebXR con el runtime Karume.
-- Procesado por lotes en Deno: pipelines de servidor ligero que procesan imágenes y generan mapas de profundidad en f32 para su posterior análisis, con verificación de integridad de pesos en cada despliegue.
-- Control de calidad y comparación de conversiones: al conservar los pesos f32 sin cuantización, sirve como referencia para validar numéricamente otras distribuciones del mismo checkpoint (por ejemplo, comparando el error máximo frente a variantes cuantizadas).
-- Robótica educativa y prototipado: percepción de profundidad relativa en dispositivos con navegador o Deno y GPU integrada, suficiente para tareas de evitación de obstáculos a corta distancia.
+- Efectos de desenfoque de fondo en aplicaciones web: el modelo se ejecuta en el navegador vía WebGPU y devuelve un mapa de profundidad por píxel que permite aplicar un desenfoque selectivo por distancia relativa sin enviar la imagen a un servidor.
+- Estimación de profundidad en el cliente para realidad aumentada ligera: al ejecutarse en Deno o en navegador, se puede superponer contenido virtual con oclusión aproximada a partir del orden relativo de profundidad, sin infraestructura de backend.
+- Procesamiento de imágenes en pipelines de Node/Deno: integración en servicios de edición de imagen que necesitan una máscara de profundidad para segmentación por planos o para generar mapas de paralaje en animaciones 2.5D.
+- Generación de mapas de desplazamiento (displacement maps) para shaders: el mapa `f32` en bruto, a resolución original, sirve directamente como entrada para efectos de paralaje en WebGL/WebGPU.
+- Prototipado e investigación en visión por computador sin Python: permite evaluar Depth Anything V2 Small en entornos JavaScript/TypeScript, útil para validar ideas antes de montar un pipeline con `transformers`.
+- Herramientas de accesibilidad o previsualización en navegador: por ejemplo, resaltar regiones cercanas o lejanas en una foto para ayudar a interpretar escenas, aprovechando que el pipeline devuelve el mapa sin normalizar y el consumidor decide el coloreado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card de esta conversión remite a la model card del modelo original (`depth-anything/Depth-Anything-V2-Small-hf`) para evaluaciones, y no se incluyen cifras en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; la descarga de pesos es de 94,5 MiB en f32, por lo que la huella de pesos es reducida y el consumo adicional depende de las activaciones a 518 × 518.
-- GPU recomendadas: no disponibles en la información proporcionada. El runtime requiere WebGPU, por lo que se necesita un navegador o Deno con soporte WebGPU y una GPU compatible (integradas modernas o dedicadas).
-- Compatibilidad con GPU de consumo: previsiblemente sí en GPUs con WebGPU disponible, dado el tamaño de pesos; no se especifican modelos concretos ni cifras de latencia.
-- Opciones de despliegue: runtime Karume mediante `jsr:@karume/models/depth-anything` en navegador y Deno. No es legible por transformers ni por llama.cpp, Ollama, vLLM o TGI, al usar un contenedor propio con grafo embebido.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,2 GB y los pesos se distribuyen en `f32` sin cuantizar, por lo que el modelo es pequeño para los estándares actuales.
+- GPU recomendadas: no se especifican en la información disponible. Al ejecutarse sobre WebGPU, requiere un navegador o runtime con soporte de WebGPU (Chrome/Edge recientes, Deno con WebGPU, Node con una implementación de WebGPU).
+- GPU de consumo: no hay datos concretos de compatibilidad; al ser un modelo Small en `f32` de 0,2 GB, es plausible que quepa en GPU de consumo con WebGPU, pero no se confirma en la documentación.
+- Opciones de despliegue: runtime Karume (paquete `jsr:@karume/models/depth-anything`), con pipeline `depth-anything/1`; no es compatible con `transformers`, vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hdae/karume-depth-anything-v2 (esta ficha) | no disponible | 518 × 518 píxeles | Karume `.krm`, f32 | Apache 2.0 | Hugging Face, runtime Karume (WebGPU) |
-| depth-anything/Depth-Anything-V2-Small-hf | no disponible | 518 × 518 píxeles | safetensors (transformers) | Apache 2.0 | Hugging Face |
-| Depth Anything V2 Base | no disponible | 518 × 518 píxeles | safetensors (transformers) | CC BY-NC 4.0 (según la model card de esta conversión) | Hugging Face |
-| Depth Anything V2 Large | no disponible | 518 × 518 píxeles | safetensors (transformers) | CC BY-NC 4.0 (según la model card de esta conversión) | Hugging Face |
+| `hdae/karume-depth-anything-v2` (Small, conversión Karume) | no disponible (repo 0,2 GB, f32) | no aplica (visión) | no disponible | apache-2.0 | Hugging Face, runtime Karume (WebGPU/Node/Deno) |
+| `depth-anything/Depth-Anything-V2-Small-hf` (original) | no disponible | no aplica (visión) | no disponible en esta ficha | apache-2.0 | Hugging Face, `transformers` |
+| `depth-anything/Depth-Anything-V2-Base-hf` | no disponible | no aplica (visión) | no disponible en esta ficha | cc-by-nc-4.0 | Hugging Face, `transformers` |
+| `depth-anything/Depth-Anything-V2-Large-hf` | no disponible | no aplica (visión) | no disponible en esta ficha | cc-by-nc-4.0 | Hugging Face, `transformers` |
 
-La diferencia principal frente a los checkpoints upstream es el formato y el runtime: esta conversión prioriza ejecución en navegador vía WebGPU, mientras que los originales se integran en el ecosistema transformers. Solo el checkpoint Small es Apache 2.0; Base y Large se distribuyen bajo CC BY-NC 4.0 y no se convierten ni redistribuyen aquí. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La diferencia clave frente al checkpoint original Small es el formato de distribución y el runtime: la conversión Karume permite inferencia en navegador/Deno/Node con WebGPU, mientras que el original requiere `transformers` y Python. Los checkpoints Base y Large no están disponibles en este repositorio por su licencia no comercial.
 
 ## Limitaciones y advertencias
 
-- Profundidad relativa, no métrica: los valores no tienen unidad ni origen, no son metros y no son comparables entre imágenes distintas; solo el ordenamiento es significativo.
-- La salida no viene normalizada a [0, 1] ni coloreada; normalizar por mínimo y máximo descarta la escala, y la elección del mapa de color queda en manos del consumidor.
-- La decodificación de imágenes no forma parte del pipeline; el llamador debe proporcionar píxeles RGB8.
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- Riesgo de sesgos y errores heredados del checkpoint upstream, especialmente en escenas fuera de la distribución de entrenamiento (superficies reflectantes, transparencias, texturas repetitivas). No se documentan sesgos específicos en la información disponible.
-- Conversión no oficial: no está afiliada ni respaldada por el equipo de Depth Anything; la responsabilidad de validación recae en el usuario.
-- Licencia Apache 2.0 para esta conversión, con obligaciones de atribución y aviso de cambios (recogidas en `NOTICE.md` y `LICENSE.md`). Las variantes Base y Large del modelo original quedan fuera de esta licencia (CC BY-NC 4.0) y no deben redistribuirse bajo estos términos.
-- Para producción se recomienda fijar una revisión completa (commit sha) en `Pipeline.fromPretrained`, ya que sin ella se sigue `main` y una actualización futura del repositorio puede romper la aplicación.
-- El runtime es específico de Karume y WebGPU; no hay compatibilidad con transformers, llama.cpp, Ollama, vLLM ni TGI.
+- Profundidad relativa, no métrica: los valores no tienen unidad ni origen y no son comparables entre imágenes; solo el orden relativo es significativo.
+- La salida es un mapa `f32` en bruto, no una imagen normalizada; el consumidor debe decidir la normalización y el coloreado, con el riesgo de perder la escala si aplica min/max sin criterio.
+- No incluye decodificación de imágenes: el consumidor debe proporcionar píxeles RGB8 row-major; un formato incorrecto produce resultados erróneos.
+- Conversión no oficial: no está afiliada ni respaldada por depth-anything; los cambios respecto al `forward` original incluyen una reescritura de módulo con error de redondeo medido de hasta 6,1e-06.
+- No es legible por `transformers`; requiere el runtime Karume y el pipeline `depth-anything/1`.
+- Licencia Apache 2.0: permite uso comercial del checkpoint Small, pero los checkpoints Base y Large del proyecto original son `cc-by-nc-4.0` y no deben usarse comercialmente.
+- La model card de esta conversión no restata capacidades, limitaciones ni evaluaciones del modelo original; remite a la model card de `depth-anything/Depth-Anything-V2-Small-hf`, que debe consultarse antes de usar el modelo.
+- No hay datos publicados de sesgos, alucinación (en el sentido de errores de predicción de profundidad) ni rendimiento en esta información; el modelo base está entrenado mayoritariamente con datos sintéticos y reales sin etiquetar, lo que puede introducir sesgos de dominio no documentados aquí.
+- Sin métricas de latencia ni throughput; el rendimiento real dependerá del soporte WebGPU del entorno.
+- Repositorio sin descargas ni likes en el momento de la consulta; no hay evidencia de uso en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hdae/karume-depth-anything-v2
-- README del repositorio: https://huggingface.co/hdae/karume-depth-anything-v2/blob/main/README.md
-- Checkpoint base (Depth Anything V2 Small): https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+- Repositorio Hugging Face: https://huggingface.co/hdae/karume-depth-anything-v2
+- Modelo base (Small): https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+- Modelo base (Base): https://huggingface.co/depth-anything/Depth-Anything-V2-Base-hf
+- Modelo base (Large): https://huggingface.co/depth-anything/Depth-Anything-V2-Large-hf
 - Paper Depth Anything V2: https://arxiv.org/abs/2406.09414
-- Texto de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Paquete Karume para Depth Anything: `jsr:@karume/models/depth-anything`

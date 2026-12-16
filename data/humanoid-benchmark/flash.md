@@ -2,87 +2,87 @@
 
 ## Resumen
 
-FLASH es una política de imitación (policy) para robótica humanoide publicada en el repositorio `humanoid-benchmark/flash`. No es un modelo de lenguaje: es un checkpoint de control motor entrenado para ejecutar tareas concretas de manipulación y locomoción con el robot Unitree G1 equipado con manos Inspire. El modelo subyacente es FLASH-Policy de `NTUMARS/FLASH-Policy` (commit f47e490), integrado en el entrenador de baselines de Humanoid Benchmark mediante `evaluation/baselines/train.py --policy flash --contract g1_sonic_dfx6`, con pesos en formato `hb_baselines/1`.
+FLASH es un conjunto de checkpoints de políticas robóticas de imitación entrenadas sobre las tareas del benchmark Humanoid Benchmark. El autor del repositorio es `humanoid-benchmark` y el modelo base es la política upstream FLASH-Policy (`NTUMARS/FLASH-Policy` @f47e490), integrada en el entrenador de líneas base de Humanoid_benchmark mediante la interfaz `evaluation/baselines/train.py --policy flash --contract g1_sonic_dfx6`. Los pesos se publican en el formato propio `hb_baselines/1`.
 
-El repositorio contiene dos ejecuciones de entrenamiento, una para la tarea de retirar una prenda negra de la percha y depositarla en el cesto (B7 black) y otra para la variante con prenda verde que incluye caminar alrededor de una mesa auxiliar (B7 green). Cada ejecución publica los dos últimos checkpoints (pasos 14.000 y 16.000) y el checkpoint evaluado es el de menor MSE de acción normalizado en validación.
+Cada fila del repositorio corresponde a una ejecución de entrenamiento independiente para una tarea concreta (B7, B6, A10, A9, A17, A18, B5, B8, A3, A7, C6, A14, B1, B4, A29, A21, A20, etc.) sobre robots Unitree G1 con manos Inspire o Unitree H2 con manos Sharpa. Las entradas del modelo son dos cámaras (`ego_view`/`head` y `chest`) y el entrenamiento se realiza por imitación supervisada con lotes globales de 512 y entre 12.000 y 16.000 pasos según la tarea.
 
-Es relevante porque documenta de forma reproducible el pipeline completo de una política visomotora para robótica humanoide: receta de entrenamiento, aumentación de datos, métricas internas, código exacto de entrenamiento y sumas SHA-256. El tamaño del repositorio es de 0,7 GB y no consta licencia declarada.
+El interés de este repositorio es que proporciona líneas base reproducibles y versionadas (con hashes de dataset y checkpoints intermedios) para evaluar políticas de imitación en tareas humanoides de manipulación y locomoción, lo que facilita la comparación entre métodos en un entorno común.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 4 capas, 8 cabezas, dimensión oculta 512, sobre codificadores ResNet18 por cámara (dos cámaras) |
+| Arquitectura | política de imitación FLASH-Policy (arquitectura interna no disponible en la información proporcionada) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de historia de 8 puntos de acción con stride 2 (16 filas de acción) |
-| Tipos de cuantizacion | no disponible (pesos en `model.pt`, sin variantes GGUF ni cuantizadas publicadas) |
-| Idiomas soportados | no disponible (modelo de control robótico, no lingüístico) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de política robótica, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `model.pt` + `config.json` + `protocol.json` + `SHA256SUMS`, formato `hb_baselines/1` |
+| Formato de pesos | `hb_baselines/1` (formato propio del benchmark) |
+| Entradas | dos cámaras: `ego_view` o `head`, y `chest` |
+| Robots soportados | Unitree G1 (manos Inspire) y Unitree H2 (manos Sharpa) |
+| Tamaño del repositorio | 10,2 GB |
+| Pipeline declarado | robotics |
 
 ## Arquitectura y entrenamiento
 
-La política procesa dos flujos de entrada. Por un lado, el estado del Unitree G1 en 44 dimensiones: 29 ángulos articulares del cuerpo, 6 + 6 valores medidos de las manos Inspire y 3 valores de gravedad proyectada, sin velocidades articulares. Por otro, dos imágenes RGB (vistas `ego_view` y `chest`) redimensionadas a 168 x 224, cada una codificada por un ResNet18 independiente entrenado desde cero con GroupNorm. Sobre estas representaciones se aplica un transformer de 4 capas, 8 cabezas y dimensión 512, que incorpora además el historial de las 8 filas de acción ejecutadas hasta t-1 con stride de 2 fotogramas (cada fila son 64 valores de token de movimiento SONIC más 12 valores medidos de manos). La salida son 16 acciones de dimensión 76: 64 valores SONIC y 6 valores medidos por cada mano Inspire, con normalización almacenada en los pesos.
+La política sigue el modelo upstream FLASH-Policy (`NTUMARS/FLASH-Policy` @f47e490), conectado al entrenador de líneas base de Humanoid_benchmark con el contrato `g1_sonic_dfx6`. No se detalla en la información disponible la arquitectura interna (tipo de red, número de parámetros, mecanismo de atención o representación de acciones), por lo que estos datos deben considerarse no disponibles.
 
-El entrenamiento usa AdamW (lr 1e-4, betas 0,95/0,999, weight decay 1e-6), warm-up lineal de 500 pasos seguido de decaimiento coseno, EMA 0,9999 (los pesos publicados son los EMA), precisión mixta, semilla 42, batch global de 512 en una sola GPU y 16.000 pasos de optimizador con checkpoints cada 2.000. La aumentación aplica la especificación v2 de Humanoid Benchmark sobre ambas vistas (15 efectos fotométricos, geométricos, de sensor e iluminación, con uno amplificado a 1,5x por muestra) y, solo sobre las 29 articulaciones del cuerpo, un sesgo uniforme de ±2° más ruido gaussiano de 0,25° por muestra, sin retardo propioceptivo ni descarte de historial. Los datos de entrenamiento son 77.170 fotogramas (episodios 0-99 de 107) en la tarea negra y 326.907 fotogramas (421 episodios) en la verde.
+El entrenamiento es de imitación supervisada sobre datasets de demostraciones expertas por tarea. Todas las ejecuciones emplean un lote global de 512. Las tareas B7 y B6 se entrenan durante 16.000 pasos; el resto, 12.000 pasos. El volumen de datos varía entre 22.763 frames (A9 pedal open) y 326.907 frames (B7 green clothes hamper v2). El checkpoint evaluado es, por defecto, el publicado con el menor error cuadrático medio de acción (action MSE) durante el entrenamiento, salvo indicación contraria en la sección de la tarea; B6 publica tres checkpoints (`step-012000`, `step-014000`, `step-016000`) y evalúa con `step-012000`.
 
 ## Capacidades
 
-- Control visomotor de un robot humanoide Unitree G1 con manos Inspire para tareas de manipulación (descolgar una prenda y depositarla en un cesto) y locomoción asociada (rodear una mesa auxiliar).
-- Fusión de estado propioceptivo de 44 dimensiones con dos vistas RGB en un único transformer.
-- Generación de secuencias de acción de 16 pasos en el espacio de tokens de movimiento SONIC.
-- Inferencia con un único paso de Euler y ajuste polinómico de orden 6 con restricción de frontera.
-- No soporta tool calling, function calling, razonamiento multi-paso simbólico, ni capacidades multilingües: es una política de control, no un modelo generativo de texto.
-- No incluye modo de pensamiento, visión general, audio ni otras capacidades de modelos fundacionales.
+- Generación de acciones motoras para robots humanoides Unitree G1 y Unitree H2 a partir de observaciones visuales de dos cámaras.
+- Ejecución de tareas de manipulación: descolgar ropa y depositarla en un cesto, abrir y cerrar puertas y cajones, abrir el frigorífico, desenroscar botellas y bombillas, verter agua, empujar sillas y carros, limpiar mesas, transferir cestas.
+- Ejecución de tareas de locomoción y navegación: caminar alrededor de una mesa lateral, desplazarse hasta una papelera con pedal, transportar objetos entre habitaciones.
+- Tareas largas de múltiples etapas: C6 bathroom door fetch (221.805 frames de entrenamiento) y B6 pedal bin (recoger, caminar, pisar el pedal y soltar).
+- Interfaz de planificador para A14 screw bulb (cropped v3, planner interface).
+- No dispone de capacidades de lenguaje, tool calling, agentes conversacionales ni procesamiento de audio, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en imitación robótica: reproducir exactamente el entrenamiento y la evaluación de una política visomotora con el código incluido en `code_78235367/` y la receta documentada en `protocol.json`.
-- Benchmarking de políticas humanoides: comparar FLASH con otras políticas del mismo benchmark (por ejemplo, variantes de Humanoid Benchmark) bajo el mismo contrato `g1_sonic_dfx6` y las mismas métricas normalizadas.
-- Manipulación de ropa en entornos domésticos simulados: la tarea B7 evalúa descolgar una prenda y soltarla en un cesto, un caso representativo de manipulación deformable con manos antropomórficas.
-- Locomoción con obstáculos: la variante B7 green exige caminar alrededor de una mesa auxiliar antes de la manipulación, útil para estudiar la integración de navegación y agarre en una sola política.
-- Estudio de aumentación de datos: la especificación v2 con 15 efectos y el ruido articular permiten analizar la robustez frente a variaciones fotométricas y de calibración.
-- Despliegue en laboratorio sobre Unitree G1: cargando el checkpoint con `BaselinePolicy(..., device='cpu', policy='flash', robot='g1')`, tal como se documenta en la model card.
-- Reproducibilidad y auditoría: los ficheros `SHA256SUMS`, `pip freeze` y el snapshot de código permiten verificar bit a bit el entorno de entrenamiento.
+- Evaluación reproducible de políticas de imitación en robótica humanoide: usar los checkpoints publicados como línea base contra la que comparar nuevos métodos de aprendizaje por imitación en las mismas tareas y con los mismos contratos de entrenamiento.
+- Manipulación doméstica con Unitree G1: desplegar la política de B7 (ropa) o B4 (cojín de cama a sofá) para tareas de recogida y colocación en entornos domésticos simulados o reales con las cámaras `ego_view` y `chest`.
+- Tareas de apertura y cierre de mobiliario: emplear los checkpoints A3 (frigorífico), A7 (armario) y A29 (cajón) para validar control de contacto y precisión en manipulación articulada.
+- Manipulación fina con Unitree H2 y manos Sharpa: usar A17 (desenroscar botella), A18 (verter agua) y A14 (enroscar bombilla) para tareas que requieren destreza de dedos y control de fuerza.
+- Transporte y logística en interiores: aplicar B6 (papelera con pedal), A10 (empujar carro) y C6 (fetch con puerta de baño) como base para navegación con carga y tareas de varias etapas.
+- Limpieza y orden: desplegar B8 (limpiar mesa), A20 y A21 (transferencia de cestas) en escenarios de servicio doméstico o de laboratorio.
+- Investigación en currículos y ajuste fino: reutilizar los datasets versionados (con hashes como @619f3427, @4d2c613c, @ad2f5bf0) y los checkpoints intermedios para estudiar el efecto del número de pasos y del volumen de datos en el error de acción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no es un modelo de lenguaje. La única métrica publicada es el MSE de acción normalizado en entrenamiento sobre los episodios retenidos 100-106 de la tarea B7 black:
-
-| Paso | 250 | 2.000 | 4.000 | 8.000 | 12.000 | 14.000 | 16.000 |
-|---|---|---|---|---|---|---|---|
-| MSE normalizado | 0,801 | 0,470 | 0,420 | 0,386 | 0,379 | 0,3791 (mínimo) | 0,3794 |
-
-El autor advierte que buena parte de este valor procede de las seis dimensiones medidas de la mano derecha (70-75), que la tarea apenas utiliza y por tanto pesan mucho al normalizar por su desviación típica. No se publican métricas de éxito en tarea para la variante B7 green en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card describe la configuración de entrenamiento (pasos, lotes, frames, checkpoints evaluados) pero no incluye métricas de éxito ni comparativas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio pesa 0,7 GB e incluye dos ejecuciones con dos checkpoints cada una, por lo que un checkpoint individual es del orden de decenas de MB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el ejemplo de la model card se ejecutó en CPU. Para entrenamiento se usó una sola GPU con batch 512 y precisión mixta (modelo no identificado).
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con suficiente memoria para dos ResNet18 y un transformer de 4 capas; no se publica el mínimo exacto.
-- Opciones de despliegue: el runtime propio `baselines.runtime.BaselinePolicy` (Python 3.12, torch 2.9.0) incluido en el snapshot de código. No consta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 10,2 GB, pero incluye múltiples checkpoints de numerosas tareas, por lo que el tamaño de un checkpoint individual no se puede deducir directamente.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el formato de pesos es `hb_baselines/1` y la integración se realiza a través de `evaluation/baselines/train.py --policy flash --contract g1_sonic_dfx6` en Humanoid_benchmark. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de otras políticas humanoides comparables (parámetros, contexto, rendimiento o licencia) que permitan una comparación rigurosa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia interna del propio repositorio, las distintas políticas FLASH por tarea (por ejemplo B7 black frente a B7 green, o A17 cropped v2 frente a A17 cropped v4) comparten arquitectura y contrato de entrenamiento pero difieren en dataset, número de pasos y checkpoint evaluado.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FLASH (humanoid-benchmark) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: solo ejecuta las tareas B7 black y B7 green sobre Unitree G1 con manos Inspire; no se puede reutilizar para otras tareas sin reentrenamiento.
-- La licencia no está declarada, por lo que el uso comercial es incierto y requiere contactar con el autor.
-- El MSE de validación está dominado por dimensiones poco usadas (manos derechas, 70-75), lo que puede enmascarar el rendimiento real en las dimensiones críticas de la tarea.
-- La variante B7 black se entrenó solo con episodios 0-99 (77.170 fotogramas) y descartó los 10 fotogramas de pie iniciales; la variante green usó los 421 episodios completos, lo que introduce una diferencia de régimen de datos entre ambas.
-- No se incluyen estados de optimizador ni de reanudación, lo que impide continuar el entrenamiento exactamente desde los checkpoints publicados.
-- Riesgo de sobreajuste al entorno y a las cámaras concretas del dataset; la aumentación mitiga pero no elimina la sensibilidad a cambios de iluminación o calibración.
-- No se han publicado evaluaciones de éxito en tarea fuera del MSE interno, por lo que el rendimiento real en el robot físico no está cuantificado en la información disponible.
-- El modelo no procesa lenguaje: las instrucciones textuales de las tareas son metadatos del dataset, no entradas del modelo.
+- No se especifica licencia, lo que impide determinar si el uso comercial está permitido; debe consultarse al autor antes de cualquier despliegue productivo.
+- Cada checkpoint está especializado en una única tarea y un único robot (G1 o H2); no hay evidencia en la información disponible de generalización entre tareas o entre robots.
+- El entrenamiento es por imitación sobre demostraciones expertas, por lo que la política puede fallar fuera de la distribución de los datos de entrenamiento y no se documenta ningún mecanismo de recuperación de errores.
+- El checkpoint evaluado se selecciona por el menor action MSE de entrenamiento, no por tasa de éxito en evaluación; el MSE no es una medida directa de éxito de la tarea.
+- Las entradas dependen de dos cámaras concretas (`ego_view`/`head` y `chest`); cambios en la configuración de cámaras o en la iluminación pueden degradar el rendimiento.
+- No hay información sobre sesgos, alucinación (no aplica a un modelo de política) ni sobre el número de parámetros o requisitos de cómputo.
+- El formato de pesos `hb_baselines/1` es propio del benchmark y requiere el código de Humanoid_benchmark para su carga; no es directamente compatible con herramientas estándar de inferencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/humanoid-benchmark/flash
-- Modelo base FLASH-Policy: https://huggingface.co/NTUMARS/FLASH-Policy (commit f47e490)
-- Dataset B7 black: `humanoid-benchmark/b7-black-clothes-hamper` @619f3427
-- Dataset B7 green: `humanoid-benchmark/b7-green-clothes-hamper` @4d2c613c (v2)
-- Commit de Humanoid_benchmark usado: 78235367
+- Repositorio en Hugging Face: https://huggingface.co/humanoid-benchmark/flash
+- Política upstream FLASH-Policy: https://huggingface.co/NTUMARS/FLASH-Policy
+- Humanoid_benchmark (referenciado en la model card, sin URL en la información disponible)

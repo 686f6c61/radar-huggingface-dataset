@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ChristopherOreaGalleta/gemma4-e4b-decision-heads-l24",
+  "renamed_at": "2026-12-16T03:54:27.288Z",
   "benchmarks": [],
   "sources": []
 }

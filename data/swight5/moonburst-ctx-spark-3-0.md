@@ -2,104 +2,89 @@
 
 ## Resumen
 
-Moonburst-CTX-Spark-3.0 es un adaptador DoRA (Weight-Decomposed Low-Rank Adaptation) de razonamiento visual publicado por el usuario Swight5 bajo el identificador Moonburst. No es un modelo independiente: requiere un modelo padre cuantizado que no se distribuye en este repositorio, por lo que su uso exige disponer de ese padre y de un runtime MLX compatible con DoRA. El adaptador contiene 88.694.784 parametros entrenados sobre 252 capas objetivo, y el modelo combinado pre-fusion alcanza 9.460.482.450 parametros unicos.
+Moonburst-CTX-Spark-3.0 es un modelo multimodal de tipo image-text-to-text publicado por el usuario Swight5 en Hugging Face bajo licencia Apache 2.0. El modelo se distribuye en formatos MLX y GGUF, lo que indica que está pensado para inferencia local en hardware de Apple (MLX) y en entornos compatibles con llama.cpp/Ollama (GGUF). Los tags incluyen referencias a "qwen4", "moonburst", "dora" y "ocr", lo que sugiere una arquitectura derivada o inspirada en la familia Qwen, con adaptaciones mediante DoRA (Weight-Decomposed Low-Rank Adaptation) y capacidades específicas de reconocimiento óptico de caracteres.
 
-El modelo se orienta a tareas de OCR y reconocimiento de modalidad (pipeline image-text-to-text), con evaluaciones congeladas sobre OCRBench (825/1000 correctas), un test termico de 160 muestras (160/160) y un test de audio en el que falla todas las muestras (0/202). El entrenamiento alcanzo 100 pasos de optimizador con un pico de asignacion de 16,246 GB, y los primeros 50 pasos carecen de registro de entradas observado.
+El repositorio tiene un tamaño de 24,8 GB y el acceso es restringido (gated), requiriendo aceptar condiciones en Hugging Face antes de la descarga. El recuento de parámetros no está verificado y la información pública disponible es muy limitada: no se especifican idiomas soportados, longitud de contexto ni resultados de benchmarks. Con 47 descargas y 1 like, se trata de un modelo de reciente publicación (diciembre de 2026) y adopción incipiente, por lo que cualquier evaluación debe considerarse preliminar.
 
-Su relevancia actual es limitada y de nicho: es un adaptador experimental de un autor individual, sin descargas ni likes, empaquetado en partes binarias que deben restaurarse localmente mediante un script. La licencia Apache 2.0 permite uso comercial, pero la ausencia de modelo padre publicado y la falta de datos sobre sesgos o idiomas lo convierten en una pieza de evaluacion, no en un componente listo para produccion.
+La relevancia de este modelo radica en su combinación de formatos de despliegue local (MLX + GGUF) con capacidades OCR y multimodalidad, un nicho útil para desarrolladores que necesitan procesar documentos e imágenes sin depender de APIs en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador DoRA sobre transformer multimodal (padre no especificado) |
-| Parametros totales | 9.460.482.450 (modelo combinado pre-fusion) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Parametros del adaptador | 88.694.784 entrenados en 252 capas objetivo |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el padre es cuantizado, formato no detallado) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (tags sugieren base tipo Qwen con adaptación DoRA) |
+| Parametros totales | No disponible (recuento sin verificar) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuye en GGUF y MLX; niveles concretos no especificados) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (empaquetado en partes binarias con `weights.json` y `restore_weights.py`) |
-| Libreria | MLX |
-| Tamano del repo | 0,4 GB |
-| Pasos de entrenamiento | 100 pasos de optimizador |
-| Pico de memoria de entrenamiento | 16,246 GB |
+| Formato de pesos | MLX y GGUF (tamaño de repo: 24,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador DoRA, una variante de LoRA que descompone la actualizacion de pesos en magnitud y direccion, aplicado sobre 252 proyecciones objetivo de un transformer padre cuantizado. No incluye cabeza de reflejo auxiliar, modelo de navegador ni motor de razonamiento separado. El adaptador no puede ejecutarse con un cargador de transformers estandar: requiere un runtime MLX con soporte DoRA, cargar el padre y su procesador, y adjuntar `model.safetensors` segun `adapter_config.json`.
+No se dispone de información detallada sobre la arquitectura interna. Los tags del repositorio indican "qwen4" como referencia de familia base, "dora" como técnica de adaptación de bajo rango (Weight-Decomposed Low-Rank Adaptation) y "ocr" como capacidad destacada. El pipeline declarado es image-text-to-text, lo que confirma que el modelo procesa imágenes y texto conjuntamente y genera texto como salida.
 
-El entrenamiento se detuvo a los 100 pasos de optimizador con un pico de asignacion de 16,246 GB. Los primeros 50 pasos no tienen registro de entradas observado y el optimizador se reinicio en el paso 51 partiendo de los pesos existentes. No se realizo ajuste fino de audio. La revision de derechos de los medios de entrenamiento sigue abierta y el archivo no contiene medios de entrenamiento ni de evaluacion. El empaquetado en partes binarias con verificacion de digests SHA-256 permite reanudar transferencias interrumpidas, pero exige espacio libre para una segunda copia de los pesos.
+No hay datos públicos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la mencionada adaptación DoRA y el soporte dual MLX/GGUF. La librería principal declarada es MLX, lo que sugiere que el desarrollo y las pruebas se orientaron al ecosistema de Apple Silicon.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre imagenes, evaluado en OCRBench con 825/1000 respuestas correctas y 0 respuestas invalidas.
-- Reconocimiento de modalidad termica: 160/160 correctas en el test thermal_n160, con etiquetas de emergencia que incluyen contradicciones.
-- Razonamiento visual como adaptador de la ola 3 (Wave 3) sobre el modelo padre.
-- Generacion de texto e imagen-a-texto a traves del pipeline image-text-to-text.
-- Procesamiento de audio: no soportado; 0/202 correctas con 202 respuestas invalidas en audio_n202.
-- Tool calling / function calling: no disponible.
+- Generación de texto condicionada por imagen (image-text-to-text).
+- Reconocimiento óptico de caracteres (OCR), según el tag "ocr".
+- Procesamiento multimodal de documentos e imágenes.
+- Despliegue local en Apple Silicon mediante MLX.
+- Despliegue en entornos GGUF compatibles con llama.cpp, Ollama y similares.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento extendido (thinking): no disponible.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el adaptador puede transcribir texto de imagenes aprovechando su rendimiento en OCRBench (825/1000), adecuado para pipelines de archivo donde se tolere una tasa de error cercana al 17,5 % y se requiera revision humana.
-- Extraccion de texto en aplicaciones de accesibilidad: conversion de capturas o fotos a texto para lectores de pantalla, usando el pipeline image-text-to-text sobre el padre cuantizado en un entorno MLX (macOS con Apple Silicon).
-- Prototipado de investigacion en adaptadores DoRA: sirve como caso de estudio reproducible para medir el efecto de 88,7 M de parametros entrenados sobre 252 capas en tareas de OCR, con pesos y digests verificables.
-- Evaluacion de robustez multimodal: el contraste entre el exito en OCR y el fallo total en audio permite estudiar como un adaptador visual degrada o ignora modalidades no entrenadas.
-- Clasificacion de imagenes termicas con etiquetas de emergencia: util como base diagnostica en entornos controlados, recordando que las pruebas locales de seguridad son solo diagnosticas y no establecen seguridad de despliegue.
-- Reproduccion de evaluaciones congeladas: investigadores pueden replicar las tablas de OCRBench, thermal_n160 y audio_n202 para validar su propio runtime MLX DoRA antes de entrenar adaptadores propios.
+- Digitalización de documentos con OCR: el modelo puede extraer texto de imágenes de documentos escaneados y devolverlo en formato estructurado, aprovechando su pipeline image-text-to-text y el tag OCR. Es adecuado para pipelines de archivo y gestión documental en local.
+- Procesamiento de facturas y recibos: combinando OCR con generación de texto, puede extraer campos clave (importes, fechas, emisores) de imágenes de facturas para alimentar sistemas contables, sin enviar datos sensibles a la nube.
+- Accesibilidad y lectura de imágenes: descripción de imágenes y lectura en voz alta de texto contenido en fotografías para aplicaciones de accesibilidad, ejecutándose íntegramente en un Mac con Apple Silicon vía MLX.
+- Extracción de información de capturas de pantalla: análisis de screenshots para extraer tablas, formularios o texto de interfaz, útil en herramientas de automatización de pruebas o auditoría de UI.
+- Asistente local de análisis de documentos: integración en una aplicación de escritorio que permita al usuario arrastrar una imagen y hacer preguntas sobre su contenido, con privacidad total al no requerir conexión externa.
+- Prototipado de pipelines multimodales: gracias a la disponibilidad en GGUF y MLX, sirve como banco de pruebas para evaluar flujos image-text-to-text antes de escalar a modelos mayores o a infraestructura en la nube.
 
 ## Benchmarks y rendimiento
 
-| Test | Correctas | Respuestas invalidas | p95 (ms) |
-|---|---:|---:|---:|
-| ocrbench | 825 / 1000 | 0 | 6878,8 |
-| thermal_n160 | 160 / 160 | 0 | 1145,0 |
-| audio_n202 | 0 / 202 | 202 | 631,0 |
-
-En una repeticion separada eliminando un token de control de habla terminal se obtienen 143/202 correctas en audio, con 7 verdaderos positivos, 53 peligros omitidos, 136 verdaderos negativos y 6 falsas alarmas. La tabla principal conserva el parser original. No se han publicado comparaciones con modelos similares en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el padre cuantizado no se detalla, pero el modelo combinado ronda los 9,46 mil millones de parametros.
-- Memoria de entrenamiento observada: 16,246 GB de pico.
-- GPU recomendadas: no disponible; la libreria MLX esta orientada a Apple Silicon (M1/M2/M3/M4), no a GPUs NVIDIA.
-- Compatibilidad con GPU de consumo: previsiblemente si en equipos Apple Silicon con memoria unificada suficiente, aunque el fabricante no publica requisitos minimos.
-- Opciones de despliegue: runtime MLX con soporte DoRA; no compatible con un cargador transformers estandar. vLLM, llama.cpp, Ollama y TGI no estan soportados segun la informacion.
-- Latencia: p95 de 6878,8 ms en OCRBench, 1145,0 ms en thermal_n160 y 631,0 ms en audio_n202, segun la configuracion de inferencia probada.
-- Almacenamiento: 0,4 GB de repo mas espacio para una segunda copia de los pesos durante la restauracion.
+- VRAM estimada para inferencia: no disponible con precisión. El tamaño del repositorio es de 24,8 GB, lo que da una cota superior aproximada del espacio en disco necesario para los pesos; la VRAM dependerá del nivel de cuantización GGUF o MLX elegido, que no está documentado.
+- GPU recomendadas: no disponible. Al distribuirse en MLX, el objetivo principal son los chips de Apple (series M1/M2/M3/M4) con memoria unificada; la variante GGUF permite GPUs NVIDIA/AMD mediante llama.cpp.
+- Cabe en GPU de consumo: probablemente sí en configuraciones con 24 GB o más de memoria unificada/VRAM si se usan cuantizaciones de 4-8 bits, pero no hay datos confirmados.
+- Opciones de despliegue: MLX (Apple Silicon), llama.cpp, Ollama y otros runners compatibles con GGUF. vLLM y TGI no están confirmados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | OCR / multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Moonburst-CTX-Spark-3.0 | 9,46 B combinados (88,7 M adaptador) | no disponible | OCRBench 825/1000 | Apache 2.0 | Adaptador; requiere padre no incluido |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Moonburst-CTX-Spark-3.0 | No disponible | No disponible | Si (image-text-to-text) | Apache 2.0 | Gated en Hugging Face |
+| Qwen2-VL (referencia de familia) | 2B / 7B / 72B | Hasta 32K+ | Si | Apache 2.0 (segun variante) | Abierto |
+| Llama 3.2 Vision | 11B / 90B | 128K | Si | Llama Community License | Abierto con condiciones |
+| InternVL 2.5 | 1B-78B | Variable | Si | MIT / Apache (por variante) | Abierto |
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
+La comparativa es aproximada: al no disponerse de parámetros, contexto ni benchmarks del modelo analizado, solo puede contrastarse la categoría (multimodal image-text-to-text con OCR) y la licencia. La ventaja diferencial de Moonburst-CTX-Spark-3.0 es el soporte nativo MLX junto a GGUF, poco común en modelos multimodales de esta categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el padre cuantizado y su indice de pesos con el SHA-256 indicado en `required_parent_index_sha256`, el adaptador no funciona.
-- Un cargador de transformer estandar no puede ejecutarlo; se exige un runtime MLX DoRA compatible.
-- Tasa de error en OCR cercana al 17,5 % (175 de 1000 incorrectas), insuficiente para extraccion sin supervision.
-- Sin soporte de audio: 0/202 correctas y 202 respuestas invalidas; no se realizo ajuste fino de audio.
-- Los primeros 50 pasos de entrenamiento carecen de registro de entradas, lo que impide auditar la composicion de datos en esa fase.
-- La revision de derechos de los medios de entrenamiento sigue abierta, con riesgo legal no resuelto para uso comercial pese a la licencia Apache 2.0.
-- Las pruebas locales de seguridad son solo diagnosticas y no establecen seguridad de despliegue; las etiquetas de emergencia incluyen contradicciones.
-- Sesgos conocidos: no disponible. Riesgo de alucinacion: no cuantificado en la informacion.
-- Idiomas soportados y longitud de contexto: no disponibles.
-- Repositorio sin descargas ni likes y de autor individual: sin garantias de mantenimiento ni soporte.
-- El empaquetado en partes binarias exige ejecutar `restore_weights.py` con Python 3.10 o superior y disponer de espacio para una segunda copia de los pesos.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que puede complicar la automatización de pipelines.
+- Información técnica muy escasa: sin parámetros verificados, contexto, idiomas ni benchmarks, no es posible evaluar su calidad de forma objetiva.
+- Adopción incipiente: 47 descargas y 1 like indican ausencia de validación comunitaria; el riesgo de defectos no detectados es alto.
+- Riesgo de alucinación: inherente a los modelos generativos multimodales; no hay documentación sobre mitigaciones.
+- Sesgos conocidos: no disponible.
+- Limitaciones de idioma: no disponible; no se garantiza soporte de castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del acceso gated y las licencias de los componentes base (posible Qwen) y de los datasets de entrenamiento.
+- Caveat para producción: la falta de documentación sobre cuantizaciones, contexto y rendimiento desaconseja su uso en producción sin una evaluación propia exhaustiva.
+- El tag "qwen4" no corresponde a una familia públicamente confirmada en la información disponible; debe tratarse como indicio, no como hecho verificado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Swight5/Moonburst-CTX-Spark-3.0
-- Discusiones de la comunidad: https://huggingface.co/Swight5/Moonburst-CTX-Spark-3.0/discussions
-- Avisos de terceros: THIRD_PARTY_NOTICES.txt (incluido en el repositorio)
-- Indice de pesos y digests: weights.json (incluido en el repositorio)
-- Script de restauracion: restore_weights.py (incluido en el repositorio)
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

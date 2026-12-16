@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/gate-gemma-4-e4b-it-l21 - Hugging Face",
-      "url": "https://huggingface.co/elrashid/gate-gemma-4-e4b-it-l21",
-      "snippet": "elrashid / gate-gemma-4-e4b-it-l21 like 0 doi:10.57967/hf/9438 ai-safety guardrail sparse-autoencoder interpretability quantization prompt-classification License:mit Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "google/gemma-4-E4B-it · Hugging Face",
-      "url": "https://huggingface.co/google/gemma-4-E4B-it",
-      "snippet": "Transparency and Accountability This model card summarizes details on the models' architecture, capabilities, limitations, and evaluation processes. A responsibly developed open model offers the opportunity to share innovation by making VLM technology accessible to developers and researchers across the AI ecosystem. Risks identified and ..."
-    }
-  ]
+  "sources": []
 }

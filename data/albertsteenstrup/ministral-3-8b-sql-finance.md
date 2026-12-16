@@ -2,55 +2,58 @@
 
 ## Resumen
 
-Ministral-3-8B-SQL-Finance es un ajuste fino del modelo mistralai/Ministral-3-8B-Instruct-2512-BF16, desarrollado por AlbertSteenstrup, orientado a la generacion de consultas SQLite y a la respuesta de preguntas sobre tablas y textos financieros. El modelo parte de la arquitectura Mistral 3 de 8B parametros (8.918.026.240 parametros reales segun los pesos en safetensors) y se ha post-entrenado con la herramienta Halo para la competicion White Circle Halo, en la pista `ft-mistral`.
+Ministral-3-8B-SQL-Finance es un ajuste fino (post-entrenamiento) del modelo base Mistral AI `Ministral-3-8B-Instruct-2512-BF16`, orientado a la generacion de consultas SQLite y a la respuesta de preguntas sobre tablas y texto financiero. Lo desarrolla Albert Steenstrup como participante en la competicion White Circle Halo, en la pista `ft-mistral`, y se publica bajo licencia Apache 2.0 con pesos en formato safetensors en bf16.
 
-El problema que aborda es el text-to-SQL en dominios financieros: convertir preguntas en lenguaje natural sobre datos tabulares en consultas SQL ejecutables, asi como responder preguntas de razonamiento numerico sobre tablas financieras (estilo TAT-QA y FinQA). Es relevante porque demuestra una mejora sustancial en SQL held-out (de 33,34 a 83,44) manteniendo capacidades generales cercanas al modelo base, aunque con perdidas medibles en algunas tareas.
+El modelo parte de una arquitectura Mistral 3 de tipo transformer denso con 8.918.026.240 parametros (unos 8,9 mil millones). El entrenamiento combina destilacion offline autogenerada sobre 12 dominios SQL sinteticos, una etapa de reparacion de consultas SQL y una etapa final de finanzas sobre 1.200 preguntas de entrenamiento de TAT-QA, ademas de un ajuste mediante LoRA (rango 32) y una fase de reentrenamiento selectivo de pesos (LiT) sobre 2.785.280 entradas aleatorias. En evaluacion, mejora el modelo base en SQL retenido (de 33,34 a 83,44) y en TAT-QA (de 70,61 a 77,87), aunque empeora en preguntas SQL mas dificiles de dominios nuevos (36,05 frente a 48,72).
 
-El modelo se distribuye en bf16 con licencia Apache 2.0, esta pensado principalmente para ingles y se publica como artefacto de competicion, con un writeup asociado y un repositorio de entrenamiento. La longitud de contexto no se especifica en la informacion disponible, aunque el ejemplo de despliegue con vLLM usa `--max-model-len 16384`.
+Es relevante ahora porque muestra un caso practico de post-entrenamiento ligero y muy especializado sobre un modelo abierto de 8B, ejecutable con vLLM y con un coste de entrenamiento de una sola GPU B200. Su nicho es acotado: text-to-SQL y QA financiero en ingles, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mistral 3 (mistral3) |
-| Parametros totales | 8.918.026.240 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ejemplo de despliegue con 16384 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16); incluye `lit/lit_coordinates.safetensors` con las entradas entrenadas de la etapa 3 |
+| Arquitectura | Transformer (Mistral 3), denso; no se especifica mas detalle en la informacion disponible |
+| Parametros totales | 8.918.026.240 (aprox. 8,9B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card; la instruccion de despliegue con vLLM usa `--max-model-len 16384` |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se listan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bf16); `lit/lit_coordinates.safetensors` con los indices y valores de la fase LiT |
+| Modelo base | mistralai/Ministral-3-8B-Instruct-2512-BF16 |
+| Tamano del repositorio | 17,9 GB |
+| Datasets de entrenamiento | AlbertSteenstrup/dualdb-sql-finance-stages, AlbertSteenstrup/dualdb-sql-diag-opsd |
+| Framework de entrenamiento | Halo (whitecircle/halo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Mistral 3 del modelo base Ministral-3-8B-Instruct-2512-BF16. El post-entrenamiento se realizo con Halo en una unica GPU B200, a partir del dataset AlbertSteenstrup/dualdb-sql-finance-stages, en tres etapas. La primera es autodestilacion on-policy sobre 12 dominios SQL sinteticos con un adaptador LoRA de rango 32, donde el profesor ve una pista construida a partir de una consulta fallida del modelo base. La segunda etapa es de reparacion de SQL: se generan opciones en el primer nombre que SQLite rechaza en las respuestas fallidas del propio modelo y se entrenan las opciones que producen consultas ejecutables. La tercera etapa es financiera: 1.200 preguntas de entrenamiento de TAT-QA con las respuestas correctas del modelo de la etapa 2 como objetivos y un 27% de repaso de SQL; el adaptador se fusiona y despues se entrenan desde cero 2.785.280 entradas de pesos aleatorias (LiT) que se suman a los pesos.
+El modelo hereda la arquitectura transformer densa de Ministral 3 8B Instruct (BF16) y se post-entrena en tres etapas documentadas. Primero, una destilacion offline autogenerada (self-distillation) de Halo sobre 12 dominios SQL sinteticos, con un adaptador LoRA de rango 32 donde el profesor ve una pista construida a partir de una consulta fallida del modelo base. Segundo, una etapa de reparacion SQL: se generan opciones en el primer nombre que SQLite rechaza en las respuestas fallidas del propio modelo y se entrenan las opciones que producen consultas ejecutables. Tercero, una etapa financiera con 1.200 preguntas de entrenamiento de TAT-QA, usando como objetivos las respuestas correctas del modelo de la etapa 2 y un 27% de repeticion (rehearsal) de SQL.
 
-La innovacion tecnica destacable es la combinacion de autodestilacion on-policy con reparacion de errores especificos del motor SQLite y el ajuste LiT (entradas de pesos dispersas entrenadas desde cero y sumadas al modelo fusionado). El entrenamiento se ejecuto con la semilla 1001; no se midio la variacion entre semillas de entrenamiento. Los kernels de GPU no son deterministas, por lo que un reentrenamiento produce un modelo distinto.
+Tras la etapa 2 se fusiona el adaptador. En la etapa 3 se entrenan desde cero 2.785.280 entradas de peso aleatorias mediante LiT (Weight Learning through Iterative Training, segun la model card) y se suman a los pesos. El fichero `lit/lit_coordinates.safetensors` almacena, por cada matriz, los indices planos, la forma y los valores entrenados. El entrenamiento se ejecuto con la semilla 1001 en una sola GPU B200 usando el script `competition_ft/train_sql_finance.sh 1001` en la rama `submission` del repositorio `Albertsteenstrup/halo`. No se documenta el numero total de tokens de entrenamiento ni detalles de RLHF/DPO; la tecnica destacable es la combinacion de destilacion autogenerada, reparacion iterativa de SQL y ajuste disperso de pesos (LiT).
 
 ## Capacidades
 
-- Generacion de consultas SQLite a partir de preguntas en lenguaje natural sobre esquemas y datos.
-- Reparacion de consultas SQL fallidas: el modelo ha sido entrenado especificamente para corregir errores detectados por SQLite.
-- Respuesta de preguntas sobre tablas y textos financieros (TAT-QA, FinQA).
-- Razonamiento numerico y matematico basico (MATH-500, GSM8K).
-- Generacion de texto general y respuesta a instrucciones (IFBench).
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
-- No se documenta modo de razonamiento extendido ni etiquetas think en la informacion disponible.
+- Generacion de consultas SQLite a partir de preguntas en lenguaje natural (text-to-SQL) sobre esquemas sinteticos y financieros.
+- Reparacion de consultas SQL: el entrenamiento incluye la correccion de errores en el primer punto donde SQLite rechaza una consulta.
+- Respuesta a preguntas sobre tablas y texto financiero (QA financiero, estilo TAT-QA y FinQA).
+- Razonamiento numerico y aritmetico moderado (MATH-500 71,40; GSM8K 91,21 en el modelo ajustado).
+- Instrucciones con formato estricto (IFBench prompt-strict 25,66).
+- Capacidades multilingues: solo ingles (`en`).
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Generacion de SQL en produccion sobre bases de datos SQLite: el modelo traduce preguntas de negocio a consultas ejecutables y ha sido entrenado para reparar errores sintacticos o semanticos detectados por el motor, lo que reduce la tasa de consultas fallidas en pipelines automatizados.
-- Asistentes de analisis financiero: responde preguntas sobre tablas y textos financieros (estilo TAT-QA y FinQA) con un rendimiento medido de 77,87 y 74,60 respectivamente, adecuado para herramientas internas de consulta de informes.
-- Automatizacion de informes contables: dado un esquema de base de datos financiera, el modelo genera consultas de agregacion y filtrado para extraer cifras recurrentes (balances, ingresos, gastos) en flujos de reporting.
-- Copiloto para analistas de datos: integrado en un IDE o notebook, sugiere y corrige consultas SQLite mientras el analista escribe, aprovechando su capacidad de reparacion de errores.
-- Validacion y limpieza de pipelines ETL: el modelo puede generar consultas de comprobacion y deteccion de inconsistencias sobre tablas financieras antes de cargarlas en un almacen.
-- Evaluacion de calidad de esquemas: al haber sido entrenado en 12 dominios SQL sinteticos, sirve para probar la robustez de esquemas nuevos y detectar consultas problematicas en fase de diseno.
-- Prototipado rapido de interfaces de consulta en lenguaje natural: con despliegue via vLLM y contexto de hasta 16.384 tokens en el ejemplo oficial, se puede montar un servicio de preguntas y respuestas sobre SQLite para demos y pruebas internas.
+- Generacion de consultas SQLite para analitica interna: el modelo traduce preguntas en ingles a SQL ejecutable sobre esquemas nuevos, con un rendimiento de 83,44 en SQL retenido sobre 6 dominios no vistos y 73,39-79,80 en conjuntos fresh de dominios nuevos.
+- Reparacion automatica de consultas fallidas: integrado en un pipeline que captura el error de SQLite y pide al modelo una consulta corregida, aprovechando que la etapa 2 se entreno especificamente sobre el primer nombre rechazado por el motor.
+- QA sobre informes financieros: responde preguntas sobre tablas y texto de documentos financieros con 77,87 en TAT-QA test y 74,60 en FinQA test, adecuado para extraccion de cifras y comparaciones en informes.
+- Asistente de consultas para bases de datos de negocio en SQLite: util en herramientas internas donde el esquema cambia con frecuencia, ya que el modelo generaliza a esquemas nuevos (fresh_v1 a fresh_v4 entre 63,14 y 79,80).
+- Generacion de SQL en pipelines de CI/CD de datos: puede usarse para proponer y validar consultas contra una base SQLite de pruebas antes de desplegarlas, con la salvedad de que no se ha medido tool calling ni integracion con agentes.
+- Evaluacion comparativa de post-entrenamiento: sirve como referencia reproducible para investigadores que quieran replicar destilacion autogenerada, LoRA y LiT sobre un modelo abierto de 8B con una sola GPU B200.
+- Prototipado de asistentes financieros en ingles: para demos y pruebas de concepto sobre tablas financieras, dado su tamano de 8,9B y su licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (media de las semillas de evaluacion 42, 123 y 456, temperatura 0,2, vLLM 0.32.0 en una B200):
+Resultados publicados en la model card (semilla de entrenamiento 1001; media de semillas de evaluacion 42, 123 y 456 a temperatura 0,2; vLLM 0.32.0 en una B200):
 
 | Punto medido | Modelo base | Este modelo |
 |---|---:|---:|
@@ -68,44 +71,47 @@ Resultados publicados en la model card (media de las semillas de evaluacion 42, 
 | IFBench prompt-strict, 300 prompts | 22,00 | 25,66 |
 | BIRD Mini-Dev, 500 preguntas | 13,27 | 13,20 |
 
+No se han publicado resultados de BFCL, LiveCodeBench, GPQA Diamond ni AIME para este modelo.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 17,9 GB solo para pesos, mas memoria para KV cache y activaciones; en la practica se recomienda al menos 24 GB para contexto corto y 40-80 GB para contextos largos.
-- GPU recomendadas: B200 (usada en el entrenamiento y evaluacion), A100 80 GB, H100 80 GB para despliegue con contexto largo; en consumer, RTX 4090 (24 GB) puede alojar los pesos en bf16 pero con margen justo para contexto extendido.
-- Cabe en GPU consumer de 24 GB (RTX 4090, RTX 3090) para inferencia con contexto moderado; en GPUs de 16 GB requeriria cuantizacion, no documentada en la informacion disponible.
-- Opciones de despliegue: vLLM (comando oficial `vllm serve AlbertSteenstrup/Ministral-3-8B-SQL-Finance --max-model-len 16384`); otras opciones como llama.cpp, Ollama o TGI no se documentan en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: los pesos en bf16 ocupan aproximadamente 17,9 GB (8,9B parametros x 2 bytes), por lo que se necesita una GPU con al menos unos 20-24 GB de VRAM para cargar el modelo completo en bf16 con margen para la cache KV.
+- GPU recomendadas: el autor midio con una B200; por tamano, encajan tambien A100 40/80 GB, H100 y L40S. En consumer, una RTX 4090 (24 GB) o RTX 3090 (24 GB) puede cargar los pesos en bf16 con contexto limitado; con cuantizacion a 8 bits o 4 bits cabria en GPUs de 16 GB o menos, aunque no se publican cuantizaciones oficiales.
+- Cabe en consumer GPU: si, en RTX 4090/3090 de 24 GB en bf16 con contexto reducido; en GPUs menores requiere cuantizacion no publicada.
+- Opciones de despliegue: vLLM (instruccion oficial `vllm serve AlbertSteenstrup/Ministral-3-8B-SQL-Finance --max-model-len 16384`). No se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; no se publican mediciones de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento SQL (held-out) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento SQL/QA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ministral-3-8B-SQL-Finance | 8.918.026.240 | no disponible (ejemplo 16.384) | 83,44 | apache-2.0 | Hugging Face |
-| Ministral-3-8B-Instruct-2512-BF16 (base) | no disponible en la informacion | no disponible | 33,34 | no disponible en la informacion | Hugging Face |
-| Alternativas text-to-SQL de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ministral-3-8B-SQL-Finance (este) | 8,9B | no disponible (uso con 16384) | SQL held-out 83,44; TAT-QA 77,87; FinQA 74,60 | Apache 2.0 | Hugging Face |
+| Ministral-3-8B-Instruct-2512-BF16 (base) | 8,9B | no disponible | SQL held-out 33,34; TAT-QA 70,61; FinQA 71,81 | Apache 2.0 | Hugging Face (Mistral AI) |
+| Otros modelos text-to-SQL de ~8B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de otros modelos text-to-SQL comparables en la informacion proporcionada; la unica comparacion directa documentada es contra el modelo base.
+La unica comparativa documentada es frente a su modelo base, que es el mismo transformer con los mismos parametros y licencia; la diferencia esta en el post-entrenamiento, que mejora SQL y QA financiero a costa de algo de rendimiento general (GSM8K y MMLU-Pro). No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La etapa financiera degrada el rendimiento en SQL: el modelo de la etapa 2 puntuaba 85,58 en held-out, 45,35 en fresh_v5 y 82,05 en fresh_v2, mientras que este modelo obtiene 83,44, 36,05 y 70,51.
+- La etapa financiera degrada el rendimiento en SQL: el modelo de la etapa 2 puntuaba 85,58 en held-out, 45,35 en fresh_v5 y 82,05 en fresh_v2, frente a 83,44, 36,05 y 70,51 en este modelo.
 - En fresh_v5 (208 preguntas SQL mas dificiles en 4 dominios nuevos) el modelo queda por debajo del base: 36,05 frente a 48,72.
-- Pierde capacidad general: GSM8K baja de 93,81 a 91,21 y MMLU-Pro de 63,45 a 61,00; BIRD Mini-Dev practicamente no cambia (13,20 frente a 13,27).
-- Solo se ha medido la semilla de entrenamiento 1001; no se conoce la variacion entre semillas.
-- No se ejecuto un reentrenamiento completo con run.command, solo una ejecucion con 3 actualizaciones por etapa desde un clon limpio; los kernels de GPU no son deterministas.
-- Los dominios SQL son sinteticos y escritos por un unico equipo; las preguntas de un dominio provienen de 13 plantillas, por lo que la puntuacion held-out mide esquemas y datos nuevos, no tipos de pregunta nuevos.
-- En TAT-QA, 6 de las 1.663 preguntas de test comparten mas de la mitad de su tabla y texto con una pregunta de entrenamiento (segun el split propio de TAT-QA); ninguna pregunta de test comparte documento con entrenamiento.
+- Pierde algo de habilidad general: GSM8K 91,21 frente a 93,81 y MMLU-Pro 61,00 frente a 63,45; BIRD Mini-Dev no mejora (13,20 frente a 13,27).
+- Solo se midio la semilla de entrenamiento 1001; no se conoce la variabilidad entre semillas.
+- No se ejecuto un reentrenamiento completo con `run.command`, solo una ejecucion con 3 actualizaciones por etapa desde un clon limpio; los kernels de GPU no son deterministas, por lo que un reentrenamiento produce un modelo distinto.
+- Los dominios SQL son sinteticos y escritos por un solo equipo; las preguntas de un dominio provienen de 13 plantillas, por lo que la puntuacion held-out mide esquemas y datos nuevos, no tipos de pregunta nuevos.
+- 6 de las 1.663 preguntas de TAT-QA test comparten mas de la mitad de su tabla y texto con una pregunta de entrenamiento (division propia de TAT-QA); ninguna pregunta de test comparte documento con el entrenamiento.
 - No medido en este modelo: BFCL, LiveCodeBench, GPQA Diamond y AIME.
-- Riesgo de alucinacion en respuestas financieras y en la generacion de SQL sobre esquemas no vistos; conviene validar las consultas contra el motor antes de usarlas en produccion.
-- Idioma limitado al ingles; no se documenta soporte multilingue.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se publica como artefacto de competicion y no se documentan garantias de produccion.
+- Solo soporta ingles; no hay datos de otros idiomas.
+- Riesgo de alucinacion en consultas SQL y en cifras financieras no cuantificado en la informacion disponible; conviene validar las consultas contra la base de datos antes de usarlas en produccion.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los terminos del modelo base de Mistral AI.
+- No se documenta soporte de tool calling ni de agentes, por lo que su uso en pipelines con herramientas requiere capas adicionales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AlbertSteenstrup/Ministral-3-8B-SQL-Finance
-- Writeup: https://huggingface.co/spaces/AlbertSteenstrup/halo-sql-finance-writeup
-- Repositorio Halo (rama submission): https://github.com/Albertsteenstrup/halo
-- Halo (whitecircle): https://github.com/whitecircle/halo
-- Dataset de entrenamiento: https://huggingface.co/datasets/AlbertSteenstrup/dualdb-sql-finance-stages
-- Dataset de diagnostico: https://huggingface.co/datasets/AlbertSteenstrup/dualdb-sql-diag-opsd
+- Modelo en Hugging Face: https://huggingface.co/AlbertSteenstrup/Ministral-3-8B-SQL-Finance
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Dataset de entrenamiento (etapas SQL y finanzas): https://huggingface.co/datasets/AlbertSteenstrup/dualdb-sql-finance-stages
+- Dataset de diagnostico/opsd: https://huggingface.co/datasets/AlbertSteenstrup/dualdb-sql-diag-opsd
+- Writeup de la competicion: https://huggingface.co/spaces/AlbertSteenstrup/halo-sql-finance-writeup
+- Repositorio Halo (whitecircle): https://github.com/whitecircle/halo
+- Repositorio Halo del autor (rama submission): https://github.com/Albertsteenstrup/halo

@@ -2,95 +2,78 @@
 
 ## Resumen
 
-Moonburst-CTX-Vanguard-3.0 es un paquete compacto de adaptadores y codigo de integracion publicado por el usuario Swight5 (firmado como Chuck) bajo licencia Apache 2.0. No es un modelo completo, sino un adaptador DoRA entrenado junto con un checkpoint de reflexion local y scripts Python para su uso. Esta orientado a tareas de vision concretas: pointing (señalizacion de objetos en imagen) y counting (conteo). El paquete esta empaquetado en formato MLX para Apple Silicon y requiere un modelo padre cuantizado a 4 bits que debe obtenerse por separado.
+Moonburst-CTX-Vanguard-3.0 es un modelo multimodal de tipo image-text-to-text publicado por el usuario Swight5 en Hugging Face. Segun las etiquetas del repositorio, se trata de un modelo de la familia "moonburst_v3" con arquitectura asociada a "qwen4", que incorpora capacidades de vision y tecnicas de adaptacion tipo DoRA (Weight-Decomposed Low-Rank Adaptation). El modelo se distribuye bajo licencia Apache 2.0 y esta disponible en formatos MLX y GGUF, lo que apunta a un enfoque orientado a inferencia local en hardware Apple Silicon y en entornos con cuantizacion.
 
-El repositorio pesa 0,3 GB e incluye pesos divididos en partes binarias que deben reconstruirse mediante el script `restore_weights.py`, que une los fragmentos y verifica los digests de los safetensors originales. La inferencia de alta resolucion depende de un modelo padre cuantizado compatible y de su procesador, que no se incluyen en el paquete. No se incluye ningun servicio de razonamiento.
+El repositorio ocupa 24,8 GB y tiene acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo. El pipeline declarado es image-text-to-text, es decir, entrada de imagen y texto con salida de texto. La libreria principal indicada es MLX, con soporte adicional para GGUF. El modelo fue creado el 12 de diciembre de 2026 y actualizado el 13 de diciembre de 2026, con 45 descargas y 1 like en el momento de la consulta.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto experimental con cero descargas y cero likes en el momento de la consulta, sin model card completa sobre arquitectura base, idiomas o composicion del entrenamiento. Los resultados publicados por el autor muestran que el sistema empeoro respecto a su linea base zero-shot en las dos tareas principales, lo que conviene tener en cuenta antes de evaluarlo.
+La relevancia de este modelo radica en su combinacion de vision, cuantizacion GGUF y soporte MLX en un unico paquete, lo que facilita su despliegue en equipos de consumo. No obstante, la informacion publica disponible es muy limitada: no se detallan parametros, contexto, datos de entrenamiento ni resultados de benchmarks, por lo que esta ficha refleja unicamente lo verificable en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador DoRA sobre modelo padre no especificado (paquete MLX) |
-| Parametros totales | No disponible (82.053.641 parametros de adaptador segun el training receipt) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible (etiqueta "qwen4" sugiere base tipo Qwen; etiqueta "moonburst_v3" como familia propia) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El padre requerido es de 4 bits; el adaptador se distribuye en safetensors divididos |
+| Tipos de cuantizacion | No disponible (se distribuye en GGUF, lo que implica cuantizacion, pero no se especifican niveles) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors divididos en partes binarias, reconstruidos con `restore_weights.py`; integracion MLX |
+| Formato de pesos | MLX y GGUF (tamano de repo: 24,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo padre. El paquete contiene un adaptador DoRA (Weight-Decomposed Low-Rank Adaptation) entrenado sobre un modelo base de vision-lenguaje no identificado, junto con un checkpoint de reflexion local separado y codigo de integracion Python. El autor indica que los totales logicos historicos incluyen componentes externos y no deben interpretarse como recuento de parametros activos.
+No se ha publicado informacion detallada sobre la arquitectura interna del modelo en la informacion disponible. Las etiquetas del repositorio indican "moonburst_v3" como identificador de familia, "qwen4" como posible arquitectura base y "dora" como tecnica de adaptacion de pesos. La combinacion de estas etiquetas sugiere un modelo derivado de una base tipo Qwen con adaptaciones DoRA, pero no se confirma ni el numero de parametros, ni el tipo de atencion, ni si se trata de un transformer denso o de una arquitectura MoE.
 
-El training receipt registra 82.053.641 parametros de adaptador y un pico de memoria de 15,283 GB durante el entrenamiento. La procedencia completa de las entradas de entrenamiento se declara incompleta. No se especifican numero de tokens, composicion del dataset ni si hubo RLHF o DPO. El paquete esta etiquetado como "Wave 3" y orientado especificamente a pointing y counting.
+Tampoco se dispone de datos sobre el entrenamiento: no se indica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o instruccion supervisada. La presencia de la etiqueta "vision" y del pipeline image-text-to-text confirma que el modelo procesa imagenes junto con texto, pero se desconoce el codificador visual empleado ni la resolucion de imagen soportada.
 
 ## Capacidades
 
-- Señalizacion de puntos sobre objetos en imagenes (pointing), mediante el metodo `predict_pointbench_points`.
-- Conteo de objetos en imagenes (counting).
-- Deteccion de objetos con cajas, evaluada con la metrica COCO Ref@50 (interseccion sobre union mayor o igual a 0,5).
-- Procesamiento image-text-to-text: acepta una imagen y una instruccion textual en ingles (por ejemplo, "Point to each cup.").
-- Integracion local en Apple Silicon mediante MLX, Transformers, PyTorch, NumPy y Pillow.
-- Checkpoint de reflexion local separado, sin servicio de razonamiento incluido.
-- No se documentan capacidades de tool calling, agentes, generacion de codigo, matematicas ni multilingues.
+- Generacion de texto a partir de imagenes y texto (pipeline image-text-to-text).
+- Procesamiento multimodal: entrada de imagen combinada con prompt textual.
+- Capacidades de razonamiento y generacion de texto derivadas de la base Qwen, segun la etiqueta "qwen4" (no confirmado en la informacion disponible).
+- Soporte de cuantizacion GGUF para inferencia en CPU y GPU de consumo.
+- Soporte de formato MLX para ejecucion en Apple Silicon.
+- No se confirma soporte de tool calling, function calling, agentes, modo thinking, audio ni capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Prototipado de pointing en imagenes sobre Mac con Apple Silicon: el paquete MLX permite cargar el adaptador y ejecutar `predict_pointbench_points` sobre imagenes locales para experimentar con señalizacion de objetos.
-- Conteo asistido en imagenes controladas: util para explorar la tarea de counting en escenarios con pocos objetos y condiciones similares a las del conjunto de evaluacion, aceptando la precision registrada del 58,67%.
-- Investigacion sobre adaptadores DoRA en vision-lenguaje: el paquete sirve como material de estudio para analizar el efecto de un adaptador de 82 millones de parametros sobre un padre cuantizado a 4 bits.
-- Reproduccion de evaluaciones historicas: con el padre compatible y las variables de entorno `MOONBURST_V3_SYSTEM2_DIR` y `MOONBURST_V3_ADAPTER_DIR`, se pueden intentar reproducir las rutas de benchmark documentadas, aunque el autor advierte que el paquete compacto no reproduce todas ellas.
-- Deteccion de objetos con cajas en imagenes cotidianas: el pipeline dual alcanzo 438/500 en COCO Ref@50, adecuado para experimentacion no critica.
-- Analisis de casos de fallo: el repositorio incluye `FAILURE_CASES.md`, util para estudiar donde falla el adaptador antes de plantear mejoras.
+- Descripcion automatica de imagenes en entornos locales: el modelo puede recibir una imagen y un prompt de texto y generar una descripcion, aprovechando el formato GGUF para ejecutarse en equipos sin GPU dedicada de gama alta.
+- Asistencia en Mac con Apple Silicon: al distribuirse en MLX, puede integrarse en aplicaciones nativas de macOS que requieran procesamiento de imagen y texto sin depender de la nube.
+- Prototipado de asistentes visuales: util para experimentar con pipelines image-text-to-text en investigacion, dado su licencia Apache 2.0 permisiva.
+- Clasificacion y etiquetado de imagenes con instrucciones en lenguaje natural: el modelo puede recibir una imagen y una pregunta concreta y devolver una respuesta textual, adecuado para tareas de anotacion asistida.
+- Extraccion de informacion de documentos escaneados: al combinar vision y texto, puede emplearse para transcribir o resumir contenido de capturas y documentos, siempre que la resolucion soportada lo permita (dato no disponible).
+- Evaluacion comparativa de tecnicas DoRA y cuantizacion GGUF: el modelo sirve como caso de estudio para investigadores interesados en adaptaciones de bajo rango sobre bases tipo Qwen.
+- Integracion en pipelines de inferencia local con llama.cpp u Ollama: el formato GGUF permite desplegarlo en entornos de desarrollo sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-Resultados registrados por el autor. Son resultados historicos del sistema completo, no del adaptador aislado.
-
-| Tarea | Correctos | Precision | Linea base zero-shot |
-|---|---:|---:|---:|
-| PointBench | 651/982 | 66,29% | 695/982 |
-| Counting subset | 115/196 | 58,67% | 123/196 |
-| COCO dual Ref@50 | 438/500 | 87,60% | 443/500 |
-
-En las tres metricas el sistema entrenado queda por debajo de su linea base zero-shot. El autor lo reconoce explicitamente en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entorno compatible con Apple Silicon y MLX; el paquete no esta pensado para CUDA.
-- Pico de memoria de entrenamiento registrado: 15,283 GB.
-- VRAM estimada para inferencia: no disponible; depende del modelo padre cuantizado a 4 bits, que no se incluye.
-- GPU recomendadas: no disponibles; el flujo documentado es local en Apple Silicon.
-- Cabe en GPU consumer: no confirmado; el requisito real es el padre de 4 bits mas el adaptador.
-- Despliegue: carga via `AutoModel.from_pretrained` con `trust_remote_code=True` y `local_files_only=True`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Espacio en disco: prever una segunda copia de los pesos durante la reconstruccion con `restore_weights.py`.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 24,8 GB, pero incluye multiples formatos (MLX y GGUF), por lo que no es posible inferir el tamano de un unico conjunto de pesos ni la VRAM necesaria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada. La disponibilidad de GGUF sugiere que podria ejecutarse en GPU de consumo con cuantizacion adecuada, pero no se especifican niveles ni requisitos.
+- Opciones de despliegue: MLX (libreria principal declarada) y GGUF (compatible con llama.cpp, Ollama y otros runners GGUF). No se confirma soporte de vLLM ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica el modelo padre ni modelos comparables de la misma categoria (pointing y counting con adaptadores sobre vision-lenguaje en MLX).
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo autonomo: requiere un padre cuantizado a 4 bits obtenido por separado y su procesador.
-- El ejemplo de integracion no ha sido revalidado contra una instalacion limpia del padre, segun el propio autor.
-- El paquete compacto no reproduce todas las rutas de benchmark.
-- El sistema entrenado rinde peor que la linea base zero-shot en PointBench, counting y COCO Ref@50.
-- La procedencia completa de los datos de entrenamiento se declara incompleta.
-- El autor advierte explicitamente de no usar el modelo para decisiones de emergencia.
-- No hay informacion sobre sesgos, idiomas soportados ni comportamiento multilingue.
-- Cero descargas y cero likes en el momento de la consulta; sin validacion independiente.
-- Uso comercial permitido por Apache 2.0, pero conviene revisar `THIRD_PARTY_NOTICES.txt` por creditos de datos de terceros.
-- El codigo de integracion debe revisarse antes de habilitarlo, tal como indica el autor.
+- Informacion tecnica muy escasa: no se publican parametros, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar su idoneidad para produccion.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que anade una dependencia de aprobacion manual.
+- Riesgo de alucinacion: no evaluado; al no haber benchmarks ni model card detallada, no se puede estimar la fiabilidad de las respuestas.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto e idioma: no disponible.
+- Licencia Apache 2.0: permite uso comercial, modificacion y distribucion, con obligacion de incluir aviso de licencia y atribucion. No obstante, al ser un modelo derivado de una base tipo Qwen (segun la etiqueta "qwen4"), conviene verificar las obligaciones heredadas de la licencia de la base original, dato no disponible.
+- El repositorio tiene muy poca traccion (45 descargas, 1 like) y fue creado y actualizado en un intervalo de dos dias, lo que sugiere un proyecto reciente y sin validacion comunitaria extensa.
+- La etiqueta "custom_code" implica que la carga del modelo puede requerir codigo personalizado con `trust_remote_code=True`, con el riesgo de seguridad asociado.
+- No se confirma que el modelo soporte tool calling ni agentes, por lo que no debe asumirse en disenos de produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Swight5/Moonburst-CTX-Vanguard-3.0
-- Discusiones: https://huggingface.co/Swight5/Moonburst-CTX-Vanguard-3.0/discussions
-- Casos de fallo: FAILURE_CASES.md (en el repositorio)
-- Licencia: LICENSE (en el repositorio)
-- Creditos de datos: THIRD_PARTY_NOTICES.txt (en el repositorio)
-- Pesos y digests: weights.json (en el repositorio)

@@ -2,88 +2,96 @@
 
 ## Resumen
 
-sodan/system-one-extraction-qwen2.5-7b es un ajuste fino (fine-tune) del modelo Qwen2.5-7B-Instruct de Alibaba, publicado por el usuario sodan en Hugging Face. El modelo está especializado en una única tarea: la extracción de información estructurada en formato JSON a partir de texto libre, siguiendo un esquema (schema) proporcionado en el prompt. Forma parte de lo que el autor denomina "System One Extraction Challenge", un marco de evaluación de extracción rápida y determinista.
+`sodan/system-one-extraction-qwen2.5-7b` es un ajuste fino mediante LoRA de `Qwen/Qwen2.5-7B-Instruct` orientado a la extraccion de datos estructurados: el modelo recibe un contexto y un esquema JSON y devuelve un unico objeto JSON minificado, sin prosa ni bloques de codigo. Lo publica el usuario `sodan` en Hugging Face como participante del System One Extraction Challenge, una competicion centrada en la extraccion de registros estructurados a partir de texto.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-7B-Instruct, con 7.615.616.512 parámetros totales en pesos bf16. No se trata de un modelo de propósito general: su comportamiento está deliberadamente restringido para devolver un único objeto JSON minificado, sin prosa adicional, y detenerse en el token especial `<|im_end|>`. Esto lo hace adecuado para pipelines de extracción donde la salida debe ser parseable de forma fiable.
+El checkpoint deriva de un modelo denso de 7.615.616.512 parametros (7,6B) con arquitectura Transformer Qwen2, ajustado con LoRA de rango 16 sobre las siete proyecciones y fusionado a bf16 para su distribucion en safetensors. El repositorio ocupa 15,2 GB y se carga con `transformers` estandar, sin necesidad de `trust_remote_code` ni de configuracion de cuantizacion.
 
-La relevancia actual del modelo radica en su enfoque de "system one": respuestas rápidas, directas y sin razonamiento intermedio extenso, orientadas a tareas de extracción de alta frecuencia y baja latencia. Se distribuye con licencia Apache 2.0, pesos safetensors en bf16 fragmentados en shards de 4 GB, y es compatible tanto con `transformers` como con vLLM sin necesidad de `trust_remote_code`.
+Su relevancia es acotada pero clara: sirve como referencia reproducible de un pipeline de extraccion schema-constrained con un modelo abierto de licencia Apache 2.0, y documenta de forma transparente que, en el unico conjunto de evaluacion disponible (30 registros de hilos de correo), no supera a su modelo base. Es un caso de estudio util sobre como evaluar y reportar honestamente un fine-tune de extraccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parámetros totales | 7.615.616.512 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada de Qwen2.5-7B-Instruct; no confirmada por el autor) |
-| Tipos de cuantización | Pesos publicados en bf16; no se documentan otras cuantizaciones oficiales |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso Qwen2 (familia Qwen2.5) |
+| Parametros totales | 7.615.616.512 (7,6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens de longitud maxima de secuencia durante el entrenamiento |
+| Tipos de cuantizacion | no disponible en el repositorio (pesos en bf16; admite cuantizacion posterior con herramientas estandar) |
+| Idiomas soportados | ingles unicamente (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16, shards de 4 GB) |
+| Formato de pesos | safetensors en bf16, fragmentados en shards de 4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint Qwen2.5-7B-Instruct, que emplea una arquitectura transformer decoder-only con atención causal estándar. El autor no documenta en la model card el proceso de entrenamiento: no se especifica el número de tokens de ajuste, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o SFT supervisado. Tampoco se detalla si el ajuste se realizó con LoRA y posterior fusión, o con entrenamiento completo de parámetros.
+El modelo parte de `Qwen/Qwen2.5-7B-Instruct`, un Transformer denso de 7,6B parametros con atencion causal estandar, y aplica un ajuste fino LoRA con rango 16, alpha 32, dropout 0,05 sobre las siete proyecciones de atencion y MLP. El adaptador se fusiona en los pesos base y se exporta en bf16, de modo que la inferencia no requiere cargar adaptadores ni librerias adicionales.
 
-La innovación técnica destacable no está en la arquitectura, sino en la restricción del comportamiento: el modelo sobreescribe la plantilla de chat del modelo base con una plantilla ChatML propia (`chat_template.jinja`), se detiene en `<|im_end|>` y está entrenado para emitir exclusivamente un objeto JSON minificado que cumple el esquema indicado en el prompt. Esto elimina la necesidad de post-procesado para eliminar prosa y reduce la tasa de fallos de parseo en pipelines de extracción. El autor menciona evaluación mediante un arnés propio denominado SOB (`sob/providers/vllm.py`) sobre el conjunto de práctica, pero no se aportan cifras en la información disponible.
+Los datos de entrenamiento son registros sinteticos de extraccion escritos en el formato del esquema SOB; la model card indica explicitamente que no se usaron registros SOB reales para entrenar este checkpoint. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. El ajuste se realizo antes de que se confirmaran las cadenas exactas de prompt del reto, por lo que el formato esperado se aproxima al del evaluador pero no es identico byte a byte.
+
+El repositorio incluye `chat_template.jinja`, identico byte a byte a la plantilla de `tokenizer_config.json`, y un `generation_config.json` que fija `eos_token_id` al token de fin de turno del chat (`<|im_end|>`, id 151645), `max_new_tokens` a 2048 y `do_sample` a `false`, de forma que una llamada a `model.generate()` sin argumentos produce una respuesta determinista que se detiene al cerrar el turno del asistente. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Extracción de información estructurada: genera un único objeto JSON minificado que se ajusta a un esquema proporcionado en el prompt.
-- Salida determinista: la model card recomienda `do_sample=False`, lo que favorece la reproducibilidad en producción.
-- Sin prosa: el modelo está entrenado para no emitir texto explicativo fuera del JSON.
-- Compatibilidad con vLLM y `transformers` sin `trust_remote_code`.
-- Plantilla de chat ChatML propia que sustituye a la del modelo base.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido; el ajuste parece orientado exclusivamente a la tarea de extracción.
-- Capacidades multilingües: no disponibles (no documentadas por el autor).
+- Generacion de texto con salida restringida a un unico objeto JSON minificado, sin prosa ni vallas de codigo.
+- Extraccion de campos conforme a un esquema JSON proporcionado en el prompt (schema-constrained extraction).
+- Modo conversacional mediante plantilla de chat con roles system, user y assistant.
+- Generacion determinista por defecto (`do_sample=false`), adecuada para tareas de extraccion donde la reproducibilidad importa.
+- Procesamiento de entradas de hasta 8192 tokens.
+- No soporta vision ni audio: consume texto OCR y transcripciones, no imagenes ni audio.
+- No se documenta soporte de tool calling, function calling, modo de razonamiento extendido ni capacidades de agentes multi-paso.
+- Capacidad multilingue no disponible: la model card declara ingles unicamente.
 
 ## Casos de uso
 
-- Extracción de entidades en pipelines de datos: dado un texto libre y un esquema JSON, el modelo devuelve las entidades solicitadas (personas, organizaciones, fechas) en un formato directamente parseable, sin necesidad de limpieza posterior.
-- Procesamiento de documentos en lote: integrado en un pipeline con vLLM, permite procesar grandes volúmenes de documentos con baja latencia gracias a la generación determinista y a la ausencia de razonamiento intermedio.
-- Normalización de formularios y correos: el modelo puede convertir correos o formularios semiestructurados en registros JSON con campos fijos, adecuado para sistemas de gestión documental.
-- Enriquecimiento de bases de datos: extracción de campos concretos (importes, direcciones, identificadores) de descripciones textuales para poblar tablas estructuradas.
-- Preprocesado para RAG: extracción de metadatos estructurados (título, autor, fecha, temas) de fragmentos de texto antes de indexarlos en un sistema de recuperación.
-- Clasificación con esquema: dado un esquema con un campo categórico, el modelo puede actuar como clasificador restringido devolviendo la categoría en JSON, útil en moderación o triaje.
-- Integración en APIs de extracción: al ser compatible con TGI y vLLM, puede desplegarse como endpoint compatible con la API de OpenAI para servir extracciones bajo demanda.
+- Extraccion de entidades y campos desde hilos de correo: el modelo recibe el texto del hilo y un esquema JSON y devuelve un objeto con los campos solicitados, util para poblar bases de datos o CRMs a partir de bandejas de entrada.
+- Procesamiento de documentos con OCR: al consumir texto OCR, puede extraer campos estructurados de facturas, contratos o formularios digitalizados una vez aplicado el OCR aguas arriba.
+- Normalizacion de transcripciones: a partir de transcripciones de reuniones o llamadas, genera registros JSON con acuerdos, participantes o acciones, siempre que la transcripcion se suministre como texto.
+- Pipelines de ingesta de datos: integrado en un ETL que llame al modelo por lotes y valide la salida con un parser JSON, con reintento o descarte cuando el parseo falle.
+- Generacion de datasets sinteticos etiquetados: el modelo puede producir registros estructurados a partir de contextos de ejemplo para construir conjuntos de entrenamiento o evaluacion de otros extractores.
+- Evaluacion comparativa de fine-tunes: sirve como linea base reproducible en experimentos sobre extraccion schema-constrained, dado que la model card publica tasas de parseo y precision de valores frente al modelo base.
+- Prototipado de asistentes de consulta estructurada: en un chat con system prompt que exija JSON, puede responder preguntas sobre un contexto devolviendo la respuesta en un esquema fijo para consumo programatico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación con el arnés SOB sobre el conjunto de práctica, pero no incluye cifras concretas (ni MMLU, ni HumanEval, ni métricas de exactitud de esquema).
+Los unicos datos publicados son los registrados durante el entrenamiento del adaptador, medidos antes del trabajo posterior de formato de prompt, sobre un split de practica de 30 registros de hilos de correo. La precision de valores se define como coincidencia exacta a nivel de hoja.
+
+| Split | Registros | Tasa de parseo JSON | Precision de valores | Respuesta perfecta |
+|---|---|---|---|---|
+| Practice set, solo hilos de correo | 30 | 0,500 | 0,245 | 0,033 |
+| Qwen2.5-7B-Instruct base (mismos 30 registros) | 30 | 0,567 | 0,263 | no disponible |
+
+La model card advierte que la diferencia entre 0,245 y 0,263 esta dentro del ruido para un conjunto de ese tamano y que este checkpoint no supera a su modelo base en el split de practica. No hay resultados publicados de MMLU, HumanEval, GSM8K ni de otros benchmarks generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 15,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 18-24 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB para pesos.
-- VRAM estimada en cuantización de 4 bits: en torno a 4,5-5 GB para pesos.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en producción con vLLM; RTX 4090 (24 GB) para bf16 en una sola GPU.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bf16; en RTX 3090 (24 GB) también; en GPUs de 16 GB requeriría cuantización a 8 bits o inferior.
-- Opciones de despliegue: `transformers`, vLLM (soporte confirmado por el autor), TGI (tag `text-generation-inference` presente), endpoints compatibles con la API de OpenAI. No se documenta soporte oficial de llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 15,2 GB de pesos mas el overhead de activaciones y cache KV, en torno a 16-18 GB para secuencias moderadas; con cuantizacion de 8 bits baja a unos 8-9 GB y con 4 bits a unos 5-6 GB, aunque el repositorio no publica checkpoints cuantizados.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para bf16 con contexto largo; una RTX 4090 de 24 GB es suficiente para bf16 con secuencias cortas y para cuantizacion en 8 o 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bf16 con margen ajustado, y en GPUs de 12-16 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: `transformers` (metodo documentado en la model card), vLLM (soportado segun la model card), y en principio llama.cpp, Ollama o TGI tras convertir los pesos a GGUF o al formato del servidor, aunque estos ultimos no estan documentados por el autor. El tag `text-generation-inference` y `endpoints_compatible` figura en los metadatos del Hub.
+- Latencia y throughput: no disponibles. La generacion por defecto es determinista con `max_new_tokens=2048`, lo que acota el coste maximo por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sodan/system-one-extraction-qwen2.5-7b | 7,6 B | No disponible | Extracción JSON con esquema | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 32.768 tokens (según el modelo base) | Propósito general, instrucciones | Apache 2.0 | Hugging Face |
-| Mistral-7B-Instruct | 7,2 B | 32.000 tokens | Propósito general, instrucciones | Apache 2.0 | Hugging Face |
-| Llama-3.1-8B-Instruct | 8,0 B | 128.000 tokens | Propósito general, instrucciones | Llama 3.1 Community License | Hugging Face |
+| sodan/system-one-extraction-qwen2.5-7b | 7,6B | 8192 tokens (entrenamiento) | Fine-tune LoRA para extraccion JSON schema-constrained | Apache 2.0 | Hugging Face, 138 descargas |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | 32768 tokens (modelo base de la familia Qwen2.5) | Instrucciones generales, sin especializacion en extraccion | Apache 2.0 | Hugging Face |
+| Modelos de extraccion JSON de la familia Qwen2.5 ajustados por terceros | 7B tipicamente | variable | Fine-tunes comunitarios para salida estructurada | variable | Hugging Face |
 
-El modelo de sodan se diferencia de los anteriores por su especialización en extracción JSON con esquema y por su comportamiento restringido (sin prosa, determinista). Frente al Qwen2.5-7B-Instruct base, sacrifica generalidad a cambio de mayor fiabilidad en la tarea de extracción, aunque no se dispone de métricas que cuantifiquen esa mejora.
+La comparacion directa disponible es con su propio modelo base: en los 30 registros de practica, el fine-tune obtiene 0,500 de parseo JSON y 0,245 de precision de valores frente a 0,567 y 0,263 del base, es decir, no mejora al base en esa medicion. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está ajustado para extracción JSON; su rendimiento en tareas generales de conversación, código o matemáticas puede degradarse respecto al modelo base.
-- Riesgo de alucinación: como todo modelo generativo, puede inventar valores para campos del esquema cuando la información no está presente en el texto; no se documenta ningún mecanismo de abstención.
-- Sin datos de entrenamiento ni evaluación pública: no se puede verificar la calidad del ajuste ni el grado de sobreajuste al conjunto de práctica del autor.
-- Contexto no confirmado: aunque el modelo base soporta ventanas largas, el autor no documenta la longitud de contexto efectiva tras el ajuste.
-- Idiomas no documentados: no se especifica si el ajuste conserva el multilingüismo del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las obligaciones heredadas del modelo base Qwen2.5-7B-Instruct (también Apache 2.0).
-- Advertencia de producción: al ser un modelo con 0 descargas y 0 likes en el momento de la ficha, no hay evidencia de uso en producción ni validación externa; se recomienda evaluar exhaustivamente antes de desplegarlo.
-- La plantilla de chat propia sustituye a la del modelo base; usar la plantilla original puede producir salidas incorrectas.
+- El checkpoint se entreno antes de confirmar las cadenas exactas de prompt del reto, por lo que espera un formato de prompt cercano pero no identico al que envia el evaluador; esto puede degradar el rendimiento en produccion si no se replica el formato de entrenamiento.
+- El unico dato held-out es el split de practica de 30 registros, insuficiente para conclusiones estadisticas solidas; la propia model card reconoce que la diferencia con el modelo base esta dentro del ruido.
+- Solo ingles y solo texto: no procesa imagenes ni audio, y no se garantiza comportamiento en otros idiomas.
+- Las entradas de mas de 8192 tokens se truncan en el runner, no en los pesos; los registros largos pueden perder informacion relevante.
+- Riesgo de alucinacion en campos del esquema: la extraccion puede rellenar valores plausibles pero incorrectos, y la tasa de respuesta perfecta medida es de 0,033, muy baja.
+- La tasa de parseo JSON de 0,500 implica que la mitad de las salidas no son JSON valido en el split medido; cualquier uso en produccion requiere validacion y reintentos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del reto y del modelo base Qwen2.5-7B-Instruct, tambien Apache 2.0.
+- El modelo no documenta soporte de tool calling ni de agentes; no debe asumirse su funcionamiento en flujos que dependan de esas capacidades.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sodan/system-one-extraction-qwen2.5-7b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este checkpoint.

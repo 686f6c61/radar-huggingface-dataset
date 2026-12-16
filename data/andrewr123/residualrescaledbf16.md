@@ -2,99 +2,98 @@
 
 ## Resumen
 
-`ResidualRescaledBF16` (denominado `CSP-BF16-IR` por su autor, Andrew Rober Fouad Samy / BytesGlue) no es un modelo de lenguaje generativo, sino un *framework* de refinamiento numérico en precisión mixta para solvers de difusión y *flow matching* en tiempo continuo. Resuelve un problema concreto de la pila de aceleradores modernos: los Tensor Cores `BF16` solo ofrecen 7 bits de mantisa (ε_bf16 = 2⁻⁸), lo que provoca un estancamiento fijo de los solvers ODE/Diffusion estándar (DDIM, DPM-Solver-2, ParaDiGMS) cuando las actualizaciones de trayectoria caen por debajo de 2⁻⁷‖X‖, es decir, en torno a 2,1e-3 de error relativo L2 y 38–46 dB de PSNR.
+`ResidualRescaledBF16` (también referido como `CSP-BF16-IR`) es un trabajo de investigación sobre análisis numérico y precisión mixta aplicado a la generación de imágenes por difusión y flow-matching. Lo desarrolla Andrew Rober Fouad Samy (BytesGlue) y se publica en Hugging Face bajo el identificador `AndrewR123/ResidualRescaledBF16` con licencia MIT. No es un modelo generativo entrenado de propósito general, sino un método y una implementación de referencia (solvers, kernels PTX y modelos DiT/UNet de prueba) que busca romper el "techo de mantisa de 7 bits" del `BF16` en solvers continuos de ODE, difusión y flow-matching.
 
-La propuesta combina dos técnicas: un *rescalado residual antípoda* con checkpoints espectrales de Clenshaw–Curtis que eleva correcciones sub-mantisa al rango óptimo de `BF16` mediante pares simétricos X_k ± s_c R_k empaquetados en una única llamada a Tensor Cores, y una *desingularización en tiempo raíz* z = √τ para eliminar la amplificación de ruido de cuantización (152,2×) que aparece en paneles de alto ruido de modelos de difusión con preservación de varianza (VP).
+El problema que aborda es concreto: los Tensor Cores `BF16` tienen una mantisa de 7 bits (espaciado máquina `2^-7 ≈ 7.81e-3`), lo que provoca que solvers como DDIM, DPM-Solver-2 o ParaDiGMS se estanquen en un error relativo `L2` de aproximadamente `2.1e-3` (38–46 dB PSNR). El autor propone dos técnicas: (1) reescalado residual antipodal con checkpoints espectrales de Volterra en `FP32` que, empaquetados en una única llamada `[2M, d]` a Tensor Cores `BF16`, logran precisión cercana a `FP32` (`9.37e-08`) sin cirugía intralayer ni particionado de matrices de Ozaki; y (2) desingularización en tiempo raíz `z = sqrt(tau)` para paneles de alto ruido, donde dividir predicciones `BF16` por `alpha_T ≈ 6.57e-3` amplifica el ruido de cuantización `152.2x`.
 
-El resultado, según el autor, es que capas DiT SwiGLU sin modificar de 7 bits `BF16` (46,91M de parámetros) alcanzan precisión IEEE-FP32 (9,37e-08) con una aceleración de 44,2× frente a RK4 FP32 con CUDAGraph y 512 NFE en una NVIDIA GB10, y que el techo de ~46 dB en `google/ddpm-cifar10-32` se rompe hasta 69,69 dB. El repositorio se publica bajo licencia MIT y está orientado a investigadores que trabajan en inferencia de difusión de alta precisión sobre hardware Blackwell.
+La relevancia actual es metodológica: demuestra que es posible obtener precisión de `FP32` en solvers de flow-matching usando aritmética `BF16`, con aceleraciones reportadas de hasta `44.2x` frente a RK4 en `FP32` con `CUDAGraph` sobre NVIDIA GB10, y con resultados de PSNR que superan el techo de `BF16` en `google/ddpm-cifar10-32` y `google/ddpm-celebahq-256`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; framework de refinamiento numérico (Volterra–Newton espectral, Clenshaw–Curtis, desingularización z=√τ) sobre solvers de difusión/flow matching |
-| Parámetros totales | No aplica al framework; los modelos de prueba empleados son DiT SwiGLU de 46,9M, DiT 2D Glyph de 34,7M, DDPM CIFAR-10 de 35,75M y DDPM CelebA-HQ-256 de 113,67M |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantización | Precisión mixta `BF16` (7 bits de mantisa) con correcciones `FP32`; no se documentan cuantizaciones enteras |
-| Idiomas soportados | No aplica / no disponible |
+| Arquitectura | No es un transformer ni un modelo generativo único: es un método numérico (solvers de ODE/difusión/flow-matching) con implementaciones de referencia de DiT SwiGLU (`46.9M` params), DiT 2D Glyph (`34.7M` params) y evaluación sobre UNets de difusión preentrenados (`35.75M` y `113.67M`) |
+| Parametros totales | No disponible como modelo único; los modelos de prueba reportados son `46.9M` (DiT SwiGLU), `34.7M` (DiT 2D Glyph), `35.75M` (`google/ddpm-cifar10-32`) y `113.67M` (`google/ddpm-celebahq-256`) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica; es generación de imagen incondicional) |
+| Tipos de cuantizacion | No disponible; el método opera en `BF16` mixto con checkpoints `FP32`, no es un esquema de cuantización de pesos |
+| Idiomas soportados | No disponible (no aplica; pipeline de generación de imagen incondicional) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el repositorio contiene código Python/PyTorch y kernels PTX, no pesos preentrenados) |
+| Formato de pesos | No disponible (repositorio de código PyTorch con kernels PTX; no se listan checkpoints de pesos publicados) |
 
 ## Arquitectura y entrenamiento
 
-El framework no entrena un modelo propio: opera sobre modelos de difusión preentrenados (VP schedules) y sobre DiT/UNet existentes, inyectando precisión efectiva sin cirugía intralayer ni *splitting* de matrices de Ozaki. Su núcleo son dos componentes. El primero es el *Antipodal Residual Rescaling* (Teoremas 1–2): evalúa checkpoints espectrales de defecto de Volterra R_k en `FP32` disperso y los reescala dinámicamente con s_c = σ_c‖X_k‖/‖R_k‖, σ_c = 2⁻³ = 0,125 = Θ(ε_bf16^(1/3)), empaquetando el par X_k ± s_c R_k en una sola llamada `[2M, d]` a Tensor Cores `BF16`. La simetría antípoda cancela el término cuadrático de Hessiano D²V_θ(X_k)[R_k, R_k] sin FLOPs adicionales, lo que reduce el error JVP de una pasada de 14,12% a 4,46% (3,68×). El segundo es la *High-Noise Root-Time Desingularization* (Teorema 3 y Proposición 3): sustituye la variable temporal por z = √τ y aplica un horizonte Nyquist sin(999τ), eliminando la amplificación 1/α_T ≈ 152,2× en paneles con SNR ≤ 1.
+El repositorio implementa un solver numérico para flujos generativos en tiempo continuo, no un modelo entrenado desde cero. La pieza central es el reescalado residual antipodal: en cada checkpoint se evalúa un defecto espectral de Volterra `R_k` en `FP32` mediante cuadratura de Clenshaw–Curtis, y se construyen pares simétricos `X_k ± s_c R_k` con `s_c = sigma_c ||X_k|| / ||R_k||` y `sigma_c = 2^-3 = 0.125`, empaquetados en una sola llamada `[2M, d]` a Tensor Cores `BF16`. La simetría antipodal cancela el término cuadrático de Hessian `D^2 V_theta(X_k)[R_k, R_k]` sin FLOPs adicionales, lo que según el autor reduce el error de JVP de un barrido de `14.12%` a `4.46%` (`3.68x`) y lleva capas SwiGLU DiT `BF16` de 7 bits a precisión `9.37e-08` en `IEEE-FP32`.
 
-El repositorio incluye kernels PTX 8.0 con JIT (con *fallback* CPU para CI), operadores exactos Clenshaw–Curtis y exp(−λ), QR CGS2 con aceleración de Anderson, un UNet2DModel compatible con Diffusers 0.0.4 (32×32 y 256×256 con `strict=True`) y una suite de verificación determinista (`verify_all.py`). No se documenta el número de tokens ni composición de dataset porque no hay entrenamiento de un modelo base; los "datos de entrenamiento" son los modelos preentrenados sobre los que se evalúa.
+La segunda innovación es la desingularización en tiempo raíz `z = sqrt(tau)` con horizonte de Nyquist `sin(999 tau)` (Teorema 3 y Proposición 3), que elimina la amplificación `1/alpha_T = 152.2x` del ruido de cuantización `BF16` en paneles de alto ruido (`SNR <= 1`). El código incluye kernels PTX 8.0 JIT (`ptx_kernels.py`), operadores de Clenshaw–Curtis y `exp(-lambda)` con Anderson CGS2-QR (`volterra_chebyshev.py`), y helpers de `CUDAGraph` (`csp_bf16_solver.py`). No se detalla en la información disponible el dataset de entrenamiento ni si hubo RLHF/DPO, porque el trabajo no entrena un modelo base: evalúa solvers sobre modelos de difusión preentrenados (`google/ddpm-cifar10-32`, `google/ddpm-celebahq-256`) y sobre DiTs sintéticos de prueba.
 
 ## Capacidades
 
-- Acelerar solvers de difusión y flow matching en `BF16` sin degradar la precisión numérica por debajo de `FP32`.
-- Romper el techo de estancamiento de mantisa de 7 bits en Tensor Cores `BF16` (superar el límite de ~46 dB de PSNR).
-- Refinamiento iterativo tipo Volterra–Newton con checkpoints espectrales de Clenshaw–Curtis.
-- Desingularización en tiempo raíz (z = √τ) para paneles de alto ruido (SNR ≤ 1) en modelos VP.
-- Integración con UNet2DModel de Diffusers (32×32 y 256×256) y con DiT SwiGLU.
-- Ejecución con CUDAGraph y kernels PTX 8.0 JIT sobre NVIDIA GB10 y RTX 5060 (verificados por el autor).
-- No soporta generación de texto, tool calling, agentes, visión ni audio: no es un modelo de lenguaje ni multimodal.
+- Generación de imagen incondicional mediante solvers continuos de difusión y flow-matching (pipeline declarado: `unconditional-image-generation`).
+- Refinamiento numérico de alta precisión sobre predicciones `BF16`: el método `CSP-BF16-IR` reporta precisión cercana a `FP32` (`9.37e-08`) en capas SwiGLU DiT `BF16`.
+- Desingularización de paneles de alto ruido (`SNR <= 1`) mediante cambio de variable `z = sqrt(tau)`.
+- Integración con `CUDAGraph` y kernels PTX 8.0 para ejecución en GPU NVIDIA (verificado en GB10 y RTX 5060 según la model card).
+- Evaluación zero-shot sobre UNets de difusión preentrenados de distinta dimensionalidad (`64x` de escala de píxeles entre CIFAR-10-32 y CelebA-HQ-256) con `sigma_c = 0.125` fijo.
+- No se reportan capacidades de texto, código, matemáticas, visión, tool calling, agentes, multilingüismo ni modos de razonamiento, porque el pipeline es de generación de imagen incondicional.
 
 ## Casos de uso
 
-- **Inferencia de difusión de alta fidelidad en producción**: sustituir solvers `FP32` por `CSP-BF16-IR` para obtener precisión cercana a `FP32` (9,37e-08 en DiT de 46,9M) con 44,2× menos tiempo que RK4 FP32 con CUDAGraph y 512 NFE, reduciendo coste de GPU en pipelines de generación de imágenes.
-- **Generación de imágenes en CIFAR-10 con calidad superior al techo BF16**: el solver eleva el PSNR de 46,02 dB (techo `BF16`) a 69,69 dB en `google/ddpm-cifar10-32`, útil para investigación en muestreo de difusión que necesita métricas de fidelidad por encima de lo que permite `BF16` estándar.
-- **Despliegue zero-shot en resoluciones mayores**: con σ_c = 0,125 fijo se obtiene 50,10 dB en `google/ddpm-celebahq-256` (UNet de 113,67M, 256×256, D=196.608), lo que permite reutilizar el mismo solver al escalar de 32×32 a 256×256 sin reajustar hiperparámetros.
-- **Aceleración de flow matching en 2D**: en el experimento 2D Glyph OT-CFM (34,7M) logra 70,25 dB en 6,40 ms frente a 54,01 dB en 9,03 ms de ParaDiGMS-128, adecuado para prototipado rápido de modelos de flujo con requisitos estrictos de PSNR.
-- **Investigación en aritmética de precisión mixta**: el repositorio sirve como banco de pruebas reproducible (suite `verify_all.py`, scripts por *stage*) para estudiar límites de mantisa `BF16` en Tensor Cores y validar técnicas de rescalado residual.
-- **Sustitución de solvers en código Diffusers existente**: al incluir un `UNet2DModel` compatible con Diffusers 0.0.4 y helpers de CUDAGraph, se puede integrar en pipelines de difusión ya existentes sin reescribir el modelo.
-- **Evaluación comparativa de solvers**: los scripts por *stage* (A–E) permiten reproducir las comparativas frente a DDIM, DPM-Solver-2 y ParaDiGMS en las mismas condiciones de hardware.
+- Aceleración de inferencia en difusión con precisión `FP32` efectiva: usar `CSP-BF16-IR` como solver sobre un UNet o DiT preentrenado para obtener PSNR equivalente a `FP32` con aritmética `BF16` en Tensor Cores, reduciendo el coste frente a RK4 en `FP32` (el autor reporta `44.2x` de aceleración en un DiT SwiGLU de `46.9M` parámetros).
+- Investigación en análisis numérico de solvers de ODE: el repositorio sirve como banco de pruebas reproducible para medir el error de JVP, curvas V de perturbación y leyes de escalado de precisión en `BF16`.
+- Generación de imágenes incondicionales de bajo coste en hardware consumer: la model card indica verificación en RTX 5060, lo que sugiere uso en GPUs de gama consumer para experimentos de generación con solvers de alta precisión.
+- Reproducción de experimentos de flow-matching continuo: los scripts de `csp_bf16_solver.py` permiten ejecutar los escenarios Stage A–E (DiT JVP V-Curve, DiT SwiGLU `S=512`, Glyph OT-CFM, DDPM CIFAR-10-32 y CelebA-HQ-256).
+- Evaluación comparativa de solvers: permite contrastar `ParaFlow-BF16`, `CSP-BF16-IR`, `ParaDiGMS` y `DDIM-250` bajo las mismas condiciones de hardware y métricas de PSNR/tiempo.
+- Integración en pipelines de generación con `CUDAGraph`: los helpers de grafo CUDA permiten capturar el solver para despliegue de baja latencia en producción cuando se dispone de un modelo de difusión compatible.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card del autor (medidos en NVIDIA GB10 Grace Blackwell). No se han verificado de forma independiente.
+Resultados reportados por el autor en la model card (hardware NVIDIA GB10 Grace Blackwell):
 
-| Stage y modelo | Baseline | ParaFlow-BF16 (BF16 puro) | CSP-BF16-IR | Ganancia |
+| Escenario y modelo | Baseline | `ParaFlow-BF16` | `CSP-BF16-IR` | Ganancia clave |
 |---|---|---|---|---|
-| A: DiT 46,9M JVP V-Curve | BF16 sin escalar: 162× err; Fwd 14,12% | — | 4,46% JVP err (σ*=0,125) | 3,68× vs. Forward SP |
-| B: DiT SwiGLU 46,9M (S=512) | CG-RK4 FP32: 468,3 ms (2,85e-07); ParaDiGMS: 2,10e-03 | 2,76 ms (170× speedup) | 10,59 ms @ 9,37e-08 | 44,2× más rápido y 3,0× más limpio que FP32 RK4 |
-| C: 2D Glyph OT-CFM 34,7M | CG ParaDiGMS-128: 9,03 ms @ 54,01 dB | 2,70 ms @ 50,73 dB | 6,40 ms @ 70,25 dB | Más rápido y +16,24 dB vs. ParaDiGMS |
-| D: ddpm-cifar10-32 (35,8M) | Techo BF16: 46,02 dB; IEEE DDIM-250: 3020 ms | 146,4 ms @ 46,97 dB | 729,6 ms @ 69,69 dB | +23,7 dB sobre el techo BF16 (86,08 dB vs. colocación exacta) |
-| E: ddpm-celebahq-256 (113,7M, 256×256) | ParaDiGMS: 26,46 dB; DPM2-100 BF16: 25,65 dB | 8569 ms @ 25,60 dB | 40323 ms @ 50,10 dB | Escalado 64× en píxeles con σ_c=0,125 sin cambios |
+| Stage A: DiT `46.9M`, JVP V-Curve | `BF16` sin escalar: `162x` error; Fwd `14.12%` | — | `4.46%` error JVP (`sigma* = 0.125`) | `3.68x` vs. Forward SP |
+| Stage B: DiT SwiGLU `46.9M` (`S=512`) | `CG-RK4 FP32`: `468.3 ms` (`2.85e-07`); `ParaDiGMS`: `2.10e-03` | `2.76 ms` (`170x` speedup) | `10.59 ms` a `9.37e-08` | `44.2x` más rápido y `3.0x` más limpio que RK4 `FP32` |
+| Stage C: Glyph OT-CFM 2D `34.7M` | `CG ParaDiGMS-128`: `9.03 ms` a `54.01 dB` | `2.70 ms` a `50.73 dB` | `6.40 ms` a `70.25 dB` | Más rápido y `+16.24 dB` vs. `ParaDiGMS` |
+| Stage D: `google/ddpm-cifar10-32` (`35.8M`) | Techo `BF16`: `46.02 dB`; `IEEE DDIM-250`: `3020 ms` | `146.4 ms` a `46.97 dB` | `729.6 ms` a `69.69 dB` | `+23.7 dB` sobre el techo `BF16` (`86.08 dB` vs. colocación exacta) |
+| Stage E: `google/ddpm-celebahq-256` (`113.7M`, `256x256`) | `ParaDiGMS`: `26.46 dB`; `DPM2-100 BF16`: `25.65 dB` | `8569 ms` a `25.60 dB` | `40323 ms` a `50.10 dB` | Escalado `64x` en píxeles con `sigma_c = 0.125` sin cambios |
+
+No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) en la información disponible, porque el trabajo no evalúa un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explícita; el framework opera sobre modelos de 34,7M a 113,67M de parámetros, por lo que la huella es la del modelo base más los buffers `FP32` de checkpoints espectrales (no cuantificados en la información disponible).
-- **GPU verificadas por el autor**: NVIDIA GB10 (Grace Blackwell Superchip) y RTX 5060.
-- **GPU recomendadas**: al depender de kernels PTX 8.0 y Tensor Cores `BF16`, requiere arquitecturas Blackwell o compatibles con PTX 8.0; no se documenta soporte para A100, H100 ni RTX 4090.
-- **Consumer GPU**: sí, según el autor se ha verificado en RTX 5060; no se detalla el rendimiento en esa GPU.
-- **Despliegue**: PyTorch con kernels PTX JIT, CUDAGraph y *fallback* CPU para CI; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de framework).
-- **Latencia y throughput**: ver tabla de benchmarks (Stage B: 10,59 ms para CSP-BF16-IR frente a 468,3 ms de RK4 FP32; Stage D: 729,6 ms frente a 3020 ms de DDIM-250 IEEE).
+- VRAM estimada para inferencia: no disponible de forma explícita; los modelos de prueba van de `34.7M` a `113.67M` parámetros, lo que en `BF16` supone del orden de decenas a centenares de MB de pesos, pero el consumo real depende del tamaño de lote y de las activaciones del solver.
+- GPUs recomendadas: NVIDIA GB10 (Grace Blackwell Superchip) como plataforma principal de benchmarks y NVIDIA RTX 5060 como plataforma verificada según la model card.
+- Cabe en GPU consumer: sí, la model card indica verificación en RTX 5060.
+- Opciones de despliegue: PyTorch con kernels PTX 8.0 JIT y `CUDAGraph`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este pipeline de generación de imagen.
+- Latencia y throughput: reportados en la tabla de benchmarks (por ejemplo, `2.76 ms` para `ParaFlow-BF16` y `10.59 ms` para `CSP-BF16-IR` en Stage B sobre GB10; `729.6 ms` en CIFAR-10-32 y `40323 ms` en CelebA-HQ-256 para `CSP-BF16-IR`).
 
 ## Comparativa con modelos similares
 
-| Framework / solver | Tipo | Precisión efectiva | PSNR (CIFAR-10) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| **CSP-BF16-IR (este)** | Refinamiento espectral Volterra–Newton en BF16 | ~FP32 (9,37e-08 en DiT 46,9M) | 69,69 dB | MIT | Hugging Face + GitHub |
-| ParaDiGMS | Picard iterativo en ventana deslizante | Limitada por mantisa BF16 | ~46 dB (techo BF16) | No disponible en la información | Referencia académica |
-| DPM-Solver-2 | Solver ODE de segundo orden | BF16 estándar | 25,65 dB (celebahq-256, 100 pasos) | No disponible en la información | Implementaciones varias |
-| DDIM-250 | Solver determinista estándar | IEEE (FP32) | 3020 ms en CIFAR-10 (referencia temporal) | No disponible en la información | Ampliamente disponible |
+| Método / solver | Tipo | Precisión efectiva reportada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `ResidualRescaledBF16` (`CSP-BF16-IR`) | Solver de flow-matching/difusión con reescalado residual antipodal | `9.37e-08` en DiT SwiGLU `BF16`; `69.69 dB` en CIFAR-10-32 | MIT | Repositorio GitHub y ficha de Hugging Face |
+| `ParaDiGMS` | Iteración de Picard en ventana deslizante | Error `L2` relativo `~2.10e-03` (techo `BF16`) | No disponible en la información | Método publicado; referencia en el paper |
+| `DDIM` / `DPM-Solver-2` en `BF16` | Solvers secuenciales de difusión | Techo `BF16` `~46 dB` PSNR | No disponible en la información | Implementaciones estándar en bibliotecas de difusión |
+| RK4 en `FP32` con `CUDAGraph` | Integrador clásico de alta precisión | `2.85e-07` en Stage B | No disponible en la información | Implementación de referencia del propio paper |
 
-No se dispone de comparativas con otros frameworks de precisión mixta (p. ej. Ozaki splitting) más allá de las menciones cualitativas de la model card.
+La comparativa se limita a solvers numéricos, no a modelos generativos alternativos, porque el objeto del trabajo es el método de integración y no un modelo base concreto.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de lenguaje**: no genera texto, no soporta tool calling, agentes, visión ni audio; la ficha se ha adaptado porque la estructura estándar no encaja con un framework numérico.
-- **Resultados no verificados de forma independiente**: todas las cifras proceden de la model card del autor; no hay publicaciones revisadas por pares citadas en la información disponible más allá de los PDFs del propio repositorio.
-- **Dependencia de hardware específico**: verificado solo en NVIDIA GB10 y RTX 5060; requiere PTX 8.0 y Tensor Cores `BF16`, lo que puede excluir GPUs anteriores.
-- **Sesgo de evaluación**: las pruebas se limitan a modelos pequeños (34,7M–113,67M) y a datasets de imagen (CIFAR-10, CelebA-HQ 256, glifos 2D); no se documenta comportamiento en modelos de difusión de gran escala (p. ej. Stable Diffusion).
-- **Riesgo de alucinación**: no aplica en el sentido habitual, pero el framework no corrige errores conceptuales del modelo base, solo el error de cuantización numérica.
-- **Licencia MIT**: permite uso comercial, pero el autor no ofrece garantías; los modelos base sobre los que se aplique conservan sus propias licencias.
-- **Sin pesos publicados**: el repositorio contiene código, no checkpoints; el usuario debe aportar su propio modelo de difusión.
-- **Caveat de producción**: el *fallback* CPU existe solo para CI; el rendimiento real depende del JIT de PTX y de CUDAGraph, con posible sobrecoste de compilación en el primer arranque.
+- El repositorio no publica checkpoints de pesos entrenados: es un método y una implementación de solvers, no un modelo listo para usar en producción sin un modelo de difusión subyacente.
+- Los benchmarks reportados son del propio autor y se han obtenido en hardware específico (NVIDIA GB10 y RTX 5060); no hay verificación independiente en la información disponible.
+- El pipeline es de generación de imagen incondicional: no soporta texto, código, tool calling ni agentes.
+- El método depende de kernels PTX 8.0 y `CUDAGraph`, lo que limita su portabilidad a GPUs NVIDIA compatibles; existe un fallback de CPU para CI según la estructura del repositorio, pero no se detalla su rendimiento.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en dominios distintos a los evaluados (CIFAR-10-32, CelebA-HQ-256, Glyph OT-CFM).
+- No se dispone de información sobre sesgos, riesgo de alucinación o limitaciones idiomáticas porque el modelo no procesa lenguaje.
+- La fecha de creación de la ficha en Hugging Face es `2026-11-25` y las descargas y likes son 0, lo que indica que el trabajo no cuenta con validación de la comunidad en el momento de la consulta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AndrewR123/ResidualRescaledBF16
-- GitHub del autor: https://github.com/AndrewRober
-- Paper (camera-ready): `paper/main.pdf` dentro del repositorio
-- Paper (revisión doble ciego): `paper/main_anonymous_review.pdf` dentro del repositorio
-- Informe de resultados: `RESULTS_REPORT.md` dentro del repositorio
-- Suite de verificación: `scripts/verify_all.py` dentro del repositorio
+- Repositorio GitHub: https://github.com/AndrewRober/ResidualRescaledBF16
+- Portal de investigación: https://andrewrober.github.io/papers/residual-rescaled-bf16/
+- Paper PDF (camera-ready): https://andrewrober.github.io/papers/residual-rescaled-bf16.pdf
+- Paper PDF (revisión anónima): https://github.com/AndrewRober/ResidualRescaledBF16/releases/download/v1.0.0/main_anonymous_review.pdf
+- Perfil del autor en GitHub: https://github.com/AndrewRober
+- Publicación en LinkedIn: https://www.linkedin.com/feed/update/urn:li:activity:7531256352837402625/

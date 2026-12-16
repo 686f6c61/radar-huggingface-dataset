@@ -2,100 +2,110 @@
 
 ## Resumen
 
-ZAYA1-base-GGUF es la conversión a formato GGUF del modelo ZAYA1-base desarrollado por Zyphra, publicada por el usuario 1bit-MONSTER. Se trata de un modelo base (sin ajuste de instrucciones) de arquitectura híbrida con mezcla de expertos (MoE), con 8.840.233.464 parámetros totales según los pesos en safetensors del modelo original. La conversión es relevante porque el checkpoint original de Zyphra usa un layout estilo Megatron que transformers no puede cargar, y este repositorio ofrece una ruta funcional hacia GGUF con validación de calidad de cuantización.
+ZAYA1-base-GGUF es la conversion a formato GGUF del modelo base Zyphra/ZAYA1-base, realizada por el usuario 1bit-MONSTER. Se trata de un modelo de arquitectura MoE (mixture of experts) de aproximadamente 8.840 millones de parametros en pesos completos, publicado bajo licencia Apache 2.0. El repositorio ofrece cuatro cuantizaciones (BF16, Q8_0, Q6_K y Q4_K_M) junto con validaciones de perplejidad y divergencia KL frente a la referencia en precision completa.
 
-El repositorio incluye tres ficheros: BF16 (referencia para recuantizar), Q8_0 (recomendado por el autor) y Q4_K_M (más pequeño y con pérdida clara). El autor documenta métricas de perplejidad y divergencia KL frente al BF16, así como rendimiento medido en hardware Strix Halo (AMD Ryzen AI Max+ 395 con Radeon 8060S) usando su propio fork de llama.cpp.
+La relevancia de esta publicacion radica en que el checkpoint original de Zyphra emplea un layout estilo Megatron que transformers no puede cargar directamente; el conversor de 1bit-MONSTER lo remapea al layout estandar de ZAYA y genera GGUF compatibles con su fork de llama.cpp. Ademas, el repositorio documenta de forma inusual y rigurosa las metricas de calidad de cada cuantizacion, lo que facilita elegir el compromiso entre tamano y fidelidad.
 
-La relevancia práctica es doble: por un lado, permite ejecutar un modelo MoE de Zyphra en entornos GGUF; por otro, advierte de que la ruta estándar de llama.cpp no soporta ZAYA y de que los GGUFs deben provenir de su conversor específico por el tratamiento tap-major de las convoluciones agrupadas.
+El modelo se distribuye con un contexto de 32.768 tokens (segun la ficha del archivo Q4_K_M), rope theta de 1e6 y 40 capas con 16 expertos en la variante de 8B. Es un modelo base, no ajustado por instrucciones, orientado a generacion de texto y tareas de continuacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) sobre base ZAYA1 de Zyphra; 40 capas, 16 expertos (según fichero Q4_K_M) |
-| Parametros totales | 8.840.233.464 |
+| Arquitectura | MoE (mixture of experts), 40 capas, 16 expertos (variante 8B); layout Megatron remapeado a layout ZAYA |
+| Parametros totales | 8.840.233.464 (~8,84 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (según fichero Q4_K_M) |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base original) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ZAYA1 de Zyphra emplea una arquitectura de mezcla de expertos (MoE) con 40 capas y 16 expertos según la descripción del fichero Q4_K_M, e incluye convoluciones agrupadas cuyos pesos el conversor escribe en orden tap-major para que el grafo las consuma correctamente. El checkpoint original de Zyphra sigue un layout estilo Megatron que transformers no puede cargar, lo que motivó la creación de un conversor específico dentro del fork de llama.cpp del autor (PR #14). El autor indica que convertir `Zyphra/ZAYA1-8B-legacy` con este método produce tensores idénticos byte a byte a los de `Zyphra/ZAYA1-8B`.
+El modelo base ZAYA1-base de Zyphra emplea una arquitectura MoE con 40 capas y 16 expertos en su variante de 8B, con rope theta de 1e6 y una ventana de contexto de 32.768 tokens. El checkpoint original de Zyphra sigue un layout estilo Megatron que transformers no puede cargar; el conversor de 1bit-MONSTER remapea los tensores al layout estandar de ZAYA. Segun la model card, convertir Zyphra/ZAYA1-8B-legacy de esta forma produce tensores identicos byte a byte a los de Zyphra/ZAYA1-8B, lo que sirve como validacion del proceso de conversion.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. El repositorio es una conversión de cuantización, no un reentrenamiento: no introduce cambios en los pesos más allá de la cuantización. La innovación técnica destacable es la propia ruta de conversión (mapeo del layout Megatron a ZAYA estándar) y la validación mediante divergencia KL frente al BF16 de referencia.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas del modelo original mas alla de la propia arquitectura MoE. La model card menciona que el modelo base puntua mejor en perplejidad sobre texto crudo que la version post-entrenada ZAYA1-8B (8,53 frente a 32,13 en wikitext-2), lo cual es coherente con el comportamiento habitual de los modelos base.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como modelo base (no ajustado para instrucciones ni diálogo).
-- Razonamiento y conocimiento general heredado del modelo Zyphra ZAYA1-base.
-- Soporte de contexto largo de hasta 32.768 tokens (según fichero Q4_K_M).
-- Capacidad multilingüe: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible; al ser un modelo base, no se documenta soporte nativo.
-- Soporte de agentes y razonamiento multi-paso: no disponible; requiere ajuste posterior para uso agéntico fiable.
-- Capacidades especiales (visión, audio, modo thinking): no disponibles en la información proporcionada.
-- Ejecución en GGUF mediante el fork de llama.cpp del autor y el motor 1bit.
+- Generacion de texto y continuacion de secuencias (modelo base, sin ajuste por instrucciones).
+- Razonamiento y conocimiento general derivados del entrenamiento base, aunque no se documentan evaluaciones especificas.
+- Capacidad conversacional limitada: el tag "conversational" aparece en el Hub, pero al ser un modelo base no esta alineado para seguir instrucciones.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre modelos MoE: el fichero BF16 permite recuantizar y estudiar el comportamiento del modelo con distintas precisiones, sirviendo como referencia para experimentos de compresión.
-- Evaluación de cuantizaciones: los datos de KLD y same top-1 publicados (Q8_0 con 0.0067 y 95,7 %; Q4_K_M con 0.1798 y 79,0 %) permiten comparar el impacto de la cuantización en un MoE real sin repetir la conversión.
-- Fine-tuning posterior: al ser un modelo base Apache 2.0, es adecuado como punto de partida para ajuste supervisado o DPO en dominios específicos antes de desplegar en producción.
-- Despliegue en hardware de consumo: con Q4_K_M (5,57 GB) o Q8_0 (9,49 GB) puede ejecutarse en equipos con GPU integrada o dedicada de gama alta, como demuestra la medición en Radeon 8060S.
-- Generación de texto por lotes sin instrucciones: tareas de continuación de texto, etiquetado o generación de datos sintéticos donde no se requiere un modelo alineado.
-- Reproducción de pipelines de conversión: el repositorio documenta el conversor y el fork de llama.cpp, útil para equipos que necesiten convertir otros checkpoints con layout Megatron a GGUF.
+- Investigacion y experimentacion con arquitecturas MoE: el modelo permite estudiar el comportamiento de un MoE de ~8,8 B en tareas de continuacion de texto y comparar cuantizaciones con las metricas de KLD publicadas.
+- Generacion de texto en local con recursos moderados: la cuantizacion Q4_K_M (5,57 GB) cabe en GPUs de consumo y permite ejecutar el modelo en equipos con 8-12 GB de VRAM.
+- Base para fine-tuning posterior: al ser un modelo base con licencia Apache 2.0, puede servir como punto de partida para ajustes especificos de dominio antes de cuantizar.
+- Evaluacion de pipelines de cuantizacion: las tablas de KLD y same top-1 publicadas permiten validar herramientas de cuantizacion propias contra una referencia conocida.
+- Despliegue en entornos con restricciones de memoria: la variante Q8_0 (9,49 GB) ofrece un equilibrio documentado entre fidelidad y tamano para servidores con GPU de 12-16 GB.
+- Integracion en el ecosistema 1bit engine: el modelo esta disenado para ejecutarse con `1bit serve` sobre GPUs HRX y el fork de llama.cpp de 1bit-MONSTER, por lo que encaja en flujos de trabajo que ya usen esa infraestructura.
 
 ## Benchmarks y rendimiento
 
+La model card no incluye benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles son metricas de perplejidad y calidad de cuantizacion:
+
 | Metrica | Valor |
 |---|---|
-| Perplejidad Wikitext-2 (BF16, 60 chunks de 512 tokens) | 8,37 |
-| Perplejidad Wikitext-2 (Q4_K_M, Vulkan, Radeon 8060S) | 8,53 ± 0,17 |
-| KLD media Q8_0 vs BF16 (16 ventanas de 512 tokens) | 0,0067 |
-| Same top-1 Q8_0 | 95,7 % |
-| KLD media Q4_K_M vs BF16 | 0,1798 |
-| Same top-1 Q4_K_M | 79,0 % |
-| pp512 (Strix Halo, HRX, Q4_K_M) | 2.775 ± 347 tok/s |
-| tg128 (Strix Halo, HRX, Q4_K_M) | 146 ± 8,3 tok/s |
+| Perplejidad wikitext-2 (Q4_K_M, Vulkan, Radeon 8060S, 60 chunks de 512 tokens) | 8,53 ± 0,17 |
+| Perplejidad wikitext-2 (ZAYA1-8B post-entrenado, misma prueba) | 32,13 |
+| Perplejidad de referencia BF16 (ventanas de la prueba de KLD) | 7,5074 ± 0,4293 |
 
-El autor señala que la perplejidad en texto crudo favorece a los modelos base y que el ZAYA1-8B post-entrenado obtiene 32,13 en la misma prueba. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Calidad de cuantizacion frente a BF16 (instrumento `llama-perplexity --kl-divergence`, CPU, 8 chunks de 512 tokens, wikitext-2):
+
+| Archivo | Tamano | KLD medio vs BF16 | Same top-1 |
+|---|---|---|---|
+| ZAYA1-base-BF16.gguf (referencia) | 17,74 GB | 0,0000 | 100,00 % |
+| ZAYA1-base-Q8_0.gguf | 9,49 GB | 0,0069 | 95,78 % |
+| ZAYA1-base-Q6_K.gguf | 7,35 GB | 0,0438 | 89,02 % |
+| ZAYA1-base-Q4_K_M.gguf | 5,57 GB | 0,1798 | 80,00 % |
+
+Rendimiento medido en AMD Ryzen AI Max+ 395 (Radeon 8060S, Strix Halo) con Q4_K_M:
+
+| Medicion | Tok/s |
+|---|---|
+| Prefill pp512 | 2.775 ± 347 |
+| Decode tg128 | 146 ± 8,3 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ocupa 5,57 GB en disco; Q8_0, 9,49 GB; BF16, aproximadamente el tamaño del repo (38,4 GB incluyendo todos los ficheros). La VRAM necesaria para inferencia debe sumar el espacio de contexto y los buffers del grafo, por lo que conviene reservar margen adicional sobre el tamaño del fichero.
-- GPU recomendadas: el autor mide en AMD Ryzen AI Max+ 395 con Radeon 8060S (GPU integrada, vía HRX/Vulkan). No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: Q4_K_M y Q8_0 son viables en GPUs de consumo con memoria suficiente; el autor confirma funcionamiento en una GPU integrada Radeon 8060S.
-- Opciones de despliegue: fork de llama.cpp del autor (rama `1bit/hrx-vulkan-patched`) y motor 1bit (`1bit serve -m ... --device hrx`). El llama.cpp upstream no soporta ZAYA según la model card. No se documenta soporte en vLLM, TGI, Ollama ni llama.cpp estándar.
-- Latencia y throughput: pp512 de 2.775 ± 347 tok/s y tg128 de 146 ± 8,3 tok/s en Strix Halo con Q4_K_M; el autor indica que la velocidad del Q8_0 en HRX aún no está medida.
+- VRAM estimada para inferencia: BF16 ~17,74 GB; Q8_0 ~9,49 GB; Q6_K ~7,35 GB; Q4_K_M ~5,57 GB (tamanos de archivo, la VRAM real depende del contexto y del backend).
+- GPU recomendadas: el modelo se ha probado en Radeon 8060S (GPU integrada de Strix Halo) mediante Vulkan. Para BF16 se necesitan GPUs con 24 GB o mas (A100, H100, RTX 4090); para Q8_0, GPUs de 12-16 GB; para Q4_K_M, GPUs de consumo de 8 GB en adelante.
+- Cabe en GPU de consumo: si, con Q4_K_M (5,57 GB) y Q6_K (7,35 GB) en tarjetas de 8-12 GB; Q8_0 requiere al menos 12 GB.
+- Opciones de despliegue: el modelo esta pensado para el fork de llama.cpp de 1bit-MONSTER (rama `1bit/hrx-vulkan-patched`) y el 1bit engine (`1bit serve -m ZAYA1-base-Q4_K_M.gguf --device hrx`). Segun la model card, el llama.cpp upstream no soporta el modelo ZAYA, por lo que no es desplegable directamente con vLLM, Ollama o TGI sin soporte adicional.
+- Latencia y throughput: en Radeon 8060S con Q4_K_M, prefill de 2.775 tok/s y decode de 146 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| ZAYA1-base-GGUF (este) | 8,84 B | 32.768 | Apache 2.0 | GGUF | Conversion de Zyphra ZAYA1-base; requiere fork de llama.cpp |
-| Zyphra/ZAYA1-base | 8,84 B | no disponible | Apache 2.0 | safetensors (layout Megatron) | Original; no carga en transformers |
-| Zyphra/ZAYA1-8B | no disponible | no disponible | no disponible | no disponible | Version post-entrenada citada por el autor; perplejidad 32,13 en la misma prueba |
+No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada. Como referencia estructural, el unico modelo comparable mencionado es Zyphra/ZAYA1-8B (version post-entrenada del mismo modelo base), con perplejidad de 32,13 en wikitext-2 frente a 8,53 de este modelo base en la misma prueba, y Zyphra/ZAYA1-8B-legacy, cuyo checkpoint produce tensores identicos tras la conversion.
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| ZAYA1-base-GGUF (este) | ~8,84 B | 32.768 | Apache 2.0 | GGUF |
+| Zyphra/ZAYA1-8B | no disponible | no disponible | Apache 2.0 (heredada) | no disponible |
+| Zyphra/ZAYA1-8B-legacy | no disponible | no disponible | Apache 2.0 (heredada) | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no ajustado para instrucciones: no debe esperarse un comportamiento de asistente ni de diálogo fiable sin ajuste posterior.
-- La cuantización Q4_K_M presenta una pérdida notable: KLD de 0,1798 y same top-1 del 79,0 % frente al BF16; el propio autor la describe como "claramente con pérdida".
-- El repositorio no funciona con llama.cpp upstream; requiere el fork del autor y ficheros generados por su conversor (orden tap-major en las convoluciones agrupadas). Esto limita la portabilidad y crea dependencia de un fork mantenido por un tercero.
-- Riesgo de alucinación inherente a los modelos de lenguaje base; no se documentan evaluaciones de fidelidad factual.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingüe.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones del repositorio original de Zyphra.
-- Las métricas de rendimiento provienen de una única medición en un equipo compartido, por lo que la variabilidad puede ser alta.
+- Es un modelo base, no ajustado por instrucciones: no sigue ordenes ni mantiene conversaciones alineadas de forma fiable.
+- Riesgo de alucinacion inherente a los modelos base; no hay evaluaciones de factualidad publicadas.
+- No se declaran idiomas soportados, por lo que el rendimiento multilingue es desconocido.
+- Las cuantizaciones Q6_K y Q4_K_M no alcanzan el umbral de calidad del autor (KLD <= 0,03 y same top-1 >= 95 %); Q4_K_M presenta un KLD de 0,1798 y solo un 80 % de same top-1, con perdida notable de fidelidad.
+- El modelo requiere el fork de llama.cpp de 1bit-MONSTER; el llama.cpp upstream no soporta ZAYA, lo que limita la portabilidad a otros backends.
+- Los GGUF deben provenir del conversor de 1bit-MONSTER, que escribe los pesos de la convolucion agrupada en orden tap-major; conversiones propias pueden producir resultados incorrectos.
+- La licencia Apache 2.0 permite uso comercial, pero al ser un modelo base sin alineacion, cualquier despliegue en produccion requerira ajuste posterior y evaluacion de seguridad.
+- La model card indica que la tarjeta "Loom" fue eximida (`no-loom-yet: zaya`) porque no existe ruta Loom para el bloque ZAYA en la version fijada; el port esta pendiente en engine#3741.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/1bit-MONSTER/ZAYA1-base-GGUF
-- Modelo base original: https://huggingface.co/Zyphra/ZAYA1-base
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Fork de llama.cpp del autor: https://github.com/1bit-MONSTER/llama.cpp
-- Pull request de conversión: https://github.com/1bit-MONSTER/llama.cpp/pull/14
-- Familias de modelos del autor: https://huggingface.co/1bit-MONSTER#families
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/ZAYA1-base-GGUF
+- Modelo base: https://huggingface.co/Zyphra/ZAYA1-base
+- Fork de llama.cpp de 1bit-MONSTER: https://github.com/1bit-MONSTER/llama.cpp
+- Pull request de conversion: https://github.com/1bit-MONSTER/llama.cpp/pull/14
+- 1bit engine: https://github.com/1bit-MONSTER/engine
+- Familias de modelos de 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families

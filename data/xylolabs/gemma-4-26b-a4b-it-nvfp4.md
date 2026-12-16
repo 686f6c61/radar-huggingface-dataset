@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-26B-A4B-it-NVFP4 es una versión cuantizada del modelo multimodal google/gemma-4-26B-A4B-it, publicada por Xylolabs. El modelo base es un transformer con mezcla de expertos (MoE) de 25.805.936.206 parámetros totales, de los cuales aproximadamente 4.000 millones estarían activos por token (dato deducido del sufijo A4B, no confirmado en la información disponible). El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto.
+`Xylolabs/gemma-4-26B-A4B-it-NVFP4` es una cuantizacion en NVFP4 del modelo multimodal `google/gemma-4-26B-A4B-it`, publicada por Xylolabs. Se trata de un checkpoint de 16,423 GB en dos shards que mantiene el pipeline `image-text-to-text` del modelo base, por lo que conserva la capacidad de procesar imagenes y texto de forma conjunta.
 
-La relevancia de esta ficha concreta radica en el método de cuantización: emplea Full-Hessian Block-OBS combinado con GPTQ intra-bloque, refinado de escalas E4M3 y descenso por coordenadas, empaquetado en el formato `compressed-tensors` `nvfp4-pack-quantized`. Se cuantizan 11.725 proyecciones lineales en las 30 capas del decodificador, mientras se preservan en BF16 bit-exacto los 356 tensores de visión/multimodal, los routers MoE y los embeddings atados.
+La cuantizacion emplea el formato NVFP4 (`compressed-tensors`, `nvfp4-pack-quantized`, grupo 16 con FP4 E2M1) aplicado con OBS/GPTQ sobre las 30 capas del decoder. Los tensores de vision y multimodales, los pesos atados `embed_tokens`/`lm_head` y los routers permanecen en BF16, lo que preserva la ruta multimodal y el enrutado del modelo. El resultado es un checkpoint de aproximadamente 16,4 GB frente a los pesos BF16 del modelo base, con una perdida de fidelidad medida en KL y top-1 frente al BF16 original.
 
-El resultado es un checkpoint de 16,423 GB (frente a los ~51 GB que ocuparía el modelo en BF16), con 47.648 tensores en 2 shards, orientado a despliegue en GPUs NVIDIA de arquitectura SM90 (H200) o superior con soporte de FP4. La licencia es Apache-2.0, heredada del checkpoint upstream.
+Su relevancia radica en que permite desplegar un modelo multimodal de 26B con pesos activos de 4B (segun la nomenclatura A4B del modelo base) en hardware con menos memoria que el checkpoint BF16, manteniendo una calidad cercana al original segun las metricas del autor. La licencia es Apache-2.0, lo que facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con mezcla de expertos (MoE) y torre de visión multimodal; 30 capas de decodificador |
-| Parametros totales | 25.805.936.206 |
-| Parametros activos | no disponible (el sufijo A4B sugiere ~4B activos, sin confirmar) |
+| Arquitectura | Transformer multimodal (image-text-to-text), segun modelo base `gemma-4-26B-A4B-it`; detalles internos no disponibles |
+| Parametros totales | 26B (segun nomenclatura del modelo base; recuento sin verificar) |
+| Parametros activos | 4B (segun nomenclatura A4B del modelo base; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4), `compressed-tensors` `nvfp4-pack-quantized`; pesos empaquetados uint8, escalas FP8 E4M3, escalas globales FP32 |
+| Tipos de cuantizacion | NVFP4 (compressed-tensors, nvfp4-pack-quantized, group-16 FP4 E2M1); vision/multimodal, embed_tokens/lm_head y routers en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), 2 shards, 47.648 tensores, 16,423 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (2 shards, 16,423 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only con 30 capas que combina atención, un MLP denso en paralelo y 128 expertos MoE enrutados. Incluye además una torre de visión para el procesamiento de imágenes (pipeline image-text-to-text). La model card no detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo fases de RLHF o DPO; esa información corresponde a la model card upstream de google/gemma-4-26B-A4B-it, que no se incluye en la información proporcionada.
+El checkpoint es una cuantizacion post-entrenamiento del modelo base `google/gemma-4-26B-A4B-it` (revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`). La cuantizacion se aplica sobre las 30 capas del decoder mediante OBS/GPTQ, usando el esquema NVFP4 de `compressed-tensors` con cuantizacion por grupos de 16 en formato FP4 E2M1. Los tensores de vision y multimodales, los pesos atados `embed_tokens`/`lm_head` y los routers del modelo se mantienen en BF16. El pipeline declarado es `image-text-to-text`, coherente con el modelo base multimodal.
 
-La innovación técnica de esta release es el proceso de cuantización: se aplican 11.725 proyecciones lineales NVFP4 en todas las capas del decodificador (atención, MLP denso paralelo y los 128 expertos MoE enrutados, con `weight_global_scale` e `input_global_scale` unificados para `gate_proj`/`up_proj`). Se preservan en BF16 bit-exacto los 356 tensores de visión/multimodal, los embeddings atados `embed_tokens`/`lm_head` y los routers. Según el autor, el método logra una reducción del 78,52 % en el error cuadrático medio (MSE) de logits frente a RTN del mismo tamaño, con una KL media de 0,595516 en W4A16 y 0,891120 en W4A4 sobre tres conjuntos de texto. Las mediciones se realizaron en una única NVIDIA H200 (SM90) con PyTorch y transformers 5.27.0, con `final_logit_softcapping=30.0`, usando pesos dequantizados en proceso (W4A16) y hooks de emulación software de cuantización de activaciones FP4 (W4A4).
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base (tipo exacto de atencion, composicion del dataset de entrenamiento, numero de tokens, uso de RLHF/DPO o innovaciones tecnicas especificas). La model card del checkpoint cuantizado no documenta estos extremos y remite a la model card del modelo base, cuyo contenido no esta disponible en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline declarado: image-text-to-text, etiqueta conversational).
-- Procesamiento multimodal de entrada imagen + texto, con torre de visión preservada en BF16.
-- Razonamiento y generación de código: la model card reporta evaluaciones sobre conjuntos held-out de código y prosa.
-- Capacidades multilingües: la model card menciona un conjunto held-out multilingüe, aunque no detalla los idiomas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento conversacional, heredados del modelo base instruct (`-it`).
+- Procesamiento de imagen y texto (`image-text-to-text`): el checkpoint conserva los tensores de vision en BF16, por lo que mantiene la capacidad multimodal del modelo base.
+- Conversacion multi-turno (tag `conversational`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, audio, etc.): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue multimodal en producción con restricciones de VRAM: el checkpoint de 16,4 GB permite servir un modelo MoE de 25,8B con entrada de imagen en GPUs de 24-48 GB, algo inviable con los pesos BF16 (~51 GB).
-- Asistentes conversacionales con contexto de imagen: la torre de visión en BF16 bit-exacto permite mantener la calidad original en tareas de descripción de imágenes, VQA o extracción de información de documentos escaneados.
-- Evaluación e investigación de cuantización FP4: útil para reproducir los benchmarks de KL y top-1 del autor y comparar NVFP4 frente a otros esquemas (Q4_K_M, RTN) sobre el mismo modelo base.
-- Generación de código asistida: el modelo conserva los routers y embeddings en BF16, lo que reduce la degradación en tareas sensibles al enrutamiento de expertos, como la generación de código estructurado.
-- Procesamiento de documentación técnica multilingüe: la model card reporta evaluaciones sobre conjuntos held-out multilingües y de prosa, lo que sugiere utilidad en resumen y extracción sobre textos mixtos.
-- Prototipado en infraestructura H200/H100: al estar empaquetado en `compressed-tensors`, se integra con el ecosistema transformers y con motores de servicio compatibles con NVFP4, facilitando pruebas de latencia y throughput antes de un despliegue mayor.
+- Asistente multimodal en produccion: el checkpoint permite desplegar un modelo image-text-to-text de 26B en 16,4 GB, lo que reduce los requisitos de memoria frente al BF16 y facilita servir conversaciones con imagenes en infraestructura de una sola GPU de gama alta.
+- Analisis de documentos con imagenes: al conservar los tensores de vision en BF16, puede recibir capturas, escaneos o figuras junto con texto y responder preguntas sobre ellos en un pipeline `transformers` estandar.
+- Atencion al cliente con soporte visual: integrado en un servicio conversacional, el modelo puede gestionar turnos sucesivos y adjuntos de imagen; la longitud de contexto concreta no esta documentada, por lo que el dimensionado debe validarse con el modelo base.
+- Evaluacion de cuantizacion en investigacion: el checkpoint incluye metricas de fidelidad (KL y top-1 frente a BF16) y archivos `BENCHMARKS.md` y `accuracy-by-size.csv`, lo que lo hace util como referencia para estudiar el impacto de NVFP4 en modelos multimodales.
+- Despliegue en entornos con restricciones de memoria: para equipos que no pueden cargar el checkpoint BF16 completo, esta variante de 16,4 GB ofrece una alternativa con perdida de fidelidad medida y documentada.
+- Prototipado rapido con `transformers`: al estar en safetensors y declarar `library_name: transformers`, se puede cargar directamente en scripts de inferencia existentes sin cambiar el pipeline.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre WikiText-2 (80x512), chat (40x512) y held-out multilingüe/código/prosa (40x512), comparados contra la referencia BF16 completa en PyTorch (control de auto-KL 0,000000 y top-1 100,00 %):
+Metricas de fidelidad publicadas por el autor, medidas en NVIDIA H200 (PyTorch, `transformers 5.27.0`, W4A16) frente al modelo BF16:
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
+| Quant | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 | 16,423 GB | 0,655534 | 72,27 % | 0,359575 | 84,17 % | 0,771440 | 75,63 % | 40/40 (0 perdidos) |
+| Xylolabs NVFP4 | 16,423 GB | 0,655534 | 72,27% | 0,359575 | 84,17% | 0,771440 | 75,63% | 40/40 (0 lost) |
 
-El autor reporta además una KL media W4A16 de 0,595516 y W4A4 de 0,891120 sobre los tres conjuntos de texto, y una reducción del 78,52 % de MSE de logits frente a RTN del mismo tamaño. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) ni comparaciones con otros modelos. El autor remite a `BENCHMARKS.md` y `accuracy-by-size.csv` para resultados W4A4 completos y comparativas de baseline.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~16,5 GB solo para pesos; con overhead de activaciones, KV cache y contexto, se recomienda un mínimo de 24 GB.
-- GPUs recomendadas: NVIDIA H200 (SM90) es la plataforma de referencia usada por el autor; se requiere soporte de FP4 en hardware para el rendimiento nativo.
-- Cabe en GPU consumer: sí, en modelos con 24 GB o más (RTX 4090, RTX 5090) siempre que el runtime soporte NVFP4; en GPUs sin soporte FP4 nativo habrá dequantización a software.
-- Opciones de despliegue: transformers (librería declarada) y motores compatibles con `compressed-tensors` y NVFP4; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponible; el autor indica explícitamente que no reclama ninguna ejecución en motor de servicio externo y que todas las métricas provienen de un evaluador PyTorch en proceso.
+- VRAM estimada para inferencia: el checkpoint pesa 16,423 GB en disco; en memoria se requiere al menos esa cantidad mas el overhead de activaciones y KV cache, que no esta cuantificado en la informacion disponible.
+- GPU recomendadas: la medicion del autor se realizo en NVIDIA H200; no se documentan otras GPU probadas.
+- Compatibilidad con GPU de consumo: no disponible. El formato NVFP4 requiere soporte de hardware especifico, que no se detalla en la informacion proporcionada.
+- Opciones de despliegue: `transformers` (libreria declarada) y `compressed-tensors`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-26B-A4B-it-NVFP4 | 25,8B totales (MoE) | no disponible | NVFP4 W4A16/W4A4 | Apache-2.0 | Hugging Face |
-| google/gemma-4-26B-A4B-it (BF16) | 25,8B totales (MoE) | no disponible | BF16 | Apache-2.0 | Hugging Face |
-| Alternativas de cuantizacion del mismo base (Q4_K_M, RTN) | 25,8B totales (MoE) | no disponible | Q4_K_M / RTN | Apache-2.0 (heredada) | Hugging Face |
+| Xylolabs/gemma-4-26B-A4B-it-NVFP4 | 26B totales / 4B activos (sin verificar) | no disponible | NVFP4 (safetensors) | apache-2.0 | Cuantizacion multimodal con vision en BF16 |
+| google/gemma-4-26B-A4B-it | 26B totales / 4B activos (sin verificar) | no disponible | BF16 (safetensors) | apache-2.0 | Modelo base sin cuantizar |
+| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | No se dispone de datos |
 
-No se dispone de datos de rendimiento de las alternativas en la información proporcionada más allá de la comparación cualitativa del autor (mejor KL y MSE frente a RTN del mismo tamaño).
+No se dispone de informacion sobre modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4 introduce divergencia respecto al BF16: top-1 de 72,27 % en WikiText-2 y KL de 0,655534, lo que implica degradación medible en generación libre.
-- El rendimiento óptimo requiere hardware con soporte FP4 (SM90 o superior); en GPUs sin esa capacidad el modelo se dequantiza en software, con impacto en latencia y memoria.
-- El autor no reclama ninguna ejecución en motores de servicio externos; el comportamiento en vLLM, TGI u otros puede diferir de las métricas reportadas.
-- Riesgo de alucinación inherente al modelo base; la cuantización puede amplificarlo en tareas de razonamiento largo o matemáticas, no evaluadas en la model card.
-- Sesgos conocidos del modelo base no documentados en esta release; deben consultarse en la model card upstream de google/gemma-4-26B-A4B-it.
-- Idiomas soportados no especificados; la evaluación multilingüe se limita a un conjunto held-out sin detalle de composición.
-- Licencia Apache-2.0 permite uso comercial, pero debe verificarse la NOTICE y los términos del checkpoint upstream.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de las métricas del autor.
+- La cuantizacion introduce perdida de fidelidad frente al BF16: KL de 0,655534 en WikiText-2 y top-1 de 72,27%, con KL de 0,771440 y top-1 de 75,63% en held-out text.
+- El recuento de parametros (26B totales, 4B activos) procede de la nomenclatura del modelo base y no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- El formato NVFP4 exige soporte de hardware y software especifico; la compatibilidad con GPU de consumo no esta documentada.
+- No se documentan sesgos conocidos, riesgo de alucinacion, idiomas soportados ni longitud de contexto en la informacion disponible.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar `LICENSE` y `NOTICE` del repositorio y la licencia del modelo base.
+- La cuantizacion se aplico sobre 30 capas del decoder; el comportamiento fuera de esa ruta (vision, routers, embeddings) depende de los tensores BF16 conservados.
+- El modelo tiene 57 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/gemma-4-26B-A4B-it-NVFP4](https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-NVFP4)
-- [Modelo base: google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)
-- [Repositorio del método de cuantización: XylolabsInc/tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
-- [BENCHMARKS.md](./BENCHMARKS.md) (referenciado en la model card)
-- [accuracy-by-size.csv](./accuracy-by-size.csv) (referenciado en la model card)
-- [Gráfico de KL media por tamano](https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-NVFP4/resolve/main/accuracy-mean-kl-dark.png)
-- [Gráfico de top-1 por tamano](https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-NVFP4/resolve/main/accuracy-top1-dark.png)
+- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-NVFP4
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-NVFP4/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-NVFP4/blob/main/accuracy-by-size.csv
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

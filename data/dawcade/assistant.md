@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Dawcade/assistant no es un modelo de lenguaje completo, sino un paquete de artefactos auxiliares que la aplicacion movil Dawcade (Android e iOS) descarga para su asistente en dispositivo. El repositorio contiene principalmente un adaptador LoRA en formato GGUF (rango 16, precision f16) entrenado por Dawcade sobre conversaciones de herramientas de su propia app, pensado para aplicarse sobre el modelo base google/gemma-4-E4B-it-qat-q4_0-unquantized dentro del runtime llama.cpp que integra la aplicacion. Ademas incluye los ficheros de sintesis de voz: un modelo FastPitch de NVIDIA exportado a ONNX con pesos de 16 bits, el diccionario de pronunciacion CMU y una lista de heteronimos de NVIDIA NeMo.
+Dawcade/assistant es un repositorio de artefactos auxiliares publicado por Dawcade para la app homónima (Android/iOS), no un modelo fundacional independiente. Contiene un adaptador LoRA en formato GGUF (rango 16, pesos f16) entrenado sobre el modelo base google/gemma-4-E4B-it-qat-q4_0-unquantized, junto con los ficheros de un motor de síntesis de voz (FastPitch de NVIDIA en ONNX) y los diccionarios de pronunciación asociados (CMUdict y lista de heterónimos).
 
-El interes tecnico del repositorio no reside en un modelo nuevo, sino en el patron de distribucion: un adaptador pequeno (34,9 millones de parametros en safetensors, 0,3 GB de repositorio) que se aplica en tiempo de inferencia sobre un modelo base cuantizado con QAT, con cada fichero verificado por SHA-256 en la app. Es un ejemplo de despliegue de asistente local con personalizacion ligera y TTS concatenativo.
+El propósito del repositorio es servir de distribución reproducible para el runtime llama.cpp de la app: cada fichero está fijado y verificado por SHA-256. El LoRA se aplica tras el turno de sistema y está entrenado específicamente sobre conversaciones de uso de herramientas (tool calling) propias de la aplicación.
 
-Conviene subrayar que la ficha del pipeline "text-to-speech" corresponde al componente FastPitch, no al LoRA, y que el modelo base (Gemma 4 E4B) no forma parte de este repositorio ni se distribuye aqui. Toda la informacion procede de la model card del autor y de los metadatos de Hugging Face; no hay datos de entrenamiento, benchmarks ni evaluaciones publicadas.
+Su relevancia es acotada: no aporta un modelo nuevo, sino un ejemplo práctico de despliegue on-device que combina un LLM cuantizado con adaptación LoRA y un pipeline TTS ligero. El tamaño total del repositorio es de 0,4 GB y la licencia es mixta (Apache 2.0, CC-BY 4.0 y BSD según el componente).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Gemma 4 E4B; componente TTS FastPitch (transformer no autorregresivo) |
-| Parametros totales | 34.881.536 (adaptador LoRA en safetensors); FastPitch: no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no declarada) |
-| Tipos de cuantizacion | LoRA en f16 (GGUF); FastPitch con pesos de 16 bits (ONNX) |
-| Idiomas soportados | no disponible en metadatos; FastPitch entrenado en en-US |
-| Licencia | Mixta: Apache 2.0 (LoRA), CC-BY 4.0 (FastPitch), BSD (CMUdict), Apache 2.0 (heteronimos NeMo) |
+| Arquitectura | LoRA (rango 16, f16) sobre Gemma 4 E4B; TTS FastPitch (ONNX, pesos 16-bit) |
+| Parametros totales | No disponible (el repositorio no contiene pesos completos del LLM base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_0 (heredada del base QAT); LoRA en f16; ONNX con pesos 16-bit |
+| Idiomas soportados | No disponible para el LLM; TTS limitado a en-US |
+| Licencia | Mixta: Apache 2.0 (LoRA), CC-BY 4.0 (FastPitch), BSD (CMUdict), Apache 2.0 (heterónimos) |
 | Formato de pesos | GGUF (LoRA), ONNX (TTS), TXT (diccionarios) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador `dawcade_lora.gguf` es un LoRA de rango 16 en precision f16 entrenado por Dawcade sobre las conversaciones de herramientas (tool conversations) generadas por su propia aplicacion. Se aplica despues del turno de sistema mediante el runtime llama.cpp de la app, sobre el modelo base Gemma 4 E4B en su variante QAT Q4_0 sin cuantizar adicionalmente. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineacion. El rango 16 y el formato f16 son coherentes con un adaptador ligero orientado a personalizar el comportamiento de uso de herramientas sin reentrenar el modelo base.
+El componente principal es un adaptador LoRA de rango 16 con pesos en f16, entrenado por Dawcade sobre conversaciones de uso de herramientas generadas por la propia app. El adaptador se aplica sobre Gemma 4 E4B en su variante QAT Q4_0, es decir, un modelo cuantizado con cuantización consciente del entrenamiento, lo que reduce la pérdida de calidad frente a una cuantización post-hoc. El adaptador se inyecta después del turno de sistema en el runtime llama.cpp de la aplicación.
 
-El componente de voz es FastPitch, un modelo de sintesis no autorregresivo entrenado por NVIDIA sobre LJSpeech (dominio publico, voces de Keith Ito y Linda Johnson), exportado a ONNX con pesos de 16 bits y adaptado por Dawcade para producir una "voz robotica". El pipeline de pronunciacion se apoya en el diccionario CMU Pronouncing Dictionary (revision NeMo 22.01) y en una lista de heteronimos de NVIDIA NeMo. No hay innovaciones tecnicas declaradas mas alla del empaquetado ONNX y la verificacion SHA-256 de cada artefacto.
+El pipeline de voz emplea FastPitch de NVIDIA (originalmente entrenado sobre LJSpeech, dominio público), convertido a ONNX con pesos de 16 bits, y cuya salida se procesa posteriormente para producir una voz robótica. La pronunciación se resuelve con CMUdict (revisión de NVIDIA NeMo) y una lista de heterónimos de NeMo. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el adaptador.
 
 ## Capacidades
 
-- Personalizacion del uso de herramientas del modelo base Gemma 4 E4B mediante un adaptador LoRA entrenado sobre conversaciones de herramientas de la app Dawcade.
-- Generacion de voz en ingles estadounidense (en-US) mediante FastPitch, con salida transformada en voz robotica por la aplicacion.
-- Conversion de texto a fonemas y resolucion de heteronimos mediante CMUdict y la lista de NeMo.
-- Verificacion de integridad de cada fichero por SHA-256 en el momento de la descarga.
-- Capacidades de razonamiento, codigo, matematicas, vision, tool calling o agentes: no disponibles en este repositorio; dependen integramente del modelo base Gemma 4 E4B, que no se distribuye aqui.
-- Capacidades multilingues: no disponibles; el TTS esta limitado a en-US.
+- Generación de texto y razonamiento heredados del modelo base Gemma 4 E4B (no verificables a partir de este repositorio).
+- Soporte de tool calling / function calling, que es el foco explícito del entrenamiento del LoRA.
+- Aplicación de adaptadores LoRA sobre modelos GGUF cuantizados en llama.cpp.
+- Síntesis de voz en inglés estadounidense (en-US) mediante FastPitch en ONNX.
+- Resolución de pronunciación con CMUdict y manejo de heterónimos.
+- Ejecución on-device en Android e iOS con verificación de integridad por SHA-256.
+- Capacidades multilingües: no disponibles (el TTS está limitado a en-US).
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo dentro de la app Dawcade: el LoRA ajusta el comportamiento del modelo base para las conversaciones de herramientas de la aplicacion, aplicandose tras el turno de sistema en llama.cpp.
-- Personalizacion ligera de un modelo cuantizado sin reentrenar: el adaptador de rango 16 permite ajustar el estilo y las llamadas a herramientas manteniendo el modelo base QAT Q4_0 intacto y reduciendo el tamano de descarga a 0,3 GB.
-- Sintesis de voz para respuestas del asistente: FastPitch en ONNX genera audio en en-US que la app procesa para producir una voz robotica, adecuada para interfaces de asistente con identidad sonora propia.
-- Pronunciacion controlada de terminos tecnicos y nombres propios: el pipeline CMUdict mas heteronimos permite resolver pronunciaciones ambiguas antes de la sintesis.
-- Distribucion verificable de artefactos en movil: el esquema de ficheros fijados y comprobados por SHA-256 sirve como referencia para empaquetar adaptadores y modelos TTS en aplicaciones Android e iOS.
-- Prototipado de asistentes locales con TTS concatenativo: combinacion de un LLM cuantizado con un sintetizador no autorregresivo ligero para entornos con recursos limitados.
+- Asistente conversacional on-device en móvil: la app carga Gemma 4 E4B Q4_0 y aplica el LoRA tras el turno de sistema para habilitar llamadas a herramientas locales sin salir del dispositivo, reduciendo latencia y preservando privacidad.
+- Integración de tool calling en apps Android/iOS: el adaptador está entrenado sobre conversaciones de herramientas de la propia app, por lo que sirve como referencia para ajustar un LLM cuantizado a un esquema concreto de funciones.
+- Respuesta por voz en asistentes móviles: el pipeline FastPitch ONNX + CMUdict permite sintetizar respuestas en en-US con un coste computacional bajo y sin dependencias de red.
+- Distribución reproducible de artefactos de IA: el repositorio ejemplifica cómo fijar y verificar por SHA-256 los ficheros que una app descarga en tiempo de ejecución.
+- Prototipado de adaptadores LoRA sobre modelos QAT: útil para estudiar cómo se comporta un LoRA de rango 16 en f16 aplicado sobre un base Q4_0 en llama.cpp.
+- Evaluación de pipelines TTS ligeros: FastPitch en ONNX con pesos de 16 bits es un punto de partida para experimentar con voces sintéticas en apps móviles.
 
 ## Benchmarks y rendimiento
 
@@ -51,31 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,3 GB en disco; su VRAM adicional en inferencia es marginal respecto al modelo base.
-- El modelo base Gemma 4 E4B en QAT Q4_0 no se distribuye en este repositorio; sus requisitos de VRAM dependen de su implementacion y no estan declarados aqui.
-- GPU recomendadas: no disponibles para el conjunto; el destino declarado es inferencia en dispositivo movil mediante llama.cpp.
-- FastPitch en ONNX con pesos de 16 bits esta pensado para ejecucion en CPU en dispositivos moviles; no se declaran latencias ni throughput.
-- Opciones de despliegue: llama.cpp (runtime de la app) para el LoRA; ONNX Runtime para el TTS.
+- VRAM estimada para inferencia: no disponible (el repositorio no contiene los pesos completos del LLM base; solo el LoRA y los artefactos TTS).
+- GPU recomendadas: no disponible.
+- Cabe en consumer GPU: no determinable a partir de esta información; el despliegue objetivo es on-device (Android/iOS).
+- Opciones de despliegue: llama.cpp (runtime de la app) para el LLM con LoRA; ONNX Runtime para FastPitch; el repositorio no documenta vLLM, TGI ni Ollama.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA empaquetados para apps moviles con TTS integrado).
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dawcade/assistant | LoRA + TTS on-device | No disponible | No disponible | Mixta (Apache 2.0 / CC-BY 4.0 / BSD) | Hugging Face, 78 descargas |
+| google/gemma-4-E4B-it-qat-q4_0-unquantized | LLM base | No disponible en esta ficha | No disponible | Apache 2.0 (según el repositorio) | Hugging Face |
+| nvidia/tts_en_fastpitch | TTS en-US | No disponible | No aplica | CC-BY 4.0 | Hugging Face |
+
+La comparativa es limitada porque Dawcade/assistant no es un modelo completo, sino un conjunto de adaptadores y artefactos para una app concreta. Frente al modelo base de Gemma 4 E4B, la diferencia es la adaptación LoRA a tool calling y el pipeline TTS; frente a FastPitch original, la diferencia es la exportación a ONNX con pesos de 16 bits.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: el LoRA requiere el modelo base google/gemma-4-E4B-it-qat-q4_0-unquantized, que no se incluye en el repositorio.
-- No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion; es imposible evaluar sesgos o calidad del ajuste.
-- El TTS esta limitado a ingles estadounidense (en-US); no hay soporte multilingue declarado.
-- La licencia es mixta y condicionada por componente: Apache 2.0 para el LoRA (derivado de Gemma 4), CC-BY 4.0 para FastPitch (requiere atribucion a NVIDIA), BSD para CMUdict y Apache 2.0 para los heteronimos. El uso comercial exige cumplir cada una por separado.
-- El LoRA es un derivado de Gemma 4 y queda sujeto a los terminos de la licencia de Gemma, no solo a Apache 2.0.
-- Riesgo de alucinacion y sesgos: no evaluados; dependen del modelo base y del ajuste, sin datos publicados.
-- El repositorio tiene 73 descargas y 0 likes; no hay evidencia de validacion externa ni de uso en produccion fuera de la app del autor.
-- Los ficheros estan pensados para la app Dawcade y su runtime concreto; su reutilizacion fuera de ese contexto no esta soportada ni documentada.
+- No es un modelo autónomo: requiere el modelo base google/gemma-4-E4B-it-qat-q4_0-unquantized para funcionar.
+- El TTS está limitado a en-US; no hay soporte multilingüe documentado.
+- La licencia es mixta y depende del componente; el uso comercial debe verificar cada licencia (Apache 2.0, CC-BY 4.0 con atribución a NVIDIA, BSD de CMU).
+- El LoRA está entrenado sobre conversaciones de herramientas de la app Dawcade; su generalización fuera de ese esquema no está documentada.
+- No se publican benchmarks, tamaño de dataset de entrenamiento ni detalles de evaluación.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño del modelo a partir de él.
+- La app verifica integridad por SHA-256; modificar los ficheros rompe la carga.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Dawcade/assistant
+- Repositorio en Hugging Face: https://huggingface.co/Dawcade/assistant
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized
 - FastPitch de NVIDIA: https://huggingface.co/nvidia/tts_en_fastpitch
 - Licencia CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/

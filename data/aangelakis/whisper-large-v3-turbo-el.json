@@ -49,13 +49,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Automatic Speech Recognition",
-      "dataset": "STOMA",
-      "metric": "Wer",
-      "value": 7.323407202216066
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

@@ -2,95 +2,90 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF es una cuantizacion GGUF de 4 bits (NVFP4) del modelo Qwen4-35B-A3B en su variante "uncensored" o "abliterated", publicada por el usuario kennuardo. El modelo base de partida es OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez deriva de Qwen/Qwen4-35B-A3B aplicando una edicion de rango 2 (`W' = W − 1.5·B·Bᵀ·W`) sobre 78 tensores para eliminar las direcciones de rechazo. Esta build combina esa edicion con los codigos NVFP4 de RadixArk para producir un GGUF que conserva aproximadamente la mitad de la fuerza de la edicion original tras el redondeo a 4 bits.
+Este repositorio contiene una conversión a GGUF de Qwen4-35B-A3B con las direcciones de rechazo eliminadas (modelo "abliterated") y cuantización NVFP4, empaquetada para el motor de inferencia Strata. El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de Qwen con 35.000 millones de parámetros totales y 3.000 millones activos por token; sobre él, OpenUncensored aplica una edición de rango 2 (`W' = W − 1.5·B·Bᵀ·W`) sobre 78 tensores para suprimir los comportamientos de rechazo. La relevancia de esta build concreta es técnica: la cuantización a 4 bits degrada esa edición (conserva solo ~0,5x de la componente de rechazo), por lo que el autor recalibra la fuerza de la edición por capa (1,75–1,80 en lugar de 1,5) sobre los 26 tensores de expertos enrutados para recuperar el efecto original tras el redondeo.
 
-La relevancia tecnica del artefacto esta en el proceso de conversion: el autor detecta que el redondeo directo a NVFP4 degrada la edicion de abliteracion (de 0.50x a ~0.75x del coeficiente original) y compensa recalibrando por capa la fuerza de la edicion (1.75-1.80 en lugar de 1.5) sobre los 26 tensores de expertos enrutados, manteniendo los 52 tensores densos en BF16/Q8_0. El resultado es un GGUF de 21,5 GB que requiere el motor Strata (no llama.cpp estandar) y una capa MTP de decodificacion especulativa separada.
-
-El modelo tiene 20.480.395.008 parametros reales segun los safetensors del repo base, aunque el nombre comercial indica "35B-A3B" (arquitectura MoE con ~3B activos). La ficha se limita a los datos verificables de la model card y los metadatos de Hugging Face; cualquier dato no presente se marca como no disponible.
+Es una build no oficial, realizada por aficionados y sin afiliación con Qwen, OpenUncensored, RadixArk, NVIDIA ni el equipo de Strata. Incluye además una capa de borrador MTP (multi-token prediction) para decodificación especulativa, un proyector de visión en BF16 y una tabla PLE de n-gramas, lo que permite ejecutar el modelo completo (texto + visión) desde terminal con el motor Strata en Linux y GPU NVIDIA. El repositorio ocupa 35,9 GB y acumula 17.362 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE (arquitectura GGUF `qwen4exp`, 40 bloques) |
-| Parametros totales | 20.480.395.008 (~20,5B; el nombre comercial indica 35B-A3B) |
-| Parametros activos | ~3B (segun el sufijo A3B del nombre; no confirmado en la model card) |
+| Parametros totales | 20.480.395.008 (metadatos del Hub); el nombre indica 35B-A3B |
+| Parametros activos | 3B (según el nombre del modelo; no disponible en metadatos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q8_0 (tensores densos y MTP), BF16 (proyector de vision), IQ4_NL (tabla PLE) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q8_0 (pesos densos), BF16 (proyector de visión), IQ4_NL (tabla PLE) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con capa MTP separada en GGUF Q8_0) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (más JSON, tokenizer y perfil de expertos binario) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos (MoE) con 40 bloques y 256 expertos enrutados por capa, segun se deduce de los tensores editados (`experts.down_proj`, all 256 experts, layers 8 to 33). La edicion de abliteracion afecta a 78 tensores: 52 densos y 26 de expertos enrutados, correspondientes a los escritores residuales de las capas 8 a 33. Los tensores densos editados se mantienen en BF16 y se cuantizan a Q8_0; los expertos enrutados se re-redondean a NVFP4 usando las block scales originales de RadixArk, con una fuerza de edicion calibrada por capa entre 1,75 y 1,80 (en lugar del 1,5 original) para compensar la perdida de senal tras el redondeo a 4 bits. El archivo `edit-calibration.json` documenta los valores por capa y la fraccion de codigos FP4 modificados.
+El modelo subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos con 40 bloques y 256 expertos enrutados por capa. Sobre los pesos originales, OpenUncensored aplica una edición de rango 2 que modifica 78 tensores (los escritores residuales de las capas 8 a 33): 52 tensores densos y 26 tensores de expertos enrutados (`experts.down_proj`). Esta build parte de la conversión sin pérdida de RadixArk/Qwen4-35B-A3B-NVFP4, conserva los tensores densos editados en BF16/Q8_0 y vuelve a redondear los tensores de expertos editados a NVFP4 usando las escalas de bloque originales de RadixArk, con una fuerza calibrada por capa (1,75–1,80) para que la componente de rechazo quede en 0,49–0,51x tras el redondeo a 4 bits (sin calibración quedaría en ~0,75x). El archivo `edit-calibration.json` documenta los valores por capa.
 
-El proceso de entrenamiento original de Qwen4-35B-A3B no se detalla en la informacion disponible. La model card solo describe el post-procesado: la edicion de abliteracion de OpenUncensored y la conversion/cuantizacion de kennuardo sobre los pesos NVFP4 de RadixArk. Se incluye una capa MTP (multi-token prediction) de decodificacion especulativa en Q8_0, actualizada el 2026-12-07 con nuevos pesos de Qwen; en pruebas del autor sobre una RTX 5070 Ti, el decode paso de 212-216 a ~221 tok/s (+2,5 a +4,5 %), con una tasa de aceptacion de borradores que bajo del ~76 % al ~71 %. La edicion de abliteracion no toca la cabeza MTP.
+La build incluye una capa de borrador MTP (`mtp/Qwen4-35B-A3B-MTP-Q8_0.gguf`, 0,96 GB) para decodificación especulativa, actualizada el 2026-12-07 con los pesos MTP reeditados por Qwen. En una RTX 5070 Ti, el autor reporta un aumento de decodificación de 212–216 a ~221 tok/s (+2,5–4,5 %) con la nueva cabeza, aunque la tasa de borradores aceptados baja del ~76 % al ~71 %. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen4-35B-A3B.
-- Generacion de codigo y matematicas (capacidad esperable del base; no verificada en la informacion disponible).
-- Vision: se incluye `mmproj-Qwen4-35B-A3B-BF16.gguf` (0,9 GB), proyector de vision para imagenes.
-- Decodificacion especulativa mediante capa MTP separada (Q8_0), con runtime propio (`mtp_rt.py`).
-- Respuestas sin rechazo: el modelo responde a peticiones que el original declina, incluidas potencialmente daninas (advertencia explicita del autor).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en un modelo MoE de 35B totales / 3B activos.
+- Decodificación especulativa mediante capa MTP incluida en el repositorio.
+- Capacidades de visión: incluye proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` (0,9 GB) para entrada de imágenes.
+- Tabla PLE de n-gramas (IQ4_NL, 11,5 GB) para el motor Strata.
+- Comportamiento sin rechazos: responde a peticiones que el modelo original declina, incluidas potencialmente dañinas.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y abliteracion: el artefacto permite estudiar como el redondeo a 4 bits degrada una edicion de rechazo y como compensarla con calibracion por capa; `edit-calibration.json` ofrece datos reproducibles para experimentos de mechanistic interpretability.
-- Evaluacion de cuantizacion NVFP4 en MoE: comparar la calidad de un modelo MoE de ~20B con expertos en NVFP4 frente a BF16/Q8_0 en tareas controladas, usando el mismo motor Strata.
-- Despliegue local en GPU consumer: con 21,5 GB de pesos y una capa MTP de 0,96 GB, el modelo cabe en GPUs de 24 GB (RTX 4090, RTX 5070 Ti) segun las pruebas del autor, lo que permite experimentar con un MoE de este tamano en hardware de escritorio.
-- Generacion de texto sin restricciones de rechazo para investigacion creativa o de contenido: el autor lo posiciona explicitamente para investigacion y educacion, no para asistencia a usuarios finales.
-- Procesamiento de imagenes con el proyector de vision incluido: tareas de captioning o VQA en local, siempre que el motor Strata soporte el pipeline multimodal.
-- Benchmarking de decodificacion especulativa: la capa MTP permite medir tasas de aceptacion y throughput en distintas GPUs; el autor reporta ~221 tok/s en RTX 5070 Ti con la version 1207 de los pesos MTP.
-- Reproduccion de pipelines de conversion GGUF: el `conversion-manifest.json` y el commit del conversor de llama.cpp documentan el proceso, util para quien quiera replicar la build con otros modelos.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo la edición de rango 2 y su interacción con la cuantización NVFP4 afectan al comportamiento de rechazo, con datos de calibración por capa (`edit-calibration.json`) para reproducir el análisis.
+- Evaluación de cuantización en MoE: sirve para medir cómo el redondeo a 4 bits degrada ediciones de pesos de baja magnitud y cómo la recalibración de escalas de bloque recupera el efecto, un caso de estudio para pipelines de cuantización.
+- Inferencia local de alto rendimiento en GPU de consumo: con 3B activos y decodificación especulativa MTP, el modelo alcanza ~221 tok/s en una RTX 5070 Ti, adecuado para prototipado interactivo en estación de trabajo.
+- Procesamiento de documentos con imágenes: el proyector de visión BF16 permite pasar capturas, diagramas o páginas escaneadas junto con texto en un flujo de extracción o resumen.
+- Generación de contenido sin restricciones de filtro: para casos donde el equipo necesita un modelo que no aplique rechazos automáticos (por ejemplo, investigación creativa o análisis de contenido sensible), bajo responsabilidad del operador.
+- Benchmarking de motores de inferencia: la build está pensada para el motor Strata (versiones 0.2.27/0.2.28) y permite comparar rendimiento de NVFP4 + MTP frente a otras configuraciones de cuantización.
+- Estudio de decodificación especulativa: la capa MTP con tasas de aceptación documentadas (~71 %) permite analizar el compromiso entre velocidad y tasa de aceptación de borradores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas de decode: 212-216 tok/s antes de la actualizacion MTP y ~221 tok/s despues, sobre una RTX 5070 Ti, con 1.844 respuestas evaluadas en su maquina. No se especifica que metrica de calidad se uso en esa evaluacion.
+No se han publicado resultados de benchmarks en la información disponible. El autor reporta únicamente mediciones de decodificación en su propia máquina (RTX 5070 Ti): 212–216 tok/s con la cabeza MTP anterior y ~221 tok/s con la actualizada, sobre 1.844 respuestas evaluadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos del modelo ocupan 21,5 GB; la capa MTP anade 0,96 GB; el proyector de vision 0,9 GB; la tabla PLE 11,5 GB adicionales. El autor indica que el pack del motor anade ~19 GB en disco tras el paso 2.
-- GPU probada por el autor: RTX 5070 Ti (16 GB de VRAM nominal; el autor no detalla como gestiona la memoria, posiblemente con offload o el motor Strata optimizado).
-- GPUs recomendadas: no disponible de forma explicita; por tamano, encajan RTX 4090 (24 GB), RTX 5090, A100 y H100.
-- Cabe en GPU consumer: si, segun las pruebas del autor en RTX 5070 Ti.
-- Opciones de despliegue: exclusivamente el motor Strata (versiones 0.2.27 / 0.2.28) con geometria `q4_lite`, compilado con `-DSTRATA_GEOMETRY=q4_lite`; se requiere construir el runtime MTP con `mtp_rt.py`. No es compatible con llama.cpp, vLLM, Ollama ni TGI segun la informacion disponible.
-- Latencia y throughput: ~221 tok/s de decode en RTX 5070 Ti con MTP 1207; sin datos de prefill ni de otras GPUs.
+- VRAM estimada: no disponible de forma explícita; el modelo GGUF principal ocupa 21,5 GB, la tabla PLE 11,5 GB, el proyector de visión 0,9 GB y la capa MTP 0,96 GB, con un total de descarga de ~35 GB y ~19 GB adicionales en disco para el paquete del motor.
+- GPU recomendadas: no disponible; el autor ha probado en una RTX 5070 Ti (16 GB de VRAM) con el motor Strata en Linux.
+- Compatibilidad con GPU de consumo: sí, según la prueba del autor en RTX 5070 Ti.
+- Opciones de despliegue: motor Strata (versiones 0.2.27/0.2.28) desde terminal en Linux; no es compatible con la aplicación de escritorio de Strata (que solo carga archivos `.strata`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~221 tok/s de decodificación en RTX 5070 Ti con MTP; latencia no disponible.
+- Plataformas: solo Linux probado; no probado en Windows ni macOS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| kennuardo/Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF (este) | ~20,5B (MoE, ~3B activos) | no disponible | NVFP4 + Q8_0 | Apache 2.0 | Strata |
-| kennuardo/Qwen4-35B-A3B-NVFP4-Strata-GGUF | ~20,5B (MoE) | no disponible | NVFP4 + Q8_0 | Apache 2.0 | Strata |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | ~20,5B (MoE) | no disponible | BF16 | Apache 2.0 | llama.cpp / otros |
-| Qwen/Qwen4-35B-A3B | ~20,5B (MoE, ~3B activos) | no disponible | BF16 y otras | Apache 2.0 | multiple |
-
-Los cuatro modelos comparten la misma base Qwen4-35B-A3B. La diferencia entre este artefacto y el no-uncensored de kennuardo es unicamente la edicion de abliteracion calibrada; frente al modelo de OpenUncensored, este ofrece una version 4-bit que conserva ~0,50x del coeficiente de rechazo original en lugar de ~0,75x. No se dispone de datos de rendimiento comparativo entre ellos en la informacion proporcionada.
+| Este modelo (kennuardo/Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF) | 20,48B (metadatos) / 35B-A3B (nombre) | no disponible | NVFP4 + Q8_0 + BF16 | apache-2.0 | Build no oficial para Strata, con edición de rechazo recalibrada |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B-A3B | no disponible | BF16 (base) | no disponible | Modelo editado en BF16; su card advierte que cuantizar expertos a 4 bits debilita la edición |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B-A3B | no disponible | NVFP4 | no disponible | Conversión NVFP4 sin edición de rechazo; fuente de las escalas de bloque |
+| Qwen/Qwen4-35B-A3B | 35B-A3B | no disponible | BF16 (original) | no disponible | Modelo original con alineación de seguridad intacta |
 
 ## Limitaciones y advertencias
 
-- Modelo sin rechazos: responde a peticiones que el original declina, incluidas daninas. El autor advierte explicitamente que no debe ponerse delante de usuarios que esperan un asistente con alineacion de seguridad.
-- Perdida de fidelidad de la edicion: el redondeo a NVFP4 conserva solo ~0,49-0,51x del coeficiente de rechazo original; sin la calibracion del autor seria ~0,75x. La calibracion es una aproximacion por capa, no una garantia.
-- Build no oficial: no esta afiliada a Strata, Qwen, OpenUncensored, RadixArk ni NVIDIA. El autor recomienda preferir una build 4-bit oficial si aparece con mediciones adecuadas.
-- Motor propietario: solo funciona con Strata 0.2.27/0.2.28 compilado con `q4_lite`; no es portable a llama.cpp, vLLM ni Ollama.
-- Requiere pasos manuales: construir el motor, empaquetar con `iq_pack.py`, construir el runtime MTP; el repositorio solo contiene pesos, JSON y texto, sin codigo.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo generico de los LLM.
-- Idiomas soportados: no especificados; el modelo base Qwen suele ser multilingue, pero no se confirma aqui.
-- Licencia Apache 2.0 permite uso comercial, pero el autor limita el proposito a investigacion y educacion y declina responsabilidad por el uso.
-- Fecha de publicacion futura (2026-12): la ficha se basa en la informacion disponible en el momento de la consulta; los datos pueden cambiar.
-- Solo 1 like y 8.745 descargas en el momento de la consulta; comunidad pequena, poca validacion independiente.
+- El modelo tiene los rechazos eliminados: responderá a peticiones que el original declina, incluidas potencialmente dañinas. No debe colocarse frente a usuarios que esperen un asistente con alineación de seguridad.
+- Build no oficial y de aficionados: sin afiliación con Qwen, OpenUncensored, RadixArk, NVIDIA ni el equipo de Strata, y sin soporte.
+- Solo funciona desde terminal con el motor Strata en Linux; no es compatible con la aplicación de escritorio de Strata ni está probado en Windows o macOS.
+- La cuantización NVFP4 degrada la edición de rechazo; la recalibración la recupera solo parcialmente (0,49–0,51x de la componente original frente a 0,50x del modelo BF16).
+- Riesgo de alucinación: no disponible en la información proporcionada, pero es un riesgo general de los modelos de lenguaje.
+- Sesgos conocidos: no disponible.
+- Restricciones de licencia: apache-2.0, pero el autor declara que el modelo se ofrece solo para fines de investigación y educativos y declina responsabilidad por su uso.
+- Idiomas y longitud de contexto: no disponibles, lo que impide evaluar su idoneidad multilingüe o para contextos largos.
+- La build, los tests y la model card fueron generados por agentes de IA (Claude Opus 5.5 y Claude Fable 5.2) en una estación de trabajo doméstica, lo que añade un caveat de fiabilidad de la documentación.
+- El repositorio solo contiene pesos, JSON y texto; no incluye código.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kennuardo/Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF
-- Build no-uncensored del mismo autor: https://huggingface.co/kennuardo/Qwen4-35B-A3B-NVFP4-Strata-GGUF
-- Modelo base uncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Pesos NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/kennuardo/Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF
+- Modelo base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Conversión NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
 - Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build Strata de referencia: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
+- Build no censurada del mismo autor en Strata: https://huggingface.co/kennuardo/Qwen4-35B-A3B-NVFP4-Strata-GGUF
+- Tabla PLE de referencia: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata

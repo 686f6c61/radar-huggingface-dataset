@@ -2,89 +2,95 @@
 
 ## Resumen
 
-`postrational/upload-test` es un ajuste fino (finetune) del modelo `unsloth/Qwen2.5-0.5B-Instruct`, publicado por el usuario postrational en Hugging Face. Se trata de un modelo de generación de texto de la familia Qwen2, con 494.032.768 parámetros (aproximadamente 0,5 mil millones), lo que lo sitúa en la gama ultraligera de modelos conversacionales. El nombre del repositorio ("upload-test") y la ausencia de descargas y likes sugieren que se trata de una prueba de subida o un experimento personal más que de un modelo destinado a producción.
+Satyrn upload-test es un ajuste fino (fine-tune) del modelo JetBrains/Mellum2.1-12B-A2.5B-Thinking, publicado por el equipo de Satyrn bajo el identificador postrational/upload-test en Hugging Face. Se trata de un modelo de generacion de texto en ingles con arquitectura de mezcla de expertos (MoE), segun se deduce de la nomenclatura del modelo base (12B-A2.5B, es decir, aproximadamente 12.150 millones de parametros totales y unos 2.500 millones activos). El modelo se distribuye con licencia Apache 2.0 y en formato safetensors, con un tamano de repositorio de 24,3 GB.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2 y la licencia Apache 2.0 del modelo base. Según la model card, el entrenamiento se realizó con Unsloth y la librería TRL de Hugging Face, lo que indica un proceso de ajuste fino supervisado (SFT) optimizado para velocidad. No se documentan detalles sobre el dataset de entrenamiento, el número de tokens utilizados ni si hubo fases de RLHF o DPO.
+El modelo ha sido entrenado con el pipeline de Satyrn Models sobre Unsloth, usando la configuracion experiment/py3.15-mellum2.1-12b-a2.5b. En esta release la etapa de RL fue desactivada (datasets.rl=null) y las etapas de CPT y SFT tambien aparecen como nulas en los overrides del comando de entrenamiento, lo que sugiere que se trata de una publicacion de prueba o de validacion del pipeline mas que de un modelo final pulido. El nombre "upload-test" y las fechas de creacion y actualizacion (9 de diciembre de 2026, con apenas dos minutos de diferencia) refuerzan esta interpretacion.
 
-Su relevancia es limitada en el ecosistema actual: se trata de un modelo de 0,5B parámetros, orientado a tareas ligeras y despliegue en hardware muy modesto, y sin benchmarks publicados ni documentación técnica detallada. Resulta útil principalmente como ejemplo de flujo de trabajo de finetuning con Unsloth o como base para experimentos educativos.
+Su relevancia es limitada como modelo de produccion, pero resulta util como referencia para evaluar la cadena de entrenamiento de Satyrn y como ejemplo de fine-tune sobre un modelo MoE de JetBrains orientado a razonamiento ("Thinking"). El modelo base pertenece a la familia Mellum, orientada a generacion de codigo y tareas de razonamiento, y este fine-tune hereda esas capacidades, aunque la model card no documenta cambios especificos sobre el comportamiento del base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Mezcla de expertos (MoE), inferida de la nomenclatura 12B-A2.5B del modelo base; detalles de capas y atencion no disponibles |
+| Parametros totales | 12.149.923.072 (aproximadamente 12,15 mil millones) |
+| Parametros activos | Aproximadamente 2,5 mil millones (inferido de la nomenclatura A2.5B del modelo base; no confirmado en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo contiene pesos safetensors; no se documentan variantes GGUF ni cuantizaciones publicadas) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2, con 494 millones de parámetros. Hereda la arquitectura del modelo base `unsloth/Qwen2.5-0.5B-Instruct`, que emplea atención causal estándar, normalización RMSNorm y activaciones SwiGLU, aunque la model card no detalla estos extremos de forma explícita. No se dispone de información sobre la longitud de contexto nativa ni sobre la configuración de capas y cabezas de atención.
+La arquitectura concreta no se detalla en la model card. Por la nomenclatura del modelo base (Mellum2.1-12B-A2.5B-Thinking) se infiere una arquitectura transformer con mezcla de expertos, con 12,15 mil millones de parametros totales y aproximadamente 2,5 mil millones activos por token. El sufijo "Thinking" del modelo base indica que este ha sido entrenado para modos de razonamiento extendido, probablemente mediante etiquetas think en la plantilla de chat, aunque la model card de este fine-tune no lo confirma explicitamente.
 
-El entrenamiento consistió en un ajuste fino del modelo base Instruct utilizando Unsloth y la librería TRL, según indica la model card. No se especifica el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni hiperparámetros como la tasa de aprendizaje o el número de épocas. Tampoco se documentan innovaciones técnicas destacables más allá del uso de Unsloth para acelerar el entrenamiento (el autor afirma que fue "2x faster").
+El entrenamiento se realizo con el pipeline de Satyrn Models sobre Unsloth, con la configuracion experiment/py3.15-mellum2.1-12b-a2.5b y la rama git mk/stage-processes (commit 6a43c898868e48697a5a21b5c5bd44842c27a0d2). Los overrides del comando de entrenamiento indican que se cargaron checkpoints de RL (checkpoint-30) pero que las etapas de CPT, SFT y RL se pasaron como nulas (datasets.cpt=null, datasets.sft=null, datasets.rl=null) y la evaluacion quedo vacia (eval_stages=[]). No se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo DPO o RLHF efectivos en esta release. El run de MLflow esta enlazado en la model card para consulta.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Instruct.
-- Razonamiento básico y respuesta a instrucciones de complejidad baja, limitado por el tamaño de 0,5B parámetros.
-- Generación de código y matemáticas elementales, aunque sin garantías de precisión por el reducido tamaño.
-- Soporte de tool calling / function calling: no disponible de forma documentada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma documentada.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repositorio.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de texto en ingles con plantilla de chat (apply_chat_template).
+- Razonamiento extendido heredado del modelo base "Thinking" (etiquetas think en la plantilla, segun el nombre del base; no confirmado en la model card de este fine-tune).
+- Generacion de codigo, dado que el modelo base Mellum esta orientado a codigo y la model card incluye un ejemplo de generacion de una funcion Python.
+- Capacidades conversacionales (tag conversational en el Hub).
+- Compatibilidad con text-generation-inference y transformers.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Experimentación con pipelines de finetuning: el modelo sirve como ejemplo reproducible de ajuste fino con Unsloth y TRL sobre un modelo Qwen2.5-0.5B-Instruct, útil para validar flujos de trabajo antes de escalar a modelos mayores.
-- Prototipado rápido de chatbots en inglés: al ser un modelo de 0,5B parámetros, puede ejecutarse en CPU o GPU de gama baja para validar interfaces conversacionales antes de invertir en modelos mayores.
-- Generación de texto en dispositivos con recursos limitados: su tamaño reducido permite desplegarlo en entornos edge o en contenedores con poca memoria, siempre que la calidad no sea crítica.
-- Clasificación y etiquetado de texto ligero: puede adaptarse mediante prompting para tareas simples de categorización en inglés, aunque sin garantías de robustez.
-- Educación y demostraciones: útil para mostrar el ciclo completo de subida, versionado y despliegue de un modelo en Hugging Face.
-- Pruebas de integración con text-generation-inference: el repositorio incluye la etiqueta `text-generation-inference`, lo que permite validar despliegues con TGI en entornos de prueba.
+- Evaluacion de pipelines de fine-tune: el modelo sirve como caso de prueba para validar la cadena de entrenamiento de Satyrn Models con Unsloth sobre un MoE de 12B, comprobando que el checkpoint se carga, se publica en el Hub y responde a inferencia basica con transformers.
+- Generacion de codigo en entornos de desarrollo: al heredar el modelo base Mellum, puede usarse para autocompletar funciones y generar fragmentos de codigo Python en herramientas de asistencia al desarrollador, siempre que se valide su calidad frente al base.
+- Prototipado de asistentes conversacionales en ingles: la plantilla de chat y la compatibilidad con TGI permiten desplegar un endpoint de texto para pruebas internas de conversacion multi-turno.
+- Experimentacion con razonamiento extendido: si el modo "Thinking" se conserva tras el fine-tune, puede emplearse para tareas que requieren cadenas de razonamiento largas, como depuracion de codigo o explicaciones paso a paso.
+- Base para nuevos fine-tunes: al estar bajo Apache 2.0 y en safetensors, puede usarse como punto de partida para ajustes especificos de dominio con Unsloth o TRL.
+- Benchmarking comparativo de modelos MoE: util como referencia para medir el impacto de un fine-tune sobre un MoE de 12B en tareas de codigo y conversacion en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1 GB para los pesos (494M parámetros × 2 bytes), más overhead de activaciones y caché KV.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,5 GB para los pesos.
-- VRAM estimada en cuantización de 4 bits: en torno a 0,3 GB para los pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; también cabe en GPUs de gama baja como GTX 1650 o en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), llama.cpp (previa conversión a GGUF), Ollama (previa conversión), vLLM.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 24-26 GB solo para pesos (12,15 mil millones de parametros a 2 bytes), mas overhead de KV cache y activaciones, por lo que se recomienda al menos 40 GB para contexto moderado.
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 12-14 GB de pesos, viable en GPUs de 24 GB como la RTX 4090 con contexto limitado.
+- VRAM estimada en cuantizacion 4 bits (si se genera GGUF con llama.cpp o se usa bitsandbytes): aproximadamente 7-9 GB de pesos, viable en GPUs consumer de 12-16 GB.
+- GPUs recomendadas: A100 40/80 GB, H100 80 GB o L40S para inferencia en precision completa; RTX 4090 o RTX 3090 para cuantizacion 8 bits; GPUs de 12-16 GB para 4 bits.
+- Opciones de despliegue: transformers con device_map="auto", text-generation-inference (tag text-generation-inference), vLLM (compatible con safetensors y arquitecturas MoE estandar, aunque no confirmado para este modelo), llama.cpp/Ollama solo si se generan pesos GGUF (no publicados).
+- Latencia y throughput estimados: no disponibles. Con 2,5 mil millones de parametros activos, el throughput deberia ser considerablemente mayor que el de un modelo denso de 12B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| postrational/upload-test | 494M | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens (según documentación de Qwen) | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1.540M | 32.768 tokens (según documentación de Qwen) | Apache 2.0 | Hugging Face |
-| SmolLM2-360M-Instruct | 360M | 8.192 tokens (según documentación de Hugging Face) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| postrational/upload-test | 12,15B totales / ~2,5B activos (MoE) | No disponible | Apache 2.0 | Hugging Face, 86 descargas, 0 likes | Fine-tune de prueba sobre Mellum2.1-12B-A2.5B-Thinking |
+| JetBrains/Mellum2.1-12B-A2.5B-Thinking | 12B totales / ~2,5B activos (MoE) | No disponible | No disponible en esta ficha | Hugging Face (modelo base) | Modelo base oficial con modo Thinking y orientacion a codigo |
+| Modelos MoE de ~12B de otras familias (p. ej. Mixtral 8x7B, Qwen MoE) | ~12-47B totales | 32K-128K segun modelo | Apache 2.0 o similar | Hugging Face | Alternativas de la misma categoria; datos concretos no disponibles en esta busqueda |
 
-La comparativa se limita a parámetros, contexto y licencia; no se dispone de datos de rendimiento del modelo evaluado para comparar benchmarks.
+La comparativa se limita al modelo base y a alternativas genericas de la categoria MoE, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,5B parámetros: capacidad de razonamiento y precisión factual muy limitadas en comparación con modelos de mayor tamaño.
-- Riesgo elevado de alucinación en tareas que requieran conocimiento factual o matemáticas complejas.
-- Idiomas: únicamente inglés según la etiqueta del repositorio; no se garantiza un rendimiento aceptable en castellano.
-- Longitud de contexto no documentada: no se puede asumir la ventana de 32.768 tokens del modelo base sin verificación.
-- Dataset de entrenamiento no documentado: imposible evaluar sesgos introducidos por el finetune.
-- Nombre del repositorio ("upload-test") y ausencia de descargas sugieren que no es un modelo validado para producción.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Sin benchmarks publicados: no hay evidencia objetiva de calidad frente al modelo base.
+- Modelo de prueba: el nombre "upload-test", las fechas de creacion (9 de diciembre de 2026) y los overrides con datasets nulos indican que es una publicacion de validacion, no un modelo listo para produccion.
+- Sin benchmarks publicados: no hay evidencia de rendimiento frente al modelo base ni frente a alternativas.
+- Solo ingles: no se declara soporte multilingue, por lo que su uso en castellano no esta garantizado.
+- Riesgo de alucinacion: no cuantificado; al ser un fine-tune sin evaluacion documentada, el riesgo es desconocido.
+- Sesgos conocidos: no documentados en la model card.
+- Longitud de contexto no disponible: limita el diseno de aplicaciones que requieran ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base JetBrains/Mellum2.1-12B-A2.5B-Thinking, no incluida en esta ficha.
+- Sin soporte documentado de tool calling ni de agentes: no apto para pipelines agenticos sin validacion previa.
+- Repositorio de 24,3 GB: requiere espacio en disco y ancho de banda considerables para descarga y despliegue.
+- Etapas de entrenamiento desactivadas: al haberse anulado CPT, SFT y RL en los overrides, el fine-tune podria no aportar mejoras reales sobre el modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/postrational/upload-test
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-0.5B-Instruct
-- Unsloth (GitHub): https://github.com/unslothai/unsloth
-- TRL (Hugging Face): https://github.com/huggingface/trl
+- Modelo en Hugging Face: https://huggingface.co/postrational/upload-test
+- Modelo base: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking
+- Web de Satyrn: https://satyrn.ai/
+- Repositorio de Satyrn Models: https://github.com/satyrn-ai/satyrn-models
+- Configuracion de entrenamiento: https://github.com/satyrn-ai/satyrn-models/blob/6a43c898868e48697a5a21b5c5bd44842c27a0d2/trainer/unsloth/configs/experiment/py3.15-mellum2.1-12b-a2.5b.yaml
+- Run de MLflow: https://mlflow.satyrn.ai/#/experiments/13/runs/a8c89b406f3b46b4aba4339005665c31
+- Equipo de Satyrn: https://satyrn-ai.github.io/team-compass/team/
+- Unsloth: https://github.com/unslothai/unsloth

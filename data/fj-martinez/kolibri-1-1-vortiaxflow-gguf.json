@@ -5,7 +5,7 @@
   "author": "FJ-Martinez",
   "url": "https://huggingface.co/FJ-Martinez/Kolibri-1.1-VortiaxFlow-GGUF",
   "created_at": "2026-12-10T15:29:13.000Z",
-  "updated_at": "2026-12-14T19:22:33.000Z",
+  "updated_at": "2026-12-15T08:43:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 855,
+  "downloads_30d": 1103,
   "trending_score": 0,
   "parameters": 75205071320,
   "parameters_human": "75.21B",

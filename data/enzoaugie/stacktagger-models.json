@@ -5,7 +5,7 @@
   "author": "EnzoAUGIE",
   "url": "https://huggingface.co/EnzoAUGIE/stacktagger-models",
   "created_at": "2026-12-14T10:54:26.000Z",
-  "updated_at": "2026-12-14T10:54:38.000Z",
+  "updated_at": "2026-12-15T10:41:21.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -16,6 +16,7 @@
   "tags": [
     "scikit-learn",
     "joblib",
+    "onnx",
     "safetensors",
     "multi-label-classification",
     "stack-overflow",
@@ -29,11 +30,12 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 139638918,
-  "storage_human": "140 MB",
+  "storage_bytes": 230021542,
+  "storage_human": "230 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

@@ -49,6 +49,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Vietnamese capitalization and punctuation restoration",
+      "dataset": "Cún Research held-out benchmarks",
+      "metric": "benchmark summary",
+      "value": 0.864
+    }
+  ],
   "sources": []
 }

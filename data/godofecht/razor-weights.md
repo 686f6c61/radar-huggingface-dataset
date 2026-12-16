@@ -2,95 +2,114 @@
 
 ## Resumen
 
-Razor weights es un repositorio de pesos cuantizados a int8 e int4 diseñados específicamente para Razor, un motor de inferencia que ejecuta modelos de lenguaje en CPU de teléfonos y portátiles. No se trata de un modelo entrenado desde cero, sino de una conversión de tres modelos base —Gemma 3 1B IT de Google, Qwen3 0.6B de Alibaba Cloud y SmolLM2 135M Instruct de Hugging Face— a un formato binario plano que Razor mapea en memoria directamente. Los ficheros no son cargables por `transformers` ni por `llama.cpp`.
+Razor weights es un repositorio de pesos convertidos y empaquetados para el runtime Razor, un motor de inferencia orientado a dispositivos Android. Lo publica el usuario godofecht y no contiene un modelo propio, sino un conjunto de conversiones de modelos pequenos de terceros (Qwen3, SmolLM2, Gemma 3, Llama 3.2, Qwen2.5-Coder y varios modelos comunitarios de menos de 400M de parametros) en formatos de 8 y 4 bits listos para ejecutarse en telefono.
 
-El interés del repositorio reside en su enfoque de despliegue en el borde: pesos empaquetados para lectura directa desde disco sin deserialización, atención de ventana deslizante en el caso de Gemma, y embeddings atados en int8. El autor documenta verificaciones de paridad numérica frente a las referencias fp32, incluyendo pruebas específicas a ambos lados de la ventana de atención de 512 tokens de Gemma 3, donde un error de ventana sería invisible en prompts cortos.
+El repositorio ocupa 14,9 GB y se organiza en dos niveles: en la raiz estan los exports originales de Razor y en `android/` hay un paquete por modelo con `model.bin`, `config.json`, ficheros de tokenizer y un `manifest.json` con tamanos y hashes SHA-256. La propuesta de valor es la inferencia local en movil: los paquetes van de 53 MB (modelos de ~50M) hasta 2 GB (Llama 3.2 3B en 4 bits), con huellas de memoria declaradas de entre 0,1 GB y 2,9 GB.
 
-El repositorio tiene 3,6 GB, licencia Apache-2.0 heredada de los modelos base (con los términos adicionales de Gemma 3), y carece de tokenizadores: hay que tomar el `tokenizer.json` del modelo base correspondiente. No se han publicado resultados de benchmarks de calidad en la información disponible.
+Es relevante ahora porque demuestra que es viable ejecutar LLMs de hasta 3B en Android con cuantizacion agresiva y una verificacion de paridad numerica entre builds arm64 y macOS, un dato que suele faltar en este tipo de conversiones. La licencia del repositorio es "other" porque cada paquete hereda la licencia de su modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de cada modelo base: Gemma 3 1B, Qwen3 0.6B, SmolLM2 135M) |
-| Parametros totales | 1B (Gemma 3 1B IT), 0.6B (Qwen3 0.6B), 135M (SmolLM2 135M Instruct) |
-| Parametros activos | no disponible (no son modelos MoE) |
-| Longitud de contexto | no disponible como valor unificado; Gemma 3 1B usa ventana de atención deslizante de 512 tokens según las pruebas del autor |
-| Tipos de cuantizacion | int8 (lineales y embedding atado) e int4 (capas en grupos de 64, embedding atado en int8) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (Gemma 3 sujeto además a los Gemma Terms of Use) |
-| Formato de pesos | binario plano `.bin` para memory-mapping por Razor; no compatible con safetensors, GGUF ni transformers |
+| Arquitectura | No disponible (depende del modelo base de cada paquete; transformers decoder-only en los casos conocidos) |
+| Parametros totales | Variable por paquete: desde ~50M hasta 3B |
+| Parametros activos | No aplica (no se declaran modelos MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits y 4 bits (etiquetados como `q4` o `mlx-q4` en algunos paquetes) |
+| Idiomas soportados | No disponibles |
+| Licencia | other (cada paquete mantiene la licencia de su autor: apache-2.0, Gemma Terms of Use, Llama 3.2 Community License) |
+| Formato de pesos | `model.bin` propio del runtime Razor, acompanado de `config.json` y tokenizer; no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Los pesos no implican entrenamiento propio: son conversiones de los checkpoints originales de Gemma 3 1B IT, Qwen3 0.6B y SmolLM2 135M Instruct. La arquitectura subyacente es la de cada modelo base, con la particularidad de que Gemma 3 1B emplea atención de ventana deslizante, lo que motivó pruebas de paridad específicas a 354 y 1064 tokens de prompt, a ambos lados de la ventana de 512 tokens.
+El repositorio no entrena ningun modelo: son conversiones de pesos. Los modelos base citados en la metadata son Qwen/Qwen3-0.6B, HuggingFaceTB/SmolLM2-135M-Instruct y google/gemma-3-1b-it, y la tabla de la model card anade Qwen3-1.7B, SmolLM2-360M, SmolLM2-1.7B, Qwen2.5-Coder-1.5B, Llama 3.2 3B y una serie de modelos comunitarios pequenos (tinybrainbot-360m, keylm-75m, supra-50m, rose-1.5-pro, boris-2-preview-2, klm-1.6, gpt-x3-150m, bananamind-2-medium-chat, gibc-v2-lm).
 
-La innovación técnica está en el formato de almacenamiento. Los ficheros int8 guardan los pesos lineales con forma `[out, in]` y llevan una marca de layout (`__layout_out_in`) para que Razor no tenga que inferir la orientación; esto es necesario porque en Qwen3 las proyecciones K y V son cuadradas y ambos layouts resultan dimensionalmente idénticos, de modo que una orientación incorrecta produce texto fluido pero sin sentido en lugar de un error. El fichero int4 de Gemma almacena `[in, out]` sin marca y Razor lo reempaqueta a su layout int4 durante la carga. Los embeddings están atados: en Gemma 3 y Qwen3 en int8, y en SmolLM2 con embedding fp32 y cabeza atada en int8. No se documentan datos de entrenamiento, tokens vistos ni etapas de RLHF o DPO, ya que no se ha reentrenado ningún modelo.
+La innovacion tecnica destacable no esta en la arquitectura sino en el formato y la verificacion: cada paquete se exporta en 8 o 4 bits para el runtime Razor y se acompana de una columna "Android check", que mide el porcentaje de pasos en los que un build arm64 de Razor predice el mismo siguiente token que el build de Mac con el mismo texto. Los valores declarados van del 91% al 100%, lo que da una cota empirica de la deriva numerica introducida por la cuantizacion y por la portabilidad entre plataformas. No se documentan datos de entrenamiento, dataset, RLHF ni DPO porque no corresponde a este tipo de artefacto.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en CPU, heredada de los tres modelos base instruct.
-- Razonamiento y respuesta a instrucciones según las capacidades de cada base (Gemma 3 1B IT, Qwen3 0.6B, SmolLM2 135M Instruct).
-- Ejecución en dispositivo sin GPU: los pesos están pensados para memory-mapping directo en CPU de móvil y portátil.
-- Cuantización int4 con decodificación aproximadamente el doble de rápida que int8 en CPU, al leer la mitad de bytes por token.
-- Soporte de prompts largos relativo a la ventana de atención: probado en Gemma 3 hasta 1064 tokens de prompt.
-- No se documentan tool calling, function calling, capacidades de agente, visión, audio ni modo thinking en la información disponible.
+- Generacion de texto autoregresiva con los modelos base incluidos (Qwen3, SmolLM2, Gemma 3, Llama 3.2).
+- Generacion de codigo mediante los paquetes basados en Qwen2.5-Coder-1.5B.
+- Ejecucion on-device en Android con el runtime Razor, sin dependencia de red.
+- Paquetes de muy baja huella (desde 53 MB y 0,1 GB de memoria) para modelos de ~50M a 150M de parametros.
+- Paquetes de hasta 3B en 4 bits (Llama 3.2 3B, 1.998 MB, 2,8 GB de memoria) para capacidades de chat general.
+- Verificacion de paridad de prediccion entre arm64 Android y macOS por paquete.
+- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en aplicaciones móviles: el fichero SmolLM2 135M int8 ocupa 249 MB y el Qwen3 0.6B int8 598 MB, tamaños viables para empaquetar en una app y mapear en memoria sin cargar todo el modelo en RAM de golpe.
-- Asistentes de texto sin conexión en portátiles: el motor Razor lee los pesos desde disco en CPU, lo que permite funciones de resumen, reescritura o autocompletado sin depender de red ni de GPU.
-- Prototipado de motores de inferencia: el repositorio sirve como conjunto de referencia para validar implementaciones de cuantización, con métricas de paridad publicadas (correlación de logits, solapamiento top-50 y coincidencia de token argmax).
-- Despliegue con presupuesto de almacenamiento ajustado: la variante Gemma 3 1B int4 ocupa 696 MB frente a 1003 MB en int8, útil cuando el espacio en disco o el ancho de banda de lectura es la restricción principal.
-- Verificación de atención de ventana deslizante: las pruebas a 354 y 1064 tokens sirven de caso de test para validar implementaciones de ventana en Gemma 3.
-- Evaluación comparativa de cuantización int4 frente a int8: el autor documenta la pérdida de fidelidad de int4 (correlación de logits de 0,959 y 0,847 en dos prompts, con 3 de 24 y 24 de 24 tokens greedy coincidentes) frente a int8 (0,999 y 0,998 con 24 de 24), lo que permite decidir el compromiso precisión/velocidad.
+- Asistentes de texto sin conexion en Android: los paquetes `smollm2-135m` (169 MB, 0,3 GB de memoria) y `supra-50m-instruct` (71 MB, 0,1 GB) permiten autocompletado y respuestas cortas en dispositivos con poca RAM, donde no cabe un modelo mayor.
+- Chat local en telefono de gama media-alta: `gemma3-1b-q4` (735 MB, 0,9 GB) o `qwen3-0.6b-q4` (420 MB, 1,0 GB) ofrecen conversacion general con un consumo de memoria compatible con apps en primer plano.
+- Autocompletado de codigo en movil o en entornos sin red: `qwen2.5-coder-1.5b-q4` (983 MB, 1,3 GB) esta especializado en codigo y su check de Android es del 100% en el paquete q4.
+- Clasificacion y extraccion ligera de texto en apps: `keylm-75m-instruct` (95 MB, 0,2 GB) y `klm-1.6` (117 MB, 0,2 GB) sirven para tareas acotadas de etiquetado o resumen muy corto con coste de memoria minimo.
+- Integracion en pipelines de CI para validar el runtime: el `manifest.json` con tamanos y SHA-256 permite verificar la integridad de los paquetes descargados y automatizar pruebas de regresion de inferencia.
+- Despliegue de un asistente de chat completo en un telefono con 4 GB de RAM: `llama3.2-3b-q4` (1.998 MB, 2,8 GB de memoria) es el paquete mas grande y el mas exigente, adecuado solo para dispositivos con margen de memoria.
+- Evaluacion comparativa de cuantizacion: la columna "Android check" permite medir el impacto de pasar de 8 a 4 bits en la prediccion del siguiente token para cada modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo reporta métricas de paridad numérica frente a las referencias fp32:
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado es la tasa de coincidencia de prediccion entre el build arm64 de Android y el build de macOS, por paquete:
 
-| Modelo | Top-1 (5 prompts) | Solapamiento top-50 | Correlación de logits |
-|---|---|---|---|
-| Gemma 3 1B int8 | 5/5 | 0,84 | 0,950 |
-| Qwen3 0.6B int8 | 5/5 | 0,88 | 0,976 |
-
-| Fichero | Correlación de logits (2 prompts) | Tokens greedy coincidentes |
-|---|---|---|
-| Gemma 3 1B int4 | 0,959 y 0,847 | 3/24 y 24/24 |
-| Gemma 3 1B int8 | 0,999 y 0,998 | 24/24 y 24/24 |
+| Paquete | Bits | Descarga | Memoria | Check Android |
+|---|---|---|---|---|
+| `smollm2-135m` | 8 | 169 MB | 0,3 GB | 97% o mejor |
+| `smollm2-360m` | 8 | 414 MB | 0,7 GB | 97% o mejor |
+| `qwen3-0.6b` | 8 | 614 MB | 1,2 GB | 94% o mejor |
+| `qwen3-0.6b-q4` | 4 | 420 MB | 1,0 GB | 100% |
+| `gemma3-1b` | 8 | 1.042 MB | 1,3 GB | 97% o mejor |
+| `gemma3-1b-q4` | 4 | 735 MB | 0,9 GB | 97% o mejor |
+| `qwen3-1.7b-mlx-q4` | 4 | 1.121 MB | 1,8 GB | 97% o mejor |
+| `qwen3-1.7b-mlx` | 8 | 1.740 MB | 2,5 GB | 97% o mejor |
+| `smollm2-1.7b-q4` | 4 | 1.011 MB | 2,1 GB | 94% o mejor |
+| `smollm2-1.7b` | 8 | 1.718 MB | 2,9 GB | 91% o mejor |
+| `qwen2.5-coder-1.5b-q4` | 4 | 983 MB | 1,3 GB | 97% o mejor |
+| `qwen2.5-coder-1.5b` | 8 | 1.559 MB | 1,9 GB | 100% |
+| `llama3.2-3b-q4` | 4 | 1.998 MB | 2,8 GB | 100% |
+| `tinybrainbot-360m-v5.1-instruct` | 8 | 390 MB | 0,5 GB | 100% |
+| `keylm-75m-instruct` | 8 | 95 MB | 0,2 GB | 97% o mejor |
+| `supra-50m-instruct` | 8 | 71 MB | 0,1 GB | 97% o mejor |
+| `rose-1.5-pro` | 8 | 152 MB | 0,4 GB | 100% |
+| `boris-2-preview-2` | 8 | 195 MB | 0,5 GB | 100% |
+| `klm-1.6` | 8 | 117 MB | 0,2 GB | 100% |
+| `gpt-x3-150m` | 8 | 156 MB | 0,3 GB | 100% |
+| `bananamind-2-medium-chat` | 8 | 57 MB | 0,1 GB | 91% o mejor |
+| `gibc-v2-lm` | 8 | 53 MB | 0,1 GB | 97% o mejor |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el motor Razor está diseñado para CPU. El consumo depende del mapeo en memoria de cada fichero.
-- Tamaño en disco por fichero: SmolLM2 135M int8, 249 MB; Qwen3 0.6B int8, 598 MB; Gemma 3 1B int4, 696 MB; Gemma 3 1B int8, 1003 MB.
-- GPU recomendadas: no disponible; no se contempla ejecución en GPU.
-- Cabe en CPU de móvil y portátil: sí, es el objetivo declarado del formato; los ficheros de 249 a 1003 MB son manejables en dispositivos de consumo.
-- Opciones de despliegue: exclusivamente el motor Razor. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras absolutas; el autor indica que int4 decodifica aproximadamente el doble de rápido que int8 en CPU porque cada token lee la mitad de bytes.
+- VRAM/RAM estimada: segun la tabla del autor, entre 0,1 GB (`supra-50m-instruct`, `gibc-v2-lm`) y 2,9 GB (`smollm2-1.7b` en 8 bits); `llama3.2-3b-q4` requiere 2,8 GB.
+- GPU recomendadas: no se especifican GPU de escritorio; el objetivo declarado es arm64 Android. Para el build de Mac citado en la verificacion no se detalla el hardware.
+- Cabe en GPU de consumo: no disponible como dato explicito; por tamano, cualquier paquete de hasta 1,3 GB de memoria encaja en GPUs de consumo modernas si el runtime lo soporta, pero no se documenta.
+- Opciones de despliegue: runtime Razor (builds arm64 Android y macOS); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Compatibilidad |
-|---|---|---|---|---|---|
-| Razor weights (este repo) | 135M / 0.6B / 1B | Ventana de 512 tokens en Gemma 3; no disponible para el resto | Binario plano para Razor | Apache-2.0 (Gemma con términos adicionales) | Solo motor Razor |
-| Gemma 3 1B IT original | 1B | No disponible en la información | safetensors | Gemma Terms of Use | transformers, ecosistema Hugging Face |
-| Qwen3 0.6B original | 0.6B | No disponible en la información | safetensors | Apache-2.0 | transformers, vLLM, llama.cpp (GGUF comunitario) |
-| SmolLM2 135M Instruct original | 135M | No disponible en la información | safetensors | Apache-2.0 | transformers, llama.cpp, Ollama |
+No disponible. El repositorio no es un modelo unico sino un contenedor de conversiones, por lo que la comparativa natural seria contra los modelos base originales (Qwen3-0.6B, SmolLM2-135M, Gemma 3 1B, Llama 3.2 3B), para los que no se aportan metricas en la informacion disponible.
+
+| Aspecto | Razor weights | Modelos base originales |
+|---|---|---|
+| Parametros | 50M a 3B (varios paquetes) | Los mismos que cada modelo base |
+| Contexto | No disponible | No disponible en esta ficha |
+| Rendimiento | Solo check de paridad Android (91-100%) | No disponible |
+| Licencia | other, heredada por paquete | apache-2.0, Gemma Terms, Llama 3.2 Community |
+| Disponibilidad | Repositorio HF de 14,9 GB, 0 descargas | Repositorios oficiales de cada autor |
 
 ## Limitaciones y advertencias
 
-- Los ficheros no son cargables por `transformers` ni por `llama.cpp`; solo funcionan con el motor Razor, lo que limita drásticamente su portabilidad.
-- No incluyen tokenizador: es obligatorio obtener el `tokenizer.json` del modelo base correspondiente.
-- La cuantización int4 degrada la fidelidad: en el primer prompt de prueba, el texto greedy del fichero int4 diverge del de la referencia fp32 tras unos pocos tokens, con correlación de logits de 0,847.
-- El layout de los pesos no puede inferirse de las dimensiones en Qwen3 (proyecciones K y V cuadradas); usar un fichero sin la marca `__layout_out_in` requiere transposición en carga y un error de orientación produce texto fluido pero incorrecto sin lanzar excepción.
-- Licencia Apache-2.0 heredada, pero Gemma 3 está además sujeto a los Gemma Terms of Use, con las restricciones de uso que estos imponen para uso comercial.
-- No se documentan sesgos, idiomas soportados ni tasas de alucinación; al ser conversiones de los modelos base, heredan los sesgos y limitaciones de estos sin evaluación adicional publicada.
-- El repositorio registra 0 descargas y 0 likes, sin pipeline declarado; no hay evidencia de uso en producción ni validación independiente de las métricas de paridad reportadas por el autor.
-- Las pruebas de paridad se limitan a cinco prompts (y dos en el caso de int4), una muestra reducida que no caracteriza el comportamiento en dominios diversos.
+- El repositorio no define un modelo propio: la calidad final depende del modelo base de cada paquete y de la cuantizacion aplicada (4 u 8 bits).
+- La licencia "other" obliga a revisar caso por caso: `gemma3-1b` y `gemma3-1b-q4` quedan bajo Gemma Terms of Use y `llama3.2-3b-q4` bajo Llama 3.2 Community License, con las restricciones comerciales y de atribucion que cada una impone.
+- El check de Android mide coincidencia de token predicho, no calidad de generacion; un 91% de coincidencia no equivale a una perdida de calidad del 9%.
+- No se documentan longitudes de contexto, idiomas soportados, datos de entrenamiento ni evaluaciones de sesgo o alucinacion.
+- El pipeline no esta definido y el repositorio tiene 0 descargas y 0 likes, sin senales de adopcion ni mantenimiento comunitario.
+- El tamano del repo (14,9 GB) incluye exports originales y paquetes Android; conviene descargar solo el paquete necesario mediante el `manifest.json`.
+- No se declara soporte de tool calling, agentes ni vision, por lo que no debe asumirse en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/godofecht/razor-weights
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo base SmolLM2-135M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
 - Modelo base Gemma 3 1B IT: https://huggingface.co/google/gemma-3-1b-it
-- Modelo base Qwen3 0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Modelo base SmolLM2 135M Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct

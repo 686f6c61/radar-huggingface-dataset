@@ -2,113 +2,102 @@
 
 ## Resumen
 
-SpeedASR-v1-65M es un modelo de reconocimiento automático del habla (ASR) en inglés, desarrollado por SpeedAudio261119 y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un transductor Zipformer2 no causal con 65.551.059 parámetros (65,55 M), pensado para transcripción offline de audio completo, no para streaming nativo. El modelo incluye el checkpoint FP32 original, un vocabulario de 500 entradas, código de inferencia por lotes y exportaciones ONNX del codificador, decodificador y joiner.
+SpeedASR-v1-65M es un modelo de reconocimiento automático del habla (ASR) offline en inglés, desarrollado por SpeedAudio261119 y construido sobre la arquitectura Zipformer de la librería Icefall. Con 65 millones de parámetros, es un modelo compacto de tipo transducer (encoder-decoder-joiner) pensado para transcripción de audio completo, no para streaming nativo.
 
-Su relevancia radica en el equilibrio entre tamaño reducido (65 M de parámetros) y rendimiento medido en el Open ASR Leaderboard público: un WER medio del 6,8986 % en siete conjuntos de prueba en inglés y un RTFx agrupado de 200,77 sobre NVIDIA H200 en FP32, lo que lo sitúa como una opción ligera y rápida para despliegues de transcripción por lotes. No incorpora modelo de lenguaje externo ni normalización de WER dentro de la inferencia, y aplica etiquetas de capitalización y puntuación del sistema VoiceA.
+El modelo se publica con checkpoint FP32, vocabulario de 500 tokens y código de inferencia por lotes portable. Su relevancia actual radica en que ha sido incorporado a la Open ASR Leaderboard oficial (v1.16.3, 25 de noviembre de 2026), alcanzando un WER global del 7,38% y un puesto 45 de 68, con un throughput agrupado de 202,82× tiempo real en hardware H200.
 
-El modelo está pensado para audio mono a 16 kHz con muestras en coma flotante, utiliza características Fbank de 80 bins (kaldifeat, dither 0, `snip_edges=False`, `high_freq=-400`) y decodificación mediante búsqueda por haz modificada con beam 4 en FP32. Su ventana de proceso es de 30 segundos por fragmento, con concatenación sin solapamiento para audios más largos.
+La propuesta es un ASR ligero, con licencia Apache 2.0 y artefactos de evaluación reproducibles, orientado a despliegues donde el coste computacional y el tamaño del modelo son críticos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transductor Zipformer2 (encoder no causal de seis stacks y 16 capas; red de predicción tipo transductor con contexto 3 y dimensión 512; joiner de dimensión 512) |
-| Parametros totales | 65.551.059 (65,55 M) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible como ventana de tokens; procesa fragmentos de audio de hasta 30 segundos y concatena sin solapamiento |
-| Tipos de cuantizacion | no disponible (release en FP32; exportaciones ONNX sin paridad numérica evaluada) |
+| Arquitectura | Zipformer (transducer: encoder/decoder/joiner) |
+| Parámetros totales | 65M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa grabaciones completas; trocea en segmentos de 30 s) |
+| Tipos de cuantización | FP32 (checkpoint original); exportaciones ONNX disponibles sin paridad numérica evaluada |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`pretrained.pt`, 262.613.934 bytes) y ONNX (encoder/decoder/joiner) |
+| Formato de pesos | PyTorch (checkpoint FP32), ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transductor Zipformer2 con encoder no causal de seis stacks y 16 capas, red de predicción con contexto 3 y dimensión 512, y joiner de dimensión 512. Procesa grabaciones completas (offline), no dispone de reconocedor en streaming nativo y no declara benchmark medido en teléfono ni NPU. La entrada es audio mono a 16 kHz con muestras en coma flotante y características Fbank de 80 bins calculadas con kaldifeat (dither 0, `snip_edges=False`, `high_freq=-400`).
+El modelo emplea una arquitectura Zipformer, un transformer eficiente de Icefall diseñado para ASR, con estructura transducer (encoder, decoder y joiner). El encoder es no causal y procesa grabaciones completas, por lo que no ofrece reconocimiento en streaming nativo. El vocabulario es de 500 entradas.
 
-El checkpoint publicado corresponde al alias `epoch-30-avg-9`; los nombres `epoch-99` de los ficheros ONNX son etiquetas de exportación, no indican que el modelo sea de la época 99. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La decodificación emplea búsqueda por haz modificada con beam 4 en FP32, sin modelo de lenguaje externo, y restaura etiquetas de capitalización y puntuación de VoiceA sin aplicar normalización de WER dentro de la inferencia.
+La model card indica que el checkpoint corresponde al alias epoch-30-avg-9 (los nombres de fichero ONNX con "epoch-99" son etiquetas de exportación, no una afirmación de que sea un modelo de época 99). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Se menciona que los componentes de Icefall incluidos conservan sus avisos y licencia Apache 2.0 originales.
 
 ## Capacidades
 
-- Reconocimiento automático del habla offline en inglés sobre audio completo.
-- Procesamiento por lotes (`transcribe_batch`) y CLI sobre ficheros WAV.
-- Manejo de audios de distinta duración: relleno para entradas menores de un segundo y decodificación en piezas consecutivas de 30 segundos sin solapamiento para entradas más largas.
-- Restauración de capitalización y puntuación mediante etiquetas de VoiceA.
-- Verificación de integridad en carga: comprobación de hashes de checkpoint y tokens, carga estricta del state dict y verificación del recuento de parámetros.
-- Descarga de pesos, tokens y configuración desde el Hub con commit fijado mediante `SpeedASR.from_pretrained`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step, visión, audio de salida ni modo thinking.
-- Capacidad multilingüe limitada al inglés.
+- Reconocimiento automático del habla offline en inglés sobre audio mono a 16 kHz.
+- Inferencia por lotes mediante `transcribe_batch`.
+- Procesamiento de audio de cualquier duración: entradas menores de un segundo se rellenan (padding) y las mayores de 30 segundos se decodifican en piezas consecutivas de 30 s unidas sin solapamiento.
+- Exportaciones ONNX del encoder, decoder y joiner (sin paridad numérica evaluada en esta release).
+- Verificación de hashes del checkpoint y del vocabulario, carga estricta del state dict y comprobación del recuento de parámetros.
+- No dispone de modo de razonamiento, visión, audio generativo ni tool calling: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción por lotes de reuniones y llamadas: el modelo procesa audios completos y decodifica en piezas de 30 segundos, lo que encaja con pipelines que ingieren grabaciones largas y necesitan texto con puntuación y mayúsculas.
-- Generación de subtítulos offline para vídeo y pódcast: con un RTFx agrupado de 200,77 en H200, permite transcribir grandes volúmenes de audio en tiempos muy inferiores a la duración real.
-- Indexación y búsqueda de archivos de audio: la salida con capitalización y puntuación restauradas facilita la construcción de índices de texto sobre grabaciones históricas.
-- Análisis de atención al cliente: transcripción de llamadas en inglés para extraer métricas y alimentar sistemas de analítica, dado el bajo WER en dominios como SPGISpeech (3,89 %) y VoxPopuli (3,27 %).
-- Preprocesado para pipelines de NLP: conversión de audio a texto en inglés como paso previo a resumen, clasificación o extracción de entidades, con un modelo de 65 M que reduce requisitos de memoria frente a alternativas mayores.
-- Despliegue en entornos con recursos limitados: el tamaño reducido del checkpoint (262,6 MB en FP32) y las exportaciones ONNX permiten integrar la transcripción en servicios contenedorizados o en hardware modesto, siempre que se respete el ABI de k2 y kaldifeat.
-- Evaluación y reproducción de benchmarks ASR: los artefactos públicos (predicciones, metadatos y revisiones fijadas) permiten reproducir los resultados del Open ASR Leaderboard en inglés.
+- Transcripción de reuniones y llamadas: el modelo procesa grabaciones completas (troceadas automáticamente en segmentos de 30 s), lo que permite transcribir audio largo sin infraestructura de streaming.
+- Subtitulado offline de contenido en inglés: con 65M de parámetros y throughput de ~200× tiempo real en H200, es viable transcribir grandes volúmenes de vídeo o podcast en lotes.
+- Generación de actas y notas a partir de audio corporativo: la salida de texto puede alimentar pipelines posteriores de resumen o indexación.
+- Evaluación comparativa de ASR: al estar en la Open ASR Leaderboard con artefactos reproducibles, sirve como línea base ligera frente a modelos mayores.
+- Transcripción en entornos con recursos limitados: su tamaño reducido permite despliegue en una única GPU consumer, útil para prototipos o servicios de bajo coste.
+- Procesamiento por lotes en investigación: la API `transcribe_batch` y los scripts de evaluación permiten reproducir benchmarks sobre datasets públicos como AMI, GigaSpeech o SPGISpeech.
 
 ## Benchmarks y rendimiento
 
-Resultados públicos en NVIDIA H200 (FP32, beam 4, límite de 2.048 clips y presupuesto de lote de 5.000 segundos de audio con relleno), ejecutados el 22 de noviembre de 2026:
+Resultados oficiales de la Open ASR Leaderboard (inglés, formato corto):
 
-| Conjunto de prueba | Clips evaluados | WER | RTFx |
+| Métrica | Valor |
+|---|---|
+| Ranking global | 45 de 68 |
+| WER global | 7,38% |
+| Throughput agrupado | 202,82× tiempo real |
+| URGENT24 Clean WER (opcional) | 5,55% |
+
+Resultados públicos en NVIDIA H200 (FP32, beam 4, límite de 2.048 clips, presupuesto de lote de 5.000 segundos de audio con padding):
+
+| Testset | Clips evaluados | WER | RTFx |
 |---|---:|---:|---:|
-| AMI-Cleaned | 7.715 | 9,48 % | 213,77 |
-| GigaSpeech-Cleaned | 18.757 | 8,07 % | 201,59 |
-| VoxPopuli-AA-Cleaned | 628 | 3,27 % | 184,82 |
-| Earnings22-Cleaned-AA (por fragmentos) | 341 | 6,78 % | 191,19 |
-| SPGISpeech | 39.341 | 3,89 % | 200,50 |
-| URGENT2024 | 1.000 | 12,34 % | 192,83 |
-| Voice Arena Monsoon | 2.102 | 4,46 % | 195,60 |
-| Media de siete conjuntos / RTFx agrupado | 69.884 | 6,8986 % | 200,77 |
-
-La media de WER pondera por igual los siete conjuntos. El RTFx agrupado divide la duración total del audio entre el tiempo de inferencia medido. Los 341 fragmentos de Earnings22 se reensamblaron y puntuaron contra seis referencias a nivel de llamada. Se trata de resultados ejecutados por el autor; la verificación por parte de los mantenedores y la evaluación en conjuntos privados están pendientes. Existen además resultados históricos locales en NVIDIA GeForce RTX 3090 Ti (FP32) generados el 19 de noviembre de 2026, pero la información disponible no incluye sus cifras completas.
+| AMI-Cleaned | 7.715 | 9,48% | 213,77 |
+| GigaSpeech-Cleaned | 18.757 | 8,07% | 201,59 |
+| VoxPopuli-AA-Cleaned | 628 | 3,27% | 184,82 |
+| Earnings22-Cleaned-AA (troceado) | 341 | 6,78% | 191,19 |
+| SPGISpeech | 39.341 | 3,89% | 200,50 |
+| URGENT2024 | 1.000 | 12,34% | 192,83 |
+| Voice Arena Monsoon | 2.102 | 4,46% | 195,60 |
+| Media de siete conjuntos / RTFx agrupado | 69.884 | 6,8986% | 200,77 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 65,55 M de parámetros en FP32 el checkpoint ocupa 262,6 MB, por lo que la huella de pesos es reducida y el consumo dominante proviene de activaciones y del cálculo de características.
-- GPU recomendadas: NVIDIA H200 para los benchmarks publicados; NVIDIA GeForce RTX 3090 Ti para los resultados históricos locales. No se documentan otras GPU.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con suficiente memoria para el entorno CUDA 12.4 y PyTorch 2.6.0, aunque no se publica una tabla de VRAM por GPU.
-- Opciones de despliegue: inferencia PyTorch con `inference.py` y `SpeedASR`; exportaciones ONNX incluidas (sin paridad numérica evaluada). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Entorno fijado: Linux x86-64, Python 3.10, CUDA 12.4 y PyTorch 2.6.0, con wheels de k2 y kaldifeat compatibles con el ABI de PyTorch/CUDA.
-- Latencia y throughput: RTFx entre 184,82 y 213,77 según conjunto en H200; RTFx agrupado de 200,77. No se publica latencia absoluta por clip.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 65M de parámetros en FP32 el checkpoint ocupa del orden de cientos de MB y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: el benchmark oficial se ejecutó en NVIDIA H200; por tamaño, el modelo es apto para GPUs consumer (RTX 4090 y similares).
+- Compatibilidad con GPU consumer: sí, dado su tamaño reducido.
+- Opciones de despliegue: inferencia PyTorch con dependencias fijadas (Linux x86-64, Python 3.10, CUDA 12.4, PyTorch 2.6.0, wheels de k2 y kaldifeat compatibles con la ABI); exportaciones ONNX disponibles. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: RTFx de ~200× tiempo real en H200 (rango 184,82–213,77 según testset).
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de otros modelos comparables (parámetros, contexto, WER, licencia y disponibilidad) para construir una comparativa fiable. Los resultados publicados del modelo se presentan frente a conjuntos de prueba del Open ASR Leaderboard, no frente a otros sistemas concretos.
-
-| Modelo | Parametros | Contexto | WER medio (7 conjuntos) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SpeedASR-v1-65M | 65,55 M | fragmentos de 30 s | 6,8986 % | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado en la información disponible datos comparativos con modelos alternativos concretos (parámetros, contexto, rendimiento y licencia de otros ASR). La única referencia comparativa es el ranking de la Open ASR Leaderboard, donde ocupa el puesto 45 de 68.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- Modelo offline: no ofrece reconocimiento en streaming nativo.
-- Entrada restringida a audio mono a 16 kHz con muestras en coma flotante; es necesario remuestrear el audio externo antes de llamar a la API.
-- El CLI de WAV usa únicamente el primer canal, en línea con el frontend de evaluación.
-- Audios menores de un segundo se rellenan; los mayores de 30 segundos se decodifican en piezas consecutivas sin solapamiento, lo que puede afectar a la continuidad en fronteras de fragmento.
+- Solo soporta inglés; no hay capacidades multilingües.
+- El encoder es no causal: no ofrece reconocimiento en streaming nativo y requiere audio completo.
+- El audio debe ser mono a 16 kHz; es necesario remuestrear otras frecuencias antes de llamar a la API.
 - Las exportaciones ONNX no han sido evaluadas para paridad numérica en esta release.
 - No se ha medido rendimiento en teléfono ni en NPU.
-- Los resultados de benchmark son ejecuciones del autor; la verificación por mantenedores y la evaluación en conjuntos privados están pendientes.
-- No se documentan sesgos conocidos, tasas de alucinación ni riesgos específicos de producción más allá de los anteriores.
-- La licencia Apache 2.0 permite uso comercial, pero los componentes vendorizados de Icefall conservan sus avisos y su licencia Apache 2.0 original.
-- El entorno de dependencias está fijado a Linux x86-64, Python 3.10, CUDA 12.4 y PyTorch 2.6.0; las wheels de k2 y kaldifeat deben coincidir con el ABI de PyTorch/CUDA, lo que limita la portabilidad.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible, pero como todo modelo ASR puede producir transcripciones erróneas en audio ruidoso o dominios no vistos (URGENT2024 muestra el WER más alto, 12,34%).
+- Licencia Apache 2.0: permite uso comercial, pero los componentes de Icefall incluidos mantienen sus avisos y licencia upstream.
+- Las dependencias (k2, kaldifeat) deben coincidir con la ABI de PyTorch/CUDA, lo que puede complicar el despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SpeedAudio261119/SpeedASR-v1-65M
-- Commit del modelo usado en la reproducción: https://huggingface.co/SpeedAudio261119/SpeedASR-v1-65M/tree/a6f5cacea359929b52ae41b77f6f634441cf0546
-- Commit del launcher del Open ASR Leaderboard: https://github.com/speedaudio/open_asr_leaderboard/commit/a338f5f55649d5eb634d4d48ba691599148e5939
+- Open ASR Leaderboard: https://huggingface.co/spaces/hf-audio/open_asr_leaderboard
 - Revisión del Space de evaluación: https://huggingface.co/spaces/SpeedAudio/open-asr-leaderboard-speedasr/tree/a41b6616514f2d34b946d87f3e3ce42b2567ec1c
-- Revisión del scorer: https://github.com/huggingface/open_asr_leaderboard/tree/4a113dd90c9ffd011d7d3d105da76980d511d029
+- Repositorio open_asr_leaderboard: https://github.com/huggingface/open_asr_leaderboard
+- Commit del launcher: https://github.com/speedaudio/open_asr_leaderboard/commit/a338f5f55649d5eb634d4d48ba691599148e5939
 - Bucket de resultados: https://huggingface.co/buckets/SpeedAudio/speedasr-open-asr-results
-- Job H200 AMI-Cleaned: https://huggingface.co/jobs/SpeedAudio/6b02f87e130a00b5aa8051e5
-- Job H200 GigaSpeech-Cleaned: https://huggingface.co/jobs/SpeedAudio/6b02f9578d268c0fbd21ee36
-- Job H200 VoxPopuli-AA-Cleaned: https://huggingface.co/jobs/SpeedAudio/6b02fc518d268c0fbd21f1d0
-- Job H200 Earnings22-Cleaned-AA: https://huggingface.co/jobs/SpeedAudio/6b02fcc98d268c0fbd21f20f
-- Job H200 SPGISpeech: https://huggingface.co/jobs/SpeedAudio/6b02fd41130a00b5aa805a30
-- Job H200 URGENT2024: https://huggingface.co/jobs/SpeedAudio/6b03053f8d268c0fbd21ff7b
-- Job H200 Voice Arena Monsoon: https://huggingface.co/jobs/SpeedAudio/6b0305a68d268c0fbd220000
+- Revisión del modelo: https://huggingface.co/SpeedAudio261119/SpeedASR-v1-65M/tree/a6f5cacea359929b52ae41b77f6f634441cf0546

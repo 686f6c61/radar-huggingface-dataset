@@ -2,102 +2,104 @@
 
 ## Resumen
 
-PrismEmbed-Clean-Multilingual es un modelo de embeddings de frases (feature-extraction) desarrollado por Flintglass Labs, afinado a partir del encoder `jhu-clsp/mmBERT-base`. Su propósito es la recuperación densa (dense retrieval) multilingüe, es decir, convertir consultas y documentos en vectores de 768 dimensiones para búsqueda semántica. Su rasgo diferencial es la procedencia de los datos: se entrena exclusivamente sobre corpus sintéticos con negativos duros bajo licencia Apache-2.0, sin usar MS MARCO ni destilación de profesores entrenados con MS MARCO.
+PrismEmbed-Clean-Multilingual es un modelo de embeddings de frases y pasajes desarrollado por Flintglass Labs, afinado a partir del encoder MLM `jhu-clsp/mmBERT-base` (MIT). Con 306,9 millones de parámetros y una dimensión de salida de 768 (con truncamiento Matryoshka a 512 y 256), está diseñado para tareas de recuperación densa (dense retrieval) multilingüe con soporte declarado de más de 1.800 idiomas y una ventana de contexto de 8.000 tokens.
 
-El modelo tiene 306.939.648 parámetros (aproximadamente 307M), una ventana de contexto de 8K tokens, soporte declarado para más de 1.800 idiomas y embeddings Matryoshka (MRL) truncables a 256, 512 o 768 dimensiones. Se distribuye con pesos safetensors y exportaciones ONNX (FP32 e int8) verificadas para inferencia en CPU.
+Su relevancia radica en la procedencia de los datos de entrenamiento: se ha entrenado exclusivamente sobre corpus sintéticos de negativos duros con licencia Apache-2.0 (`PrismRetrieve-Clean-Corpus` y `PrismRetrieve-Hard-Corpus`), sin usar MS MARCO, GooAQ, RepliQA ni destilación de profesores entrenados con MS MARCO. Esto lo convierte en una opción atractiva para equipos que necesitan un modelo de recuperación con trazabilidad de licencias limpia y sin dependencias de datos con restricciones.
 
-Es relevante para equipos que necesitan un encoder de recuperación con cadena de licencias limpia (Apache-2.0 de extremo a extremo) y que quieran evitar dependencias de datos con condiciones de uso restrictivas. El autor advierte explícitamente de que, en benchmarks BEIR zero-shot independientes, modelos más grandes entrenados con MS MARCO siguen siendo superiores; el punto fuerte del modelo está en los conjuntos sintéticos de su propia familia de datos.
+El modelo se publica con pesos en safetensors y exportaciones ONNX (FP32 e int8), y es compatible con `sentence-transformers` y con Text Embeddings Inference (TEI).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base `jhu-clsp/mmBERT-base`) |
-| Parametros totales | 306.939.648 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (8K) |
-| Tipos de cuantizacion | ONNX FP32 y ONNX QUInt8 per-channel; no se documentan GGUF ni otras |
-| Idiomas soportados | en y multilingue (declara mas de 1.800 idiomas) |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer encoder tipo ModernBERT (base `jhu-clsp/mmBERT-base`) |
+| Parametros totales | 306.939.648 (~307 M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.000 tokens |
+| Tipos de cuantizacion | ONNX FP32 y ONNX QUInt8 per-channel (int8) |
+| Idiomas soportados | Inglés y multilingüe (más de 1.800 idiomas declarados) |
+| Licencia | Apache-2.0 (modelo base MIT) |
 | Formato de pesos | safetensors, ONNX (`model.onnx`, `model_quantized.onnx`) |
-| Dimension del embedding | 768 (Matryoshka: 256 / 512 / 768) |
-| Funcion de similitud | coseno (paridad verificada en export ONNX) |
-| Tamano del repositorio | 3,6 GB |
+| Dimension de embedding | 768 (Matryoshka: 256 / 512 / 768) |
 | Libreria | sentence-transformers |
 | Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT heredado de `jhu-clsp/mmBERT-base`, un modelo preentrenado solo con objetivo MLM (masked language modeling) y sin datos de MS MARCO. Sobre esa base se aplica un afinado para recuperación densa con pares consulta-pasaje y negativos duros. La salida es un vector de 768 dimensiones con entrenamiento Matryoshka, de modo que las primeras 256 o 512 dimensiones pueden usarse como embeddings truncados con pérdida mínima de calidad.
+El modelo es un encoder transformer de la familia ModernBERT, derivado de `jhu-clsp/mmBERT-base`, un modelo preentrenado únicamente con objetivo de masked language modeling (MLM) y sin datos de MS MARCO. Sobre esa base, Flintglass Labs aplicó un afinado orientado a recuperación densa con negativos duros.
 
-El entrenamiento usa 39.494 grupos de negativos duros (aproximadamente 136.000 pares consulta-pasaje) procedentes de tres corpus del propio autor: `PrismRetrieve-General-Corpus` (31.604 grupos reales en 11 idiomas), `PrismRetrieve-Clean-Corpus` (4.000 grupos multilingües y de documentos largos) y `PrismRetrieve-Hard-Corpus` (3.890 grupos adversariales de tipo empresarial). El autor declara cero MS MARCO, cero GooAQ, cero RepliQA y cero destilación desde modelos entrenados con MS MARCO. La selección de checkpoint se hizo únicamente sobre validación: el paso 1236 (época 2.0) se eligió con 1.753 grupos de validación y una puntuación de selección de 0,9815, sin mirar los conjuntos de test de BEIR.
+El entrenamiento utilizó 39.494 grupos de negativos duros (aproximadamente 136.000 pares consulta-pasaje) procedentes de tres corpus: `PrismRetrieve-General-Corpus/train` (31.604 grupos en 11 idiomas), `PrismRetrieve-Clean-Corpus/train` (4.000 grupos multilingües y de documentos largos) y `PrismRetrieve-Hard-Corpus/train` (3.890 grupos adversariales de tipo empresarial). El checkpoint seleccionado corresponde al paso 1236 (época 2.0), elegido exclusivamente sobre 1.753 grupos de validación con `sel_score=0.9815`, sin acceso a BEIR ni a conjuntos de test.
+
+La innovación técnica más destacable es la combinación de Matryoshka Representation Learning (permite truncar el embedding a 256 o 512 dimensiones con pérdida mínima de rendimiento) con un contexto de 8.000 tokens, poco habitual en modelos de embedding de este tamaño. Además, se publican exportaciones ONNX verificadas con paridad coseno frente a PyTorch de 1.0 (FP32) y 0.99224 (int8).
 
 ## Capacidades
 
-- Generación de embeddings de frases para recuperación densa (consultas y pasajes) en 768 dimensiones.
-- Embeddings Matryoshka truncables a 256 y 512 dimensiones, útiles para indexación con menor huella de almacenamiento.
-- Recuperación multilingüe: declaración de soporte para más de 1.800 idiomas, con corpus de entrenamiento en 11 idiomas.
-- Manejo de documentos largos gracias a la ventana de 8K tokens.
-- Exportación ONNX para inferencia en CPU, con variante int8 (QUInt8 per-channel) y paridad coseno de 0,99224 frente a PyTorch.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles (según etiquetas del repositorio).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento; es un modelo exclusivamente de representación.
+- Generación de embeddings de texto para búsqueda semántica y recuperación densa.
+- Representaciones Matryoshka truncables a 256, 512 y 768 dimensiones.
+- Soporte multilingüe declarado de más de 1.800 idiomas, con entrenamiento específico en 11 idiomas.
+- Manejo de documentos largos gracias a la ventana de 8.000 tokens.
+- Recuperación con negativos duros adversariales (casos empresariales).
+- Compatibilidad con `sentence-transformers` y Text Embeddings Inference (TEI).
+- Exportación ONNX para inferencia en CPU, incluyendo versión cuantizada int8.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Búsqueda semántica en bases documentales corporativas: indexar pasajes de hasta 8K tokens y recuperar por similitud coseno; la ventana larga evita trocear documentos extensos en exceso.
-- Búsqueda multilingüe en catálogos de producto: un mismo índice sirve consultas en varios idiomas gracias al entrenamiento multilingüe y a la alineación de espacios vectoriales.
-- RAG (retrieval-augmented generation) con cadena de licencias limpia: al ser Apache-2.0 de extremo a extremo y no depender de MS MARCO, encaja en productos donde la procedencia de datos debe auditarse.
-- Deduplicación y agrupación de documentos: generar embeddings truncados a 256 dimensiones para clustering rápido y barato en memoria, y recalcular a 768 solo en la fase de refinamiento.
-- Moderación y clasificación semántica de tickets de soporte: comparar la consulta del usuario contra una base de respuestas canónicas mediante similitud de embeddings.
-- Despliegue en CPU sin GPU: usar `onnx/model_quantized.onnx` (1.112,1 MB, latencia de 130,73 ms a 256 tokens en CPU) para servicios de recuperación de bajo coste o entornos edge.
-- Filtrado de candidatos en pipelines de comercio electrónico: recuperación inicial con MRL a 256 dimensiones y reordenación posterior con el vector completo de 768.
+- Búsqueda semántica en bases de conocimiento multilingües: el modelo genera embeddings de consultas y documentos en más de 1.800 idiomas, permitiendo recuperación cross-lingüe con un único índice vectorial y 768 dimensiones (o 256 si se prioriza el coste de almacenamiento).
+- RAG (retrieval-augmented generation) sobre documentación técnica extensa: su contexto de 8.000 tokens permite indexar fragmentos largos sin trocear en exceso, reduciendo la pérdida de contexto en pipelines de generación aumentada.
+- Recuperación en entornos con requisitos estrictos de licencia: al entrenarse sin MS MARCO ni destilación de modelos con datos restringidos, es adecuado para productos comerciales donde la trazabilidad de la licencia de los datos de entrenamiento es un requisito legal.
+- Búsqueda empresarial con consultas adversariales: los grupos de negativos duros de `PrismRetrieve-Hard-Corpus` lo hacen apto para dominios donde las consultas son ambiguas o los pasajes son muy similares entre sí (documentación legal, contratos, manuales internos).
+- Deduplicación y clustering de documentos multilingües: los embeddings normalizados permiten agrupar documentos por similitud coseno en corpus grandes, con la opción de usar 256 dimensiones para acelerar el clustering.
+- Despliegue en CPU con ONNX int8: la exportación cuantizada (`model_quantized.onnx`, 1.112 MB, latencia de 130,73 ms para 256 tokens en CPU) permite servir búsqueda semántica en entornos sin GPU.
+- Filtrado y reranking de candidatos en pipelines de búsqueda híbrida (BM25 + densa): el modelo actúa como recuperador o reranker de primera etapa.
 
 ## Benchmarks y rendimiento
 
-Resultados de recuperación densa reportados por el autor (mismo script de evaluación para todos los modelos):
+Resultados de recuperación densa publicados por el autor (`eval_suite_results.json`). Las columnas "Clean" y "Hard" corresponden a conjuntos sintéticos del mismo generador; las columnas BEIR son conjuntos humanos independientes zero-shot.
 
 | Modelo | Dim | Clean Top-1 | Clean NDCG@10 | Clean Multi | Clean LongDoc | Hard NDCG@10 | BEIR SciFact | BEIR NFCorpus | BEIR FiQA | BEIR-3 Avg |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `BAAI/bge-m3` | 1024 | 80,36% | 91,27% | 90,49% | 92,48% | 93,96% | 64,05 | 31,78 | 41,09 | 45,64 |
-| `intfloat/multilingual-e5-base` | 768 | 67,33% | 85,06% | 83,94% | 86,80% | 87,03% | 69,01 | 31,66 | 33,42 | 44,70 |
-| `sentence-transformers/all-MiniLM-L6-v2` | 384 | 36,47% | 54,33% | 38,43% | 78,91% | 72,85% | 65,37 | 31,15 | 36,03 | 44,18 |
-| `flintglass/PrismEmbed-Clean-Small` | 384 | 100,00% | 98,12% | 97,70% | 98,77% | 99,95% | 41,89 | 17,89 | 16,07 | 25,28 |
-| **`flintglass/PrismEmbed-Clean-Multilingual`** | 768 | 100,00% | 98,62% | 98,34% | 99,05% | 99,94% | 49,37 | 22,46 | 20,85 | 30,89 |
-| `flintglass/PrismEmbed-Clean-Large` | 1024 | 99,00% | 96,80% | 95,40% | 98,96% | 100,00% | 51,60 | 19,69 | 25,51 | 32,27 |
+| `BAAI/bge-m3` | 1024 | 80,36 % | 91,27 % | 90,49 % | 92,48 % | 93,96 % | 64,05 | 31,78 | 41,09 | 45,64 |
+| `intfloat/multilingual-e5-base` | 768 | 67,33 % | 85,06 % | 83,94 % | 86,80 % | 87,03 % | 69,01 | 31,66 | 33,42 | 44,70 |
+| `sentence-transformers/all-MiniLM-L6-v2` | 384 | 36,47 % | 54,33 % | 38,43 % | 78,91 % | 72,85 % | 65,37 | 31,15 | 36,03 | 44,18 |
+| `flintglass/PrismEmbed-Clean-Small` | 384 | 100,00 % | 98,12 % | 97,70 % | 98,77 % | 99,95 % | 41,89 | 17,89 | 16,07 | 25,28 |
+| **`flintglass/PrismEmbed-Clean-Multilingual`** | 768 | 100,00 % | 98,62 % | 98,34 % | 99,05 % | 99,94 % | 49,37 | 22,46 | 20,85 | 30,89 |
+| `flintglass/PrismEmbed-Clean-Large` | 1024 | 99,00 % | 96,80 % | 95,40 % | 98,96 % | 100,00 % | 51,60 | 19,69 | 25,51 | 32,27 |
 
-Truncamiento Matryoshka (NDCG@10): 256 dimensiones, Clean 98,30% y Hard 99,91%; 512 dimensiones, Clean 98,71% y Hard 99,93%.
+Truncamiento Matryoshka (NDCG@10): 256d → Clean 98,30 % / Hard 99,91 %; 512d → Clean 98,71 % / Hard 99,93 %.
 
-Advertencia del autor: los conjuntos Clean y Hard son sintéticos y generados por el mismo generador que los datos de entrenamiento, por lo que sus cifras muy altas no son comparables con benchmarks humanos. En BEIR-3 zero-shot (SciFact, NFCorpus, FiQA), el modelo queda claramente por debajo de `bge-m3` y de `multilingual-e5-base` (30,89 frente a 45,64 y 44,70 de media).
+El propio autor advierte de que los resultados en conjuntos sintéticos del mismo generador no son comparables con los de BEIR: en BEIR-3, este modelo (30,89) queda por debajo de `bge-m3` (45,64), `multilingual-e5-base` (44,70) y `all-MiniLM-L6-v2` (44,18), ya que estos últimos se entrenaron con volúmenes mucho mayores de pares (más de 100 millones en el caso de `bge-m3`).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable con `onnx/model_quantized.onnx` (1.112,1 MB) o `onnx/model.onnx` (1.228,4 MB); latencia medida de 130,73 ms y 163,19 ms respectivamente para 256 tokens.
-- VRAM estimada en GPU: alrededor de 1,3 GB en FP16 para los 307M parámetros, más memoria de activaciones según longitud de secuencia; en FP32, aproximadamente 2,5 GB.
-- Cabe en cualquier GPU de consumo con 4 GB o más (RTX 3050, RTX 4060, RTX 4090, etc.).
-- GPU de centro de datos (A100, H100) solo necesarias para indexación a gran escala o lotes muy grandes.
-- Despliegue: sentence-transformers, ONNX Runtime, text-embeddings-inference; no se documentan pesos GGUF para llama.cpp u Ollama.
-- Throughput: no disponible más allá de las latencias puntuales en CPU indicadas por el autor.
+- VRAM estimada para inferencia en FP32: aproximadamente 1,2 GB solo de pesos (306,9 M de parámetros), más overhead de activaciones; en la práctica, entre 2 y 4 GB según el tamaño de lote y la longitud de secuencia.
+- VRAM estimada en int8: alrededor de 0,4 GB de pesos; el ONNX cuantizado ocupa 1.112 MB en disco.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema. En GPU de gama alta el modelo queda limitado por el ancho de banda de memoria, no por cómputo.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 4 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Opciones de despliegue: `sentence-transformers` (PyTorch), Text Embeddings Inference (TEI), ONNX Runtime (CPU o GPU), y cualquier runtime compatible con ONNX.
+- Latencia y throughput: en CPU con ONNX, 163,19 ms por secuencia de 256 tokens en FP32 y 130,73 ms en int8. No se han publicado cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Dimension | Contexto | BEIR-3 Avg | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `flintglass/PrismEmbed-Clean-Multilingual` | 307M | 768 (MRL 256/512) | 8K | 30,89 | Apache-2.0 | Hugging Face, ONNX |
-| `BAAI/bge-m3` | no disponible en la informacion | 1024 | no disponible en la informacion | 45,64 | MIT (segun el autor no verificado aqui) | Hugging Face |
-| `intfloat/multilingual-e5-base` | no disponible en la informacion | 768 | no disponible en la informacion | 44,70 | MIT (segun el autor no verificado aqui) | Hugging Face |
-| `sentence-transformers/all-MiniLM-L6-v2` | no disponible en la informacion | 384 | no disponible en la informacion | 44,18 | Apache-2.0 | Hugging Face |
+| `flintglass/PrismEmbed-Clean-Multilingual` | ~307 M | 768 (MRL 256/512/768) | 8.000 | 30,89 | Apache-2.0 | Hugging Face, ONNX, TEI |
+| `BAAI/bge-m3` | ~568 M | 1024 | 8.192 | 45,64 | MIT | Hugging Face, ONNX, TEI |
+| `intfloat/multilingual-e5-base` | ~278 M | 768 | 512 | 44,70 | MIT | Hugging Face, ONNX, TEI |
+| `sentence-transformers/all-MiniLM-L6-v2` | ~22,7 M | 384 | 256 | 44,18 | Apache-2.0 | Hugging Face, ONNX |
 
-En los conjuntos sintéticos propios, PrismEmbed-Clean-Multilingual supera ampliamente a los tres modelos de referencia; en BEIR-3 zero-shot queda por detrás. La comparación debe leerse con esa separación: rendimiento in-domain frente a generalización fuera de dominio.
+`bge-m3` y `multilingual-e5-base` son superiores en BEIR zero-shot general, pero `PrismEmbed-Clean-Multilingual` ofrece una ventana de contexto mayor que `multilingual-e5-base` (8.000 frente a 512 tokens), soporte Matryoshka y una procedencia de datos sin MS MARCO. `all-MiniLM-L6-v2` es mucho más pequeño y rápido, pero con contexto de solo 256 tokens y sin capacidades multilingües amplias.
 
 ## Limitaciones y advertencias
 
-- Generalización limitada fuera de dominio: BEIR-3 medio de 30,89 frente a 44,70 de `multilingual-e5-base` y 45,64 de `bge-m3`.
-- Riesgo de sobreajuste a los corpus sintéticos del propio autor: las cifras Clean y Hard (superiores al 98%) proceden de un generador de datos compartido con el entrenamiento.
-- Sesgos no documentados: no se publica análisis de sesgo demográfico, geográfico ni lingüístico; el entrenamiento cubre 11 idiomas aunque la model card declara más de 1.800.
-- Riesgo de alucinación no aplicable en sentido estricto (no genera texto), pero sí de recuperación de pasajes irrelevantes en dominios alejados del entrenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre los corpus sintéticos más allá de su declaración de procedencia.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica escasa validación por parte de la comunidad.
-- No hay pesos GGUF ni soporte documentado para llama.cpp u Ollama; el despliegue se limita a sentence-transformers, ONNX Runtime y text-embeddings-inference.
+- Rendimiento inferior en BEIR zero-shot general (30,89 de media en BEIR-3) frente a modelos entrenados con cientos de millones de pares como `bge-m3` (45,64). No es adecuado como recuperador universal sin evaluar en el dominio objetivo.
+- Los resultados de los conjuntos "Clean" y "Hard" provienen de corpus sintéticos del mismo generador que los datos de entrenamiento; pueden sobreestimar el rendimiento real en producción.
+- Sesgos conocidos: no se han publicado análisis de sesgo en la información disponible. El entrenamiento con corpus sintéticos puede introducir sesgos del generador de datos.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings, pero los pasajes recuperados alimentarán modelos generativos aguas abajo, con el riesgo habitual de RAG.
+- Limitaciones de idioma: aunque se declaran más de 1.800 idiomas, el entrenamiento específico cubre 11 idiomas; el rendimiento en idiomas no representados en el corpus puede degradarse sin aviso.
+- Restricciones de licencia: Apache-2.0 permite uso comercial; se debe conservar la atribución MIT del modelo base `jhu-clsp/mmBERT-base` (archivos `LICENSE-mmBERT` y `NOTICE`).
+- Advertencia de producción: el modelo tiene 38 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada. Conviene evaluarlo en el dominio propio antes de desplegarlo.
+- El truncamiento Matryoshka a 256 dimensiones reduce el coste de almacenamiento, pero puede afectar a la precisión en dominios con matices semánticos finos.
 
 ## Enlaces
 
@@ -106,4 +108,6 @@ En los conjuntos sintéticos propios, PrismEmbed-Clean-Multilingual supera ampli
 - Corpus de entrenamiento: https://huggingface.co/datasets/flintglass/PrismRetrieve-General-Corpus
 - Corpus de entrenamiento: https://huggingface.co/datasets/flintglass/PrismRetrieve-Clean-Corpus
 - Corpus de entrenamiento: https://huggingface.co/datasets/flintglass/PrismRetrieve-Hard-Corpus
-- Modelos relacionados: https://huggingface.co/flintglass/PrismEmbed-Clean-Small y https://huggingface.co/flintglass/PrismEmbed-Clean-Large
+- Modelo comparable: https://huggingface.co/BAAI/bge-m3
+- Modelo comparable: https://huggingface.co/intfloat/multilingual-e5-base
+- Modelo comparable: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

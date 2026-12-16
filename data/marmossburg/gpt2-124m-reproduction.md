@@ -2,100 +2,101 @@
 
 ## Resumen
 
-GPT-2 124M reproduction es un modelo de generación de texto entrenado desde cero por el usuario marmossburg, reproduciendo el tutorial de preentrenamiento de Andrej Karpathy. Se trata de una reimplementación del GPT-2 Small original de OpenAI (124 millones de parámetros), entrenada sobre el subconjunto `sample-10BT` del dataset FineWeb-Edu con ocho GPU A100 de 40 GB. El modelo emplea el tokenizador de GPT-2 y una ventana de contexto de 1.024 tokens, sin modificaciones arquitectónicas respecto al transformer decoder original.
+`marmossburg/gpt2-124m-reproduction` es una reproducción desde cero de GPT-2 en su variante de 124 millones de parámetros, desarrollada por el usuario marmossburg. El modelo base se entrenó con el tutorial de nanoGPT de Andrej Karpathy sobre el subconjunto `sample-10BT` de FineWeb-Edu, usando ocho A100 de 40 GB en bfloat16 y 524.288 tokens por actualización durante 19.072 pasos (aproximadamente una época).
 
-El interés de este modelo es fundamentalmente educativo y de reproducibilidad: sirve como referencia verificable de un pipeline de preentrenamiento completo, con métricas de pérdida y precisión publicadas para cada fase. No obstante, su rendimiento está muy por debajo de los modelos GPT-2 publicados por OpenAI, lo que refleja la diferencia entre un entrenamiento de un solo epoch sobre 10.000 millones de tokens y el entrenamiento original de GPT-2 (que usó WebText, con decenas de miles de millones de tokens y una receta de limpieza distinta).
+Sobre esa base se han publicado dos ramas de ajuste supervisado (SFT) con TRL sobre Smol-SmolTalk: una orientada a chat técnico conciso y otra previa con 24.000 conversaciones de un solo turno. El repositorio incluye los checkpoints, el tokenizador, la plantilla de chat y los scripts de preparación de datos y entrenamiento.
 
-La relevancia actual es limitada para producción: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, licencia no declarada y solo inglés. Su valor está en servir de base para experimentos controlados de escalado, ablaciones de hiperparámetros y docencia sobre entrenamiento de LLM.
+Su relevancia es metodológica más que de rendimiento: sirve como referencia reproducible y didáctica de un pipeline completo de preentrenamiento y SFT a escala 124M, con métricas publicadas y código abierto, útil para validar infraestructura de entrenamiento antes de escalar a modelos mayores.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (GPT-2), atención causal multi-cabeza |
-| Parámetros totales | 124 millones (según el nombre del modelo; el autor no desglosa el recuento exacto) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only estilo GPT-2 (causal LM) |
+| Parametros totales | 124 millones (según el nombre del modelo) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantización | No disponible (pesos en PyTorch nativo; no se publican versiones GGUF ni cuantizadas) |
+| Tipos de cuantizacion | No disponible en la model card (compatible con GGUF vía llama.cpp según la evaluación descrita) |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | No disponible |
-| Formato de pesos | PyTorch (`pytorch`); tamaño del repo 0,5 GB |
-| Tokenizador | GPT-2 (tiktoken) |
-| Dataset de entrenamiento | HuggingFaceFW/fineweb-edu, subconjunto `sample-10BT` |
-| Hardware de entrenamiento | 8 × A100 40 GB, bfloat16 |
-| Tokens por actualización | 524.288 |
-| Pasos de entrenamiento | 19.072 (≈1 epoch, 1,015) |
+| Formato de pesos | PyTorch / safetensors (librería `pytorch`, tamaño del repo 3,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-2 estándar: un transformer decoder con atención causal, normalización previa a la atención y a la MLP, y embeddings posicionales aprendidos. No se documentan innovaciones como atención lineal, decodificación especulativa, MoE ni mecanismos híbridos. El contexto máximo es de 1.024 tokens, coherente con el GPT-2 Small original.
+El modelo es un transformer causal decoder-only con la arquitectura y el tokenizador de GPT-2, con una ventana de contexto de 1.024 tokens. El preentrenamiento se realizó desde cero siguiendo el tutorial de nanoGPT de Karpathy, sobre FineWeb-Edu `sample-10BT`, con ocho GPU A100 de 40 GB, precisión bfloat16 y 524.288 tokens por actualización. El entrenamiento duró 19.072 pasos, aproximadamente una época, y finalizó con una pérdida de entrenamiento de 3,109554, una pérdida de validación de 3,0744 y una precisión de 30,59% en HellaSwag.
 
-El entrenamiento se realizó desde cero siguiendo el tutorial de Karpathy, sobre el subconjunto `sample-10BT` de FineWeb-Edu (10.000 millones de tokens aproximadamente), con bfloat16 y un tamaño de batch efectivo de 524.288 tokens por actualización. Se completaron 19.072 pasos, equivalentes a 1,015 epochs. No se menciona uso de RLHF, DPO, SFT ni ajuste por instrucciones: es un modelo base de completado de texto, no un modelo alineado. Las métricas finales publicadas son pérdida de entrenamiento 3,109554, pérdida de validación 3,0744 y precisión en HellaSwag del 30,59%.
+El ajuste supervisado se hizo con Hugging Face TRL sobre una RTX 5090, partiendo del paso 19.072 del preentrenamiento. La rama "Smol-SmolTalk" usó 24.000 conversaciones de un solo turno en dos rondas de 12.000, con 3.000 actualizaciones, 7.608.337 tokens de entrenamiento (incluyendo prompts y respuestas, excluyendo padding), batch de 8 conversaciones, AdamW fusionado con tasa de aprendizaje constante de 0,00002 sin warmup, weight decay de 0,01, recorte de norma de gradiente a 1,0, bfloat16 y semilla 42. Se entrenó únicamente sobre la respuesta del asistente y su token de fin, filtrando conversaciones que cupieran en 1.024 tokens de GPT-2. La rama "Concise chat" más reciente partió también del paso 19.072 (no reanudó el checkpoint 3.000) y usó 4.152 conversaciones durante dos épocas, con chat técnico multi-turno y conciso. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto por completado de secuencias (text completion), sin formato de instrucciones.
-- Predicción de siguiente token sobre contexto de hasta 1.024 tokens.
-- Capacidad limitada de razonamiento y conocimiento factual, coherente con un modelo de 124M parámetros y un solo epoch de entrenamiento.
-- No soporta tool calling ni function calling.
-- No soporta uso como agente ni razonamiento multi-paso.
-- Monolingüe en inglés; no se documenta capacidad multilingüe.
-- No dispone de modo thinking, visión, audio ni otras modalidades.
+- Generación de texto en inglés con completado de contexto de hasta 1.024 tokens.
+- Chat de un solo turno y multi-turno tras el ajuste supervisado, con plantilla de chat incluida en los checkpoints.
+- Respuestas técnicas concisas en la rama "Concise chat".
+- Razonamiento básico y respuesta a preguntas sencillas, con calidad limitada propia de un modelo de 124M.
+- No dispone de tool calling, function calling ni soporte de agentes.
+- No dispone de modo de pensamiento, visión ni audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Docencia y reproducibilidad de pipelines de preentrenamiento: sirve como referencia ejecutable de un entrenamiento GPT-2 completo, con métricas publicadas para comparar contra reimplementaciones propias y validar infraestructura de entrenamiento distribuido.
-- Ablaciones controladas de hiperparámetros: al ser un modelo pequeño y con receta conocida, permite estudiar el efecto de cambios en learning rate, tamaño de batch o composición del dataset sin el coste de un modelo grande.
-- Generación de texto de relleno en prototipos: útil para pruebas de integración de pipelines de generación (APIs, interfaces, streaming) donde la calidad del texto no es el criterio principal.
-- Baseline de evaluación: punto de partida para medir mejoras de modelos pequeños en tareas de completado, comparando pérdida de validación y HellaSwag contra variantes entrenadas con más tokens o datos distintos.
-- Investigación sobre calidad de datos: al usar FineWeb-Edu filtrado, permite estudiar cómo afecta la selección de datos al rendimiento en modelos de escala reducida.
-- Experimentos de destilación o inicialización: puede servir como modelo inicial para ajuste fino supervisado o destilación hacia tareas concretas en inglés, aunque su baja calidad base limita el techo alcanzable.
+- Docencia y reproducción de pipelines de preentrenamiento: el repositorio incluye scripts (`prepare_sft.py`, `finetune.py`, `generate_local.py`) y métricas por paso, lo que permite estudiar el efecto de cada hiperparámetro en un modelo pequeño antes de escalar.
+- Validación de infraestructura de entrenamiento: con 124M de parámetros y contexto de 1.024 tokens, sirve para comprobar el funcionamiento de un clúster, el pipeline de datos o la configuración de TRL sin coste elevado.
+- Experimentos de ajuste fino comparativos: las dos ramas de SFT con datos y métricas distintos permiten estudiar cómo afecta el volumen y la naturaleza de los datos de instrucción a la pérdida y a la precisión por token en un modelo pequeño.
+- Generación de texto de demostración en local: puede ejecutarse con PyTorch y tiktoken mediante `generate_local.py`, o con llama.cpp, para pruebas de completado en entornos sin GPU de gama alta.
+- Base para investigación sobre alucinación y repetición en modelos pequeños: la model card documenta fallos concretos (pérdida de instrucciones dentro de un turno, repetición de frases ante "hello"), lo que lo convierte en un caso de estudio controlado.
+- Prototipado de interfaces de chat: la plantilla de chat y el ejemplo de `apply_chat_template` permiten integrar el modelo en una interfaz conversacional mínima para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---:|
-| Pérdida de entrenamiento (paso 19.072) | 3,109554 |
-| Pérdida de validación (paso 19.072) | 3,0744 |
-| HellaSwag accuracy | 30,59% |
+| Metrica | Valor |
+|---|---|
+| Perdida de entrenamiento (paso 19.072) | 3,109554 |
+| Perdida de validacion (paso 19.072) | 3,0744 |
+| Precision en HellaSwag | 30,59% |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+Evaluación de las ramas de ajuste supervisado sobre 50 conversaciones retenidas (precisión por token de respuesta):
+
+| Paso de ajuste | Ejemplos vistos | Perdida retenida | Precision por token |
+|---:|---:|---:|---:|
+| 0 (base preentrenada) | 0 | 2,497597 | 51,79% |
+| 1.500 | 12.000 | 1,429402 | 65,59% |
+| 3.000 | 24.000 | 1,337016 | 66,94% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, GSM8K, HumanEval) en la información disponible. La model card advierte que las dos ramas de ajuste tienen conjuntos de evaluación distintos y que sus puntuaciones no son directamente comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en FP32 (124M parámetros × 4 bytes) más overhead de activaciones y KV cache; en la práctica, menos de 2 GB en la mayoría de configuraciones.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en CPU sin problema para generación de baja latencia.
-- Cabe en GPU de consumo: sí, en cualquier RTX (incluso series antiguas), GTX 1050 o superiores, y en iGPU modernas con suficiente memoria compartida.
-- Opciones de despliegue: PyTorch nativo (script `generate_local.py` incluido por el autor con `tiktoken`); al no publicarse pesos en GGUF, no hay soporte directo en llama.cpp u Ollama sin conversión previa. vLLM y TGI requerirían conversión y configuración manual.
-- Latencia y throughput: no disponibles en la información proporcionada; para un modelo de 124M en GPU moderna se espera generación en tiempo real, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: en bfloat16, aproximadamente 250 MB para los pesos de 124M, más la caché KV para 1.024 tokens; en cuantización de 8 bits o 4 bits, por debajo de 200 MB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el entrenamiento del ajuste fino se realizó en una RTX 5090, y el preentrenamiento en ocho A100 de 40 GB.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1060, RTX 3060, RTX 4090 y similares, así como en CPU.
+- Opciones de despliegue: PyTorch con Transformers 4.57.3 (ejemplo incluido en la model card), tiktoken con `generate_local.py` y llama.cpp (se menciona una prueba local en chat con decodificación voraz).
+- Latencia y throughput: no disponibles de forma numérica; por el tamaño del modelo se espera una generación muy rápida en GPU de consumo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | HellaSwag | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| gpt2-124m-reproduction (este) | 124M | 1.024 | 30,59% | No disponible | Hugging Face (0 descargas) |
-| GPT-2 Small (OpenAI) | 124M | 1.024 | ≈43% (referencia pública) | MIT (pesos originales) | Hugging Face, ampliamente extendido |
-| GPT-2 Medium (OpenAI) | 355M | 1.024 | ≈55% (referencia pública) | MIT (pesos originales) | Hugging Face |
-| Modelos tipo TinyLlama / Qwen2.5-0.5B | 0,5B–1,1B | 2.048–32.768 | No comparable directamente | Apache 2.0 / MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| marmossburg/gpt2-124m-reproduction | 124M | 1.024 | HellaSwag 30,59% | No disponible | Hugging Face |
+| GPT-2 124M oficial (OpenAI) | 124M | 1.024 | No disponible en la información | No disponible en la información | Hugging Face / OpenAI |
+| SmolLM2-135M | 135M | No disponible en la información | No disponible en la información | No disponible en la información | Hugging Face |
 
-La comparación con GPT-2 Small de OpenAI es la más directa: misma arquitectura y tamaño, pero el modelo de OpenAI se entrenó sobre WebText con más tokens y una receta distinta, y su precisión en HellaSwag publicada ronda el 43%, muy por encima del 30,59% de esta reproducción. Los modelos actuales de ~0,5B parámetros superan ampliamente a ambos en contexto y capacidades, aunque no son estrictamente comparables por escala.
+La comparativa se limita a modelos de tamaño equivalente; no se dispone de datos de benchmarks de las alternativas en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineación: no está ajustado por instrucciones ni por preferencias humanas, por lo que no debe usarse como asistente conversacional directo.
-- Riesgo elevado de alucinación y de texto incoherente: la pérdida de validación de 3,07 y el HellaSwag del 30,59% indican una calidad muy inferior a la de GPT-2 Small original.
-- Sesgos: al entrenarse sobre FineWeb-Edu (texto web filtrado por calidad educativa), puede heredar sesgos de género, culturales y geográficos presentes en el corpus; el autor no documenta análisis de sesgo.
-- Limitación de idioma: solo inglés; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Contexto corto: 1.024 tokens, insuficiente para tareas de documento largo, RAG con contexto extenso o conversaciones multi-turno largas.
-- Licencia no declarada: la ausencia de licencia impide asumir permisos de uso comercial; debe contactarse con el autor antes de cualquier uso en producción.
-- Madurez: cero descargas y cero likes en el momento de la consulta, sin issues ni comunidad que valide el artefacto; tratar como experimental.
-- Sin soporte de tool calling ni agentes: no apto para pipelines que requieran function calling o razonamiento multi-paso.
-- Fecha de creación futura en los metadatos (2026-11-25): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
+- Sesgos conocidos: no documentados en la model card; al entrenarse sobre FineWeb-Edu y Smol-SmolTalk, hereda los sesgos de esos corpus.
+- Riesgo de alucinación alto para su tamaño: la model card documenta que el modelo pierde el hilo de una petición dentro de un mismo turno, discute un plátano maduro sin responder a la pregunta sobre su color y responde "My Dog" cuando el turno anterior indicaba que el perro se llamaba Pepper.
+- Repetición de frases: en una prueba local con llama.cpp y decodificación voraz, el checkpoint final repitió la misma frase ante "hello" y siguió repitiéndola tras una corrección del usuario.
+- Limitaciones de contexto e idioma: ventana de 1.024 tokens y entrenamiento únicamente en inglés.
+- Restricciones de licencia: la licencia no está disponible; no debe asumirse uso comercial permitido sin confirmación del autor.
+- Las dos ramas de ajuste se evaluaron con conjuntos retenidos distintos, por lo que sus métricas no son comparables entre sí.
+- El repositorio ocupa 3,5 GB por incluir múltiples checkpoints, el estado del optimizador y el planificador; conviene descargar solo la subcarpeta necesaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/marmossburg/gpt2-124m-reproduction
-- Tutorial de referencia de Andrej Karpathy: https://www.youtube.com/watch?v=l8pRSuU81PU
+- Rama de chat conciso: https://huggingface.co/marmossburg/gpt2-124m-chat
+- Rama Smol-SmolTalk: https://huggingface.co/marmossburg/gpt2-124m-smoltalk
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Tokenizador GPT-2 (tiktoken): https://github.com/openai/tiktoken
-- Pesos originales de GPT-2 de OpenAI: https://huggingface.co/openai-community/gpt2
+- Dataset Smol-SmolTalk (versión fijada): https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk/tree/f73fe857d519ff6ac5af2ea67c4d3834da7b8bcc
+- Tutorial de nanoGPT de Andrej Karpathy: https://www.youtube.com/watch?v=l8pRSuU81PU

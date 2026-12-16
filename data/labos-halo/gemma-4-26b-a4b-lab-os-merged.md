@@ -2,115 +2,102 @@
 
 ## Resumen
 
-Lab OS nominee es un ajuste fino mediante LoRA del modelo `google/gemma-4-26B-A4B-it`, publicado por el usuario `labos-halo` como checkpoint fusionado en BF16. El modelo está especializado en tareas de simulación de control de instrumentación científica (HPLC, PPMS, potenciostatos, CSTR y comprobaciones de pantalla), dentro del contexto de la competición White Circle Halo Competition (track Lab OS, ft-gemma). Todos los datos, instrumentos y repeticiones son simulados; no se utilizó hardware real en su desarrollo.
+Lab OS es un ajuste fino (LoRA fusionado a BF16) de `google/gemma-4-26B-A4B-it` desarrollado por labos-halo para la categoría `ft-gemma` de la White Circle Halo Competition. El modelo está especializado en simulación de control de instrumentación científica (criostato, potenciostato, CSTR, HPLC, ScreenCheck y Manual2Driver), donde el agente debe emitir llamadas a herramientas, interpretar las respuestas del simulador y recuperarse de estados transitorios antes de medir o actuar.
 
-El modelo parte de la arquitectura Gemma 4 de Google, con 25.805.936.206 parámetros totales según los pesos en safetensors. El ajuste se realizó con supervisión sobre un conjunto pequeño de 602 filas distintas distribuidas en 700 slots, combinando datos nuevos de potenciostato y PPMS generados por solucionadores deterministas con repeticiones de un bundle anterior. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
+El ajuste se realizó con LoRA en el framework Halo y se publica como merge en BF16. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token, lo que permite inferencia con un coste computacional cercano al de un modelo de 4B. La relevancia práctica está en el uso de tool calling multi-paso y razonamiento con realimentación de herramientas en dominios de laboratorio simulado, un escenario poco cubierto por los ajustes públicos habituales.
 
-Su relevancia es acotada: se trata de un artefacto de competición, no de un modelo de propósito general. El autor reporta una puntuación media de 0,685207 en la ruta del juez frente a 0,016430 del modelo base en las mismas ejecuciones, una mejora emparejada de +0,668777. No obstante, el propio autor advierte que se trata de resultados simulados ejecutados por el equipo, no de una puntuación oficial del juez.
+Los resultados publicados por el autor muestran una mejora sustancial frente al modelo base en las seis suites del simulador (0,6826 frente a 0,0176 en la media de cinco ejecuciones emparejadas), aunque todas las evaluaciones son internas del equipo y no proceden de un organizador externo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4), ajuste fino LoRA fusionado; detalles de atención y capas no disponibles |
-| Parametros totales | 25.805.936.206 |
-| Parametros activos | no disponible (la nomenclatura A4B del modelo base sugiere arquitectura MoE con ~4B activos, pero no se confirma en la información) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), familia Gemma 4 |
+| Parametros totales | 26B (según model card) |
+| Parametros activos | ~4B por token (según model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint publicado está en BF16) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 fusionado); adaptador LoRA publicado por separado |
-| Modelo base | google/gemma-4-26B-A4B-it (revisión 4d7ae4984b7db7de8f8457170b3f1a419ee76d52) |
-| Tamaño del repositorio | 361,3 GB |
-| Librería | transformers |
-| Pipeline | text-generation |
+| Tipos de cuantizacion | no disponible (el merge publicado está en BF16) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (merge BF16; el repositorio ocupa 258,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado del Gemma 4 de 26B del que no se detallan en la información proporcionada los pormenores de la arquitectura interna (tipo de atención, número de capas, configuración MoE). El ajuste se realizó mediante LoRA con enmascaramiento de completado (completion-only), con una tasa de aprendizaje de 4e-6 y 50 actualizaciones programadas, de las cuales el checkpoint publicado corresponde a la actualización 10 (save u10). La inicialización partió del adaptador del nominee anterior (`a3ba75011e82-u50`).
+El modelo parte de `google/gemma-4-26B-A4B-it`, un transformer MoE de 26B parámetros totales con unos 4B activos por token. Sobre esa base se aplicó un ajuste LoRA en el framework Halo (repositorio `whitecircle/halo`) para la categoría `ft-gemma` de la competición. El resultado se fusionó a BF16 y se publicó como checkpoint evaluado, con una revisión inmutable (`c49843852322be6d949a8776e828b69ac75f7274`) destinada a la reproducción.
 
-El conjunto de entrenamiento consta de 602 filas distintas en 700 slots: 345 filas nuevas (207 de Potenciostato y 138 de PPMS) generadas a partir de chunks de solucionador determinista, más 257 filas de repetición del bundle anterior `full507`. El adaptador nativo ocupa 974.643.200 bytes. No se menciona en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
+El entrenamiento se centró en seis dominios de simulación: criostato, potenciostato, CSTR, HPLC, ScreenCheck y Manual2Driver. En Manual2Driver el modelo debe escribir un driver a partir de un manual sintético. En el criostato, el ajuste enseña al modelo a releer la temperatura antes de medir, ya que un comando puede tener éxito antes de que la muestra alcance la temperatura objetivo. No se han publicado datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. Tampoco se documentan innovaciones de decodificación especulativa o atención lineal.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés.
-- Control de instrumentación simulada: HPLC, PPMS, potenciostato, CSTR y comprobaciones de pantalla (ScreenCheck).
-- Uso de herramientas (tool-use) para interactuar con entornos simulados de laboratorio.
-- Razonamiento multi-paso orientado a la resolución de tareas de simulación científica.
-- Capacidad de seguir instrucciones específicas de dominio tras el ajuste LoRA.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking) en la información disponible.
-- Soporte multilingüe limitado al inglés según la model card.
+- Tool calling y function calling, con parser específico `gemma4` en vLLM (`--enable-auto-tool-choice --tool-call-parser gemma4`).
+- Razonamiento multi-paso con realimentación de herramientas: el modelo debe comprobar respuestas del simulador y recuperarse de estados transitorios antes de actuar.
+- Control de instrumentación simulada en seis suites: criostato, potenciostato, CSTR, HPLC, ScreenCheck y Manual2Driver.
+- Escritura de drivers a partir de manuales sintéticos (suite Manual2Driver).
+- Capacidad multilingüe limitada al inglés según la model card.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Simulación de protocolos de cromatografía líquida (HPLC): el modelo puede generar secuencias de comandos para instrumentos simulados, aprovechando los datos de entrenamiento específicos de este dominio (puntuación de suite 0,892113).
-- Control de potenciostatos en entornos simulados: útil para experimentos electroquímicos reproducibles donde se necesita generar instrucciones de configuración y lectura de datos (puntuación 0,668376).
-- Automatización de reactores CSTR simulados: el modelo puede gestionar la lógica de control de un reactor continuo de tanque agitado en simulación (puntuación 0,848092).
-- Verificación de pantallas de instrumentación (ScreenCheck): idóneo para tareas de validación de interfaces o lecturas de pantalla simuladas (puntuación 0,916667).
-- Investigación en agentes de laboratorio: sirve como banco de pruebas para estudiar cómo un LLM ajustado aborda tareas de instrumentación con tool-use, aunque con rendimiento limitado en PPMS (0,472384) y Manual2Driver (0,313611).
-- Reproducción de experimentos de la competición Halo: investigadores que quieran replicar o comparar resultados del track ft-gemma pueden desplegar este checkpoint con la revisión fijada del modelo base.
+- Investigación sobre tool calling en agentes: el modelo sirve para estudiar cómo un LLM emite llamadas a herramientas, interpreta sus respuestas y se recupera de errores en un entorno simulado reproducible.
+- Evaluación de robustez ante instrucciones reformuladas: el panel de 24 pares con instrucciones de apertura reescritas y mundos de simulación distintos permite medir la generalización del ajuste frente al modelo base.
+- Reproducción de experimentos de ajuste LoRA sobre Gemma 4: el repositorio incluye revisión inmutable, comandos de vLLM y scripts de replay, lo que facilita replicar la evaluación emparejada.
+- Desarrollo de protocolos de laboratorio simulados: las suites de criostato, potenciostato, CSTR y HPLC permiten entrenar y comparar agentes que ejecutan secuencias de comandos instrumentales antes de trasladarlos a entornos reales.
+- Generación de código de control a partir de documentación: la suite Manual2Driver evalúa la capacidad de escribir un driver desde un manual sintético, aplicable a la creación asistida de adaptadores para equipos.
+- Replay de episodios sin GPU: el comando `python -m projects.lab_os_halo.demo replay lab-night --cast replay-lab-night.json` permite reproducir seis episodios grabados con Python 3.10 o superior, útil para depurar agentes y comparar trayectorias sin cargar los pesos.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de ejecuciones del propio equipo sobre la ruta del juez, con tres semillas por ejecución. No son puntuaciones oficiales del juez.
+Los datos publicados son puntuaciones medias de tarea en escala 0 a 1 (no tasas de aprobado), obtenidas por el equipo del autor:
 
-| Suite | Stock (media de 2) | Nominee run 1 | Nominee run 2 | Nominee (media) |
-|---|---:|---:|---:|---:|
-| HPLC | 0,098581 | 0,897179 | 0,887048 | 0,892113 |
-| PPMS | 0 | 0,483861 | 0,460906 | 0,472384 |
-| Potentiostat | 0 | 0,668120 | 0,668632 | 0,668376 |
-| CSTR | 0 | 0,847319 | 0,848865 | 0,848092 |
-| Manual2Driver | 0 | 0,272236 | 0,354987 | 0,313611 |
-| ScreenCheck | 0 | 0,916667 | 0,916667 | 0,916667 |
-| Media ponderada igual | 0,016430 | 0,680897 | 0,689517 | 0,685207 |
-
-| Ejecución | Stock | Nominee | Diferencia |
+| Evaluación | Stock (Gemma 4 26B-A4B-it) | Tuned (Lab OS) | Ganancia emparejada |
 |---|---:|---:|---:|
-| 1 | 0,019755 | 0,680897 | 0,661142 |
-| 2 (relanzamiento) | 0,013105 | 0,689517 | 0,676412 |
-| Media | 0,016430 | 0,685207 | 0,668777 |
+| Media de seis suites (5 ejecuciones emparejadas) | 0,017555 | 0,682576 | +0,665022 |
+| Media sin ScreenCheck | 0,021066 | 0,635758 | no disponible |
+| Panel de 24 pares con instrucciones reescritas (merge BF16 fijado) | 0,0072 | 0,6315 | +0,6244 (IC 95 % [+0,5298, +0,7049]) |
+| 72 pares con tres semillas nuevas | 0,007507 | 0,676065 | +0,668558 (IC 95 % [+0,623843, +0,709865]) |
+| Manual2Driver (media tuned) | no disponible | 0,291776 | no disponible |
 
-El nominee anterior (`prod-a3ba75011e82-u50`) obtuvo 0,682062 en tres ejecuciones, con una diferencia emparejada media de 0,663527. Las diferencias entre ambos nominees (≈0,0031 en media ajustada y ≈0,0053 en margen emparejado) están dentro del solapamiento de rangos, por lo que no se distinguen estadísticamente. No se publican resultados en benchmarks estándar como MMLU, HumanEval o GSM8K.
+Notas del autor: las cinco ejecuciones emparejadas usaron los mismos 72 casos por brazo en los índices 0 a 2, y los índices 0 a 8 se emplearon para selección de checkpoint, por lo que las repeticiones miden repetibilidad sobre casos reutilizados. En Manual2Driver, sobre 144 pares de ejecución en los dos ensayos, la mediana de intentos fue de 60 para el modelo base y 23 para el ajustado. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 52 GB solo para pesos (25,8B parámetros × 2 bytes), más overhead de activaciones y KV cache; en la práctica se recomienda al menos 60-80 GB.
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU para BF16. Para cuantización a 8 bits podría caber en una A100 40GB o dos RTX 4090; a 4 bits, potencialmente en una RTX 4090 (24 GB), aunque no se confirman cuantizaciones publicadas.
-- No se dispone de archivos GGUF en el repositorio; el despliegue con llama.cpp u Ollama requeriría conversión manual.
-- Opciones de despliegue: transformers (librería declarada), potencialmente vLLM o TGI tras verificar compatibilidad con la arquitectura Gemma 4.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 258,1 GB y el merge se publica en BF16, pero no se documenta el ajuste de memoria en GPU.
+- GPU recomendadas: no disponible. El autor indica que le gustaría ejecutarlo en un ordenador pequeño in situ, pero no ha medido el ajuste de memoria ni la latencia en ese entorno.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM con `--dtype bfloat16`, `--enable-auto-tool-choice` y `--tool-call-parser gemma4`; el lanzador del simulador (`projects/lab_os_halo/demo/launch.sh`) sirve el checkpoint fijado con vLLM para las seis estaciones. No se documentan otras opciones (llama.cpp, Ollama, TGI).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| labos-halo/gemma-4-26b-a4b-lab-os-merged | 25,8B | no disponible | Apache 2.0 | Control de instrumentación simulado |
-| google/gemma-4-26B-A4B-it (base) | ~26B | no disponible | Apache 2.0 | Propósito general |
-| labos-halo/gemma-4-26b-a4b-lab-os-lora | ~26B + adaptador | no disponible | Apache 2.0 | Mismo dominio, adaptador LoRA separado |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lab OS (gemma-4-26b-a4b-lab-os-merged) | 26B totales, ~4B activos | no disponible | 0,6826 de media en seis suites (evaluación interna) | apache-2.0 | Hugging Face, revisión inmutable |
+| Gemma 4 26B-A4B-it (base) | 26B totales, ~4B activos | no disponible | 0,0176 de media en seis suites | no disponible en esta ficha | Hugging Face |
+| Otros ajustes de la competición `ft-gemma` | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación principal es contra el modelo base: el ajuste LoRA eleva la puntuación media de 0,016430 a 0,685207 en las suites simuladas, aunque el modelo base no está especializado en estas tareas. No se dispone de información sobre otros modelos comparables de control de instrumentación en la documentación proporcionada.
+La única comparación documentada es frente al modelo base. No se han publicado resultados de otros participantes ni de modelos alternativos de la misma categoría en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Resultados simulados y ejecutados por el equipo: el autor indica explícitamente que no son puntuaciones oficiales del juez y que las recepciones subyacentes del headline no se incluyen.
-- El modelo solo declara soporte de inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Riesgo de sobreajuste al dominio: entrenado con solo 602 filas, el rendimiento fuera de las suites de la competición (HPLC, PPMS, Potentiostat, CSTR, Manual2Driver, ScreenCheck) es incierto.
-- El proceso de selección fue optimista: el nominee se eligió entre muchos saves puntuados sobre las mismas semillas, y las semillas 0-2 coinciden con las del juez, por lo que parte de la selección solapa con las semillas evaluadas.
-- La diferencia frente al nominee anterior no es estadísticamente significativa (rangos solapados, sin error estándar calculado).
-- Rendimiento bajo en Manual2Driver (0,313611) y PPMS (0,472384), lo que limita su uso en esas tareas concretas.
-- No se documentan sesgos específicos, pero al derivar de Gemma 4 hereda los sesgos del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo está diseñado para simulación; no debe emplearse en control de hardware real sin validación adicional.
-- El repositorio ocupa 361,3 GB, lo que puede dificultar su descarga y almacenamiento.
+- Todos los instrumentos, datos y replays son simulados; no se usó hardware real. El autor desaconseja explícitamente el uso para control físico, trabajo clínico u operación desatendida.
+- Riesgo de alucinación en la emisión de comandos y en la interpretación de respuestas del simulador; el ajuste reduce la tasa de intentos en Manual2Driver (mediana de 60 a 23), pero la media tuned en esa suite es la más baja (0,291776).
+- Las evaluaciones son puntuaciones del equipo, no resultados del organizador, y se obtuvieron sobre casos reutilizados; el panel de 24 pares con instrucciones reescritas no tiene comando público para reproducirlo exactamente.
+- Un grader reservado de ScreenCheck informó revisiones de ejemplos en un corpus ancestro; no se sabe qué ejemplos revisados vio el modelo.
+- La comprobación de coincidencia exacta de texto no establece novedad semántica ni ausencia de esos casos en el pretraining.
+- La ruta de puntuación emparejada (`eval_command.py`) ejecuta programas de Manual2Driver sin confinamiento por caso de sistema de ficheros y red; debe ejecutarse en un entorno desechable sin credenciales ni montajes sensibles.
+- El modelo está entrenado y documentado solo en inglés.
+- La licencia es apache-2.0, pero no se detallan restricciones adicionales del modelo base Gemma 4 en la información disponible.
+- No se han medido ajuste de memoria ni latencia en el ordenador pequeño in situ que menciona el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/labos-halo/gemma-4-26b-a4b-lab-os-merged
-- Adaptador LoRA: https://huggingface.co/labos-halo/gemma-4-26b-a4b-lab-os-lora/tree/d39aa73cbc79a4db6cd145a8fca583fa86cdec0c
+- Repositorio en Hugging Face: https://huggingface.co/labos-halo/gemma-4-26b-a4b-lab-os-merged
+- Revisión inmutable evaluada: https://huggingface.co/labos-halo/gemma-4-26b-a4b-lab-os-merged/tree/c49843852322be6d949a8776e828b69ac75f7274
+- Dataset de evaluación con instrucciones reescritas: https://huggingface.co/datasets/labos-halo/lab-os-eval-reworded/tree/ea2a0adc9eec660b15954e1b42e520501f19291f
+- Writeup del autor: https://labos-halo-lab-os.static.hf.space/writeup.html
+- Página de reproducción: https://labos-halo-lab-os.static.hf.space/reproduce.html#command
+- Resultados con semilla nueva: https://labos-halo-lab-os.static.hf.space/results.html#new-seed
+- Framework Halo: https://github.com/whitecircle/halo
+- Checkout de Lab OS (commit fijado): https://github.com/aktanazat/halo/tree/861c7d46a6fa21cfcff1a4e5808dddeb1a2ff238
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Sitio de Lab OS: https://labos-halo-lab-os.static.hf.space/
-- Resultados en vivo: https://labos-halo-lab-os.static.hf.space/live.html
-- Writeup: https://labos-halo-lab-os.static.hf.space/writeup.html
-- Dataset en vivo: https://huggingface.co/datasets/labos-halo/lab-os-live
-- Dataset de entrenamiento: https://huggingface.co/datasets/labos-halo/lab-os-train
-- Repositorio de la submission: https://github.com/aktanazat/halo/tree/lab-os-ft-gemma
-- Resumen del tercer rerun: https://github.com/aktanazat/halo/blob/lab-os-ft-gemma/competition/results/PUBLIC-TREE-RERUN-3.json

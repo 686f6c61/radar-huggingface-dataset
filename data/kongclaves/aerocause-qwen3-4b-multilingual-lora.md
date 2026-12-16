@@ -2,103 +2,95 @@
 
 ## Resumen
 
-AeroCause-4B-Multilingual es un adaptador LoRA de 4B parámetros construido sobre Qwen/Qwen3-4B-Base, desarrollado por el usuario kongclaves para el análisis de causa raíz de incidentes de seguridad aérea. El modelo codifica informes según la taxonomía oficial del NASA Aviation Safety Reporting System (ASRS) y está diseñado para triaje de peligros críticos y debriefing operacional no punitivo. Es relevante por su especialización vertical en un dominio regulado y por su cobertura multilingüe en inglés, francés, hindi y español.
+AeroCause-4B-Multilingual es un adaptador LoRA multilingue de 4.000 millones de parametros (sobre el modelo base Qwen/Qwen3-4B-Base) desarrollado por kongclaves para el analisis de causas raiz de incidentes de seguridad aerea. El modelo esta especializado en la codificacion de incidentes segun la taxonomia oficial del NASA Aviation Safety Reporting System (ASRS), el triaje de peligros criticos y el debriefing operativo no punitivo.
 
-El adaptador se entrenó íntegramente en la plataforma Adaption (Adaptive Data, Hallucination Mitigation, Deduplication, Expand/Localize y AutoScientist) para el HackCulture × Adaption Adaptive Intelligence Challenge. Según la model card, ocupa el primer puesto del leaderboard Transportation con un 85,0% de Domain Win Rate, 30 puntos porcentuales por delante del segundo clasificado.
+El adaptador se entrena con datos del dataset kongclaves/aerocause-asrs (4.512 filas localizadas en ingles, frances, hindi y espanol, mas 12.000 de aumento de dominio y 5.000 de aumento general) y se distribuye bajo licencia Apache-2.0. Su relevancia radica en que ocupa la primera posicion en la tabla de liderazgo Transportation de Adaption con un 85,0% de Domain Win Rate, 30 puntos por delante del segundo clasificado.
 
-La expansión del corpus de 2.400 filas en inglés a 4.512 filas multilingües elevó el Domain Win Rate del 81,3% al 85,0% y redujo la eval_loss final de 1,1416 a 1,0175. El adaptador se distribuye bajo licencia Apache-2.0 y requiere el modelo base Qwen3-4B-Base para su uso.
+La arquitectura es un adaptador PEFT/LoRA (r=64, alpha=128) sobre un transformer Qwen3-4B-Base, con capacidad de generacion de texto conversacional en cuatro idiomas y un enfoque especifico en analisis de seguridad en aviacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (PEFT) |
-| Parámetros totales | 4B (modelo base); adaptador LoRA con r=64, alpha=128 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantización estándar de Qwen3) |
-| Idiomas soportados | inglés (en), francés (fr), hindi (hi), español (es) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere Qwen/Qwen3-4B-Base en bfloat16 |
+| Arquitectura | Transformer Qwen3-4B-Base + adaptador LoRA (PEFT) |
+| Parametros totales | 4B (modelo base) + adaptador LoRA (r=64, alpha=128) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, fr, hi, es |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3-4B-Base, un transformer decoder-only de 4B parámetros. El LoRA utiliza rango 64, alpha 128 y dropout 0,05, con módulos objetivo all-linear (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj). El entrenamiento fue SFT con LoRA mediante Adaption AutoScientist (iteración 2 de 2), con learning rate 8e-5, schedule coseno (min_lr_ratio 0,1, warmup_ratio 0,1, weight_decay 0,01), 3 épocas y 507 pasos con batch_size 8 y train_on_inputs desactivado.
+El modelo es un adaptador LoRA SFT entrenado con Adaption AutoScientist (iteracion 2 de 2) sobre Qwen/Qwen3-4B-Base. La configuracion LoRA utiliza rango 64, alpha 128, dropout 0,05 y modulos objetivo all-linear (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj). Se entreno durante 3,0 epocas (507 pasos, batch_size 8, train_on_inputs=False) con tasa de aprendizaje 8e-5, scheduler coseno (min_lr_ratio 0,1, warmup_ratio 0,1, weight_decay 0,01).
 
-Los datos de entrenamiento combinan 4.512 filas localizadas del corpus NASA ASRS (2.400 en inglés, 704 en francés fr-Latn-FR, 704 en hindi hi-Deva-IN y 704 en español es-Latn-ES) más 12.000 aumentos de dominio y 5.000 aumentos generales. La pérdida de entrenamiento descendió de 1,6309 a 0,9976, y la eval_loss convergió de forma estrictamente monótona de 1,1044 a 1,0175. No se menciona RLHF ni DPO; el pipeline incluye mitigación de alucinaciones y deduplicación como parte del flujo de Adaption.
+Los datos de entrenamiento comprenden 4.512 filas localizadas del corpus NASA ASRS (2.400 en ingles, 704 en frances, 704 en hindi, 704 en espanol) mas 12.000 de aumento de dominio y 5.000 de aumento general. La perdida de entrenamiento evoluciono de 1,6309 a 0,9976 y la perdida de evaluacion de 1,1044 a 1,0175 con convergencia estrictamente monotona. La ampliacion multilingue del corpus (de 2.400 filas en ingles a 4.512 multilingues) elevo el Domain Win Rate del 81,3% al 85,0% y redujo la eval_loss final de 1,1416 a 1,0175.
 
 ## Capacidades
 
-- Generación de texto especializada en análisis de causa raíz de incidentes de seguridad aérea según la taxonomía NASA ASRS.
-- Codificación de causas y factores contribuyentes en informes de incidentes.
-- Triaje de peligros críticos y priorización de riesgos operacionales.
-- Debriefing operacional no punitivo.
-- Generación multilingüe en inglés, francés, hindi y español.
-- Razonamiento guiado por evidencia (evidence-grounded) sobre el texto del informe.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso.
-- El tokenizer permite desactivar el modo thinking mediante enable_thinking=False en la plantilla de chat.
+- Generacion de texto conversacional en ingles, frances, hindi y espanol.
+- Codificacion de causas raiz de incidentes de aviacion segun la taxonomia NASA ASRS.
+- Triaje de peligros criticos (NMAC, CFIT, incursion en pista, humo/fuego/humos).
+- Debriefing operativo no punitivo con base en evidencia.
+- Razonamiento multi-paso para analisis de narrativas de pilotos y ATC.
+- Capacidad de grounding verificable: el 100% (29/29) de los peligros criticos citados estan fundamentados en hechos verificables de la narrativa, sin especulacion.
+- Guardrail de seguridad no punitivo: 0 de 480 notas operativas extraibles contienen lenguaje punitivo.
 
 ## Casos de uso
 
-- Análisis de informes ASRS: el modelo recibe el texto de un informe de incidente y devuelve la codificación de causa raíz conforme a la taxonomía NASA ASRS, lo que acelera la clasificación manual de grandes volúmenes de reportes.
-- Triaje de peligros críticos: en un centro de operaciones de seguridad aérea, el adaptador prioriza incidentes según gravedad y factores contribuyentes para asignar recursos de investigación.
-- Debriefing no punitivo: las aerolíneas pueden generar resúmenes operacionales orientados al aprendizaje tras un incidente, con lenguaje no acusatorio y centrado en factores sistémicos.
-- Procesamiento multilingüe de reportes: organizaciones con personal en Francia, India y España pueden enviar informes en francés, hindi o español y obtener el análisis en el mismo idioma, sin traducción previa.
-- Formación de investigadores de seguridad: el modelo sirve como asistente para que analistas junior practiquen la codificación de causas con retroalimentación inmediata sobre la taxonomía ASRS.
-- Enriquecimiento de bases de datos de seguridad: integrado en un pipeline de ingesta, el adaptador etiqueta automáticamente incidentes con categorías ASRS para su explotación analítica y detección de tendencias.
-- Apoyo a auditorías regulatorias: generación de borradores de análisis causal que los inspectores revisan antes de su inclusión en informes oficiales.
+- Analisis de incidentes de aviacion: el modelo puede procesar narrativas de pilotos y ATC y asignar codigos de causa raiz segun la taxonomia ASRS, reduciendo el tiempo de clasificacion manual en departamentos de seguridad operacional.
+- Triaje de peligros criticos: identificacion automatica de eventos NMAC, CFIT, incursion en pista o humo/fuego para priorizar la investigacion de incidentes de mayor severidad.
+- Debriefing operativo multilingue: generacion de informes no punitivos en ingles, frances, hindi y espanol para tripulaciones y personal de seguridad de aerolineas internacionales.
+- Auditoria de calidad de datos ASRS: verificacion de que los informes generados citan hechos verificables de la narrativa original, util en flujos de control de calidad.
+- Formacion de analistas de seguridad: asistente conversacional que ayuda a nuevos analistas a interpretar narrativas de incidentes y aplicar la taxonomia ASRS.
+- Procesamiento de informes en multiples idiomas: clasificacion de reportes de seguridad presentados en frances, hindi o espanol sin necesidad de traduccion previa al ingles.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen del leaderboard interno de Adaption (AutoScientist), no de benchmarks académicos estándar como MMLU o HumanEval.
+| Metrica | AeroCause-4B-Multilingual | AeroCause-4B-v2 (ingles) | AeroCause-Llama4Scout-17B |
+|---|---|---|---|
+| Task Win Rate | 85,4% | 86,8% | 72,0% |
+| Domain Win Rate | 85,0% | 81,3% | 90,5% |
+| Normalised Score | +1,21 | +1,39 | +1,01 |
+| Eval Loss final | 1,0175 | no disponible | no disponible |
 
-| Run | Modelo base | Task WR | Domain WR | Normalised Score |
-|---|---|---:|---:|---:|
-| AeroCause-4B-v1 | Qwen3-4B-Base | 87,8% | 33,5% | -0,12 |
-| AeroCause-4B-v2 | Qwen3-4B-Base | 86,8% | 81,3% | +1,39 |
-| AeroCause-4B-Multilingual (este repo) | Qwen3-4B-Base | 85,4% | 85,0% | +1,21 |
-| AeroCause-Llama4Scout-17B-16E | Llama-4-Scout-17B-16E-Instruct | 72,0% | 90,5% | +1,01 |
-| AeroCause-Mixtral-8x7B | Mixtral-8x7B-Instruct-v0.1 | 86,2% | no disponible | no disponible |
-| AeroCause-Llama3.3-70B | Llama-3.3-70B-Instruct-Reference | 80,6% | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks académicos estándar en la información disponible.
+El modelo ocupa la primera posicion en la tabla de liderazgo Transportation de Adaption (2026-12-12 10:00 UTC) con un 85,0% de Domain Win Rate, 30,0 puntos por delante del segundo clasificado (55%). La ganancia multilingue respecto a la version v2 en ingles es de +3,7 puntos porcentuales en Domain Win Rate.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen3-4B-Base en bfloat16 requiere aproximadamente 8 GB de VRAM; el adaptador LoRA añade una sobrecarga mínima (el repositorio completo ocupa 0,5 GB).
-- En cuantización de 4 bits, el modelo base puede caber en GPUs consumer con 6-8 GB de VRAM; en bfloat16 completo requiere al menos 8-10 GB.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), A100 (40/80 GB) o H100 para despliegues de alto throughput; RTX 3090 o RTX 4070 Ti para uso individual.
-- Cabe en GPUs consumer: sí, en tarjetas con al menos 8 GB de VRAM en bfloat16 y 6 GB en cuantización de 4 bits.
-- Opciones de despliegue: transformers + peft (flujo documentado en la model card), vLLM, TGI y llama.cpp/Ollama tras fusionar el adaptador con el modelo base y convertir a GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el tamano del modelo base (4B) y el adaptador LoRA, se estima que puede ejecutarse en GPU consumer de gama alta, pero no hay datos confirmados.
+- GPU recomendadas: no disponible.
+- Cabe en consumer GPU: no disponible (no confirmado en la informacion).
+- Opciones de despliegue: no disponible; el modelo se distribuye como adaptador PEFT (safetensors), por lo que requiere cargar el modelo base Qwen/Qwen3-4B-Base y aplicar el adaptador.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (Domain WR) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Domain WR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AeroCause-4B-Multilingual | 4B (LoRA) | no disponible | 85,0% | Apache-2.0 | Hugging Face (adaptador) |
-| AeroCause-4B-v2 (inglés) | 4B (LoRA) | no disponible | 81,3% | Apache-2.0 | Hugging Face (adaptador + GGUF) |
-| AeroCause-Llama4Scout-17B-16E | 17B (MoE, 16 expertos) | no disponible | 90,5% | Apache-2.0 | Hugging Face (adaptador) |
-| AeroCause-Mixtral-8x7B | 8x7B (MoE) | no disponible | no disponible | Apache-2.0 | Hugging Face (adaptador) |
+| AeroCause-4B-Multilingual | 4B + LoRA | no disponible | 85,0% | Apache-2.0 | Hugging Face (PEFT) |
+| AeroCause-4B-v2 | 4B + LoRA | no disponible | 81,3% | Apache-2.0 | Hugging Face (LoRA + GGUF) |
+| AeroCause-Llama4Scout-17B | 17B (16E MoE) + LoRA | no disponible | 90,5% | Apache-2.0 | Hugging Face (LoRA) |
+| AeroCause-Mixtral-8x7B | 8x7B MoE + LoRA | no disponible | no disponible | no disponible | Hugging Face (LoRA) |
 
-La comparativa se limita a las variantes de la propia familia AeroCause documentadas en la model card, ya que no se dispone de datos de modelos externos especializados en análisis de causa raíz con taxonomía ASRS.
+La comparativa se limita a los modelos de la misma familia AeroCause publicados por el mismo autor. No se dispone de datos de modelos externos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el adaptador está entrenado exclusivamente para análisis de incidentes de seguridad aérea según la taxonomía ASRS; su rendimiento fuera de ese dominio no está evaluado y probablemente sea deficiente.
-- Riesgo de alucinación: aunque el pipeline incluye mitigación de alucinaciones, un modelo de 4B puede generar codificaciones ASRS plausibles pero incorrectas; requiere validación humana en contextos regulados.
-- Cobertura lingüística limitada a cuatro idiomas (en, fr, hi, es); no se documenta soporte para otros idiomas.
-- Longitud de contexto no especificada en la información disponible; informes ASRS extensos podrían exceder la ventana efectiva.
-- El adaptador requiere el modelo base Qwen/Qwen3-4B-Base; no es un modelo autónomo y debe fusionarse o cargarse con PEFT.
-- Los resultados de benchmarks provienen del leaderboard interno de Adaption, no de evaluaciones académicas independientes; deben interpretarse con cautela.
-- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre las decisiones de seguridad derivadas del modelo recae en el usuario.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su integración en pipelines automatizados complejos sin capas adicionales.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: el autor reporta un 100% de grounding en peligros criticos (29/29) y 0 especulacion en la auditoria Visualize, pero no se dispone de datos sobre el riesgo de alucinacion fuera del dominio de aviacion.
+- Limitaciones de contexto o idioma: solo se soportan cuatro idiomas (en, fr, hi, es); no hay datos sobre el rendimiento en otros idiomas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; no se indican restricciones adicionales.
+- Caveats para produccion: el modelo es un adaptador LoRA que requiere el modelo base Qwen/Qwen3-4B-Base; no se dispone de datos sobre cuantizacion, latencia ni requisitos de hardware confirmados. El modelo esta especializado en aviacion y su rendimiento fuera de ese dominio no esta documentado.
+- El modelo se creo para un challenge (HackCulture x Adaption Adaptive Intelligence Challenge) y las metricas de liderazgo corresponden a una fecha concreta (2026-12-12); pueden variar con el tiempo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kongclaves/aerocause-qwen3-4b-multilingual-lora
-- Dataset AeroCause ASRS: https://huggingface.co/datasets/kongclaves/aerocause-asrs
-- LoRA en inglés v2 + GGUF + benchmark holdout 2021-2022: https://huggingface.co/kongclaves/aerocause-qwen3-4b-v2-lora
-- Modelo de escalado peak-DWR (Llama 4 Scout 17B): https://huggingface.co/kongclaves/aerocause-llama4-scout-17b-lora
-- Modelo base Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- Hugging Face (modelo): https://huggingface.co/kongclaves/aerocause-qwen3-4b-multilingual-lora
+- Dataset: https://huggingface.co/datasets/kongclaves/aerocause-asrs
+- Modelo v2 en ingles: https://huggingface.co/kongclaves/aerocause-qwen3-4b-v2-lora
+- Modelo Llama4 Scout 17B: https://huggingface.co/kongclaves/aerocause-llama4-scout-17b-lora
+- Kaggle Models: https://www.kaggle.com/models/kelechukwuagbo/aerocause-asrs
+- Kaggle Dataset: https://www.kaggle.com/datasets/kelechukwuagbo/aerocause-asrs-aviation-root-cause-dataset
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base

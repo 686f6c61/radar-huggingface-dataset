@@ -2,87 +2,105 @@
 
 ## Resumen
 
-SkyControl ATC-ASR 110M es un modelo de reconocimiento automatico del habla (ASR) especializado en comunicaciones de control de trafico aereo (ATC). Lo desarrolla el usuario srinath-exe y deriva de nvidia/parakeet-tdt_ctc-110m, un modelo transducer de NVIDIA de 110 millones de parametros que combina decodificacion TDT (Token-and-Duration Transducer) y CTC. El ajuste fino se ha realizado sobre habla ATC en ingles, cubriendo indicativos (callsigns), alfabeto fonetico, numeros agrupados y fraseologia estandar de control aereo.
+OpenATC ATC-ASR 110M (v2) es un modelo de reconocimiento automatico del habla (ASR) especializado en comunicaciones de control de trafico aereo, desarrollado por el usuario srinath-exe como componente de voz del juego de navegador OpenATC. Se trata de un fine-tuning de NVIDIA Parakeet TDT-CTC 110M sobre datos de fraseologia ATC (indicativos, alfabeto fonetico, numeros agrupados) procedentes de ATCOSIM, UWB-ATCC, ATCO2 y llamadas sinteticas generadas con voces Kokoro y efectos de radio. El modelo se distribuye en formato ONNX int8 con arquitectura transducer (encoder, decoder y joiner en el layout de sherpa-onnx), lo que permite inferencia offline en navegador mediante ONNX Runtime Web y en telefonos.
 
-La aportacion principal del modelo no es solo el ajuste de dominio, sino su formato de distribucion: se publica como tres grafos ONNX cuantizados a int8 (encoder, decoder y joiner) con el layout que espera sherpa-onnx, lo que permite ejecutarlo integramente en el navegador mediante ONNX Runtime Web sin conexion a servidores. Esto lo hace relevante para aplicaciones de asistencia a controladores, transcripcion de audio historico y herramientas de entrenamiento que necesiten baja latencia y funcionamiento offline.
-
-El modelo procesa audio mono a 16 kHz con caracteristicas log-mel de 80 bins generadas con NeMo y emplea decodificacion greedy TDT. El repositorio ocupa aproximadamente 0,1 GB, esta licenciado bajo CC-BY-4.0 y solo declara soporte para ingles.
+La relevancia del modelo reside en su especializacion: con solo 110 millones de parametros y cuantizacion int8, alcanza un 3,2 % de WER en 211 clips reales de controlador, frente al 17,5 % de Whisper small.en (244 M) o el 17,7 % de Whisper large-v3-turbo (809 M) en el mismo conjunto. La version 2 anade 16.000 lineas sinteticas con acentos (espanol, frances, hindi, italiano y portugues), habla rapida y condiciones de audio mas duras (ruido VHF con cortes, transmisiones solapadas y clipping). Su licencia CC BY-NC-SA 4.0 limita el uso a fines no comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transducer TDT-CTC (encoder, decoder y joiner) |
-| Parametros totales | 110 millones (heredados de nvidia/parakeet-tdt_ctc-110m) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (segmentacion por ventanas de audio) |
+| Arquitectura | Transducer TDT-CTC (encoder, decoder y joiner), exportado a ONNX |
+| Parametros totales | 110 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo ASR; entrada de audio de 16 kHz mono, features log-mel de 80 bins) |
 | Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | en (ingles) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | ONNX int8 (encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx) + tokens.txt |
+| Idiomas soportados | Ingles (en) |
+| Licencia | CC BY-NC-SA 4.0 (no comercial) |
+| Formato de pesos | ONNX int8 (`encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`), `tokens.txt`, `bpe.vocab` |
+| Modelo base | nvidia/parakeet-tdt_ctc-110m |
+| Decodificacion | Greedy TDT |
+| Entrada de audio | 16 kHz mono, features log-mel de 80 bins (NeMo) |
+| Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transducer de NVIDIA Parakeet en su variante TDT-CTC de 110 M de parametros, reajustado sobre audio de control de trafico aereo. La arquitectura transducer separa el modelado acustico (encoder), el modelado linguistico (decoder) y la combinacion de ambos (joiner); la variante TDT predice conjuntamente tokens y duraciones, lo que reduce el numero de pasos de decodificacion frente a un transducer convencional. El pipeline de entrada es el de NeMo: audio mono a 16 kHz convertido a log-mel de 80 bins, con decodificacion greedy TDT en inferencia.
+El modelo hereda la arquitectura transducer TDT-CTC de NVIDIA Parakeet, compuesta por un encoder, un decoder y un joiner, exportada a ONNX en el layout de sherpa-onnx para ejecucion con ONNX Runtime Web. La decodificacion es greedy TDT, lo que reduce la latencia y el coste computacional en dispositivos cliente.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion exacta del corpus ATC, ni sobre si se aplicaron tecnicas de RLHF, DPO o aumentacion de datos. Tampoco se documentan hiperparametros de ajuste fino ni la procedencia de las grabaciones. La innovacion destacable es la exportacion a ONNX int8 en el layout de sherpa-onnx, que habilita inferencia en navegador con ONNX Runtime Web y ejecucion offline.
+El entrenamiento se realizo en dos fases. La v1 se fine-tuneo desde nvidia/parakeet-tdt_ctc-110m sobre ATCOSIM, UWB-ATCC, ATCO2 y llamadas sinteticas del juego generadas con voces Kokoro y efectos de radio, portatil y telefono. La v2 anadio dos epocas adicionales con learning rate 5e-5 sobre una unica GPU L4, incorporando 16.000 lineas sinteticas nuevas: un 35 % con voces acentuadas (espanol, frances, hindi, italiano y portugues) y un 30 % con habla rapida. El audio se hizo mas agresivo con ruido VHF y cortes, llamadas solapadas con otra transmision debajo y un silbido de heterodino, y clipping duro.
 
 ## Capacidades
 
-- Reconocimiento de voz en ingles especializado en fraseologia de control de trafico aereo.
-- Transcripcion de indicativos de aeronaves (callsigns) y alfabeto fonetico de la OACI.
-- Reconocimiento de numeros agrupados y secuencias tipicas de instrucciones ATC (altitud, rumbo, frecuencia, pista).
-- Inferencia offline en navegador mediante ONNX Runtime Web.
-- Ejecucion con sherpa-onnx usando los tres grafos ONNX y el fichero tokens.txt.
-- Procesamiento de audio mono a 16 kHz con caracteristicas log-mel de 80 bins.
-- No se documentan capacidades de tool calling, agentes, vision, audio multilingue ni modo de razonamiento extendido.
+- Reconocimiento automatico del habla en ingles especializado en fraseologia ATC (FAA e ICAO).
+- Transcripcion de indicativos (callsigns), alfabeto fonetico y numeros agrupados.
+- Inferencia offline en navegador mediante ONNX Runtime Web y en telefonos.
+- Ejecucion con sherpa-onnx en el layout de encoder, decoder y joiner.
+- Robustez ante ruido VHF, cortes de transmision, transmisiones solapadas y clipping.
+- Manejo de acentos no nativos (espanol, frances, hindi, italiano y portugues) y habla rapida.
+- No dispone de tool calling, capacidades de agente, vision ni audio generativo.
 
 ## Casos de uso
 
-- Transcripcion de grabaciones ATC para auditoria y analisis post-incidente: el modelo convierte audio de frecuencia aerea en texto para revision por parte de investigadores, aprovechando el ajuste a fraseologia y callsigns.
-- Asistencia en tiempo real a controladores: integrado en una aplicacion web con ONNX Runtime Web, transcribe las comunicaciones y muestra el texto al controlador sin enviar audio a un servidor externo.
-- Herramientas de entrenamiento de pilotos y controladores: genera transcripciones de sesiones simuladas para evaluar el uso correcto de fraseologia y la claridad de las instrucciones.
-- Monitorizacion de calidad de comunicaciones: deteccion de instrucciones mal pronunciadas o incompletas comparando la transcripcion con la fraseologia esperada.
-- Despliegue en entornos con conectividad limitada o restringida: al ejecutarse en navegador y de forma offline, es apto para torres remotas, simuladores aislados o ejercicios sin red.
-- Prototipado rapido de interfaces de voz para aviacion: el formato sherpa-onnx y el tamano reducido (0,1 GB) permiten integrar el modelo en demos y pruebas de concepto sin infraestructura GPU.
-- Analisis de corpus historicos de radio ATC: transcripcion por lotes de archivos de audio para construir bases de datos de comunicaciones etiquetadas.
+- Juego de control de trafico aereo por voz (OpenATC): el modelo transcribe las ordenes del jugador en el navegador sin conexion y alimenta la cadena de reglas, modelo de comandos y puerta de seguridad del juego, con un 0,62 % de WER en llamadas grabadas durante partidas.
+- Simuladores de formacion ATC: permite practicar fraseologia estandar con reconocimiento en tiempo real en un portatil o telefono, sin depender de un servicio en la nube.
+- Transcripcion de grabaciones de radio de bajo ruido: util para archivar y revisar comunicaciones de simulacion o entornos controlados donde el audio no alcanza los niveles de ATCO2.
+- Prototipado de asistentes de voz para torre y aproximacion: al estar exportado a ONNX int8, se integra en aplicaciones web y moviles con baja huella de memoria.
+- Evaluacion comparativa de ASR especializado: sirve como referencia para medir la ganancia de un fine-tuning de dominio frente a modelos generalistas como Whisper en tareas de fraseologia.
+- Investigacion en ASR robusto a ruido: los datos sinteticos con acentos y efectos de radio documentados permiten reproducir experimentos de aumento de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Word error rate (int8, los mismos ficheros que ejecuta el juego):
+
+| Conjunto de test | v1 | v2 |
+|---|---|---|
+| Clips reales de controlador (211, held out) | 4,0 % | 3,2 % |
+| ATCOSIM (split held-out) | 2,7 % | 2,3 % |
+| UWB-ATCC (split held-out) | 18,9 % | 17,8 % |
+| ATCO2 test | 24,3 % | 23,4 % |
+| Llamadas grabadas jugando al juego | 0,62 % | 0,62 % |
+
+Comparativa en los 211 clips reales frente a Whisper (faster-whisper int8 con prompt de indicativos en frecuencia):
+
+| Modelo | Parametros | WER | Comandos correctos (de 211) | Comandos enviados mal |
+|---|---|---|---|---|
+| Whisper base.en | 74 M | 30,5 % | 73 | 2 |
+| Whisper small.en | 244 M | 17,5 % | 110 | 3 |
+| Whisper large-v3-turbo | 809 M | 17,7 % | 117 | 1 |
+| ATC-ASR 110M v2 | 110 M | 3,2 % | 154 | 0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo de 110 M de parametros en int8, el peso de los grafos es del orden de decenas de MB y cabe en memoria de CPU o GPU integrada.
-- GPU recomendadas: no se especifican; el modelo esta disenado para ejecucion en navegador con ONNX Runtime Web, por lo que no requiere GPU dedicada.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido, aunque no se documentan pruebas.
-- Opciones de despliegue: ONNX Runtime Web (navegador) y sherpa-onnx; otros runtimes ONNX no se mencionan.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio completo ocupa 0,3 GB en int8; la inferencia cabe en menos de 1 GB de memoria en dispositivos cliente.
+- GPU recomendadas: no requiere GPU dedicada; el modelo esta disenado para CPU en navegador y telefonos. Para entrenamiento se uso una unica GPU L4.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer e incluso en CPU, al estar cuantizado a int8 y tener 110 M de parametros.
+- Opciones de despliegue: ONNX Runtime Web (navegador), sherpa-onnx (escritorio y movil), y ejecucion directa con los ficheros ONNX y el script `example.py` incluido.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | WER (211 clips reales) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SkyControl ATC-ASR 110M | 110 M | en | ONNX int8 | cc-by-4.0 | ASR de dominio ATC, navegador |
-| nvidia/parakeet-tdt_ctc-110m | 110 M | en | NeMo | cc-by-4.0 | ASR general en ingles |
-| Whisper small | 244 M | multilingue | varios | MIT | ASR general multilingue |
-| Whisper base | 74 M | multilingue | varios | MIT | ASR general multilingue |
+| ATC-ASR 110M v2 | 110 M | No disponible | 3,2 % | CC BY-NC-SA 4.0 | Hugging Face, ONNX int8 |
+| Whisper small.en | 244 M | No disponible | 17,5 % | MIT (modelo base) | Hugging Face, multiple formato |
+| Whisper large-v3-turbo | 809 M | No disponible | 17,7 % | MIT (modelo base) | Hugging Face, multiple formato |
+| Whisper base.en | 74 M | No disponible | 30,5 % | MIT (modelo base) | Hugging Face, multiple formato |
 
-La comparacion con Whisper se basa en el orden de magnitud de parametros; no se dispone de resultados de benchmarks que permitan comparar precision entre estos modelos en el dominio ATC.
+La ventaja de ATC-ASR 110M v2 es la especializacion en fraseologia ATC: con un tercio de los parametros de Whisper small.en reduce el WER en mas de cinco veces en el conjunto de clips reales. La contrapartida es una licencia no comercial y un dominio de aplicacion restringido al ingles y a comunicaciones ATC.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha validado para otros idiomas ni para acentos no documentados.
-- El ajuste fino es de dominio muy especifico (ATC); su rendimiento en habla general puede degradarse respecto al modelo base.
-- No se han publicado evaluaciones cuantitativas (WER) ni en el dominio ATC ni fuera de el, por lo que la calidad real es desconocida.
-- Riesgo de alucinacion en audio ruidoso o con solapamiento de voces, habitual en comunicaciones de radio.
-- No se documentan sesgos conocidos, pero al derivar de un modelo entrenado con datos no descritos, pueden heredarse sesgos acusticos y linguisticos.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero obliga a citar al autor y al modelo base; conviene revisar las condiciones del modelo de NVIDIA subyacente.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion.
-- El repo no declara pipeline ni documentacion sobre el corpus de ajuste, lo que dificulta la reproducibilidad.
+- Es un modelo para un juego, no para control de trafico aereo operativo; no debe usarse en produccion aeronautica real.
+- En radio real muy ruidosa (ATCO2) el WER sigue en torno al 23,4 %, aproximadamente una palabra de cada cuatro incorrecta.
+- Solo soporta ingles; no hay soporte multilingue aunque el entrenamiento incluya acentos no nativos.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial, porque parte de los datos de entrenamiento (UWB-ATCC, ATCOSIM) son no comerciales.
+- El modelo base nvidia/parakeet-tdt_ctc-110m tiene licencia CC-BY-4.0; la obra derivada queda sujeta a la licencia mas restrictiva.
+- Ajustado a fraseologia FAA e ICAO; puede degradarse con variantes no cubiertas.
+- Riesgo de alucinacion en transcripciones de audio muy degradado no cuantificado en la informacion disponible.
+- Sin datos publicados de latencia ni throughput.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/srinath-exe/skycontrol-atc-asr-110m
-- Proyecto SkyControl: https://openatc.aeon-labs.site
+- Hugging Face: https://huggingface.co/srinath-exe/skycontrol-atc-asr-110m
+- Juego OpenATC: https://openatc.aeon-labs.site
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt_ctc-110m

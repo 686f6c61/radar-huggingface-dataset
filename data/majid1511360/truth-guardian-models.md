@@ -2,134 +2,110 @@
 
 ## Resumen
 
-Truth Guardian es un conjunto de modelos y artefactos publicados por el autor Majid1511360 bajo el identificador `Majid1511360/truth-guardian-models`. No se trata de un unico modelo generativo, sino de un paquete de detectores de alucinaciones, verificadores y modelos auxiliares (voz, vision, fusion, trazado de agentes) que alimentan una aplicacion de escritorio llamada Truth Guardian. El repositorio ocupa 39,1 GB y contiene 409 archivos, incluidos pesos en safetensors, ONNX, GGUF y joblib, ademas de una enciclopedia offline de 17,13 GB.
+Truth Guardian es un conjunto de modelos y artefactos publicados por Majid1511360 en Hugging Face, disenado para la deteccion de alucinaciones en sistemas RAG (Retrieval-Augmented Generation) y en flujos de agentes. El repositorio no contiene un unico modelo generativo, sino una familia de clasificadores y verificadores especializados (TG1 a TG7, TG_FUSION, TG_TRACER, TG_AUDIO, TG_IMAGE y perfiles de dominio) que se combinan para puntuar la veracidad de respuestas generadas por otros LLM.
 
-El componente de mayor tamano con pesos declarados en safetensors suma 1.720.574.976 parametros, aunque el repositorio agrega varios modelos independientes de distinta naturaleza (ModernBERT, mDeBERTa, Whisper, Qwen3-VL, Qwen3.6-35B-A3B, MiniLM, entre otros). La propuesta es relevante porque aborda la deteccion de alucinaciones en pipelines RAG y en ejecuciones de agentes con un enfoque multi-senal: deteccion de palabras exactas, cambios sutiles de significado, contexto largo, verificacion de respuestas cortas y clasificacion del tipo de error.
+El paquete agrupa 409 archivos y 38,6 GB, incluyendo pesos en safetensors, GGUF, ONNX y joblib, junto con una enciclopedia offline y datos de uso del proyecto. Segun los metadatos del Hub, el total de parametros de pesos completos es de 1.720.574.976. La licencia es propietaria (cerrada hasta el 16 de febrero de 2027, fecha en la que pasa a Apache-2.0 con excepciones por modelo).
 
-La licencia es inusual: los modelos propios del equipo estan cerrados hasta el 16 de febrero de 2027 y pasan a Apache-2.0 a partir de esa fecha, con excepciones por modelo (algunos quedan en CC BY-SA 4.0 y otros en uso no comercial). El repositorio incluye ademas copias sin modificar de terceros bajo sus propias licencias. La model card esta parcialmente truncada en la informacion disponible.
+Es relevante porque propone un enfoque modular y ligero para verificar alucinaciones: en lugar de un unico juez grande, usa detectores especializados (palabras exactas, cambios de significado, contexto largo, respuestas cortas, tipo de error) fusionados mediante regresion logistica y gradient boosting, con metricas AUROC publicadas sobre RAGTruth, HaluEval, PsiloQA y XQuAD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto heterogeneo: ModernBERT-base, mDeBERTa-v3-base, MiniLM-L6, cross-encoder NLI, Whisper large-v3-turbo (CTranslate2), Qwen3-VL-2B-Instruct (GGUF), Qwen3.6-35B-A3B (GGUF IQ2_M), regresion logistica y gradient boosting |
-| Parametros totales | 1.720.574.976 (suma declarada en safetensors); el repo contiene ademas modelos GGUF y ONNX de terceros |
-| Parametros activos | No disponible (el unico MoE es Qwen3.6-35B-A3B, usado como juez offline; no se detalla su configuracion activa) |
-| Longitud de contexto | 4096 tokens en TG4 (detector de contexto largo); no disponible para el resto de componentes |
-| Tipos de cuantizacion | GGUF Q4_K_M y mmproj Q8_0 (vision), GGUF IQ2_M (juez), CTranslate2 int8 (audio), ONNX para CPU (HHEM) |
-| Idiomas soportados | Ingles, persa y multilingue (espanol, chino, frances, arabe en TG_FUSION_MULTI); no se detalla la lista completa |
-| Licencia | `truth-guardian-closed-until-2027-02-16-then-apache-2.0` con excepciones por modelo (CC BY-SA 4.0 y no comercial para investigacion y docencia) |
-| Formato de pesos | safetensors, ONNX, GGUF, joblib, CTranslate2 |
+| Arquitectura | Ensemble de clasificadores transformer (ModernBERT-base, mDeBERTa-v3-base, nli-deberta-v3-base, MiniLM-L6, multilingual-e5-small) + Whisper large-v3-turbo (audio) + Qwen3-VL-2B-Instruct (vision) + modelos tabulares (logistic regression, gradient boosting) |
+| Parametros totales | 1.720.574.976 (metadatos Hub, suma de pesos completos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens en TG4 (detector de contexto largo); no disponible para el resto de componentes |
+| Tipos de cuantizacion | GGUF Q4_K_M + mmproj Q8_0 (TG_IMAGE); CTranslate2 int8 (TG_AUDIO); ONNX (HHEM-2.1-open); safetensors y joblib para el resto |
+| Idiomas soportados | Ingles, persian, espanol, chino, frances, arabe (segun metricas de TG2, TG6 y TG_FUSION_MULTI); lista oficial no disponible |
+| Licencia | truth-guardian-closed-until-2027-02-16-then-apache-2.0 (con excepciones por modelo: TG3 y TG6 pasan a CC BY-SA 4.0; TG_IMAGE solo uso no comercial e investigacion desde 16-02-2027) |
+| Formato de pesos | safetensors, GGUF, ONNX, joblib, CTranslate2 |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer unico sino un ensemble de detectores especializados. TG1 (`p1-exact-words`) es un ModernBERT-base afinado sobre el split de entrenamiento de RAGTruth para detectar palabras exactas en frases marcadas. TG2 (`p2-persian`) usa mDeBERTa-v3-base entrenado primero en RAGTruth y luego en PsiloQA para persa y multilingue. TG3 (`p3-meaning-flips`) es un cross-encoder NLI (`nli-deberta-v3-base`) para cambios sutiles de significado. TG4 (`p4-long-context`) es otro ModernBERT-base con ventana de 4096 tokens para contexto largo. TG6 (`p6-short-answers`) es un mDeBERTa NLI entrenado sobre SQuAD v1.1 para verificar pregunta y respuesta contra el pasaje, entrenado dos veces y promediado. TG7 (`p7-error-type`) clasifica el tipo de error (conflicto o sin base, evidente o sutil) a partir de TG4.
+El sistema combina varios componentes especializados. TG1 (`p1-exact-words`) es un ModernBERT-base ajustado sobre el split de entrenamiento de RAGTruth para detectar palabras exactas en frases marcadas. TG2 (`p2-persian`) usa mDeBERTa-v3-base entrenado en RAGTruth y luego en PsiloQA para deteccion multilingue en persian. TG3 (`p3-meaning-flips`) es un cross-encoder NLI (nli-deberta-v3-base) entrenado en RAGTruth y despues en 214.427 frases construidas a partir de Wikipedia en ingles, RAGTruth y PsiloQA para detectar cambios sutiles de significado. TG4 (`p4-long-context`) es otro ModernBERT-base para contexto de 4.096 tokens. TG6 (`p6-short-answers`) es un verificador NLI mDeBERTa entrenado en SQuAD v1.1 para respuestas cortas. TG7 (`p7-error-type`) clasifica el tipo de error (conflicto o sin base, evidente o sutil).
 
-La fusion se realiza con TG_FUSION (regresion logistica mas gradient boosting sobre las senales) y TG_FUSION_MULTI (multilingual-e5-small mas senales XNLI de mDeBERTa). TG_TRACER identifica que paso de una ejecucion de agente fallo. TG5 (`p5-agent-judge`) no fue entrenado por el equipo: es Qwen3.6-35B-A3B en GGUF IQ2_M usado como juez offline. TG_AUDIO es Whisper large-v3-turbo con decodificador afinado en FLEURS train y convertido a CTranslate2 int8. TG_IMAGE es Qwen3-VL-2B-Instruct con LoRA de lenguaje y vision fusionados (PixMo-Cap, PixMo-AMA, PixMo-Docs, TextVQA, COCO, FLEURS). No se detalla el numero total de tokens de entrenamiento ni la composicion completa de los datasets mas alla de los nombres citados.
+La fusion se realiza mediante TG_FUSION, un modelo tabular de regresion logistica y gradient boosting sobre las senales de los detectores, con variantes FALLBACK y LATEST. TG_FUSION_MULTI usa multilingual-e5-small y mDeBERTa XNLI para respuestas en otros idiomas. TG_TRACER identifica el paso erroneo en ejecuciones de agentes. Los componentes de audio (Whisper large-v3-turbo con decoder ajustado en FLEURS train, convertido a CTranslate2 int8) y vision (Qwen3-VL-2B-Instruct con LoRA fusionado sobre PixMo-Cap, PixMo-AMA, PixMo-Docs, TextVQA, COCO y FLEURS) extienden la verificacion a modalidades no textuales. No se especifican en la informacion disponible el numero total de tokens de entrenamiento ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Deteccion de alucinaciones en respuestas generadas por RAG, con senales de palabras exactas, cambios de significado y contexto largo.
-- Verificacion de respuestas cortas contra el pasaje de origen (TG6), con soporte multilingue en cinco idiomas.
+- Deteccion de alucinaciones en respuestas generadas por LLM sobre contexto recuperado (RAG), con puntuacion AUROC.
+- Deteccion de palabras exactas sospechosas en frases marcadas (TG1, TG4).
+- Deteccion de cambios sutiles de significado, como nombres, causas, signos o unidades atribuidos a la entidad equivocada (TG3).
+- Verificacion de respuestas cortas frente a un pasaje (TG6).
 - Clasificacion del tipo de error: conflicto con la fuente o afirmacion sin base, evidente o sutil (TG7).
-- Fusion de senales para una puntuacion agregada de veracidad (TG_FUSION y TG_FUSION_MULTI).
-- Trazado de errores en ejecuciones de agentes multi-paso (TG_TRACER), identificando el paso que fallo.
-- Juicio offline de una ejecucion completa de agente mediante Qwen3.6-35B-A3B (TG5).
-- Transcripcion de voz con Whisper large-v3-turbo afinado (TG_AUDIO), con salida CTranslate2 int8.
-- Descripcion de imagenes y respuesta a preguntas visuales con Qwen3-VL-2B-Instruct (TG_IMAGE), con LoRA fusionado y salida GGUF.
-- Deteccion de palabras exactas en persa y multilingue (TG2).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: parcialmente cubiertas por TG_TRACER y TG5, no por un modelo generativo propio.
-- Modo thinking: no disponible.
+- Fusion de senales de multiples detectores para una puntuacion final de veracidad (TG_FUSION, TG_FUSION_MULTI).
+- Trazabilidad del paso erroneo en ejecuciones de agentes multi-paso (TG_TRACER).
+- Transcripcion de audio con Whisper large-v3-turbo ajustado (TG_AUDIO) en siete idiomas.
+- Descripcion de imagenes con Qwen3-VL-2B-Instruct ajustado (TG_IMAGE) para verificar afirmaciones visuales.
+- Soporte multilingue en verificacion (persian, espanol, chino, frances, arabe, ingles).
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Verificacion de respuestas en pipelines RAG: TG1, TG3 y TG4 permiten marcar frases sospechosas y cambios sutiles de significado en la respuesta antes de mostrarla al usuario, usando la ventana de 4096 tokens de TG4 para pasajes largos.
-- Atencion al cliente automatizada con control de alucinaciones: TG_FUSION agrega las senales de los detectores y ofrece una puntuacion de veracidad por respuesta, adecuada para filtrar respuestas antes de enviarlas.
-- Verificacion de respuestas cortas en asistentes de FAQ: TG6 comprueba pregunta y respuesta contra el pasaje recuperado y alcanza AUROC de 0,977 a 0,994 en cuatro idiomas distintos del ingles en los casos XQuAD de la aplicacion.
-- Auditoria de ejecuciones de agentes: TG_TRACER identifica el paso concreto que fallo en una ejecucion de agente, con un 83% de acierto al situar el paso dentro de uno del correcto en las ejecuciones del equipo.
-- Transcripcion de audio multilingue: TG_AUDIO reduce la tasa media de errores por palabra de 0,221 a 0,092 en siete idiomas sobre FLEURS test, adecuado para dictado y subtitulado.
-- Descripcion de imagenes con control de objetos inventados: TG_IMAGE reduce CHAIRi a 0,072 en las dos primeras frases y nombra el 57% de los objetos frente al 33% del modelo base, util para accesibilidad y catalogacion.
-- Deteccion de alucinaciones en persa: TG2 ofrece AUROC de 0,788 a 0,885 en respuestas persas sobre PsiloQA dev, para sistemas de QA en ese idioma.
-- Clasificacion del tipo de error en revision editorial: TG7 distingue conflicto o falta de base con exactitud de 0,948 y macro F1 de 0,940 sobre 830 frases marcadas de RAGTruth dev.
+- Verificacion de respuestas RAG en produccion: TG_FUSION combina TG1, TG3 y TG4 para puntuar cada respuesta generada frente al contexto recuperado; con AUROC 0.906 en RAGTruth dev, permite filtrar o marcar respuestas antes de mostrarlas al usuario.
+- Auditoria de asistentes conversacionales: TG_FUSION_MULTI evalua respuestas en espanol (AUROC 0.849), chino (0.844), frances (0.814) y arabe (0.770), adecuado para despliegues multilingues con requisitos de trazabilidad.
+- Control de calidad en generacion de resumenes y dialogos: los perfiles de dominio (TG_PROFILES) ajustados sobre HaluEval permiten detectar alucinaciones especificas de tarea (AUROC 0.911 en QA, 0.721 en dialogo, 0.790 en resumen).
+- Depuracion de agentes autonomos: TG_TRACER identifica el paso concreto de una ejecucion de agente que introdujo el error (83% de acierto dentro de un paso del correcto en las ejecuciones del equipo), util para pipelines de agentes multi-paso.
+- Verificacion de contenido audiovisual: TG_AUDIO transcribe audio con Whisper large-v3-turbo ajustado (tasa de error de palabras media de 0.092 en siete idiomas en FLEURS test) para alimentar la verificacion textual posterior.
+- Verificacion de afirmaciones sobre imagenes: TG_IMAGE (Qwen3-VL-2B-Instruct con LoRA) reduce la tasa de objetos inexistentes nombrados (CHAIRi 0.072 frente a 0.116 del modelo base) y nombra el 57% de los objetos presentes, util en moderacion o accesibilidad.
+- Filtrado previo en pipelines de generacion aumentada: TG1 y TG4 detectan palabras exactas sospechosas con F1 de span de 0.581 y 0.603 en RAGTruth dev, sirviendo como primera capa de bajo coste antes de la fusion.
 
 ## Benchmarks y rendimiento
 
 | Componente | Metrica | Resultado |
 |---|---|---|
-| TG1 (`p1-exact-words`) | Span F1 cruzado en RAGTruth dev | 0,406 a 0,581 |
-| TG2 (`p2-persian`) | AUROC en respuestas persas, PsiloQA dev (164) | 0,788 a 0,885 |
-| TG3 (`p3-meaning-flips`) | AUROC de respuesta en RAGTruth dev | 0,849 a 0,884 |
-| TG4 (`p4-long-context`) | Span F1 en RAGTruth dev | 0,511 a 0,603 |
-| TG4 + fusion | AUROC en RAGTruth dev | 0,884 a 0,906 |
-| TG6 (`p6-short-answers`) | AUROC XQuAD, ingles | 0,495 a 0,981 |
-| TG6 (`p6-short-answers`) | AUROC XQuAD, otros cuatro idiomas | 0,977 a 0,994 |
-| TG6 (`p6-short-answers`) | Acierto en 2053 respuestas cortas dificiles | 73% a 94% |
-| TG7 (`p7-error-type`) | Exactitud en 830 frases marcadas, RAGTruth dev | 0,682 a 0,948 |
-| TG7 (`p7-error-type`) | Macro F1 | 0,405 a 0,940 |
-| TG_FUSION | AUROC RAGTruth dev (Kaggle, IC 95%) | 0,884 a 0,906 (IC 0,888 a 0,922) |
-| TG_FUSION | AUROC RAGTruth test (bloqueado) | 0,856 |
-| TG_FUSION | AUROC HaluEval QA | 0,933 |
-| TG_FUSION | AUROC dialogo | 0,670 |
-| TG_FUSION | AUROC resumen | 0,691 |
-| TG_FUSION_MULTI | AUROC dev espanol (480) | 0,849 |
-| TG_FUSION_MULTI | AUROC dev chino (587) | 0,844 |
-| TG_FUSION_MULTI | AUROC dev frances (455) | 0,814 |
-| TG_FUSION_MULTI | AUROC dev arabe (106) | 0,770 |
-| TG_TRACER | AUROC fuera de fold, AgentHallu dev (231) | 0,562 |
-| TG_TRACER | AUROC en ejecuciones del equipo (220) | 0,760 |
-| TG_TRACER | Acierto del paso dentro de uno del correcto | 83% |
-| TG_TRACER | AUROC AgentHallu test bloqueado | 0,534 |
-| TG_AUDIO | Tasa media de errores por palabra, FLEURS test, siete idiomas | 0,221 a 0,092 |
-| TG_AUDIO | Tasa de errores por palabra en persa | 0,560 a 0,131 |
-| TG_IMAGE | CHAIRi en 300 imagenes COCO dev, dos primeras frases | 0,072 (base 0,116 en descripcion completa, 0,152 en la propia) |
-| TG_IMAGE | Porcentaje de objetos nombrados | 57% (base 33%) |
-| TG5 | AUROC AgentHallu dev (231 ejecuciones, IC 95%) | 0,647 (IC 0,571 a 0,717) |
-| TG_PROFILES | AUROC QA en 450 no vistas | 0,874 a 0,912 |
-| TG_PROFILES | AUROC dialogo | 0,660 a 0,725 |
-| TG_PROFILES | AUROC resumen | 0,658 a 0,791 |
+| TG1 (p1-exact-words) | Span F1 en RAGTruth dev (cross-fitted) | 0.406 (TG_WORDS_LITE) a 0.581 |
+| TG2 (p2-persian) | AUROC en PsiloQA dev (164 respuestas, persian) | 0.788 a 0.885 |
+| TG3 (p3-meaning-flips) | AUROC de respuesta de TG_FUSION en RAGTruth dev | 0.849 a 0.884 |
+| TG3 (p3-meaning-flips) | Acierto en 10.052 frases generadas por codigo | 65.7% a 92.4% |
+| TG4 (p4-long-context) | Span F1 en RAGTruth dev | 0.511 a 0.603 |
+| TG4 (p4-long-context) | AUROC de TG_FUSION con TG4 | 0.884 a 0.906 |
+| TG6 (p6-short-answers) | AUROC en casos XQuAD (60 por idioma) | Ingles 0.495 a 0.981; otros cuatro idiomas 0.977 a 0.994 |
+| TG6 (p6-short-answers) | Acierto en 2.053 respuestas cortas dificiles | 73% a 94% |
+| TG7 (p7-error-type) | Precision en 830 frases marcadas de RAGTruth dev | 0.682 (reglas) a 0.948 |
+| TG7 (p7-error-type) | Macro F1 | 0.405 a 0.940 |
+| TG_FUSION LATEST | AUROC en RAGTruth dev | 0.906 (IC 95%: 0.888-0.922); 0.904 en la copia reconstruida |
+| Guardian (2026-11-07, antes de TG3/TG4) | AUROC en conjuntos bloqueados | RAGTruth test 0.856; HaluEval QA 0.933; dialogo 0.670; resumen 0.691 |
+| TG_FUSION_MULTI | AUROC dev | Espanol 0.849 (480), chino 0.844 (587), frances 0.814 (455), arabe 0.770 (106) |
+| TG_TRACER | AUROC out-of-fold en AgentHallu dev | 0.562 (231 ejecuciones); 0.760 en ejecuciones del equipo (220); 0.534 en test bloqueado |
+| TG_AUDIO | Tasa de error de palabras en FLEURS test (media de 7 idiomas) | 0.092 (frente a 0.221 del modelo previo); persian 0.131 (frente a 0.560) |
+| TG_IMAGE | CHAIRi en 300 imagenes COCO dev | 0.072 (frente a 0.116 del modelo base); 57% de objetos nombrados frente a 33% |
+| TG_PROFILES | AUROC en 450 respuestas HaluEval no vistas | QA 0.911; dialogo 0.721; resumen 0.790 |
 
 ## Requisitos de hardware
 
-- TG1, TG3, TG4 y TG7 ocupan entre 0,30 y 0,75 GB cada uno y pueden ejecutarse en CPU o en GPU consumer con pocos GB de VRAM.
-- TG2 y TG6 ocupan 0,57 GB cada uno; tambien viables en CPU.
-- TG_AUDIO ocupa 0,82 GB en CTranslate2 int8 y esta pensado para ejecutarse en el procesador de un ordenador.
-- TG_IMAGE ocupa 1,55 GB en GGUF Q4_K_M con mmproj Q8_0 para llama.cpp; cabe en GPU consumer con al menos 4 GB de VRAM.
-- TG5 (Qwen3.6-35B-A3B en IQ2_M) ocupa 12,96 GB; requiere al menos 16 GB de VRAM o memoria unificada para inferencia comoda.
-- El repositorio completo ocupa 39,1 GB, incluida la enciclopedia offline de 17,13 GB.
-- Opciones de despliegue: llama.cpp (GGUF), faster-whisper (CTranslate2), ONNX Runtime para CPU (HHEM), scikit-learn para los modelos de fusion y perfiles.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma agregada. Por componente, TG1 y TG4 (ModernBERT-base, 0.30 GB cada uno), TG2 y TG6 (mDeBERTa-v3-base, 0.57 GB cada uno), TG3 (nli-deberta-v3-base, 0.75 GB), MiniLM-L6 (0.12 GB), TG_AUDIO (0.82 GB, CTranslate2 int8), TG_IMAGE (1.55 GB, GGUF Q4_K_M), HHEM-2.1-open ONNX (0.44 GB).
+- GPU recomendadas: no disponible. Los componentes textuales son lo bastante pequenos para caber en GPU consumer (RTX 3060, RTX 4090) en cuantizacion; TG_IMAGE con Q4_K_M cabe en GPU de 4-6 GB.
+- Cabe en GPU consumer: si, todos los componentes individuales caben en GPU consumer; el conjunto completo en precision original requiere mas VRAM.
+- Opciones de despliegue: llama.cpp (TG_IMAGE con GGUF + mmproj), faster-whisper (TG_AUDIO con CTranslate2 int8), ONNX Runtime (HHEM-2.1-open), scikit-learn y joblib (TG_FUSION, TG_PROFILES), transformers para los detectores safetensors. vLLM, Ollama y TGI no estan documentados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Truth Guardian (conjunto) | 1.720.574.976 en safetensors, mas componentes GGUF/ONNX | 4096 en TG4 | Ensemble de detectores de alucinacion y verificadores | Cerrada hasta 2027-02-16, luego Apache-2.0 con excepciones | Hugging Face, 453 descargas |
-| HHEM-2.1-open (vectara) | No disponible | No disponible | Detector de alucinacion unico | Apache-2.0 | Incluido en el repo como ONNX |
-| Qwen3-VL-2B-Instruct | 2B | No disponible | Vision-lenguaje | No disponible | Incluido como base de TG_IMAGE |
-| Qwen3.6-35B-A3B | 35B totales, MoE | No disponible | Juez offline de ejecuciones de agente | Apache-2.0 | Incluido como TG5 en IQ2_M |
+| Truth Guardian (este) | 1.720.574.976 (conjunto) | 4.096 tokens (TG4) | Ensemble de detectores especializados + fusion | Cerrada hasta 16-02-2027, luego Apache-2.0 con excepciones | Hugging Face |
+| vectara/hallucination_evaluation_model (HHEM-2.1-open) | no disponible | no disponible | Clasificador unico de alucinacion | Apache-2.0 | Hugging Face (incluido como componente ONNX) |
+| RAGTruth baselines (ModernBERT-base, mDeBERTa) | ~0.15-0.30 B cada uno | 4.096 tokens | Clasificador unico | MIT/Apache segun modelo base | Hugging Face |
 
-No se dispone de comparativas directas con otros ensembles de deteccion de alucinaciones en la informacion proporcionada.
+No se dispone de datos comparativos de benchmarks frente a otros sistemas de deteccion de alucinaciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia mantiene los modelos propios cerrados hasta el 16 de febrero de 2027; el uso comercial antes de esa fecha no esta permitido.
-- TG_IMAGE queda restringido a investigacion y docencia no comercial a partir de 2027, y TG6 pasa a CC BY-SA 4.0 en esa fecha, lo que impone obligaciones de compartir bajo la misma licencia.
-- El repositorio incluye copias de terceros bajo sus propias licencias (HHEM Apache-2.0, Qwen Apache-2.0), que deben respetarse por separado.
-- Los AUROC en dominios de dialogo y resumen son bajos (0,670 y 0,691 en TG_FUSION), lo que limita su uso en esos escenarios.
-- TG_TRACER tiene un AUROC de 0,562 fuera de fold y 0,534 en el test bloqueado, cercano al azar en ese conjunto.
-- TG5 presenta un AUROC de 0,647 en AgentHallu dev, con intervalo de confianza amplio (0,571 a 0,717).
-- La model card esta truncada en la informacion disponible; faltan detalles de la enciclopedia offline y de varios componentes.
-- No se detallan sesgos conocidos, composicion completa de datasets ni evaluaciones de robustez frente a ataques adversariales.
-- El sistema esta disenado como aplicacion de escritorio con verificacion de integridad por SHA-256, no como API de servicio; su integracion en produccion requiere adaptacion.
-- No hay informacion sobre tool calling, function calling ni modo thinking en los modelos propios.
+- Licencia restrictiva: el conjunto esta cerrado hasta el 16 de febrero de 2027; el uso comercial antes de esa fecha requiere consultar LICENSE y NOTICE.
+- Excepciones por modelo: TG3 y TG6 pasan a CC BY-SA 4.0; TG_IMAGE queda limitado a uso no comercial e investigacion y docencia desde el 16-02-2027.
+- El modelo no es un generador: no produce texto, solo puntua veracidad; requiere un LLM externo para la generacion.
+- El rendimiento de TG_TRACER es bajo en el test bloqueado (AUROC 0.534) y en AgentHallu dev (0.562), lo que limita su fiabilidad en produccion para trazar errores en agentes.
+- TG7 tiene una precision de 0.682 con reglas en la clasificacion de tipo de error, aunque sube a 0.948 con el modelo entrenado.
+- La cobertura multilingue es desigual: el arabe obtiene AUROC 0.770 frente a 0.849 en espanol o 0.844 en chino.
+- El repositorio incluye datos de uso del proyecto (`data/web/`) que pueden contener informacion sensible o no apta para redistribucion.
+- Riesgo de alucinacion del propio verificador: los AUROC por debajo de 0.9 en varios dominios (dialogo 0.670, resumen 0.691) implican falsos positivos y negativos en produccion.
+- La lista oficial de idiomas soportados no esta disponible; las lenguas mencionadas provienen de las metricas publicadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Majid1511360/truth-guardian-models
-- Repositorio GitHub del proyecto: mencionado en la model card como origen del codigo y del script `Get-Truth-Guardian.bat`, sin URL concreta en la informacion disponible.
-- HHEM-2.1-open (vectara): https://huggingface.co/vectara/hallucination_evaluation_model (referencia de revision de9a5e6b citada en la model card)
-- Qwen3-VL-2B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct (base de TG_IMAGE)
-- Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B (base de TG5)
-- Archivo GGUF de bartowski para Qwen3.6-35B-A3B: referenciado en la model card sin URL concreta.
-- RAGTruth, PsiloQA, SQuAD v1.1, XQuAD, FLEURS, HaluEval, AgentHallu, PixMo, TextVQA y COCO: citados como datasets de entrenamiento y evaluacion, sin enlaces en la informacion disponible.
+- Repositorio GitHub del proyecto: mencionado en la model card (no se proporciona URL directa)
+- HHEM-2.1-open (componente incluido): vectara/hallucination_evaluation_model, revision de9a5e6b
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

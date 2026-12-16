@@ -2,94 +2,93 @@
 
 ## Resumen
 
-Metric Twins SQL Glimmer 30B es un adaptador LoRA de rango 64 desarrollado por morganlinton (con el equipo Halo) sobre el modelo base meta-models/Muse-Glimmer-30B, un transformer de 30.000 millones de parámetros. El adaptador está especializado en una tarea muy concreta: dado un esquema de SQLite y una pregunta sobre agentes de programación, generar una consulta SQL que implemente la métrica solicitada. Fue preparado para la White Circle Halo Competition, en la pista de post-entrenamiento de Meta.
+`metric-twins-sql-glimmer-30b` es un adaptador LoRA de rango 64 entrenado sobre el modelo base `meta-models/Muse-Glimmer-30B` (30.000 millones de parametros) para generar consultas SQL a partir de un esquema SQLite y una pregunta en lenguaje natural. Lo desarrolla el usuario de Hugging Face `morganlinton` (con entrenamiento atribuido a Halo) como participacion en la competicion White Circle Halo, en la pista de post-entrenamiento de Meta.
 
-El problema que aborda es la ambigüedad semántica en la definición de métricas: contar incidencias que pasaron a la primera y contar incidencias que acabaron pasando exigen filtros distintos, y una consulta SQL válida puede contar silenciosamente el identificador equivocado u omitir intentos fallidos. El adaptador se entrenó para traducir preguntas en lenguaje natural sobre métricas de agentes de código a consultas SQL correctas sobre un esquema dado.
+El adaptador resuelve un problema acotado: traducir preguntas ambiguas sobre analitica de agentes de programacion (por ejemplo, contar issues que pasaron al primer intento frente a contar issues que acabaron pasando) en consultas SQL correctas sobre un esquema dado. El llamante proporciona el esquema y ejecuta la consulta por separado; el adaptador solo escribe SQL.
 
-Es relevante como ejemplo de post-entrenamiento de bajo coste: con solo 192 conversaciones de una pregunta, un único epoch y semilla 41, el adaptador mejora sustancialmente al modelo base en la tarea objetivo (de 4 a 14 pares resueltos sobre 24 retenidos), aunque empeora en tareas de enrutamiento y de respuesta libre. La licencia es Apache 2.0 y el repositorio ocupa 0,8 GB, lo que corresponde únicamente a los pesos del adaptador, no a los del modelo base.
+Es relevante como ejemplo de post-entrenamiento ligero con PEFT: con un unico epoch sobre 192 conversaciones de una pregunta y semilla 41, el adaptador eleva el acierto en pares de desarrollo de 4/16 (base) a 14/16, y en 24 pares retenidos de 4/24 a 14/24. El repositorio ocupa 0,8 GB, coherente con un adaptador LoRA sobre safetensors y no con los pesos completos del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Muse-Glimmer-30B; rango 64 |
-| Parámetros totales | no disponible (adaptador LoRA; base de 30B) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base se evaluó con entradas de hasta 8.192 tokens) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | LoRA (PEFT) de rango 64 sobre transformer `meta-models/Muse-Glimmer-30B` |
+| Parametros totales | No disponible (adaptador de 0,8 GB; el modelo base tiene 30.000 millones) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible para el adaptador; se evaluo con peticiones de hasta 8.192 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | Safetensors (adaptador PEFT); requiere los pesos base |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 sobre el modelo base Muse-Glimmer-30B, fijado en la revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`. Requiere los pesos del modelo base para funcionar; el repositorio solo contiene los pesos del adaptador. La inferencia se realiza con la plantilla de chat fijada y decodificación greedy, tal como aplica el script `competition/metric_twins/muse/predict.py` del repositorio de la competición.
+El adaptador es un LoRA de rango 64 aplicado sobre el modelo base `meta-models/Muse-Glimmer-30B`, fijado en la revision `1297fd7dfeac4598948a5d15886968435c81c2b7`. La inferencia se realiza con PEFT y la plantilla de chat fijada por el repositorio de la competicion (`competition/metric_twins/muse/predict.py`), con decodificacion greedy.
 
-El entrenamiento consistió en un único epoch sobre 192 conversaciones de una sola pregunta, con semilla 41. El autor indica que eligió entrenamiento ordinario (no emparejado) por su consistencia entre distintas formulaciones de desarrollo, y que emparejar preguntas en una misma conversación dio resultados mixtos según la semilla. No se mencionan datos de RLHF ni DPO; el ajuste es supervisado sobre datos sintéticos. Los logs de entrenamiento y evaluación son sintéticos, y el autor advierte explícitamente que el ejercicio no permite clasificar herramientas de programación reales.
+El entrenamiento consistio en un epoch sobre 192 conversaciones de una sola pregunta, con semilla 41. El autor eligio entrenamiento ordinario (no emparejado) por consistencia entre reformulaciones de desarrollo y uso la primera semilla programada; emparejar preguntas en una misma conversacion dio resultados mixtos segun la semilla. No se mencionan datos de RLHF, DPO ni composicion detallada del dataset; los registros son sinteticos.
 
 ## Capacidades
 
-- Generación de consultas SQL a partir de un esquema de SQLite y una pregunta en lenguaje natural sobre métricas de agentes de programación.
-- Distinción de filtros semánticos: p. ej., incidencias que pasaron a la primera frente a incidencias que acabaron pasando.
-- Decodificación greedy determinista: las semillas 41, 42 y 43 produjeron predicciones idénticas.
-- Trabajo en inglés (único idioma declarado).
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Generacion de consultas SQL a partir de un esquema SQLite y una pregunta en lenguaje natural.
+- Distincion entre definiciones de metrica proximas (por ejemplo, exito al primer intento frente a exito eventual), mediante filtros distintos.
+- Salida de SQL ejecutable por el llamante; el adaptador no ejecuta consultas.
+- Decodificacion greedy determinista: las semillas 41, 42 y 43 produjeron predicciones identicas.
+- Capacidad de respuesta libre en canal de razonamiento, evaluada con peticiones de hasta 8.192 tokens.
+- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generación de métricas de calidad de agentes de código: el adaptador traduce preguntas como "cuántas incidencias se resolvieron al primer intento" a una consulta SQL con el filtro correcto sobre el esquema proporcionado, lo que reduce el riesgo de contar el identificador equivocado.
-- Construcción de paneles de evaluación internos: dado un esquema de base de datos de logs de agentes, el modelo genera las consultas que alimentan métricas de tasa de éxito, reintentos y fallos, que el llamador ejecuta por separado.
-- Asistencia a analistas de datos: el analista aporta el esquema y la definición de la métrica en lenguaje natural, y el adaptador produce la consulta que luego se revisa y ejecuta en un entorno aislado de solo lectura.
-- Validación de definiciones de métricas: al exigir que la consulta respete una definición concreta (p. ej., "pasó eventualmente" frente a "pasó a la primera"), sirve para contrastar interpretaciones divergentes antes de fijar un KPI.
-- Automatización de consultas recurrentes en pipelines de evaluación: el adaptador puede integrarse como paso de generación de SQL en un pipeline que ejecute las consultas contra fixtures sintéticos con límites de recursos.
-- Docencia y experimentación con PEFT: por su tamaño reducido (0,8 GB) y su receta reproducible (192 ejemplos, un epoch, semilla fija), es un caso práctico para estudiar el efecto del post-entrenamiento LoRA sobre un modelo de 30B.
+- Analitica de agentes de programacion: dado un esquema de base de datos con tablas de issues, intentos y ejecuciones, el adaptador genera la consulta que cuenta issues resueltos al primer intento, filtrando por numero de intentos igual a uno.
+- Cuadros de mando de metricas de calidad: el llamante pasa el esquema y la definicion de metrica, y el adaptador produce el SQL que alimenta un panel de seguimiento de tasa de exito.
+- Generacion de SQL en pipelines de evaluacion: integrado en un script que aplica la plantilla de chat fijada y decodificacion greedy, permite obtener consultas reproducibles para comparar variantes de definicion de metrica.
+- Prototipado de consultas sobre datos sinteticos: util para validar definiciones de metrica antes de llevarlas a datos reales, dado que los registros de entrenamiento son sinteticos.
+- Asistencia a analistas con esquemas conocidos: el adaptador traduce preguntas en lenguaje natural a SQL cuando el esquema se proporciona en el prompt, reduciendo la escritura manual de filtros.
+- Verificacion de definiciones ambiguas: en preguntas donde dos metricas parecen equivalentes, el adaptador ayuda a explicitar el filtro correcto (por ejemplo, omitir intentos fallidos frente a contarlos).
+- Entrenamiento y experimentacion con PEFT: sirve como referencia de un LoRA de rango 64 entrenado con 192 conversaciones y semilla fija, reproducible con el repositorio de la competicion.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Base Glimmer | Adaptador |
-|---|---|---|
-| Pares de desarrollo originales (16) | 4 resueltos | 14 resueltos |
-| Pares retenidos (24) | 4 resueltos | 14 resueltos |
-| Respuestas ejecutables pero incorrectas (de 48) | 24 | 12 |
-| Preguntas de enrutamiento con ejemplos (10 pares) | 9 resueltos | 5 resueltos |
-| Peticiones modificadas hasta 8.192 tokens, respuesta libre (32) | 29 correctas | 13 correctas |
-| ARC-Easy (32 preguntas) | 32 correctas | 32 correctas |
+| Evaluacion | Base Glimmer 30B | Adaptador | Notas |
+|---|---|---|---|
+| Pares de desarrollo originales (16) | 4/16 | 14/16 | Ambas respuestas deben coincidir en los cuatro registros |
+| Pares retenidos (24) | 4/24 | 14/24 | Comparacion directa de SQL congelada |
+| Respuestas ejecutables incorrectas (48) | 24/48 | 12/48 | Reduccion de errores ejecutables |
+| Reentrenamiento con la misma semilla | No disponible | 11/16 pares de desarrollo | Reproducibilidad parcial |
+| Preguntas de enrutamiento con ejemplos (10 pares) | 9/10 | 5/10 | El adaptador empeora |
+| Peticiones modificadas hasta 8.192 tokens (32) | 29/32 | 13/32 | El adaptador empeora |
+| ARC-Easy (32 preguntas) | 32/32 | 32/32 | No establece paridad de razonamiento general |
 
-Notas: una nueva ejecución de entrenamiento con la misma semilla resolvió 11 pares; recargar el adaptador guardado reprodujo todas las predicciones SQL originales. En tres semillas de entrenamiento emparejadas, el entrenamiento emparejado ganó dos veces y empató una. Las semillas de evaluación greedy 41, 42 y 43 dieron predicciones idénticas. El autor advierte que son mediciones repetidas sobre un mismo cuestionario y que el chequeo con ARC-Easy no permite establecer paridad de razonamiento general.
+El autor advierte que estas son mediciones repetidas sobre un unico cuestionario y que la comprobacion con ARC-Easy es demasiado pequena para concluir paridad de razonamiento general. En tres semillas de entrenamiento emparejadas, el entrenamiento emparejado gano dos veces y empató una.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,8 GB, pero la inferencia requiere cargar el modelo base Muse-Glimmer-30B completo; la VRAM depende del base y de su cuantización, dato no disponible en la información proporcionada.
-- GPU recomendadas: no disponible de forma específica; por el tamaño del base (30B) se necesitan GPU de数据中心 con suficiente memoria (A100, H100) o configuraciones multi-GPU, salvo que se cuantice el base.
-- Viabilidad en GPU de consumo: no confirmada; un base de 30B en cuantización agresiva podría caber en GPUs de 24 GB, pero no hay datos publicados para este adaptador.
-- Opciones de despliegue: PEFT con el script de predicción del repositorio de la competición (plantilla de chat fijada y decodificación greedy); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM para inferencia: no disponible de forma explicita. El adaptador ocupa 0,8 GB, pero requiere cargar el modelo base de 30.000 millones de parametros; en precision completa (bf16) son unos 60 GB de pesos, y en cuantizacion de 4 bits alrededor de 15-18 GB, cifras estimadas y no confirmadas en la informacion.
+- GPU recomendadas: no disponible. Para el modelo base de 30B en bf16 se necesitarian GPU de clase A100 80 GB, H100 o varias GPU; en cuantizacion 4 bits podria caber en una RTX 4090 de 24 GB, estimacion no verificada.
+- Opciones de despliegue: PEFT con la plantilla de chat fijada y decodificacion greedy, segun el repositorio de la competicion. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Metric Twins SQL Glimmer 30B (este) | Adaptador LoRA sobre base 30B | no disponible | SQL sobre esquema para métricas de agentes | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-30B (base) | 30B | no disponible | Propósito general | no disponible | Hugging Face |
-| Alternativas especializadas en text-to-SQL | no disponible | no disponible | Generación de SQL | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA para generacion de SQL sobre modelos de 30B).
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada; la única comparación documentada es contra el propio modelo base.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `morganlinton/metric-twins-sql-glimmer-30b` | Adaptador LoRA rango 64 sobre base de 30B | No disponible (evaluado hasta 8.192 tokens) | 14/24 pares retenidos | Apache 2.0 | Hugging Face, 37 descargas |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Los logs de entrenamiento y evaluación son sintéticos; el ejercicio no permite clasificar herramientas de programación reales.
-- Una consulta SQL válida puede contar silenciosamente el identificador equivocado u omitir intentos fallidos; es imprescindible revisar la definición de la métrica.
-- Ejecutar el SQL generado solo en un entorno aislado de solo lectura con límites de recursos.
-- Degradación en tareas fuera del dominio: en enrutamiento con ejemplos baja de 9/10 a 5/10, y en peticiones modificadas de hasta 8.192 tokens con respuesta libre baja de 29/32 a 13/32.
-- Entrenado con solo 192 ejemplos y un epoch; los resultados varían según la semilla (11 frente a 14 pares resueltos en una repetición).
-- Solo inglés; no se declaran otros idiomas.
-- No se documentan sesgos específicos, pero al ser un ajuste sobre datos sintéticos de un dominio acotado, la generalización es limitada.
-- Licencia Apache 2.0 para el adaptador; el uso comercial del modelo base depende de su propia licencia, no especificada aquí.
-- No hay datos publicados de cuantización, latencia ni despliegue en producción.
+- Los registros de entrenamiento y evaluacion son sinteticos; el ejercicio no puede clasificar herramientas de programacion reales.
+- Una consulta valida puede contar silenciosamente el identificador equivocado u omitir intentos fallidos.
+- El adaptador empeora respecto al base en tareas fuera de su dominio: 5/10 frente a 9/10 en preguntas de enrutamiento con ejemplos, y 13/32 frente a 29/32 en peticiones modificadas de hasta 8.192 tokens.
+- Las mediciones provienen de un unico cuestionario y de un conjunto pequeno de pares; no establecen paridad de razonamiento general.
+- El adaptador solo funciona en ingles y requiere los pesos base en una revision concreta.
+- Riesgo de alucinacion en SQL: el llamante debe inspeccionar la definicion de la metrica y ejecutar el SQL generado solo en un entorno aislado de solo lectura con limites de recursos.
+- Licencia Apache 2.0 para el adaptador; las condiciones del modelo base deben verificarse por separado.
+- No se han documentado sesgos especificos ni restricciones adicionales de uso comercial en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/morganlinton/metric-twins-sql-glimmer-30b
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B (referencia indicada en la model card)
-- Repositorio de la competición (script de predicción `competition/metric_twins/muse/predict.py`): no disponible como URL en la información proporcionada
-- Paper, blog o demo: no disponibles en la información proporcionada
+- Modelo base: `meta-models/Muse-Glimmer-30B` (revision `1297fd7dfeac4598948a5d15886968435c81c2b7`)
+- Repositorio de la competicion (referenciado en la model card): `competition/metric_twins/muse/predict.py`

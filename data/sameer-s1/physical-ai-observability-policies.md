@@ -2,84 +2,83 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje, sino un conjunto de seis políticas de control robótico entrenadas con el algoritmo ACT (Action Chunking with Transformers) dentro del ecosistema LeRobot. El autor, `sameer-s1`, las publica como material de reproducibilidad del artículo *Toward Observability in Physical AI: Offline Diagnostics for Imitation-Learning Policies in Robotics*, cuyo objetivo es estudiar cómo diagnosticar de forma offline el comportamiento de políticas de imitación antes de desplegarlas en un robot real.
+`sameer-s1/physical-ai-observability-policies` es un repositorio de Hugging Face que agrupa seis políticas de imitación robótica entrenadas con el algoritmo ACT (Action Chunking Transformer) sobre la librería LeRobot. Lo publica el usuario sameer-s1 como material reproducible del artículo "Toward Observability in Physical AI: Offline Diagnostics for Imitation-Learning Policies in Robotics" (DOI 10.5281/zenodo.24496518). No es un modelo de lenguaje, sino un conjunto de checkpoints de control robótico orientados a diagnosticar el comportamiento de políticas de aprendizaje por imitación.
 
-Las políticas cubren dos tareas de manipulación: introducir una bola en un agujero (`ball-in-the-hole`) y meter pan en una tostadora (`bread-in-toaster`). La variante `ball-augmented` se entrena con aumento de datos de imagen, mientras que las cuatro variantes `toaster` se entrenan con 2, 8, 29 y 58 demostraciones respectivamente, lo que permite analisar el efecto del volumen de datos de demostración sobre el rendimiento.
+El repositorio contiene seis subcarpetas, cada una con un checkpoint de LeRobot entrenado durante 20.000 pasos con semilla 1000: dos variantes de la tarea `ball-in-the-hole` (una con aumento de datos de imagen) y cuatro variantes de `bread-in-toaster` entrenadas con 2, 8, 29 y 58 demostraciones. El tamaño total del repositorio es de 1,2 GB en formato safetensors.
 
-El interés de este artefacto es metodológico más que de producto: cada checkpoint está guardado a 20 000 pasos de entrenamiento con semilla 1000, de modo que las comparaciones entre variantes sean controladas. El repositorio pesa 1,2 GB y usa formato `safetensors` con la librería `lerobot`, lo que facilita cargar las políticas con las herramientas estándar del ecosistema.
+Su relevancia es metodológica más que de rendimiento: sirve como banco de pruebas abierto para estudiar observabilidad offline de políticas ACT, comparar el efecto de la aumentación de imagen y analizar la sensibilidad al número de demostraciones de entrenamiento. La licencia Apache 2.0 facilita su reutilización en investigación y en pipelines de robótica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), política de imitación para robótica |
+| Arquitectura | ACT (Action Chunking Transformer), política de imitación para robótica |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (política de control, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de control robótico, sin salida de texto) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints en safetensors, sin variantes cuantizadas publicadas) |
+| Idiomas soportados | no aplica (modelo de control robótico, no de lenguaje) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (checkpoints LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-Las políticas siguen la arquitectura ACT, un transformer que predice secuencias de acciones (*action chunks*) a partir de observaciones visuales y del estado del robot, entrenado por imitación supervisada sobre demostraciones de teleoperación. El repositorio incluye seis checkpoints, todos detenidos a 20 000 pasos de entrenamiento con semilla 1000 para mantener comparabilidad entre variantes experimentales.
+Las seis políticas emplean ACT (Action Chunking Transformer), una arquitectura de transformer con codificador visual y decodificador de acciones que predice secuencias de acciones (chunks) a partir de observaciones de cámara y estado del robot. Es el algoritmo de referencia de LeRobot para manipulación con aprendizaje por imitación.
 
-Las variantes difieren en el régimen de entrenamiento: `ball-augmented` aplica aumento de datos de imagen sobre la tarea de la bola, mientras que las cuatro variantes `toaster` se entrenan con 2, 8, 29 y 58 demostraciones, respectivamente. No se documentan en la model card ni el número de tokens, ni la composición exacta de los datasets, ni si se aplicaron técnicas de regularización adicionales más allá del aumento de imagen.
+Los checkpoints se entrenaron durante 20.000 pasos con semilla 1000. Dos de ellos corresponden a la tarea `ball-in-the-hole`, uno de ellos con aumento de datos de imagen. Los otros cuatro corresponden a `bread-in-toaster` con 2, 8, 29 y 58 demostraciones respectivamente, lo que permite estudiar la curva de rendimiento frente al volumen de datos. No se dispone de información sobre el número de tokens, composición del dataset ni uso de RLHF/DPO, que no aplican a este tipo de política. El repositorio incluye además un enlace a una política fallida de primera ejecución (2 pasos) en `sameer-s1/act-ball-in-the-hole`.
 
 ## Capacidades
 
-- Control robótico por imitación en tareas de manipulación específicas (`ball-in-the-hole` y `bread-in-toaster`).
-- Predicción de secuencias de acciones (*action chunking*) a partir de observaciones visuales.
-- Variante con aumento de datos de imagen (`ball-augmented`) pensada para evaluar robustez frente a variaciones visuales.
-- Variantes entrenadas con distinto volumen de demostraciones (2, 8, 29, 58) para estudiar el efecto del tamaño del dataset.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los LLM.
-- No tiene capacidades multilingües ni generación de texto.
+- Control robótico por imitación para tareas de manipulación (`ball-in-the-hole`, `bread-in-toaster`).
+- Predicción de secuencias de acciones (action chunking) a partir de observaciones visuales.
+- Integración nativa con la librería LeRobot para entrenamiento, evaluación e inferencia.
+- Variantes controladas para análisis experimental: con y sin aumento de imagen, y con distinto número de demostraciones.
+- Soporte para diagnóstico offline de políticas (objetivo del artículo asociado).
+- No dispone de generación de texto, razonamiento lingüístico, tool calling, capacidades multilingües ni visión generalista fuera del entorno robótico.
 
 ## Casos de uso
 
-- Reproducción de experimentos de diagnóstico offline: cargar los seis checkpoints y ejecutar las métricas del artículo para verificar los resultados publicados.
-- Estudio del efecto del volumen de demostraciones: comparar las cuatro variantes `toaster` (2, 8, 29, 58 demos) para medir cómo escala el rendimiento con más datos de imitación.
-- Evaluación de aumento de datos: contrastar `ball-020000` con `ball-augmented-020000` para analisar si el aumento de imagen mejora la generalización visual.
-- Investigación en observabilidad de políticas: usar estos checkpoints como base para desarrollar herramientas de diagnóstico offline (análisis de activaciones, detección de modos de fallo, etc.).
-- Baseline para nuevas políticas ACT: servir como referencia controlada (20 000 pasos, semilla 1000) al comparar variantes propias sobre las mismas tareas.
-- Docencia y formación en imitación robótica: usar los checkpoints como ejemplo práctico de entrenamiento LeRobot con distintas configuraciones de datos.
-- Análisis de fallos: comparar el checkpoint fallido de primera ejecución (`act-ball-in-the-hole`, 2 pasos) con las políticas completas para estudiar modos de fallo tempranos.
+- Investigación en observabilidad de políticas: usar los seis checkpoints como banco de pruebas para validar métricas offline de diagnóstico y detectar modos de fallo antes del despliegue en robot real.
+- Estudio de aumento de datos: comparar `ball-020000` frente a `ball-augmented-020000` para cuantificar el impacto de la aumentación de imagen en la robustez de la política.
+- Análisis de escalado con demostraciones: emplear las cuatro variantes `toaster-02-demos` a `toaster-58-demos` para trazar curvas de rendimiento frente al número de demostraciones y estimar el mínimo viable.
+- Reproducción de experimentos: ejecutar el código del repositorio de GitHub asociado para replicar los resultados del artículo con semilla fija (1000) y 20.000 pasos.
+- Evaluación de pipelines LeRobot: servir como referencia para comprobar que una instalación de LeRobot carga, evalúa e infiere correctamente checkpoints ACT.
+- Docencia y formación: ilustrar en cursos de robótica cómo se comporta una política de imitación con datos escasos (2 demostraciones) frente a datos abundantes (58 demostraciones).
+- Base para comparativas: punto de partida para entrenar variantes propias con el mismo protocolo y comparar métricas de diagnóstico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al artículo (DOI 10.5281/zenodo.24496519) para los resultados experimentales, pero no se incluyen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio (1,2 GB) incluye seis checkpoints, por lo que cada política individual es previsiblemente mucho menor.
-- GPU recomendadas: no disponible; ACT es una arquitectura ligera y suele ejecutarse en GPUs de gama media, pero no se documentan requisitos concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: librería `lerobot` (formato nativo de los checkpoints); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a políticas robóticas.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 1,2 GB, por lo que cada checkpoint individual es sustancialmente menor y cabe con holgura en GPU consumer.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño de los checkpoints ACT, tarjetas consumer como RTX 3060, RTX 4090 o superiores son suficientes para inferencia.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con varios GB de VRAM, dado el tamaño del repositorio.
+- Opciones de despliegue: LeRobot (librería principal), con inferencia local en el robot o en estación de trabajo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a políticas robóticas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tareas | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sameer-s1/physical-ai-observability-policies` | ACT (LeRobot) | ball-in-the-hole, bread-in-toaster | no aplica | Apache 2.0 | Hugging Face |
-| `sameer-s1/act-ball-in-the-hole` | ACT (LeRobot) | ball-in-the-hole (fallido, 2 pasos) | no aplica | no disponible en la información | Hugging Face |
-| Otras políticas ACT del ecosistema LeRobot | ACT (LeRobot) | variables | no aplica | variables | Hugging Face |
+| sameer-s1/physical-ai-observability-policies | ACT (robótica) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| sameer-s1/act-ball-in-the-hole | ACT (robótica) | no disponible | no disponible | no disponible | Hugging Face |
+| Políticas ACT de referencia en LeRobot | ACT (robótica) | no disponible | no disponible | según repositorio | Hugging Face / GitHub |
 
-No se dispone de datos de rendimiento comparativo entre estas políticas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las políticas están entrenadas para tareas muy específicas (`ball-in-the-hole` y `bread-in-toaster`); no generalizan a otras tareas sin reentrenamiento.
-- Las variantes `toaster` con 2 y 8 demostraciones probablemente tienen rendimiento limitado por escasez de datos; no se documentan cifras.
-- No hay información sobre sesgos, tasas de alucinación (concepto no aplicable a políticas de control) ni modos de fallo documentados en la model card.
-- No se especifican los entornos robóticos, cámaras ni hardware de teleoperación usados en el entrenamiento, lo que dificulta la reproducción exacta.
-- La licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni garantías de seguridad para despliegue físico.
-- No se documentan limitaciones idiomáticas porque el modelo no procesa lenguaje.
+- Sesgos conocidos: no disponibles; al ser políticas de imitación, heredan los sesgos y la distribución de los datos de demostración, pero no se documentan sesgos específicos.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero sí existe riesgo de generalización deficiente fuera de la distribución de entrenamiento, especialmente en la variante con solo 2 demostraciones.
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa lenguaje.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia en productos derivados.
+- Caveats para producción: los checkpoints están entrenados a 20.000 pasos con semilla 1000 y no se documentan métricas de éxito en robot real; el repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria. El autor enlaza explícitamente una política fallida de primera ejecución, lo que sugiere que estos checkpoints son material de diagnóstico y no necesariamente políticas listas para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sameer-s1/physical-ai-observability-policies
-- Checkpoint fallido de primera ejecución: https://huggingface.co/sameer-s1/act-ball-in-the-hole
+- Política fallida de primera ejecución: https://huggingface.co/sameer-s1/act-ball-in-the-hole
 - Código y reproducción: https://github.com/sameershah21/physical-ai-observability
-- Artículo (DOI): https://doi.org/10.5281/zenodo.24496519
+- Artículo (DOI): https://doi.org/10.5281/zenodo.24496518

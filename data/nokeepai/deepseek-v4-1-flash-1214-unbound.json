@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "nokeepai/DeepSeek-V4.1-Flash-1214-Unbound",
+  "slug": "nokeepai-deepseek-v4-1-flash-1214-unbound",
+  "author": "nokeepai",
+  "url": "https://huggingface.co/nokeepai/DeepSeek-V4.1-Flash-1214-Unbound",
+  "created_at": "2026-12-15T21:25:48.000Z",
+  "updated_at": "2026-12-15T21:26:13.000Z",
+  "license": "nokeep-unbound-attribution-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "deepseek",
+    "deepseek-v41",
+    "abliteration",
+    "mechanistic-interpretability",
+    "dual-rtn",
+    "mxfp4",
+    "fp8",
+    "moe",
+    "research",
+    "en",
+    "zh",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:finetune:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 30301866,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "nokeepai/Qwen4-35B-A3B-Unbound · Hugging Face",
+      "url": "https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound",
+      "snippet": "Dec 7, 2026 · Standard 40-layer Qwen4 architecture preserved: Vision (model.visual.*), the PLE n-gram table, and Qwen's 1207 …Read more"
+    },
+    {
+      "title": "README.md · nokeepai/Qwen4-35B-A3B-Unbound-GGUF at main",
+      "url": "https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF/blob/main/README.md",
+      "snippet": "Built by nokeep labs directly from the verified BF16 weights of nokeepai/Qwen4-35B-A3B-Unbound (Apache-2.0) — including …Read more"
+    }
+  ]
+}

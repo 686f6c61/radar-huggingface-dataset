@@ -2,52 +2,48 @@
 
 ## Resumen
 
-LFM3-VL-2B-Uncensored-MLX es una versión derivada de la comunidad del modelo multimodal LiquidAI/LFM3-VL-2B, desarrollada por GCSA-AiLab. Se trata de un modelo de imagen-a-texto (image-text-to-text) de aproximadamente 1.918 millones de parámetros, pensado para despliegue en el borde (edge) y empaquetado en formato MLX para su ejecución en hardware de Apple. La modificación principal consiste en la aplicación de la técnica Abliterix sobre las proyecciones de atención, un procedimiento orientado a reducir el comportamiento de rechazo del modelo base.
+LFM3-VL-2B-Uncensored-MLX es una derivación comunitaria del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por GCSA-AiLab. Se trata de un modelo de 2.000 millones de parámetros (según el nombre del modelo base) que acepta entradas de imagen y texto y genera texto, empaquetado en formato MLX (Apple) con cuantización de 4 bits. La modificación principal respecto al modelo original consiste en ajustes de tipo "Abliterix" sobre las proyecciones de atención, orientados a reducir los comportamientos de rechazo (refusal).
 
-El modelo base, LFM3-VL-2B, pertenece a la familia Liquid Foundation Models de LiquidAI y combina entrada de imagen y texto. Esta versión comunitaria conserva la arquitectura y el pipeline del original, pero altera ciertos componentes de atención para modificar la conducta de rechazo ante determinadas peticiones. El autor advierte explícitamente de que estos cambios pueden afectar al comportamiento de rechazo y a las salvaguardas del modelo.
+El modelo está pensado para despliegue en el borde (edge) sobre hardware Apple Silicon mediante el framework MLX, con variantes adicionales publicadas en 4, 6 y 8 bits, así como en BF16. Su relevancia radica en ofrecer una alternativa multimodal ligera y de baja cuantización para entornos locales, aunque con las advertencias habituales de los derivados "uncensored": los cambios pueden alterar los mecanismos de seguridad del modelo original.
 
-Es relevante para desarrolladores que necesiten un modelo visual compacto ejecutable en Mac con Apple Silicon mediante MLX, con soporte bilingüe inglés-chino y con un comportamiento de filtrado reducido. La ficha se limita a los datos publicados; muchos parámetros técnicos del modelo base no están detallados en la información disponible.
+La ficha se basa únicamente en los metadatos y la model card disponibles; no se han publicado detalles de arquitectura interna, datos de entrenamiento ni resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | lfm3_vl (familia Liquid Foundation Models, multimodal imagen-texto) |
-| Parametros totales | 1.918.181.888 (≈1,92 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (según tag del repo); otras cuantizaciones no disponibles |
-| Idiomas soportados | en, zh |
-| Licencia | lfm1.0 (LFM Open License v1.0) |
-| Formato de pesos | safetensors; variante MLX (4-bit) |
+| Arquitectura | No disponible (modelo base: LiquidAI/LFM3-VL-2B; tag de pipeline `lfm3_vl`) |
+| Parametros totales | No disponible (el identificador indica 2B, dato no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit (este repo); variantes publicadas en 4-bit, 6-bit, 8-bit y BF16 |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | LFM Open License v1.0 (`lfm1.0`, etiquetada como `other`) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en LFM3-VL-2B de LiquidAI, un modelo de la familia Liquid Foundation Models con capacidad de procesar entradas de imagen y texto y generar texto. La información disponible no detalla la arquitectura interna exacta (si es transformer puro, híbrido u otra variante de la familia LFM), ni el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Estos datos deben consultarse en la model card del modelo base.
+No se dispone de información detallada sobre la arquitectura interna del modelo base LiquidAI/LFM3-VL-2B en la documentación proporcionada. Los metadatos indican que es un modelo multimodal de tipo image-text-to-text con el tag `lfm3_vl`, derivado del modelo base de LiquidAI, y que esta versión aplica modificaciones "Abliterix" sobre las proyecciones de atención. Dichas modificaciones tienen como objetivo alterar el comportamiento de rechazo del modelo.
 
-La modificación introducida por GCSA-AiLab es la aplicación de Abliterix sobre las proyecciones de atención. Esta técnica busca atenuar la dirección de rechazo en el espacio de activaciones, alterando las proyecciones de atención para reducir la probabilidad de respuestas de negativa. El autor no documenta en la información proporcionada el detalle del procedimiento, el número de capas afectadas ni el impacto cuantificado sobre el rendimiento. El empaquetado en formato MLX y la cuantización a 4 bits están orientados a la inferencia en hardware Apple.
+No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.) en la información disponible. El formato de despliegue es MLX, el framework de Apple para ejecución de modelos en Apple Silicon, y el repositorio ocupa 9,2 GB.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas de imagen y texto (image-text-to-text).
-- Comprensión de imágenes y descripción de contenido visual.
-- Conversación multi-turno (tag conversational).
-- Soporte bilingüe inglés y chino.
-- Ejecución en hardware Apple mediante MLX.
-- Comportamiento de rechazo reducido respecto al modelo base (efecto de Abliterix).
-- Soporte de tool calling / function calling: no disponible en la información.
-- Modo de razonamiento extendido (thinking): no disponible en la información.
-- Capacidades de audio: no disponible.
+- Generación de texto e interpretación de imágenes (pipeline `image-text-to-text`).
+- Conversación multi-turno (tag `conversational`).
+- Procesamiento de entradas combinadas de imagen y texto.
+- Capacidades multilingües limitadas a inglés y chino.
+- Comportamiento de rechazo reducido respecto al modelo original (efecto de las modificaciones Abliterix).
+- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento extendido ni capacidades de audio en la información disponible.
 
 ## Casos de uso
 
-- Descripción y etiquetado de imágenes en local: el modelo puede procesar imágenes y generar descripciones textuales ejecutándose en un Mac con Apple Silicon, sin depender de servicios en la nube, gracias al empaquetado MLX.
-- Asistencia visual en aplicaciones de escritorio para macOS: integración en herramientas nativas que necesiten interpretar capturas de pantalla o imágenes del usuario y responder en inglés o chino.
-- Prototipado rápido de pipelines multimodal en el borde: al ser un modelo de ~1,9 mil millones de parámetros cuantizado a 4 bits, permite iterar en equipos de desarrollo sin GPU dedicada.
-- Extracción de información de documentos escaneados o fotografías: lectura de texto e interpretación de contenido visual en flujos de digitalización sobre hardware de consumo.
-- Investigación sobre alineación y filtrado: el efecto de Abliterix sobre las proyecciones de atención lo convierte en un objeto de estudio para analizar cómo se modifica el comportamiento de rechazo en modelos multimodales pequeños.
-- Aplicaciones conversacionales bilingües inglés-chino con soporte de imagen: atención al usuario en entornos donde se requiere alternar entre ambos idiomas y adjuntar imágenes, ejecutándose localmente por motivos de privacidad.
-- Evaluación comparativa de derivados comunitarios: útil para medir diferencias de comportamiento frente al modelo base LiquidAI/LFM3-VL-2B en tareas visuales controladas.
+- **Descripción y etiquetado de imágenes en local (Apple Silicon):** el modelo acepta imagen y texto y puede ejecutarse vía MLX en equipos Mac con memoria unificada, lo que permite generar descripciones o etiquetas sin enviar datos a la nube.
+- **Asistente conversacional multimodal en el borde:** su tamaño reducido (identificador de 2B) y su cuantización de 4 bits lo hacen apto para asistentes integrados en aplicaciones de escritorio que combinen preguntas sobre imágenes con diálogo multi-turno.
+- **Análisis de capturas y documentos escaneados:** para extraer texto o resumir contenido visual en flujos de trabajo locales, siempre que el idioma de trabajo sea inglés o chino.
+- **Prototipado de pipelines visión-lenguaje:** útil como modelo de referencia rápido para validar prompts y flujos de image-text-to-text antes de escalar a modelos mayores.
+- **Investigación sobre alineación y comportamiento de rechazo:** las modificaciones Abliterix lo convierten en un objeto de estudio para comparar tasas de rechazo frente al modelo base LiquidAI/LFM3-VL-2B.
+- **Aplicaciones con requisitos de privacidad:** al ejecutarse íntegramente en local con MLX, evita la exposición de imágenes sensibles a servicios externos.
 
 ## Benchmarks y rendimiento
 
@@ -55,46 +51,43 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~1,9 mil millones de parámetros en 4 bits, el peso de los parámetros ronda los 1 GB; el consumo real depende del contexto y de los buffers de atención, no detallados en la información.
-- Hardware objetivo: Apple Silicon (MLX); el formato no está pensado para GPU NVIDIA de forma nativa.
-- GPU recomendadas: no disponible para CUDA; en el ecosistema Apple, cualquier chip de la serie M con memoria unificada suficiente.
-- ¿Cabe en GPU de consumo? En el ecosistema Apple, sí, dado el tamaño reducido del modelo; para GPU NVIDIA se requeriría conversión a otro formato, no documentada.
-- Opciones de despliegue: MLX (formato nativo del repo); vLLM, llama.cpp, Ollama o TGI no están indicados en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria unificada estimada: no disponible de forma verificada. El repositorio ocupa 9,2 GB; las variantes cuantizadas (4-bit, 6-bit, 8-bit) y BF16 tienen tamaños distintos que no se detallan en la información proporcionada.
+- GPU recomendadas: no disponible. El formato MLX está orientado a Apple Silicon (chips de la serie M).
+- Compatibilidad con GPU de consumo: no confirmada; el formato MLX no está pensado para GPU NVIDIA/AMD.
+- Opciones de despliegue: framework MLX de Apple; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-Uncensored-MLX (este) | ≈1,92 mil M | no disponible | en, zh | lfm1.0 | safetensors / MLX 4-bit |
-| LiquidAI/LFM3-VL-2B (base) | ≈1,92 mil M | no disponible | en, zh | lfm1.0 | safetensors |
-| Otras alternativas multimodales pequeñas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM3-VL-2B-Uncensored-MLX (este) | No verificado (identificador 2B) | No disponible | Imagen + texto | LFM Open License v1.0 | Hugging Face (MLX, 4/6/8-bit, BF16) |
+| LiquidAI/LFM3-VL-2B (base) | No verificado (identificador 2B) | No disponible | Imagen + texto | LFM Open License v1.0 | Hugging Face |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de datos de rendimiento comparado con otros modelos, por lo que la comparativa se limita a parámetros, licencia y formato.
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La modificación Abliterix puede alterar el comportamiento de rechazo y debilitar las salvaguardas del modelo base; el autor recomienda validar el formato exacto en la tarea concreta antes de su uso.
-- Riesgo de alucinación inherente a los modelos de lenguaje pequeños; no hay evaluación publicada que lo cuantifique.
-- Sesgos conocidos: no documentados en la información disponible; al derivar de un modelo base, hereda los sesgos de este.
-- Limitaciones de idioma: solo inglés y chino; no se garantiza un rendimiento adecuado en castellano.
-- Restricciones de licencia: LFM Open License v1.0 (lfm1.0); es necesario revisar sus términos para uso comercial, ya que la licencia se etiqueta como "other" y puede imponer condiciones específicas.
-- El formato MLX limita el despliegue a hardware Apple; no es directamente portable a CUDA sin conversión.
-- La longitud de contexto no está documentada, lo que dificulta planificar cargas de trabajo con entradas largas.
-- El repo tiene pocas descargas (92) y ningún "like", lo que sugiere poca validación por parte de la comunidad.
+- Las modificaciones Abliterix pueden alterar el comportamiento de rechazo y los mecanismos de seguridad; la propia model card recomienda validar el formato exacto en la tarea antes de usarlo.
+- Riesgo de alucinación no cuantificado; no hay benchmarks publicados.
+- Idiomas soportados limitados a inglés y chino; no se garantiza un rendimiento adecuado en castellano.
+- La licencia LFM Open License v1.0 (`other`) puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en producción.
+- El formato MLX restringe el despliegue a hardware Apple Silicon; no hay evidencia de soporte en otros ecosistemas.
+- No se documentan la longitud de contexto ni el número exacto de parámetros; el dato "2B" proviene del identificador y no está verificado.
+- El recuento de descargas (55) y de likes (0) es bajo, lo que indica una validación comunitaria escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX
+- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
 - Documentación en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/docs/en.md
 - Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/README_zh-CN.md
-- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/README_zh-Hant.md
-- Documentación en japonés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/docs/ja.md
-- Documentación en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/docs/ko.md
-- Documentación en francés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/docs/fr.md
-- Documentación en portugués: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/docs/pt.md
 - Notas técnicas (inglés): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/docs/technical-en.md
 - Notas técnicas (chino): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/docs/technical-zh-CN.md
+- Licencia: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/LICENSE
+- Variante MLX 4-bit: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-4bit
+- Variante MLX 6-bit: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-6bit
+- Variante MLX 8-bit: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-8bit
+- Variante MLX BF16: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-BF16
 - Archivos del repositorio: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/tree/main
-- Licencia LFM Open License v1.0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/main/LICENSE

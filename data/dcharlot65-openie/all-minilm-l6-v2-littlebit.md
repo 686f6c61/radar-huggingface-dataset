@@ -2,86 +2,95 @@
 
 ## Resumen
 
-`dcharlot65-openie/all-MiniLM-L6-v2-LittleBit` es un checkpoint de pesos comprimidos derivado de `sentence-transformers/all-MiniLM-L6-v2`, el conocido modelo de embeddings de frases de 22,7 millones de parametros. Lo publica el usuario `dcharlot65-openie` como parte del ecosistema JouleDB, una base de datos termodinamica y runtime de inferencia sin PyTorch que emplea un formato propietario denominado `.jsyn`. El modelo no es un generador de texto: es un encoder de embeddings empaquetado para su uso dentro de esa infraestructura concreta.
+`all-MiniLM-L6-v2-LittleBit` es un checkpoint experimental de embeddings de frases publicado por el usuario `dcharlot65-openie` para JouleDB v0.15.0. Deriva del conocido `sentence-transformers/all-MiniLM-L6-v2` (Apache-2.0, 22,7 millones de parametros, encoder Transformer de 6 capas) y aplica una factorizacion previa propia llamada `JSYN-v1` (`LittleBit-2 + SVF`) que comprime las matrices de proyeccion a bitplanes binarios de bajo rango junto con escalas en FP16.
 
-La propuesta tecnica central es la compresion extrema: el checkpoint declara un tamano de 1,95 MB frente a los 43,32 MB equivalentes en FP16, lo que supone un factor de compresion de 22,23x y una media de 0,4378 bits por peso (BPW), por debajo del umbral de 1 bit. Para ello combina una factorizacion "LittleBit-2" con la tecnica SVF (Singular Value Fine-tuning) de Sakana, y almacena los tensores como planos de bits bidimensionales (40 tensores 2D) junto con 63 vectores 1D de LayerNorm y sesgos.
+El resultado es un artefacto de 1,95 MB frente a los 43,32 MB del equivalente en FP16, es decir, una reduccion de tamano de 22,23x con una media de 0,4378 bits por peso (BPW). El autor reporta una similitud coseno media de 0,9441 entre los embeddings generados y los del modelo original en FP32 sobre pares de frases reservados.
 
-Su relevancia es limitada y muy especifica: el repositorio tiene 0 descargas y 0 likes, el tamano del repo es de 0,0 GB y la model card no documenta evaluacion alguna de calidad de embeddings tras la compresion. Resulta util unicamente como artefacto de demostracion del pipeline de compresion de JouleDB, no como sustituto general de all-MiniLM-L6-v2 en produccion.
+Su relevancia es acotada pero clara: demuestra que es posible mantener una fidelidad razonable en tareas de recuperacion semantica con modelos de embedding bidireccionales a menos de 1 bit por peso, algo que el propio autor advierte que no se traslada a LLM autorregresivos. Es un modelo para experimentacion en JouleDB, no un reemplazo general del original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (derivado de `sentence-transformers/all-MiniLM-L6-v2`), empaquetado como pesos vivos sub-1-bit en formato `.jsyn` |
-| Parametros totales | 22.713.216 |
+| Arquitectura | Transformer encoder bidireccional de 6 capas (heredada de all-MiniLM-L6-v2), con factorizacion previa JSYN-v1 (LittleBit-2 + SVF) |
+| Parametros totales | 22.713.216 (modelo base); el checkpoint comprimido almacena 40 matrices de proyeccion 2D en bitplanes binarios y 63 vectores LayerNorm/bias en FP32 exacto |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base admite 256 tokens; no confirmado en esta ficha) |
-| Tipos de cuantizacion | Pesos en planos de bits con 0,4378 BPW de media; 40 tensores 2D y 63 vectores 1D; compresion zstd con CRC32 |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base all-MiniLM-L6-v2 usa 256 tokens de longitud maxima de secuencia) |
+| Tipos de cuantizacion | Sub-1-bit: 0,4378 BPW medios, bitplanes binarios de bajo rango acoplados con escalas de canal y latente en FP16; contenedor `.jsyn` con compresion zstd y CRC-32 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.jsyn` (formato propietario de JouleDB); no se distribuyen safetensors ni GGUF |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.jsyn` (formato propio de JouleDB); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer encoder bidireccional de tipo MiniLM, disenado originalmente para generar embeddings de frases y no para decodificacion autoregresiva. Sobre esa base, el checkpoint aplica una factorizacion denominada LittleBit-2 combinada con SVF (Singular Value Fine-tuning), una tecnica de ajuste sobre valores singulares, y almacena el resultado como pesos "vivos" en el contenedor `.jsyn` de JouleDB. La representacion usa planos de bits bidimensionales para los tensores de peso y vectores 1D separados para LayerNorm y sesgos, con compresion zstd y verificacion de integridad CRC32.
+El modelo parte del encoder `all-MiniLM-L6-v2`, un Transformer bidireccional de 6 capas y 22,7 millones de parametros entrenado originalmente para similitud de frases. Sobre ese checkpoint, el autor aplica una transformacion de factorizacion previa (`JSYN-v1`, variante `LittleBit-2 + SVF`) que descompone las 40 matrices de proyeccion 2D en bitplanes binarios de bajo rango acoplados, conservando en FP32 exacto los 63 vectores de LayerNorm y bias. Las escalas de canal y de latente se almacenan en FP16.
 
-No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de destilacion adicionales, RLHF o DPO. Tampoco se especifica el procedimiento exacto de calibracion ni el error de reconstruccion introducido por la cuantizacion sub-1-bit. La unica innovacion declarada es el propio esquema de compresion y el runtime de inferencia sin PyTorch que lo consume.
+No se describe en la informacion disponible ningun proceso de reentrenamiento, destilacion ni ajuste fino adicional: se trata de una compresion post-entrenamiento del checkpoint original. El autor reporta paridad determinista de 1,000000 en la salida forward `T-MAC` LUT entre macOS ARM64 y Linux x86_64, lo que sugiere que la inferencia se ejecuta mediante tablas de busqueda en lugar de multiplicaciones en coma flotante. No hay datos sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO, ya que el modelo no es generativo.
 
 ## Capacidades
 
-- Generacion de embeddings de frases para busqueda semantica y similitud textual, heredadas del modelo base all-MiniLM-L6-v2.
-- Ejecucion dentro de JouleDB mediante su runtime de inferencia sin PyTorch.
-- Carga remota desde Hugging Face a traves de `db.hf_pull(...)` con un `model_id` interno (`minilm-w16-distilled`).
-- Despliegue sobre `JouleKube`, el sustrato Kubernetes-native del ecosistema.
-- No soporta generacion de texto, tool calling, function calling ni razonamiento multi-paso: es un encoder, no un modelo generativo.
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Extraccion de features y generacion de embeddings de frases (pipeline `feature-extraction`).
+- Similitud semantica entre frases y busqueda por similitud coseno.
+- Recuperacion semantica densa y recuperacion hibrida (el autor lo situa junto a BM25, RaBitQ y HDC).
+- Inferencia determinista entre plataformas (macOS ARM64 y Linux x86_64) mediante el kernel `T-MAC` LUT.
+- Ejecucion integrada en JouleDB v0.15.0 a traves de su API HTTP (`/api/v1/synapse/hf/pull`).
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni modo de razonamiento: es un encoder de embeddings, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Busqueda semantica en bases de datos JouleDB: el checkpoint se carga con `hf_pull` y se usa para indexar y consultar documentos por similitud vectorial dentro de la propia base de datos, sin salir del ecosistema.
-- Despliegue en clusters Kubernetes con recursos minimos: al ocupar 1,95 MB comprimidos, puede ejecutarse en nodos pequenos o en entornos edge gestionados por JouleKube.
-- Prototipado de pipelines de embeddings sin dependencia de PyTorch: util en entornos donde instalar el stack de PyTorch no es viable y se prefiere el binario de JouleDB instalado con `cargo binstall`.
-- Demostracion y validacion del esquema de compresion LittleBit-2 + SVF: sirve como referencia reproducible para evaluar el impacto de la cuantizacion sub-1-bit sobre un encoder conocido.
-- Clasificacion y agrupamiento de textos a pequena escala: reutilizando los embeddings del modelo base en tareas de clustering o deduplicacion dentro de JouleDB.
-- Cache de embeddings en memoria: el reducido tamano del artefacto permite mantener el modelo residente en memoria en servicios con presupuesto de RAM muy ajustado.
+- Recuperacion semantica en memoria: el checkpoint ocupa 1,95 MB, por lo que puede cargarse en entornos con RAM muy limitada (dispositivos embebidos, funciones serverless, contenedores minimos) y usarse para indexar y consultar un corpus pequeno sin salir de cache.
+- Busqueda hibrida BM25 + vectorial: el autor lo disena explicitamente para combinarse con BM25, RaBitQ y HDC en JouleDB; se usaria como el componente denso del ranker hibrido en un motor de busqueda documental.
+- Deduplicacion de textos a gran escala: calcular embeddings de parrafos o titulos y agrupar por similitud coseno para eliminar duplicados en pipelines de ingesta de datos.
+- Clasificacion zero-shot por prototipos: comparar el embedding de un texto contra embeddings de etiquetas precalculadas para tareas de enrutamiento o etiquetado ligero sin entrenar un clasificador.
+- Filtrado previo en pipelines RAG: como primera etapa de recuperacion de bajo coste antes de un reranker mas pesado, aprovechando la reduccion de 22,23x en tamano para mantener el indice en memoria.
+- Pruebas de portabilidad y reproducibilidad: validar que el kernel `T-MAC` LUT produce salidas identicas entre arquitecturas (paridad reportada de 1,000000) como parte de la bateria de tests de JouleDB.
+- Experimentacion academica con cuantizacion sub-1-bit: servir de referencia reproducible para estudiar el compromiso entre BPW y fidelidad de embeddings en encoders bidireccionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de embeddings (por ejemplo, MTEB), ni comparaciones con el modelo base sin comprimir, ni mediciones de latencia o throughput del runtime JouleDB.
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
+
+| Metrica | Valor | Notas |
+|---|---|---|
+| Similitud coseno media de embeddings vs upstream FP32 | 0,9441 | Medida sobre pares de frases reservados; `verified: false` |
+| Ratio de compresion vs FP16 | 22,23x | 43,32 MB -> 1,95 MB; `verified: false` |
+| Bits por peso medios | 0,4378 BPW | Bitplanes binarios de bajo rango + escalas FP16 |
+| Paridad determinista entre plataformas | 1,000000 | Salida `T-MAC` LUT identica en macOS ARM64 y Linux x86_64 |
+
+El dataset del benchmark es un conjunto propio ("Held-out Sentence-Pair Cosine & Top-1 Retrieval Probe") y no se publican resultados sobre MTEB, STS-B ni otros benchmarks estandar. No hay datos de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; el artefacto comprimido ocupa 1,95 MB y los pesos descomprimidos en FP16 equivalen a 43,32 MB, por lo que la huella es marginal en cualquier GPU moderna.
-- GPU recomendadas: no disponibles; por tamano, cualquier GPU consumer reciente seria suficiente, pero no se documenta soporte CUDA ni aceleracion por hardware en el runtime.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano, aunque no hay confirmacion oficial de backends soportados.
-- Opciones de despliegue: exclusivamente JouleDB (`jouledb serve`), instalable via `cargo binstall`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM para inferencia: el checkpoint pesa 1,95 MB; con overhead del runtime de JouleDB el consumo es del orden de decenas de MB, muy por debajo de cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; el autor reporta ejecucion en macOS ARM64 y Linux x86_64. Cualquier CPU moderna es suficiente. No se documentan requisitos de A100, H100 ni RTX 4090 porque no son necesarios.
+- Cabe en cualquier GPU consumer (y en CPU sin aceleracion) con margen amplio.
+- Opciones de despliegue: exclusivamente JouleDB v0.15.0 (`cargo binstall jouledb`, servidor HTTP en el puerto 8080 y endpoint `/api/v1/synapse/hf/pull`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.jsyn` es propio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `dcharlot65-openie/all-MiniLM-L6-v2-LittleBit` | 22,7 M | no disponible | `.jsyn` (JouleDB) | Apache 2.0 | Hugging Face, 0 descargas |
-| `sentence-transformers/all-MiniLM-L6-v2` | 22,7 M | 256 tokens | safetensors, PyTorch | Apache 2.0 | Hugging Face, ampliamente adoptado |
-| `sentence-transformers/all-MiniLM-L12-v2` | 33,4 M | 256 tokens | safetensors, PyTorch | Apache 2.0 | Hugging Face |
-| `BAAI/bge-small-en-v1.5` | 33 M | 512 tokens | safetensors, PyTorch | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| `all-MiniLM-L6-v2-LittleBit` | 22,7 M (comprimido a 0,4378 BPW) | no disponible | 1,95 MB | Apache-2.0 | `.jsyn` | Coseno 0,9441 vs upstream FP32; solo JouleDB |
+| `sentence-transformers/all-MiniLM-L6-v2` | 22,7 M | 256 tokens | 43,32 MB (FP16) | Apache-2.0 | safetensors | Modelo base; maxima fidelidad; ecosistema amplio (sentence-transformers, ONNX) |
+| `sentence-transformers/all-MiniLM-L12-v2` | ~33 M | 256 tokens | ~90 MB (FP16) | Apache-2.0 | safetensors | 12 capas, mayor calidad de embedding a mayor coste |
+| `BAAI/bge-small-en-v1.5` | ~33 M | 512 tokens | ~130 MB (FP32) | MIT | safetensors | Alternativa popular en recuperacion; contexto mayor |
 
-La comparacion relevante es frente al modelo base: este checkpoint ofrece una reduccion de tamano de 22,23x, pero no publica ninguna medicion del coste en calidad de embeddings ni de la degradacion introducida por los 0,4378 BPW. Frente a alternativas como bge-small-en-v1.5, carece de datos de rendimiento que permitan situarlo.
+La comparativa se limita a modelos de la misma familia y tamano; no se dispone de datos de rendimiento de `all-MiniLM-L6-v2-LittleBit` en benchmarks estandar para una comparacion numerica directa.
 
 ## Limitaciones y advertencias
 
-- No hay evaluacion publicada del impacto de la cuantizacion sub-1-bit sobre la calidad de los embeddings; la degradacion es desconocida.
-- El formato `.jsyn` es propietario y solo lo consume JouleDB, lo que impide usarlo con frameworks estandar como sentence-transformers, vLLM o llama.cpp.
-- El repositorio tiene 0 descargas y 0 likes, con fecha de creacion y actualizacion separadas por dos segundos: no hay evidencia de validacion por parte de la comunidad.
-- El tamano del repo figura como 0,0 GB, lo que puede indicar que los pesos no estan efectivamente alojados o que la medicion esta redondeada; conviene verificar antes de depender de el.
-- Al ser un encoder derivado de all-MiniLM-L6-v2, hereda las limitaciones del modelo base en contexto (256 tokens) y cobertura linguistica, aunque estos datos no se confirman en la ficha.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si riesgo de recuperaciones irrelevantes si la compresion degrada la separacion entre embeddings.
-- Licencia Apache 2.0 permite uso comercial, pero el ecosistema JouleDB y su runtime deben evaluarse por separado en cuanto a madurez y soporte.
-- No apto para produccion sin una evaluacion propia sobre el corpus objetivo comparando contra el modelo base sin comprimir.
+- El propio autor advierte que la compresion sub-1-bit no es una regla general para LLM autorregresivos: sus ablaciones en JouleDB muestran que bajar a 0,02-0,17 BPW en modelos de lenguaje reduce el coseno por capa a 0,27-0,45 y la concordancia Top-5 de logits al 65,6 %, lo que no preserva la calidad de generacion. Este checkpoint solo es valido para embeddings bidireccionales.
+- La fidelidad reportada (coseno 0,9441) no es perfecta: para maxima precision, con 43 MB de RAM disponibles, el autor recomienda usar directamente el checkpoint FP32/FP16 original.
+- Los resultados de benchmark estan marcados como `verified: false` y proceden de un dataset propio no publico; no hay evaluacion independiente en MTEB ni en tareas estandar de recuperacion.
+- El modelo solo es ejecutable con JouleDB v0.15.0 y su formato `.jsyn`; no hay conversion documentada a safetensors, GGUF u ONNX, lo que limita su portabilidad y crea dependencia de un runtime concreto.
+- No se especifican idiomas soportados ni longitud de contexto en la informacion disponible; la herencia del modelo base sugiere 256 tokens, pero no esta confirmado para este checkpoint.
+- El repositorio tiene 0 descargas y 0 likes, y el autor indica que retiro en noviembre de 2026 checkpoints experimentales ultra-low-BPW sin evaluaciones de calidad: se trata de un artefacto experimental sin validacion de la comunidad.
+- Licencia Apache-2.0: permite uso comercial, pero al ser un derivado de `all-MiniLM-L6-v2` conviene conservar las atribuciones y avisos de licencia del modelo base.
+- Riesgo de alucinacion no aplicable en sentido estricto (no genera texto), pero si existe riesgo de falsos positivos y negativos en similitud semantica por la perdida de fidelidad de 0,0559 en coseno frente al original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dcharlot65-openie/all-MiniLM-L6-v2-LittleBit
+- Hugging Face: https://huggingface.co/dcharlot65-openie/all-MiniLM-L6-v2-LittleBit
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
 - Repositorio JouleDB: https://github.com/openIE-dev/jouledb

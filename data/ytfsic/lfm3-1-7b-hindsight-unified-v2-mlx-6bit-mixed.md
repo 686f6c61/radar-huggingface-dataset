@@ -2,109 +2,111 @@
 
 ## Resumen
 
-LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed es una exportación cuantizada en formato MLX de 6 bits mixtos del modelo LFM3-1.7B-Hindsight-Unified-v2, un ajuste fino del modelo base Liquid LFM3 de 1.700 millones de parámetros orientado especificamente a la gestión de memoria de agentes de IA locales a través del framework Hindsight. El modelo resuelve el problema de la memoria a largo plazo en agentes conversacionales: extrae hechos y entidades (Retain), actualiza modelos mentales, consolida memorias y responde preguntas basándose en memorias previas (Reflect), todo ello en local y en inglés y portugués.
+LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed es una cuantización en formato MLX de 6 bits mixtos del modelo LFM3-1.7B-Hindsight-Unified-v2, un LLM de 1.7B parámetros afinado específicamente para tareas de memoria de agentes de IA mediante el framework Hindsight. Lo publica el usuario ytfsic como exportación optimizada para Apple Silicon, y deriva del checkpoint base del mismo autor.
 
-La relevancia de esta ficha reside en que se trata de una exportación para Apple Silicon (MLX) que reduce el peso del checkpoint original de 3,458 GB (BF16) a 1,755 GB mediante cuantización mixta: 6 bits para 60 matrices feed-forward interiores y 8 bits para otras 70 matrices grandes. El autor reporta que los pesos reconstruidos coinciden con el token superior del modelo fuente en 257 de 264 posiciones muestreadas, aunque advierte que la coincidencia de tokens no garantiza la calidad de la memoria.
+El modelo resuelve un problema concreto: ejecutar localmente las operaciones de memoria de un agente (extracción de hechos y entidades con Retain, consolidación de memorias, actualización de modelos mentales y respuesta a preguntas con Reflect) sin depender de un modelo fronterizo en la nube. Está orientado a salida estructurada en JSON y soporta tool calling, con soporte bilingüe inglés-portugués.
 
-El modelo está pensado para integrarse en el ecosistema Hindsight manteniendo los modelos de embedding, recuperación, reranking y decisión existentes del usuario. No se han publicado datos de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; la evaluación del autor se centra en comparaciones de síntesis de memoria contra un modelo frontera.
+La relevancia de esta variante concreta es que reduce el peso a 1.755 GB (frente a 1.991 GB en MLX-8bit y 3.458 GB en BF16), aplicando 6 bits a 60 matrices feed-forward interiores y 8 bits a otras 70 matrices grandes. Según el autor, los pesos reconstruidos coinciden con el token top del modelo fuente en 257 de 264 posiciones muestreadas sobre 22 extractos sintéticos, aunque el propio autor advierte que la coincidencia de tokens no garantiza la calidad de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Liquid LFM3); detalles internos no disponibles |
-| Parametros totales | 1.728.801.536 (1,7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MLX 6-bit mixto (6 bits para 60 matrices FFN interiores, 8 bits para 70 matrices grandes); existen variantes GGUF Q8_0/Q6_K/Q5_K_M/Q4_K_M, MLX-8bit, BF16 y ONNX BF16 |
-| Idiomas soportados | Inglés (en), portugués (pt) |
-| Licencia | lfm1.0 (licencia Liquid; etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (MLX); también GGUF, BF16 safetensors y ONNX en otros repos |
-| Tamano del repo | 1,8 GB |
-| Libreria | mlx |
+| Arquitectura | Transformer (familia LFM3, "liquid"); detalles internos no disponibles |
+| Parametros totales | 1.7B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MLX 6-bit mixto (6 bits en 60 matrices feed-forward interiores, 8 bits en 70 matrices grandes) |
+| Idiomas soportados | inglés (en), portugués (pt) |
+| Licencia | lfm1.0 (etiquetada como "other" con license_name lfm1.0) |
+| Formato de pesos | safetensors (MLX), tamaño de repo 1.8 GB, pesos 1.755 GB |
+| Libreria | mlx (mlx==0.32.5, mlx-lm==0.32.2, transformers==5.26.0) |
 | Modelo base | ytfsic/LFM3-1.7B-Hindsight-Unified-v2 |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint LFM3-1.7B-Hindsight-Unified-v2, que a su vez deriva de la familia Liquid LFM3. La información disponible no detalla la arquitectura interna más allá de la referencia a "liquid" en las etiquetas y a un transformer de 1,7B parámetros. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo pertenece a la familia LFM3 (Liquid Foundation Models), descrita en las etiquetas como "liquid", lo que sugiere una arquitectura de tipo Liquid Neural Network o híbrida, aunque la model card no detalla la arquitectura interna. El checkpoint base está afinado para el framework Hindsight, orientado a memoria de agentes: extracción de hechos y entidades, consolidación de memorias, actualización de modelos mentales y respuesta basada en memoria (Reflect).
 
-La innovación técnica destacable de esta exportación concreta es la cuantización mixta en MLX: se asignan 6 bits a 60 matrices feed-forward interiores y 8 bits a 70 matrices grandes, logrando un ahorro de 236 MB respecto a la versión MLX-8bit (1,991 GB) con una concordancia de token superior del 97,3% (257/264) en posiciones muestreadas de 22 extractos sintéticos. El autor advierte explícitamente que esta métrica de concordancia no equivale a paridad de calidad en tareas de memoria. El modelo incorpora un modo de razonamiento ("thinking") que debe activarse para respuestas finales de Reflect, ediciones de modelos mentales y cambios de consolidación, y desactivarse para Retain.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona dos referencias arXiv (2612.00514 y 2512.12818) asociadas al modelo, pero no se detalla su contenido en la información proporcionada.
+
+La innovación técnica destacable de esta variante es la cuantización mixta en MLX: 6 bits para 60 matrices feed-forward interiores y 8 bits para 70 matrices grandes, lo que ahorra 236 MB respecto al export MLX-8bit. El autor advierte explícitamente que las cuantizaciones agresivas pueden hacer que un modelo pequeño pierda una habilidad concreta aunque el JSON siga pareciendo correcto.
 
 ## Capacidades
 
-- Extracción de hechos y entidades (Retain) a partir de texto conversacional, con salida JSON estructurada.
-- Consolidación de memorias (Consolidation): fusión y depuración de recuerdos almacenados.
-- Actualización de modelos mentales (Mental Models) sobre el estado del agente.
-- Recuperación y respuesta basada en memorias (Reflect), incluyendo generación de consultas de búsqueda y llamadas a recall.
-- Soporte de tool calling / function calling para integración con el framework Hindsight.
-- Salida estructurada en JSON con esquemas definidos por el usuario.
-- Modo de razonamiento (etiquetas think) activable para tareas de síntesis y consolidación.
-- Capacidades bilingües inglés-portugués.
-- Diseñado para ejecución local en Apple Silicon (MLX) y en CPU/GPU vía llama.cpp.
+- Generación de texto con salida estructurada en JSON (Retain, Reflect, Consolidation, Mental Models).
+- Extracción de hechos y entidades (fact extraction, entity extraction) para memoria de agentes.
+- Consolidación de memorias y actualización de modelos mentales.
+- Tool calling / function calling, incluyendo la generación de consultas de búsqueda y llamadas a recall.
+- Modo "thinking" opcional (etiquetas think) para respuestas finales de Reflect, ediciones de modelos mentales y cambios de consolidación; el modo por defecto se recomienda para Retain.
+- Soporte bilingüe inglés y portugués.
+- Integración con el framework Hindsight para memoria a largo plazo de agentes.
+- Capacidades conversacionales (pipeline text-generation, tag conversational).
 
 ## Casos de uso
 
-- Memoria a largo plazo de agentes conversacionales: el modelo actúa como extractor de hechos en cada turno (Retain), guardando qué dijo cada interlocutor y permitiendo recuperar esa información en conversaciones posteriores mediante Reflect.
-- Asistente personal local con privacidad: al ejecutarse en Apple Silicon vía MLX, permite mantener memorias del usuario sin enviar datos a la nube, adecuado para diarios, notas o gestión de tareas personales.
-- Consolidación periódica de memoria: ejecutar el modelo en modo thinking para fusionar memorias duplicadas o contradictorias y depurar el almacén de recuerdos de un agente de producción.
-- Extracción de entidades para bases de conocimiento: generar JSON estructurado con personas, proyectos y fechas a partir de transcripciones, que luego se indexa en un sistema de recuperación existente.
-- Actualización de modelos mentales de agentes: mantener un estado resumido del mundo del agente (proyectos, relaciones, preferencias) que se edita tras cada interacción relevante.
-- Automatización de atención al cliente bilingüe (inglés-portugués): extraer hechos de conversaciones multi-turno y conservar el contexto del cliente entre sesiones sin reentrenar el modelo.
-- Integración en pipelines de agentes con tool calling: el modelo puede invocar funciones de recall y escritura de memoria dentro de un router local, manteniendo los modelos de embedding y reranking existentes.
+- Memoria local de agentes de IA: el modelo ejecuta las operaciones de Hindsight (Retain, Reflect, Consolidation) en local sin depender de un modelo fronterizo en la nube, manteniendo los modelos de embedding, recuperación, reranking y decisión existentes del usuario.
+- Extracción de hechos en pipelines de información: dado un texto fuente, el modelo devuelve un JSON con hechos extraídos (por ejemplo, "Maya moved the Cedar review to Friday"), adecuado para alimentar bases de conocimiento estructuradas.
+- Atención al cliente con memoria persistente: el modelo puede consolidar y actualizar el historial de conversaciones de un usuario en inglés o portugués, aunque el autor recomienda revisar los hechos propuestos antes de guardarlos.
+- Generación de consultas de búsqueda para recuperación: según la evaluación del autor, el modelo es especialmente fuerte escribiendo search queries y llamando a recall, lo que lo hace útil como capa de planificación de recuperación en un agente RAG.
+- Asistentes personales en Apple Silicon: al ser un export MLX de 1.755 GB, puede ejecutarse localmente en Macs con Metal, sirviendo como motor de memoria de un asistente personal sin conexión.
+- Procesamiento de documentos bilingües inglés-portugués: extracción de entidades y hechos de documentos en ambos idiomas para tareas de información estructurada.
+- Consolidación de memoria a largo plazo en agentes multi-sesión: el modelo puede fusionar y resumir memorias acumuladas, aunque el autor señala que acortar respuestas y fusionar memorias fueron las tareas más difíciles en su evaluación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La única evaluación reportada por el autor es una comparación de síntesis de memoria en 200 casos contra un modelo frontera no identificado, usando GGUF Q8_0:
+La evaluación publicada por el autor se realizó con el formato GGUF Q8_0, no con este export MLX-6bit-mixed. En 200 comparaciones de síntesis de Hindsight frente a un modelo fronterizo, Q8_0 registró 105 victorias, 51 empates y 44 derrotas. El autor indica que fue más fuerte escribiendo search queries y llamando a recall, y más débil acortando respuestas y fusionando memorias.
 
-| Evaluación | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Victorias | 105 |
-| Empates | 51 |
-| Derrotas | 44 |
-| Tasa de victoria + empate | 78% |
+| Hindsight synthesis (200 comparaciones, Q8_0 vs modelo fronterizo) | 105 victorias, 51 empates, 44 derrotas |
+| Retain estricto (24 pruebas) | Q8_0: 20/24; Q6_K: 19/24; Q5_K_M: 18/24; Q4_K_M: 19/24 |
+| Pantalla corta (120 casos) | Q4_K_M: 111/120; Q8_0: 110/120 |
+| Coincidencia de token top (MLX-6bit-mixed vs fuente, 264 posiciones, 22 extractos) | 257/264 |
 
-El autor indica que el modelo fue más fuerte escribiendo consultas de búsqueda y llamando a recall, y más débil acortando respuestas y fusionando memorias. En 24 pruebas estrictas de Retain, Q8_0 superó 20, Q6_K 19, Q5_K_M 18 y Q4_K_M 19. En un cribado corto de 120 casos, Q4_K_M obtuvo 111 frente a 110 de Q8_0, pero falló un caso de atribución de hablante que Q8_0 superó.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint MLX-6bit-mixed pesa 1,755 GB; la inferencia requiere aproximadamente 2-3 GB de memoria unificada en Apple Silicon, incluyendo overhead de runtime.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y superiores) con Metal; en el ecosistema llama.cpp puede ejecutarse en CPU o GPU convencionales.
-- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; en el mundo NVIDIA, la variante GGUF Q8_0 (1,846 GB) cabe en GPUs con 4 GB o más de VRAM.
-- Opciones de despliegue: MLX (mlx 0.32.5, mlx-lm 0.32.2, transformers 5.26.0), llama.cpp, LM Studio, Ollama, Docker, ONNX Runtime en CPU.
-- Latencia y throughput: no disponibles en la información proporcionada. El autor recomienda probar primero con `--cpu` y luego con Metal, repitiendo los mismos prompts para comprobar truncamiento y fuga de razonamiento.
+- VRAM estimada: no disponible de forma explícita; el peso del export es de 1.755 GB, por lo que la inferencia requiere al menos esa memoria más el overhead del runtime MLX.
+- GPU recomendadas: Apple Silicon con soporte Metal (el export es MLX); el autor incluye un modo `--cpu` para comprobaciones básicas de generación, aunque advierte que no establece paridad de tareas con Q8.
+- Cabe en GPU de consumo: sí, en Macs con Apple Silicon; no se indica compatibilidad con GPU NVIDIA/AMD para este export concreto (para esas plataformas el autor recomienda GGUF).
+- Opciones de despliegue: MLX (mlx==0.32.5, mlx-lm==0.32.2, transformers==5.26.0) con los scripts `lfm3_mlx.py` y `run_mlx.py` incluidos; para llama.cpp, CPU/GPU, Docker, LM Studio u Ollama el autor remite al export GGUF (Q8_0 o Q6_K).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed | 1,7B | No disponible | lfm1.0 | MLX safetensors | Especializado en memoria de agentes; 1,755 GB |
-| LFM3-1.7B-Hindsight-Unified-v2 (BF16) | 1,7B | No disponible | lfm1.0 | safetensors BF16 | Checkpoint fuente; 3,458 GB; mayor fidelidad |
-| LFM3-1.7B-Hindsight-Unified-v2-GGUF Q8_0 | 1,7B | No disponible | lfm1.0 | GGUF | 1,846 GB; evaluado en los benchmarks del autor |
-| LFM3-1.7B-Hindsight-Unified-v2-MLX-8bit | 1,7B | No disponible | lfm1.0 | MLX safetensors | 1,991 GB; recomendado como primera opción en MLX |
+| LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed (este) | 1.7B | no disponible | MLX 6-bit mixto, 1.755 GB | lfm1.0 | Optimizado para Apple Silicon; 236 MB menos que MLX-8bit |
+| LFM3-1.7B-Hindsight-Unified-v2-MLX-8bit | 1.7B | no disponible | MLX 8-bit, 1.991 GB | lfm1.0 | Recomendado por el autor como primer snapshot a probar |
+| LFM3-1.7B-Hindsight-Unified-v2-GGUF | 1.7B | no disponible | GGUF Q8_0 (1.846 GB) o Q6_K (1.428 GB) | lfm1.0 | Recomendado para llama.cpp, Ollama, LM Studio, Docker |
+| LFM3-1.7B-Hindsight-Unified-v2 (BF16) | 1.7B | no disponible | Safetensors BF16, 3.458 GB | lfm1.0 | Checkpoint fuente para adaptación o conversión |
+| LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16 | 1.7B | no disponible | ONNX BF16, 3.458 GB | lfm1.0 | Para ONNX Runtime en CPU con decoder incluido |
 
-No se dispone de comparación con modelos de memoria de agentes de otros fabricantes (por ejemplo, MemGPT o sistemas basados en embeddings) en la información proporcionada.
+No se dispone de comparativas con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización agresiva puede hacer que un modelo pequeño pierda una habilidad específica aunque su JSON siga siendo válido; el autor recomienda verificar atribución de hablante, correcciones y entradas que no deberían producir hechos antes de usar cuantizaciones menores.
-- El modelo puede proponer hechos incorrectos en Retain; el autor aconseja revisar los hechos propuestos antes de guardarlos.
-- Riesgo de repetición y de fuga de razonamiento (reasoning leakage) en las respuestas; se recomienda repetir prompts y comprobar truncamiento.
-- La concordancia de tokens (257/264) no garantiza la calidad de la memoria; no se ha establecido paridad de tareas con Q8.
-- Idiomas limitados a inglés y portugués; no se garantiza un rendimiento adecuado en castellano.
-- La licencia lfm1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE del repositorio.
-- El modelo requiere mantener juntos el código Python de arquitectura y el tokenizador incluidos; el autor recomienda revisar `lfm3_mlx.py` y `run_mlx.py` antes de ejecutarlos.
-- No se han publicado datos de benchmarks estándar ni de longitud de contexto, lo que dificulta evaluar su idoneidad para conversaciones muy largas.
+- La evaluación de calidad se realizó con GGUF Q8_0, no con este export MLX-6bit-mixed; el autor advierte que la coincidencia de tokens no establece la calidad de memoria.
+- Las cuantizaciones agresivas pueden hacer perder habilidades específicas aunque el JSON parezca correcto; el autor documenta un caso de atribución de hablante que Q8_0 superó y Q4_K_M falló.
+- Para Retain, el autor recomienda revisar los hechos propuestos antes de guardarlos.
+- En la evaluación frente a un modelo fronterizo, el modelo perdió 44 de 200 comparaciones; sus puntos débiles son acortar respuestas y fusionar memorias.
+- Riesgo de fuga de razonamiento y truncamiento al usar el modo thinking; el autor recomienda repetir los prompts y comprobar ambos.
+- Soporte de idiomas limitado a inglés y portugués.
+- La licencia lfm1.0 ("other") puede imponer restricciones para uso comercial; no se detallan los términos en la información disponible.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El modelo está pensado para ejecutarse con los scripts incluidos; el autor recomienda revisar `lfm3_mlx.py` y `run_mlx.py` antes de ejecutarlos y mantener juntos la arquitectura Python y el tokenizador incluidos.
+- No se dispone de información sobre sesgos conocidos ni sobre la longitud de contexto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed
+- Hugging Face (este modelo): https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-6bit-mixed
 - Checkpoint fuente: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2
-- Variante GGUF: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-GGUF
-- Variante MLX-8bit: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-8bit
-- Variante ONNX BF16: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16
+- Export GGUF: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-GGUF
+- Export MLX-8bit: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-8bit
+- Export ONNX BF16: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16
 - Colección Hindsight Unified v2: https://huggingface.co/collections/ytfsic/hindsight-unified-v2-6b1da37e09012bdd9f220a5c
+- Discusiones: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2/discussions
 - Framework Hindsight: https://github.com/hindsightai/hindsight
-- Foro de discusión: https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2/discussions
-- Guía de despliegue: DEPLOYMENT.md (incluida en el repositorio)
-- Ejemplos de peticiones: examples.json (incluido en el repositorio)
-- Papers referenciados: arxiv:2612.00514, arxiv:2512.12818
+- Referencias arXiv citadas en las etiquetas: arxiv:2612.00514 y arxiv:2512.12818

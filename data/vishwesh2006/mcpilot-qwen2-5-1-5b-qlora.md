@@ -2,104 +2,104 @@
 
 ## Resumen
 
-MCPilot es un ajuste fino (fine-tune) del modelo Qwen2.5-1.5B-Instruct, desarrollado por el usuario VIshwesh2006, orientado especificamente al enrutamiento de herramientas MCP (Model Context Protocol) en un unico turno sobre un conjunto de 12 herramientas candidatas. El modelo no busca conversacion general, sino resolver una tarea acotada: dado un contexto y una lista de herramientas, elegir exactamente una o abstenerse, emitiendo un objeto JSON estricto con los campos `tool`, `arguments` y `reason`. Se entrena mediante QLoRA local sobre datos sinteticos deterministas generados por scripts propios.
+MCPilot es un ajuste fino (QLoRA) de `Qwen/Qwen2.5-1.5B-Instruct` orientado a una tarea muy acotada: el enrutamiento de llamadas a herramientas (tool routing) dentro del protocolo MCP (Model Context Protocol). El modelo recibe una petición y debe elegir exactamente una herramienta entre 12 candidatas o abstenerse, emitiendo un único objeto JSON estricto con los campos `tool`, `arguments` y `reason`. Lo publica el usuario VIshwesh2006 en Hugging Face bajo licencia Apache-2.0.
 
-El modelo resulta relevante como ejemplo de especializacion extrema de un LLM pequeno (1.540 millones de parametros) para una tarea de contrato estructurado, con resultados casi perfectos sobre su distribucion sintetica de test (exactitud de herramienta 1.000 en el adaptador QLoRA). Su interes practico radica en que demuestra que un modelo de 1.5B cuantizado en GGUF puede servir de enrutador local de herramientas en una GPU de 4 GB (RTX 3050), con latencias p95 en torno a 0,63 s para Q5_K_M. No obstante, sus propios autores advierten que las metricas reflejan el ajuste a una distribucion sintetica, no trafico MCP real.
+La relevancia de esta ficha es doble. Por un lado, muestra un patrón de especialización extrema: un modelo de 1.5B parámetros ajustado con QLoRA local para una función concreta de agente, con resultados casi perfectos sobre un conjunto de test sintético bloqueado (n=500). Por otro, es un ejemplo útil de las limitaciones de ese tipo de evaluación: los datos son plantillas sintéticas deterministas, por lo que las métricas miden ajuste a esa distribución y no tráfico MCP real. El autor declara explícitamente que el modelo no está pensado para conversación multi-turno, chat general ni ejecución real de herramientas.
 
-La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct (transformer denso), y el artefacto publicado incluye pesos en safetensors y variantes GGUF (Q4_K_M y Q5_K_M). La licencia declarada es Apache-2.0 para el modelo base, aunque la model card senala que las licencias del dataset y de los artefactos deben finalizarse antes de la publicacion publica en Hugging Face.
+El repositorio ocupa 5.3 GB e incluye adaptador LoRA, modelo fusionado en FP16 y variantes GGUF Q4_K_M y Q5_K_M para ejecución local con llama.cpp. El objetivo declarado de despliegue es una demo en una RTX 3050 de 4 GB de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base: Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 (segun safetensors) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) con adaptador QLoRA |
+| Parametros totales | 1.5B (modelo base); el recuento del repositorio no está verificado |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M y Q5_K_M publicados; adaptador QLoRA (4-bit) y modelo fusionado en FP16 |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q5_K_M; modelo fusionado en FP16; adaptador QLoRA |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (modelo base); codigo del repositorio MIT; licencias de dataset y artefactos pendientes de finalizar |
-| Formato de pesos | safetensors y GGUF |
+| Licencia | Apache-2.0 (modelo base y artefacto); código del repositorio MIT |
+| Formato de pesos | safetensors (adaptador y fusionado) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer denso de 1.540 millones de parametros. Sobre esa base se aplica un ajuste QLoRA local (cuantizacion de 4 bits durante el entrenamiento) para especializarlo en una unica tarea: seleccionar una herramienta entre 12 candidatas o abstenerse, y devolver un JSON estricto con `tool`, `arguments` y `reason`. Existe un modelo de respaldo (Qwen2.5-0.5B-Instruct) previsto por si el de 1.5B no completaba la ejecucion local de prueba, aunque los resultados publicados corresponden al de 1.5B.
+El modelo parte de `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de 1.5B parámetros, y se ajusta mediante QLoRA local. El autor menciona un modelo base alternativo, `Qwen/Qwen2.5-0.5B-Instruct`, si el de 1.5B no completa la ejecución de prueba local. El flujo de exportación documentado es: adaptador LoRA, fusión a 16 bits, conversión a GGUF Q4_K_M y Q5_K_M, y despliegue con llama.cpp.
 
-Los datos de entrenamiento son sinteticos y deterministas, generados por `scripts/generate_data.py` y validados por `scripts/validate_data.py`; la model card remite a `data/processed/data_card.md` para el detalle de composicion. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable no esta en la arquitectura, sino en el pipeline de exportacion: adaptador LoRA, fusion a 16 bits, conversion a GGUF Q4_K_M/Q5_K_M, comparacion en validacion y congelacion de la variante de demo antes de puntuar una unica vez el test bloqueado.
+Los datos de entrenamiento son sintéticos y deterministas, generados por `scripts/generate_data.py` y validados por `scripts/validate_data.py` (ver `data/processed/data_card.md`). No se indica el número de tokens de entrenamiento ni la composición detallada del dataset más allá de esa descripción. La evaluación se realiza sobre un test bloqueado de n=500 con 350 ejemplos vistos, 75 de "sin herramienta" y 75 de herramientas no vistas. El autor documenta 9 registros de eventos cuestionables en `docs/review.md`. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Enrutamiento de herramientas MCP en un unico turno sobre 12 herramientas candidatas.
-- Seleccion de exactamente una herramienta o abtencion explicita (casos "no-tool").
-- Emision de un objeto JSON estricto con `tool`, `arguments` y `reason`.
-- Cumplimiento de contrato de salida (contract valid) medido en el conjunto de test.
-- Razonamiento acotado para justificar la eleccion de herramienta (campo `reason`).
-- Ejecucion local en llama.cpp sobre GPU de 4 GB.
-- No soporta conversacion multi-turno, chat general, ejecucion real de herramientas ni comandos de shell (fuera de alcance declarado).
-- Capacidades multilingues: no disponibles.
+- Enrutamiento de herramientas: selecciona exactamente una herramienta entre 12 candidatas o se abstiene.
+- Salida estructurada: emite un objeto JSON estricto con `tool`, `arguments` y `reason`.
+- Abstención explícita cuando ninguna herramienta es adecuada (categoría "no-tool" del test).
+- Generalización limitada a herramientas no vistas (75 ejemplos en el test bloqueado).
+- Integración con llama.cpp para inferencia local en GPU de gama baja.
+- No soporta conversación multi-turno, chat general, ejecución real de herramientas ni comandos de shell.
+- No se documentan capacidades de visión, audio, razonamiento multi-paso ni tool calling en sentido amplio.
 
 ## Casos de uso
 
-- Enrutador local de herramientas en agentes MCP: dado un contexto y un catalogo de 12 herramientas, el modelo elige la herramienta y los argumentos en un unico paso, lo que encaja en pipelines de agentes que delegan la seleccion en un modelo pequeno y barato.
-- Despliegue en hardware de gama baja: al caber en GGUF Q5_K_M en una RTX 3050 de 4 GB con p95 de 0,631 s, permite montar un enrutador de herramientas en equipos de escritorio o estaciones sin GPU de datacenter.
-- Filtrado y abtencion en produccion: el modelo aprende a abstenerse cuando ninguna herramienta es adecuada, util para evitar llamadas erroneas en sistemas con catalogo fijo de acciones.
-- Prototipado de asistentes con contrato JSON: sirve como base para validar un esquema de salida estricto (`tool`, `arguments`, `reason`) antes de escalar a modelos mayores.
-- Demostraciones y docencia sobre QLoRA y exportacion GGUF: el repositorio documenta el camino adaptador, fusion, cuantizacion y evaluacion, util como referencia de pipeline completo.
-- Evaluacion comparativa de enrutadores: sus metricas sobre test bloqueado (exactitud, exact call, contract valid, argument F1) permiten contrastar enrutadores pequenos frente a modelos frontier via API en la misma tarea.
-- Enrutamiento en entornos con restricciones de coste: al no tener coste por llamada de API en servicio local, es adecuado para volumen alto de selecciones de herramienta donde la latencia y el coste de API serian limitantes.
+- Enrutador de herramientas en un agente MCP local: el modelo recibe la descripción de la petición y las 12 herramientas candidatas y devuelve la llamada JSON; encaja en un pipeline donde el agente principal delega la selección de herramienta en un modelo pequeño y barato.
+- Demo en hardware de consumo: con GGUF Q5_K_M corre en una RTX 3050 de 4 GB con latencia p95 de 0.631 s en el test, lo que permite prototipar agentes MCP sin coste por llamada de API.
+- Filtro de abstención en producción: la categoría "no-tool" del test (75 ejemplos) valida que el modelo se abstiene cuando ninguna herramienta aplica, útil como primera capa antes de invocar herramientas reales.
+- Evaluación de pipelines de datos sintéticos: sirve como caso de estudio de cómo un SFT con plantillas deterministas alcanza métricas casi perfectas y por qué eso no garantiza rendimiento en tráfico real.
+- Clasificación de intenciones con salida JSON estricta: el contrato de salida (`tool`, `arguments`, `reason`) es directamente parseable por un orquestador, lo que simplifica la integración en servicios backend.
+- Comparación de cuantizaciones en despliegue: el repositorio incluye Q4_K_M, Q5_K_M y FP16 con métricas de precisión y latencia, útil para decidir el compromiso entre tamaño y exactitud en un entorno concreto.
+- Base para ajustes posteriores: al ser un adaptador QLoRA sobre Qwen2.5-1.5B-Instruct con licencia Apache-2.0, se puede reutilizar como punto de partida para dominios de herramientas propios.
 
 ## Benchmarks y rendimiento
 
-Test bloqueado (n=500; 350 vistos, 75 no-tool, 75 no vistos):
+Test bloqueado (n=500; 350 vistos, 75 sin herramienta, 75 no vistos):
 
 | Modelo | Tool accuracy | Exact call | Contract valid | Argument F1 |
 |---|---:|---:|---:|---:|
 | Base Qwen2.5-1.5B (4-bit) | 0.046 | 0.044 | 0.046 | 0.113 |
 | Base + Outlines | 0.236 | 0.200 | 0.274 | 0.313 |
-| Frontier gratuito via OpenRouter | 0.758 | 0.734 | 0.758 | 0.810 |
-| Adaptador QLoRA | 1.000 | 0.970 | 1.000 | 0.951 |
-| Fusionado FP16 | 1.000 | 0.964 | 1.000 | 0.946 |
+| Free frontier via OpenRouter | 0.758 | 0.734 | 0.758 | 0.810 |
+| QLoRA adapter | 1.000 | 0.970 | 1.000 | 0.951 |
+| Merged FP16 | 1.000 | 0.964 | 1.000 | 0.946 |
 | GGUF Q5_K_M | 1.000 | 0.964 | 1.000 | 0.941 |
 | GGUF Q4_K_M | 0.998 | 0.950 | 0.998 | 0.933 |
 
-Validacion (n=500): Q5_K_M seleccionado como variante de demo con tool accuracy 0.998 y exact 0.988, frente a Q4 con 0.992 y 0.978. En test, Q5 no altera tool accuracy ni exact call respecto al FP16 fusionado; Q4 pierde 0,2 y 1,4 puntos respectivamente.
+Validación (n=500) para elegir la variante de demo: Q5_K_M obtiene tool accuracy 0.998 y exact 0.988; Q4_K_M obtiene 0.992 y 0.978. Frente al modelo fusionado en FP16 sobre el test, Q5 no cambia tool accuracy ni exact call (0.0 puntos) y Q4 pierde 0.2 y 1.4 puntos respectivamente.
 
-Latencia (prediccion por fichero, concurrencia 1, RTX 3050): Q5 test p95 0,631 s; Q4 test p95 0,711 s; FP16 fusionado test p95 1,188 s.
+Latencia sobre el test (concurrencia 1, RTX 3050): Q5 p95 0.631 s, Q4 p95 0.711 s, FP16 fusionado p95 1.188 s. El autor indica que el servicio local no tiene coste por llamada de API.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M y Q5_K_M caben en 4 GB (probado en RTX 3050); el modelo fusionado en FP16 requiere mas memoria que las variantes cuantizadas (no se especifica cifra exacta).
-- GPU recomendadas: RTX 3050 (4 GB) validada para la demo; cualquier GPU consumer con 4 GB o mas deberia poder ejecutar las variantes GGUF.
-- Cabe en GPU consumer: si, en RTX 3050 y superiores con al menos 4 GB.
-- Opciones de despliegue: llama.cpp para las variantes GGUF; el adaptador QLoRA y el modelo fusionado FP16 requieren un stack de inferencia estandar (no detallado en la informacion disponible).
-- Latencia: p95 de 0,631 s (Q5) y 0,711 s (Q4) en RTX 3050 con concurrencia 1; sin coste por llamada de API en servicio local.
-- Throughput: no disponible.
+- VRAM estimada: el autor declara ejecución en una RTX 3050 de 4 GB con GGUF Q5_K_M y Q4_K_M; el modelo fusionado en FP16 requiere más memoria (no se especifica la cifra exacta).
+- GPU recomendadas: RTX 3050 de 4 GB como mínimo declarado para la demo; GPUs consumer superiores (RTX 3060, 4060, 4090) son compatibles por tamaño, aunque no se documentan mediciones.
+- Cabe en GPU consumer: sí, según el autor, en una RTX 3050 de 4 GB con cuantización GGUF.
+- Opciones de despliegue: llama.cpp (flujo documentado: LoRA, fusión FP16, GGUF Q4_K_M/Q5_K_M, llama.cpp). No se documentan vLLM, Ollama ni TGI.
+- Latencia y throughput: p95 de 0.631 s (Q5), 0.711 s (Q4) y 1.188 s (FP16) con concurrencia 1 en RTX 3050. No se proporciona throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool accuracy (test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool accuracy (test del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MCPilot Qwen2.5-1.5B QLoRA | 1.540 M | no disponible | 1.000 | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-1.5B-Instruct base (4-bit) | 1.540 M | no disponible | 0.046 | Apache-2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct + Outlines | 1.540 M | no disponible | 0.236 | Apache-2.0 | Hugging Face |
-| Frontier gratuito via OpenRouter | no disponible | no disponible | 0.758 | no disponible | API |
+| MCPilot Qwen2.5-1.5B QLoRA | 1.5B | no disponible | 1.000 (Q5) | Apache-2.0 | Hugging Face, GGUF y safetensors |
+| Qwen2.5-1.5B-Instruct base (4-bit) | 1.5B | no disponible | 0.046 | Apache-2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct + Outlines | 1.5B | no disponible | 0.236 | Apache-2.0 | Hugging Face |
+| Free frontier via OpenRouter | no disponible | no disponible | 0.758 | según proveedor | API OpenRouter |
 
-La comparativa se limita a los modelos evaluados en la model card; no se dispone de datos de otros enrutadores especializados comparables en la informacion proporcionada.
+La comparativa se limita a los modelos incluidos en la evaluación del autor. No se dispone de datos de otros modelos de enrutamiento de herramientas de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las metricas casi perfectas miden el ajuste a una distribucion sintetica generada por plantillas, no el rendimiento sobre trafico MCP real.
-- La revision humana de los 500 ejemplos de test sigue pendiente.
-- El modelo esta fuera de alcance para conversacion multi-turno, chat general, ejecucion real de herramientas o comandos de shell y decisiones de alto riesgo.
-- No se deben usar descripciones de herramientas no confiables en produccion sin sandboxing adicional.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el contrato JSON estricto mitiga parcialmente la salida invalida, pero no garantiza argumentos correctos fuera de la distribucion de entrenamiento.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencias: el modelo base es Apache-2.0 y el codigo MIT, pero las licencias del dataset y de los artefactos deben finalizarse antes de la publicacion publica; conviene verificar antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
+- Los datos de entrenamiento y test son sintéticos y generados por plantillas deterministas; las métricas casi perfectas miden ajuste a esa distribución, no rendimiento en tráfico MCP real.
+- El modelo no está diseñado para conversación multi-turno, chat general ni ejecución real de herramientas o comandos de shell.
+- No debe usarse para decisiones de alto impacto.
+- Las descripciones de herramientas no confiables en producción requieren sandboxing adicional según el autor.
+- No se documentan sesgos conocidos, pero al derivar de Qwen2.5-1.5B-Instruct hereda los del modelo base, no evaluados aquí.
+- Riesgo de alucinación en argumentos: el Argument F1 en Q5 es 0.941, no 1.000, por lo que los argumentos generados pueden ser incorrectos aunque la herramienta elegida sea correcta.
+- Restricciones de licencia: el modelo base y el artefacto son Apache-2.0 y el código del repositorio es MIT, pero el autor advierte que las licencias del dataset y del artefacto deben finalizarse antes de la subida pública a Hugging Face.
+- El recuento de parámetros del repositorio no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- No se documentan idiomas soportados ni longitud de contexto.
+- El repositorio incluye 9 registros de eventos cuestionables documentados en `docs/review.md`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VIshwesh2006/mcpilot-qwen2.5-1.5b-qlora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Modelo de respaldo: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Modelo base alternativo: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

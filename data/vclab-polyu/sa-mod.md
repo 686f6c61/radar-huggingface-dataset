@@ -2,90 +2,87 @@
 
 ## Resumen
 
-SA-MoD (Sparsity-Adaptive Mixture-of-Depth) es un conjunto de checkpoints para el modelo vision-lenguaje Qwen3.5-4B, desarrollado por el VCLab de la Universidad Politecnica de Hong Kong (PolyU). El modelo aplica un marco de post-entrenamiento de una sola etapa que aprende enrutamiento de tokens visuales por capas y adaptado al contenido, mediante una transicion progresiva de denso a disperso. El objetivo es reducir el coste computacional de los modelos vision-lenguaje descartando tokens visuales redundantes sin degradar la calidad de la respuesta.
+SA-MoD (Sparsity-Adaptive Mixture-of-Depth) es un framework de post-entrenamiento de una sola etapa desarrollado por VCLab-PolyU que convierte el modelo base Qwen/Qwen3.5-4B en un vision-language model (VLM) eficiente mediante enrutamiento adaptativo al contenido de tokens visuales capa a capa. El repositorio publica tres checkpoints: dos para imagen (retencion objetivo del 5 % y del 25 % de tokens visuales) y uno para video (retencion del 10 %).
 
-La propuesta combina tres mecanismos tecnicos: Parameterized Thresholding Mechanism, RouterNorm y Density-aware Regularization, todo ello bajo On-Policy Distillation con Online Hidden-State Alignment (OHiSA). El modelo parte de Qwen/Qwen3.5-4B y se distribuye en tres variantes: imagen con retencion del 5% y del 25% de tokens visuales, y video con retencion del 10%.
+La propuesta tecnica combina un mecanismo de umbralizacion parametrizado, RouterNorm y regularizacion consciente de densidad, todo bajo destilacion on-policy con Online Hidden-State Alignment (OHiSA). El objetivo es reducir el coste computacional de los VLM sin degradar el rendimiento, algo relevante ahora que los modelos multimodales de 4B parametros se despliegan en produccion con presupuestos de latencia y VRAM ajustados.
 
-Es relevante porque aborda uno de los cuellos de botella principales de los VLM de contexto largo: la explosion del numero de tokens visuales en imagenes de alta resolucion y secuencias de video. Al retener solo una fraccion de esos tokens, se reduce la carga de atencion y memoria en inferencia manteniendo el backbone de 4B parametros y la licencia permisiva Apache 2.0.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con la libreria transformers y con endpoints. El repositorio ocupa 31,1 GB e incluye los tres checkpoints como subcarpetas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (Qwen3.5-4B) con Mixture-of-Depth adaptativo a la dispersion |
+| Arquitectura | Vision-language model sobre Qwen3.5-4B con Mixture-of-Depth (enrutamiento adaptativo de tokens visuales por capa) |
 | Parametros totales | 4B (heredados del modelo base Qwen3.5-4B) |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es un MoE clasico; el enrutamiento es de profundidad por token visual) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-SA-MoD es un framework de post-entrenamiento de una sola etapa sobre el VLM Qwen3.5-4B. Introduce enrutamiento de tokens visuales por capas (layer-wise) que se adapta al contenido de cada muestra: en lugar de procesar todos los tokens visuales en todas las capas, el modelo aprende que fraccion de tokens conservar en cada nivel. La transicion es progresiva, de denso a disperso, guiada por un Parameterized Thresholding Mechanism que fija umbrales aprendibles, RouterNorm para estabilizar el enrutador y Density-aware Regularization para controlar la tasa global de retencion.
+SA-MoD parte de Qwen/Qwen3.5-4B y aplica un esquema de Mixture-of-Depth sobre los tokens visuales: en lugar de procesar todos los tokens de imagen o video en todas las capas, el modelo aprende a enrutar dinamicamente cada token visual a traves de un subconjunto de capas segun su contenido. El entrenamiento se realiza en una unica etapa de post-entrenamiento con una transicion progresiva de denso a disperso, apoyada en tres componentes: Parameterized Thresholding Mechanism (umbral adaptativo para decidir que tokens se omiten), RouterNorm (normalizacion del router para estabilizar el enrutamiento) y Density-aware Regularization (penalizacion que controla la tasa de retencion efectiva).
 
-El entrenamiento emplea On-Policy Distillation con Online Hidden-State Alignment (OHiSA): el modelo disperso se alinea con las representaciones ocultas de un profesor denso sobre sus propias trayectorias generadas, lo que reduce el sesgo de distribucion tipico de la destilacion offline. Los datos de entrenamiento son SA-MoD-Image-25K (25.000 muestras de imagen) y SA-MoD-Video-16K (16.000 muestras de video), publicados como SA-MoD-41K en Hugging Face. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni la composicion detallada del dataset.
+El proceso se supervisa con On-Policy Distillation y Online Hidden-State Alignment (OHiSA), que alinean los estados ocultos del estudiante disperso con los del modelo denso durante la generacion. Los datos de entrenamiento son SA-MoD-Image-25K para los checkpoints de imagen y SA-MoD-Video-16K para el de video, ambos publicados en Hugging Face. No se documenta en la informacion disponible el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Comprension de imagen y texto (pipeline image-text-to-text) con generacion de respuestas en lenguaje natural.
-- Comprension de video en la variante `Qwen3.5-4B-SAMoD-Video-R10`.
-- Razonamiento multimodal con reduccion adaptativa de tokens visuales: el modelo decide dinamicamente cuantos tokens visuales procesar por capa.
-- Tres niveles de agresividad en la retencion de tokens visuales (5%, 10% y 25%) segun el checkpoint elegido.
-- Capacidades heredadas del backbone Qwen3.5-4B (generacion de texto, razonamiento, codigo), aunque la model card no las detalla explicitamente.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto condicionada a imagen (pipeline image-text-to-text) y a video en el checkpoint correspondiente.
+- Razonamiento multimodal y respuesta a preguntas visuales (VQA) sobre el modelo base Qwen3.5-4B.
+- Enrutamiento adaptativo de tokens visuales con tasas de retencion configurables por checkpoint (5 %, 10 % y 25 %), lo que permite ajustar el compromiso entre coste y precision.
+- Procesamiento de video en el checkpoint Qwen3.5-4B-SAMoD-Video-R10 con retencion del 10 % de tokens visuales.
+- Capacidades heredadas del modelo base Qwen3.5-4B (generacion de texto, codigo, matematicas y multilingueismo), aunque no se detallan explicitamente en la model card.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de imagenes de alta resolucion en produccion: la variante Image-R05 procesa solo el 5% de los tokens visuales, lo que permite servir documentos escaneados, capturas de pantalla o radiografias con mucho menor coste de atencion y memoria.
-- Procesamiento de video a gran escala: el checkpoint Video-R10 retiene el 10% de los tokens visuales, adecuado para resumen de video, deteccion de eventos o moderacion de contenido en pipelines donde el coste por frame es critico.
-- Despliegue en hardware limitado: al reducir el numero de tokens visuales procesados, el modelo puede ejecutarse en GPUs con menos VRAM que un VLM denso equivalente de 4B, manteniendo la calidad gracias a la destilacion on-policy.
-- Asistentes multimodales de atencion al cliente: el modelo puede gestionar conversaciones con imagenes adjuntas (capturas, fotos de producto) reduciendo el coste por turno en entornos de alto volumen.
-- Extraccion de informacion de documentos: la retencion selectiva de tokens visuales es util para OCR-assisted QA, donde gran parte de la imagen es fondo redundante.
-- Investigacion en eficiencia de VLM: los checkpoints sirven como referencia reproducible para estudiar enrutamiento adaptativo de tokens y destilacion on-policy en modelos vision-lenguaje.
-- Prototipado de agentes multimodales: la licencia Apache 2.0 y el formato safetensors compatible con transformers facilitan la integracion en stacks de investigacion y productos comerciales.
+- Atencion al cliente con imagenes adjuntas: el checkpoint Image-R25 mantiene el 25 % de los tokens visuales, suficiente para interpretar capturas de pantalla o fotos de producto en conversaciones multi-turno con un coste de inferencia reducido frente al modelo denso.
+- Analisis de documentos escaneados en pipelines de back office: el checkpoint Image-R05 (5 % de retencion) es adecuado para clasificacion y extraccion de campos en documentos donde el texto domina y el detalle visual es secundario.
+- Moderacion de contenido visual a escala: con retencion del 5 % el modelo puede procesar grandes volumenes de imagenes en lotes con menor huella de VRAM, filtrando casos que luego se revisan con el checkpoint denso o con R25.
+- Analisis de video para vigilancia o monitorizacion industrial: el checkpoint Video-R10 procesa frames reteniendo solo el 10 % de tokens visuales, lo que hace viable la inferencia sobre clips en GPUs de gama media.
+- Asistente de accesibilidad que describe imagenes y videos: el checkpoint R25 ofrece un equilibrio razonable entre fidelidad descriptiva y latencia para aplicaciones interactivas.
+- Evaluacion comparativa de eficiencia en investigacion: los tres checkpoints permiten medir el impacto de la tasa de retencion sobre benchmarks VLM sin reentrenar, util para estudiar el compromiso precision-coste en Mixture-of-Depth.
+- Despliegue en endpoints compatibles: el tag endpoints_compatible indica que los pesos pueden servirse en infraestructura de inferencia gestionada sin conversiones adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio de GitHub y al paper para las instrucciones de evaluacion, pero no incluye tablas de resultados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un backbone de 4B en precision bf16 requiere aproximadamente 8 GB solo para los pesos, mas la cache KV y los tokens visuales retenidos; la reduccion de tokens visuales disminuye la parte correspondiente a la atencion.
-- GPU recomendadas: no especificadas en la informacion disponible. Por tamano del backbone, una GPU con 16-24 GB (RTX 4090, A10G, L4) seria suficiente para bf16; A100/H100 para mayor throughput.
-- Cabe en GPU de consumo: previsiblemente si en GPUs de 24 GB (RTX 3090/4090) en bf16, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: transformers (libreria declarada en la model card). No se confirman vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La propuesta del modelo es precisamente reducir el coste de atencion sobre tokens visuales, pero no se publican cifras concretas.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un modelo de 4B parametros en bfloat16 requiere aproximadamente 8-9 GB de VRAM solo para pesos, mas la cache KV y los tokens visuales; en cuantizacion de 8 bits rondaria 5-6 GB y en 4 bits unos 3-4 GB, aunque el repositorio no publica variantes cuantizadas.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria en GPUs consumer de gama alta (RTX 4090, RTX 3090) en bfloat16 y en GPUs de datacenter (A100, H100) para servir en produccion.
+- Cabe en GPU consumer: probablemente si en RTX 4090/3090 con bfloat16 o cuantizacion, aunque no esta confirmado en la documentacion.
+- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible. El beneficio de SA-MoD es precisamente reducir el coste de procesar tokens visuales, pero no se publican cifras de speedup en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque de eficiencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SA-MoD (Qwen3.5-4B) | 4B | no disponible | Mixture-of-Depth adaptativo con retencion del 5-25% de tokens visuales | Apache 2.0 | Hugging Face (VCLab-PolyU/SA-MoD) |
-| Qwen3.5-4B (base) | 4B | no disponible | VLM denso, sin enrutamiento de tokens | no disponible en la informacion proporcionada | Hugging Face (Qwen/Qwen3.5-4B) |
-| Alternativas de VLM eficiente de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SA-MoD (Qwen3.5-4B-SAMoD) | 4B | no disponible | VLM con Mixture-of-Depth y retencion adaptativa de tokens visuales | Apache 2.0 | Hugging Face (VCLab-PolyU/SA-MoD) |
+| Qwen3.5-4B (modelo base) | 4B | no disponible | VLM denso de referencia | Apache 2.0 (segun el modelo base) | Hugging Face (Qwen/Qwen3.5-4B) |
+| Alternativas VLM de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa.
+La comparativa directa mas relevante es contra el propio Qwen3.5-4B denso, del que SA-MoD es un post-entrenamiento; no se dispone de datos de rendimiento para cuantificar la diferencia.
 
 ## Limitaciones y advertencias
 
-- Al retener solo el 5% de los tokens visuales, la variante Image-R05 puede perder informacion en imagenes con detalles finos distribuidos (texto pequeno, objetos multiples); conviene validar la tarea concreta antes de desplegarla.
-- La model card no documenta sesgos conocidos ni evaluaciones de robustez; se heredan los sesgos del backbone Qwen3.5-4B y del dataset SA-MoD-41K, no auditados en la informacion disponible.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; como todo VLM, puede generar descripciones no fundamentadas, especialmente cuando la retencion de tokens es muy agresiva.
-- Idiomas soportados: no disponibles. No se confirma el soporte multilingue mas alla del backbone.
-- Contexto maximo: no disponible; limita la planificacion de casos de uso con documentos o videos largos.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3.5-4B conviene revisar los terminos del modelo base por si imponen condiciones adicionales.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta; es un modelo reciente (creado en noviembre de 2026) con poca validacion externa.
-- El paper referenciado en la model card apunta a un identificador arXiv placeholder (`XXXX.XXXXX`), por lo que la publicacion no esta confirmada.
-- No se documentan instrucciones de cuantizacion ni pesos GGUF; el despliegue en entornos de bajos recursos requeriria conversion adicional.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar el modelo base Qwen3.5-4B, es previsible que arrastre los sesgos de este, pero no se documentan.
+- Riesgo de alucinacion: no cuantificado. La retencion agresiva de tokens visuales (5 %) puede degradar la fidelidad en tareas que requieren detalle fino, aunque no se aportan datos al respecto.
+- Limitaciones de contexto o idioma: no se especifica longitud de contexto ni lista de idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
+- Caveats para produccion: el modelo depende de codigo de entrenamiento y evaluacion publicado en el repositorio GitHub del autor; la carga puede requerir versiones especificas de transformers compatibles con qwen3_5. No hay variantes cuantizadas oficiales ni datos de latencia publicados. El numero de descargas es 0 en el momento de la consulta, lo que indica un modelo recien publicado y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VCLab-PolyU/SA-MoD
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Paper en arXiv: https://arxiv.org/abs/2611.36226
+- Paper en Hugging Face: https://huggingface.co/papers/2611.36226
+- Repositorio GitHub: https://github.com/PolyU-VCLab/SA-MoD
 - Dataset de entrenamiento: https://huggingface.co/datasets/VCLab-PolyU/SA-MoD-41K
-- Codigo: https://github.com/PolyU-VCLab/SA-MoD
-- Paper (referencia placeholder en la model card): https://arxiv.org/abs/XXXX.XXXXX
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

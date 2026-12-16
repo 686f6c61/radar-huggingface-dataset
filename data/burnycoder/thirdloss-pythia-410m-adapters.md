@@ -2,49 +2,51 @@
 
 ## Resumen
 
-BurnyCoder/thirdloss-pythia-410m-adapters es un conjunto de adaptadores LoRA (PEFT) entrenados sobre el modelo base EleutherAI/pythia-410m, un transformer decoder-only de 410 millones de parametros desarrollado por EleutherAI. El repositorio no contiene un modelo completo, sino un conjunto de adaptadores almacenados bajo el directorio `runs`, cada uno con sus pesos, tokenizer, estado de reanudacion y puntuaciones en formato legible por maquina. El autor lo presenta como parte de un estudio sobre la "tercera derivada" de la funcion de perdida, en el marco de una investigacion sobre el penalizacion de cambios rapidos en la curvatura de la perdida durante el entrenamiento.
+`BurnyCoder/thirdloss-pythia-410m-adapters` es un repositorio de adaptadores LoRA (PEFT) entrenados sobre el modelo base `EleutherAI/pythia-410m`, un transformer autoregresivo de 410 millones de parametros desarrollado por EleutherAI. El repositorio no contiene un modelo completo, sino un conjunto de runs experimentales: cada run incluye una tarjeta con sus metricas de prediccion y mediciones de "flatness", y los modelos ajustados anaden pesos, tokenizador y estado de entrenamiento reanudable.
 
-El interes del artefacto es fundamentalmente experimental: no se trata de un modelo listo para produccion, sino de un material reproducible para estudiar tecnicas de regularizacion basadas en derivadas superiores de la loss. La model card remite a un repositorio de GitHub con la guia de estudio y reproduccion, lo que sugiere que el objetivo es la investigacion abierta mas que el despliegue.
+El proyecto forma parte de un estudio denominado `thirdloss`, orientado a comparar variantes de adaptadores QKV LoRA y medir propiedades de la superficie de perdida (flatness) frente a lineas base. El corpus preparado para el estudio son resumenes de articulos de arXiv de 2024, lo que sugiere un uso experimental y de investigacion mas que un modelo listo para produccion.
 
-La informacion disponible es muy escasa: no hay datos sobre el dataset de entrenamiento, hiperparametros, resultados de benchmarks ni licencia. Cualquier evaluacion practica debe hacerse a partir del modelo base Pythia-410m, cuyas caracteristicas si estan documentadas publicamente.
+Su relevancia es limitada fuera del ambito del estudio: se trata de un artefacto de investigacion con 0 descargas y 1 like en el momento de la consulta, sin licencia declarada y sin datos de benchmarks publicados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre transformer decoder-only (EleutherAI/pythia-410m) |
-| Parametros totales | No disponible (adaptadores LoRA; el modelo base tiene 410M) |
+| Arquitectura | Transformer autoregresivo (GPT-NeoX) del modelo base Pythia-410M, con adaptadores LoRA PEFT en las proyecciones QKV |
+| Parametros totales | 410 millones en el modelo base; numero de parametros del adaptador no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en el repo (el modelo base Pythia-410m soporta 2048 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible en la informacion proporcionada (Pythia-410M usa 2048 tokens en su configuracion estandar, dato no confirmado en esta ficha) |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; la cuantizacion depende del despliegue) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptadores PEFT), con tokenizer y estado de reanudacion por run |
+| Formato de pesos | Safetensors (adaptadores PEFT/LoRA); tamano del repo 0,3 GB |
+| Modelo base | EleutherAI/pythia-410m |
+| Libreria | PEFT |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Pythia-410m, un transformer decoder-only de la suite Pythia de EleutherAI, disenado para estudios de interpretabilidad y entrenamiento. Sobre el se aplican adaptadores LoRA mediante la libreria PEFT, lo que permite entrenar un numero reducido de parametros adicionales sin modificar los pesos originales. El repositorio organiza los resultados en directorios dentro de `runs`, cada uno con su propia model card, pesos, tokenizer y puntuaciones.
+El modelo subyacente es Pythia-410M, un transformer decoder-only de la familia Pythia de EleutherAI, disenado para estudios de interpretabilidad y escalado. Sobre el se aplican adaptadores LoRA de bajo rango en las matrices de proyeccion QKV (query, key, value), lo que permite ajustar el modelo con un coste de parametros muy reducido respecto al modelo completo.
 
-La innovacion declarada por el autor es el uso de una penalizacion basada en la tercera derivada de la funcion de perdida, orientada a evitar cambios rapidos en la curvatura de la loss durante el entrenamiento. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni los hiperparametros concretos de los adaptadores. La model card remite al repositorio de GitHub del autor para la guia de reproduccion.
+El entrenamiento se realizo sobre un corpus preparado de resumenes de arXiv de 2024 (`BurnyCoder/thirdloss-arxiv-abstracts-2024`), segun se indica en la model card. El objetivo del repositorio no es solo publicar el adaptador, sino documentar cada run con sus puntuaciones de prediccion y mediciones de flatness de la superficie de perdida, lo que apunta a un estudio comparativo de variantes de LoRA y lineas base. No se dispone de informacion sobre numero de tokens de entrenamiento, hiperparametros, uso de RLHF/DPO ni innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Generacion de texto en ingles, heredada del modelo base Pythia-410m.
-- Razonamiento basico y completado de texto a pequena escala (410M de parametros).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documentan modos especiales (thinking, vision, audio).
-- El artefacto esta orientado a experimentacion con regularizacion de la loss, no a uso general.
+- Generacion de texto autoregresiva en ingles, heredada del modelo base Pythia-410M.
+- Ajuste especifico al dominio de resumenes de articulos cientificos de arXiv (2024), segun el corpus declarado.
+- Capacidad de reanudar el entrenamiento gracias al estado incluido en cada run.
+- Soporte de carga mediante la libreria PEFT sobre el modelo base.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Capacidades multilingues no documentadas; el unico idioma declarado es ingles.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de regularizacion: los adaptadores y el estado de reanudacion permiten replicar el estudio de penalizacion de cambios de curvatura de la loss descrito en el repositorio del autor.
-- Investigacion sobre derivadas superiores de la funcion de perdida: sirve como material de partida para comparar tecnicas de regularizacion en modelos pequenos antes de escalar a modelos mayores.
-- Docencia y formacion: un modelo de 410M con adaptadores LoRA es adecuado para practicas de fine-tuning y analisis de curvas de perdida en entornos con recursos limitados.
-- Experimentos de interpretabilidad: al partir de Pythia, suite disenada para interpretabilidad, los adaptadores permiten estudiar cambios en representaciones internas tras el entrenamiento con la penalizacion propuesta.
-- Pruebas de pipelines PEFT: util para validar flujos de carga de adaptadores, tokenizer y estados de reanudacion con la libreria PEFT.
-- Generacion de texto de baja latencia en ingles: el modelo base de 410M puede ejecutarse en CPU o GPU consumer para tareas simples de completado, aunque los adaptadores no estan validados para produccion.
+- Investigacion sobre superficies de perdida: el repositorio permite reproducir y comparar mediciones de flatness entre variantes de LoRA QKV y lineas base, usando las tarjetas de cada run.
+- Estudio de adaptadores de bajo rango: util para analizar como afecta el rango y la configuracion de LoRA en las proyecciones QKV al rendimiento en un modelo pequeno como Pythia-410M.
+- Experimentos de resumen de articulos cientificos: el adaptador se entreno sobre resumenes de arXiv de 2024, por lo que puede emplearse en tareas experimentales de generacion o continuacion de texto cientifico en ingles.
+- Reproducibilidad de entrenamiento: el estado reanudable incluido en cada run permite retomar experimentos y verificar resultados en entornos de investigacion.
+- Docencia y formacion: ejemplo practico de flujo PEFT/LoRA con modelo base pequeno (410M) y repo ligero (0,3 GB), adecuado para laboratorios con recursos limitados.
+- Exploracion via Space: el enlace al explorer del autor permite inspeccionar resultados de los runs sin descargar los pesos.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 410M en fp16 requiere aproximadamente 0,8-1 GB de VRAM; en 8 bits, alrededor de 0,5 GB; en 4 bits, menos de 0,5 GB. Los adaptadores LoRA anaden una huella minima.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien es viable en CPU para inferencia por lotes pequenos.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: al ser adaptadores PEFT, requiere cargar el modelo base con transformers y PEFT; para GGUF habria que fusionar los adaptadores y convertir los pesos, no incluido en el repo. vLLM y TGI no soportan adaptadores PEFT de forma directa sin fusion.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el modelo base Pythia-410M en precision completa (fp32) ocupa aproximadamente 1,6 GB; en fp16/bf16 alrededor de 0,8 GB; en cuantizacion de 8 bits o 4 bits, por debajo de 0,5 GB. Los adaptadores LoRA anaden una cantidad marginal de memoria.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en CPU para inferencia puntual.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU.
+- Opciones de despliegue: carga mediante PEFT + Transformers; para servirlo como modelo fusionado (merge de LoRA) puede usarse vLLM, TGI o llama.cpp tras conversion a GGUF. Ollama es viable una vez fusionado y convertido.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BurnyCoder/thirdloss-pythia-410m-adapters | Adaptadores LoRA sobre 410M | No disponible (base: 2048) | No disponible | Hugging Face |
-| EleutherAI/pythia-410m | 410M | 2048 | Apache 2.0 | Hugging Face |
-| EleutherAI/pythia-1b | 1B | 2048 | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B | 1,1B | 2048 | Apache 2.0 | Hugging Face |
-
-La comparativa se limita al modelo base y a alternativas de la misma familia o tamano; no hay datos de rendimiento de los adaptadores para comparar resultados.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| BurnyCoder/thirdloss-pythia-410m-adapters | 410M (base) + LoRA | No disponible | No disponible | Hugging Face (0 descargas) | Adaptadores experimentales sobre Pythia-410M |
+| EleutherAI/pythia-410m | 410M | 2048 tokens (configuracion estandar) | Apache 2.0 (segun el modelo base) | Hugging Face | Modelo base sin adaptadores |
+| EleutherAI/pythia-160m | 160M | 2048 tokens (configuracion estandar) | Apache 2.0 | Hugging Face | Version mas pequena de la misma familia |
+| GPT-2 (124M) | 124M | 1024 tokens | MIT | Hugging Face | Alternativa clasica de tamano similar |
 
 ## Limitaciones y advertencias
 
-- No se dispone de licencia declarada, lo que impide determinar si el uso comercial esta permitido; debe consultarse al autor antes de cualquier uso en produccion.
-- El artefacto son adaptadores LoRA, no un modelo completo; requiere cargar EleutherAI/pythia-410m y la libreria PEFT.
-- Solo soporta ingles segun la model card.
-- No hay benchmarks ni evaluacion de calidad publicados; el rendimiento real de los adaptadores es desconocido.
-- Riesgo de alucinacion inherente a un modelo de 410M, agravado por la falta de evaluacion.
-- El modelo base Pythia-410m tiene sesgos conocidos de su dataset de entrenamiento (The Pile), que los adaptadores no corrigen.
-- El repositorio tiene 0 descargas y 0 likes, y un tamano de 0.0 GB, lo que sugiere que los pesos pueden no estar completamente subidos o que el artefacto es de muy reciente creacion.
-- No apto para produccion sin una evaluacion exhaustiva previa.
+- Licencia no declarada: no se especifica licencia para el repositorio de adaptadores, lo que impide confirmar condiciones de uso comercial.
+- Artefacto de investigacion: el repositorio esta orientado a un estudio de flatness y comparativas de LoRA, no a un despliegue en produccion.
+- Modelo base pequeno (410M): capacidad limitada de razonamiento, conocimiento factual y coherencia en contextos largos.
+- Solo ingles: no hay soporte multilingue declarado.
+- Corpus restringido: entrenado sobre resumenes de arXiv de 2024, lo que puede sesgar las salidas hacia ese dominio y estilo.
+- Riesgo de alucinacion: inherente a modelos de este tamano y a la generacion autoregresiva sin mecanismos de verificacion.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en la informacion disponible.
+- Contexto no confirmado: la longitud de contexto no aparece en la informacion proporcionada para este repositorio.
+- Uso experimental: 0 descargas y 1 like en el momento de la consulta; sin senales de adopcion o mantenimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BurnyCoder/thirdloss-pythia-410m-adapters
-- Repositorio de estudio y reproduccion: https://github.com/BurnyCoder/llm-training-with-penalizing-rapid-changes-of-curvature-of-its-loss
+- Repositorio en Hugging Face: https://huggingface.co/BurnyCoder/thirdloss-pythia-410m-adapters
+- Arbol de runs: https://huggingface.co/BurnyCoder/thirdloss-pythia-410m-adapters/tree/main/runs
+- Estudio thirdloss: https://huggingface.co/BurnyCoder/thirdloss-study#all-variants-and-baselines
+- Corpus preparado: https://huggingface.co/datasets/BurnyCoder/thirdloss-arxiv-abstracts-2024
+- Explorer (Space): https://huggingface.co/spaces/BurnyCoder/thirdloss-explorer
 - Modelo base: https://huggingface.co/EleutherAI/pythia-410m

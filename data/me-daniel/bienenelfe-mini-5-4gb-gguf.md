@@ -2,119 +2,119 @@
 
 ## Resumen
 
-Bienenelfe-Mini-5.4GB-GGUF es una cuantización GGUF del modelo Aleph-Alpha/Bienenelfe-Mini, un transformer de mezcla de expertos (MoE) desarrollado por Aleph Alpha para alemán e inglés. El modelo original cuenta con 11.924.513.024 parámetros totales y aproximadamente 0.650 millones de parámetros activos por token, lo que lo sitúa en la categoría de modelos MoE de activación dispersa orientados a eficiencia en inferencia. Esta ficha concreta, publicada por el usuario Me-Daniel, reduce el peso a 5.36 GB mediante una receta de cuantización mixta calibrada con importance matrix en ambos idiomas.
+Bienenelfe-Mini es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Aleph-Alpha, disenado para generacion de texto conversacional en aleman e ingles. El modelo cuenta con 11.924.513.024 parametros totales y aproximadamente 0,65B de parametros activos por token, lo que permite una inferencia eficiente en hardware con poca memoria. Su arquitectura MoE lo hace especialmente adecuado para despliegues en equipos con recursos limitados, como Macs con Apple Silicon y tarjetas graficas de gama media.
 
-La relevancia de esta versión radica en su estrategia de asignación de bits: mantiene atención, experto compartido y embeddings en Q8_0, mientras que los expertos enrutados usan IQ2_S, IQ3_XXS e IQ3_S según la capa, y las proyecciones down de los expertos se codifican en MXFP4. Según el autor, esto produce una divergencia KL un 63% menor que un IQ3_XXS estándar del mismo tamano (5.37 GB) y un 16% menor que un IQ4_XS de 6.57 GB, medido sobre texto reservado en inglés, alemán, código, prosa y conversaciones con tool calling.
+Esta ficha corresponde a la version cuantizada en formato GGUF publicada por el usuario Me-Daniel, que ofrece cuatro archivos de distintos tamanos (5.0 GB, 5.4 GB, 6.5 GB y 8.5 GB) optimizados mediante tecnicas de cuantizacion selectiva por capas. El trabajo destaca por lograr una deriva (KL divergence) significativamente menor respecto a los pesos originales en BF16 que las cuantizaciones estandar de Aleph-Alpha del mismo tamano, gracias a un reparto asimetrico de bits que prioriza atencion, experto compartido y embeddings.
 
-El objetivo declarado es ejecutar el modelo en Macs con memoria limitada (8 GB y 16 GB), aprovechando que el modelo original usa solo 2 cabezas KV y atención de ventana deslizante en 40 de sus 50 capas, lo que abarata mucho el coste de contexto. La licencia es Apache-2.0, heredada del modelo base.
+La relevancia actual de esta ficha radica en que demuestra que es posible ejecutar un modelo MoE de casi 12B parametros en GPU de 8 GB o Macs de 12 GB con una calidad cercana al modelo original, lo que amplia el acceso a modelos de calidad a entornos de desarrollo y produccion con restricciones de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), arquitectura `bienenelfe1` en llama.cpp |
-| Parametros totales | 11.924.513.024 |
-| Parametros activos | Aproximadamente 0.65B por token |
-| Longitud de contexto | No disponible en la informacion proporcionada (el autor reporta consumo de memoria a 8K y 32K, y margen para mas de 128K en 16 GB) |
-| Tipos de cuantizacion | GGUF IQ3_M (mezcla: Q8_0 en atencion, experto compartido y embeddings; IQ2_S, IQ3_XXS e IQ3_S en gate/up de expertos; MXFP4 en down de expertos; routers y norms sin cuantizar) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer |
+| Parametros totales | 11.924.513.024 (aproximadamente 11,9B) |
+| Parametros activos | 0,65B por token (aproximadamente) |
+| Longitud de contexto | 32K (mencionado en la tabla de memoria GPU a 32K de contexto) |
+| Tipos de cuantizacion | IQ3_XS (5.0 GB), IQ3_M (5.4 GB), IQ4_XS (6.5 GB), Q5_K_M (8.5 GB); atencion, experto compartido y embeddings en Q8_0 o Q6_K segun archivo; proyecciones gate/up en IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS o Q5_K; proyecciones down en MXFP4 o Q5_0 |
 | Idiomas soportados | Aleman (de), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (un unico archivo `Bienenelfe-Mini-5.4GB-IQ3_M.gguf`, 5.36 GB) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 11.9B parametros totales y unos 0.65B activos por token. La arquitectura `bienenelfe1` incorpora atencion de ventana deslizante en 40 de las 50 capas y solo 2 cabezas KV, lo que reduce el crecimiento de la cache KV a aproximadamente 0.33 GB por cada 32K tokens. El modelo admite un parametro `reasoning_effort` en la plantilla de chat con valores `none`, `low`, `medium` y `high` (por defecto `high`), lo que sugiere un entrenamiento orientado a razonamiento con niveles de esfuerzo configurables. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
+Bienenelfe-Mini emplea una arquitectura de mezcla de expertos (MoE) con 11,9B parametros totales y aproximadamente 0,65B activos por token. La model card de esta ficha no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos corresponden al modelo base Aleph-Alpha/Bienenelfe-Mini y no estan disponibles en la informacion proporcionada.
 
-Esta cuantizacion concreta se construyo en tres pasos. Primero, se convirtio el checkpoint FP8 original a BF16 con llama.cpp estándar, verificando coincidencia bit a bit con una decodificacion FP8 independiente. Segundo, se diseno una asignacion de bits por grupos de cinco capas a partir de una lista de precios medida: gate y up en IQ2_S para capas 0-24, IQ3_XXS para 25-44 e IQ3_S para 45-49, mientras atencion, experto compartido y embeddings permanecen en Q8_0. Tercero, las proyecciones down de los expertos se codificaron en MXFP4 con un encoder propio que selecciona la escala de cada bloque para minimizar el error ponderado por importancia, ya que llama.cpp estandar no aplica importance matrix a MXFP4; los bloques resultantes son MXFP4 estandar y se cargan sin modificaciones. La importance matrix se calibro con texto en ingles y aleman, codigo, tool calls y conversaciones renderizadas con la plantilla del propio modelo.
+La innovacion tecnica principal de esta ficha reside en el proceso de cuantizacion disenado por Me-Daniel. En lugar de aplicar una receta uniforme, se asigna un presupuesto de bits asimetrico: la atencion y el experto compartido (solo unos 0,34 GB a 8 bits) se mantienen en Q8_0 o Q6_K, mientras que los expertos enrutados (gate y up) se cuantizan de forma agresiva con IQ2_S, IQ3_XXS o IQ3_S segun la capa, seleccionado mediante una lista de precios medida por grupos de cinco capas. Las proyecciones down de los expertos, que tienen filas de 192 valores y no son compatibles con los tipos K e IQ (que requieren multiplos de 256), se recodifican en MXFP4 (4,25 bits) con un codificador propio que elige la escala de cada bloque usando la matriz de importancia, algo que llama.cpp estandar ignora para MXFP4. La matriz de importancia se calibra en ingles y aleman. El resultado es una deriva KL hasta un 63% menor que la cuantizacion IQ3_XXS estandar del mismo tamano.
 
 ## Capacidades
 
 - Generacion de texto conversacional en aleman e ingles.
-- Razonamiento con nivel de esfuerzo configurable mediante `reasoning_effort` en la plantilla de chat.
-- Tool calling y function calling, con soporte de plantilla Jinja (`--jinja` en llama-server).
-- Generacion de codigo, incluyendo calibracion especifica sobre corpus de codigo.
+- Razonamiento matematico: evaluado con MGSM en ingles (94,0% en BF16, hasta 95,2% en cuantizaciones) y aleman (88,4% en BF16, hasta 87,2% en cuantizaciones).
+- Soporte de tool calling / function calling: evaluado con BFCL simple tool calls (88,5% en BF16, hasta 90,5% en cuantizaciones).
+- Capacidad de razonamiento multi-paso con "reasoning effort low" segun el harness de evaluacion.
 - Capacidades multilingues limitadas a aleman e ingles.
-- Ejecucion local en Apple Silicon mediante llama.cpp, con soporte de la arquitectura `bienenelfe1`.
 - Compatible con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de vision ni audio en la informacion disponible.
+- No se mencionan capacidades de vision, audio ni modo thinking explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en aleman e ingles: el modelo puede mantener conversaciones multi-turno en un Mac de 8 GB o 16 GB gracias a su ventana de contexto barata (0.33 GB de cache KV por 32K tokens), lo que lo hace adecuado para prototipos de asistencia personal sin conexion.
-- Experimentacion en investigacion de cuantizacion: el archivo sirve como referencia practica de asignacion de bits por capa y de calibracion con importance matrix bilingue, util para estudiar el impacto de la cuantizacion en la divergencia KL.
-- Pruebas de tool calling en local: con `--jinja` y la plantilla del modelo, se pueden validar flujos de llamadas a funciones en un entorno de escritorio sin GPU dedicada, aunque el autor advierte que la medicion de tool calls usa tokens especiales como texto plano.
-- Desarrollo de agentes con razonamiento graduado: el parametro `reasoning_effort` permite ajustar el coste computacional por consulta, de `none` a `high`, en pipelines de agentes de varios pasos ejecutados en hardware de consumo.
-- Evaluacion comparativa de cuantizaciones: investigadores pueden reproducir las mediciones de KL del autor sobre los mismos conjuntos de texto (Wikipedia en ingles y aleman, codigo, prosa y tool-call chats) para validar la metodologia.
-- Despliegue educativo y demos offline: al caber en 5.6 GB de memoria GPU a 8K de contexto, es viable para talleres, demos en portatiles y entornos con presupuesto de memoria ajustado.
-- Generacion de codigo asistida en local para tareas ligeras, aprovechando la calibracion sobre corpus de codigo, aunque sin garantias de calidad de produccion.
+- Atencion al cliente automatizada en aleman e ingles: el modelo puede gestionar conversaciones multi-turno con hasta 32K tokens de contexto, adecuado para historiales largos de soporte tecnico o consultas de pedidos, con un consumo de memoria de 5,6 GB en GPU para el archivo de 5.0 GB.
+- Generacion de codigo asistida en entornos con poca memoria: el archivo de 5.0 GB cabe en GPU de 8 GB y mantiene una KL de 0,083 en codigo, lo que permite usarlo en portatiles o estaciones de trabajo modestas para autocompletado y generacion de fragmentos.
+- Agentes con tool calling: el modelo alcanza un 90,0% en BFCL simple tool calls con el archivo de 5.0 GB, por lo que es adecuado para pipelines de agentes que invocan APIs externas en produccion con restricciones de VRAM.
+- Procesamiento de documentos en aleman: con 32K de contexto y buen rendimiento en MGSM aleman (86,4-87,2%), sirve para resumen y extraccion de informacion de contratos o informes tecnicos en aleman.
+- Despliegue en Macs con Apple Silicon: los archivos de 5,4 GB y 8,5 GB estan pensados para Macs de 12 GB y 16 GB respectivamente, lo que permite ejecutar el modelo localmente en portatiles Apple sin GPU dedicada.
+- Prototipado rapido de chatbots bilingues: la licencia Apache-2.0 y el formato GGUF facilitan la integracion con llama.cpp, Ollama o servidores locales para pruebas de concepto en aleman e ingles.
+- Evaluacion de cuantizaciones en investigacion: los datos de KL divergence por conjunto de texto (Wikipedia inglesa y alemana, codigo, prosa, chats de tool calls) permiten usar esta ficha como referencia para estudiar el impacto de la cuantizacion selectiva en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks de tareas (MMLU, HumanEval, GSM8K u otros). En su lugar, reporta divergencia KL frente a los pesos BF16 originales, medida con llama.cpp b13186 el 12 de diciembre de 2026, sobre 16 fragmentos de 2.048 tokens por conjunto de texto:
+La model card proporciona resultados de KL divergence respecto a los pesos BF16 originales (menor es mejor) y de tareas (MGSM y BFCL). No se han publicado resultados de benchmarks clasicos como MMLU o HumanEval en la informacion disponible.
 
-| Conjunto de texto | Este archivo (5.36 GB) | IQ3_XXS (5.37 GB) | IQ4_XS (6.57 GB) |
+**KL divergence (16 chunks de 2.048 tokens por conjunto, llama.cpp b13186, 12 dic 2026):**
+
+| Archivo | Tamano | Wikipedia EN | Wikipedia DE | Codigo | Prosa | Tool-call chats |
+|---|---|---|---|---|---|---|
+| Este 5.0 GB | 4,99 GB | 0,077 | 0,086 | 0,083 | 0,074 | 0,210 |
+| Este 5.36 GB | 5,36 GB | 0,059 | 0,063 | 0,067 | 0,056 | 0,197 |
+| Este 6.5 GB | 6,53 GB | 0,035 | 0,037 | 0,044 | 0,031 | 0,149 |
+| Este 8.5 GB | 8,45 GB | 0,021 | 0,021 | 0,031 | 0,019 | 0,120 |
+| IQ3_XXS (Aleph-Alpha) | 5,37 GB | 0,171 | 0,156 | 0,153 | 0,159 | 0,329 |
+| IQ4_XS (Aleph-Alpha) | 6,57 GB | 0,070 | 0,074 | 0,072 | 0,066 | 0,211 |
+| Q4_K_M (Aleph-Alpha) | 8,00 GB | 0,062 | 0,058 | 0,066 | 0,056 | 0,190 |
+| Q6_K (Aleph-Alpha) | 10,77 GB | 0,032 | 0,031 | 0,041 | 0,028 | 0,151 |
+
+**Benchmarks de tarea (llama-server, plantilla de chat propia, decodificacion greedy, reasoning effort low, 12 dic 2026):**
+
+| Archivo | MGSM EN (250) | MGSM DE (250) | BFCL simple tool calls (400) |
 |---|---|---|---|
-| Wikipedia en ingles | 0.059 | 0.171 | 0.070 |
-| Wikipedia en aleman | 0.063 | 0.156 | 0.074 |
-| Codigo | 0.067 | 0.153 | 0.072 |
-| Prosa (libros) | 0.056 | 0.159 | 0.066 |
-| Tool-call chats | 0.197 | 0.329 | 0.211 |
+| Original (BF16), referencia | 94,0% | 88,4% | 88,5% |
+| Este 5.0 GB | 94,8% | 86,4% | 90,0% |
+| Este 5.36 GB | 95,2% | 86,8% | 88,2% |
+| Este 6.5 GB | 95,2% | 86,4% | 89,0% |
+| Este 8.5 GB | 94,4% | 87,2% | 87,8% |
+| IQ3_XXS (Aleph-Alpha, 5,37 GB) | 90,4% | 83,6% | 89,5% |
+| IQ4_XS (Aleph-Alpha, 6,57 GB) | 95,2% | 86,4% | 90,5% |
 
-Resultados adicionales reportados por el autor:
-
-| Metrica | Valor |
-|---|---|
-| Ratio de KL por fragmento frente a IQ3_XXS (ingles y aleman) | 0.37 (intervalo del 95%: 0.35-0.39) |
-| Fragmentos con menor KL que IQ3_XXS | 79 de 80 en los cinco conjuntos |
-| Ratio de KL frente a IQ4_XS | 0.84 (0.81-0.88) |
-| Pantalla de 24 prompts (respuesta final identica al original) | 21 de 24 |
-| Pantalla de 24 prompts (IQ3_XXS) | 15 de 24 |
-| Tool calls malformadas | 0 en ambos archivos |
-| Generacion en M5 Pro (48 GB) | 103 tokens/s |
-| Procesamiento de prompt en M5 Pro (48 GB) | 2.700 tokens/s |
-| Generacion de IQ3_XXS en la misma maquina | 114 tokens/s (aproximadamente 10% mas rapido) |
-
-El autor advierte que la divergencia KL mide cercania al modelo original, no precision en tareas, y que la pantalla de 24 prompts es una comprobacion de no regresion, no un benchmark.
+Los cuatro archivos estan a nivel del original en las tres tareas (test pareado por item, p >= 0,22). El IQ3_XXS, del mismo tamano que el archivo de 5,4 GB, es inferior en matematicas en ambos idiomas (p = 0,022 en ingles, p = 0,017 en aleman). Los errores estandar son de aproximadamente +/-1,5 a +/-2 puntos.
 
 ## Requisitos de hardware
 
-- Memoria GPU: 5.6 GB a 8K de contexto y 5.9 GB a 32K, segun las sumas de buffers de llama.cpp con flash attention y cache KV en F16.
-- Crecimiento de cache KV: aproximadamente 0.33 GB por cada 32K tokens, gracias a las 2 cabezas KV y la ventana deslizante en 40 de 50 capas.
-- Mac de 8 GB: macOS asigna por defecto unos 5.7 GB a la GPU, lo que cubre 8K de contexto segun los calculos del autor.
-- Mac de 16 GB: los 11.4 GB disponibles dejan margen para mas de 128K de contexto.
-- GPU dedicadas: no se proporcionan estimaciones para A100, H100 o RTX 4090 en la informacion disponible; el autor orienta el archivo a Apple Silicon.
-- Despliegue: llama.cpp b13186 o superior, con `llama-server -hf Me-Daniel/Bienenelfe-Mini-5.4GB-GGUF --jinja --temp 1.0 --top-p 0.99 --top-k 128`.
-- Muestreo recomendado por Aleph Alpha: temperatura 1.0, top-p 0.99, top-k 128.
-- Rendimiento medido: 103 tokens/s de generacion y 2.700 tokens/s de procesamiento de prompt en un M5 Pro de 48 GB.
-- No se documentan opciones de despliegue con vLLM, TGI u Ollama en la informacion proporcionada.
+- VRAM estimada para inferencia a 32K de contexto: 5,6 GB (archivo 5.0 GB), 5,9 GB (5,4 GB), 7,1 GB (6,5 GB), 9,0 GB (8,5 GB).
+- GPU recomendadas: el archivo de 5.0 GB cabe en GPU de 8 GB; el de 6,5 GB en GPU de 10 GB; el de 8,5 GB en GPU de 12 GB. No se especifican modelos concretos como A100, H100 o RTX 4090 en la informacion disponible.
+- Macs con Apple Silicon: el archivo de 5,4 GB esta pensado para Macs de 12 GB; el de 8,5 GB para Macs de 16 GB.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB (archivo 5.0 GB), 10 GB (archivo 6,5 GB) y 12 GB (archivo 8,5 GB).
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), llama-server; compatible con endpoints. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano del archivo | KL (Wikipedia EN) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este archivo (IQ3_M) | 11.9B totales, 0.65B activos | No disponible | 5.36 GB | 0.059 | Apache-2.0 | Hugging Face (Me-Daniel) |
-| Aleph-Alpha IQ3_XXS | 11.9B totales, 0.65B activos | No disponible | 5.37 GB | 0.171 | Apache-2.0 | Hugging Face (Aleph-Alpha) |
-| Aleph-Alpha IQ4_XS | 11.9B totales, 0.65B activos | No disponible | 6.57 GB | 0.070 | Apache-2.0 | Hugging Face (Aleph-Alpha) |
-| Modelo base BF16/FP8 | 11.9B totales, 0.65B activos | No disponible | No disponible | Referencia (0) | Apache-2.0 | Hugging Face (Aleph-Alpha) |
+La comparativa natural es con las cuantizaciones estandar de Aleph-Alpha del mismo modelo base, ya que no se proporcionan datos de otros modelos de la misma categoria.
 
-La comparativa se limita a las cuantizaciones del mismo modelo base publicadas por Aleph Alpha, ya que no se dispone de datos de benchmarks de tareas que permitan contrastar con modelos de otros desarrolladores. El autor no proporciona comparaciones con alternativas como otros MoE bilingues de tamano similar.
+| Modelo / archivo | Parametros | Contexto | KL (Wikipedia EN) | MGSM EN | BFCL tool calls | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Este 5.0 GB (IQ3_XS) | 11,9B totales / 0,65B activos | 32K | 0,077 | 94,8% | 90,0% | Apache-2.0 | GGUF en HF |
+| Este 5.36 GB (IQ3_M) | 11,9B / 0,65B | 32K | 0,059 | 95,2% | 88,2% | Apache-2.0 | GGUF en HF |
+| Este 6.5 GB (IQ4_XS) | 11,9B / 0,65B | 32K | 0,035 | 95,2% | 89,0% | Apache-2.0 | GGUF en HF |
+| Este 8.5 GB (Q5_K_M) | 11,9B / 0,65B | 32K | 0,021 | 94,4% | 87,8% | Apache-2.0 | GGUF en HF |
+| IQ3_XXS (Aleph-Alpha) | 11,9B / 0,65B | 32K | 0,171 | 90,4% | 89,5% | Apache-2.0 | GGUF en HF |
+| IQ4_XS (Aleph-Alpha) | 11,9B / 0,65B | 32K | 0,070 | 95,2% | 90,5% | Apache-2.0 | GGUF en HF |
+| Q6_K (Aleph-Alpha) | 11,9B / 0,65B | 32K | 0,032 | no disponible | no disponible | Apache-2.0 | GGUF en HF |
+
+No se dispone de datos de modelos comparables de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Aleph Alpha declara que Bienenelfe-Mini esta pensado para investigacion y experimentacion, no para despliegue ni uso en produccion; esta restriccion se aplica tambien a esta cuantizacion.
-- La divergencia KL mide cercania al modelo original, no precision en tareas; la pantalla de 24 prompts es una comprobacion de no regresion, no un benchmark.
-- La medicion de tool-call chats puntua los tokens especiales de la plantilla como texto plano por una limitacion de llama-perplexity, lo que eleva los valores absolutos aunque la comparacion entre archivos se mantiene.
-- El idioma esta limitado a aleman e ingles; no se documenta soporte de castellano ni de otros idiomas.
-- Riesgo de alucinacion y sesgos: no se documentan analisis especificos en la informacion proporcionada, mas alla de los inherentes al modelo base.
-- Las cifras de memoria para Macs de 8 GB y 16 GB provienen de sumas de buffers y de los presupuestos por defecto de macOS para la GPU, no de mediciones directas en esos equipos.
-- Requiere llama.cpp b13186 o superior por la arquitectura `bienenelfe1`; versiones anteriores no cargaran el archivo.
-- El archivo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria independiente.
-- La licencia Apache-2.0 permite uso comercial, pero la recomendacion del autor del modelo base de no usar en produccion debe tenerse en cuenta como advertencia operativa.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar entrenado principalmente en aleman e ingles, puede presentar sesgos culturales y linguisticos de esos idiomas.
+- Riesgo de alucinacion: no se proporcionan datos especificos; como todo modelo generativo, existe riesgo de alucinacion, especialmente en contextos largos o tareas fuera del dominio de entrenamiento.
+- Limitaciones de contexto o idioma: el modelo solo soporta aleman e ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas. El contexto maximo documentado es de 32K tokens.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
+- Caveats para produccion: los resultados de benchmarks tienen errores estandar de +/-1,5 a +/-2 puntos; las metricas de tool-call chats en KL divergence estan infladas por un limite de llama-perplexity que puntua los tokens especiales de la plantilla como texto plano, lo que afecta a todos los archivos por igual. El archivo de 5.0 GB usa atencion y embeddings en Q6_K en lugar de Q8_0, lo que segun la model card mide mejor a ese tamano pero puede implicar una deriva mayor en tareas sensibles a la atencion.
+- La cuantizacion MXFP4 de las proyecciones down usa un codificador propio del autor; aunque los bloques son MXFP4 estandar, la seleccion de escalas con la matriz de importancia no es la que aplica llama.cpp estandar, lo que puede afectar a la reproducibilidad con herramientas estandar.
 
 ## Enlaces
 
-- Repositorio de esta cuantizacion: https://huggingface.co/Me-Daniel/Bienenelfe-Mini-5.4GB-GGUF
+- Hugging Face (esta ficha): https://huggingface.co/Me-Daniel/Bienenelfe-Mini-5.4GB-GGUF
 - Modelo base: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini
-- Cuantizaciones oficiales de Aleph Alpha: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-GGUF
-- SHA-256 del archivo: `7564d2ba49b6c6147fb4f44092cce8b5207d9a23fc12286272eb3169df087b81`
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio llama.cpp (mencionado como libreria): no se proporciona URL en la informacion disponible
+- Paper, blog o demo: no disponibles en la informacion proporcionada

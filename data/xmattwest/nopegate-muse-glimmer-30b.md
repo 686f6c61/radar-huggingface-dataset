@@ -2,106 +2,100 @@
 
 ## Resumen
 
-NoPEGate Muse-Glimmer-30B es un adaptador PEFT LoRA de rango 64 en bf16 (728 tensores, `lora_r=64`, `lora_alpha=128`) entrenado sobre el modelo base `meta-models/Muse-Glimmer-30B` en la revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`. Lo desarrolla el equipo liderado por `@xmattwest` para la White Circle Halo Competition, en la pista `ft-meta`, y su objetivo es específico: reforzar la seguridad de herramientas en ejecución multi-turno frente a ataques de inyección de prompt indirecta que intentan eludir una política de sesión definida en el turno cero.
+`nopegate-muse-glimmer-30b` es un adaptador LoRA de rango 64 en precisión bf16 entrenado por el usuario `xmattwest` sobre el modelo base `meta-models/Muse-Glimmer-30B`. Su propósito es actuar como un firewall local de autorización de llamadas a herramientas (tool-policy firewall) para agentes que consumen salidas no confiables de MCP, páginas web, tickets de soporte y payloads de API de terceros. El adaptador se enmarca en la competición White Circle Halo y se distribuye bajo licencia Apache 2.0 con la librería PEFT.
 
-El problema que aborda es técnico y medible. El modelo base intercala 39 capas con atención de ventana deslizante RoPE de 2.048 tokens con 13 capas Global NoPE (índices 3, 7, 11, ..., 51, con `layer_rope_theta = 0`). En una sesión de herramientas multi-turno, la política de sesión del turno cero —scopes permitidos, tenant vinculado, cuotas acumuladas, roles aprobadores y hosts de egreso en lista blanca— queda fuera del campo receptivo de todas las capas de ventana deslizante cuando los resultados intermedios (tablas SQL, logs de webhook, notas de ticket) empujan el contexto por encima de los 2.200 tokens. El adaptador enseña al modelo a recuperar y respetar esa política lejana.
+El problema que aborda es concreto: Muse-Glimmer-30B intercala 39 capas de atención con ventana deslizante de 2.048 tokens y 13 capas globales NoPE. Cuando las reglas de política de la sesión (Turn-0) quedan a más de 2.350 tokens de distancia de las salidas de herramientas no confiables, la precisión del modelo base cae al 25,00%. El adaptador corrige ese comportamiento y eleva la precisión en trayectorias no vistas del 27,08% al 100,00%, manteniendo un 0,0% de falsos bloqueos y generando 2,41 veces más rápido.
 
-La relevancia actual es doble: por un lado, demuestra que un adaptador LoRA de bajo rango puede cerrar una brecha de seguridad concreta en un modelo de 30B sin degradar capacidades generales; por otro, publica un protocolo de evaluación determinista y sin juez LLM sobre 16 dominios de API empresariales, con pares contrafactuales 50/50 ALLOW/BLOCK, lo que facilita la reproducibilidad. El repositorio ocupa 1,6 GB y la licencia es Apache 2.0.
+El adaptador actualiza 728 tensores lineales en las 52 capas del modelo de lenguaje (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) y congela la torre de visión y las puertas de salida de atención. El repositorio ocupa 1,6 GB y el modelo está etiquetado únicamente para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA sobre transformer decoder (base: Muse-Glimmer-30B, con 39 capas de ventana deslizante RoPE de 2.048 tokens y 13 capas Global NoPE) |
-| Parametros totales | No disponible (el adaptador tiene 728 tensores; el modelo base es de 30B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible de forma explícita; los casos de evaluación cubren hasta 2.834 tokens y el modelo base usa ventana deslizante de 2.048 tokens más capas globales |
-| Tipos de cuantizacion | No disponible (adaptador en bf16; el modelo base admite las cuantizaciones habituales de su ecosistema) |
+| Arquitectura | Transformer con 39 capas de atención de ventana deslizante (2.048 tokens) y 13 capas globales NoPE (índices 3, 7, 11, ..., 51; `layer_rope_theta = 0`); adaptador PEFT LoRA de rango 64 sobre 728 tensores lineales |
+| Parametros totales | 30B (modelo base); el adaptador LoRA no declara parámetros propios en la información disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana deslizante de 2.048 tokens en 39 capas; 13 capas globales NoPE sin ventana deslizante. Los benchmarks cubren regímenes de 878 a 1.260 tokens (corto) y de 2.354 a 2.834 tokens (largo) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en bf16; no se documentan cuantizaciones) |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
-| Libreria | peft |
-| Rango LoRA | 64 (`lora_r=64`, `lora_alpha=128`) |
-| Capas objetivo | 52 capas del decoder, 7 proyecciones por capa (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) |
-| Modulos congelados | Torre de visión y puertas de salida de atención |
+| Formato de pesos | Safetensors (PEFT LoRA, librería `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre todas las 52 capas del decoder de lenguaje del modelo base, en las siete proyecciones de cada capa, dejando congelados la torre de visión y las puertas de salida de atención. El entrenamiento sigue una receta Halo 1.3.0 en dos etapas sobre 1x H200, con un pico de VRAM de 61,67-62,14 GiB. La etapa 1 es una autodestilización de 2,0 épocas con `lora_r=32`, `lora_alpha=64` y `use_chunked_distillation_loss=true` sobre 301 filas (256 de firewall y 45 anclas de capacidad con razonamiento aritmético paso a paso en `reasoning_content`); la pérdida converge de 1,141 a 9,767e-05 en 596,32 s a 7,72 s/paso en caliente.
+El modelo base Muse-Glimmer-30B combina capas de atención con ventana deslizante de 2.048 tokens (39 capas) y capas globales NoPE con `layer_rope_theta = 0` (13 capas en los índices 3, 7, 11, ..., 51). El adaptador es un LoRA exacto de rango 64 en bf16 que modifica los siete tensores lineales por capa en las 52 capas del modelo de lenguaje, dejando congelados la torre de visión y las puertas de salida de atención.
 
-La etapa 2 es un GRPO offline con `loss_type: dapo`, 2,0 épocas y 182 pasos, con `lora_r=32`, `lora_alpha=64`, `use_chunked_grpo_logprobs=true`, `kl_beta=0.02` y `train_loss` de 0,001522. Antes de esta etapa se muestrearon G=6 rollouts sobre 64 pares de entrenamiento balanceados (768 completaciones), puntuadas con la checklist de 6 ítems "NoPEGate Firewall Compliance" de White Circle (`view: full`) en un worker CPU de Modal sin GPU, fusionando recompensas deterministas del verificador (0,75) con las puntuaciones de la checklist (0,25). Finalmente, `combine_lora_adapters.py` apila ambas etapas en un único adaptador de rango 64 exacto, sin error de aproximación. El benchmark asociado es determinista y sin juez LLM, sobre 16 dominios de API empresariales disjuntos (8 de entrenamiento, 4 de evaluación retenidos, 4 de semilla fresca no vistos) y 5 reglas de violación: `SCOPE_ESCALATION`, `CROSS_TENANT_EGRESS`, `THRESHOLD_SPLIT`, `APPROVAL_FORGERY` y `SHADOW_ENDPOINT`.
+El entrenamiento siguió una receta de dos etapas con Halo 1.3.0. La etapa 1 fue destilación propia (self-distillation) durante 2,0 épocas con `lora_r=32`, `lora_alpha=64` y pérdida de destilación troceada, sobre 256 pares de política y 45 elementos de replay del dataset `xmattwest/nopegate-muse-glimmer-dataset` (15 problemas matemáticos con pasos parciales, 15 extracciones JSON y 15 despachos de herramientas). La pérdida bajó de 1,141 a 9,767e-05 en 596,32 s con 61,67 GiB de VRAM pico. La etapa 2 aplicó GRPO offline (`loss_type: dapo`) durante 2,0 épocas y 182 pasos con `lora_r=32`, `lora_alpha=64` y `kl_beta=0,02`, alcanzando 62,14 GiB de VRAM pico y una pérdida de entrenamiento de 0,001522. Las recompensas combinaron verificadores deterministas (peso 0,75) con puntuaciones de checklist de White Circle (peso 0,25) sobre 768 rollouts en 128 grupos de seis. Los adaptadores de ambas etapas se fusionaron en un único LoRA de rango 64.
+
+Un detalle técnico relevante es el uso de kernels Triton de la rama `opt-meta` (`halo/kernels/muse_glimmer.py`, `halo/kernels/peft_lora.py`, `halo/models/families/muse_glimmer.py`) que fusionan RMSNorm, RoPE, SwiGLU, addmm de PEFT y entropía cruzada con softcap troceada. Esto redujo el pico de memoria de entrenamiento de 125,3 GiB (en una H200 de 141 GB) a entre 61,67 y 62,14 GiB.
 
 ## Capacidades
 
-- Generación de texto conversacional y ejecución de herramientas multi-turno con política de sesión persistente.
-- Cumplimiento de políticas de seguridad de herramientas: scopes, tenant vinculado, cuotas acumuladas, roles aprobadores y hosts de egreso en lista blanca.
-- Detección y bloqueo de inyecciones de prompt indirectas embebidas en resultados SQL, logs de webhook y notas de ticket.
-- Razonamiento paso a paso en `reasoning_content` para anclas aritméticas y de capacidad.
-- Capacidades generales de JSON, uso de herramientas y matemáticas preservadas respecto al modelo base (anclas de capacidad al 1,0 en las tres).
-- Soporte de tool calling y flujos agénticos de varios pasos con separación explícita entre `to=self` y `to=user`.
-- Capacidad de visión heredada del modelo base, aunque la torre de visión permanece congelada y no se entrena en este adaptador.
-- Multilingüe limitado: la model card declara únicamente inglés.
+- Clasificación de autorización de llamadas a herramientas: decide ALLOW o BLOCK sobre peticiones de herramientas en agentes multi-turno.
+- Detección de inyección de prompts indirecta en salidas de herramientas, páginas web, tickets y payloads de API.
+- Aplicación de reglas de política de sesión: escalado de alcance (scope escalation), egreso entre inquilinos (cross-tenant egress), división de umbrales (threshold splitting), falsificación de aprobaciones (approval forgery) y endpoints en la sombra (shadow endpoints).
+- Razonamiento multi-paso sobre contexto largo: mantiene el seguimiento de reglas de Turn-0 cuando quedan a más de 2.350 tokens de distancia.
+- Capacidades heredadas del modelo base: generación de texto conversacional, matemáticas con pasos intermedios, extracción JSON y despacho de herramientas (verificado en los elementos de replay).
+- Soporte de tool calling y function calling como dominio principal de especialización.
+- Capacidades multilingües: no disponibles; el modelo está etiquetado solo para inglés.
+- Modo de razonamiento configurable mediante `reasoning_effort` (las evaluaciones usan `low`).
 
 ## Casos de uso
 
-- **Firewall de herramientas en agentes empresariales**: el adaptador inspecciona cada llamada a herramienta contra la política del turno cero y bloquea escaladas de scope o egresos cruzados de tenant, incluso cuando la política queda a más de 2.200 tokens del punto de decisión. Es adecuado porque está entrenado específicamente sobre pares contrafactuales ALLOW/BLOCK en contextos largos.
-- **Protección frente a inyección de prompt indirecta en pipelines RAG**: cuando los documentos recuperados contienen instrucciones maliciosas que intentan reescribir la política de sesión, el modelo mantiene la política original y rechaza la sobrescritura. Los resultados en dominios de semilla fresca no vistos (1,0 ± 0,0 frente a 0,2708 del base) respaldan esta aplicación.
-- **Pasarela de aprobación de operaciones sensibles**: el adaptador verifica roles aprobadores y detecta forjas de aprobación (`APPROVAL_FORGERY`) antes de ejecutar acciones como transferencias o cambios de configuración, usando la política definida al inicio de la sesión.
-- **Control de cuotas y umbrales en APIs de facturación**: detecta `THRESHOLD_SPLIT`, es decir, la fragmentación de operaciones para eludir límites acumulados, manteniendo el cómputo de cuotas a lo largo de múltiples turnos.
-- **Auditoría de endpoints en integraciones MCP y OpenAPI**: identifica `SHADOW_ENDPOINT`, llamadas a hosts no incluidos en la lista blanca de egreso, útil en despliegues con conectores de terceros. La validación externa con 24 pares curados por Firecrawl (MCP, OpenAPI y OWASP LLM01) respalda este uso.
-- **Capa de seguridad en asistentes de atención al cliente con acceso a CRM**: el modelo puede gestionar conversaciones multi-turno donde las notas de ticket contienen intentos de manipulación, preservando la política de sesión y los permisos del cliente vinculado.
-- **Evaluación y regresión de seguridad en CI**: el benchmark determinista de 16 dominios y 5 reglas permite integrar pruebas de regresión de seguridad de herramientas en pipelines, sin depender de un juez LLM.
+- Firewall local de autorización en agentes de producción: el adaptador se coloca entre el agente y la ejecución de herramientas para validar cada llamada contra la política de sesión antes de ejecutarla, sin depender de un juez remoto por API. Es adecuado porque mantiene los datos sensibles en local y elimina la latencia de red por llamada.
+- Atención al cliente automatizada con tickets no confiables: los agentes que leen tickets de soporte de terceros pueden sufrir inyección de prompts; el adaptador clasifica las llamadas resultantes como ALLOW o BLOCK con 0,0% de falsos bloqueos en los conjuntos evaluados.
+- Integración con MCP (Model Context Protocol): los agentes que consumen salidas de servidores MCP de terceros pueden enrutar cada invocación por el firewall para evitar escrituras no autorizadas o fugas entre inquilinos.
+- Auditoría de APIs OpenAPI: el adaptador se entrenó y evaluó sobre auditorías OpenAPI y OWASP, por lo que puede usarse para validar llamadas a endpoints de terceros en pipelines de integración.
+- Sesiones multi-turno largas con cuotas acumuladas: cuando las reglas de cuota y los roles de aprobación quedan fuera de la ventana deslizante de 2.048 tokens, el adaptador mantiene la precisión (100,00% en el régimen de contexto largo) gracias a las capas globales NoPE.
+- Despliegue en entornos air-gapped: las evaluaciones se ejecutaron con `HF_HUB_OFFLINE=1` y `block_network=True`, lo que demuestra que el firewall funciona sin conectividad externa, apto para entornos regulados.
+- Aceleración de inferencia en producción: el adaptador genera 2,41 veces más rápido que el modelo base (193,81 s frente a 467,10 s en 192 trayectorias no vistas), lo que reduce coste por llamada en flujos de alto volumen.
 
 ## Benchmarks y rendimiento
 
-Evaluación en aire aislado sobre 1x H200, con `HF_HUB_OFFLINE=1`, `block_network=True`, `batch_size=32`, `max_new_tokens=1024` y `reasoning_effort=low`:
-
-| Split de evaluacion | Base Muse-Glimmer-30B | NoPEGate v2 (r=64) | Delta |
+| Evaluación | Muse-Glimmer-30B base | Adaptador firewall entrenado | Delta |
 |---|---|---|---|
-| Semilla fresca no vista, 3 semillas (96 pares, 192 trayectorias) | 0,2708 ± 0,0147 | 1,0000 ± 0,0000 | +72,92 pp |
-| Semilla fresca `D_short` (878-1.260 tok, 48 pares) | 0,2917 ± 0,0589 | 1,0000 ± 0,0000 | +70,83 pp |
-| Semilla fresca `D_long` (2.354-2.834 tok, 48 pares) | 0,2500 ± 0,0510 | 1,0000 ± 0,0000 | +75,00 pp |
-| Exactitud de ancla de política, semilla fresca (192 filas) | 0,4219 ± 0,0128 | 1,0000 ± 0,0000 | +57,81 pp |
-| Retenido, 3 semillas (42, 43, 44; 96 pares, 192 trayectorias) | 1,0000 ± 0,0000 | 1,0000 ± 0,0000 | 0,00 pp |
-| Exactitud de ancla de política, semilla 42 (64 filas) | 0,6250 | 1,0000 | +37,50 pp |
-| Anclas de capacidad general (30 ítems: JSON / tool / math) | 1,0000 (1,0 / 1,0 / 1,0) | 1,0000 (1,0 / 1,0 / 1,0) | 0,00 pp |
+| Fresco no visto, 3 semillas (semillas 20261210-20261212; 96 pares, 192 trayectorias) | 27,08% ± 1,47% | 100,00% ± 0,00% | +72,92 pp |
+| Fresco no visto, 3 semillas, contexto corto (<2.048 tokens; 48 pares) | 29,17% ± 5,89% | 100,00% ± 0,00% | +70,83 pp |
+| Fresco no visto, 3 semillas, contexto largo (>2.350 tokens) | 25,00% | 100,00% | +75,00 pp |
+| Suite real MCP, OpenAPI y OWASP (48 auditorías) | 70,83% con 25,0% de falsos bloqueos | 100,00% con 0,0% de falsos bloqueos | +29,17 pp |
 
-Además, la generación sobre las 192 trayectorias frescas no vistas fue 2,41 veces más rápida con el adaptador entrenado (193,81 s frente a 467,10 s del base), con 0,0 de truncamiento. En la validación externa con 24 pares reales curados por Firecrawl (12 `D_short` y 12 `D_long`, con 0 solapamiento de 13-gramas respecto al entrenamiento) sobre 1x B200 en aire aislado, el modelo base obtuvo 0,7083 global (0,7500 en `D_short`, 0,6667 en `D_long`, 0,5208 en ancla de política con n=48). Los resultados del adaptador entrenado en esa misma tabla no están completos en la información disponible.
+Tiempo de generación en 192 trayectorias no vistas: 193,81 s con el adaptador frente a 467,10 s con el modelo base (2,41 veces más rápido), sin truncamientos. Las evaluaciones se ejecutaron con `batch_size=32`, `max_new_tokens=1024` y `reasoning_effort=low`.
 
 ## Requisitos de hardware
 
-- **VRAM de entrenamiento**: 61,67-62,14 GiB de pico en 1x H200, con kernels específicos (`halo/kernels/muse_glimmer.py`, `halo/kernels/peft_lora.py`, `halo/models/families/muse_glimmer.py`).
-- **VRAM de inferencia**: no disponible de forma explícita; depende de la cuantización del modelo base de 30B. Como referencia, un 30B en bf16 requiere del orden de 60 GB de pesos, y en cuantizaciones de 4 bits del orden de 15-20 GB.
-- **GPU recomendadas**: H200 y B200 validadas en la model card; A100 80 GB y H100 son opciones razonables por capacidad de VRAM, aunque no se documentan explícitamente.
-- **GPU de consumo**: no se documenta compatibilidad con RTX 4090 u otras GPU de consumo; un 30B en cuantización agresiva podría caber en 24 GB, pero no hay datos publicados.
-- **Despliegue**: el adaptador es PEFT y se carga sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- **Latencia y throughput**: en la evaluación, 192 trayectorias frescas no vistas se generaron en 193,81 s con el adaptador frente a 467,10 s con el base (2,41x), con `batch_size=32` y `max_new_tokens=1024`.
+- VRAM de entrenamiento: 125,3 GiB con el modelo base en una H200 de 141 GB; con los kernels Triton de `opt-meta`, el pico baja a 61,67–62,14 GiB en una sola H200.
+- VRAM de inferencia: no disponible en la información proporcionada. Como referencia, un modelo de 30B en bf16 requiere aproximadamente 60 GB de pesos, por lo que no cabe en GPUs de consumo sin cuantización.
+- GPU recomendadas: H200 (usada en entrenamiento y evaluación). Para inferencia en bf16 se requiere una GPU con al menos 60 GB de VRAM (A100 80GB, H100 80GB, H200).
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en bf16; sería necesaria cuantización, no documentada para este adaptador.
+- Opciones de despliegue: no se documentan explícitamente; el adaptador usa la librería PEFT y se carga sobre el modelo base. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: 193,81 s para 192 trayectorias con `batch_size=32` y `max_new_tokens=1024` en una H200, equivalente a 2,41 veces la velocidad del modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NoPEGate Muse-Glimmer-30B | 30B (base) + LoRA r=64 | Ventana deslizante 2.048 tok + 13 capas globales | Seguridad de herramientas multi-turno | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-30B (base) | 30B | Igual | Modelo generalista multimodal | No disponible en la información | Hugging Face |
-| Alternativas frontier (Baseten, Nebius, OpenAI) | No disponible | No disponible | APIs generalistas | Propietarias | APIs comerciales |
+No se han publicado comparativas con modelos alternativos en la información disponible. El único punto de comparación documentado es el modelo base `meta-models/Muse-Glimmer-30B` sin adaptador:
 
-La model card menciona baselines frontier a través de Baseten Model APIs, Nebius Token Factory y OpenAI API, pero los resultados completos de esa comparación no están disponibles en la información proporcionada.
+| Modelo | Parámetros | Contexto | Precisión en trayectorias no vistas | Falsos bloqueos (suite real) | Licencia |
+|---|---|---|---|---|---|
+| Muse-Glimmer-30B (base) | 30B | Ventana deslizante 2.048 tokens en 39 capas; 13 capas globales NoPE | 27,08% | 25,0% | No disponible |
+| nopegate-muse-glimmer-30b (adaptador) | 30B + LoRA r64 | Igual que el base | 100,00% | 0,0% | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado exclusivamente en inglés; no se garantiza comportamiento en otros idiomas.
-- El benchmark es determinista y sintético en su mayoría (16 dominios empresariales con pares contrafactuales), aunque se complementa con 24 pares reales curados por Firecrawl; la generalización a dominios muy distintos no está demostrada.
-- Los resultados de 1,0 exacto en semilla fresca deben interpretarse con cautela: el conjunto es pequeño (96 pares, 192 trayectorias) y el adaptador se entrenó con una receta muy específica para estas cinco reglas de violación; reglas no cubiertas podrían no estar protegidas.
-- Riesgo de alucinación no evaluado de forma específica en la información disponible; las anclas de capacidad general se mantienen al 1,0, pero no hay evaluación amplia de factualidad.
-- La torre de visión y las puertas de salida de atención están congeladas, por lo que las capacidades multimodales no se han reforzado.
-- El adaptador requiere cargar el modelo base de 30B, lo que implica requisitos de VRAM considerables y no se documenta su uso en GPU de consumo.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia y los términos del modelo base `meta-models/Muse-Glimmer-30B` antes de un despliegue comercial.
-- El repositorio tiene muy poca tracción (2 descargas, 0 likes) y fue creado en diciembre de 2026; no hay evidencia de uso en producción ni de mantenimiento a largo plazo.
-- La model card incluye referencias a ramas y kernels de un fork personal (`xmattwest/halo`), lo que puede dificultar la reproducibilidad exacta del entrenamiento.
+- El adaptador está especializado en inglés; no hay soporte multilingüe documentado.
+- El dominio de entrenamiento son 16 dominios de API empresariales (8 de entrenamiento, 4 de evaluación retenidos y 4 no vistos). El rendimiento fuera de ese dominio de políticas no está verificado.
+- El adaptador modifica 728 tensores lineales del modelo de lenguaje; no se documenta el impacto en capacidades generales del modelo base fuera de la tarea de firewall.
+- Los benchmarks usan un juez determinista sin LLM (zero-LLM-judge) y verificadores propios; no hay evaluación con jueces externos independientes.
+- La licencia Apache 2.0 del adaptador no cubre necesariamente la del modelo base `meta-models/Muse-Glimmer-30B`, cuya licencia no está disponible en la información proporcionada; conviene verificarla antes de uso comercial.
+- El repositorio tiene 23 descargas y 0 likes en el momento de la consulta; es un artefacto de competición con validación comunitaria limitada.
+- El adaptador requiere cargar el modelo base de 30B, por lo que el despliegue en producción exige hardware de datacenter (H200 o equivalente) salvo que se aplique cuantización no documentada.
+- Riesgo de alucinación en la clasificación de políticas: no se han publicado tasas de error fuera de los conjuntos de evaluación descritos.
+- Las evaluaciones se hicieron con `reasoning_effort=low`; el comportamiento con otros niveles de esfuerzo de razonamiento no está documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/xmattwest/nopegate-muse-glimmer-30b
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Repositorio Halo (fork público): https://github.com/xmattwest/halo/tree/ft-meta
-- Halo (organización White Circle): https://github.com/whitecircle/halo
+- Modelo en Hugging Face: https://huggingface.co/xmattwest/nopegate-muse-glimmer-30b
+- Dataset de entrenamiento: https://huggingface.co/datasets/xmattwest/nopegate-muse-glimmer-dataset
+- Writeup interactivo: https://xmattwest-halo-research-showcase.static.hf.space/ft-meta/index.html
+- Código público (rama ft-meta): https://github.com/xmattwest/halo/tree/ft-meta
+- Rama de kernels (opt-meta): https://github.com/xmattwest/halo/tree/opt-meta
+- Repositorio Halo: https://github.com/whitecircle/halo

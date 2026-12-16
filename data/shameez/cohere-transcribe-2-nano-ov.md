@@ -2,89 +2,84 @@
 
 ## Resumen
 
-Cohere Transcribe 2 Nano es un modelo de reconocimiento automático del habla (ASR) de 450 millones de parámetros desarrollado por Cohere Labs, publicado bajo licencia Apache 2.0. El repositorio que nos ocupa, `shameez/cohere-transcribe-2-nano-ov`, no es la versión oficial del modelo, sino una conversión a OpenVINO IR realizada por un tercero (shameez) para integrarla en la aplicación de escritorio Scrybe, una herramienta de transcripción local para Windows. El modelo base destaca por ofrecer marcas de tiempo a nivel de palabra (word timestamps) en 14 idiomas, una capacidad poco frecuente en modelos ASR de este tamaño.
+`shameez/cohere-transcribe-2-nano-ov` es una conversión no oficial a OpenVINO IR del modelo de reconocimiento automático del habla (ASR) `CohereLabs/cohere-transcribe-2.0-nano`, desarrollado por Cohere Labs (Cohere) y publicado bajo licencia Apache 2.0. Se trata de un modelo de 450 millones de parámetros con soporte de marcas de tiempo a nivel de palabra ("word timestamps") para 14 idiomas, pensado para transcripción local sin envío de datos a servidores externos.
 
-La conversión a OpenVINO permite ejecutar la inferencia en la NPU, GPU o CPU de un PC convencional sin enviar audio a ningún servidor, lo que resulta relevante para aplicaciones de transcripción con requisitos de privacidad. El modelo original está pensado para transcripción de voz a texto con alineación temporal precisa, y esta variante cuantizada a FP16 ocupa aproximadamente 0,9 GB en disco, lo que la hace viable en hardware de consumo.
+La conversión fue realizada por el usuario `shameez` para la aplicación de escritorio Scrybe (Windows), que ejecuta el modelo localmente mediante OpenVINO sobre NPU, GPU o CPU. Los grafos están divididos y editados para el runtime propietario de Scrybe: el encoder se separa en un tronco (`nano_trunk`) y cabezas de frontera de palabra (`nano_heads`), y el decoder es "stateful" con caché KV y entradas de atención cruzada como estados de OpenVINO.
 
-Es importante señalar que estos archivos no son un reemplazo directo del checkpoint original: los grafos han sido divididos y editados para el runtime propio de Scrybe, no cargan con Transformers y requieren OpenVINO 2026.4.1. Para cualquier otro uso, debe partirse del checkpoint original de Cohere Labs.
+Es relevante porque demuestra un flujo completo de cuantización y despliegue local de un modelo ASR moderno en hardware de consumo, con verificación de integridad (SHA-256) y pruebas de autocomprobación, aunque no es un reemplazo directo del checkpoint original para uso con Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR (arquitectura exacta no detallada en la informacion disponible) |
-| Parametros totales | 450 millones |
+| Arquitectura | Encoder-decoder transformer para ASR (según el checkpoint base `cohere-transcribe-2.0-nano`; detalles internos no disponibles en la información) |
+| Parametros totales | ~450 M (según la model card) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP16 (pesos en OpenVINO IR); el checkpoint original admite otras cuantizaciones no detalladas |
-| Idiomas soportados | Arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino (14 idiomas) |
+| Tipos de cuantizacion | FP16 (pesos convertidos a OpenVINO IR en FP16) |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (`.xml` + `.bin`); el modelo base usa safetensors/PyTorch |
+| Formato de pesos | OpenVINO IR (`.xml` + `.bin`); tokenizers en `tokenizer.json` y `openvino_tokenizer.*` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema ASR de 450 millones de parámetros con arquitectura encoder-decoder, disenado para producir transcripciones con marcas de tiempo a nivel de palabra. La conversión a OpenVINO separa el encoder en un tronco (`nano_trunk`) y cabezas de frontera de palabra (`nano_heads`), y convierte el decoder (`nano_decoder`) en un grafo con estado que gestiona su propia caché de clave/valor y las entradas de atención cruzada como estados de OpenVINO. Las cinco convoluciones puntuales de la cabeza de frontera de palabra se reescribieron como multiplicaciones matriciales equivalentes, y el tronco conserva únicamente las salidas que usa la aplicación (logits de marcas de tiempo, claves y valores de atención cruzada y el estado oculto que leen las cabezas).
+La información disponible describe la arquitectura de la conversión, no los detalles de entrenamiento del checkpoint original. El modelo base es un ASR de 450 M de parámetros con encoder y decoder transformer, con cabezas de frontera de palabra para producir marcas de tiempo a nivel de palabra. En esta conversión OpenVINO, el encoder se divide en `nano_trunk` (tronco) y `nano_heads` (cabezas de frontera de palabra), donde las cinco convoluciones punto a punto de la cabeza de frontera se reescriben como multiplicaciones matriciales equivalentes. El decoder (`nano_decoder`) es stateful, con caché KV y entradas de atención cruzada como estados de OpenVINO.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La conversión se realizó con OpenVINO 2026.4.1, openvino_tokenizers 2026.4.1.0, PyTorch 2.15.0, Transformers 5.27.1 y Python 3.12, mediante scripts del código fuente de Scrybe. El proceso de congelado y conversión de tokenizadores es reproducible byte a byte sobre las mismas entradas. Los archivos de autodiagnóstico (`selftest`) se derivaron del corpus AMI Meeting Corpus (CC BY 4.0), concretamente de la reunión ES2004a.
+No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF/DPO. La conversión se realizó con OpenVINO 2026.4.1, openvino_tokenizers 2026.4.1.0, PyTorch 2.15.0, Transformers 5.27.1 y Python 3.12, mediante scripts reproducibles (se verificó que re-ejecutar los pasos de freeze y tokenizers produce archivos idénticos byte a byte). El checkpoint fuente es el commit `bb5db01cc62986c11ea68c7e141ca95a262cc35b`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (speech-to-text) en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
-- Generación de marcas de tiempo a nivel de palabra (word timestamps), lo que permite alinear cada palabra transcrita con su intervalo temporal en el audio.
-- Inferencia local en NPU, GPU o CPU mediante OpenVINO, sin envío de datos a servidores externos.
-- Procesamiento de audio mediante características log-mel (el modelo recibe features log-mel, no audio crudo).
-- Tokenizador de alineación específico (`alignment_tokenizer`) para la producción de marcas temporales.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
+- Reconocimiento automático del habla (ASR) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
+- Generación de marcas de tiempo a nivel de palabra ("word timestamps") mediante cabezas de frontera de palabra.
+- Ejecución local en NPU, GPU o CPU mediante OpenVINO, sin envío de datos a servicios externos.
+- Autocomprobación de integridad y salida esperada por dispositivo (`selftest.json` y archivos `selftest_*`).
+- No se documentan capacidades de tool calling, agentes, visión, audio más allá de ASR, ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción local en aplicaciones de escritorio: el modelo se integra en la app Scrybe para transcribir reuniones y notas de voz en el propio PC, sin conexión a internet, gracias a su ejecución sobre OpenVINO en NPU, GPU o CPU.
-- Generación de subtítulos con sincronización: las marcas de tiempo a nivel de palabra permiten crear subtítulos (SRT/VTT) alineados con precisión con el audio, útil en herramientas de accesibilidad y edición de vídeo.
-- Actas de reuniones multilingües: con soporte para 14 idiomas, puede transcribir reuniones en entornos corporativos internacionales y facilitar la búsqueda posterior en el texto generado.
-- Indexación y búsqueda de archivos de audio: la transcripción con timestamps permite construir índices de texto buscable sobre archivos de audio y vídeo, con enlaces directos al momento exacto de cada palabra.
-- Investigación en ASR y evaluación de cuantizaciones: al ser una conversión OpenVINO de un modelo Apache 2.0, sirve como referencia para estudiar el impacto de la conversión y el FP16 en la calidad de transcripción y en la alineación temporal.
-- Procesamiento por lotes en estaciones de trabajo sin GPU dedicada: al poder ejecutarse en CPU y NPU, es adecuado para pipelines de transcripción masiva en equipos de oficina convencionales.
-- Herramientas de análisis de llamadas o entrevistas: la transcripción con marcas temporales facilita la revisión manual de segmentos concretos y la extracción de citas con su posición exacta en el audio.
+- Transcripción local en aplicaciones de escritorio: integración en la app Scrybe (Windows) para transcribir audio sin conexión, usando OpenVINO en NPU/GPU/CPU y verificando SHA-256 de cada archivo antes de ejecutar.
+- Actas de reuniones con marcas de tiempo: el modelo produce timestamps por palabra, lo que permite generar actas sincronizadas y navegables en grabaciones de reuniones (los self-tests usan el AMI Meeting Corpus).
+- Subtitulado y alineación de audio: los word timestamps facilitan la creación de subtítulos con tiempos precisos por palabra para vídeo o podcast.
+- Dictado multilingüe: soporte de 14 idiomas para aplicaciones de dictado o notas de voz en entornos corporativos con requisitos de privacidad (procesamiento 100 % local).
+- Indexación y búsqueda de audio: transcripción por lotes de archivos de audio para construir índices de texto buscables en archivos históricos o grabaciones de atención al cliente.
+- Evaluación de hardware de inferencia: los archivos `selftest_*` permiten validar que un equipo concreto (NPU, GPU o CPU) produce las salidas esperadas antes de desplegar la aplicación.
+- Prototipado de pipelines ASR en Python: aunque los grafos no cargan con Transformers, los scripts de conversión y el `nano_export.json` documentan puertos, estados y ajustes de OpenVINO por dispositivo, útiles como referencia para conversiones propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 0,9 GB en disco; el tronco del encoder pesa unos 757 MB en FP16 y el decoder unos 151 MB, por lo que la inferencia requiere del orden de 1 GB de memoria, aunque la cifra exacta depende del runtime y de los buffers intermedios.
-- GPU recomendadas: no se especifican modelos concretos; el modelo está pensado para ejecutarse en la NPU, GPU integrada o CPU de un PC con Windows mediante OpenVINO.
-- Cabe en GPU de consumo: sí, por su tamano (450M de parámetros en FP16), aunque la información disponible no detalla compatibilidad con GPUs discretas concretas como RTX 4090 o A100.
-- Opciones de despliegue: exclusivamente OpenVINO 2026.4.1 (con openvino_tokenizers 2026.4.1.0) dentro del runtime de Scrybe; no es compatible con Transformers, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada: el repositorio ocupa 0,9 GB; los pesos en FP16 suman aproximadamente 0,9 GB (`nano_trunk.bin` ~757 MB, `nano_decoder.bin` ~151 MB, `nano_heads.bin` ~3,9 MB), por lo que la inferencia cabe en menos de 1 GB de memoria de dispositivo más el overhead del runtime.
+- GPU recomendadas: no se especifican modelos concretos; el runtime usa OpenVINO sobre NPU, GPU o CPU del PC.
+- Cabe en GPU de consumo: sí, por tamaño (sub-1 GB en FP16), aunque no se detallan modelos concretos probados.
+- Opciones de despliegue: OpenVINO 2026.4.1 (obligatorio) con openvino_tokenizers 2026.4.1.0; no es compatible con Transformers ni se han probado otros runtimes. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Timestamps por palabra | Licencia | Formato/despliegue |
-|---|---|---|---|---|---|
-| Cohere Transcribe 2 Nano (esta conversion) | 450M | 14 | Si | Apache 2.0 | OpenVINO IR (solo runtime Scrybe) |
-| CohereLabs/cohere-transcribe-2.0-nano (original) | 450M | 14 | Si | Apache 2.0 | PyTorch/safetensors (Transformers) |
-| Whisper (variantes de tamano pequeno/medio) | No disponible en la informacion | Multiples | A nivel de segmento, no de palabra por defecto | MIT (modelo original) | Multiples (Transformers, whisper.cpp, etc.) |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este modelo con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| `shameez/cohere-transcribe-2-nano-ov` | ~450 M | No disponible | 14 | Apache 2.0 | OpenVINO IR | Conversión no oficial para Scrybe; no carga con Transformers |
+| `CohereLabs/cohere-transcribe-2.0-nano` | ~450 M | No disponible | 14 | Apache 2.0 | PyTorch (safetensors, presumiblemente) | Checkpoint original; recomendado para otros usos |
+| Otras alternativas ASR | No disponible | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información |
 
 ## Limitaciones y advertencias
 
-- Esta conversión no es una versión oficial de Cohere: Cohere no ha revisado ni respaldado estos archivos.
-- Los grafos están divididos y editados para el runtime de Scrybe; no cargan con Transformers y no se han probado con otros runtimes.
-- Requiere versiones muy específicas: OpenVINO 2026.4.1 y openvino_tokenizers 2026.4.1.0; otras versiones pueden no funcionar.
-- Uso previsto limitado a la app Scrybe en Windows; para otros fines debe usarse el checkpoint original.
-- Riesgo de alucinación y errores de transcripción inherente a los modelos ASR, especialmente en audio con ruido, acentos marcados o solapamiento de hablantes; no se documentan evaluaciones de sesgo.
-- Cobertura lingüística limitada a 14 idiomas; no se especifica el rendimiento relativo por idioma.
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse la atribución y el archivo NOTICE con la lista de cambios.
-- Los archivos de autodiagnóstico derivan del corpus AMI (CC BY 4.0), con obligaciones de atribución si se redistribuyen.
-- No se dispone de información sobre latencia, throughput ni calidad de transcripción medible en esta conversión.
+- No es una versión oficial de Cohere: Cohere no ha revisado ni respaldado estos archivos.
+- Los grafos están divididos y editados para el runtime de Scrybe; no cargan con Transformers y no se han probado otros runtimes.
+- Requiere versiones específicas: OpenVINO 2026.4.1 y openvino_tokenizers 2026.4.1.0.
+- Uso previsto limitado a la app Scrybe (Windows); para cualquier otro uso se recomienda partir del checkpoint original.
+- Riesgo de alucinación en transcripción: no se documentan tasas de error (WER) ni evaluaciones publicadas.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución; el archivo `NOTICE` documenta los cambios realizados.
+- Los datos de autocomprobación derivan del AMI Meeting Corpus (CC BY 4.0), con dos fragmentos recortados (5,88 s y 10,40 s); no representan condiciones de audio arbitrarias.
+- Repositorio con muy poca tracción (40 descargas, 0 likes) y creado en diciembre de 2026; sin mantenimiento documentado más allá de la actualización inicial.
 
 ## Enlaces
 
-- Repositorio de la conversión OpenVINO: https://huggingface.co/shameez/cohere-transcribe-2-nano-ov
-- Modelo base original: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Corpus AMI Meeting Corpus: https://groups.inf.ed.ac.uk/ami/corpus/
-- Licencia Creative Commons BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- OpenVINO: https://docs.openvino.ai/
-- openvino_tokenizers: https://github.com/openvinotoolkit/openvino_tokenizers
+- Repositorio Hugging Face: https://huggingface.co/shameez/cohere-transcribe-2-nano-ov
+- Checkpoint base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- AMI Meeting Corpus: https://groups.inf.ed.ac.uk/ami/corpus/
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

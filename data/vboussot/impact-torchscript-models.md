@@ -2,96 +2,93 @@
 
 ## Resumen
 
-`VBoussot/impact-torchscript-models` es una colección de modelos preentrenados exportados a TorchScript para su uso con la métrica IMPACT (Image-based Multi-scale Patch-wise Adaptive Cosine similariTy), una función de pérdida semántica genérica para registro de imágenes médicas multimodales. El repositorio lo mantiene V. Boussot y acompaña al preprint *IMPACT: A Generic Semantic Loss for Multimodal Medical Image Registration* (arXiv:2503.24121), actualmente en revisión. No es un modelo generativo ni un LLM: es un paquete de extractores de características congelados que se emplean como componente de una función de similitud dentro de pipelines de registro (Elastix, KonfAI/FireANTs).
+El repositorio `VBoussot/impact-torchscript-models` no contiene un modelo de lenguaje, sino una colección de modelos de visión por computador exportados a TorchScript y ONNX para su uso con la métrica de similitud semántica IMPACT, orientada al registro de imágenes médicas. Lo publica V. Boussot y el trabajo asociado, "IMPACT: A Generic Semantic Loss for Multimodal Medical Image Registration" (arXiv:2503.24121), está en revisión. La métrica se integra en el framework Elastix y compara características profundas en lugar de intensidades, lo que permite registrar imágenes de modalidades distintas (por ejemplo, CT y MR).
 
-El repositorio agrupa exportaciones TorchScript de redes públicas: TotalSegmentator, MRSegmentator, SAM 2.1, DINOv2, Anatomix (U-Net y PrimusV2 ViT) y el descriptor artesanal MIND. Cada extractor expone varias capas de características seleccionables mediante el parámetro `LayerMask` de la configuración de IMPACT. El tamaño del repositorio es de 12,2 GB, coherente con el peso agregado de todos los checkpoints exportados.
+El repositorio agrupa tres familias: los codificadores Anatomix (una U-Net de 4 niveles y una variante ViT denominada PrimusV2 de 27,1 M de parámetros), tres redes de segmentación IMPACT-Seg (Fine3D, Fine2.5D y Coarse) entrenadas para CT, CBCT y MR, y exportaciones ONNX de la distancia perceptual LPIPS con redes alex, vgg y squeeze. El tamaño total del repositorio es de 15,6 GB, con licencia Apache 2.0 para el código de exportación, aunque los pesos de origen tienen términos propios recogidos en `NOTICE` y `LICENSES/`.
 
-Su relevancia es acotada pero específica: proporciona artefactos listos para inferencia (sin dependencia del código original de cada red) que permiten reproducir y desplegar la métrica IMPACT en entornos clínicos y de investigación, con un Docker de referencia y scripts de exportación publicados en el repositorio `ImpactLoss`.
+Su relevancia actual radica en que ofrece pesos listos para producción en formatos sin dependencia de PyTorch (TorchScript y ONNX), con utilidades de manejo, mapas de parámetros de ejemplo y un entorno Docker reproducible, lo que facilita reproducir resultados y desplegar el registro en pipelines clínicos o de investigación sin reentrenar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Colección heterogénea: U-Net (TotalSegmentator, MRSegmentator, Anatomix), ViT (AnatomixDevViT PrimusV2, DINOv2 Small), foundation model de segmentación (SAM 2.1), descriptor handcrafted (MIND) |
-| Parametros totales | No disponible de forma agregada. AnatomixDevViT: 27,1 M. Resto de variantes: no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica. Tamaño de entrada: libre múltiplo de 16 por eje (Anatomix U-Net); 128x128x128 fijo (AnatomixDevViT); campo receptivo `2^l + 3` por capa (TotalSegmentator, MRSegmentator); 29 (SAM2.1); global estático (Anatomix U-Net); `2*r*d + 1` (MIND) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelos de imagen) |
-| Licencia | Apache 2.0 para el repositorio; pesos subyacentes con licencias mixtas (Apache 2.0, MIT, DINOv3 License Agreement, tareas cerradas de TotalSegmentator excluidas) |
-| Formato de pesos | TorchScript (`.pt`); también se mencionan exportaciones ONNX en los tags del repositorio |
+| Arquitectura | U-Net 3D (Anatomix, IMPACT-Seg Fine3D/Coarse), ViT PrimusV2 (AnatomixDevViT), red 2.5D sobre 5 cortes axiales (Fine2.5D), CNN perceptual (LPIPS con alex/vgg/squeeze) |
+| Parámetros totales | 27,1 M en AnatomixDevViT; no disponible para el resto |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelos de imagen) |
+| Tipos de cuantización | no disponible (exportaciones en precisión original, float32) |
+| Idiomas soportados | no aplica (procesamiento de imagen médica) |
+| Licencia | Apache 2.0 para el repositorio; pesos de origen con términos propios (ver `NOTICE` y `LICENSES/`) |
+| Formato de pesos | TorchScript (`.pt`) y ONNX (`.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: exporta a TorchScript redes ya entrenadas y las envuelve en un módulo scripted que fija `nb_layers`, `stats` y `direction` a sus valores por defecto, de modo que el llamante solo necesita pasar la imagen. Las exportaciones se realizan con la red en modo evaluación para que las capas de normalización usen estadísticas aprendidas; esto es relevante porque una exportación previa de `Anatomix.pt` se hizo en modo entrenamiento (BatchNorm leyendo estadísticas por lote), lo que producía características en un rango de ±109 frente a ±5 actuales y una correlación de solo 0,21 entre ambas versiones sobre entrada aleatoria. Se recomienda fijar la revisión anterior al 2026-09-23 para reproducir resultados obtenidos con esa exportación antigua.
+Anatomix es una U-Net de 4 niveles con 16 canales de características y entrada de tamaño libre siempre que cada eje sea múltiplo de 16. La variante AnatomixDevViT emplea un ViT PrimusV2 de 27,1 M de parámetros con 32 canales de características y una embedding posicional dimensionada para un cubo de 128 vóxeles, por lo que debe evaluarse parche a parche a 128×128×128 (configuración `PatchSize 128 128 128` en Elastix o `feature_patch: 128` en el motor FireANTs de KonfAI). Ambos se trazan en modo evaluación para que las capas de normalización usen estadísticas aprendidas; una revisión anterior de `Anatomix.pt` se trazó en modo entrenamiento y producía características de rango aproximadamente ±109 frente a ±5 actuales, con correlación de 0,21 sobre entrada aleatoria.
 
-Entre las variantes destacadas, `AnatomixDevViT.pt` es un PrimusV2 ViT de 27,1 M de parámetros cuyo embedding posicional está dimensionado para un cubo de 128 vóxeles, por lo que debe puntuarse parche a parche a ese tamaño (`PatchSize 128 128 128` en Elastix, `feature_patch: 128` en KonfAI FireANTs). `Dino/DinoV2_Small.pt` se exportó con un argumento `stats` vacío, lo que congeló la rama de normalización en el mínimo y máximo de la propia imagen e ignoró las estadísticas que IMPACT pasa; con estadísticas ambas exportaciones difieren en ~7e-3 y sin ellas coinciden hasta 9e-6. Los scripts de exportación están en `ImpactLoss/Data/Models/builds/Anatomix`.
+IMPACT-Seg incluye tres redes: Fine3D (U-Net 3D con encoder residual, canales/stride 32/1, 64/2, 128/4, 256/8, 320/16, 512/32, decoder 32/1 y head 132/1, entrenada a 1,5×1,5×2 mm), Fine2.5D (red 2D aplicada a 5 cortes axiales adyacentes con el mismo esquema de canales, stride solo en el plano, entrenada a 1,5×1,5×2 mm) y Coarse (U-Net 3D con 16/1, 32/2, 64/4, 128/8, 192/16, decoder 16/1 y head 12/1, entrenada a 3 mm). Cada red devuelve las etapas del encoder, el último bloque del decoder y el one-hot de la etiqueta por vóxel, estandariza la entrada con `stats` (media y desviación) y la reorienta a RAS con `direction`. Fine2.5D refleja los cortes vecinos en los extremos del volumen y sus BatchNorms usan estadísticas aprendidas, por lo que no requiere `norms`.
+
+LPIPS se exporta en ONNX desde la versión 0.1 del paquete `lpips` con las redes `alex`, `vgg` y `squeeze`, con entradas `in0` e `in1` en float32 de forma `[N, 3, H, W]` en el rango [-1, 1] y salida de distancia `[N, 1, 1, 1]`, con N, H y W libres. No se dispone de datos sobre el número de tokens, composición del dataset ni uso de RLHF/DPO, ya que no son modelos de lenguaje.
 
 ## Capacidades
 
-- Extracción de características semánticas de imágenes médicas (CT y MRI) y de imágenes naturales, a múltiples capas, para su uso como función de similitud en registro.
-- Segmentación anatómica de cuerpo completo en CT y MRI (TotalSegmentator, MRSegmentator).
-- Segmentación genérica de imágenes naturales (SAM 2.1).
-- Características auto-supervisadas de vision transformer (DINOv2 Small).
-- Codificadores con priors anatómicos (Anatomix U-Net de 16 canales de características; AnatomixDevViT de 32 canales).
-- Descriptor handcrafted MIND envuelto en TorchScript como referencia clásica.
-- Integración con Elastix (mapas de parámetros de ejemplo incluidos) y con el motor KonfAI FireANTs.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: no es un modelo de lenguaje.
+- Extracción de características profundas para registro de imágenes médicas multimodales (CT, CBCT, MR).
+- Segmentación semántica por vóxel con salida one-hot en las redes IMPACT-Seg.
+- Cálculo de distancia perceptual aprendida (LPIPS) entre pares de imágenes.
+- Estandarización de entrada y reorientación a RAS integradas en los módulos TorchScript.
+- Soporte de tamaños de entrada arbitrarios (con redondeo hacia arriba en lados impares y recorte de cada paso del decoder a su skip), salvo AnatomixDevViT, restringido a 128×128×128.
+- Ejecución en motores que no dependen de PyTorch (ONNX Runtime) para LPIPS.
+- Integración con Elastix (parámetro `PatchSize`) y con el motor FireANTs de KonfAI (`feature_patch`).
+- No dispone de tool calling, capacidades de agente, multilingües ni de generación de texto.
 
 ## Casos de uso
 
-- Registro multimodal CT-MRI en investigación clínica: usar las características de TotalSegmentator o MRSegmentator como término de similitud en Elastix, sustituyendo métricas de intensidad como NCC o MI por una comparación a nivel de características semánticas.
-- Registro deformable de imágenes cerebrales o de cuerpo completo con el ViT anatómico: emplear `AnatomixDevViT.pt` puntuando parche a parche a 128³ vóxeles cuando se requiera un codificador con priors anatómicos y 32 canales de características.
-- Reproducción de resultados del preprint IMPACT: el repositorio incluye mapas de parámetros de ejemplo, utilidades de manejo de TorchScript y un entorno Docker listo para usar, lo que permite replicar experimentos sin reconstruir los pipelines.
-- Evaluación comparativa de descriptores: al reunir MIND, SAM 2.1, DINOv2, TotalSegmentator y Anatomix bajo la misma interfaz, permite comparar de forma controlada el comportamiento de cada extractor como término de similitud.
-- Despliegue en producción clínica sin dependencias del código original: al ser TorchScript autocontenido, se puede integrar en servicios de inferencia basados en PyTorch sin arrastrar los repositorios de cada red de origen.
-- Segmentación anatómica previa al registro: reutilizar las cabezas de TotalSegmentator o MRSegmentator para generar máscaras de estructuras y guiar o validar el registro con restricciones anatómicas.
-- Prototipado rápido con Docker: el entorno incluido permite lanzar experimentos de registro semántico en cuestión de minutos en una máquina con GPU.
+- Registro multimodal CT-MR en planificación de radioterapia: usar los codificadores Anatomix o IMPACT-Seg como extractores de características para calcular la métrica IMPACT dentro de Elastix, comparando representaciones semánticas en lugar de intensidades y evitando el fallo típico del registro por intensidad entre modalidades.
+- Segmentación automática de órganos en CT, CBCT y MR: desplegar Fine3D o Coarse según la resolución objetivo (1,5×1,5×2 mm o 3 mm) y obtener etiquetas one-hot por vóxel listas para contorneo.
+- Segmentación 2.5D con memoria reducida: emplear Fine2.5D cuando la VRAM disponible impida cargar una U-Net 3D completa, procesando volúmenes como pilas de cortes axiales con contexto de dos vecinos por lado.
+- Evaluación de calidad de imagen reconstruida: usar las exportaciones ONNX de LPIPS (alex, vgg o squeeze) en pipelines de posprocesado que no ejecutan PyTorch para medir distancias perceptuales entre imagen de referencia y reconstruida.
+- Registro de parches en volúmenes grandes: con AnatomixDevViT, dividir el volumen en parches de 128×128×128 (configuración `feature_patch: 128`) para calcular características consistentes con la embedding posicional del modelo.
+- Reproducibilidad de experimentos clínicos: fijar la revisión (`revision="<sha>"`) en `ImpactModelConfiguration` para reproducir resultados obtenidos con versiones anteriores de `Anatomix.pt` trazadas en modo entrenamiento.
+- Despliegue en contenedores: usar el entorno Docker incluido en el repositorio para ejecutar los modelos y los mapas de parámetros de ejemplo sin configurar dependencias manualmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta comparaciones internas entre exportaciones (correlación de 0,21 entre la versión antigua y la nueva de `Anatomix.pt`; diferencia de ~7e-3 con estadísticas y coincidencia de 9e-6 sin ellas entre exportaciones de DINOv2 Small). Los resultados de la métrica IMPACT frente a métricas clásicas deben consultarse en el preprint arXiv:2503.24121.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta comprobaciones de equivalencia: en parches propios de un CT y un MR reales, cada capa de las redes IMPACT-Seg coincide vóxel a vóxel con la salida de la red original y la head coincide con sus etiquetas; las exportaciones de DINOv2 Small difieren en aproximadamente 7e-3 con estadísticas y coinciden hasta 9e-6 sin ellas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. El repositorio pesa 12,2 GB en total, pero cada extractor se carga individualmente; el ViT de 27,1 M de parámetros es ligero, mientras que los U-Net de TotalSegmentator y MRSegmentator y SAM 2.1 son los componentes más pesados.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño de los modelos, una GPU consumer con 8-16 GB de VRAM debería bastar para la mayoría de extractores individuales, pero este dato no está confirmado por el autor.
-- Compatibilidad con GPU consumer: probable para los extractores individuales, no confirmada oficialmente.
-- Opciones de despliegue: PyTorch con TorchScript (`torch.jit.load`), Elastix con los mapas de parámetros incluidos, KonfAI FireANTs, y el entorno Docker del repositorio `ImpactLoss`. Exportaciones ONNX mencionadas en los tags.
+- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 15,6 GB, pero el tamaño por modelo individual no se detalla.
+- GPU recomendadas: no disponible. Los modelos son de tamaño moderado (27,1 M de parámetros en AnatomixDevViT; el resto no se especifica) y las entradas 3D pueden consumir memoria considerable según el volumen.
+- Cabe en GPU consumer: probablemente sí para los modelos pequeños, pero no hay datos confirmados en la información proporcionada.
+- Opciones de despliegue: TorchScript (ejecución con PyTorch o libtorch), ONNX Runtime para LPIPS, Elastix (con `PatchSize`) y KonfAI FireANTs (con `feature_patch`), además del entorno Docker incluido.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `VBoussot/impact-torchscript-models` | Colección de extractores para métrica de registro | Variable (AnatomixDevViT: 27,1 M) | Imagen 3D; 128³ fijo en ViT | Apache 2.0 (pesos mixtos) | Hugging Face, 0 descargas, 1 like |
-| TotalSegmentator (original) | U-Net de segmentación anatómica | No disponible | Volumen 3D completo | Apache 2.0 (tareas abiertas) | GitHub, ampliamente usado |
-| MRSegmentator (original) | U-Net de segmentación CT/MRI | No disponible | Volumen 3D completo | Apache 2.0 | GitHub |
-| Anatomix (original) | U-Net / ViT con priors anatómicos | 27,1 M (ViT) | Volumen 3D | MIT | GitHub |
-
-La comparativa directa con otros paquetes de métricas de registro (por ejemplo, implementaciones de MIND o de métricas basadas en deep features) no está disponible en la información proporcionada.
+| IMPACT TorchScript (este repo) | Registro y segmentación médica | 27,1 M (ViT); no disponible el resto | Volumen libre (múltiplo de 16) o 128³ para ViT | Apache 2.0 (repo); pesos con términos propios | Hugging Face, TorchScript/ONNX |
+| Anatomix original | Segmentación médica | no disponible | Volumen libre | no disponible en la información | GitHub (neel-dey/anatomix) |
+| IMPACT-Seg original | Segmentación CT/CBCT/MR | no disponible | Parches de la app | no disponible en la información | Hugging Face (HCedric/IMPACTSeg) |
+| LPIPS (paquete `lpips` 0.1) | Distancia perceptual | no disponible | Imágenes 2D libres | no disponible en la información | PyPI |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo ni un LLM: no admite prompts, texto, tool calling ni razonamiento multi-step. Cualquier uso fuera del registro y la extracción de características de imagen no está soportado.
-- Restricciones de licencia en los pesos subyacentes: TotalSegmentator publica solo parte de sus tareas bajo Apache 2.0 y el resto tras un número de licencia; únicamente se exportan las tareas abiertas. Los checkpoints de DINOv3 están cubiertos por el DINOv3 License Agreement y se construyen localmente en lugar de redistribuirse. Revisar `NOTICE` y `LICENSES/` antes de uso comercial.
-- Riesgo de reproducibilidad: `Anatomix.pt` fue reexportado en modo evaluación; para reproducir resultados obtenidos con la versión anterior hay que fijar la revisión previa al 2026-09-23. La exportación antigua producía características en un rango muy distinto (±109 frente a ±5) y correlacionaba solo 0,21 con la actual.
-- Restricción de tamaño de entrada en `AnatomixDevViT.pt`: solo acepta 128x128x128 vóxeles por su embedding posicional; hay que puntuar parche a parche con `PatchSize 128 128 128` (Elastix) o `feature_patch: 128` (KonfAI).
-- Comportamiento de normalización dependiente de la exportación en `Dino/DinoV2_Small.pt`: la exportación con `stats` vacío ignora las estadísticas que pasa IMPACT; verificar qué variante se está usando.
-- Preprocesado específico por modelo (normalización a [0,1], estandarización a media cero y varianza unitaria, recorte de intensidades, orientación canónica): aplicarlo incorrectamente degrada la calidad de las características sin aviso explícito.
-- Adopción muy baja: 0 descargas y 1 like en el momento de la consulta, lo que implica poca validación externa y escasa comunidad de soporte.
-- Sin datos publicados de latencia, throughput ni requisitos de VRAM; el dimensionado de hardware debe hacerse empíricamente.
-- Alucinación y sesgos: no aplica en el sentido de los LLM, pero los extractores heredan los sesgos de sus datasets de entrenamiento (poblaciones, protocolos de adquisición y equipos concretos), lo que puede afectar a la generalización en dominios clínicos distintos.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
+- AnatomixDevViT solo acepta entradas de 128×128×128; otros tamaños requieren evaluación por parches.
+- Las redes 3D IMPACT-Seg necesitan `norms` y, sin ellos, la etapa más profunda exige un lado mayor de 32 vóxeles (16 en Coarse) para evitar normalizar un único vóxel.
+- Fine2.5D refleja los cortes vecinos en los extremos del volumen, lo que introduce una suposición de contigüidad que puede no cumplirse en volúmenes con cortes faltantes.
+- Los pesos de origen tienen términos distintos de Apache 2.0: TotalSegmentator publica parte de sus tareas bajo Apache 2.0 y el resto tras un número de licencia (solo se exportan las abiertas), y los checkpoints de DINOv3 están cubiertos por el DINOv3 License Agreement, por lo que se construyen localmente en lugar de redistribuirse. Revisar `NOTICE` y `LICENSES/` antes de uso comercial.
+- La revisión de `Anatomix.pt` anterior al 2026-09-23 se trazó en modo entrenamiento y produce características con escala y correlación distintas; fijar la revisión para reproducir resultados antiguos.
+- No hay datos publicados de sesgos, tasas de alucinación (no aplica) ni rendimiento cuantitativo en benchmarks.
+- El pipeline de Hugging Face no está disponible, lo que limita el uso directo con las utilidades estándar de la plataforma.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/VBoussot/impact-torchscript-models
 - Preprint IMPACT: https://arxiv.org/abs/2503.24121
-- Implementación de IMPACT e integración con Elastix: https://github.com/vboussot/ImpactLoss
+- Implementación de IMPACT y exportaciones: https://github.com/vboussot/ImpactLoss
 - Scripts de exportación Anatomix: https://github.com/vboussot/ImpactLoss/tree/main/Data/Models/builds/Anatomix
-- Anatomix: https://github.com/neel-dey/anatomix
-- TotalSegmentator (paper): https://arxiv.org/abs/2208.05868
-- MRSegmentator (paper): https://arxiv.org/abs/2405.06463
-- SAM 2 (paper): https://arxiv.org/abs/2408.00714
-- Anatomix (paper): https://arxiv.org/abs/2411.02372
-- MIND (paper): https://doi.org/10.1016/j.media.2012.05.008
+- Scripts de exportación IMPACT-Seg: https://github.com/vboussot/ImpactLoss/tree/main/Data/Models/builds/ImpactSeg
+- Anatomix original: https://github.com/neel-dey/anatomix
+- IMPACT-Seg original: https://github.com/HEMONCedric/IMPACTSeg
+- IMPACT-Seg en Hugging Face: https://huggingface.co/HCedric/IMACTSeg (referencia citada en la model card como HCedric/IMPACTSeg)

@@ -2,107 +2,105 @@
 
 ## Resumen
 
-Emma-4-E4B-json-repair es un ajuste fino (fine-tune) del modelo instructivo google/gemma-4-E4B-it, publicado por HenryBingleton bajo el paraguas del proyecto "Signal Refinery". Su proposito es muy concreto: recibir texto JSON roto o contaminado y devolver exclusivamente JSON valido, preservando todas las claves y valores originales. El modelo parte de una base de aproximadamente 7.500 millones de parametros y se distribuye unicamente en formato GGUF cuantizado a 8 bits (Q8_0), con un peso de repositorio de 8 GB.
+Emma-4-E4B-json-repair-GGUF es un ajuste fino (fine-tune) del modelo Gemma 4 E4B instruction-tuned de Google, desarrollado por el usuario HenryBingleton bajo el paraguas del proyecto Signal Refinery. Su proposito es concreto: recibir JSON roto o contaminado y devolver exclusivamente JSON valido y parseable, preservando todas las claves y valores originales. El modelo se distribuye en formato GGUF cuantizado a Q8_0 (8 bits) con un tamano de repositorio de 8,0 GB, pensado para ejecutarse en local en equipos de consumo.
 
-El problema que aborda es cotidiano en ingenieria: los LLM, los servidores y los scripts generan con frecuencia JSON casi correcto (cortes a mitad de stream, comas faltantes, `True` de Python en lugar de `true`, envoltorios conversacionales del tipo "Aqui tienes tu JSON:", lineas de log mezcladas). Este fine-tune convierte esa salida defectuosa en JSON parseable y fiel al dato original, lo que lo hace util como capa de saneamiento dentro de pipelines, agentes y sistemas de function calling.
+El problema que aborda es frecuente en pipelines de IA: las salidas de modelos, servidores y scripts suelen generar JSON casi correcto (streams cortados, comas faltantes, `True` de Python en lugar de `true`, envoltorios conversacionales del tipo "Aqui tienes tu JSON", lineas de log mezcladas). En lugar de confiar en un parser tolerante o en reintentos costosos, el modelo actua como motor de recuperacion estricto: se le pasa el texto roto y devuelve solo el JSON reparado.
 
-La relevancia actual viene de su enfoque de entrenamiento verificado: cada ejemplo de entrenamiento fue corregido por una herramienta determinista y solo se conservo si la reparacion coincidia al 100 % con el original. El autor reporta una mejora sustancial frente al modelo base en pruebas retenidas, y su tamano permite ejecutarlo en un ordenador convencional. La licencia es Apache 2.0.
+Es relevante ahora porque el soporte de tool calling, MCP y salidas estructuradas se ha vuelto ubicuo en aplicaciones de agentes, y disponer de un modelo pequeno y local (7.518.069.290 parametros segun los metadatos del Hub) que garantice JSON valido reduce la necesidad de llamadas a APIs externas y simplifica la integracion en entornos con requisitos de privacidad o latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de google/gemma-4-E4B-it); detalles internos no disponibles |
+| Arquitectura | Transformer (fine-tune de google/gemma-4-E4B-it); detalles internos no disponibles |
 | Parametros totales | 7.518.069.290 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (8 bits); unico archivo publicado |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | GGUF Q8_0 (8 bits) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint instructivo google/gemma-4-E4B-it, por lo que conserva la arquitectura del modelo base (transformer decoder-only, segun la nomenclatura del autor). No se detallan en la informacion disponible ni el numero de capas, ni la dimension oculta, ni la ventana de contexto efectiva, ni si el modelo base incorpora mecanismos especiales como atencion lineal o mezcla de expertos. El unico artefacto publicado es un GGUF Q8_0 de 8,01 GB.
+El modelo parte de google/gemma-4-E4B-it, un transformer instruction-tuned de Google. No se han publicado en la informacion disponible detalles sobre el numero de capas, dimensiones de atencion, mecanismos de atencion lineal o tecnicas de decodificacion especulativa del modelo base. El fine-tune se ha realizado sobre un dataset propio, HenryBingleton/signal-refinery-json-sample, con un proceso documentado en cuatro fases.
 
-El proceso de construccion del dataset esta descrito con detalle y es el rasgo mas distintivo del proyecto. Primero se generaron payloads JSON validos y realistas en 18 dominios (manifiestos de Kubernetes, webhooks de Stripe, estado de Terraform, politicas IAM de AWS, llamadas de herramientas MCP, pipelines CI/CD y configuraciones de servidores LLM, entre otros). Despues se corrompieron deliberadamente combinando ocho tipos de fallo: cortes de stream, truncamiento, comas faltantes o sobrantes, volcados de Python/JavaScript (`True`/`False`/`None`, comillas simples, claves sin comillas), estilo de configuracion laxa con comentarios `//` y `#` y comas finales, desajustes de corchetes internos, envoltorios conversacionales de IA y lineas de log ruidosas. Cada ejemplo roto se paso por la herramienta determinista Signal Refinery V2 y solo se conservo si la reparacion coincidia exactamente con el original (99,6 % resueltos solo por la herramienta, 0,4 % con ayuda de un modelo). El conjunto final son 2.500 ejemplos verificados, divididos en 2.250 de entrenamiento y 250 de test, equilibrados por dominio y tipo de fallo y sin duplicados entre particiones. Los hiperparametros de entrenamiento (metodo LoRA/QLoRA, epocas, tasa de aprendizaje, hardware) aparecen como campos sin rellenar en la model card y no estan disponibles.
+La generacion de datos consistio en crear payloads JSON validos y realistas en 18 dominios (manifiestos de Kubernetes, webhooks de Stripe, estado de Terraform, politicas IAM de AWS, llamadas a herramientas MCP, pipelines CI/CD y configuraciones de servidores LLM, entre otros). Cada payload se corrompio deliberadamente combinando ocho tipos de fallo: cortes de stream a mitad de cadena u objeto, truncamiento con llaves y corchetes sin cerrar, comas faltantes o sobrantes, volcados de diccionarios de Python/JavaScript (`True`/`False`/`None`, comillas simples, claves sin comillas), estilo de configuracion laxa con comentarios `//` y `#` y comas finales, desajustes de corchetes internos, envoltorios conversacionales de IA con bloques de codigo Markdown y logs ruidosos con marcas de tiempo y prefijos.
+
+Cada ejemplo roto se paso por una herramienta determinista de reparacion (Signal Refinery V2) y se conservo unicamente si la reparacion coincidia al 100% con el original. El 99,6% se reparo solo con la herramienta y el 0,4% con ayuda de un modelo, pasando todos la comprobacion de coincidencia exacta. Se obtuvieron 2.500 ejemplos verificados, divididos en 2.250 de entrenamiento y 250 de test, balanceados por dominio y tipo de fallo y sin duplicados entre ambos conjuntos. Los hiperparametros del entrenamiento (metodo LoRA/QLoRA, epocas, tasa de aprendizaje, hardware) aparecen sin completar en la model card, por lo que se consideran no disponibles.
 
 ## Capacidades
 
-- Reparacion de JSON roto: devuelve JSON valido y fiel al dato original a partir de entradas corruptas.
-- Manejo de cortes de stream y truncamiento: reconstruye payloads que terminan a mitad de cadena u objeto.
-- Normalizacion de sintaxis Python/JavaScript: convierte `True`, `False`, `None`, comillas simples y claves sin comillas a JSON estandar.
-- Limpieza de estilo de configuracion laxa: elimina comentarios `//` y `#` y comas finales.
-- Eliminacion de envoltorios conversacionales: retira prefacios del tipo "Sure! Here's your JSON:" y vallas de codigo Markdown.
-- Filtrado de ruido: separa el payload de lineas de log, marcas de tiempo y prefijos ajenos.
-- Correccion de desajustes de corchetes y llaves internos.
-- Salida orientada a structured output y function calling, lo que encaja con flujos de agentes y llamadas MCP.
-- Capacidad multilingue limitada al ingles (idioma declarado).
-- No se documentan capacidades de vision, audio, tool calling nativo ni modo de razonamiento extendido en la informacion disponible.
+- Reparacion de JSON roto: devuelve JSON valido y parseable a partir de texto corrupto, preservando claves y valores.
+- Manejo de ocho tipos de fallo, a menudo combinados en un mismo ejemplo: cortes de stream, truncamiento, comas faltantes o extra, volcados de Python/JavaScript, configuracion laxa con comentarios, desajustes de corchetes, envoltorios conversacionales y logs ruidosos.
+- Extraccion de payloads de configuracion embebidos en logs o texto desordenado.
+- Generacion de texto y modo conversacional (etiqueta `conversational` en el Hub), con un system prompt especifico de entrenamiento.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y con flujos de tool calling / function calling y MCP por el dominio de los datos de entrenamiento.
+- Soporte de modo de razonamiento con etiquetas think: la model card menciona la posibilidad de entrenar en la pista de reparacion directa, con razonamiento (etiquetas think) o ambas, pero el dato concreto de este modelo no esta disponible.
+- Idioma: ingles unicamente.
 
 ## Casos de uso
 
-- Saneamiento de respuestas de LLM en produccion: se intercala el modelo entre la salida de un LLM generativo y el parser de la aplicacion para garantizar que `json.loads()` nunca falle; su entrenamiento especifico en envoltorios conversacionales y vallas Markdown lo hace adecuado para este rol.
-- Reparacion de streams truncados en APIs: cuando una respuesta se corta por timeout o limite de tokens, el modelo reconstruye las llaves y corchetes de cierre y completa la estructura, apoyandose en el tipo de fallo donde el autor reporta mayor mejora (cortes a mitad de cadena).
-- Normalizacion de configuraciones en pipelines CI/CD: convierte fragmentos de configuracion con comentarios, comas finales o sintaxis Python en JSON estricto antes de pasarlos a herramientas de validacion o despliegue.
-- Limpieza de logs de servidores y agentes: extrae el payload JSON embebido en lineas de log con marcas de tiempo y prefijos, util para sistemas de observabilidad que necesitan estructurar eventos.
-- Preprocesado para function calling y MCP: normaliza las llamadas a herramientas generadas por otros modelos antes de entregarlas al ejecutor, reduciendo errores de esquema en flujos de agentes multi-paso.
-- Migracion de configuraciones legacy: transforma volcados de diccionarios de Python o JavaScript (estado de Terraform, politicas IAM, manifiestos de Kubernetes) en JSON valido para su consumo por herramientas modernas.
-- Validacion y reparacion en pipelines de datos: capa de correccion previa a la ingesta, con temperatura 0 para maximizar la determinacion de la salida.
+- Reparacion de salidas de LLM en produccion: cuando un modelo generador devuelve JSON con comas faltantes, comillas simples o un preambulo conversacional, este modelo lo normaliza antes de pasarlo a `json.loads()`, evitando reintentos costosos contra el modelo grande.
+- Recuperacion de streams truncados: en respuestas en streaming que se cortan por timeout o limite de tokens, el modelo cierra correctamente llaves y corchetes y entrega el objeto completo con los datos recibidos hasta el corte.
+- Extraccion de configuracion desde logs de servidores: en pipelines de observabilidad, se le pasan lineas de log con marcas de tiempo y prefijos mezclados con un payload JSON y devuelve solo el objeto limpio, util para alimentar sistemas de auditoria o CMDB.
+- Normalizacion de configuraciones de infraestructura: manifiestos de Kubernetes, estado de Terraform o politicas IAM de AWS escritos con comentarios, comas finales o claves sin comillas se convierten en JSON estricto antes de aplicarlos con herramientas como `kubectl` o `terraform`.
+- Validacion de llamadas a herramientas en agentes MCP: cuando un agente genera argumentos de tool call con tipos incorrectos (`True` en lugar de `true`) o claves sin comillas, el modelo los corrige antes de invocar la herramienta, reduciendo fallos en cadenas multi-paso.
+- Procesamiento de webhooks y payloads de terceros: integraciones con Stripe u otros servicios que llegan con formato laxo o parcialmente corrupto se sanean en local antes de persistirlos en base de datos.
+- Entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp o LM Studio, permite reparar JSON sensible (credenciales, configuraciones internas) sin enviar datos a APIs externas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre 250 ejemplos retenidos (no vistos en entrenamiento), a temperatura 0,0:
+Resultados publicados por el autor sobre 250 ejemplos reservados del entrenamiento, a temperatura 0,0. "Coincidencia exacta" significa que todas las claves y valores coinciden con los datos originales.
 
 | Metrica | Gemma 4 E4B base | Este fine-tune | Cambio |
 |---|---|---|---|
-| Salida es JSON valido | 96,8 % (242/250) | 100,0 % (250/250) | +3,2 pts |
-| Coincidencia exacta de clave y valor | 93,2 % (233/250) | 98,0 % (245/250) | +4,8 pts |
+| Salida es JSON valido | 96,8% (242/250) | 100,0% (250/250) | +3,2 pts |
+| Coincidencia exacta de clave y valor | 93,2% (233/250) | 98,0% (245/250) | +4,8 pts |
 
-Desglose por tipo de fallo mas dificil:
+Desglose por tipos de fallo mas dificiles:
 
 | Tipo de fallo | Base | Fine-tune | Cambio |
 |---|---|---|---|
-| Stream cortado a mitad de cadena | 76,7 % (23/30) | 90,0 % (27/30) | +13,3 pts |
-| Payloads truncados | 89,7 % (26/29) | 96,6 % (28/29) | +6,9 pts |
-| Volcados de dict Python/JS (`True`, `None`, comillas simples) | 93,9 % (31/33) | 100,0 % (33/33) | +6,1 pts |
+| Stream cortado a mitad de cadena | 76,7% (23/30) | 90,0% (27/30) | +13,3 pts |
+| Payloads truncados | 89,7% (26/29) | 96,6% (28/29) | +6,9 pts |
+| Volcados de dict de Python/JS (`True`, `None`, comillas simples) | 93,9% (31/33) | 100,0% (33/33) | +6,1 pts |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 9-10 GB libres, segun el autor, para el unico archivo Q8_0 de 8,01 GB.
-- Cabe en GPU de consumo: si, en tarjetas con 10-12 GB o mas de VRAM (por ejemplo RTX 3080/4080/4090 en configuraciones con suficiente memoria); en GPUs de 8 GB requeriria descarga parcial a CPU.
-- Funciona en CPU, aunque el autor indica que con GPU es mucho mas rapido.
-- Despliegue: llama.cpp (`llama-server -hf HenryBingleton/Gemma-4-E4B-json-repair-GGUF --temp 0`), LM Studio, y servidores compatibles con la API de OpenAI. No se mencionan vLLM ni TGI para este artefacto GGUF.
-- Recomendacion operativa: temperatura 0 y uso del system prompt exacto de entrenamiento; opcionalmente activar gramatica JSON o enforcement de esquema en LM Studio o llama.cpp.
+- VRAM/RAM estimada: entre 9 y 10 GB libres para la unica cuantizacion disponible (Q8_0, 8,01 GB de fichero).
+- GPU recomendadas: no se especifican en la model card; por tamano, encaja en GPU de consumo con 12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPU de datacenter (A100, H100) con holgura.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 12 GB de VRAM; en tarjetas de 8 GB no cabe la cuantizacion Q8_0 completa.
+- Ejecucion en CPU: soportada, aunque el autor indica que en GPU es mucho mas rapida.
+- Opciones de despliegue: llama.cpp (`llama-server` con servidor compatible con OpenAI), LM Studio, y cualquier runtime que consuma GGUF. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| Emma-4-E4B-json-repair (este) | 7,52 B | no disponible | Reparacion de JSON verificado | Apache 2.0 | GGUF Q8_0 |
-| google/gemma-4-E4B-it (base) | 7,52 B (heredado) | no disponible | Modelo instructivo general | Gemma (terminos propios) | safetensors y otros |
-| Gemma-4-E4B-json-repair-V3-GGUF | no disponible | no disponible | Version posterior del mismo autor | Apache 2.0 (declarada en el enlace) | GGUF |
+| emma-4-E4B-json-repair-GGUF (este) | 7.518.069.290 | no disponible | Reparacion de JSON | apache-2.0 | GGUF Q8_0 |
+| google/gemma-4-E4B-it (base) | no disponible en la informacion | no disponible | Modelo general instruction-tuned | no disponible en la informacion | safetensors y derivados |
+| Gemma-4-E4B-json-repair-V4-GGUF | no disponible | no disponible | Version posterior del mismo fine-tune | no disponible | GGUF |
 
-No se dispone de datos para comparar con otros reparadores de JSON especializados en la informacion proporcionada.
+La comparativa con alternativas de terceros especializadas en reparacion de JSON no esta disponible en la informacion proporcionada. El autor indica que existe una version mas reciente, Gemma-4-E4B-json-repair-V4-GGUF, que conviene evaluar antes de desplegar esta.
 
 ## Limitaciones y advertencias
 
-- Entrenado y declarado unicamente para ingles; el rendimiento en entradas con texto en otros idiomas no esta documentado.
-- Especializado en una sola tarea: no es un modelo generalista y su uso fuera de la reparacion de JSON producira resultados pobres.
-- Riesgo de alucinacion controlado pero no nulo: el 2 % de los casos retenidos no coincidio exactamente con el original, por lo que en produccion conviene validar el resultado contra un esquema antes de confiar en el.
-- La salida puede incluir vallas Markdown; el autor recomienda eliminarlas o activar gramatica JSON antes de parsear.
-- Requiere el system prompt exacto de entrenamiento y temperatura 0 para reproducir el comportamiento reportado; desviarse de esta configuracion puede degradar los resultados.
-- Los benchmarks son los reportados por el propio autor sobre su conjunto de test; no hay validacion independiente.
-- Los hiperparametros de entrenamiento no estan documentados, lo que dificulta la reproducibilidad.
-- Existe una version posterior (V3) enlazada por el autor; conviene evaluar esa variante antes de fijar esta en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Gemma 4 E4B-it deben revisarse los terminos de uso del modelo base de Google.
+- Idioma: solo ingles; el comportamiento con texto en castellano u otros idiomas no esta documentado.
+- Longitud de contexto: no disponible, lo que impide garantizar el tratamiento de payloads muy grandes.
+- Riesgo de alucinacion: aunque el entrenamiento exige coincidencia exacta con el original, no hay garantia formal de que el modelo no invente claves o valores en entradas fuera de distribucion; conviene validar contra esquema en produccion.
+- El modelo puede devolver bloques de codigo Markdown alrededor del JSON; el autor recomienda limpiar las vallas o activar gramatica/esquema JSON en llama.cpp o LM Studio antes de parsear.
+- Sesgos: no se han documentado sesgos especificos, pero al derivar de un modelo base general y entrenarse sobre un dataset sintetico de 18 dominios, su cobertura fuera de esos dominios es incierta.
+- Restricciones de licencia: la model card declara apache-2.0, pero el modelo base google/gemma-4-E4B-it puede tener condiciones propias de Google que no se detallan en la informacion disponible; conviene revisar la licencia del base antes de uso comercial.
+- Existe una version posterior (V4) publicada por el mismo autor; esta version puede quedar sin mantenimiento.
+- El system prompt de entrenamiento es especifico; usarlo distinto puede degradar el rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HenryBingleton/emma-4-E4B-json-repair-GGUF
-- Version posterior (V3): https://huggingface.co/HenryBingleton/Gemma-4-E4B-json-repair-V3-GGUF
+- Version posterior (V4): https://huggingface.co/HenryBingleton/Gemma-4-E4B-json-repair-V4-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Dataset de ejemplo: HenryBingleton/signal-refinery-json-sample (referenciado en la model card; no se proporciona URL directa)
+- Dataset de entrenamiento: https://huggingface.co/datasets/HenryBingleton/signal-refinery-json-sample

@@ -2,51 +2,51 @@
 
 ## Resumen
 
-LMF3-1.7B-Coding-UltraTerminal-GGUF es una distribucion en formato GGUF de un modelo de lenguaje de 1.728.801.600 parametros (aproximadamente 1,7 mil millones), publicada por el usuario KMC15 en Hugging Face. Por el nombre se deduce que deriva de un modelo de la familia LFM3 (presumiblemente Liquid AI Foundation Model 3) especializado en codigo y en interaccion de terminal, aunque la model card no confirma explicitamente el modelo base ni el proceso de ajuste. El repositorio se limita a los pesos convertidos con Unsloth y a las instrucciones basicas de ejecucion con llama.cpp.
+LMF3-1.7B-Coding-UltraTerminal-GGUF es una conversion a formato GGUF del modelo LFM3-1.7B, afinado para tareas de codigo y uso en terminal, publicado por el usuario KMC15 en Hugging Face. El modelo base pertenece a la familia LFM3 (1.728.801.600 parametros segun los metadatos del Hub) y esta orientado a generacion de codigo y operaciones de linea de comandos, segun indica el propio nombre del repositorio. La conversion a GGUF se ha realizado con Unsloth, lo que facilita su ejecucion en llama.cpp y entornos de inferencia local.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de conversion, no de un modelo original documentado. La model card no incluye informacion sobre arquitectura, datos de entrenamiento, licencia, idiomas ni benchmarks, y el repositorio registra cero descargas y cero likes en el momento de la consulta. Cualquier evaluacion en produccion deberia contrastarse con la documentacion del modelo base original.
+El modelo se distribuye bajo licencia MIT y se ha entrenado o afinado con el dataset `harness-hub/UltraTerminal`. Su relevancia actual radica en que ofrece una alternativa ligera (1,7B parametros) y ejecutable en hardware de consumo para tareas de asistencia en terminal y generacion de codigo, con soporte para cuantizacion y despliegue mediante llama.cpp.
 
-El unico dato tecnico verificable es el recuento de parametros (1.728.801.600) y el tamano del repositorio (3,5 GB), coherente con una publicacion que contiene pesos en precision F16 junto con otras cuantizaciones. El contexto, la arquitectura interna y el regimen de licencia se marcan como no disponibles.
+La informacion publicada por el autor es minima: no se detallan la arquitectura interna, la longitud de contexto, los idiomas soportados ni resultados de benchmarks. Esta ficha recoge unicamente los datos disponibles y marca explicitamente como no disponible todo aquello que no figura en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, sin confirmar) |
+| Arquitectura | no disponible (familia LFM3; detalles no publicados) |
 | Parametros totales | 1.728.801.600 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 confirmado; otras cuantizaciones GGUF no detalladas en la model card |
+| Tipos de cuantizacion | no disponible (se menciona un archivo F16: `LFM3-1.7B-Base.F16.gguf`) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (generado con Unsloth); pesos originales en safetensors segun metadatos |
+| Licencia | MIT |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. El nombre sugiere una variante de la familia LFM3, pero la model card no describe si se trata de un transformer denso, un modelo hibrido con componentes de espacio de estados o una mezcla de expertos. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste supervisado.
+No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de transformer, atencion, capas, dimensiones) ni sobre el proceso de entrenamiento del modelo base. El repositorio indica que el modelo esta asociado a la familia LFM3 y que se ha convertido a GGUF mediante Unsloth.
 
-El unico proceso tecnico documentado es la conversion a GGUF mediante Unsloth, una herramienta que genera pesos compatibles con llama.cpp. La model card incluye comandos de ejemplo para ejecutar el modelo con `llama-cli` y `llama-mtmd-cli` con la opcion `--jinja`, lo que indica soporte de plantillas de chat en formato Jinja. La mencion de `llama-mtmd-cli` en la plantilla generica no implica que este modelo concreto sea multimodal.
+El dataset de entrenamiento o afinado declarado es `harness-hub/UltraTerminal`, orientado, por su nombre, a tareas de terminal. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas destacables.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
-- Especializacion declarada en codigo y en tareas de terminal, deducida del nombre del modelo; no verificada en la model card.
-- Soporte de plantillas de chat mediante `--jinja` en llama.cpp.
-- Compatibilidad con endpoints a traves de la etiqueta "endpoints_compatible".
-- Tool calling: no disponible.
-- Razonamiento multi-paso y agentes: no disponible.
+- Generacion de texto y codigo, segun el nombre del modelo y el dataset declarado.
+- Uso en terminal y linea de comandos (el nombre del repositorio indica "UltraTerminal").
+- Conversacional: la etiqueta `conversational` figura en los metadatos del Hub.
+- Compatible con endpoints (`endpoints_compatible` en los tags).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: no disponible.
-- Vision, audio o modo de razonamiento explicito: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Uso con `llama-cli` y `llama-mtmd-cli` con la opcion `--jinja` segun la model card.
 
 ## Casos de uso
 
-- Asistencia de codigo en local: el modelo puede ejecutarse con llama.cpp en equipos modestos gracias a su tamano de 1,7 mil millones de parametros, lo que permite autocompletado y explicacion de fragmentos sin conexion a servicios externos.
-- Automatizacion de terminal: por su orientacion declarada a tareas de terminal, puede emplearse para traducir instrucciones en lenguaje natural a comandos de shell, aunque la ausencia de benchmarks obliga a validar cada salida antes de ejecutarla.
-- Prototipado rapido de asistentes conversacionales: su etiqueta "conversational" y el soporte de plantillas Jinja permiten integrarlo en demos de chat con `llama-cli` o servidores compatibles con OpenAI.
-- Entornos con recursos limitados: al caber en cuantizaciones de pocos GB, es apto para estaciones de trabajo sin GPU dedicada o con GPU de gama de entrada.
-- Educacion y experimentacion: util para estudiar el flujo de conversion a GGUF con Unsloth y comparar el comportamiento de un modelo pequeno frente a alternativas mayores.
-- Filtrado o clasificacion de texto sencilla: puede emplearse en tareas de extraccion y etiquetado de baja complejidad, siempre con supervision humana por el riesgo de alucinacion.
-- Base para ajuste fino: al ser un modelo pequeno, sirve como punto de partida para fine-tuning con LoRA en tareas especificas de codigo.
+- Asistencia en terminal: el modelo puede generar y explicar comandos de shell dentro de un flujo de trabajo local, ejecutandose con llama.cpp y sin necesidad de GPU de gama alta gracias a sus 1,7B parametros.
+- Generacion de codigo en entornos con recursos limitados: al ser un modelo de 1,7B en GGUF, puede desplegarse en portatiles o equipos de escritorio para autocompletado y generacion de fragmentos de codigo.
+- Automatizacion de scripts: puede emplearse para redactar scripts de shell o utilidades de linea de comandos a partir de descripciones en lenguaje natural, dado su afinado con el dataset UltraTerminal.
+- Integracion en pipelines de CI/CD: su licencia MIT permite incorporarlo en herramientas internas de revision o generacion de comandos sin restricciones comerciales.
+- Chat conversacional local: la etiqueta `conversational` sugiere su uso en interfaces de chat ejecutadas localmente mediante llama.cpp.
+- Prototipado rapido de asistentes de codigo: por su tamano reducido, es adecuado para experimentar con tecnicas de prompting y evaluacion de calidad de codigo antes de pasar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +54,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3,5 GB para pesos en F16; entre 1 y 2 GB para cuantizaciones de 4 bits (estimacion a partir del recuento de parametros, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para F16; GPUs de gama de entrada como RTX 3060 o superiores para cuantizaciones ligeras.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (previa conversion o importacion del GGUF), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 1,7B en GGUF, las cuantizaciones de 4 bits suelen ocupar alrededor de 1-1,5 GB, y el archivo F16 mencionado en la model card seria de aproximadamente 3,5 GB (coincide con el tamano del repositorio).
+- GPU recomendadas: no disponible. Por tamano, el modelo es ejecutable en GPU de consumo, pero el autor no publica requisitos.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4-8 GB de VRAM en cuantizaciones bajas; no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: llama.cpp (via `llama-cli` y `llama-mtmd-cli` con `--jinja`), y cualquier runtime compatible con GGUF. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LMF3-1.7B-Coding-UltraTerminal-GGUF | 1,73 B | no disponible | no disponible | GGUF en Hugging Face |
-| Qwen2.5-Coder-1.5B | 1,5 B | 32 768 tokens | Apache 2.0 | safetensors y GGUF |
-| DeepSeek-Coder-1.3B | 1,3 B | 16 384 tokens | DeepSeek License | safetensors y GGUF |
+No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo como para realizar una comparativa rigurosa con alternativas de la misma categoria. La informacion publicada no incluye benchmarks ni detalles de arquitectura que permitan comparar parametros activos, contexto o calidad frente a otros modelos de ~1,7B.
 
-La comparativa se ofrece como referencia de categoria (modelos de codigo de menos de 2 mil millones de parametros); no se dispone de datos de rendimiento del modelo evaluado para establecer una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
+|---|---|---|---|---|---|
+| LMF3-1.7B-Coding-UltraTerminal-GGUF | 1.728.801.600 | no disponible | MIT | GGUF | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta la licencia, lo que impide confirmar si el uso comercial esta permitido; debe consultarse la licencia del modelo base original.
-- No hay informacion sobre sesgos, composicion del dataset ni filtros de seguridad aplicados.
-- El riesgo de alucinacion es alto en modelos de este tamano, especialmente en tareas de codigo y comandos de terminal donde un error puede tener consecuencias reales.
-- La ausencia de benchmarks impide validar la calidad del ajuste "Coding-UltraTerminal" anunciado en el nombre.
-- El repositorio no registra descargas ni likes, por lo que no existe evidencia de uso comunitario ni de validacion externa.
-- La fecha de creacion indicada (2026) resulta anomalica y sugiere posibles inconsistencias en los metadatos del repositorio.
-- No se confirma el soporte multilingue; el comportamiento en castellano es desconocido.
-- No se especifica la longitud de contexto, lo que dificulta planificar su uso en conversaciones largas o repositorios extensos.
+- Sesgos conocidos: no disponible; el autor no documenta evaluaciones de sesgo.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; como modelo de 1,7B orientado a codigo, debe validarse la salida antes de ejecutarla en produccion.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion.
+- Caveats para produccion: la model card es minima y no incluye evaluaciones de calidad, seguridad ni instrucciones de uso detalladas; el unico archivo listado en la model card es `LFM3-1.7B-Base.F16.gguf`, por lo que conviene verificar el contenido real del repositorio antes de desplegarlo.
+- El modelo se ha convertido a GGUF con Unsloth; no se documenta el proceso de afinado ni la procedencia exacta del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/KMC15/LMF3-1.7B-Coding-UltraTerminal-GGUF
 - Unsloth (herramienta de conversion): https://github.com/unslothai/unsloth
-- llama.cpp (runtime compatible): https://github.com/ggml-org/llama.cpp
+- Dataset declarado: `harness-hub/UltraTerminal` (no se proporciona URL directa en la informacion disponible)

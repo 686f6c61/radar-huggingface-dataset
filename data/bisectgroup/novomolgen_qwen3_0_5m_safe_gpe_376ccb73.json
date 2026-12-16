@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "bisectgroup/NovoMolGen_qwen3_0_5m_safe_gpe_376ccb73",
+  "slug": "bisectgroup-novomolgen_qwen3_0_5m_safe_gpe_376ccb73",
+  "author": "bisectgroup",
+  "url": "https://huggingface.co/bisectgroup/NovoMolGen_qwen3_0_5m_safe_gpe_376ccb73",
+  "created_at": "2026-12-16T00:37:18.000Z",
+  "updated_at": "2026-12-16T00:39:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "chemistry",
+    "molecular-generation",
+    "mup",
+    "novomolgen",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 528512,
+  "parameters_human": "528512",
+  "storage_bytes": 29759856,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "The 12 Best Essential Oils for Stress and Anxiety Relief",
+      "url": "https://www.pulseacuhealth.com/best-essential-oils-to-relieve-anxiety-and-stress/",
+      "snippet": "Jan 1, 2025 · Which essential oil is good for anxiety? Compare 12 oils for panic, sleep and focus, learn how to use them safely and …"
+    }
+  ]
+}

@@ -2,92 +2,99 @@
 
 ## Resumen
 
-`adaption_india_cyber_scam_qa` es un adaptador LoRA (PEFT) entrenado mediante SFT sobre el modelo base `Qwen/Qwen3-4B-Base`, un transformer denso de 4.000 millones de parametros desarrollado por Alibaba Qwen. El adaptador ha sido producido por el usuario `always-rishikesh` utilizando AutoScientist, la plataforma de entrenamiento de Adaption Labs, y esta orientado a tareas de pregunta-respuesta en el dominio de ciberseguridad y estafas digitales en la India.
+ScamShield India (adaption_india_cyber_scam_qa) es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3-4B-Base, desarrollado por el usuario always-rishikesh en el marco del HackCulture x Adaption "Adaptive Intelligence Challenge". Su proposito es responder preguntas sobre estafas online y telefonicas en India, ofreciendo un veredicto claro (si es o no una estafa), las razones, los pasos inmediatos a seguir y los canales oficiales de denuncia (linea de ayuda 1930 y cybercrime.gov.in).
 
-El modelo no es un modelo autonomo: requiere cargar el base Qwen3-4B-Base y aplicar despues los pesos LoRA (o fusionarlos con `merge_and_unload`). El entrenamiento se realizo sobre 19.330 filas de datos en formato chat, con un marcado sesgo hacia el dominio tecnologico (52% de la distribucion), lo que sugiere un uso previsto como asistente especializado en consultas tecnicas y de seguridad.
+El adaptador se entrena mediante SFT con la plataforma AutoScientist de Adaption sobre el dataset sintetico india_cyber_scam_qa, que parte de unas 1.000 pares pregunta-respuesta generados con la herramienta "Invent a Dataset" y se amplia hasta 19.330 filas mediante aumento de dominio y diversidad. El modelo base Qwen3-4B-Base aporta la arquitectura transformer subyacente; el adaptador anade conocimiento especializado en deteccion de fraude con un coste de almacenamiento de aproximadamente 0,5 GB.
 
-Es relevante ahora porque ejemplifica el patron de adaptacion barata de modelos abiertos de 4B para dominios verticales concretos, con un coste de almacenamiento minimo (0,5 GB para el adaptador) y una receta de hiperparametros publicada. No obstante, la informacion publica es escasa y no hay benchmarks estandar disponibles.
+La relevancia actual radica en que las estafas digitales en India (UPI, OTP, KYC, falsas ofertas de empleo, "arresto digital") son un problema creciente, y este adaptador demuestra un flujo de trabajo reproducible de fine-tuning ligero con LoRA sobre un modelo de 4B parametros que puede desplegarse en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen3-4B-Base |
-| Parametros totales | 4B (modelo base) + adaptador LoRA (r=64); numero exacto de parametros del adaptador no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen3-4B-Base; no confirmada en la informacion) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion estandar de transformers/PEFT) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer (Qwen3-4B-Base) con adaptador LoRA |
+| Parametros totales | 4B (modelo base) + adaptador LoRA (r=64, alpha=128) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles; hindi y otras lenguas indias solo ligeramente cubiertas) |
 | Licencia | other |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-4B-Base, un transformer decoder-only denso de 4.000 millones de parametros. El entrenamiento es un SFT con LoRA de rango 64 y alpha 128, dropout 0, sobre los modulos `k_proj, up_proj, o_proj, q_proj, down_proj, v_proj, gate_proj`. Los hiperparametros publicados incluyen 7 epocas, learning rate 1e-5, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01, max grad norm 1, `train_on_inputs=false` y 5 evaluaciones intermedias. El batch size se fijo en "max", sin valor numerico concreto.
+El adaptador se aplica sobre Qwen/Qwen3-4B-Base, un transformer de 4.000 millones de parametros. El fine-tuning se realiza con SFT (supervised fine-tuning) en formato chat, usando LoRA con rango 64, alpha 128, dropout 0, learning rate 1e-5, 7 epocas, batch size maximo, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01 y max_grad_norm 1. Los modulos entrenables del LoRA son k_proj, up_proj, o_proj, q_proj, down_proj, v_proj y gate_proj. No se entrena sobre las entradas (train_on_inputs=false).
 
-Los datos de entrenamiento son 19.330 filas en formato chat con la siguiente distribucion por dominio: tecnologia (52%), governance (14%), how-to (10%), personal-finance (5%), corporate-business (5%), code (4%), math (3%), legal (2%), career-workplace (2%), writing-editing-communication (2%) y language (1%). No se especifica el numero de tokens, la procedencia del dataset `india_cyber_scam_qa` ni si hubo etapas de RLHF o DPO posteriores al SFT. La evaluacion publicada se limita a una win rate del 91% frente al modelo base en el dominio "technology" sobre un test set held-out y un test set de dominio mas amplio para medir generalizacion.
+Los datos de entrenamiento son sinteticos: se parte de aproximadamente 1.000 pares pregunta-respuesta generados con la herramienta "Invent a Dataset" de Adaption, con preguntas cotidianas en ingles sencillo, a veces mezcladas con terminos en hindi. Las respuestas incluyen veredicto, razonamiento, pasos de accion inmediata y canales de denuncia. La augmentacion de dominio y diversidad de Adaption expande el conjunto a 19.330 filas con la siguiente distribucion: tecnologia (52%), gobernanza (14%), how-to (10%), finanzas personales (5%), corporativo-negocio (5%), codigo (4%), matematicas (3%), legal (2%), carrera-lugar de trabajo (2%), escritura-edicion-comunicacion (2%) y lenguaje (1%). El autor advierte explicitamente que los datos son sinteticos y no fueron escritos ni verificados por profesionales de prevencion de fraude.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas en ingles, con especializacion en el dominio de ciberseguridad y estafas digitales en la India.
-- Razonamiento tecnico dentro del dominio de entrenamiento (tecnologia representa el 52% de los datos).
-- Soporte de conversaciones en formato chat multi-turno (el dataset de entrenamiento usa formato chat).
-- Capacidad residual de codigo (4% de los datos) y matematicas (3%), aunque no es el foco del adaptador.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- Generacion de texto conversacional en ingles sobre estafas online y telefonicas en India.
+- Emite un veredicto claro (si es estafa o no), razonamiento, pasos inmediatos y canales oficiales de denuncia (1930 y cybercrime.gov.in).
+- Cubre UPI, codigos QR, OTP, KYC, bloqueo de SIM, falsas ofertas de empleo con "tarifa de registro", acoso de apps de prestamos, llamadas de mensajeria/paqueteria y "arresto digital", loterias, premios y cashback.
+- Responde sobre que hacer despues de una estafa y donde denunciarla.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
 - No se documenta modo thinking, vision ni audio.
-- Multilingue limitado: la model card declara unicamente ingles.
+- Capacidades multilingues limitadas: entrenado principalmente en ingles; hindi y otras lenguas indias solo ligeramente cubiertas.
 
 ## Casos de uso
 
-- Asistente de concienciacion sobre estafas: el adaptador puede responder consultas de usuarios sobre tecnicas de fraude digital (phishing, fraude telefonico, estafas UPI) en ingles, aprovechando el sesgo tecnologico de los datos de entrenamiento.
-- Base para un chatbot de soporte en ciberseguridad orientado al mercado indio: al estar entrenado sobre un dataset especifico de `india_cyber_scam_qa`, es adecuado como punto de partida para un asistente vertical que luego se refine con datos propios.
-- Clasificacion y explicacion de incidentes: dado su entrenamiento en formato QA, puede emplearse para generar respuestas explicativas a partir de descripciones de incidentes de seguridad.
-- Prototipado rapido de asistentes de dominio: al ser un adaptador de 0,5 GB sobre un base de 4B, permite iterar y desplegar en entornos con recursos limitados sin reentrenar el modelo completo.
-- Generacion de material formativo: puede redactar guias y respuestas de concienciacion sobre fraude digital para programas de formacion internos.
-- Filtrado y triaje en pipelines de moderacion: puede integrarse como primer nivel de clasificacion de mensajes sospechosos, con validacion humana posterior dado el riesgo de alucinacion.
-- Experimentacion academica sobre adaptacion LoRA: la receta de hiperparametros publicada sirve como referencia reproducible para estudiar el efecto del rango y los modulos objetivo en dominios verticales.
+- Asistente de primera linea para victimas de fraude: el modelo puede recibir la descripcion de una situacion sospechosa y devolver un veredicto con pasos inmediatos y el numero 1930, gracias a su entrenamiento especifico en el dominio.
+- Chatbot de concienciacion en portales bancarios o de telecomunicaciones: integrado como componente de respuesta a preguntas frecuentes sobre UPI, OTP y KYC, con respuestas en lenguaje sencillo y calmado.
+- Filtro previo en lineas de atencion al cliente: clasificar consultas entrantes como "posible estafa" y derivar a un agente humano con el contexto y los pasos recomendados.
+- Generacion de material educativo: producir respuestas tipo FAQ sobre modalidades de fraude (falsas ofertas de empleo, prestamos, "arresto digital") para campanas de concienciacion.
+- Soporte a ONG y organismos de consumo: como borrador asistido de respuestas a consultas ciudadanas, siempre con revision humana antes de publicar.
+- Prototipado de sistemas de deteccion de fraude: el adaptador sirve como componente de razonamiento en un pipeline mayor que combine reglas y clasificadores, aprovechando su tamano reducido (4B) para despliegue en hardware modesto.
+- Investigacion academica sobre fine-tuning LoRA: caso reproducible de adaptacion de dominio con AutoScientist sobre Qwen3-4B-Base, util como referencia metodologica.
 
 ## Benchmarks y rendimiento
 
-| Dominio | Win rate frente al modelo base |
-|---|---|
-| technology | 91% |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor reporta unicamente win rates de la comparacion automatizada de Adaption AutoScientist frente al modelo base:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica metrica publicada es la win rate del 91% en el dominio "technology" frente al base, sin detalle del juez, tamano del test set ni metodologia de evaluacion.
+| Evaluacion | Win rate vs. modelo base |
+|---|---|
+| Global (conjunto del proyecto) | 84 frente a 16 |
+| Dominio tecnologia | 91% |
+
+El propio autor advierte que estos win rates proceden de una comparacion automatizada de Adaption, no de un benchmark de precision general ni de una auditoria independiente de correccion de respuestas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base Qwen3-4B-Base en fp16 requiere aproximadamente 8 GB; en cuantizacion de 8 bits, unos 4-5 GB; en 4 bits, unos 2,5-3 GB. El adaptador LoRA anade una sobrecarga minima (0,5 GB en disco).
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue en fp16 con throughput alto; L40S o RTX 6000 Ada para inferencia en produccion; RTX 4090 (24 GB) para fp16 sin problema.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 4080, RTX 3090 y, con cuantizacion 4 bits, en GPUs de 8 GB como RTX 3070.
-- Opciones de despliegue: transformers + PEFT (con `merge_and_unload` para fusionar el adaptador), vLLM (tras fusionar), TGI (tras fusionar), llama.cpp u Ollama (requiere convertir el modelo fusionado a GGUF).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 4B en precision completa serian necesarios aproximadamente 8-10 GB; en cuantizacion de 4 bits, del orden de 3-4 GB, aunque estos valores no estan confirmados por el autor.
+- GPU recomendadas: no disponible. El codigo de ejemplo usa device_map="auto", por lo que el modelo puede repartirse entre GPU y CPU.
+- Cabe en GPU de consumo: previsiblemente si en tarjetas con 8 GB o mas en cuantizacion, pero no hay datos confirmados en la model card.
+- Opciones de despliegue: transformers + peft + accelerate (segun el ejemplo del autor, con merge_and_unload() para fusionar el LoRA y acelerar la inferencia). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| adaption_india_cyber_scam_qa | 4B (base) + LoRA | no disponible | Adaptador LoRA especializado | other | Hugging Face |
-| Qwen/Qwen3-4B-Base | 4B | no disponible en la informacion | Modelo base denso | no disponible en la informacion | Hugging Face |
-| Adaptadores LoRA comunitarios sobre Qwen3-4B | 4B (base) + LoRA | heredado del base | Adaptacion vertical | variable | Hugging Face |
+No se dispone de datos de benchmarks ni de comparativas publicadas por el autor frente a alternativas. Como referencia estructural, el modelo se puede situar frente a otros adaptadores LoRA sobre modelos de 4B y frente al propio Qwen3-4B-Base sin adaptar:
 
-No se dispone de datos de rendimiento comparables con alternativas de la misma categoria en la informacion proporcionada. La comparacion con el modelo base es la unica disponible (win rate del 91% en tecnologia).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| adaption_india_cyber_scam_qa (LoRA sobre Qwen3-4B-Base) | 4B + LoRA | no disponible | win rate 84 vs 16 frente al base (evaluacion Adaption) | other | Hugging Face, 31 descargas, 1 like |
+| Qwen/Qwen3-4B-Base | 4B | no disponible | referencia base | no disponible en esta ficha | Hugging Face |
+| Otros adaptadores LoRA de dominio sobre Qwen3-4B | 4B + LoRA | no disponible | no disponible | variable | no disponible |
+
+No se conocen modelos comparables especificos de deteccion de estafas en India con datos publicos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autonomo: requiere descargar y cargar Qwen3-4B-Base, lo que anade dependencia y coste de almacenamiento.
-- La licencia es "other" y no se detallan sus terminos; es imprescindible revisar las condiciones del modelo base y del adaptador antes de un uso comercial.
-- El modelo solo declara soporte de ingles, lo que limita su uso en contextos multilingues o en hindi y otras lenguas de la India.
-- El dominio de entrenamiento esta fuertemente sesgado hacia tecnologia (52%), lo que puede degradar el rendimiento en otros dominios cubiertos con muy pocos datos (language 1%, legal 2%, math 3%).
-- Riesgo de alucinacion elevado en un dominio sensible como la ciberseguridad y el fraude: las respuestas deben validarse y no deben presentarse como asesoramiento legal o financiero definitivo.
-- La evaluacion publicada es muy limitada (una sola win rate del 91% en tecnologia, sin detalle metodologico) y no hay benchmarks estandar, por lo que no puede establecerse una comparacion objetiva con alternativas.
-- El dataset de entrenamiento `india_cyber_scam_qa` no se describe en detalle (procedencia, calidad, posibles sesgos), lo que impide auditar el comportamiento del adaptador.
-- Sin pipeline declarado ni datos de throughput: no hay garantias de rendimiento en produccion.
-- El identificador del modelo incluye un toponimo y un dominio sensible; conviene revisar que el contenido generado no perpetue estereotipos ni generalizaciones sobre la India o sus ciudadanos.
+- Modelo pequeno (4B) fine-tuneado mayoritariamente sobre datos sinteticos: puede dar respuestas incorrectas o incompletas.
+- Los datos de entrenamiento no fueron escritos ni verificados por profesionales de prevencion de fraude.
+- Cobertura linguistica limitada: principalmente ingles; hindi y otras lenguas indias solo ligeramente cubiertas.
+- Los numeros de telefono de ayuda y sitios web pueden cambiar; el autor recomienda confirmarlos siempre en fuentes oficiales.
+- No constituye asesoramiento legal, financiero ni policial, y no debe ser la unica salvaguarda en un sistema de prevencion de fraude.
+- Riesgo de alucinacion en un dominio sensible: el modelo podria inventar procedimientos o canales de denuncia.
+- Licencia "other": no se detallan los terminos exactos en la informacion disponible, por lo que el uso comercial requiere revisar la licencia del repositorio y la del modelo base Qwen3-4B-Base.
+- Los win rates reportados (84 vs 16 global, 91% en tecnologia) proceden de una comparacion automatizada de Adaption, no de una auditoria independiente.
+- En caso de fraude, el autor indica llamar al 1930 (National Cyber Crime Helpline) o denunciar en cybercrime.gov.in, y contactar inmediatamente con el banco; nunca compartir OTP, PIN ni contrasenas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/always-rishikesh/adaption_india_cyber_scam_qa
+- Hugging Face: https://huggingface.co/always-rishikesh/adaption_india_cyber_scam_qa
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Plataforma Adaption Labs (AutoScientist): https://adaptionlabs.ai
+- Dataset: https://huggingface.co/datasets/always-rishikesh/india_cyber_scam_qa
+- Adaption: https://adaptionlabs.ai
+- Portal oficial de denuncia de ciberdelitos en India: https://cybercrime.gov.in
+- Linea de ayuda nacional de ciberdelitos (India): 1930

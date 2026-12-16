@@ -2,92 +2,92 @@
 
 ## Resumen
 
-ParamMute-8B-KTO es un checkpoint de ajuste fino del modelo meta-llama/Meta-Llama-3-8B, publicado por el autor chengpingan (Pengcheng Huang y colaboradores) junto con el artículo "ParamMute: Suppressing Knowledge-Critical FFNs for Faithful Retrieval-Augmented Generation", presentado en NeurIPS 2025. El modelo aborda un problema concreto de los sistemas RAG: cuando el contexto recuperado contradice la respuesta memorizada en los pesos del modelo, este tiende a priorizar su conocimiento paramétrico y a ignorar la evidencia documental, generando respuestas infieles al contexto.
+ParamMute-8B-KTO es un checkpoint afinado con KTO (Kahneman–Tversky Optimization) publicado junto al articulo "ParamMute: Suppressing Knowledge-Critical FFNs for Faithful Retrieval-Augmented Generation" (NeurIPS 2025). Se construye sobre meta-llama/Meta-Llama-3-8B-Instruct y aplica la configuracion de supresion de activaciones de ParamMute en las capas 19 a 26.
 
-La propuesta técnica de ParamMute consiste en suprimir la activación de las capas feed-forward (FFN) críticas para el conocimiento en los niveles 19 a 26 del transformer, de modo que el modelo dependa en mayor medida de la información recuperada. Este checkpoint concreto aplica además optimización KTO (Kahneman-Tversky Optimization), una variante de alineación basada en preferencias binarias, sobre la configuración de supresión de activaciones.
+El problema que aborda es la fidelidad en generacion aumentada por recuperacion (RAG): cuando la evidencia recuperada contradice la respuesta memorizada en los pesos del modelo, los LLM tienden a priorizar su conocimiento parametrico. ParamMute identifica las redes feed-forward (FFN) criticas para el conocimiento y suprime sus activaciones para que el modelo siga la evidencia contextual.
 
-El modelo está pensado para investigación en fidelidad de RAG y evaluación de contextual faithfulness, no como un asistente generalista. Su licencia MIT y su base Llama 3 lo hacen reutilizable, aunque su uso previsto está acotado al escenario de generación aumentada por recuperación.
+Es relevante porque ofrece un checkpoint listo para evaluar fidelidad contextual con el benchmark CoFaithfulQA y las metricas de normalizacion y recall definidas en la seccion 5 del articulo. El modelo tiene 8B parametros, contexto de 8K tokens (heredado de Llama 3 8B Instruct), licencia MIT y pesos en safetensors.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3), con supresión de activaciones en FFN de capas 19–26 |
-| Parámetros totales | 8 000 millones (aproximado, derivado de Llama 3 8B) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada (base Llama 3 8B: 8 192 tokens) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT |
+| Arquitectura | Transformer decoder-only (Llama 3 8B Instruct) con supresion de activaciones ParamMute en capas 19-26 |
+| Parametros totales | 8B (aproximado, heredado del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3 8B Instruct soporta 8K tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | mit |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Meta-Llama-3-8B (la model card indica Llama 3 8B Instruct como base efectiva) y aplica la configuración de supresión de activaciones de ParamMute sobre las capas feed-forward 19 a 26. La hipótesis del trabajo es que un subconjunto de FFN concentra el conocimiento paramétrico que compite con la evidencia recuperada; al silenciar esas activaciones durante la inferencia o el ajuste, el modelo queda más receptivo al contexto del prompt.
+El modelo parte de Meta-Llama-3-8B-Instruct, un transformer decoder-only de 8B parametros. Sobre esa base se aplica el metodo ParamMute, que identifica FFN criticas para el conocimiento memorizado y suprime sus activaciones en las capas 19 a 26 durante la inferencia, de forma que el modelo priorice la evidencia recuperada cuando entra en conflicto con su conocimiento parametrico.
 
-Sobre esa configuración se aplica un ajuste fino con KTO (Kahneman-Tversky Optimization), un método de alineación que aprende de señales binarias de deseabilidad en lugar de pares de preferencia, lo que permite entrenar con datos etiquetados como buenos o malos de forma individual. La información disponible no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni la receta completa de optimización; el conjunto de datos liberado se referencia como ParamMute-Training-Data. La innovación destacable es el propio mecanismo ParamMute de supresión selectiva de FFN, orientado a mejorar la fidelidad al contexto en RAG.
+El ajuste se realiza con Kahneman–Tversky Optimization (KTO), una variante de optimizacion por preferencias que trabaja con senales binarias de deseabilidad en lugar de pares de comparacion. El articulo se publico en NeurIPS 2025 y los datos de entrenamiento y el benchmark CoFaithfulQA estan liberados en Hugging Face. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni detalles adicionales del proceso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre la base de Llama 3 8B.
-- Generación aumentada por recuperación (RAG) con mayor fidelidad al contexto recuperado cuando este contradice el conocimiento memorizado.
-- Razonamiento sobre evidencia documental y resolución de conflictos entre contexto y conocimiento paramétrico.
-- Capacidades heredadas de Llama 3 8B Instruct (comprensión lectora, resumen, respuesta a preguntas), sujetas a la degradación inducida por la supresión de FFN.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto en ingles con el rendimiento base de Llama 3 8B Instruct.
+- Razonamiento y respuesta a instrucciones heredados del modelo base.
+- Fidelidad contextual en RAG: el objetivo principal del checkpoint es seguir la evidencia recuperada cuando contradice el conocimiento memorizado.
+- Evaluacion con las metricas de normalizacion y recall del articulo (seccion 5) sobre el benchmark CoFaithfulQA.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (aunque el modelo base Llama 3 8B Instruct lo soporta).
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles segun la model card.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Evaluación de fidelidad en RAG: servir como checkpoint de referencia para medir contextual faithfulness con las métricas de normalización y recall de la Sección 5 del paper, usando el benchmark CoFaithfulQA.
-- Sistemas de pregunta-respuesta sobre documentación corporativa: el modelo prioriza el pasaje recuperado frente a respuestas memorizadas, lo que reduce respuestas obsoletas cuando la base documental se actualiza con frecuencia.
-- Atención al cliente con base de conocimiento viva: en escenarios donde las políticas cambian y el contexto recuperado debe prevalecer sobre lo aprendido en el preentrenamiento.
-- Investigación en alineación: reproducción de experimentos con KTO sobre una configuración de supresión de activaciones, comparando con el checkpoint sin KTO.
-- Auditoría de sesgos de memorización: análisis de qué capas FFN concentran conocimiento factual y cómo afecta su supresión a la veracidad.
-- Verificación de hechos asistida: uso del modelo como componente de un pipeline que contrasta afirmaciones contra fuentes recuperadas y debe citar la evidencia en lugar de su memoria interna.
+- Sistemas RAG con riesgo de conflicto entre conocimiento parametrico y evidencia: el modelo suprime las FFN criticas en capas 19-26 para que la respuesta siga el contexto recuperado, siendo adecuado en dominios donde los datos cambian con frecuencia (normativa, precios, documentacion interna).
+- Atencion al cliente con base de conocimiento actualizada: al priorizar la evidencia recuperada, reduce respuestas basadas en informacion obsoleta memorizada durante el preentrenamiento.
+- Evaluacion de fidelidad contextual en investigacion: sirve como checkpoint de referencia para reproducir los resultados del articulo ParamMute usando CoFaithfulQA y las metricas de normalizacion y recall.
+- Preguntas y respuestas sobre documentacion tecnica: integrado en un pipeline de recuperacion, responde citando el contexto en lugar de alucinar detalles aprendidos.
+- Verificacion de hechos asistida por recuperacion: el modelo puede usarse para contrastar afirmaciones contra fuentes recuperadas, con menor tendencia a defender respuestas memorizadas incorrectas.
+- Fine-tuning posterior sobre dominios especificos: al estar bajo licencia MIT y en formato safetensors compatible con transformers, se puede adaptar a tareas concretas de RAG en ingles.
+- Analisis de sesgos de conocimiento memorizado: util como objeto de estudio para medir cuanto pesa el conocimiento parametrico frente al contextual en Llama 3 8B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a las métricas de fidelidad contextual (normalización y recall) definidas en la Sección 5 del artículo y al benchmark CoFaithfulQA, pero no incluye cifras concretas en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la seccion 5 del articulo (arXiv:2502.15543) para las metricas de fidelidad contextual (normalizacion y recall) evaluadas sobre CoFaithfulQA, pero no incluye cifras en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 16 GB para los 8 000 millones de parámetros, más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización de 8 bits: en torno a 8–9 GB; en 4 bits: en torno a 5–6 GB (estimaciones orientativas, no verificadas en la información disponible).
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue en fp16 con contexto largo; RTX 4090 (24 GB) suficiente para fp16 en contextos moderados.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 en fp16 y en GPUs de 8–12 GB con cuantización de 4–8 bits.
-- Opciones de despliegue: transformers (librería declarada), vLLM, TGI, llama.cpp y Ollama para pesos convertidos a GGUF (conversión no incluida en el repo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 16 GB en FP16/BF16 para 8B parametros; alrededor de 5-6 GB en cuantizacion de 4 bits (estimacion estandar para modelos de 8B, no confirmada en la informacion proporcionada).
+- GPU recomendadas: A100 40GB, H100, L40S o A10G para despliegue en produccion; RTX 4090 (24 GB) para FP16.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 en FP16 y en GPUs con 8-12 GB si se cuantiza a 4-8 bits.
+- Opciones de despliegue: transformers (libreria indicada en la model card), vLLM, TGI y llama.cpp/Ollama si se generan pesos GGUF (no se distribuyen en el repo).
+- Latencia y throughput estimados: no disponible.
+- Tamano del repo: 0,7 GB (pesos en safetensors, probablemente en precision reducida o con pesos parciales; no se especifica en la informacion proporcionada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ParamMute-8B-KTO | 8 000 M | No disponible | RAG fiel con supresión de FFN + KTO | MIT | Hugging Face |
-| meta-llama/Meta-Llama-3-8B | 8 000 M | 8 192 tokens | LLM generalista | Llama 3 Community License | Hugging Face |
-| meta-llama/Meta-Llama-3-8B-Instruct | 8 000 M | 8 192 tokens | LLM generalista alineado | Llama 3 Community License | Hugging Face |
+| ParamMute-8B-KTO | 8B | no disponible (base 8K) | RAG fiel con supresion de FFN + KTO | MIT | Hugging Face |
+| meta-llama/Meta-Llama-3-8B-Instruct | 8B | 8K | Instruct generalista | Llama 3 Community License | Hugging Face |
+| Modelos RAG-tuning de 7-8B (p. ej. variantes de Mistral/Llama afinadas para RAG) | 7-8B | variable | Afinado para citar contexto | variable | Hugging Face |
 
-La comparación de rendimiento frente a estos modelos no está disponible en la información proporcionada. La diferencia principal es funcional: ParamMute-8B-KTO está especializado en fidelidad al contexto recuperado y no en capacidades generalistas.
+La comparativa se limita a la familia Llama 3 8B porque no se dispone de datos de benchmarks de ParamMute-8B-KTO frente a alternativas en la informacion proporcionada. Frente al modelo base, la diferencia principal es el mecanismo ParamMute y el ajuste KTO orientados a fidelidad contextual; frente a otros modelos de 7-8B afinados para RAG, la propuesta se distingue por la supresion selectiva de activaciones en capas concretas en lugar de solo ajuste supervisado.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado únicamente en inglés; su uso en castellano no está soportado por la model card.
-- La supresión de activaciones en capas FFN 19–26 puede degradar el conocimiento paramétrico general y, con ello, el rendimiento en tareas que no dependen de contexto recuperado.
-- Riesgo de alucinación: aunque el objetivo es reducir la infidelidad al contexto, no se han publicado métricas que cuantifiquen la tasa de alucinación resultante.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
-- La licencia MIT aplica al checkpoint publicado, pero el modelo base Llama 3 está sujeto a la Llama 3 Community License, cuyas restricciones de uso comercial deben respetarse en la medida en que sigan siendo aplicables.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validación comunitaria del checkpoint.
-- Uso previsto de investigación: no se recomienda como asistente de producción generalista sin una evaluación previa en el dominio objetivo.
+- Sesgos conocidos: hereda los sesgos de Llama 3 8B Instruct; no se documentan analisis adicionales en la informacion proporcionada.
+- Riesgo de alucinacion: reducido en escenarios RAG con evidencia contradictoria, pero no eliminado; fuera de RAG el comportamiento es el del modelo base.
+- Limitaciones de contexto o idioma: solo ingles segun la model card; la longitud de contexto no se especifica en la informacion disponible (el base soporta 8K).
+- Restricciones de licencia: el checkpoint se publica con licencia MIT, pero el modelo base Llama 3 8B Instruct tiene su propia licencia de comunidad de Meta; conviene revisar ambas antes de uso comercial.
+- Caveat de produccion: el mecanismo ParamMute suprime activaciones en capas 19-26, lo que puede degradar el rendimiento en tareas que dependen del conocimiento parametrico cuando no hay contexto recuperado.
+- El repo ocupa 0,7 GB, lo que sugiere pesos en precision reducida o parciales; verificar el formato exacto antes de desplegar.
+- Modelo de investigacion con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
 
 ## Enlaces
 
-- [Hugging Face: chengpingan/ParamMute-8B-KTO](https://huggingface.co/chengpingan/ParamMute-8B-KTO)
-- [arXiv preprint 2502.15543](https://arxiv.org/abs/2502.15543)
-- [Proceedings NeurIPS 2025 (DOI)](https://doi.org/10.52202/085713-3356)
-- [Página del paper en NeurIPS](https://proceedings.neurips.cc/paper_files/paper/2025/hash/90d1e515d74686ad148b469a3cecbbaa-Abstract-Conference.html)
-- [Código y evaluación en GitHub](https://github.com/OpenBMB/ParamMute)
-- [Página del proyecto](https://passionate11.github.io/ParamMute-project-page/)
-- [Dataset de entrenamiento ParamMute-Training-Data](https://huggingface.co/datasets/chengpingan/ParamMute-Training-Data)
-- [Benchmark CoFaithfulQA](https://huggingface.co/datasets/chengpingan/CoFaithfulQA)
-- [Modelo base meta-llama/Meta-Llama-3-8B](https://huggingface.co/meta-llama/Meta-Llama-3-8B)
+- Modelo en Hugging Face: https://huggingface.co/chengpingan/ParamMute-8B-KTO
+- Articulo en NeurIPS 2025: https://doi.org/10.52202/085713-3356
+- Preprint en arXiv: https://arxiv.org/abs/2502.15543
+- Codigo y evaluacion: https://github.com/OpenBMB/ParamMute
+- Pagina del proyecto: https://passionate11.github.io/ParamMute-project-page/
+- Datos de entrenamiento: https://huggingface.co/datasets/chengpingan/ParamMute-Training-Data
+- Benchmark CoFaithfulQA: https://huggingface.co/datasets/chengpingan/CoFaithfulQA
+- Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct

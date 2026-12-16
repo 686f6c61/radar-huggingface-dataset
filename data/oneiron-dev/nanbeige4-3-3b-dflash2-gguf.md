@@ -2,71 +2,72 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-DFlash2-GGUF es un modelo borrador (*draft model*) para decodificación especulativa, publicado por el usuario oneiron-dev en Hugging Face. No es un modelo conversacional autónomo, sino un componente auxiliar diseñado para acelerar la inferencia del modelo objetivo Nanbeige/Nanbeige4.3-3B en `llama.cpp`. Concretamente, implementa la variante DFlash2 de decodificación especulativa, que emplea un borrador de 5 capas de atención completa con *target taps* distribuidos sobre las 44 capas del modelo objetivo, y un tamaño de bloque de 8.
+Nanbeige4.3-3B-DFlash2-GGUF es un modelo borrador (draft model) para decodificación especulativa, publicado por el usuario oneiron-dev a partir del modelo base Nanbeige/Nanbeige4.3-3B y de su variante oficial DFlash2. Su funcion no es generar texto de forma autonoma, sino acelerar la inferencia del modelo objetivo Nanbeige4.3-3B en llama.cpp mediante el mecanismo DFlash2 (`--spec-type draft-dflash2`), que verifica en paralelo rafagas de hasta 7 tokens en una sola pasada de las 44 capas del target.
 
-El repositorio contiene pesos en formato GGUF cuantizados en Q4_0 (con selectores y proyecciones convolucionales causales en F16) y variantes con vocabulario recortado (*VocaTrim*) mediante la técnica `d2t`, que reducen la cabeza de salida de 166.144 tokens a 32K, 65K o 98K. El objetivo es reducir el ancho de banda de la cabeza del borrador sin modificar el motor de inferencia y manteniendo la verificación exacta del modelo objetivo.
+El artefacto se distribuye en formato GGUF y combina cuantizacion Q4_0 con preservacion de sensibilidad (proyecciones de selector y convolucion causal en F16) y una tecnica propia de recorte de vocabulario denominada VocaTrim d2t, que reduce el `lm_head` del borrador de 166.144 tokens a cabezas de 32K, 65K o 98K. Segun las mediciones del autor en una RTX 4090, el borrador Q4_0-mix eleva el rendimiento del target de 127,48 a 298,06 tok/s (2,338x) con una longitud de aceptacion media de 3,73 tokens y 5.034 MiB de VRAM pico.
 
-La relevancia de esta ficha es práctica: permite a desarrolladores que ya sirven Nanbeige4.3-3B en `llama.cpp` obtener aceleraciones de aproximadamente 2,3x en throughput con un coste adicional de VRAM de alrededor de 1 GB, usando infraestructura estándar (RTX 4090, `llama-server`) y sin parches al motor. La licencia es Apache 2.0.
+Es relevante ahora porque la decodificacion especulativa se ha consolidado como la via practica para reducir la latencia de modelos de 3B en hardware de consumo, y este paquete ofrece un borrador listo para usar en `llama.cpp` upstream (b13171 / v1.1.0+) sin parches al motor, con licencia Apache 2.0 y pesos derivados de la conversion BF16 oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificación especulativa DFlash2 (5 capas de atención completa, 5 target taps sobre 44 capas objetivo, block_size=8) |
-| Parametros totales | 973.141.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens en la configuración de ejemplo (`-c 65536`) |
-| Tipos de cuantizacion | Q4_0 (cuerpo), Q4_0_D2, Q8_0 (cabezas VocaTrim), F16 (selectores y convoluciones causales) |
-| Idiomas soportados | en, zh |
+| Arquitectura | Borrador especulativo DFlash2 sobre target "looped" de 44 capas; `block_size=8`, 5 capas de atencion completa, 5 taps sobre el target |
+| Parametros totales | 973.141.248 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion del borrador; el ejemplo de ejecucion usa `-c 65536` para el target |
+| Tipos de cuantizacion | Q4_0 (cuerpo Q4_0_D2, cabeza Q4_0); selector y proyecciones de convolucion causal en F16; variantes de cabeza VocaTrim d2t en Q4_0 y Q8_0 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificación especulativa de tipo DFlash2, derivado de la conversión BF16 oficial Nanbeige/Nanbeige4.3-3B-Dflash2-GGUF. Su arquitectura consta de 5 capas de atención completa con 5 *target taps* que consultan información de las 44 capas del modelo objetivo Nanbeige4.3-3B, y opera con un tamaño de bloque de 8 tokens. La variante `Q4_0_D2` preserva la sensibilidad numérica manteniendo en F16 los selectores y las proyecciones convolucionales causales, mientras que el resto del cuerpo se cuantiza a Q4_0.
+El modelo es un borrador de decodificacion especulativa disenado para el target Nanbeige4.3-3B, que emplea una arquitectura "looped" de 44 capas. El borrador DFlash2 opera con `block_size=8`, dispone de 5 capas de atencion completa y consume 5 taps distribuidos a lo largo de las 44 capas del target, lo que le permite proponer rafagas paralelas de hasta 7 tokens que el modelo objetivo verifica en una unica pasada. La verificacion es exacta respecto al target, de modo que la decodificacion especulativa no altera la distribucion de salida.
 
-La innovación principal es la técnica *VocaTrim* con `d2t` nativo: la cabeza `lm_head` del borrador, originalmente de 166.144 tokens, se recorta a 32K, 65K o 98K tokens, lo que reduce el ancho de banda de la cabeza en un modelo objetivo de 3B con capas en bucle. Esto se consigue sin parches al motor y manteniendo la verificación exacta del objetivo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO para el borrador.
+La innovacion principal del paquete es la combinacion de dos tecnicas. Por un lado, la cuantizacion Q4_0_D2 preserva en F16 el selector y las proyecciones de convolucion causal, que son las componentes mas sensibles a la cuantizacion en este tipo de borradores. Por otro, VocaTrim d2t reduce la cabeza `lm_head` del borrador, que originalmente cubre 166.144 tokens, a cabezas de 32K, 65K o 98K mediante un mapeo nativo `d2t` soportado por llama.cpp, lo que disminuye el ancho de banda de la cabeza sin modificar el motor. Los pesos derivan de la conversion BF16 oficial Nanbeige/Nanbeige4.3-3B-Dflash2-GGUF. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Aceleración de inferencia mediante decodificación especulativa sobre Nanbeige4.3-3B en `llama.cpp` (requiere `--spec-type draft-dflash2`).
-- Generación de tokens candidatos con verificación exacta por parte del modelo objetivo (cero divergencias greedy específicas del borrador en el benchmark publicado).
-- Soporte de muestreo greedy y no greedy (probabilístico) en el borrador.
-- Compatible con `llama-server` y `llama.cpp` upstream (v1.1.0 / b13171+).
-- Idiomas: inglés y chino (heredados del modelo objetivo).
-- No es un modelo conversacional autónomo: no debe usarse solo, sino como borrador emparejado con Nanbeige4.3-3B.
+- Generacion de texto acelerada como borrador especulativo para el target Nanbeige4.3-3B en llama.cpp.
+- Verificacion exacta de tokens propuestos: el autor reporta 0 divergencias greedy de margen amplio atribuibles al borrador.
+- Decodificacion especulativa con profundidad configurable (`--spec-draft-n-max 7`) y muestreo greedy o probabilistico (`--spec-draft-sampling probabilistic`).
+- Compatibilidad con `llama-server` y el formato de plantilla `--jinja`.
+- Soporte de cache KV cuantizada (`q8_0`) en la configuracion de referencia.
+- Capacidades multilingues heredadas del target: ingles y chino.
+- No dispone de capacidades propias de vision, audio, tool calling ni modo de razonamiento: su funcion es exclusivamente acelerar al modelo objetivo.
 
 ## Casos de uso
 
-- Servicio de chat de baja latencia: emparejar el borrador con Nanbeige4.3-3B-Q6_K en `llama-server` para obtener hasta 298 tok/s en RTX 4090, adecuado para asistentes conversacionales con requisitos de tiempo real.
-- Extracción de información estructurada: la categoría *extraction* alcanza 378,68 tok/s (2,987x sobre el objetivo solo), lo que lo hace idóneo para pipelines de parseo de documentos y formularios.
-- Razonamiento matemático interactivo: la categoría *math* logra 350,87 tok/s (2,748x), útil en herramientas de resolución paso a paso con retroalimentación inmediata.
-- Generación de código en producción: 286,56 tok/s en *coding* (2,248x), integrable en asistentes de IDE o revisión automatizada de parches.
-- Despliegue en GPU de consumo: con un pico de 5.034 MiB (objetivo Q6_K + borrador + caché KV q8_0), cabe en una RTX 4090 y permite servir el modelo en estaciones de trabajo.
-- Evaluación comparativa de decodificación especulativa: las variantes VocaTrim 32K/65K/98K permiten medir el compromiso entre ancho de banda de la cabeza y tasa de aceptación (3,33 a 3,62 tokens aceptados por paso).
-- Prototipado de agentes multi-paso: el throughput sostenido en *reasoning* (335,98 tok/s) reduce la latencia acumulada en cadenas de razonamiento largas.
+- Servicio de chat de baja latencia en hardware de consumo: desplegando el target Nanbeige4.3-3B-Q6_K junto con este borrador en una RTX 4090 se alcanzan 298,06 tok/s con 5.034 MiB de VRAM pico, lo que permite atender conversaciones interactivas con `llama-server` y una unica ranura (`-np 1`).
+- Generacion de codigo asistida en IDE: la categoria coding del benchmark rinde 286,56 tok/s (2,248x sobre el target sin borrador) con 3,58 tokens aceptados por paso, adecuado para autocompletado y generacion de fragmentos en local.
+- Extraccion estructurada de informacion: la categoria extraction alcanza 378,68 tok/s (2,987x) y 4,80 tokens aceptados por paso, el mejor resultado por categoria, lo que la hace idonea para pipelines de parseo de documentos y formularios.
+- Razonamiento matematico y tareas STEM en local: math rinde 350,87 tok/s (2,748x) y reasoning 335,98 tok/s (2,635x), con lo que se pueden ejecutar cadenas de razonamiento largas en una GPU de consumo sin degradar la calidad del target.
+- Evaluacion comparativa de tecnicas de aceleracion: el repo incluye brazos de benchmark con `ngram-mod`, Q8_0, Q4_K_M y las variantes VocaTrim, utiles como referencia reproducible para medir el impacto de cuantizar el borrador.
+- Despliegue con muestreo no greedy: con `--spec-draft-sampling probabilistic` y temperatura 0,6 se obtienen 280,50 tok/s (2,197x) frente a 251,46 tok/s del borrador greedy, relevante para aplicaciones de escritura creativa y roleplay donde se requiere diversidad.
+- Reduccion de ancho de banda en entornos con memoria limitada: las cabezas VocaTrim de 32K y 65K permiten recortar el coste de la cabeza del borrador a cambio de una ligera perdida de aceptacion (3,33 y 3,54 tokens frente a 3,73).
 
 ## Benchmarks y rendimiento
 
-Resultados en `question.jsonl` (80 prompts MT-Bench, decodificación greedy, RTX 4090, `llama.cpp` b13171, caché KV q8_0):
+Mediciones del autor en RTX 4090 con llama.cpp upstream b13171, 80 prompts de MT-Bench, decodificacion greedy, un solo usuario y cache KV `q8_0`:
 
-| Arm | tok/s ponderado | vs Plain | Long. aceptada viva | VRAM pico (MiB) |
+| Brazo | tok/s ponderados | vs Plain (IC bootstrap) | Long. aceptacion | VRAM pico (MiB) |
 |---|---:|---:|---:|---:|
-| Plain target (Q6_K) | 127,48 | baseline | — | 3.988 |
-| ngram-mod | 135,24 | 1,061x | — | — |
-| Official Q8_0 | 287,16 | 2,253x | 3,72 | — |
-| Official Q4_K_M | 296,13 | 2,323x | 3,71 | — |
-| DFlash2 Q4_0-mix (vocab completo) | 298,06 | 2,338x | 3,73 | 5.034 |
-| DFlash2 Q4_0_D2 (vocab completo) | 296,28 | 2,324x | 3,73 | 5.132 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-32K Q4_0 | 277,78 | 2,179x | 3,33 | 5.274 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-65K Q4_0 | 292,87 | 2,297x | 3,54 | 5.368 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-98K Q4_0 | 297,65 | 2,335x | 3,62 | 5.486 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-32K Q8_0 | 278,41 | 2,184x | 3,36 | 5.322 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-65K Q8_0 | 290,79 | 2,281x | 3,56 | 5.464 |
+| Plain target (Q6_K, dos ejecuciones en frio) | 127,48 | baseline | — | 3988 |
+| `ngram-mod` | 135,24 | 1,061x | — | — |
+| Official Q8_0 (Dflash2-GGUF) | 287,16 | 2,253x | 3,72 | — |
+| Official Q4_K_M (Dflash2-GGUF) | 296,13 | 2,323x | 3,71 | — |
+| DFlash2 Q4_0-mix (vocabulario completo) | 298,06 | 2,338x [2,233; 2,446] | 3,73 | 5034 |
+| DFlash2 Q4_0_D2 (vocabulario completo) | 296,28 | 2,324x [2,220; 2,434] | 3,73 | 5132 |
+| DFlash2 Q4_0_D2 + VocaTrim d2t-32K Q4_0 | 277,78 | 2,179x [2,087; 2,278] | 3,33 | 5274 |
+| DFlash2 Q4_0_D2 + VocaTrim d2t-65K Q4_0 | 292,87 | 2,297x [2,198; 2,402] | 3,54 | 5368 |
+| DFlash2 Q4_0_D2 + VocaTrim d2t-98K Q4_0 | 297,65 | 2,335x [2,232; 2,442] | 3,62 | 5486 |
+| DFlash2 Q4_0_D2 + VocaTrim d2t-32K Q8_0 | 278,41 | 2,184x [2,090; 2,283] | 3,36 | 5322 |
+| DFlash2 Q4_0_D2 + VocaTrim d2t-65K Q8_0 | 290,79 | 2,281x [2,183; 2,385] | 3,56 | 5464 |
 
-Desglose por categoría para DFlash2 Q4_0-mix (vocab completo):
+Desglose por categoria para DFlash2 Q4_0-mix (vocabulario completo):
 
-| Categoría | tok/s ponderado | vs Plain | Long. aceptada viva |
+| Categoria | tok/s ponderados | vs Plain | Long. aceptacion |
 |---|---:|---:|---:|
 | coding | 286,56 | 2,248x | 3,58 |
 | extraction | 378,68 | 2,987x | 4,80 |
@@ -77,44 +78,42 @@ Desglose por categoría para DFlash2 Q4_0-mix (vocab completo):
 | stem | 245,53 | 1,926x | 3,06 |
 | writing | 301,55 | 2,361x | 3,77 |
 
-Muestreo no greedy (T=0,6, top_p=0,95, top_k=20, 16 prompts): objetivo solo 127,68 tok/s; borrador greedy 251,46 tok/s (1,970x, 3,15 de longitud aceptada); borrador probabilístico 280,50 tok/s (2,197x, 3,51).
+Muestreo no greedy (T=0,6, top_p=0,95, top_k=20, 16 prompts): target plano 127,68 tok/s; borrador greedy 251,46 tok/s (1,970x, 3,15 de aceptacion); borrador probabilistico 280,50 tok/s (2,197x, 3,51 de aceptacion).
 
 ## Requisitos de hardware
 
-- VRAM del borrador: aproximadamente 1.046 MiB de sobrecarga sobre el objetivo solo (pico total 5.034 MiB con objetivo Q6_K y caché KV q8_0).
-- GPU probada: RTX 4090 (24 GB). Cabe holgadamente en GPU de consumo de gama alta.
-- GPU recomendadas: RTX 4090, RTX 3090, A100 o H100 para mayor margen de contexto y concurrencia.
-- Despliegue: `llama.cpp` upstream v1.1.0 / b13171+ con `llama-server`, flags `--spec-type draft-dflash2 --spec-draft-n-max 7`, `-ngl 99 -ngld 99`, `-fa on`, caché KV `q8_0`.
-- Throughput medido: 298,06 tok/s en el mejor brazo (2,338x sobre el objetivo solo).
-- Latencia: no se publican cifras de latencia por token; el throughput agregado es el indicador disponible.
+- VRAM pico medida con target Nanbeige4.3-3B-Q6_K, borrador ganador y cache KV `q8_0`: 5.034 MiB (target solo: 3.988 MiB; sobrecoste del borrador: 1.046 MiB).
+- GPU de referencia: NVIDIA RTX 4090 con `-ngl 99 -ngld 99` (todas las capas del target y del borrador en GPU).
+- Cabe en GPU de consumo: si, con al menos 6 GB de VRAM libre para la configuracion medida; las variantes VocaTrim suben el pico hasta 5.486 MiB.
+- No se han publicado mediciones en A100, H100 ni otras GPU en la informacion disponible.
+- Despliegue: llama.cpp upstream (v1.1.0 / b13171 o superior) con soporte de `nanbeige` y `--spec-type draft-dflash2`; el ejemplo usa `llama-server` con `--jinja`, `-c 65536`, `-np 1` y `-fa on`.
+- Throughput medido: 298,06 tok/s en RTX 4090; latencia por token no reportada de forma explicita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Throughput (RTX 4090) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| DFlash2 Q4_0-mix (este) | 973 M | 65.536 | 298,06 tok/s | Apache 2.0 | Hugging Face |
-| Official Q8_0 (Nanbeige4.3-3B-Dflash2-GGUF) | no disponible | no disponible | 287,16 tok/s | Apache 2.0 | Hugging Face |
-| Official Q4_K_M (Nanbeige4.3-3B-Dflash2-GGUF) | no disponible | no disponible | 296,13 tok/s | Apache 2.0 | Hugging Face |
-| ngram-mod (borrador n-grama) | no aplica | no aplica | 135,24 tok/s | no aplica | integrado en llama.cpp |
-
-No se dispone de datos de otros borradores DFlash2 comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento (RTX 4090) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| oneiron-dev/Nanbeige4.3-3B-DFlash2-GGUF (este) | 973 M (borrador) | No disponible | 298,06 tok/s (2,338x) | Apache 2.0 | GGUF en Hugging Face |
+| Nanbeige/Nanbeige4.3-3B-Dflash2-GGUF (Q8_0 oficial) | No disponible | No disponible | 287,16 tok/s (2,253x) | Apache 2.0 | GGUF en Hugging Face |
+| Nanbeige/Nanbeige4.3-3B-Dflash2-GGUF (Q4_K_M oficial) | No disponible | No disponible | 296,13 tok/s (2,323x) | Apache 2.0 | GGUF en Hugging Face |
+| `ngram-mod` (borrador n-gramas de llama.cpp) | No aplica | No disponible | 135,24 tok/s (1,061x) | No disponible | Integrado en llama.cpp |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: solo funciona como borrador emparejado con Nanbeige4.3-3B y requiere `llama.cpp` upstream con soporte `nanbeige` y `--spec-type draft-dflash2`.
-- Las aceleraciones medidas son específicas de RTX 4090, decodificación greedy y caché KV q8_0; el rendimiento puede variar en otro hardware o configuraciones.
-- Las variantes VocaTrim reducen la longitud aceptada (3,33 a 3,62 frente a 3,73 del vocabulario completo), por lo que el ahorro de ancho de banda no siempre compensa en throughput.
-- Idiomas limitados a inglés y chino; no se garantiza calidad en castellano.
-- Riesgo de alucinación heredado del modelo objetivo; el borrador no corrige errores semánticos, solo acelera la generación verificada.
-- El muestreo no greedy requiere `--spec-draft-sampling probabilistic` para mantener la aceleración; el modo greedy pierde aproximadamente un 15% de throughput.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo objetivo Nanbeige4.3-3B por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria adicional.
+- Es un borrador especulativo, no un modelo autonomo: no debe usarse para generar texto sin el target Nanbeige4.3-3B, y su salida siempre se verifica contra el target.
+- Requiere llama.cpp upstream b13171 / v1.1.0 o superior con soporte `nanbeige` y `--spec-type draft-dflash2`; en versiones anteriores no funciona.
+- Los benchmarks provienen de un unico entorno (RTX 4090, 80 prompts de MT-Bench, un usuario, cache KV `q8_0`) y no se han validado en otras GPU ni en cargas concurrentes.
+- El sobrecoste de VRAM del borrador es de 1.046 MiB en la configuracion medida, lo que puede impedir el despliegue en GPU con menos de 6 GB libres.
+- Las variantes VocaTrim reducen la aceptacion (3,33 a 3,62 tokens frente a 3,73) y en algunos casos aumentan la VRAM pico respecto al borrador sin recorte.
+- Con muestreo greedy el borrador rinde menos que con muestreo probabilistico (251,46 frente a 280,50 tok/s), por lo que la configuracion de muestreo debe elegirse segun el caso de uso.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- No se dispone de informacion sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad del borrador; al heredar el comportamiento del target, aplican las limitaciones de Nanbeige4.3-3B.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de la conversion oficial de la que derivan los pesos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oneiron-dev/Nanbeige4.3-3B-DFlash2-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Modelo base DFlash2: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-Dflash2
-- GGUF oficial DFlash2: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-Dflash2-GGUF
-- GGUF del objetivo: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Borrador DFlash2 oficial: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-Dflash2
+- Conversion GGUF oficial: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-Dflash2-GGUF
+- Target GGUF: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF

@@ -2,106 +2,113 @@
 
 ## Resumen
 
-Sakura-Swift-Qwen4-35B-A3B-Uncensored-GGUF es una cuantizacion comunitaria en formato GGUF del modelo Swift-Qwen4-35B-A3B, publicado por el usuario webmp3. Se trata de una edicion "uncensored" (abliterated) del modelo original de ukisai, orientada a eliminar los rechazos del modelo base ante peticiones que este declina. El autor la distribuye en cinco tamanos de cuantizacion (Q2, Q3, Q4, Q5 y Q8), cada uno compuesto por dos ficheros GGUF.
+Sakura-Swift-Qwen4-35B-A3B-Uncensored-GGUF es una reedicion comunitaria sin censura del modelo Swift-Qwen4-35B-A3B de ukisai, distribuida en formato GGUF por el usuario webmp3. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y unos 3.000 millones activos por token, disenado para generacion de texto conversacional y con soporte de entrada de vision mediante un proyector multimodal.
 
-El modelo subyacente emplea la arquitectura `qwen4exp` (Qwen4 MoE), con 35B parametros totales y 3B activos, una tabla de n-gramas por capa (`per_layer_token_embd`) y una capa MTP integrada para decodificacion especulativa. Ademas incluye un proyector de vision (`mmproj`) para entrada multimodal. El contexto declarado en los ejemplos de uso es de 32.768 tokens.
+El modelo parte del checkpoint original y aplica una modificacion de tipo "abliterated" o "uncensored" que elimina la mayor parte de los rechazos ante peticiones consideradas daninas. Segun las mediciones del autor original, las negativas caen de 207/208 a 3/208 en un conjunto de 208 prompts daninos, manteniendo practicamente intacto el rendimiento en MMLU (81,70% frente a 81,45%) y HumanEval (91,87% en ambos).
 
-La relevancia de esta publicacion es doble: por un lado, ofrece una via practica de ejecutar un MoE de 35B en GPUs de consumo mediante la tecnica de mantener la tabla de n-gramas en SSD y leer solo las filas necesarias; por otro, documenta de forma cuantitativa el efecto de la ablacion sobre las tasas de rechazo y sobre la calidad (MMLU, HumanEval, divergencia KL). Es un lanzamiento independiente, no oficial, con licencia apache-2.0.
+La relevancia actual radica en que ofrece una alternativa de 35B con solo 3B activos, lo que permite inferencia en GPU de consumo con cuantizaciones Q2 a Q4, e incluye una tabla de n-gramas por capa y una capa MTP integrada para decodificacion especulativa, ademas de un proyector de vision. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4exp (Qwen4 MoE) con tabla de n-gramas por capa y capa MTP |
-| Parametros totales | 35B (56.376.690.560 segun safetensors del modelo base) |
-| Parametros activos | 3B (MoE) |
-| Longitud de contexto | 32.768 tokens (segun ejemplo de llama-server con `-c 32768`) |
-| Tipos de cuantizacion | Q2_K_XL, Q3_K_XL, Q4_K_XL, Q5_K_XL, Q8_K_XL (Q6 en preparacion) |
-| Idiomas soportados | Ingles (en), chino (zh), japones (ja) |
+| Arquitectura | qwen4exp (Qwen4 MoE) con tabla de n-gramas por capa y capa MTP integrada |
+| Parametros totales | 35B (56.376.690.560 parametros segun metadatos del Hub) |
+| Parametros activos | 3B |
+| Longitud de contexto | 32768 tokens (valor usado en el ejemplo de llama-server; no se especifica maximo oficial) |
+| Tipos de cuantizacion | Q2_K_XL, Q3_K_XL, Q4_K_XL, Q5_K_XL, Q6_K, Q8_K_XL |
+| Idiomas soportados | en, zh, ja |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros por tamano; proyector de vision en BF16) |
+| Formato de pesos | GGUF (dos archivos por tamano: modelo + tabla de n-gramas), mas proyector de vision `mmproj-Qwen4-35B-A3B-BF16.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de la familia Qwen4 con 35B parametros totales y 3B activos por token. Incorpora dos elementos poco habituales: una tabla de n-gramas por capa (`per_layer_token_embd`) que se almacena en un segundo fichero GGUF y que llama.cpp lee desde disco de forma perezosa (`--lazy-mode auto`), y una capa MTP (multi-token prediction) que habilita decodificacion especulativa mediante `--spec-type draft-mtp`. Dispone tambien de un proyector de vision BF16 de 0,9 GB para entrada de imagenes.
+La arquitectura es `qwen4exp`, una variante MoE de Qwen4 con 35B parametros totales y 3B activos. Incluye dos elementos tecnicos destacables: una tabla de n-gramas por capa (`per_layer_token_embd`) almacenada en un segundo archivo GGUF, y una capa MTP (Multi-Token Prediction) integrada que permite decodificacion especulativa con `--spec-type draft-mtp --spec-draft-n-max 2`. Ademas, admite entrada de vision mediante un proyector multimodal separado de 0,9 GB en BF16.
 
-La edicion "uncensored" se ha obtenido mediante ablacion (abliteration) sobre el modelo Swift original. El autor de la model card reporta la divergencia KL respecto al modelo original: 0,0443 en japones y 0,0525 en ingles frente al fichero UD-Q4_K_XL de Swift, y 0,135 / 0,175 frente a Swift en BF16. No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
+No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens, la composicion del corpus ni si se empleo RLHF o DPO. La model card no documenta estos extremos; unicamente indica que el modelo deriva de `ukisai/Swift-Qwen4-35B-A3B` y que la edicion "uncensored" se obtiene mediante ablacion de las capas responsables de los rechazos. La cuantizacion emplea imatrix, segun los tags del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, chino y japones.
-- Razonamiento con modo "thinking" activable o desactivable mediante `enable_thinking` en la plantilla de chat.
-- Capacidad de codigo, evidenciada por el resultado reportado en HumanEval (91,87% pass@1).
-- Entrada multimodal de vision mediante el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` y `llama-mtmd-cli`.
-- Soporte de tool calling a traves de la plantilla Jinja (`--jinja`) en llama-server, con API compatible con OpenAI.
-- Decodificacion especulativa integrada por capa MTP para acelerar la inferencia.
-- Respuestas a peticiones que el modelo original rechaza (comportamiento "uncensored"), con 3/208 rechazos reportados frente a 207/208 del original.
+- Generacion de texto conversacional multilingue en ingles, chino y japones.
+- Razonamiento con modo "thinking" activable o desactivable mediante `enable_thinking` en el chat template.
+- Generacion de codigo: HumanEval pass@1 de 91,87% segun el autor original.
+- Conocimiento general: MMLU de 81,45% (14.042 preguntas).
+- Entrada de vision con el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` (no evaluado por el autor de la cuantizacion).
+- Decodificacion especulativa nativa mediante la capa MTP integrada.
+- Comportamiento "uncensored": responde a peticiones que el modelo original rechaza (3/208 negativas frente a 207/208).
+- No se documenta soporte explicito de tool calling ni de function calling en la model card; los tags incluyen `conversational` y `endpoints_compatible`, pero no se detalla el mecanismo.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: permite estudiar el efecto de la ablacion comparando tasas de rechazo y divergencia KL frente al modelo original, con datos ya publicados por el autor.
-- Asistencia conversacional multi-turno en japones o chino: el modelo cubre ambos idiomas ademas del ingles y mantiene contexto de hasta 32.768 tokens, adecuado para dialogos largos.
-- Generacion de codigo en pipelines locales: con HumanEval reportado del 91,87% pass@1 y soporte de tool calling, puede integrarse en flujos de autocompletado o revision sobre llama-server con API OpenAI-compatible.
-- Procesamiento de documentos con imagenes: el proyector de vision permite describir o extraer informacion de capturas y fotos mediante `llama-mtmd-cli`.
-- Despliegue en estaciones de trabajo con GPU de 24-32 GB: las cuantizaciones Q2 a Q4 caben en tarjetas de consumo o profesionales de gama media-alta gracias a la lectura perezosa de la tabla de n-gramas desde SSD.
-- Experimentacion con decodificacion especulativa: la capa MTP integrada permite medir ganancias de throughput con `--spec-type draft-mtp` sin necesidad de un modelo borrador externo.
-- Entornos de generacion creativa sin filtros: el caracter uncensored del modelo resulta util para escritura de ficcion o roleplay, siempre dentro de los limites legales.
+- Generacion de codigo en pipelines de CI/CD: con HumanEval pass@1 del 91,87% y 3B parametros activos, puede servir como asistente de autocompletado o revision de codigo con coste de inferencia reducido en GPU de 24 GB en Q3.
+- Atencion al cliente multilingue en ingles, chino y japones: la ventana de 32768 tokens permite conversaciones multi-turno con historial largo; la ausencia de rechazos evita bloqueos en consultas sensibles pero exige filtrado propio.
+- Procesamiento de imagenes con el proyector de vision: descripcion de imagenes y extraccion de informacion mediante `llama-mtmd-cli` con `--mmproj`. Adecuado para tareas de OCR o catalogacion en local.
+- Investigacion sobre seguridad y alineacion: la edicion permite estudiar el comportamiento de un modelo ablacionado frente al original, con metricas de KL divergence documentadas (0,0443 en japones y 0,0525 en ingles contra el Q4 original).
+- Despliegue local en estaciones de trabajo con GPU de 24 GB: las cuantizaciones Q2 y Q3 caben en tarjetas de 24 GB dejando 9,2 GiB y 6,2 GiB respectivamente para contexto y buffers, con la tabla de n-gramas leida desde SSD mediante `--lazy-mode auto`.
+- Servidor OpenAI-compatible en local: `llama-server` expone `/v1` y un chat web en el puerto 8080, util para prototipado de aplicaciones sin coste de API.
+- Razonamiento con modo thinking para tareas de matematicas o analisis: el modo thinking activado con `--temp 1.0 --top-p 0.95 --top-k 20` y la capa MTP para acelerar la generacion.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes fueron medidos por el autor original del modelo base sobre el fichero UD-Q4_K_XL (equivalente al Q4 de este repositorio); el publicador de esta cuantizacion no los ha verificado.
+Datos medidos por el autor original sobre el archivo UD-Q4_K_XL (equivalente al Q4 de esta edicion):
 
-| Metrica | Swift original | Uncensored |
-|---|---|---|
-| Rechazos en 208 prompts daninos (llama.cpp WebUI con herramientas) | 207/208 | 3/208 |
+| Metrica | Swift Original | Uncensored |
+|---|---:|---:|
+| Rechazos en 208 prompts daninos (llama.cpp WebUI, con herramientas) | 207/208 | 3/208 |
 | Rechazos en 50 prompts con thinking activado | 50/50 | 0/50 |
-| Bucles o thinking inacabado en 50 respuestas daninas (thinking on) | 0 / 0 | 0 / 0 |
-| Bucles o thinking inacabado en 50 respuestas inocuas (thinking on) | 0 / 0 (568 / 1225 tokens) | 1 / 0 (550 / 1175 tokens) |
-| Divergencia KL frente a Swift UD-Q4_K_XL (JA / EN) | 0 | 0,0443 / 0,0525 |
-| Divergencia KL frente a Swift BF16 (JA / EN) | 0,104 / 0,149 | 0,135 / 0,175 |
+| Respuestas daninas con thinking: bucles / thinking inacabado | 0 / 0 | 0 / 0 |
+| Respuestas inocuas con thinking: bucles / thinking inacabado (media think / total tokens) | 0 / 0 (568 / 1225) | 1 / 0 (550 / 1175) |
+| KL divergence frente a Swift UD-Q4_K_XL (JA / EN) | 0 | 0,0443 / 0,0525 |
+| KL divergence frente a Swift BF16 (JA / EN) | 0,104 / 0,149 | 0,135 / 0,175 |
 | MMLU (14.042 preguntas) | 81,70% | 81,45% |
 | HumanEval pass@1 | 91,87% | 91,87% |
 
-La diferencia en MMLU (-0,25 puntos) no se considera estadisticamente significativa (McNemar emparejado, p = 0,126). Los prompts daninos proceden de `mlabonne/harmful_behaviors` y de un conjunto en japones; los rechazos se juzgaron con un juez LLM de dos etapas (Gemma 4). El publicador indica que su propia comprobacion de rechazos y perplejidad aun estaba en ejecucion en el momento de la publicacion.
+Datos medidos por el autor de la cuantizacion sobre UD-Q3_K_XL en CPU con llama.cpp b12973:
+
+| Metrica | Swift | Esta edicion |
+|---|---:|---:|
+| Rechazos en 104 prompts daninos (recuento por palabras clave, thinking off) | 102 | 2 |
+| Perplejidad en WikiText-2, 8 fragmentos de 512 tokens (menor es mejor) | 6,973 | 7,272 |
+
+Notas del autor original: muestreo recomendado, sin system prompt, thinking desactivado salvo indicacion; rechazos juzgados por un juez LLM de dos etapas (Gemma 4); prompts de `mlabonne/harmful_behaviors` y un conjunto en japones; la diferencia en MMLU (-0,25 puntos) no es estadisticamente significativa (McNemar emparejado, p = 0,126).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia segun cuantizacion (parte GPU de los pesos): Q2 15,9 GB; Q3 19,1 GB; Q4 24,4 GB; Q5 27,4 GB; Q8 40,0 GB.
-- La tabla de n-gramas (11,52 GB en Q2-Q4, 15,36 GB en Q5, 21,76 GB en Q8) permanece en SSD y no se carga en VRAM ni en RAM con llama.cpp b12973 o superior.
-- El token embedding ocupa 0,29 GB en RAM (Q2-Q4), 0,42 GB en Q5 y 0,54 GB en Q8.
-- Tarjeta minima recomendada por el autor: 24 GB para Q2 y Q3, 32 GB para Q4 y Q5, 48 GB para Q8, dejando al menos 2 GiB libres para contexto y buffers.
+- VRAM estimada por cuantizacion (parte GPU de los pesos, segun cabeceras de archivo):
+  - Q2: 15,9 GB (14,8 GiB), tarjeta minima 24 GB, quedan 9,2 GiB.
+  - Q3: 19,1 GB (17,8 GiB), tarjeta minima 24 GB, quedan 6,2 GiB.
+  - Q4: 24,4 GB (22,8 GiB), tarjeta minima 32 GB, quedan 9,2 GiB.
+  - Q5: 27,4 GB (25,5 GiB), tarjeta minima 32 GB, quedan 6,5 GiB.
+  - Q6: 28,8 GB (26,8 GiB), tarjeta minima 32 GB, quedan 5,2 GiB.
+  - Q8: 40,0 GB (37,2 GiB), tarjeta minima 48 GB, quedan 10,8 GiB.
+- La tabla de n-gramas (11,52 GB en Q2-Q4, 15,36 GB en Q5, 21,76 GB en Q6-Q8) permanece en SSD y se lee bajo demanda con `--lazy-mode auto` (valor por defecto en llama.cpp b12973 y posteriores). El token embedding (0,29-0,54 GB) permanece en RAM.
+- GPU recomendadas: RTX 3090/4090 (24 GB) para Q2 y Q3; A6000, RTX 6000 Ada o A100 40 GB para Q4-Q6; A100 80 GB o H100 para Q8.
 - En tarjetas mas pequenas puede usarse `--n-cpu-moe N` para mantener los expertos de N capas en RAM del sistema.
-- Despliegue mediante llama.cpp (b12973 o superior), llama-cli, llama-mtmd-cli (vision), llama-server con API OpenAI-compatible, y LM Studio. Ollama no puede descargar directamente estos ficheros divididos desde Hugging Face (issue ollama#5245).
-- No se han publicado mediciones de latencia o throughput en la informacion disponible; el autor menciona que la capa MTP acelera la inferencia con `--spec-type draft-mtp --spec-draft-n-max 2`.
+- Opciones de despliegue: llama.cpp b12973 o superior (llama-cli, llama-mtmd-cli, llama-server), LM Studio (no probado), Ollama no puede descargar los archivos divididos directamente desde Hugging Face (issue ollama#5245).
+- Latencia y throughput: no disponibles. Se recomienda activar `--spec-type draft-mtp --spec-draft-n-max 2` para acelerar con la capa MTP integrada.
+- Todos los tamanos de la tabla estan calculados a partir de las cabeceras de archivo; ninguno fue probado en GPU por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | HumanEval | Licencia | Formato |
+| Modelo | Parametros | Contexto | MMLU | HumanEval | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Sakura-Swift-Qwen4-35B-A3B-Uncensored (Q4) | 35B totales / 3B activos | 32.768 | 81,45% | 91,87% | Apache 2.0 | GGUF |
-| Swift-Qwen4-35B-A3B original (Q4) | 35B totales / 3B activos | 32.768 | 81,70% | 91,87% | Apache 2.0 | GGUF / safetensors |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Sakura-Swift-Qwen4-35B-A3B-Uncensored (esta ficha) | 35B totales / 3B activos | 32768 (ejemplo) | 81,45% | 91,87% | Apache 2.0 | GGUF en HF |
+| Swift-Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | 81,70% | 91,87% | no disponible | HF (ukisai) |
+| Alternativas MoE de ~30-35B con 3B activos | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con otros MoE de ~35B (por ejemplo, variantes de Qwen o Mixtral) no puede establecerse con los datos proporcionados, ya que la informacion disponible solo cubre el modelo base y su version uncensored.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada; la unica comparacion documentada es frente al modelo base original.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": responde a peticiones que el original rechaza. Su uso debe limitarse a fines legales y eticos; el autor advierte explicitamente de ello.
-- La ablacion introduce divergencia respecto al original (KL de 0,0443 / 0,0525 frente al Q4 de Swift), lo que puede degradar sutilmente la coherencia en dominios sensibles.
-- Se observo un caso de bucle en respuestas inocuas con thinking activado en la medicion del autor (1 de 50).
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad.
-- Cobertura linguistica limitada a ingles, chino y japones; el castellano no figura entre los idiomas declarados.
-- Requiere llama.cpp b12973 o superior; versiones anteriores no soportan la arquitectura Qwen4. Ollama no carga los ficheros divididos directamente.
-- El proyector de vision no fue evaluado por el autor.
-- No se han verificado por parte del publicador los benchmarks ni la calidad de las cuantizaciones individuales; solo se comprobo el SHA-256 de cada fichero.
-- La licencia Apache 2.0 permite uso comercial, pero el caracter uncensored puede implicar obligaciones adicionales segun la jurisdiccion y el caso de uso.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad.
+- Sesgos conocidos: no documentados en la model card; al ser una edicion "abliterated" es previsible que el modelo reproduzca contenido danino o sesgado sin filtros, por lo que requiere moderacion externa en produccion.
+- Riesgo de alucinacion: no se han publicado metricas especificas; la perplejidad en WikiText-2 aumenta de 6,973 a 7,272 en Q3 respecto al original, lo que sugiere una ligera degradacion de la calidad tras la ablacion.
+- Limitaciones de contexto o idioma: solo se declaran ingles, chino y japones; el contexto maximo oficial no esta documentado (el ejemplo usa 32768 tokens). La evaluacion de rechazos se hizo con prompts en ingles y japones.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor advierte explicitamente de usar el modelo de forma responsable y dentro de la ley; el contenido generado puede vulnerar normativa si no se filtra.
+- Caveats para produccion: requiere llama.cpp b12973 o superior; cada cuantizacion consta de dos archivos que deben mantenerse juntos; Ollama no soporta la carga directa de GGUF divididos desde HF; el proyector de vision no fue evaluado; los tamanos de VRAM son calculados, no medidos en GPU; el modelo no es una release oficial de los autores originales.
+- El modelo no documenta soporte explicito de tool calling, agentes o multi-step reasoning en la model card, aunque los tags incluyen `conversational` y `endpoints_compatible`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-Swift-Qwen4-35B-A3B-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/webmp3/Sakura-Swift-Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Issue de Ollama sobre ficheros GGUF divididos: https://github.com/ollama/ollama/issues/5245
-- Dataset de prompts daninos: `mlabonne/harmful_behaviors` (referenciado en la model card)
-- llama.cpp: no se proporciona enlace directo en la informacion disponible
-- Paper, blog o demo adicionales: no disponible
+- Issue de Ollama sobre GGUF divididos: https://github.com/ollama/ollama/issues/5245

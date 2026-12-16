@@ -5,7 +5,7 @@
   "author": "AlperKTS",
   "url": "https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet-GGUF",
   "created_at": "2026-12-11T16:51:14.000Z",
-  "updated_at": "2026-12-13T22:11:31.000Z",
+  "updated_at": "2026-12-15T22:28:56.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -54,7 +54,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 4032,
+  "downloads_30d": 4727,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",

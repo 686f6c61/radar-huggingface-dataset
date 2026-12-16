@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "apple/FLiTo",
+  "slug": "apple-flito",
+  "author": "apple",
+  "url": "https://huggingface.co/apple/FLiTo",
+  "created_at": "2026-12-14T20:22:01.000Z",
+  "updated_at": "2026-12-15T22:26:51.000Z",
+  "license": "apple-amlr",
+  "license_family": "unknown",
+  "pipeline_tag": "image-to-3d",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "3d",
+    "gaussian-splatting",
+    "image-to-3d",
+    "dataset:allenai/objaverse",
+    "dataset:allenai/objaverse-xl",
+    "license:apple-amlr",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 33516422354,
+  "storage_human": "33.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Apple (France)",
+      "url": "https://www.apple.com/fr/",
+      "snippet": "Tout l’univers Apple, avec les iPhone, iPad, Apple Watch, Mac et Apple TV. Ainsi que les accessoires, le divertissement et notre …"
+    },
+    {
+      "title": "Apple",
+      "url": "https://www.apple.com/",
+      "snippet": "Discover the innovative world of Apple and shop everything iPhone, iPad, Apple Watch, Mac, and Apple TV, plus explore …"
+    },
+    {
+      "title": "Assistance Apple officielle",
+      "url": "https://support.apple.com/fr-fr",
+      "snippet": "Découvrez les rubriques et fonctionnalités populaires, et accédez à des ressources qui vous aideront à utiliser tous vos produits Apple."
+    },
+    {
+      "title": "Gérer le compte Apple",
+      "url": "https://appleid.apple.com/fr/",
+      "snippet": "Your Apple Account is the account you use for all Apple services."
+    },
+    {
+      "title": "Apple TV",
+      "url": "https://tv.apple.com/fr",
+      "snippet": "Parcourez tous les films, séries TV et plus sur Apple TV. Regardez les créations Apple Originals ici et sur l’app Apple TV sur tous …"
+    }
+  ]
+}

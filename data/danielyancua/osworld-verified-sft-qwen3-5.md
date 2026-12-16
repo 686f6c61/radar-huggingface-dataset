@@ -2,92 +2,87 @@
 
 ## Resumen
 
-El modelo `DanielYanCua/osworld-verified-sft-qwen3.5` es un conjunto de dos checkpoints de ajuste fino supervisado (SFT) de parámetros completos, derivados de las bases Qwen3.5-9B y Qwen3.5-4B, orientados a la interacción con entornos de escritorio (computer use). Lo desarrolla el usuario DanielYanCua y se publica en Hugging Face con un tamaño de repositorio de 39,1 GB, lo que es coherente con dos checkpoints en bf16 de 9B y 4B de parámetros más los ficheros auxiliares.
+OSWorld-9B-SFT es un modelo de decision de acciones (action decision model, ADM) para uso de ordenador, desarrollado por DanielYanCua como parte del trabajo *Action Decision Models for Computer Use* (arXiv:2612.11711). Se trata de un ajuste fino completo de Qwen/Qwen3.5-9B sobre trayectorias exitosas de estilo OSWorld generadas por un profesor Qwen3.8-27B. El modelo actua como el "actor de escritorio" del sistema ADM: propone las acciones candidatas entre las que un modulo de decision de OSWorld elige.
 
-El problema que aborda es el control de un escritorio real mediante un agente que observa capturas de pantalla y emite acciones a través de una única función de herramienta (`computer_use`) con coordenadas relativas en el rango 0-999. Para ello se entrenó sobre 544 tareas sintéticas de estilo OSWorld, generando trayectorias exitosas con un modelo profesor Qwen3.8-27B y destilándolas en los dos modelos pequeños. El checkpoint principal es el de 9B (etiquetado `a2`, endpoint de la época 3, `checkpoint-306`).
+Con 9.409.813.744 parametros y una arquitectura multimodal image-text-to-text, el modelo recibe capturas de pantalla y emite llamadas a herramientas en XML de Qwen dirigidas a una unica funcion `computer_use` con coordenadas relativas en el rango 0-999. Es relevante ahora porque los agentes de interfaz grafica (GUI agents) necesitan modelos especializados en percepcion visual y emision de acciones precisas, y este checkpoint ofrece una alternativa abierta (Apache 2.0) entrenada especificamente para ese bucle de actuacion.
 
-La relevancia de esta publicación es doble: por un lado, demuestra una receta de destilación de trayectorias de agente a modelos de 4B y 9B parámetros, tamaños manejables en hardware de gama alta de consumo; por otro, expone explícitamente la configuración de evaluación (arnés de OSWorld modificado), lo que permite reproducir y comparar resultados. La model card no declara licencia, idiomas ni pipeline, por lo que esos datos figuran como no disponibles en esta ficha.
+El modelo esta pensado para servirse con vLLM usando `--reasoning-parser qwen3` y ejecutarse con el agente Qwen de OSWorld con el modo de razonamiento activado. No es un modelo de proposito general: su utilidad se concentra en pipelines de automatizacion de escritorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (backbone Qwen3.5 con torre de visión congelada durante el SFT); variantes de 9B y 4B |
-| Parámetros totales | 9B (`9b/`, a2) y 4B (`4b/`); desglose de parámetros de visión no disponible |
-| Parámetros activos | no disponible (no es MoE según la información proporcionada) |
-| Longitud de contexto | 65.536 tokens de longitud máxima de entrenamiento; ventana de capturas: 10 imágenes en 9B, 20 en 4B (`fold_size 10`, entre 11 y 20 visibles) |
-| Tipos de cuantización | no disponible en la model card; los pesos se publican en bf16 safetensors (cuantización posterior posible vía herramientas estándar) |
+| Arquitectura | Transformer multimodal image-text-to-text (base Qwen3.5-9B) |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16 safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-Ambos checkpoints parten de la familia Qwen3.5 en sus variantes de 9B y 4B, con plantilla de chat propia y capacidad de razonamiento con etiquetas think. El ajuste se realizó con ms-swift en modalidad de fine-tuning completo de parámetros, manteniendo congelada la torre de visión. La pérdida se calcula únicamente sobre el turno final del asistente, con `--preserve_thinking true`, lo que conserva las trazas de razonamiento en el formato de entrenamiento.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal con torre de vision, y se somete a un ajuste fino completo con la torre de vision congelada. La perdida se calcula unicamente sobre el turno final del asistente. La entrada incluye las ultimas 10 capturas de pantalla como imagenes, lo que permite al modelo razonar sobre la evolucion reciente de la interfaz.
 
-La receta compartida es: learning rate 3e-6 con decaimiento coseno hasta 0, warmup 0.1, 3 épocas, batch global 64, weight decay 0 y β₂ 0.999. Los datos proceden de 362 trayectorias del profesor Qwen3.8-27B sobre 544 tareas sintéticas de estilo OSWorld, lo que arroja 6.474 muestras (una por paso) para el checkpoint de 9B; el de 4B usa las mismas trayectorias. La diferencia principal entre ambos está en la ventana de capturas: el 9B entrena con las últimas 10 imágenes (`image_max 10`, `fold_size 1`) y el 4B con hasta 20 (`image_max 20`, `fold_size 10`). La innovación destacable es la destilación de trayectorias de un profesor de 27B a estudiantes de 4B y 9B con acciones expresadas como llamadas XML de Qwen a una sola función.
+Los datos de entrenamiento provienen del subconjunto `actor-sft` de DanielYanCua/ADM-OSWorld-Data: 6.474 pasos extraidos de 362 trayectorias exitosas de un profesor Qwen3.8-27B. La configuracion de entrenamiento usa learning rate 3e-6, 3 epocas y batch global de 64. El modelo emite llamadas a herramientas en XML de Qwen a una unica funcion `computer_use` con coordenadas relativas 0-999, y admite etiquetas think para el modo de razonamiento.
 
 ## Capacidades
 
-- Control de escritorio: interpreta capturas de pantalla y emite acciones sobre una única función `computer_use` con coordenadas relativas 0-999.
-- Razonamiento multi-paso con modo thinking activado en inferencia (parser `qwen3` en vLLM).
-- Tool calling en formato XML de Qwen, restringido en la práctica a la función `computer_use`.
-- Comprensión visual de capturas de pantalla consecutivas (ventana de 10 o 20 imágenes según checkpoint).
-- Seguimiento de instrucciones de tarea de estilo OSWorld (544 tareas sintéticas en el corpus de entrenamiento).
-- Capacidades generales heredadas de Qwen3.5-9B/4B (texto, código, matemáticas) no verificadas específicamente en esta publicación.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Percepcion visual de capturas de pantalla de escritorio y emision de acciones GUI.
+- Generacion de llamadas a herramientas (tool calling) en formato XML de Qwen a la funcion `computer_use`.
+- Coordenadas relativas 0-999 para clics y movimientos de raton.
+- Razonamiento multi-paso con etiquetas think (modo thinking).
+- Actuacion como actor dentro de un sistema ADM: propone acciones candidatas que un modulo de decision selecciona.
+- Integracion con el agente Qwen de OSWorld.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Automatización de flujos de escritorio en pruebas de regresión de aplicaciones: el modelo puede ejecutar secuencias de clics y escritura sobre una VM para validar que una interfaz sigue funcionando tras un despliegue, usando la ventana de 10 capturas del checkpoint 9B.
-- Agente de soporte interno para tareas repetitivas de ofimática: abrir un fichero, aplicar un formato y guardarlo, aprovechando la emisión de coordenadas relativas que lo hace independiente de la resolución.
-- Evaluación de agentes computer use en investigación: sirve como baseline pequeño y reproducible sobre el arnés OSWorld, con la salvedad del parche aplicado por el autor.
-- Destilación y comparación de tamaños: el par 4B/9B permite estudiar la curva de escalado en tareas de control de interfaz con idéntico corpus.
-- Prototipado de agentes en hardware de una sola GPU: el checkpoint de 4B en bf16 ocupa aproximadamente 8 GB de pesos, lo que permite iterar en una RTX 4090.
-- Generación de datos sintéticos de interacción: las trayectorias producidas pueden filtrarse y reutilizarse para ampliar corpus de entrenamiento de otros agentes.
-- Despliegue en pipelines con vLLM: el soporte del parser de razonamiento `qwen3` facilita integrar el modelo en servicios con streaming de trazas de pensamiento.
+- Automatizacion de tareas de escritorio en OSWorld: el modelo actua como actor que propone acciones candidatas a partir de las ultimas 10 capturas, y el modulo ADM elige entre ellas para completar tareas de configuracion o gestion de aplicaciones.
+- Agentes GUI en entornos de evaluacion: sirve como componente de referencia para reproducir los resultados del paper arXiv:2612.11711 en tareas de computer use.
+- Investigacion en decision de acciones: permite estudiar como un modelo de 9B destilado de un profesor de 27B se comporta como actor en bucles de actuacion con retroalimentacion visual.
+- Pipelines de automatizacion de interfaces web y de escritorio: al emitir llamadas XML a `computer_use`, se integra en orquestadores que ejecutan las acciones sobre un entorno controlado.
+- Generacion de trayectorias sinteticas: el modelo puede proponer acciones candidatas que, filtradas por un modulo de decision, alimentan la recogida de nuevos datos de entrenamiento.
+- Prototipado de agentes con razonamiento visible: el modo thinking con etiquetas think permite inspeccionar la cadena de razonamiento antes de la accion, util para depurar fallos en entornos de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que las evaluaciones se realizaron con un arnés de OSWorld modificado (OSWorld `091f5ef1` más un parche) y recomienda declararlo al comparar con cifras públicas, pero no incluye las métricas obtenidas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 18 GB para el checkpoint de 9B y 8 GB para el de 4B (solo pesos; hay que sumar caché KV para contexto largo y las imágenes).
-- Con contexto de 65.536 tokens y ventanas de 10-20 capturas, la caché KV y las activaciones de visión elevan el consumo de forma notable; se recomienda reservar margen adicional.
-- GPU recomendadas: A100 40/80 GB o H100 para el 9B con contexto largo y concurrencia; L40S o RTX 4090 (24 GB) para el 9B en bf16 con contexto moderado; RTX 4090, 4080 o 3090 para el 4B.
-- Cabe en GPU de consumo: el 4B en bf16 sí en 24 GB e incluso en 16 GB con contexto reducido; el 9B en bf16 cabe en 24 GB solo con contexto y lote pequeños, y requiere cuantización para mayor holgura.
-- Despliegue: vLLM con `--reasoning-parser qwen3` es la vía indicada por el autor; alternativas estándar para safetensors (TGI) y para cuantizaciones derivadas (llama.cpp, Ollama) no están documentadas en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: aproximadamente 19 GB solo para pesos (9.409.813.744 parametros a 2 bytes), mas memoria para el cache KV y las imagenes de entrada; el repositorio ocupa 39,1 GB.
+- GPU recomendadas: A100 40/80 GB, H100, o GPUs consumer de 24 GB (RTX 4090) con cuantizacion o con contexto reducido.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en bf16 con margen ajustado, o en GPUs de 16 GB solo con cuantizacion (no se publican pesos cuantizados).
+- Opciones de despliegue: vLLM con `--reasoning-parser qwen3` (opcion recomendada por el autor); el modelo usa transformers y el chat template integrado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| osworld-verified-sft-qwen3.5 9B (a2) | 9B | 65.536 en entrenamiento; ventana de 10 capturas | SFT de computer use destilado de profesor 27B | no disponible | Hugging Face, safetensors bf16 |
-| osworld-verified-sft-qwen3.5 4B | 4B | 65.536 en entrenamiento; ventana de 20 capturas | Igual receta, backbone menor | no disponible | Hugging Face, safetensors bf16 |
-| Qwen3.5-9B (base) | 9B | no disponible en esta información | Modelo generalista multimodal | no disponible en esta información | Público |
-| Qwen3.8-27B (profesor) | 27B | no disponible en esta información | Generador de trayectorias de referencia | no disponible en esta información | Público |
+| OSWorld-9B-SFT | 9,41 B | no disponible | Actor GUI (OSWorld ADM) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B (base) | 9,41 B | no disponible | Multimodal general | no disponible | Hugging Face |
+| Profesor Qwen3.8-27B | 27 B (aprox.) | no disponible | Generador de trayectorias | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado con alternativas específicas de computer use (por ejemplo, agentes basados en modelos propietarios) en la información proporcionada.
+El modelo se diferencia de su base por el ajuste especifico en trayectorias OSWorld y la emision de llamadas `computer_use` con coordenadas 0-999; frente al profesor de 27B, ofrece un tamano menor (9B) a costa de depender de un modulo de decision externo.
 
 ## Limitaciones y advertencias
 
-- Corpus de entrenamiento muy reducido y sintético: 362 trayectorias sobre 544 tareas, lo que limita la generalización a interfaces y flujos no representados.
-- Riesgo elevado de sobreajuste a las tareas de OSWorld y al estilo de captura del profesor; el rendimiento fuera de ese dominio no está documentado.
-- La licencia no está declarada, por lo que el uso comercial no puede asumirse y requiere contactar con el autor.
-- Idiomas soportados no declarados; el comportamiento multilingüe en instrucciones de escritorio no está verificado.
-- Las cifras de evaluación del autor usan un arnés de OSWorld parcheado; comparar directamente con números públicos puede inducir a error si no se replica el parche.
-- El modelo emite llamadas a una única función `computer_use`; no es un agente general de tool calling con múltiples herramientas.
-- Coordenadas relativas 0-999: errores de unos pocos puntos pueden provocar clics fuera del objetivo en elementos pequeños.
-- Riesgo de alucinación en la descripción de pantallas y de acciones no solicitadas; se recomienda sandbox y confirmación humana en entornos reales.
-- Sin descargas ni likes en el momento de la consulta, y sin pipeline declarado: la validación por parte de la comunidad es nula.
-- El checkpoint de 4B usa una ventana de capturas distinta (hasta 20, con recuento variable), lo que puede cambiar el comportamiento respecto al 9B en tareas de contexto visual largo.
+- Es un actor, no un agente completo: propone acciones candidatas y requiere un modulo ADM que seleccione entre ellas.
+- Entrenado solo con 362 trayectorias exitosas de un profesor, lo que limita la diversidad de entornos y tareas cubiertas.
+- La torre de vision permanece congelada durante el ajuste, por lo que la percepcion visual no se especializa en capturas de escritorio.
+- Riesgo de alucinacion en coordenadas y en la seleccion de acciones fuera de la distribucion de entrenamiento.
+- Longitud de contexto e idiomas soportados no disponibles; el uso multilingue no esta garantizado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener condiciones adicionales que deben verificarse.
+- El repositorio ocupa 39,1 GB, lo que exige espacio en disco y ancho de banda considerables para su descarga.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DanielYanCua/osworld-verified-sft-qwen3.5
-- Dataset de entrenamiento: https://huggingface.co/datasets/DanielYanCua/cua-sft
-- Arnés OSWorld (referencia de commit citada): OSWorld `091f5ef1`
-- ms-swift (framework de entrenamiento citado): no se proporciona URL en la información disponible
-- vLLM (servidor de inferencia citado): no se proporciona URL en la información disponible
+- Hugging Face: https://huggingface.co/DanielYanCua/osworld-verified-sft-qwen3.5
+- Dataset: https://huggingface.co/datasets/DanielYanCua/ADM-OSWorld-Data
+- Paper: https://arxiv.org/abs/2612.11711
+- Codigo: https://github.com/RAIVNLab/action-decision-models
+- Coleccion: https://huggingface.co/collections/zixianma/action-decision-models-6b131876ae64dcd96c2f4982
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

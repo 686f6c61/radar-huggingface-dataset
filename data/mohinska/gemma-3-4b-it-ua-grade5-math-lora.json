@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ohinska (Maryna Ohinska) – Models - Hugging Face",
-      "url": "https://huggingface.co/ohinska/models",
-      "snippet": "vor 11 Stunden ... AI & ML interests. None yet. Recent Activity. updated a model in about 10 ... ohinska/gemma-3-4b-it-ua-grade5-math-lora · View all activity ..."
-    },
-    {
-      "title": "Datasets - Maryna Ohinska",
-      "url": "https://huggingface.co/ohinska/datasets",
-      "snippet": "mohinska. AI & ML interests. None yet. Recent Activity. updated a model about 6 hours ago. ohinska/gemma-3-4b-it-ua-grade5-math-lora. published a model ..."
-    }
-  ]
+  "sources": []
 }

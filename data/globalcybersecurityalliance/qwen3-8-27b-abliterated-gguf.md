@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Qwen3.8-27B-Abliterated-GGUF es una derivación no oficial del modelo denso multimodal Qwen/Qwen3.8-27B, publicada por la organización GlobalCybersecurityAlliance (también referenciada como GCSA-AiLab) en formato GGUF para su uso con llama.cpp. El modelo conserva la arquitectura del original (transformer denso con capacidad vision-language, pipeline image-text-to-text) e incorpora dos modificaciones de la comunidad: un proceso de "abliteration" orientado a reducir el comportamiento de rechazo y la inclusión opcional de MTP (multi-token prediction) para decodificación especulativa.
+Qwen3.8-27B-Abliterated-GGUF es una derivación comunitaria no oficial del modelo base Qwen/Qwen3.8-27B, publicada por GlobalCybersecurityAlliance (GCSA-AiLab). Se trata de un modelo multimodal denso (vision-language) orientado a tareas de image-text-to-text, distribuido en formato GGUF para su uso con llama.cpp y otros motores compatibles. El repositorio incluye variantes cuantizadas Q4_K_M, Q4_K_S, Q6_K y Q8_0, además de soporte opcional de MTP (multi-token prediction) para decodificación especulativa.
 
-El modelo cuenta con 26.895.998.464 parámetros totales (aproximadamente 26,9 mil millones) y un repositorio de 91 GB que incluye varias cuantizaciones GGUF (Q4_K_M, Q4_K_S, Q6_K y Q8_0). Está pensado para despliegues locales y en servidores con llama.cpp, manteniendo las capacidades multimodales del modelo base: entrada de imagen y texto con salida de texto.
+El modelo conserva la arquitectura densa del Qwen3.8-27B original, con aproximadamente 26.900 millones de parámetros según los metadatos del Hub, y se publica bajo licencia Apache-2.0. La característica diferencial de esta derivación es la modificación experimental del comportamiento de rechazo ("abliteration"), que altera los mecanismos de seguridad del modelo original. Esto lo hace relevante para investigadores que estudian alineamiento y refusal behavior, pero también introduce riesgos importantes para despliegues en producción.
 
-Su relevancia actual radica en dos factores. Por un lado, ofrece una vía práctica de ejecutar un modelo multimodal de ~27B en hardware de consumo mediante cuantización GGUF. Por otro, el ajuste de comportamiento de rechazo lo hace atractivo para investigación sobre alineamiento y seguridad, aunque también introduce riesgos que deben evaluarse antes de cualquier uso en producción.
+El repositorio ocupa 91,0 GB en total (sumando todas las cuantizaciones) y ha registrado 2.418 descargas en el momento de la consulta. No se proporcionan datos sobre longitud de contexto, composición del dataset de entrenamiento ni resultados de benchmarks en la información disponible.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (vision-language), derivado de Qwen/Qwen3.8-27B; soporte opcional de MTP (multi-token prediction) |
-| Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso multimodal (vision-language), con soporte opcional de MTP (multi-token prediction) |
+| Parámetros totales | 26.895.998.464 (~26,9 B) |
+| Parámetros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M, Q4_K_S, Q6_K, Q8_0 (GGUF) |
-| Idiomas soportados | Multilingüe (sin listado explícito de idiomas en la información disponible) |
+| Tipos de cuantización | GGUF: Q4_K_M, Q4_K_S, Q6_K, Q8_0 |
+| Idiomas soportados | Multilingüe (lista concreta no disponible) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repositorio de 91 GB); el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (derivado de safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de un derivado denso multimodal del modelo Qwen3.8-27B, con pipeline image-text-to-text y capacidad de procesar entradas de imagen y texto. El modelo incorpora soporte opcional de MTP (multi-token prediction), una técnica de decodificación especulativa que permite predecir varios tokens por paso para acelerar la inferencia en llama.cpp.
+El modelo es una derivación densa multimodal del Qwen/Qwen3.8-27B, con pipeline image-text-to-text, lo que indica capacidad de procesar imágenes y texto conjuntamente. Incluye soporte opcional de MTP (multi-token prediction), una técnica de decodificación especulativa que permite predecir varios tokens por paso para acelerar la inferencia en llama.cpp y motores compatibles.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si el modelo base empleó RLHF, DPO u otras técnicas de alineamiento. La modificación "abliterated" implica una alteración experimental del comportamiento de rechazo del modelo original, pero la información proporcionada no detalla la metodología exacta empleada (por ejemplo, dirección de ablación, capas afectadas o datos de calibración).
+La modificación principal respecto al modelo base es la "abliteration", una técnica experimental que altera las direcciones de activación asociadas al comportamiento de rechazo. El autor advierte explícitamente de que estos cambios pueden alterar las salvaguardas de seguridad del modelo original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo base. Tampoco se detallan innovaciones adicionales más allá del MTP opcional.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Comprensión de imágenes y texto combinados (image-text-to-text), incluyendo descripción de imágenes y respuesta a preguntas visuales.
-- Razonamiento y respuesta a instrucciones heredadas del modelo base Qwen3.8-27B.
-- Soporte multilingüe (el tag `multilingual` está presente, aunque no se especifica la lista de idiomas).
-- Decodificación especulativa mediante MTP opcional, orientada a reducir latencia en llama.cpp.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su integración en servicios de inferencia.
-- Comportamiento de rechazo reducido por el proceso de abliteration (capacidad experimental, no una funcionalidad de producto).
+- Generación de texto conversacional multi-turno (tag `conversational`).
+- Procesamiento multimodal image-text-to-text: entrada de imágenes junto con texto.
+- Razonamiento y generación de código (heredados del modelo base Qwen3.8-27B, aunque no se detallan en la model card).
+- Soporte multilingüe (tag `multilingual`, sin lista concreta de idiomas).
+- Decodificación especulativa mediante MTP opcional para acelerar la generación.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con llama.cpp.
+- Comportamiento de rechazo modificado experimentalmente (abliteration), lo que afecta a la respuesta ante solicitudes que el modelo base rechazaría.
 
 ## Casos de uso
 
-- Asistencia visual en local: el modelo puede describir imágenes, responder preguntas sobre capturas de pantalla o documentos escaneados y mantener conversaciones multi-turno sobre el contenido visual, ejecutándose en estaciones de trabajo con GPU de consumo gracias a las cuantizaciones Q4.
-- Investigación sobre alineamiento y seguridad: la variante abliterated permite estudiar cómo cambia el comportamiento de rechazo respecto al modelo original, comparando respuestas ante prompts sensibles en entornos controlados.
-- Prototipado de agentes multimodales: con soporte de endpoints compatibles, puede integrarse en pipelines de agentes que reciben imágenes y texto y ejecutan razonamiento multi-paso, usando MTP para reducir la latencia en producción.
-- Procesamiento de documentación técnica con imágenes: extracción de información de diagramas, tablas e ilustraciones en manuales, combinando la entrada visual con el contexto textual en una sola pasada.
-- Despliegue en entornos con requisitos de privacidad: al ser GGUF y ejecutarse con llama.cpp, permite inferencia totalmente local sin enviar imágenes o texto a servicios externos, adecuado para datos sensibles.
-- Evaluación comparativa de cuantizaciones: los cuatro niveles publicados (Q4_K_S, Q4_K_M, Q6_K, Q8_0) permiten medir el compromiso entre calidad y VRAM para un mismo modelo multimodal en hardware limitado.
-- Generación de descripciones accesibles: producción de texto alternativo para imágenes en catálogos o repositorios, con la ventaja de ejecución local y coste marginal nulo por inferencia.
+- Investigación sobre alineamiento y refusal behavior: el modelo permite estudiar cómo la abliteration afecta a las tasas de rechazo y a la calidad de las respuestas en comparación con el Qwen3.8-27B original, en entornos controlados de laboratorio.
+- Evaluación de derivaciones comunitarias en pipelines de investigación: útil para comparar el impacto de cuantizaciones GGUF (Q4_K_M frente a Q8_0) sobre la calidad multimodal en tareas de image-text-to-text.
+- Despliegue local con llama.cpp en estaciones de trabajo con GPU consumer: las variantes Q4_K_M y Q4_K_S permiten ejecutar un modelo de ~27 B en GPUs de 24 GB de VRAM, algo inviable con pesos en fp16.
+- Procesamiento de documentos con imágenes en entornos air-gapped: al ser GGUF y ejecutable en local, encaja en escenarios sin conexión donde no se puede usar una API en la nube, siempre que se validen los riesgos de seguridad.
+- Aceleración de inferencia mediante MTP: equipos que ya usan llama.cpp pueden activar la decodificación especulativa para reducir la latencia en generación de texto largo.
+- Prototipado de asistentes multimodales en investigación: como base para experimentos de visión-lenguaje antes de migrar a un modelo con salvaguardas intactas para producción.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +52,48 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño del modelo (26,9B parámetros), las cuantizaciones Q4 rondarían el rango de 15-17 GB, Q6_K en torno a 22-24 GB y Q8_0 cerca de 28-29 GB, sin contar el overhead del contexto y del codificador visual; estas cifras no están confirmadas en la información proporcionada.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, un modelo de ~27B en Q4 requiere GPUs con 24 GB o más (RTX 3090/4090, A10G, L4 con cuantizaciones menores) o configuraciones multi-GPU; Q8_0 requiere probablemente A100 40 GB, H100 o dos GPU de 24 GB.
-- ¿Cabe en GPU de consumo? Las cuantizaciones Q4_K_S y Q4_K_M son las candidatas para GPUs de consumo de 24 GB, siempre que el contexto se mantenga moderado; no hay confirmación oficial.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), servidores compatibles con endpoints, y potencialmente Ollama u otros frontends basados en llama.cpp. No se menciona soporte de vLLM o TGI para esta variante GGUF.
-- Latencia y throughput: no disponibles. El soporte opcional de MTP (decodificación especulativa) está orientado a mejorar el throughput, pero no se publican cifras.
+- VRAM estimada para inferencia (modelo de ~26,9 B parámetros):
+  - Q4_K_S: aproximadamente 15-17 GB.
+  - Q4_K_M: aproximadamente 16-18 GB.
+  - Q6_K: aproximadamente 22-24 GB.
+  - Q8_0: aproximadamente 28-30 GB.
+  - Estas cifras son estimaciones basadas en el tamaño de parámetros y el bit-width de cada cuantización; no están confirmadas por el autor.
+- GPU recomendadas:
+  - Consumer: RTX 4090 (24 GB) puede ejecutar Q4_K_M, Q4_K_S y Q6_K; Q8_0 requiere offload parcial a CPU o GPUs de mayor VRAM.
+  - Profesional/datacenter: A100 40/80 GB, H100 80 GB o RTX A6000 48 GB para Q8_0 y contextos largos.
+- Cabe en GPU consumer: sí, en RTX 3090/4090 (24 GB) con cuantizaciones Q4 y Q6.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
+- Latencia y throughput: no disponibles. El soporte de MTP puede reducir la latencia de decodificación, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.8-27B-Abliterated-GGUF (este) | ~26,9B | No disponible | Sí (image-text-to-text) | Apache-2.0 | GGUF | Hugging Face, 5.575 descargas |
-| Qwen/Qwen3.8-27B (base) | ~26,9B | No disponible | Sí | Apache-2.0 | Safetensors (y derivados) | Hugging Face, modelo oficial |
-| Alternativas de ~27B denso multimodal | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Abliterated-GGUF (este) | ~26,9 B | No disponible | Sí (image-text-to-text) | Apache-2.0 | GGUF en HF |
+| Qwen/Qwen3.8-27B (base) | ~26,9 B | No disponible | Sí | Apache-2.0 | Pesos originales en HF |
+| Otras derivaciones abliterated de Qwen | No disponible | No disponible | No disponible | Variable | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato.
+La comparación más directa es con el modelo base Qwen/Qwen3.8-27B: misma arquitectura y tamaño, pero sin la modificación de refusal behavior y presumiblemente con salvaguardas intactas. No se dispone de información suficiente para comparar con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La modificación "abliterated" altera experimentalmente el comportamiento de rechazo del modelo; esto puede reducir salvaguardas de seguridad y aumentar la probabilidad de generar contenido inapropiado o dañino. El propio autor advierte de que deben validarse las salidas y las medidas de seguridad antes de su uso.
-- Riesgo de alucinación inherente a los modelos de lenguaje de esta escala; no se han publicado evaluaciones de fidelidad para esta variante.
-- No se dispone de información sobre la longitud de contexto soportada, lo que impide planificar despliegues con ventanas largas sin verificación empírica.
-- La lista de idiomas soportados no está detallada; el tag `multilingual` no garantiza un rendimiento uniforme en castellano u otros idiomas.
-- El proceso de abliteration puede degradar capacidades generales (razonamiento, instrucciones) respecto al modelo base; no hay benchmarks que cuantifiquen esa posible pérdida.
-- Aunque la licencia es Apache-2.0, se trata de una derivación no oficial; conviene revisar los términos del modelo base y las obligaciones de atribución.
-- El repositorio tiene 91 GB y solo 1 like, con 5.575 descargas: es un proyecto de comunidad con poca validación externa; no hay garantías de mantenimiento ni de calidad de las cuantizaciones.
-- El soporte de MTP es opcional y su comportamiento en llama.cpp puede variar según la versión del runtime; requiere pruebas específicas antes de confiar en la aceleración.
+- La abliteration altera el comportamiento de rechazo del modelo original; el propio autor advierte de que puede modificar las salvaguardas de seguridad. No es apto para producción sin validación exhaustiva de seguridad.
+- Riesgo de alucinación no cuantificado; no hay benchmarks publicados que permitan evaluar la degradación respecto al modelo base.
+- La modificación de refusal behavior puede aumentar la probabilidad de generar contenido dañino o inapropiado; debe usarse en entornos controlados.
+- Longitud de contexto no documentada; no se puede planificar su uso en tareas de contexto largo sin verificar la configuración del modelo base.
+- Lista de idiomas no disponible; aunque el tag indica multilingüe, no se especifica cobertura ni calidad por idioma.
+- Licencia Apache-2.0 permite uso comercial, pero el autor remite a los términos upstream y a la legislación aplicable; la responsabilidad sobre el comportamiento modificado recae en el desplegador.
+- Repositorio comunitario no oficial: no hay garantía de mantenimiento, soporte ni actualizaciones por parte de Qwen.
+- El repositorio de 91 GB agrega múltiples cuantizaciones; hay que seleccionar el archivo concreto para evitar descargas innecesarias.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/GlobalCybersecurityAlliance/Qwen3.8-27B-Abliterated-GGUF)
-- [Modelo base Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
-- [Licencia del modelo base](https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE)
-- [Documentación en inglés (referenciada en la model card)](https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF/blob/main/docs/en.md)
-- [Detalles técnicos en inglés (referenciados en la model card)](https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF/blob/main/docs/technical-en.md)
+- Repositorio Hugging Face: https://huggingface.co/GlobalCybersecurityAlliance/Qwen3.8-27B-Abliterated-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Licencia upstream: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
+- Guía en inglés: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF/blob/main/docs/en.md
+- Detalles técnicos en inglés: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF/blob/main/docs/technical-en.md
+- Descarga Q4_K_M: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_M
+- Descarga Q4_K_S: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S
+- Descarga Q6_K: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q6_K
+- Descarga Q8_0: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q8_0

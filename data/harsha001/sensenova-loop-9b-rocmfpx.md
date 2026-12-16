@@ -2,102 +2,100 @@
 
 ## Resumen
 
-SenseNova-Loop-9B-ROCmFPX es una cuantización en formato GGUF del modelo SenseNova-Loop-9B, un modelo de lenguaje y visión de 9.000 millones de parámetros desarrollado por el equipo SenseNova. Esta versión concreta la publica el usuario Harsha001 y está pensada para ejecutarse con ROCmFPX, un fork de llama.cpp orientado a hardware AMD (ROCm y Vulkan), con especial atención a los chips Strix Halo. El modelo original toma texto e imágenes y genera texto, e incorpora una arquitectura poco habitual: un transformer con bucle (looped transformer) en el que 24 de sus 32 capas decodificadoras se ejecutan dos veces, lo que da 56 pasadas de capa por token.
+SenseNova-Loop-9B-ROCmFPX es una cuantizacion no oficial en formato GGUF del modelo SenseNova-Loop-9B, un modelo vision-language de 9.000 millones de parametros desarrollado por el equipo SenseNova. La cuantizacion la firma el usuario Harsha001 y esta orientada a hardware AMD, en particular a los sistemas con GPU integrada Strix Halo, mediante el formato propietario ROCmFPX.
 
-La innovación principal es la mezcla de dos flujos residuales dentro de la parte en bucle (denominada mHC), junto con una cabeza de predicción multi-token (MTP) que, en esta cuantización, no se incluye. El modelo está licenciado bajo Apache-2.0 y soporta inglés y chino. Es relevante para quienes quieran probar arquitecturas de bucle en hardware de consumo AMD, aunque con la advertencia de que la arquitectura `sensenova_loop` es nueva y requiere una versión específica del runtime.
+El modelo base destaca por una arquitectura poco convencional: ejecuta 24 de sus 32 capas del decodificador dos veces por token (56 pasadas de capa en total) y mezcla dos flujos residuales dentro de la parte repetida (mHC). Acepta texto e imagenes y genera texto, con soporte de razonamiento y modo de pensamiento.
 
-Esta cuantización no es una versión oficial; el autor la publica como port comunitario. El repo ocupa 31,6 GB e incluye varios archivos GGUF de 4, 6 y 8 bits, además del codificador de visión en F16 necesario para tareas de imagen.
+Su relevancia practica reside en que permite ejecutar un modelo de vision-lenguaje de 9B con razonamiento en equipos AMD de consumo, algo que los formatos GGUF habituales no cubren de forma nativa. La contrapartida es que requiere un fork especifico de llama.cpp (ROCmFPX, compilado a partir del 18 de noviembre de 2026) y que no ha sido probado aun en hardware AMD por el autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decodificador con bucle (looped transformer), 32 capas, 24 de ellas ejecutadas dos veces (56 pasadas por token), con mezcla de dos flujos residuales (mHC) |
-| Parámetros totales | 8.956.949.625 (≈9B) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer con capas repetidas (looped transformer) y mezcla de flujos residuales (mHC); 32 capas de decodificador, 24 de ellas ejecutadas dos veces (56 pasadas por token) |
+| Parametros totales | 8.956.949.625 (aproximadamente 9B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Q8_0 ROCmFPX (8 bits), Q6_K ROCmFPX (6 bits), Q4_0 ROCmFP4 (4 bits para Strix Halo), codificador de visión F16 |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Tipos de cuantizacion | Q8_0 ROCmFPX (8 bits), Q6_K ROCmFPX (6 bits), Q4_0 ROCmFP4_STRIX_O8 (4 bits con atencion y salida en 8 bits), mas el codificador de vision en F16 (`mmproj`) |
+| Idiomas soportados | Ingles y chino |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (libreria `gguf`); requiere el fork ROCmFPX de llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decodificador de 32 capas en el que 24 capas se ejecutan dos veces formando un bucle, de modo que cada token atraviesa 56 pasadas de capa. Dentro de la sección en bucle se mezclan dos flujos residuales (mHC), lo que añade una vía de información paralela a la residual convencional. El decodificador reutiliza el mismo esquema de capas híbridas que Qwen3.5, según indica el autor del port, y la implementación de referencia está en PyTorch en el repositorio OpenSenseNova/SenseNova-Loop.
+El modelo es un transformer multimodal con un esquema de capas repetidas: de las 32 capas del decodificador, 24 se ejecutan dos veces por token, lo que da 56 pasadas de capa por token generado. Dentro de la parte repetida se mezclan dos flujos residuales mediante mHC (multi-stream residual mixing). El decodificador comparte el diseno hibrido de capas de Qwen3.5, motivo por el cual el soporte en el fork de llama.cpp reutiliza el codigo de ese modelo. Incluye un codificador de vision separado que se distribuye como `mmproj-SenseNova-Loop-9B-F16.gguf` (0,9 GB).
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que la información proporcionada no los incluye. El modelo incorpora una cabeza de predicción multi-token (MTP) en el modelo original, aunque esta cuantización no la incluye. La plantilla de chat incluye un bloque de razonamiento (etiquetas think); para responder sin razonar, el autor indica iniciar la respuesta con un bloque think vacío.
-
-El port a GGUF fue validado comparando la implementación del fork con el código PyTorch original: sobre un prompt de chat de 37 tokens, el GGUF en F32 reproduce las probabilidades del siguiente token de PyTorch en FP32 (coseno 0,9999998, KL máxima 0,0000012, mismo token principal en todas las posiciones).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo base incorpora una cabeza de prediccion multi-token (MTP) que no se incluye en estos archivos cuantizados. La model card del autor de la cuantizacion indica que el modelo es especialmente sensible a la cuantizacion: con las mismas recetas, un fine-tune de Qwen3.5-9B derivo entre siete y diez veces menos, probablemente porque los errores de redondeo en las capas compartidas atraviesan el bucle dos veces.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Comprensión de imágenes (image-text-to-text): descripción de escenas, objetos y disposición espacial; el codificador de visión es necesario para tareas de imagen.
-- Razonamiento con modo thinking mediante el bloque de razonamiento de la plantilla de chat.
-- Razonamiento multi-paso y tareas de tipo agente, según los tags del modelo (reasoning, agent implícito en la familia).
-- Capacidades de visión y lenguaje combinadas para preguntas sobre imágenes.
-- No se documenta soporte explícito de tool calling o function calling en la información disponible.
-- Capacidades multilingües limitadas a inglés y chino.
+- Generacion de texto en ingles y chino.
+- Comprension de imagenes y respuesta en texto (pipeline `image-text-to-text`), incluyendo descripcion de contenido visual.
+- Razonamiento con modo de pensamiento: la plantilla de chat incluye un bloque de pensamiento; para responder sin pensar, la model card indica empezar la respuesta con un bloque think vacio.
+- Capacidad de vision: el archivo de 8 bits describio correctamente una imagen de prueba con un circulo rojo y un cuadrado azul.
+- Conversacion multi-turno mediante plantilla de chat.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No consta soporte explicito de tool calling, function calling ni agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Descripción y análisis de imágenes en local: el modelo puede recibir una imagen junto con una pregunta y devolver una descripción textual; útil para catalogación de imágenes o accesibilidad, ejecutándose en hardware AMD con el codificador de visión F16 incluido.
-- Asistente conversacional en inglés o chino: adecuado para chatbots multi-turno en entornos donde se prefiera ejecución local sobre hardware AMD, con la plantilla de chat y el modo thinking incluidos.
-- Razonamiento con cadena de pensamiento: para problemas que requieran descomposición paso a paso, activando el bloque de razonamiento de la plantilla; útil en prototipos de agentes que necesiten explicitar el razonamiento.
-- Experimentación con arquitecturas de bucle: investigadores que quieran estudiar el comportamiento de un transformer con capas repetidas y flujos residuales dobles pueden usar esta cuantización para pruebas comparativas frente a transformers convencionales de 9B.
-- Evaluación de cuantizaciones en hardware AMD: el repo ofrece varios niveles (4, 6 y 8 bits) con métricas KL frente a BF16, lo que permite medir el compromiso calidad/memoria en GPUs Strix Halo y otros dispositivos ROCm/Vulkan.
-- Despliegue en equipos de consumo con memoria limitada: la versión de 4 bits (6,6 GB) permite ejecutar el modelo en dispositivos con poca VRAM o memoria unificada, a costa de mayor desviación respecto a BF16.
-- Procesamiento de documentación con imágenes en flujos locales: extracción de información de capturas o diagramas combinada con texto, siempre que el contexto lo permita (longitud de contexto no disponible).
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en ingles y chino con plantilla de chat, y ademas interpretar imagenes enviadas por el usuario (capturas, fotos de producto) gracias al codificador de vision incluido en el `mmproj`.
+- Analisis de imagenes en local sobre hardware AMD: en equipos con GPU integrada Strix Halo, la variante Q4_0 ROCmFP4_STRIX_O8 (6,6 GB) permite ejecutar tareas de descripcion y pregunta-respuesta visual sin depender de la nube.
+- Asistente de razonamiento en estaciones de trabajo AMD: el modo de pensamiento del modelo sirve para tareas que requieren cadena de razonamiento, ejecutadas con el archivo Q8_0 (9,3 GB) cuando se busca la mayor fidelidad al modelo original.
+- Prototipado de pipelines multimodales en entornos con Vulkan o ROCm: al ser GGUF y funcionar sobre el fork ROCmFPX, se integra en aplicaciones C++ o servidores compatibles con llama.cpp sin necesidad de stack CUDA.
+- Evaluacion comparativa de cuantizaciones: los datos de KL frente a BF16 publicados (0,0012 para Q8_0, 0,013 para Q6_K) permiten usar el modelo como caso de estudio de sensibilidad a la cuantizacion en arquitecturas con capas repetidas.
+- Despliegue en entornos con memoria limitada: la variante de 4 bits (6,6 GB) y el `mmproj` de 0,9 GB caben en equipos de gama de consumo con 16 GB de memoria unificada, a costa de una fidelidad menor.
+- Investigacion sobre arquitecturas looped transformer: al estar disponible el codigo PyTorch original en el repositorio OpenSenseNova/SenseNova-Loop, estos GGUF permiten contrastar el comportamiento del modelo portado frente a la implementacion de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor sí proporciona métricas de fidelidad de la cuantización (KL frente a BF16 y porcentaje de mismo token principal) medidas con `llama-perplexity --kl-divergence` sobre wikitext-2 (40 fragmentos de 512 tokens, GPU NVIDIA GB10):
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de la cuantizacion solo incluye metricas de fidelidad de la cuantizacion frente a BF16, medidas con `llama-perplexity --kl-divergence` sobre 40 fragmentos de 512 tokens de Wikipedia en ingles (wikitext-2), con perplejidad BF16 de 14,46:
 
-| Archivo | Tamaño | KL a BF16 | Mismo token principal |
+| Archivo | Tamano | KL a BF16 | Mismo token top-1 |
 |---|---:|---:|---:|
 | Q8_0 ROCmFPX | 9,3 GB | 0,0012 | 98,7% |
 | Q6_K ROCmFPX | 7,4 GB | 0,013 | 95,5% |
-| Q4_0 ROCmFP4 STRIX O8 | 6,6 GB | no medido | no medido |
-| Q6_K estándar (referencia) | 7,4 GB | 0,012 | 95,9% |
-| Q8_0 estándar (referencia) | 9,5 GB | 0,0023 | 98,5% |
+| Q4_0 ROCmFP4_STRIX_O8 | 6,6 GB | no medido | no medido |
+| Referencia: Q6_K estandar | 7,4 GB | 0,012 | 95,9% |
+| Referencia: Q8_0 estandar | 9,5 GB | 0,0023 | 98,5% |
 
-El autor señala que el modelo es más sensible a la cuantización que un 9B convencional con el mismo esquema de capas (unas 7-10 veces más deriva que un fine-tune de Qwen3.5-9B con las mismas recetas), probablemente porque los errores de redondeo en las capas compartidas pasan dos veces por el bucle. No hay datos de velocidad ni throughput publicados; el autor advierte de que la generación es más lenta que un 9B plano por el gran número de operaciones pequeñas en GPU que generan el bucle y la mezcla de flujos.
+La comprobacion de portabilidad frente al codigo PyTorch del modelo original, con el modelo completo en F32 y un prompt de 37 tokens, dio coseno 0,9999998, KL maxima 0,0000012 y el mismo token top-1 en todas las posiciones. Estas metricas no dicen nada directo sobre los benchmarks de la model card original.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 9,3 GB para Q8_0, 7,4 GB para Q6_K y 6,6 GB para Q4_0, más 0,9 GB del codificador de visión si se usan imágenes.
-- GPU recomendadas: el port está orientado a hardware AMD con ROCm o Vulkan; el autor menciona específicamente Strix Halo para la variante de 4 bits. Las métricas se midieron en una NVIDIA GB10, pero el runtime ROCmFPX está pensado para AMD.
-- Cabe en GPU de consumo con memoria unificada o VRAM suficiente: la variante de 4 bits (6,6 GB) es la más indicada para equipos con poca memoria; la de 8 bits requiere al menos ~10 GB libres.
-- Opciones de despliegue: exclusivamente ROCmFPX (fork de llama.cpp) compilado desde el 18 de noviembre de 2026 o posterior. llama.cpp estándar, LM Studio, Ollama y versiones antiguas de ROCmFPX no cargan estos archivos.
-- Latencia y throughput: no disponibles; el autor advierte de que es más lento que un 9B convencional por la sobrecarga del bucle y la mezcla de flujos.
+- VRAM estimada para inferencia: aproximadamente 9,3 GB para Q8_0, 7,4 GB para Q6_K y 6,6 GB para Q4_0 ROCmFP4_STRIX_O8, mas 0,9 GB del `mmproj` si se usan imagenes. Hay que anadir la memoria del contexto KV.
+- GPU recomendadas: el autor indica que no se ha probado en hardware AMD todavia; el formato esta pensado para AMD con ROCm y Vulkan, en particular Strix Halo. Las mediciones de KL se hicieron en una NVIDIA GB10 expandiendo cada archivo a F16.
+- Cabe en GPU de consumo con memoria unificada de 16 GB o superior usando la variante de 4 bits; la de 8 bits requiere unos 10 GB solo de pesos.
+- Opciones de despliegue: exclusivamente el fork HarshaVardhan3002/ROCmFPX de llama.cpp, compilado a partir del 18 de noviembre de 2026. llama.cpp estandar, LM Studio, Ollama y versiones anteriores de ROCmFPX no cargan estos archivos, incluido el de 6 bits.
+- Latencia y throughput: no disponibles. El autor advierte de que el bucle y la mezcla de flujos convierten cada token en muchas operaciones pequenas de GPU, por lo que la generacion es mas lenta que un modelo plano de 9B del mismo tamano.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---:|---|---|---|
-| SenseNova-Loop-9B (este, cuantizado) | 9B | no disponible | Apache-2.0 | GGUF (ROCmFPX) | Transformer con bucle, visión, en/zh, requiere fork específico |
-| Qwen3.5-9B (referencia del autor) | 9B | no disponible | no disponible | safetensors/GGUF | Usado por el autor como comparación de sensibilidad a cuantización; sin bucle |
-| Qwen3.5-9B fine-tune | 9B | no disponible | no disponible | GGUF | Deriva 7-10 veces menor con las mismas recetas de cuantización |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SenseNova-Loop-9B-ROCmFPX (esta ficha) | 9B | no disponible | Si | Apache-2.0 | GGUF para fork ROCmFPX |
+| SenseNova-Loop-9B (original) | 9B | no disponible | Si | Apache-2.0 | Pesos originales en Hugging Face, codigo en GitHub |
+| Qwen3.5-9B (fine-tune citado) | 9B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) entre estos modelos en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
+La unica comparacion con datos concretos que aparece en la informacion es la sensibilidad a la cuantizacion: con las mismas recetas, un fine-tune de Qwen3.5-9B derivo entre siete y diez veces menos que SenseNova-Loop-9B. No hay datos de rendimiento comparado en benchmarks.
 
 ## Limitaciones y advertencias
 
-- La arquitectura `sensenova_loop` es nueva: solo carga con ROCmFPX compilado desde el 18 de noviembre de 2026 o posterior; llama.cpp estándar, LM Studio, Ollama y builds antiguas fallan incluso con el archivo de 6 bits.
-- El autor indica que no se ha probado en hardware AMD todavía; pide reportes de velocidad y calidad en la pestaña Community.
-- No es una versión oficial; el crédito del modelo corresponde al equipo SenseNova.
-- Mayor sensibilidad a la cuantización que un 9B convencional: para la mayor fidelidad al original hay que usar el archivo de 8 bits; el de 4 bits está pensado para velocidad y memoria en Strix Halo, no para máxima calidad.
-- La cabeza de predicción multi-token (MTP) no está incluida en estos archivos.
-- Idioma limitado a inglés y chino; no se documenta soporte de otros idiomas.
-- Longitud de contexto no disponible en la información proporcionada.
-- Riesgo de alucinación no cuantificado en la información disponible; aplican las advertencias habituales de modelos generativos.
-- Sesgos conocidos no documentados en la información disponible.
-- Licencia Apache-2.0 permite uso comercial, pero la dependencia de un fork específico del runtime puede condicionar el despliegue en producción.
-- Rendimiento más lento que un 9B plano por la sobrecarga del bucle y la mezcla de flujos residuales.
+- Cuantizacion no oficial: no es un lanzamiento del equipo SenseNova y no ha sido probada en hardware AMD por el autor.
+- Requiere un fork concreto de llama.cpp; cualquier otro runtime falla al cargar los archivos.
+- El modelo es mucho mas sensible a la cuantizacion que un 9B plano comparable; para la mayor fidelidad al original hay que usar el archivo de 8 bits.
+- La variante de 4 bits para Strix Halo prioriza velocidad y memoria, no la fidelidad; su KL no se ha medido.
+- Generacion mas lenta que un 9B convencional por la doble pasada de 24 capas y la mezcla de flujos.
+- No se incluye la cabeza de prediccion multi-token (MTP).
+- Solo ingles y chino; no consta soporte de otros idiomas.
+- Riesgo de alucinacion y sesgos: no hay informacion publicada en la model card sobre evaluaciones de sesgo o tasas de alucinacion.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el fork de llama.cpp tienen sus propias condiciones que deben verificarse.
+- Las metricas de KL se midieron sobre texto general en ingles, no sobre razonamiento, codigo ni tareas de agente, por lo que no predicen el rendimiento en esos dominios.
 
 ## Enlaces
 
-- Modelo cuantizado en Hugging Face: https://huggingface.co/Harsha001/SenseNova-Loop-9B-ROCmFPX
+- Repositorio de la cuantizacion: https://huggingface.co/Harsha001/SenseNova-Loop-9B-ROCmFPX
 - Modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- Runtime ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
-- Código del modelo original: https://github.com/OpenSenseNova/SenseNova-Loop
+- Codigo del modelo original: https://github.com/OpenSenseNova/SenseNova-Loop
+- Fork ROCmFPX de llama.cpp: https://github.com/HarshaVardhan3002/ROCmFPX
+- Otro proyecto del mismo autor (DeepSeek-V4.1-Flash-1214 para Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

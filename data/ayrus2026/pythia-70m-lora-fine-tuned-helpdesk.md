@@ -2,100 +2,87 @@
 
 ## Resumen
 
-Pythia-70M-LoRA-Fine-Tuned-HelpDesk es un adaptador LoRA experimental publicado por el usuario Ayrus2026 sobre el modelo base EleutherAI/pythia-70m. El objetivo declarado del autor es explorar el ajuste fino eficiente en parámetros (PEFT) aplicado a un caso de pregunta-respuesta de un helpdesk de recursos humanos, empleando un conjunto de datos propio de pares pregunta-respuesta. No se trata de un modelo nuevo, sino de un adaptador de bajo rango que modifica únicamente las proyecciones `query_key_value` de la atención del transformer original.
+Pythia-70M-LoRA-Fine-Tuned-HelpDesk es un adaptador LoRA publicado por el usuario Ayrus2026 sobre el modelo base EleutherAI/pythia-70m, orientado a generacion de texto para tareas de atencion al cliente (help desk). Se distribuye como repositorio PEFT con pesos en safetensors y requiere cargar el modelo base para su uso, ya que el repositorio contiene unicamente los pesos del adaptador.
 
-El proyecto tiene un carácter claramente educativo: el propio autor reconoce que las pruebas iniciales de generación muestran que el modelo todavía no responde de forma fiable a preguntas de RR. HH. y que sería necesario seguir experimentando con la selección del modelo base, la configuración de entrenamiento, la calidad del dataset y la evaluación. El adaptador se entrenó en CPU (AMD Ryzen 3 7320U con 8 GB de RAM) durante aproximadamente cuatro horas, lo que da una idea de la escala modesta del experimento.
+El modelo base, Pythia-70M, es un transformer decoder-only de 70 millones de parametros desarrollado por EleutherAI dentro de la suite Pythia, entrenado sobre el dataset The Pile. El ajuste fino mediante LoRA reduce el coste computacional del entrenamiento al congelar los pesos originales y entrenar matrices de baja rango.
 
-Por su tamaño (70,5 millones de parámetros en el modelo base y apenas 49.152 parámetros entrenables en el adaptador) y por su estado de validación, este modelo debe considerarse una pieza de demostración técnica sobre LoRA y no una herramienta lista para producción. Su interés radica en documentar el flujo completo de ajuste fino local con PEFT, no en sus capacidades finales.
+La relevancia de esta ficha es limitada: la model card esta practicamente vacia (todos los campos marcados como "[More Information Needed]"), el repositorio tiene 21 descargas y 0 likes, y no se documentan datos de entrenamiento, hiperparametros, evaluacion ni licencia. Se trata de un experimento personal de bajo perfil, no de un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (GPT-NeoX, modelo base Pythia-70M) con adaptador LoRA |
-| Parametros totales | 70.475.776 (modelo base) + 49.152 (adaptador LoRA entrenable) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens durante el entrenamiento (longitud máxima de secuencia); contexto nativo del modelo base no disponible en la información proporcionada |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Parametros totales | 70M (modelo base); parametros del adaptador LoRA no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens (valor estandar de la suite Pythia; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el modelo base Pythia se entrena principalmente en ingles) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA | 4 |
-| Alpha LoRA | 8 |
-| Dropout LoRA | 0,05 |
-| Modulo objetivo | `query_key_value` |
-| Framework de entrenamiento | PyTorch con Transformers, PEFT y Datasets |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre EleutherAI/pythia-70m, un transformer decoder-only de la familia Pythia (arquitectura GPT-NeoX) con 70 millones de parámetros. La intervención LoRA se limita al módulo `query_key_value`, es decir, a las proyecciones de query, key y value de la atención, con rango 4, alpha 8 y dropout 0,05. Esto da un total de 49.152 parámetros entrenables, una fracción ínfima del modelo base, lo que ejemplifica el ahorro de memoria y cómputo característico de PEFT.
+El modelo base EleutherAI/pythia-70m es un transformer decoder-only con atencion causal, 6 capas, dimension de modelo 512 y 16 cabezas de atencion (datos publicos de la suite Pythia, no presentes en la model card). Se entreno sobre The Pile, un corpus de aproximadamente 300.000 millones de tokens en ingles, con 143 checkpoints intermedios publicados.
 
-El entrenamiento se realizó sobre un dataset propio de 96 ejemplos de entrenamiento y 12 de validación, durante 10 épocas, con tasa de aprendizaje 0,0005 y longitud máxima de secuencia de 256 tokens, en CPU. Los resultados reportados son una pérdida de entrenamiento de 3,023 y una pérdida de validación de 2,919 tras aproximadamente cuatro horas de cómputo. No se menciona el uso de RLHF, DPO ni ninguna técnica de alineación adicional; tampoco se detalla la composición del dataset ni el número de tokens vistos durante el entrenamiento. No se describe ninguna innovación arquitectónica más allá de la propia adaptación LoRA.
+El adaptador LoRA se entrena con PEFT 0.22.0 (unica version de framework documentada). No se especifican rango LoRA, alpha, tasa de aprendizaje, numero de pasos, dataset de ajuste ni si hubo RLHF o DPO. La model card no aporta informacion sobre la composicion del dataset de help desk utilizado, por lo que no es posible verificar la calidad ni la cobertura del ajuste.
 
 ## Capacidades
 
-- Generación de texto causal: el adaptador hereda la capacidad de modelado de lenguaje del Pythia-70M base, orientada a continuación de texto.
-- Ajuste específico (experimental) para pregunta-respuesta de helpdesk de RR. HH., aunque el autor indica que la calidad es insuficiente para uso real.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
-- Capacidades multilingües no documentadas; no se especifican idiomas.
-- No es un modelo instruction-tuned según la propia model card.
-- No se documentan modos especiales (thinking mode, visión, audio).
+- Generacion de texto autoregresiva en ingles (heredada del modelo base).
+- Ajuste orientado a dominio de atencion al cliente segun el nombre del repositorio, sin evidencia documentada de su eficacia.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no disponibles; el modelo base esta orientado a ingles.
+- No se documentan capacidades especiales (vision, audio, modo de razonamiento).
 
 ## Casos de uso
 
-- Estudio académico de LoRA: el adaptador sirve como ejemplo reproducible de ajuste fino con PEFT sobre un modelo pequeño, útil para cursos y tutoriales sobre entrenamiento local en CPU.
-- Prototipado de pipelines de PEFT: permite practicar la carga de adaptadores con `PeftModel.from_pretrained` y la integración con Transformers antes de escalar a modelos mayores.
-- Experimentación con datasets de dominio: sirve para probar la metodología de construir un dataset de pares pregunta-respuesta de RR. HH. y medir su efecto en un modelo de 70M, aunque los resultados actuales no sean fiables.
-- Reproducción de experimentos en hardware modesto: al entrenarse en una CPU de gama baja, es un caso de referencia para quienes no disponen de GPU y quieren entender los límites del ajuste fino a pequeña escala.
-- Base para comparativas de hyperparámetros: el adaptador puede usarse como punto de partida para variar rango, alpha o módulos objetivo y observar el impacto en la pérdida.
-- Docencia sobre limitaciones de modelos pequeños: resulta útil para ilustrar por qué un modelo de 70M no es adecuado para tareas de conocimiento factual específico, como políticas internas de empresa.
+- Prototipado de respuestas automaticas en help desk: el adaptador puede integrarse con el modelo base para generar borradores de respuesta a consultas frecuentes, aunque su tamano de 70M limita la coherencia en conversaciones largas.
+- Experimentacion academica con LoRA: util como ejemplo minimo de ajuste fino con PEFT sobre un modelo pequeno para estudiar el flujo de trabajo completo (carga del base, aplicacion del adaptador, inferencia).
+- Clasificacion o etiquetado ligero de tickets: con prompts adecuados, un modelo de 70M puede usarse para categorizar consultas en entornos con recursos muy limitados.
+- Pruebas de infraestructura de despliegue: por su reducido tamano, sirve para validar pipelines de inferencia (transformers, vLLM, llama.cpp) antes de escalar a modelos mayores.
+- Educacion y demostraciones: permite mostrar en aula o taller como se publica y consume un adaptador LoRA en Hugging Face.
+- Generacion de texto de bajo coste en CPU: al caber en cualquier equipo, puede ejecutarse en entornos sin GPU para tareas de generacion muy sencilla.
+- No es adecuado para atencion al cliente en produccion real: la ausencia de evaluacion, licencia y documentacion desaconseja su uso fuera de experimentacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento:
-
-| Métrica | Valor |
-|---|---|
-| Pérdida de entrenamiento | 3,023 |
-| Pérdida de validación | 2,919 |
-| Duración del entrenamiento | ~4 horas (CPU) |
-| Ejemplos de entrenamiento | 96 |
-| Ejemplos de validación | 12 |
-| Épocas | 10 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluacion alguna (MMLU, HumanEval, GSM8K ni metricas de dominio).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del modelo base (70M de parámetros) y el adaptador (49.152 parámetros), la inferencia en FP32 requeriría del orden de 0,3 GB, aunque no se confirma en la información proporcionada.
-- GPU recomendadas: no se especifican; el entrenamiento se realizó en CPU (AMD Ryzen 3 7320U, 8 GB de RAM), lo que sugiere que la inferencia es viable en hardware muy modesto.
-- Cabe en GPU de consumo: previsiblemente sí, en cualquier GPU de consumo moderna, aunque no se aportan datos concretos de compatibilidad.
-- Opciones de despliegue: Transformers y PEFT son las librerías documentadas; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para el modelo base de 70M (aproximadamente 280 MB de pesos) mas el adaptador LoRA, cuyo tamano no se documenta (el repo aparece como 0.0 GB).
+- GPU recomendadas: cualquier GPU consumer sirve; no se requiere A100 ni H100. Funciona en CPU.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) e incluso en Raspberry Pi.
+- Opciones de despliegue: transformers con PEFT (unica libreria documentada); llama.cpp, Ollama y vLLM no estan confirmados para este adaptador, aunque el modelo base Pythia-70M tiene soporte en algunas de estas herramientas.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Pythia-70M-LoRA-Fine-Tuned-HelpDesk | 70,5M base + 49.152 adaptador | 256 tokens (entrenamiento) | No disponible | Hugging Face | Adaptador experimental, no validado |
-| EleutherAI/pythia-70m (base) | 70M | No disponible en la información proporcionada | No disponible | Hugging Face | Modelo base sin ajuste |
-| Otros adaptadores LoRA sobre Pythia-70M | Variable | Variable | Variable | Hugging Face | No se dispone de comparación concreta en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Pythia-70M-LoRA-Fine-Tuned-HelpDesk | 70M + LoRA | 2048 (base) | no disponible | Hugging Face (21 descargas) |
+| EleutherAI/pythia-70m | 70M | 2048 | Apache 2.0 | Hugging Face |
+| EleutherAI/pythia-160m | 160M | 2048 | Apache 2.0 | Hugging Face |
+| GPT-2 small | 124M | 1024 | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre este adaptador y alternativas de la misma categoría en la información proporcionada.
+El adaptador no aporta ventajas documentadas frente al modelo base; la comparativa se limita a modelos de la misma familia y tamano, ya que no hay benchmarks que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que el modelo no responde de forma fiable a preguntas de RR. HH. y que no es apto para decisiones de producción ni como fuente fiable de políticas de empresa.
-- Modelo base muy pequeño (70M de parámetros) con conocimiento factual limitado y alta propensión a generar respuestas inexactas o irrelevantes.
-- No es instruction-tuned, por lo que no sigue instrucciones de forma consistente.
-- Dataset de entrenamiento muy reducido (96 ejemplos), lo que limita la generalización y aumenta el riesgo de sobreajuste.
-- No se documentan sesgos conocidos, pero al derivar de Pythia-70M hereda los sesgos del corpus de entrenamiento del modelo base, no detallados aquí.
-- Licencia no especificada, lo que impide confirmar si se permite el uso comercial; debe verificarse antes de cualquier uso en producción.
-- Idiomas soportados no documentados.
-- Longitud de contexto de entrenamiento limitada a 256 tokens.
-- Riesgo de alucinación elevado en preguntas factuales sobre políticas internas.
+- Model card vacia: no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor y verificar la licencia del modelo base (Apache 2.0 en Pythia).
+- Riesgo alto de alucinacion: un modelo de 70M tiene capacidad limitada para mantener coherencia y hechos correctos, especialmente en dominios especializados.
+- Sesgos heredados del modelo base, entrenado sobre The Pile (corpus en ingles con sesgos conocidos).
+- Contexto limitado a 2048 tokens (valor estandar de Pythia), insuficiente para conversaciones multi-turno extensas.
+- Sin soporte multilingue documentado; el modelo base esta orientado a ingles.
+- Repositorio con 0 likes y 21 descargas: no hay evidencia de uso ni validacion por la comunidad.
+- No apto para produccion sin evaluacion previa y sin aclarar la licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ayrus2026/Pythia-70M-LoRA-Fine-Tuned-HelpDesk
+- Hugging Face: https://huggingface.co/Ayrus2026/Pythia-70M-LoRA-Fine-Tuned-HelpDesk
 - Modelo base: https://huggingface.co/EleutherAI/pythia-70m
-- Repositorio del proyecto en GitHub: https://github.com/SURYA27104/Pythia-70M-LoRA-Fine-Tuned
+- Paper de Pythia (referencia arxiv:1910.09700 en los tags, correspondiente a Lacoste et al. sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Documentacion de PEFT: https://huggingface.co/docs/peft

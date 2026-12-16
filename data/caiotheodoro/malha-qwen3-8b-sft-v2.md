@@ -2,93 +2,78 @@
 
 ## Resumen
 
-malha-qwen3-8b-sft-v2 es un adaptador LoRA de rango 16 y alpha 32 entrenado sobre el modelo base Qwen3-8B en cuantización de 4 bits (unsloth/Qwen3-8B-bnb-4bit). Lo desarrolla el usuario caiotheodoro y se publica bajo licencia MIT. El adaptador se ha entrenado sobre el dataset malha-traces, compuesto por 80 trazas de auditoría contable en entornos agénticos, con 2 épocas en una GPU Kaggle T4, alcanzando una pérdida de entrenamiento de 0,390 y una precisión de token de 0,907.
+malha-qwen3-8b-sft-v2 es un adaptador LoRA desarrollado por caiotheodoro sobre el modelo base unsloth/Qwen3-8B-bnb-4bit, orientado a tareas de contabilidad y flujos agénticos de auditoría. El repositorio documenta un resultado negativo de diagnóstico sobre la capacidad de entrenamiento de un modelo de 8B parámetros en un dominio acotado, no un modelo de propósito general.
 
-El interés del artefacto no reside en su rendimiento, sino en su carácter de resultado negativo reproducible. Según la propia model card, en las semillas de evaluación bloqueadas (201–205, con protocolo emparejado y temperatura 0), el adaptador no genera ninguna alerta (finding) en ninguno de los mundos evaluados: abre los episodios correctamente y después entra en bucle repitiendo la misma llamada `list_records` hasta agotar el presupuesto. Su rendimiento es igual o inferior a la línea base de no hacer nada.
+La model card incluye una corrección fechada el 30 de noviembre de 2026 que aclara que la ventana de entrenamiento SFT de la v2 truncó todos los turnos de `flag_finding` y `submit`, y que el posterior entrenamiento GRPO, aunque se ejecutó mecánicamente, quedó como un piloto negativo de una sola ejecución que no superó la puerta de validación pre-registrada sobre la forma del horizonte. El adaptador se conserva para reproducibilidad y análisis de resultados negativos.
 
-Se publica como artefacto reproducible para documentar que el aprendizaje por imitación sobre trazas de auditoría de horizonte largo a escala de 8B produce modelos competentes en formato pero incompetentes en tarea, y que ese colapso es robusto a las intervenciones probadas (incluido GRPO) dentro de un presupuesto de nivel gratuito. Es relevante ahora como referencia metodológica para quienes trabajan en agentes de auditoría y en evaluación de resultados negativos.
+El repositorio ocupa 0,1 GB, lo que confirma que se trata de un adaptador LoRA y no de pesos completos. No se dispone de información sobre idiomas soportados ni sobre el pipeline de inferencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen3-8B |
-| Parámetros totales | no disponible (adaptador LoRA r=16, alpha=32; el modelo base Qwen3-8B tiene 8B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | base en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Qwen3-8B; arquitectura del base no detallada en la información disponible |
+| Parametros totales | No disponible (adaptador LoRA; el base Qwen3-8B tiene 8B parámetros) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base en bnb-4bit (4 bits); cuantizaciones del adaptador no disponibles |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre Qwen3-8B, cargado en cuantización de 4 bits mediante bitsandbytes (unsloth/Qwen3-8B-bnb-4bit). El entrenamiento se realizó durante 2 épocas en una GPU Kaggle T4 sobre el dataset malha-traces, que contiene 80 trazas de auditoría contable en formato agéntico. Los resultados de entrenamiento reportados son una pérdida de 0,390 y una precisión de token de 0,907.
+El modelo es un adaptador LoRA entrenado sobre unsloth/Qwen3-8B-bnb-4bit, una versión cuantizada a 4 bits del Qwen3-8B. El entrenamiento se realizó en dos fases: una fase SFT (supervised fine-tuning) y una fase posterior de GRPO (Group Relative Policy Optimization, una variante de RLVR). Según la model card, la ventana de entrenamiento de la SFT v2 truncó los turnos `flag_finding` y `submit`, lo que eliminó del entrenamiento las fases finales del flujo agéntico de auditoría. El entrenamiento GRPO posterior se ejecutó mecánicamente pero no superó la puerta de validación pre-registrada sobre la forma del horizonte, por lo que el autor lo clasifica como piloto negativo de una sola ejecución.
 
-La innovación destacable no es arquitectónica sino metodológica: el autor documenta un resultado negativo medido con pre-registro y protocolo de evaluación bloqueado. En las semillas 201–205, con temperatura 0, el adaptador no produce ninguna alerta en ningún mundo evaluado; abre episodios correctamente y repite la llamada `list_records` hasta agotar el presupuesto. El modelo base sin adaptador es errático pero ocasionalmente detecta alertas; el adaptador elimina esa varianza sin añadir competencia. El autor indica que GRPO no pudo recuperar el comportamiento porque la varianza de resultados es cero entre inicializaciones y temperaturas (decisiones D018–D020 del repositorio).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni la aplicación de técnicas como DPO o RLHF. El tag `negative-result` y la etiqueta `agentic` indican que el objetivo experimental era evaluar si un modelo de 8B puede aprender juicio de auditoría mediante imitación o RL local acotado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen3-8B.
-- Formato agéntico: el adaptador reproduce correctamente la estructura de apertura de episodios y el esquema de llamadas a herramientas del entorno malha.
-- Llamada a herramientas (tool calling): emite llamadas estructuradas como `list_records`, aunque en la evaluación entra en bucle con la misma llamada.
-- Capacidad de auditoría contable: no demostrada; el adaptador no genera alertas en ninguno de los mundos de evaluación.
-- Multilingüismo: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible.
+- Entrenado específicamente para tareas de contabilidad y flujos agénticos de auditoría, según los tags `accounting` y `agentic`.
+- El flujo agéntico esperado incluye turnos de `flag_finding` y `submit`, aunque la SFT v2 los truncó durante el entrenamiento.
+- No se dispone de información verificada sobre capacidades de generación de texto, razonamiento, código o matemáticas más allá de las heredadas del modelo base Qwen3-8B.
+- No se dispone de información sobre soporte de tool calling, function calling, agentes multi-paso o capacidades multilingües.
+- No se dispone de información sobre modos especiales como thinking mode, visión o audio.
 
 ## Casos de uso
 
-- Investigación sobre aprendizaje por imitación en agentes: el adaptador sirve como artefacto de referencia para estudiar por qué el SFT sobre trazas de horizonte largo produce competencia de formato sin competencia de tarea a escala 8B.
-- Reproducción de resultados negativos: permite replicar el protocolo de evaluación con semillas 201–205, temperatura 0 y protocolo emparejado, tal como se describe en el repositorio del autor.
-- Estudio de colapso en bucles de herramientas: útil para analizar el fallo de repetición de `list_records` hasta agotar presupuesto y diseñar detectores de bucles en pipelines agénticos.
-- Línea base en evaluación de agentes de auditoría: puede emplearse como baseline inferior frente al modelo base sin adaptador y frente a futuros adaptadores entrenados con RL.
-- Docencia y divulgación metodológica: ejemplo concreto de pre-registro, semillas bloqueadas y publicación de resultados negativos en un contexto de bajo presupuesto (Kaggle T4).
-- Comparación de estrategias de alineamiento: referencia para contrastar SFT frente a GRPO cuando la varianza de resultados es cero y el refuerzo no aporta señal.
+- Análisis de resultados negativos en investigación: el adaptador sirve como artefacto reproducible para estudiar por qué una ventana SFT truncada impide aprender las fases finales de un flujo agéntico, y para comparar con la versión corregida v2.1.
+- Reproducción de experimentos de RLVR: investigadores pueden cargar el adaptador sobre el base Qwen3-8B-bnb-4bit y reproducir el piloto GRPO para verificar la puerta de validación sobre la forma del horizonte.
+- Auditoría de pipelines de entrenamiento: el caso documenta un fallo concreto (truncamiento de turnos `flag_finding` y `submit`) que puede servir de checklist para validar ventanas de contexto en entrenamientos agénticos.
+- Evaluación de adaptadores LoRA sobre modelos cuantizados a 4 bits: permite estudiar la viabilidad de entrenar adaptadores sobre bases bnb-4bit en dominios acotados.
+- Docencia y formación en ingeniería de modelos: el repositorio ilustra cómo documentar un resultado negativo con corrección posterior y puertas de validación pre-registradas.
+- Comparación con la versión corregida: el adaptador v2 se puede contrastar con los resultados de v2.1 publicados en el dataset malha-benchmark para medir el impacto del truncamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son los de la evaluación propia del autor:
-
-| Métrica | Resultado |
-|---|---|
-| Pérdida de entrenamiento | 0,390 |
-| Precisión de token (entrenamiento) | 0,907 |
-| Alertas detectadas en semillas 201–205 (temp. 0) | 0 en todos los mundos |
-| Comportamiento observado | Apertura correcta de episodios y bucle de `list_records` hasta agotar presupuesto |
-| Comparación con línea base | Igual o inferior a no hacer nada |
-| Recuperación con GRPO | No recuperable; varianza de resultados cero entre inicializaciones y temperaturas |
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al dataset caiotheodoro/malha-benchmark para los resultados de benchmark y de la versión corregida v2.1, pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base Qwen3-8B en 4 bits requiere aproximadamente 5–6 GB de VRAM para los pesos, más overhead de contexto y del adaptador LoRA.
-- GPU recomendadas: el adaptador se entrenó en una Kaggle T4 (16 GB); para inferencia es suficiente una GPU consumer con al menos 8 GB de VRAM en cuantización de 4 bits.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4070 y superiores con cuantización de 4 bits.
-- Opciones de despliegue: al ser un adaptador LoRA sobre Qwen3-8B, puede cargarse con la librería PEFT sobre transformers; el despliegue con vLLM, llama.cpp, Ollama o TGI requeriría fusionar el adaptador con el modelo base o convertir a GGUF, extremo no documentado en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; al ser un adaptador LoRA sobre Qwen3-8B-bnb-4bit, el requisito viene determinado por el modelo base cuantizado a 4 bits (aproximadamente 5-6 GB de pesos, más overhead de activaciones y contexto).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU consumer: previsiblemente sí, dado que el base está cuantizado a 4 bits, pero no se confirma en la información disponible.
+- Opciones de despliegue: no disponible; al ser un adaptador LoRA en safetensors, sería compatible con frameworks que carguen adaptadores sobre el base, pero no se especifica ninguno.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en auditoría | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| malha-qwen3-8b-sft-v2 | Adaptador LoRA sobre Qwen3-8B | no disponible | 0 alertas en semillas 201–205; igual o peor que no hacer nada | MIT | Hugging Face (0 descargas) |
-| Qwen3-8B (base, sin adaptador) | 8B | no disponible | Errático, pero ocasionalmente detecta alertas | no disponible en la información | Hugging Face |
-| Adaptadores entrenados con GRPO sobre el mismo entorno | no disponible | no disponible | No recuperable; varianza de resultados cero | no disponible | Repositorio del autor (decisiones D018–D020) |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores LoRA de auditoría sobre Qwen3-8B) ni datos de rendimiento que permitan establecer una comparativa.
 
 ## Limitaciones y advertencias
 
-- El adaptador no supera la línea base de no hacer nada en la tarea de auditoría: cero alertas detectadas en todos los mundos de evaluación.
-- Entra en bucle repitiendo la llamada `list_records` hasta agotar el presupuesto, lo que lo hace inutilizable en producción sin un detector de bucles externo.
-- El entrenamiento se realizó sobre solo 80 trazas y 2 épocas en una T4, lo que limita la generalización.
-- El autor documenta que GRPO no recupera el comportamiento; la varianza de resultados es cero entre inicializaciones y temperaturas.
-- Riesgo de alucinación: no evaluado de forma específica en la información disponible.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles.
-- Licencia MIT: permite uso comercial, pero el rendimiento medido desaconseja cualquier despliegue productivo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que refleja su carácter de artefacto de investigación más que de modelo listo para uso.
+- Resultado negativo documentado: la SFT v2 truncó los turnos `flag_finding` y `submit`, por lo que el adaptador no aprendió las fases finales del flujo agéntico de auditoría.
+- El piloto GRPO posterior no superó la puerta de validación pre-registrada sobre la forma del horizonte y es una única ejecución.
+- El autor advierte explícitamente de que el adaptador no debe citarse como evidencia de que la imitación en 8B o el RL local acotado no puedan aprender juicio de auditoría.
+- Riesgo de alucinación: no disponible en la información proporcionada; al ser un adaptador de dominio acotado, se desaconseja su uso fuera de tareas de auditoría y contabilidad.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto o idioma: no disponible; no se especifican idiomas soportados.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, pero el adaptador se conserva para reproducibilidad y análisis de resultados negativos, no para producción.
+- Caveat para producción: el repositorio tiene 0 descargas y 0 likes, y la model card lo describe como artefacto de diagnóstico; no debe desplegarse como modelo de auditoría en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/caiotheodoro/malha-qwen3-8b-sft-v2
-- Dataset malha-traces: https://huggingface.co/datasets/caiotheodoro/malha-traces
-- Repositorio, benchmark y pre-registro: https://github.com/caiotheodoro/malha
+- Hugging Face del modelo: https://huggingface.co/caiotheodoro/malha-qwen3-8b-sft-v2
+- Dataset de benchmark: https://huggingface.co/datasets/caiotheodoro/malha-benchmark
+- Dataset de trazas: https://huggingface.co/datasets/caiotheodoro/malha-traces
 - Modelo base: https://huggingface.co/unsloth/Qwen3-8B-bnb-4bit

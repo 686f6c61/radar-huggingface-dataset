@@ -2,96 +2,108 @@
 
 ## Resumen
 
-Hinglish-Commentary-Gemma-4-31B-LoRA es un adaptador LoRA de tipo PEFT desarrollado por el usuario Vedant3907 sobre el modelo base `unsloth/gemma-4-31B-it-unsloth-bnb-4bit` (Gemma 4 31B instruct cuantizado a 4 bits). El modelo transforma cualquier anécdota cotidiana que le proporcione el usuario en un diálogo de dos comentaristas indios que narran la situación como si fuera un partido de críquet, empleando hinglish en escritura latina (mezcla de hindi y inglés en alfabeto romano). Resuelve un problema muy específico de generación creativa: producir humor code-mixed con dos voces diferenciadas (una enérgica y otra seca, elegida mediante el system prompt).
+Hinglish-Commentary-Gemma-4-31B-LoRA es un adaptador LoRA (PEFT) desarrollado por Vedant3907 que convierte el modelo base Gemma 4 31B instruct, cuantizado en 4 bits por Unsloth, en un generador de comentario cómico en Hinglish (hindi y inglés mezclados en escritura latina). El adaptador transforma cualquier anécdota cotidiana del usuario en un intercambio entre dos comentaristas indios: uno con energia y otro seco y deadpan, con etiquetas de turno "Commentator 1:" y "Commentator 2:".
 
-El adaptador se entrenó en dos fases: primero un ajuste supervisado (SFT) sobre 565 ejemplos de diálogos de dos comentaristas y después una optimización por preferencias directas (DPO) sobre 188 pares de respuestas propias del modelo, seleccionando las mejores y peores. El resultado es un adaptador de aproximadamente 122 millones de parámetros entrenados (rango 16, alpha 16, sobre capas de atención y MLP) que ocupa 490 MB en disco. El modelo base completo en 4 bits requiere unos 19 GB, por lo que el conjunto necesita alrededor de 24 GB de VRAM para inferencia.
+El modelo se entrenó en dos fases: SFT sobre 565 ejemplos de dos comentaristas y, posteriormente, DPO sobre 188 pares de respuestas mejores y peores generadas por el propio modelo. Es un adaptador ligero (unos 122 millones de parámetros entrenados, rank 16, alpha 16, capas de atención y MLP) que se monta sobre el base de 31B en 4 bits. Su relevancia radica en que demuestra un pipeline de ajuste fino de bajo coste (QLoRA + DPO con Unsloth) para un caso creativo muy específico y de código mezclado, con resultados medidos frente a la versión solo SFT.
 
-Es relevante para quienes trabajan con modelos en lenguas indias y generación creativa code-mixed, ya que demuestra una tubería completa de SFT + DPO sobre un modelo grande de 31B con recursos modestos (el autor lo entrenó y evaluó con 2x T4 gratuitas de Kaggle). La licencia es Apache 2.0, aunque el contenido generado incluye lenguaje soez frecuente en hindi coloquial, lo que limita su uso en entornos sensibles.
+El repositorio contiene únicamente el adaptador (490 MB, 0.5 GB de tamaño total); para inferencia se necesita además el modelo base, de unos 19 GB en 4 bits. La licencia declarada es Apache 2.0 y el modelo está etiquetado como no apto para todo público por el uso de lenguaje soez.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Gemma 4 31B instruct, cuantizado a 4 bits (bnb) |
-| Parametros totales | Adaptador: ~122 M entrenados; modelo base: 31B (no se especifica el desglose exacto) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Gemma 4 31B instruct |
+| Parametros totales | No disponible (base de 31B; adaptador con ~122M parámetros entrenados) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de uso fija `max_seq_length=1024`) |
-| Tipos de cuantizacion | Base en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | Hindi e inglés en escritura latina (hinglish); el autor indica que se puede escribir en inglés o hinglish |
+| Longitud de contexto | No disponible (ejemplo de carga con max_seq_length=1024) |
+| Tipos de cuantizacion | Base en 4 bits (bnb-4bit); adaptador en safetensors |
+| Idiomas soportados | Hindi e inglés (Hinglish en escritura latina) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT); el modelo base en formato Unsloth/bnb-4bit |
+| Formato de pesos | PEFT/safetensors (adaptador); base en bnb-4bit |
+| Rank / alpha LoRA | 16 / 16, capas de atención y MLP |
+| Modelo base | unsloth/gemma-4-31B-it-unsloth-bnb-4bit |
+| Metodo de entrenamiento | QLoRA (SFT 565 ejemplos) + DPO (188 pares) |
+| Tamano del repositorio | 0,5 GB |
+| Libreria | peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Gemma 4 31B instruct, un transformer denso de 31.000 millones de parámetros. La técnica empleada es QLoRA: el modelo base se mantiene cuantizado a 4 bits y se entrenan adaptadores de bajo rango (r=16, alpha=16) sobre las capas de atención y MLP, sumando unos 122 millones de parámetros entrenables. El entrenamiento se realizó con la librería Unsloth, que optimiza el uso de memoria y permite ejecutar el ajuste en GPUs de consumo o en instancias gratuitas como las 2x T4 de Kaggle.
+El modelo es un adaptador LoRA de rango 16 y alpha 16 aplicado sobre las capas de atención y MLP del transformer Gemma 4 31B instruct. El entrenamiento se hizo con QLoRA sobre la versión cuantizada a 4 bits del base de Unsloth, con aproximadamente 122 millones de parámetros entrenables. La arquitectura subyacente es la del modelo base Gemma 4, de la que no se proporcionan más detalles técnicos en la información disponible.
 
-El proceso tuvo dos etapas. Primero, un SFT sobre 565 ejemplos del dataset `Vedant3907/Hinglish-Commentary`, compuesto por situaciones cotidianas y sus correspondientes diálogos de dos comentaristas en hinglish. Después, una fase de DPO sobre 188 pares de respuestas generadas por el propio modelo SFT, donde el autor seleccionó las mejores y peores según calidad humorística y coherencia de las dos voces. Esta segunda fase buscó alinear el estilo deadpan del comentarista 2 y la estructura de "setup + remate" del comentarista 1. No se documentan innovaciones arquitectónicas adicionales (decodificación especulativa, atención lineal, etc.) más allá del uso de QLoRA y DPO.
+El proceso de ajuste consta de dos etapas: primero SFT sobre 565 ejemplos de conversaciones de dos comentaristas en Hinglish, y después DPO sobre 188 pares de respuestas mejores y peores generadas por el propio modelo. El dataset utilizado es Vedant3907/Hinglish-Commentary. La innovación destacable es el uso de DPO sobre respuestas propias del modelo para refinar el estilo cómico, con una evaluación ciega frente a la versión solo SFT. No se indica el número de tokens de entrenamiento ni la composición detallada del dataset.
 
 ## Capacidades
 
-- Generación de texto creativo en hinglish (hindi + inglés en alfabeto romano), con estructura de diálogo etiquetada como "Commentator 1:" y "Commentator 2:".
-- Dos registros de voz seleccionables mediante el system prompt: enérgico y calmado, ambos con un comentarista seco y deadpan.
-- Transformación de anécdotas cotidianas en narración humorística tipo retransmisión deportiva.
-- Comprensión de entradas en inglés o en hinglish; el autor indica que se puede escribir en cualquiera de los dos.
-- Generación de humor con lenguaje coloquial y tacos en hindi (el autor advierte que 26 de 40 respuestas de prueba contenían tacos).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidad multilingüe limitada a hindi e inglés en escritura latina; no se mencionan otros idiomas.
+- Generación de texto creativo en Hinglish (hindi e inglés en escritura latina), con estructura de diálogo entre dos comentaristas.
+- Dos voces seleccionables mediante el system prompt: una de alta energía y otra calmada y seca.
+- Capacidad de narrar cualquier anécdota cotidiana como un intercambio cómico tipo retransmisión deportiva.
+- El modelo acepta entradas tanto en inglés como en Hinglish.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües limitadas a hindi e inglés (no se declaran otros idiomas).
 
 ## Casos de uso
 
-- Generación de contenido humorístico para redes sociales: el modelo convierte una anécdota breve del usuario en un sketch de dos comentaristas con estructura de remate, adecuado para publicaciones en Instagram, X o YouTube Shorts dirigidas a audiencia india o diáspora.
-- Creación de guiones para podcasts o vídeos de comedia: se puede usar como generador de borradores de diálogo entre dos personajes con voces diferenciadas, ajustando el registro mediante el system prompt.
-- Pruebas de estilo y tono en localización de contenido: sirve para evaluar cómo suena un texto en hinglish coloquial antes de contratar a un guionista humano.
-- Generación de respuestas creativas en chatbots de entretenimiento: integrado en una app de ocio, puede responder a entradas del usuario con un sketch cómico breve, siempre que el contexto permita lenguaje soez.
-- Investigación sobre DPO y ajuste de estilo: el repositorio documenta la comparación entre SFT solo y SFT+DPO con jueces automáticos, lo que lo convierte en un caso de estudio reproducible para quienes investigan alineación de estilo en modelos grandes.
-- Creación de datasets sintéticos de hinglish: el modelo puede generar diálogos etiquetados por turnos que sirvan como datos de entrenamiento para modelos más pequeños o para tareas de clasificación de code-mixing.
-- Demostraciones educativas de QLoRA en GPUs modestas: el ejemplo de uso con 2x T4 de Kaggle permite mostrar el ciclo completo de carga de adaptador, plantilla de chat y generación en un taller o tutorial.
+- Generación de contenido cómico para redes sociales: el modelo convierte anécdotas cotidianas en sketches de dos comentaristas en Hinglish, listos para publicar en plataformas como Instagram o YouTube Shorts, aprovechando su estilo de código mezclado y sus dos voces configurables.
+- Entretenimiento conversacional en aplicaciones de chat: puede integrarse como bot de comedia en apps dirigidas a audiencia india, con la voz calmada o de alta energía según el tono deseado de la aplicación.
+- Creación de guiones para vídeos de comedia: los desarrolladores pueden generar borradores de diálogo entre dos personajes con estructura de turnos etiquetados, que luego se editan o se usan como base para locución.
+- Prototipado de asistentes con personalidad: sirve como ejemplo de adaptación de un modelo grande mediante LoRA para dotarlo de un estilo muy concreto sin reentrenar el base, útil para experimentar con ajuste fino de bajo coste.
+- Investigación en generación de código mezclado (code-mixed): el adaptador es un caso de estudio para evaluar técnicas de DPO sobre respuestas propias en un dominio lingüístico poco cubierto por modelos generalistas.
+- Demostraciones educativas de QLoRA y DPO con Unsloth: el repositorio documenta el pipeline completo (SFT + DPO, evaluación ciega con jueces AI), por lo que puede usarse como referencia didáctica en cursos o talleres de ajuste fino.
+- Generación de contenido de humor para comunidades en hindi: con las advertencias de lenguaje soez, puede alimentar foros o canales donde ese registro sea aceptable.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación ciega sobre 40 situaciones no vistas en entrenamiento, puntuadas de 1 a 10 por dos jueces automáticos (Claude Sonnet y Claude Haiku) sin conocer el modelo de origen.
+El autor publica una evaluación ciega sobre 40 situaciones no vistas en entrenamiento, puntuadas de 1 a 10 por dos jueces AI (Claude Sonnet y Claude Haiku) sin conocer el modelo autor:
 
 | Modelo | Puntuacion media | Votado mejor | Votado peor |
 |---|---|---|---|
 | Este modelo (SFT + DPO) | 6,51 | 41 | 20 |
 | Solo SFT | 5,74 | 17 | 48 |
 
-En comparación situación por situación, este modelo ganó 25, perdió 6 y empató 9 frente a la versión solo SFT. En el subconjunto de 20 situaciones con respuesta revisada por el autor, las puntuaciones fueron: este modelo 6,65, respuesta revisada por el autor 6,40 y solo SFT 5,53. En una comparación manual de 10 pares aleatorios, este modelo fue mejor en 4, solo SFT en 1 y 5 fueron equivalentes. El propio autor advierte que la prueba es pequeña, que los jueces son automáticos y que uno de ellos (Sonnet) participó en la selección de pares DPO, por lo que los resultados deben leerse como "mejor que solo SFT", no como una puntuación absoluta.
+En comparación por situación, el modelo ganó 25, perdió 6 y empató 9 frente a la versión solo SFT. En un subconjunto de 20 situaciones con respuesta revisada por el autor:
+
+| Modelo | Puntuacion media |
+|---|---|
+| Este modelo (SFT + DPO) | 6,65 |
+| Respuesta revisada por el autor | 6,40 |
+| Solo SFT | 5,53 |
+
+En una comparación manual ciega de 10 pares aleatorios, el modelo fue mejor en 4, la versión SFT en 1 y 5 fueron iguales. El propio autor advierte que es un test pequeño con jueces AI y que uno de los jueces (Sonnet) también ayudó a seleccionar los pares DPO, por lo que debe leerse como "mejor que solo SFT" y no como una puntuación exacta. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 24 GB en total (modelo base en 4 bits ~19 GB más el adaptador y el contexto). El autor indica que funciona en las 2x T4 gratuitas de Kaggle.
-- GPU recomendadas: 2x T4 (16 GB cada una, con `device_map="balanced"`), RTX 4090 (24 GB), A100 40 GB, H100.
-- En GPU de consumo: cabe en una RTX 4090 de 24 GB si se ajusta la longitud de contexto; en GPUs de 16 GB es necesario repartir el modelo entre varias unidades.
-- Opciones de despliegue: el ejemplo oficial usa `unsloth.FastModel` + `peft.PeftModel` + `transformers`. No se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI para este adaptador concreto; al ser un adaptador PEFT sobre un modelo cuantizado bnb-4bit, la integración con esos motores requeriría conversión adicional.
+- VRAM estimada: unos 24 GB de memoria GPU para inferencia, según el autor (por ejemplo, 2x T4 gratuitas en Kaggle).
+- El adaptador solo ocupa 490 MB; el modelo base en 4 bits necesita aproximadamente 19 GB.
+- GPU recomendadas: 2x T4 (16 GB cada una) es el ejemplo documentado por el autor; no se especifican otras GPU.
+- No cabe en una GPU de consumo de 24 GB o menos de forma holgada según los requisitos declarados; no se indica compatibilidad con RTX 4090 u otras consumer.
+- Opciones de despliegue: el ejemplo oficial usa Unsloth (FastModel) con load_in_4bit y device_map="balanced", más PEFT (PeftModel) y transformers (AutoTokenizer). No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hinglish-Commentary-Gemma-4-31B-LoRA | 31B base + 122 M adaptador | No disponible | Humor hinglish con dos voces, SFT + DPO | Apache 2.0 | Hugging Face (adaptador) |
-| Gemma 4 31B-it (base) | 31B | No disponible | Instrucción general multilingüe | Términos de Gemma | Hugging Face |
-| Solo SFT (misma base) | 31B base + adaptador | No disponible | Humor hinglish sin DPO | Apache 2.0 | No distribuido públicamente en la información disponible |
+| Hinglish-Commentary-Gemma-4-31B-LoRA | Adaptador ~122M sobre base 31B | No disponible | 6,51 en test ciego de 40 casos (vs 5,74 solo SFT) | Apache 2.0 | Hugging Face (26 descargas) |
+| Gemma 4 31B instruct (base) | 31B | No disponible | No disponible en la informacion | No disponible en la informacion | Hugging Face (via Unsloth) |
+| Version solo SFT del adaptador | ~122M sobre base 31B | No disponible | 5,74 en el mismo test ciego | Apache 2.0 (declarada en este repo) | No disponible como repo separado |
 
-No se dispone de información sobre otros adaptadores de hinglish comparables en la documentación proporcionada. La comparación más directa es con el modelo base sin ajustar y con la variante solo SFT evaluada por el autor.
+No se dispone de datos de otros modelos comparables de la misma categoria (comedia en Hinglish) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Lenguaje soez frecuente: el autor advierte que 26 de 40 respuestas de prueba contenían tacos en hindi coloquial. No debe usarse en entornos infantiles, corporativos formales o plataformas con políticas de contenido estricto.
-- La etiqueta `not-for-all-audiences` indica contenido no apto para todas las audiencias.
-- Riesgo de alucinación: al ser un modelo generativo de 31B, puede inventar detalles o mezclar registros; el autor no documenta mitigaciones específicas.
-- Idiomas limitados: solo hindi e inglés en escritura latina; no se garantiza calidad en devanagari ni en otras lenguas indias.
-- Contexto limitado en el ejemplo de uso (`max_seq_length=1024`); no se especifica la ventana máxima real del modelo base.
-- Evaluación pequeña y con jueces automáticos, uno de los cuales participó en la selección de pares DPO; los resultados no deben interpretarse como una medida robusta de calidad.
-- El repositorio contiene solo el adaptador (490 MB); es imprescindible descargar el modelo base `unsloth/gemma-4-31B-it-unsloth-bnb-4bit` (~19 GB) y aceptar sus términos.
-- Licencia Apache 2.0 para el adaptador, pero el uso del modelo base está sujeto a los términos de Gemma; conviene revisarlos antes de un despliegue comercial.
-- Sin soporte documentado de tool calling, agentes ni multimodalidad; no es adecuado para tareas de razonamiento estructurado o integración con herramientas.
+- Lenguaje soez: el autor advierte que es un modelo de estilo cómico y que usa palabrotas casuales en hindi con frecuencia (26 de sus 40 respuestas de test las incluyeron). No debe usarse en contextos donde eso no sea aceptable.
+- La etiqueta not-for-all-audiences refleja este contenido.
+- Evaluación limitada: el test ciego es pequeño (40 situaciones) y usa jueces AI, uno de los cuales participó en la selección de pares DPO; los resultados no deben interpretarse como una puntuación exacta.
+- Sesgos conocidos: no se documentan sesgos específicos, pero el entrenamiento sobre un dataset pequeño y de dominio muy concreto (comedia india en Hinglish) puede producir respuestas repetitivas o poco generalizables.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo creativo, las respuestas cómicas no deben tratarse como factuales.
+- Limitaciones de idioma: solo hindi e inglés en escritura latina; no se declara soporte de otros idiomas ni de escritura devanagari.
+- Restricciones de licencia: Apache 2.0 en el adaptador; el uso comercial debe verificar además la licencia del modelo base Gemma 4, que no se detalla en la información disponible.
+- Requiere cargar el modelo base completo (unos 19 GB en 4 bits) además del adaptador, lo que limita su despliegue en entornos con poca memoria.
+- El ejemplo de carga usa max_seq_length=1024; no se documenta la longitud de contexto real del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Vedant3907/Hinglish-Commentary-Gemma-4-31B-LoRA
-- Dataset de entrenamiento: https://huggingface.co/datasets/Vedant3907/Hinglish-Commentary
-- Modelo base: https://huggingface.co/unsloth/gemma-4-31B-it-unsloth-bnb-4bit
-- Unsloth (librería de entrenamiento): https://github.com/unslothai/unsloth
-- PEFT (librería de adaptadores): https://github.com/huggingface/peft
+- Colección Hinglish AI: https://huggingface.co/collections/Vedant3907/hinglish-ai-6a537b9d9a51be312a9d66a9
+- Dataset: Vedant3907/Hinglish-Commentary (referenciado en la model card; no se proporciona URL directa)
+- Modelo base: unsloth/gemma-4-31B-it-unsloth-bnb-4bit (referenciado en la model card; no se proporciona URL directa)

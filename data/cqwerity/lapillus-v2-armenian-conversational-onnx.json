@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "cqwerity/lapillus-v2-armenian-conversational-onnx",
+  "slug": "cqwerity-lapillus-v2-armenian-conversational-onnx",
+  "author": "cqwerity",
+  "url": "https://huggingface.co/cqwerity/lapillus-v2-armenian-conversational-onnx",
+  "created_at": "2026-12-16T02:23:53.000Z",
+  "updated_at": "2026-12-16T02:25:23.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "hy"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "fastconformer",
+    "rnnt",
+    "automatic-speech-recognition",
+    "hy",
+    "base_model:davitlive5/Lapillus-v2",
+    "base_model:quantized:davitlive5/Lapillus-v2",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 654530064,
+  "storage_human": "655 MB",
+  "context_length": null,
+  "base_model": "davitlive5/Lapillus-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

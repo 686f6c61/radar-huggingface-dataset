@@ -2,104 +2,101 @@
 
 ## Resumen
 
-mesutfelat-Bilge-9B-base-MLX-bf16 es una conversión comunitaria del modelo base Bilge-9B-base, desarrollado originalmente por TÜBİTAK BİLGEM (el centro de investigación en informática y matemáticas aplicadas del consejo científico y tecnológico de Turquía). Esta versión, publicada por el desarrollador independiente mesutfelat, adapta los pesos originales en bfloat16 al formato MLX para su ejecución nativa en Apple Silicon, sin modificar los valores numéricos de los parámetros. Se trata de un modelo de completado de texto (no instruct, sin plantilla de chat) orientado principalmente al turco, con soporte secundario de inglés.
+mesutfelat-Bilge-9B-base-MLX-bf16 es una conversión comunitaria a formato MLX (Apple Silicon) en precisión bf16 del modelo Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. El modelo original es un modelo base de generación de texto en turco e inglés, con 9.031.693.312 parámetros, derivado de la familia Qwen3 según las etiquetas del repositorio. La conversión la realizó un particular (mesutfelat) y no es una publicación oficial ni está avalada por TÜBİTAK.
 
-El modelo cuenta con 9.031.693.312 parámetros (aproximadamente 9B) y una arquitectura derivada de Qwen3, según las etiquetas del repositorio. La conversión mantiene `rope_theta` en 1.000.000 y conserva el tokenizer, la configuración de generación y los ficheros de licencia del modelo original sin alteraciones. El repositorio ocupa 18,1 GB y los pesos suman 18,06 GB decimales, lo que corresponde a 16 bits por parámetro original incluyendo cabeceras y metadatos.
+El propósito de esta ficha es documentar una conversión orientada a ejecución local en hardware Apple (MLX), no un modelo con fine-tuning conversacional. Al tratarse de un modelo base, no incluye plantilla de chat y su uso natural es la continuación de texto, la evaluación de perplejidad o el punto de partida para fine-tuning posterior. Su relevancia actual radica en que permite ejecutar un modelo de 9B parámetros en bf16 sobre Macs con memoria unificada amplia (18,06 GB de pesos), algo poco habitual fuera de cuantizaciones.
 
-La relevancia de esta ficha radica en dos factores: por un lado, Bilge es uno de los pocos modelos base de gran tamaño entrenados específicamente para turco por una institución pública; por otro, esta conversión permite ejecutar el modelo en Macs con chip Apple Silicon mediante MLX, un ecosistema que hasta ahora contaba con pocas alternativas para modelos de 9B en turco. La licencia `bilge-community-1.0` incorpora Apache 2.0 con términos adicionales de uso aceptable, lo que condiciona su explotación comercial.
+La model card reporta métricas de evaluación en turco (perplejidad 20,79, exact match en QA de 53,24, F1 de palabras de 75,36 y precisión en clasificación de noticias de 89,00) obtenidas en un Apple M3 Max con 128 GB de memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivado de Qwen3 (según tags del repo) |
+| Arquitectura | Transformer tipo Qwen3 (según etiquetas del Hub); detalles internos no disponibles |
 | Parametros totales | 9.031.693.312 |
-| Parametros activos | no disponible (no es MoE según los datos disponibles) |
-| Longitud de contexto | no disponible (rope_theta = 1.000.000, longitud máxima no declarada) |
-| Tipos de cuantizacion | bf16 (esta conversión); el repo original puede ofrecer otras, no confirmado |
-| Idiomas soportados | tr (principal), en (secundario) |
-| Licencia | bilge-community-1.0 (Apache 2.0 + términos adicionales) |
-| Formato de pesos | safetensors en formato MLX (no GGUF) |
+| Parametros activos | No aplica (modelo denso; no se indica MoE) |
+| Longitud de contexto | No disponible (rope_theta = 1000000 en config.json) |
+| Tipos de cuantizacion | No disponible en este repositorio (solo bf16); el autor menciona nueve builds MLX en el benchmark |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | bilge-community-1.0 (Apache 2.0 con términos adicionales) |
+| Formato de pesos | safetensors (MLX, bf16); 18,06 GB decimales |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la etiqueta `qwen3` en el repositorio, que sugiere una familia de transformers decoder-only con atención causal estándar y RoPE con `rope_theta` de 1.000.000, valor habitual en contextos largos. No se especifican en la documentación proporcionada el número de capas, la dimensión oculta, el número de cabezas de atención ni si emplea técnicas como GQA o atención lineal. Tampoco se documenta el proceso de entrenamiento: no hay datos sobre el número de tokens, la composición del corpus, si hubo fases de RLHF, DPO o ajuste instructivo. El modelo se describe explícitamente como "pretrained text completion model", es decir, un modelo base sin alineación conversacional ni plantilla de chat.
+La información disponible indica que el modelo subyacente es Bilge-9B-base de TÜBİTAK BİLGEM, etiquetado como qwen3 en el Hub, lo que sugiere una arquitectura transformer de la familia Qwen3. No se proporcionan detalles sobre número de capas, dimensiones de atención, uso de atención lineal o mecanismos híbridos. El campo `rope_theta` de 1.000.000 se copió desde `rope_parameters` al nivel superior de `config.json` para compatibilidad con mlx-lm 0.31.1.
 
-La conversión realizada por mesutfelat no altera los pesos: se limita a transformar los tensores bfloat16 originales al formato MLX y a ajustar el `config.json` para compatibilidad con mlx-lm 0.31.1 (copia de `rope_theta` al nivel superior y almacenamiento de `eos_token_id` como lista `[1]` en lugar de escalar). La verificación de conversión reportada incluye una comparación numérica: con MLX y PyTorch en fp32, la coincidencia del token más probable fue del 100,00%, la KL media de 1,98e-09 nats y la diferencia absoluta máxima de logits de 0,0147. En bf16, la coincidencia estricta bajó al 82,85% frente a PyTorch fp32, un dato relevante para evaluar la fidelidad numérica de la conversión.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. El modelo es un modelo base preentrenado sin plantilla de chat, por lo que no se ha sometido a alineación conversacional. La conversión a MLX se realizó sin modificar los valores de los pesos bf16 originales; se preservaron `tokenizer.json`, `tokenizer_config.json`, `generation_config.json` y los tres archivos de licencia sin cambios. La revisión de origen utilizada fue `80a1afcddd45b33cebad7924d3233316d33dde88`.
 
 ## Capacidades
 
-- Generación de texto y completado de texto libre en turco e inglés, sin plantilla de chat ni formato instructivo.
-- Razonamiento y conocimiento factual derivado del preentrenamiento, sin garantías de alineación.
-- Capacidad multilingüe limitada a turco e inglés según la model card; no se declaran otros idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
-- No se documenta modo thinking, visión, audio ni otras modalidades.
-- No dispone de plantilla de chat: requiere prompts de completado y decodificación configurada manualmente (temperatura 0,6, top-p 0,9, repetition penalty 1,1 según la configuración de generación del modelo original).
+- Generación de texto y continuación de secuencias en turco e inglés.
+- Evaluación de perplejidad y tareas de comprensión lectora extractiva (QA) en turco.
+- Clasificación de texto, como se demuestra en la tarea de categorización de noticias (news-cat).
+- Punto de partida para fine-tuning supervisado o instrucción posterior.
+- No dispone de plantilla de chat ni de modo conversacional integrado.
+- No se reportan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Soporte multilingüe limitado a turco e inglés según los metadatos.
 
 ## Casos de uso
 
-- Completado de texto en turco para asistentes de redacción: el modelo puede continuar frases y párrafos en turco con coherencia estilística, adecuado para herramientas de autocompletado en editores y CMS donde no se requiere formato conversacional.
-- Evaluación académica de modelos base en turco: investigadores pueden usar esta conversión MLX para reproducir experimentos de perplejidad y QA extractiva sobre conjuntos como trmteb, con la ventaja de ejecutarse en hardware Apple Silicon sin GPU dedicada.
-- Clasificación de noticias y etiquetado temático: con prompts few-shot (5 demostraciones reportadas por el autor), el modelo alcanza un 89,00% de accuracy en categorización de noticias turcas sobre trmteb/news-cat, útil para pipelines de moderación o enrutado editorial.
-- Extracción de respuestas en documentos turcos: en QA extractiva sobre TurHistQuadRetrieval logra un 53,24 de exact match y 75,36 de F1 de palabra, aplicable a sistemas de búsqueda de respuestas sobre corpus históricos o administrativos en turco.
-- Prototipado local en Mac para desarrolladores: gracias a MLX y a los 18,32 GB de asignación máxima medida, permite experimentar con un modelo de 9B en turco en un M3 Max de 128 GB sin depender de servicios en la nube.
-- Generación de borradores y resúmenes en turco en entornos con requisitos de soberanía de datos: al ejecutarse localmente y derivar de un modelo de una institución pública turca, encaja en escenarios donde la residencia del dato es crítica, siempre que se respete la licencia.
-- Investigación sobre fidelidad numérica de conversiones: el repositorio documenta con detalle las métricas de concordancia entre MLX y PyTorch, lo que lo convierte en un caso de estudio útil para quienes trabajan en portabilidad de pesos entre frameworks.
+- Continuación de texto en turco para generación de contenidos: el modelo puede completar prompts en turco con decodificación greedy o muestreo (temperatura 0,6, top-p 0,9, repetición 1,1 según la configuración sugerida), aprovechando su entrenamiento específico en ese idioma.
+- Evaluación de perplejidad en corpus turcos: sirve como referencia para medir la calidad de cuantizaciones o fine-tunings posteriores, tal como el autor hace con 88.150 posiciones en cuatro datasets de trmteb.
+- Comprensión lectora extractiva: con demostraciones few-shot (el autor usa 3 demostraciones) puede responder preguntas sobre pasajes en turco, con un exact match reportado de 53,24 sobre 802 preguntas.
+- Clasificación de noticias: el modelo puede asignar categorías (spor, sağlık, ekonomi, siyaset, magazin) con una precisión reportada del 89,00 sobre 400 ítems de trmteb/news-cat.
+- Base para fine-tuning en Apple Silicon: al estar en formato MLX, puede adaptarse con LoRA o fine-tuning completo en Macs con memoria unificada amplia sin necesidad de GPUs dedicadas.
+- Investigación sobre precisión numérica: el autor documenta comparativas bf16 frente a fp32 (acuerdo del 82,54 % en token elegido, KL media de 0,03087 nats), útil para estudios de robustez numérica en inferencia.
+- Despliegue local en Mac: con mlx-lm 0.31.1 se ejecuta en un M3 Max con 128 GB, alcanzando 6,8 tokens/s en decodificación greedy con un prompt de 402 tokens.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la evaluación del propio autor de la conversión, ejecutada en un Apple M3 Max con 128 GB de memoria unificada, MLX 0.31.1 y mlx-lm 0.31.1. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Resultado | Intervalo 95 % |
+|---|---|---|
+| Perplejidad (menor es mejor) | 20,79 | [19,52, 22,13] |
+| QA exact match | 53,24 | [49,23, 57,57] |
+| QA word F1 | 75,36 | [72,21, 78,67] |
+| Precisión en noticias | 89,00 | [86,00, 92,00] |
 
-| Métrica | Resultado | Intervalo 95% |
-|---|---:|---|
-| Perplejidad (menor es mejor) | 20,79 | [19,52; 22,13] |
-| QA exact match | 53,24 | [49,23; 57,57] |
-| QA F1 de palabra | 75,36 | [72,21; 78,67] |
-| Accuracy en noticias | 89,00 | [86,00; 92,00] |
+Condiciones de evaluación: Apple M3 Max con 128 GB de memoria unificada, MLX 0.31.1 y mlx-lm 0.31.1. La perplejidad se calculó sobre 88.150 posiciones de 350 entradas turcas (347 entradas truncadas distintas) de trmteb/news-cat, trmteb/75haber, trmteb/scifact-tr y trmteb/tquad, con entradas limitadas a 512 tokens. El QA usó 3 demostraciones y 802 preguntas sobre 254 pasajes de mteb/TurHistQuadRetrieval. La tarea de noticias usó 5 demostraciones y 400 ítems de test y validación. Los intervalos se obtuvieron con 2.000 remuestreos bootstrap percentiles. El autor advierte que estos prompts y muestras difieren de la evaluación del publicador y que el modelo PyTorch original no se puntuó en estas tareas.
 
-Detalles metodológicos reportados: perplejidad calculada sobre 88.150 posiciones de 350 entradas turcas (trmteb/news-cat, 75haber, scifact-tr, tquad), con BOS incluido y entradas truncadas a 512 tokens. QA extractiva con 3 demostraciones y 802 preguntas sobre 254 pasajes de mteb/TurHistQuadRetrieval. Clasificación de noticias con 5 demostraciones y 400 ítems de trmteb/news-cat. El autor advierte que estos prompts y muestras difieren de la evaluación del publicador original y que se desconoce el solapamiento con el entrenamiento.
+Rendimiento de inferencia: con un prompt de 402 tokens y 256 tokens greedy, la velocidad mediana de decodificación fue de 6,8 tokens/s (rango 5,2–7,5) y el procesamiento de prompt de 416,7 tokens/s. La asignación máxima de MLX alcanzó 18,32 GB. En una segunda pasada en orden inverso la mediana fue de 7,8 tokens/s (rango 6,7–10,2). El Mac estaba compartido con otras cargas (uso agregado de GPU del 100 % y 99 % en las pausas), por lo que la velocidad puede variar en un equipo inactivo.
 
-En cuanto a rendimiento de inferencia, con un prompt de 402 tokens y 256 tokens generados en decodificación greedy, la velocidad mediana fue de 6,8 tokens/s (rango 5,2–7,5) y el procesamiento de prompt de 416,7 tokens/s, con una asignación máxima de MLX de 18,32 GB. Una segunda pasada en orden inverso dio 7,8 tokens/s (rango 6,7–10,2). El autor señala que la máquina estaba compartida con otras cargas, por lo que estas cifras deben tomarse como orientativas.
+Verificación de conversión: sobre 1.335 posiciones, con MLX y PyTorch CPU en fp32 el acuerdo en el token superior fue del 100,00 %, con KL media de 1,98e-09 nats y diferencia máxima absoluta de logits de 0,0147. En bf16 sobre MPS, MLX y PyTorch seleccionaron el mismo ID en el 93,71 % de las posiciones y compartieron el token de mayor puntuación en 1.335/1.335.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 18,32 GB de asignación máxima medida en MLX para la versión bf16, coherente con los 18,06 GB de pesos.
-- GPU recomendadas: no aplica GPU dedicada en esta conversión; está pensada para Apple Silicon con memoria unificada. El autor la probó en un M3 Max de 128 GB.
-- ¿Cabe en GPU de consumo? No en el sentido tradicional: al ser formato MLX, requiere Apple Silicon. En un Mac con 24 GB o más de memoria unificada podría caber, aunque no se documenta prueba en configuraciones menores.
-- Opciones de despliegue: mlx-lm 0.31.1 o superior. No compatible directamente con vLLM, llama.cpp, Ollama ni TGI en este formato; para esos ecosistemas habría que usar el modelo original en PyTorch o generar una conversión GGUF, no disponible en este repo.
-- Latencia y throughput: 6,8–7,8 tokens/s en decodificación greedy y 416,7 tokens/s en procesamiento de prompt, medidos en un M3 Max compartido con otras cargas.
+- VRAM/memoria unificada estimada: 18,06 GB de pesos en bf16; pico de asignación MLX de 18,32 GB medido en inferencia.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia; el autor midió en un Apple M3 Max con 128 GB.
+- No cabe en GPUs de consumo con 8–16 GB: los pesos bf16 ocupan más de 18 GB. Las GPUs NVIDIA (A100, H100, RTX 4090) no son el objetivo de este formato MLX.
+- Opciones de despliegue: mlx-lm 0.31.1 (requerido por la configuración), con carga mediante `mlx_lm.load` y generación con `mlx_lm.generate`.
+- Latencia y throughput: 6,8 tokens/s medianos en decodificación greedy y 416,7 tokens/s en procesamiento de prompt, medidos bajo carga compartida de GPU.
 
 ## Comparativa con modelos similares
 
-La información disponible no incluye comparaciones con otros modelos. Se ofrece una comparación estructural basada en los datos del repositorio y conocimiento general, marcando como "no disponible" lo que no se puede verificar.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| mesutfelat-Bilge-9B-base-MLX-bf16 | 9,03B | No disponible | bilge-community-1.0 | MLX safetensors bf16 | Hugging Face, 148 descargas |
+| BILGEM-AI/Bilge-9B-base | 9,03B (base del anterior) | No disponible | bilge-community-1.0 (probable) | PyTorch safetensors bf16 | Hugging Face (modelo oficial) |
+| Otras builds MLX del mismo autor | 9,03B | No disponible | bilge-community-1.0 | MLX (cuantizaciones) | Benchmark del autor (nueve builds) |
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---:|---|---|---|---|
-| mesutfelat-Bilge-9B-base-MLX-bf16 | 9,03B | no disponible | tr, en | bilge-community-1.0 | MLX safetensors |
-| BILGEM-AI/Bilge-9B-base (original) | 9,03B (según esta conversión) | no disponible | tr, en | bilge-community-1.0 | safetensors PyTorch |
-| Qwen3-8B (referencia de familia) | ~8B | no disponible en esta ficha | multilingüe | Apache 2.0 (según familia) | safetensors, GGUF |
-| Modelos base turcos de 7-9B (p. ej. familia Trendyol, Cosmos) | variable | no disponible | tr, en | variable | variable |
-
-No se han publicado resultados de benchmarks comparativos en la información disponible. La comparación con Qwen3-8B se justifica por la etiqueta `qwen3` del repositorio, pero no se confirma que Bilge-9B-base sea un fine-tune directo de Qwen3 ni que comparta su tokenizer.
+No se dispone de datos de modelos alternativos de la misma categoría (modelos base de 9B en turco) en la información proporcionada. La comparación más directa es con el modelo original de TÜBİTAK BİLGEM, del que esta conversión deriva sin cambios en los valores de los pesos.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin alineación: no sigue instrucciones de forma fiable, no tiene plantilla de chat y puede generar contenido inapropiado o incoherente en modo conversacional.
-- Riesgo de alucinación inherente a los modelos de preentrenamiento; no se documentan mitigaciones como RLHF o DPO.
-- Idiomas limitados a turco e inglés; el rendimiento en otros idiomas no está evaluado y probablemente sea deficiente.
-- Longitud de contexto no declarada; aunque `rope_theta` = 1.000.000 sugiere soporte de contextos largos, no hay confirmación oficial ni pruebas publicadas.
-- La licencia `bilge-community-1.0` incorpora Apache 2.0 con términos adicionales de uso aceptable; es imprescindible revisar LICENSE, NOTICE y TRADEMARK.md antes de cualquier uso comercial. Existen restricciones de uso que pueden afectar a producción.
-- Esta conversión es no oficial: el autor declara explícitamente que no está aprobada, probada, certificada ni respaldada por TÜBİTAK ni TÜBİTAK BİLGEM.
-- Las métricas de evaluación proceden de un único evaluador, con prompts propios y posible solapamiento desconocido con el entrenamiento; no son comparables con benchmarks estándar.
-- El rendimiento medido (6,8–7,8 tokens/s) se obtuvo en una máquina compartida; en un Mac inactivo podría variar sustancialmente.
-- La fidelidad numérica en bf16 frente a PyTorch fp32 es del 82,85% de coincidencia estricta, lo que implica divergencias en la generación respecto a la implementación de referencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Conversión comunitaria no oficial: no ha sido aprobada, probada, certificada ni avalada por TÜBİTAK ni por TÜBİTAK BİLGEM.
+- Modelo base sin plantilla de chat: no está alineado para conversación ni instrucciones; requiere prompts de continuación o fine-tuning.
+- Riesgo de alucinación inherente a modelos base sin alineación; no hay datos de evaluación de seguridad.
+- Idiomas limitados a turco e inglés; no se garantiza rendimiento en otros idiomas.
+- Licencia bilge-community-1.0: incorpora Apache 2.0 con términos adicionales y se aplican las condiciones de uso aceptable; deben revisarse LICENSE, NOTICE y TRADEMARK.md antes de uso comercial.
+- Evaluaciones realizadas con prompts y muestras propios del autor, distintos de los del publicador; el modelo PyTorch original no se puntuó en esas tareas y se desconoce el solapamiento con datos de entrenamiento.
+- En QA, 5 de los spans de referencia superan el presupuesto de 32 tokens de generación, lo que puede penalizar paráfrasis válidas.
+- En clasificación de noticias hubo 28 ítems con empate; el reparto equitativo de crédito da 90,00 % frente al 89,00 % reportado.
+- La precisión bf16 introduce diferencias frente a fp32: el 30,00 % de las posiciones presentan empates en el primer token y el acuerdo estricto es del 82,54 %.
+- Las mediciones de velocidad se tomaron en un Mac compartido con otras cargas; el rendimiento puede variar sustancialmente en un equipo inactivo.
+- El repositorio ocupa 18,1 GB; la descarga y el almacenamiento requieren espacio considerable.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mesutfelat/mesutfelat-Bilge-9B-base-MLX-bf16
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Benchmark MLX completo: https://huggingface.co/datasets/mesutfelat/mesutfelat-Bilge-9B-MLX-Benchmark
 - Licencia Bilge: https://bilge.gov.tr/license
-- mlx-lm (librería de inferencia): no se proporciona URL en la información disponible
-- Paper, blog o demo oficial: no disponible en la información proporcionada

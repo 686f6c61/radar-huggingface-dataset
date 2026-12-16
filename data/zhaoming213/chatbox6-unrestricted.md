@@ -2,81 +2,94 @@
 
 ## Resumen
 
-ChatBox6-unrestricted es un modelo publicado en Hugging Face por el usuario Zhaoming213 bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción técnica: únicamente incluye la declaración de licencia, sin información sobre arquitectura, tamaño, datos de entrenamiento ni capacidades. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y no declara idiomas soportados ni pipeline de inferencia.
+ChatBox6-unrestricted es la sexta generación de la serie ChatBox del autor Zhaoming213, un modelo de generación de texto en chino con un enfoque declarado de "sin censura" (uncensored), pensado para conversación general y contenido que otros modelos suelen rechazar. Se obtiene mediante un ajuste supervisado (SFT) sobre el modelo base ChatBox6-base-finall, entrenado desde cero con un dataset de conversación humana pura (PureHumen) y un corpus de preentrenamiento en chino (ChinesePT).
 
-Por el nombre del repositorio cabe inferir que se trata de un modelo de chat con ajuste orientado a reducir restricciones de contenido, pero esta interpretación no está respaldada por documentación alguna en la información disponible. No se dispone de datos sobre parámetros, longitud de contexto, tokenizador ni formato de pesos.
+El modelo tiene 93,4 millones de parámetros, una arquitectura transformer con hidden_size de 768 y 12 capas, y una longitud máxima de secuencia de 700 tokens. El autor lo presenta como una alternativa ligera a los modelos GPT-2 clásicos, con una composición de datos más equilibrada y un entrenamiento más completo, aunque con limitaciones claras de escala y contexto.
 
-Dada la ausencia total de especificaciones, esta ficha se limita a reflejar los metadatos públicos del repositorio e indica explícitamente "no disponible" en todos aquellos campos que el autor no ha documentado. Cualquier evaluación técnica o uso en producción requeriría inspeccionar directamente los archivos del repositorio, que no se han podido consultar en la información proporcionada.
+Es relevante para desarrolladores que buscan un modelo pequeño, de licencia Apache 2.0, entrenado en chino y sin mecanismos de rechazo, para experimentación, investigación sobre comportamiento conversacional o despliegue en entornos con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (estilo GPT-2, según la model card) |
+| Parametros totales | 93,4 M (93.410.304 pesos según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 700 tokens (max_seq_len) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura del modelo (transformer, MoE, SSM u otra), ni el volumen o composición de los datos de entrenamiento, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+El modelo sigue una arquitectura transformer de tipo decoder-only, con hidden_size de 768, 12 capas y una ventana máxima de 700 tokens. El autor indica que se entrenó desde cero, alejándose de la aproximación de fine-tuning sobre GPT-2 de generaciones anteriores, con el objetivo de equilibrar tamaño de modelo y volumen de datos para lograr una convergencia más completa.
 
-El único metadato técnico verificable es la etiqueta `region:us` del repositorio de Hugging Face, que indica la región de alojamiento y no aporta información sobre el modelo en sí.
+El preentrenamiento se realizó durante más de 78 horas en 2 GPU T4 de 16 GB, con decenas de miles de pasos. El corpus de preentrenamiento (ChinesePT) incluye baikeqa2018 (1,32 GB, corte 2018), ChineseWebText (2,54 GB, corte 2023), wikizh2019 (1,23 GB, corte 2019) y CommunityDialogue (3,14 GB, corte 2019). El SFT se realizó durante más de 12 horas sobre el dataset PureHumen, descrito como 100 % conversación humana. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingües ni idiomas concretos.
-- No se declaran capacidades especiales (modo thinking, visión, audio u otras).
-- El nombre del repositorio sugiere un ajuste orientado a conversación con restricciones reducidas, pero esta afirmación no está verificada por el autor.
+- Generación de texto conversacional en chino.
+- Respuestas sin mecanismos de rechazo ni tono moralizante, según el autor.
+- Generación de contenido sobre temas adultos y políticos (característica declarada del modelo).
+- Conversación multi-turno dentro de la ventana de 700 tokens.
+- No se documenta soporte de tool calling, function calling ni agentes.
+- No se documenta capacidad de visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al chino según los metadatos.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin especificaciones técnicas verificables. A modo de orientación general, un modelo de este tipo podría evaluarse en los siguientes escenarios, siempre tras una validación directa de sus pesos y comportamiento:
-
-- Evaluación comparativa de ajustes "unrestricted": analizar en un entorno controlado cómo responde frente a modelos alineados ante prompts sensibles, para estudiar diferencias de comportamiento.
-- Investigación sobre seguridad y alineación: usar el modelo como caso de estudio de ajustes que reducen salvaguardas, midiendo tasas de cumplimiento ante peticiones dañinas.
-- Pruebas de robustez de filtros: verificar si los sistemas de moderación de contenido detectan correctamente las salidas de este modelo.
-- Experimentación académica con licencia permisiva: al ser Apache 2.0, permite modificación y redistribución, lo que facilita su uso en entornos de investigación.
-- Integración en pipelines de evaluación automatizada: someterlo a benchmarks estándar (MMLU, HumanEval, GSM8K) para caracterizar su rendimiento real.
-- Prototipado interno de chatbots: únicamente en entornos cerrados y con supervisión humana, dado el desconocimiento de sus sesgos y fiabilidad.
-
-En ningún caso se recomienda su despliegue en producción orientada a usuarios finales sin una auditoría previa completa.
+- Experimentación en investigación sobre modelos sin censura: el modelo permite estudiar cómo se comporta un transformer pequeño entrenado con datos conversacionales filtrados para eliminar rechazos, útil para analizar sesgos y mecanismos de negativa.
+- Chatbot de conversación casual en chino: con 93,4 M de parámetros y contexto de 700 tokens, puede gestionar diálogos breves de carácter coloquial en entornos con recursos mínimos.
+- Despliegue en hardware de consumo: al ocupar aproximadamente 0,2 GB en safetensors, cabe en cualquier GPU consumer e incluso en CPU, lo que facilita prototipos locales.
+- Generación de datos sintéticos de conversación: puede usarse para producir diálogos en chino que sirvan como material de entrenamiento o evaluación para otros modelos.
+- Evaluación de riesgos y seguridad: útil como caso de estudio para medir tasas de rechazo, toxicidad y alucinación en modelos pequeños sin alineamiento.
+- Pruebas de pipelines de inferencia: por su tamaño reducido, sirve para validar integraciones con TGI, llama.cpp u otros servidores antes de escalar a modelos mayores.
+- Educación y demostraciones: permite mostrar en un aula o taller cómo funciona un transformer entrenado desde cero sin necesidad de infraestructura grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona cualitativamente que el modelo logra "un buen rendimiento" y que la composición de datos es efectiva, pero no incluye tablas con MMLU, HumanEval, GSM8K ni métricas comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (93,4 M de parámetros equivalen a unos 374 MB en fp32 y unos 187 MB en fp16). El repositorio ocupa 0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor entrenó con 2 x T4 de 16 GB, pero la inferencia es viable en GPUs mucho menores.
+- Cabe en GPU consumer: sí, en cualquier RTX, GTX o incluso en CPU.
+- Opciones de despliegue: la model card indica descargar los archivos y ejecutar Run.py, lo que sugiere un script propio; los tags incluyen text-generation-inference, por lo que es compatible con TGI. No se documenta compatibilidad con llama.cpp, Ollama o vLLM.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, tamaño ni rendimiento no es posible establecer una comparación fundamentada con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| ChatBox6-unrestricted | 93,4 M | 700 | Chino | Apache 2.0 | Sin censura, entrenado desde cero |
+| GPT-2 medium | 355 M | 1024 | Inglés | MIT | Referencia citada por el autor; mayor tamaño y contexto |
+| ChatBox5 | No disponible | No disponible | Chino | No disponible | Generación anterior de la misma serie |
+| ChatBox6-base-finall | No disponible | No disponible | Chino | No disponible | Modelo base sobre el que se aplica el SFT |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card solo contiene la licencia, lo que impide evaluar el modelo antes de descargarlo.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin evidencia de revisión por parte de la comunidad.
-- Riesgo elevado de alucinación y comportamiento impredecible al desconocerse el entrenamiento y la alineación aplicada.
-- El nombre "unrestricted" sugiere una reducción deliberada de salvaguardas; esto implica un riesgo alto de generar contenido dañino, sesgado o inexacto.
-- No se declaran idiomas soportados; el rendimiento en castellano es desconocido.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, pero el usuario asume toda la responsabilidad legal sobre las salidas del modelo.
-- No apto para producción sin auditoría previa de pesos, tokenizador, sesgos y comportamiento en dominios sensibles.
-- Fecha de creación del repositorio (2026-12-13) posterior a la fecha habitual de consulta; conviene verificar la integridad y procedencia de los archivos.
+- Tamaño muy reducido (93,4 M) y contexto de solo 700 tokens: el modelo tiene capacidad limitada para razonamiento complejo, conocimiento factual y conversaciones largas.
+- Riesgo alto de alucinación: los ejemplos de la model card muestran respuestas factualmente incorrectas (por ejemplo, atribuciones erróneas sobre figuras históricas y sobre la sede de Apple).
+- Sesgos y contenido problemático: el modelo está diseñado explícitamente para no rechazar contenido adulto o político, lo que implica riesgos de generar material inapropiado, ofensivo o desinformativo.
+- Idioma: solo chino; no hay soporte documentado para otros idiomas.
+- Licencia Apache 2.0: permite uso comercial, pero el contenido generado puede infringir normativas según el contexto de uso; se recomienda revisión legal.
+- Entrenamiento con datos de corte antiguo (2018-2023) y recursos limitados (2 x T4), lo que puede afectar la actualidad y calidad de las respuestas.
+- La model card advierte de que se usan "palabras clave personalizadas" y requiere descargar todos los archivos y ejecutar Run.py, lo que puede complicar la integración estándar.
+- El autor indica que esta podría ser la última generación de la serie, por lo que el mantenimiento futuro no está garantizado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Zhaoming213/ChatBox6-unrestricted
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/Zhaoming213/ChatBox6-unrestricted
+- Modelo base: https://huggingface.co/Zhaoming213/ChatBox6-base-finall
+- Dataset de preentrenamiento: https://huggingface.co/datasets/Zhaoming213/ChinesePT
+- Dataset de SFT: https://huggingface.co/datasets/Zhaoming213/PureHumen
+- Primera generación: https://huggingface.co/Zhaoming213/ChatBox-unrestricted
+- Segunda generación: https://huggingface.co/Zhaoming213/ChatBox2-unrestricted
+- Tercera generación: https://huggingface.co/Zhaoming213/ChatBox3-unrestricted
+- Tercera generación (versión completa): https://huggingface.co/Zhaoming213/ChatBox3.1-unrestricted
+- Cuarta generación: https://huggingface.co/Zhaoming213/ChatBox4-unrestricted
+- Quinta generación: https://huggingface.co/Zhaoming213/ChatBox5

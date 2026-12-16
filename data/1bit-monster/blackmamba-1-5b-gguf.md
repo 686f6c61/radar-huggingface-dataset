@@ -2,108 +2,103 @@
 
 ## Resumen
 
-BlackMamba-1.5B-GGUF es la conversión a formato GGUF del modelo base Zyphra/BlackMamba-1.5B, publicada por el usuario 1bit-MONSTER. El modelo original, desarrollado por Zyphra, emplea una arquitectura híbrida Mamba/MoE (Mezcla de Expertos) que combina capas de espacio de estados con capas de mezcla de expertos, lo que lo sitúa en una categoría distinta a los transformers densos convencionales. Cuenta con 1.458.462.072 parámetros totales según los safetensors del modelo base.
+BlackMamba-1.5B-GGUF es una conversión a formato GGUF del modelo BlackMamba-1.5B de Zyphra, publicada por 1bit-MONSTER. El modelo original emplea una arquitectura híbrida Mamba/MoE (mezcla de expertos con capas de espacio de estado), una alternativa a los transformers puros que reduce el coste computacional en secuencias largas. Con 1.458 millones de parámetros, está orientado a despliegue en entornos con recursos limitados.
 
-La relevancia de esta ficha radica en que el repositorio no solo distribuye los pesos cuantizados, sino que documenta una conversión desde cero y una implementación nueva de la arquitectura (`src/models/blackmamba.cpp`) en un fork de llama.cpp, ya que BlackMamba no estaba soportado previamente por llama.cpp. Además, el autor publica una tabla exhaustiva de 22 cuantizaciones con métricas de divergencia KL, coincidencia top-1 y perplejidad medidas contra el modelo BF16 de referencia, lo que permite elegir el nivel de cuantización con criterio cuantitativo.
-
-El modelo está pensado para ejecutarse en el motor propietario "1bit engine" sobre GPUs HRX, aunque los ficheros GGUF son estándar. La licencia Apache 2.0 del modelo base se mantiene en esta conversión.
+La relevancia de esta publicación radica en que BlackMamba no estaba soportado previamente en llama.cpp. El autor añadió soporte desde cero mediante un nuevo fichero `src/models/blackmamba.cpp` en su fork de llama.cpp, y ofrece 21 cuantizaciones distintas con métricas de degradación (KLD, same top-1, PPL) medidas frente al modelo BF16 de referencia. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba/MoE (según tags y model card del autor de la conversión) |
+| Arquitectura | Híbrida Mamba / MoE (mezcla de expertos) |
 | Parametros totales | 1.458.462.072 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q4_1, Q4_0, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, IQ3_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XXS, IQ1_M |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base BlackMamba-1.5B de Zyphra emplea una arquitectura híbrida que combina Mamba (modelo de espacio de estados selectivo) con capas de mezcla de expertos (MoE). La model card de la conversión señala varios detalles no evidentes en la configuración oficial que la conversión tuvo que resolver: la configuración declara `swiglu` pero la activación real es erf-GELU con compuerta (`F.gelu`); el `Linear` del router tiene sesgo; la normalización final es un `LayerNorm` con sesgo, no un RMSNorm; la clave de embeddings en el checkpoint es `embedding.word_embeddings.weight`; y el `config.json` no declara campo `architectures`.
+El modelo base BlackMamba-1.5B de Zyphra combina capas Mamba (espacio de estado estructurado, de complejidad lineal en la longitud de secuencia) con bloques de mezcla de expertos. La conversión de 1bit-MONSTER documenta detalles no triviales del checkpoint original: la activación es en realidad erf-GELU con compuerta (no SwiGLU como indica el config), el router tiene sesgo en su capa lineal, la normalización final es LayerNorm con sesgo (no RMSNorm) y el `config.json` no declara el campo `architectures`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en la información proporcionada. La conversión a GGUF se realizó con un fork propio de llama.cpp (commit `53ddec80`) a partir del checkpoint `116873c0` de Zyphra, y cada cuantización se generó con una importance matrix (`llama-quantize --imatrix`, 64 x 512 tokens de calibración sin solapamiento con el texto de test). La validación reportada es de 96/96 coincidencias de tokens con teacher forcing frente a la implementación de referencia en PyTorch de Zyphra, ejecutada en CPU con los kernels Triton/CUDA desactivados.
+El proceso de conversión partió del checkpoint `Zyphra/BlackMamba-1.5B` (commit `116873c0`) mediante el convertidor del fork de llama.cpp del autor. Cada cuantización se generó desde el BF16 con matriz de importancia (`llama-quantize --imatrix`, 64 x 512 tokens de calibración sin solapamiento con el texto de test). La validación reporta 96/96 coincidencias de token en modo teacher-forced frente a la implementación de referencia en PyTorch de Zyphra, ejecutada en CPU con los kernels Triton/CUDA anulados.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como modelo base (no ajustado para instrucciones; la model card lo describe como "a base model that does not name the answer in 16 tokens").
-- Razonamiento y continuación de texto genérica, limitado por su naturaleza de modelo base sin alineación.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documenta modo thinking, visión ni audio.
-- Ejecución en CPU mediante llama.cpp y en GPU HRX mediante el motor 1bit.
+- Generación de texto autoregresiva en arquitectura Mamba/MoE.
+- Razonamiento y generación de código: no hay evaluación publicada en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Inferencia en CPU y GPU mediante llama.cpp (fork con soporte BlackMamba) y en GPU HRX a través del motor 1bit.
 
 ## Casos de uso
 
-- Evaluación de arquitecturas híbridas Mamba/MoE: el modelo permite experimentar con una arquitectura no transformer en un tamaño de 1.5B, útil para investigación comparativa frente a transformers densos de tamaño similar.
-- Pruebas de cuantización extrema: la tabla de 22 cuantizaciones con KLD y coincidencia top-1 permite estudiar el impacto de la reducción de bits en modelos pequeños, un caso de interés para investigación en compresión.
-- Prototipado en hardware de gama baja: los ficheros de 0.67 a 2.72 GiB caben en CPU y en GPUs de consumo, lo que facilita experimentos sin infraestructura dedicada.
-- Generación de texto de continuación en pipelines de investigación: al ser un modelo base, encaja en tareas de continuación y evaluación de perplejidad sobre corpus como wikitext-2.
-- Validación de implementaciones de llama.cpp: la conversión incluye una nueva implementación de arquitectura en un fork, útil como referencia para quien quiera portar BlackMamba a otras herramientas.
-- Benchmarking de motores de inferencia: las métricas de pp512 y tg128 publicadas sobre Strix Halo permiten comparar el rendimiento de distintos backends (CPU frente a HRX).
-- Educación y divulgación: el modelo y su documentación detallada sirven para explicar diferencias entre SSM, MoE y transformers.
+- Inferencia en equipos con poca memoria: las cuantizaciones Q6_K (1,34 GiB) y Q8_0 (1,45 GiB) mantienen más del 96 % de coincidencia top-1 con el BF16, lo que permite ejecutar el modelo en portátiles o mini-PC sin GPU dedicada.
+- Prototipado de arquitecturas de espacio de estado: al ser uno de los pocos modelos Mamba disponibles en GGUF, sirve para experimentar con llama.cpp en pipelines de investigación sobre modelos no-transformer.
+- Despliegue en entornos embebidos o edge: con ficheros de 0,66 a 0,84 GiB en cuantizaciones de 2 y 3 bits, cabe en dispositivos con menos de 1 GB de RAM, aceptando la pérdida de precisión documentada.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas KLD y PPL por fichero, útil para estudiar el impacto de la cuantización en modelos MoE pequeños.
+- Generación de texto en CPU: el autor reporta 4.474 tok/s de prefill y 241 tok/s de decode con Q8_0 en un AMD Ryzen AI Max+ 395 (Radeon 8060S), lo que permite uso interactivo sin GPU dedicada.
+- Integración en el motor 1bit: el modelo está incluido en la vitrina de arquitecturas del motor 1bit, pensado para ejecución en GPU HRX mediante la ruta GGUF de llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de calidad de cuantización y de rendimiento de inferencia:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de fidelidad de cuantización frente al BF16 de referencia (wikitext-2 test, 16 x 512 tokens, CPU):
 
-| Metrica | Valor |
+| Fichero | Tamano (GiB) | KLD medio vs BF16 | Same top-1 | PPL |
+|---|---|---|---|---|
+| BF16 (referencia) | 2,72 | — | — | 18,26 |
+| Q8_0 | 1,45 | 0,0049 | 97,5 % | 18,31 |
+| Q6_K | 1,34 | 0,0084 | 96,4 % | 18,31 |
+| Q5_K_M | 1,04 | 0,0131 | 94,2 % | 18,43 |
+| Q4_K_M | 0,95 | 0,0259 | 90,9 % | 18,56 |
+| Q4_0 | 0,80 | 0,0556 | 86,8 % | 19,07 |
+| Q3_K_M | 0,79 | 0,0801 | 84,5 % | 19,52 |
+| Q2_K | 0,74 | 0,1660 | 78,2 % | 20,56 |
+| IQ2_XXS | 0,67 | 0,3962 | 66,3 % | 25,68 |
+
+Rendimiento en AMD Ryzen AI Max+ 395 (Radeon 8060S) con Q8_0 y `llama-bench -p 512 -n 128 -r 3`:
+
+| Test | Resultado |
 |---|---|
-| Perplejidad BF16 (wikitext-2 test, 16 x 512 tokens) | 18.26 |
-| Perplejidad Q8_0 | 18.31 |
-| Perplejidad Q6_K | 18.31 |
-| Perplejidad Q4_K_M | 18.56 |
-| Perplejidad IQ2_XXS | 25.68 |
-| KLD media Q8_0 vs BF16 | 0.0049 |
-| KLD media Q6_K vs BF16 | 0.0084 |
-| KLD media Q4_K_M vs BF16 | 0.0259 |
-| Coincidencia top-1 Q8_0 | 97.5 % |
-| Coincidencia top-1 Q6_K | 96.4 % |
-| Coincidencia top-1 Q4_K_M | 90.9 % |
-| Coincidencia top-1 IQ2_XXS | 66.3 % |
-| pp512 en Strix Halo (HRX, Q8_0) | 4.474 ± 534 tok/s |
-| tg128 en Strix Halo (HRX, Q8_0) | 241 ± 15,4 tok/s |
-| pp512 con backend Vulkan (2026-09, retirado) | 12.890 tok/s |
-| tg128 con backend Vulkan (2026-09, retirado) | 378 tok/s |
+| Prefill pp512 | 4.474 ± 534 tok/s |
+| Decode tg128 | 241 ± 15,4 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamaño del fichero GGUF más overhead. BF16 requiere unos 2.72 GiB; Q8_0 unos 1.45 GiB; Q4_K_M unos 0.95 GiB; IQ2_XXS unos 0.67 GiB.
-- GPU recomendadas: el autor reporta mediciones en AMD Ryzen AI Max+ 395 (Radeon 8060S) con el backend HRX. No se publican datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, cualquier GPU con al menos 3 GiB de VRAM puede ejecutar las cuantizaciones de 4 bits o superiores; las de 2 y 3 bits caben en menos de 1 GiB.
-- Opciones de despliegue: motor 1bit (`1bit serve -m BlackMamba-1.5B-Q8_0.gguf --device hrx`), fork propio de llama.cpp. No se confirma compatibilidad con vLLM, Ollama ni TGI, dado que la arquitectura no estaba soportada por llama.cpp upstream.
-- Latencia y throughput: pp512 de 4.474 tok/s y tg128 de 241 tok/s en HRX con Q8_0; el resto de ficheros no se han probado en GPU según la model card.
+- VRAM estimada: aproximadamente 0,7 GiB (IQ2_XXS) a 2,7 GiB (BF16), según la cuantización elegida.
+- GPU recomendadas: cualquier GPU con 3 GB o más de VRAM para BF16; para Q6_K o Q8_0 basta con 2 GB. El autor ha medido en una Radeon 8060S integrada (AMD Ryzen AI Max+ 395).
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con al menos 2 GB de VRAM; también en CPU.
+- Opciones de despliegue: llama.cpp (requiere el fork de 1bit-MONSTER con soporte BlackMamba), motor 1bit (ruta GGUF), y cualquier runtime compatible con GGUF que incorpore la arquitectura Mamba/MoE.
+- Latencia y throughput: 4.474 tok/s de prefill y 241 tok/s de decode con Q8_0 en Radeon 8060S. El resto de cuantizaciones no se ha medido en GPU según la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Formato |
 |---|---|---|---|---|---|
-| BlackMamba-1.5B (este) | 1.458 M | Híbrida Mamba/MoE | no disponible | Apache 2.0 | GGUF en HF |
-| Zyphra/BlackMamba-1.5B | 1.458 M | Híbrida Mamba/MoE | no disponible | Apache 2.0 | Pesos originales en HF |
-| Zyphra/Zamba-1.5B | no disponible en la informacion | Híbrida Mamba/MoE | no disponible | no disponible | HF |
-| Transformers densos de ~1.5B (p. ej. Qwen2.5-1.5B) | ~1.5B | Transformer denso | 32k (tipico) | Apache 2.0 (segun variante) | Amplia |
+| BlackMamba-1.5B (este GGUF) | 1,46 B | no disponible | Mamba/MoE híbrida | Apache 2.0 | GGUF |
+| Zyphra/BlackMamba-1.5B | 1,46 B | no disponible | Mamba/MoE híbrida | Apache 2.0 | PyTorch/safetensors (original) |
+| Mamba-1.4B (referencia) | ~1,4 B | no disponible | Mamba puro | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparativa se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni está alineado para seguridad.
-- No se documentan idiomas soportados; el rendimiento en castellano es desconocido.
-- Riesgo de alucinación inherente a modelos base de 1.5B, sin datos de evaluación que lo cuantifiquen.
-- La cuantización por debajo de Q6_K degrada notablemente la fidelidad: desde Q5_K_M la coincidencia top-1 cae por debajo del 95 % y desde Q4_1 la KLD media supera 0.03; los ficheros de 2 y 3 bits difieren del BF16 entre el 15 % y el 34 % en el siguiente token.
-- El fichero IQ1_M no pasó la comprobación de respuesta conocida y no se publica como válido.
-- La ejecución está validada principalmente en el motor 1bit y su fork de llama.cpp; el soporte en herramientas estándar no está garantizado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base carece de garantías y de evaluación de sesgos.
-- El repositorio ocupa 21.6 GB por incluir las 22 cuantizaciones; conviene descargar solo el fichero necesario.
+- La degradación por cuantización es más pronunciada que en modelos de mayor tamaño: desde Q5_K_M hacia abajo, la coincidencia top-1 cae por debajo del 95 %, y desde Q4_1 el KLD medio supera 0,03. Las cuantizaciones de 2 y 3 bits predicen el siguiente token de forma distinta al BF16 entre el 15 y el 34 % de las veces.
+- El fichero IQ1_M no se publicó porque falló la comprobación de respuestas conocidas.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación en la documentación disponible.
+- Requiere un fork específico de llama.cpp con soporte BlackMamba; el llama.cpp oficial no soporta esta arquitectura según la model card.
+- El config original no declara el campo `architectures`, lo que puede complicar la carga en herramientas genéricas.
+- No se han publicado benchmarks estándar, por lo que no es posible evaluar su calidad frente a otros modelos de tamaño similar más allá de las métricas de cuantización.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/1bit-MONSTER/BlackMamba-1.5B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/BlackMamba-1.5B-GGUF
 - Modelo base: https://huggingface.co/Zyphra/BlackMamba-1.5B
 - Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
+- Familia de modelos 1bit: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada 1bit: https://huggingface.co/1bit-MONSTER#start-here

@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Qwen4-35BA3B-Uncensored es una distribucion en formato GGUF del modelo multimodal Qwen4-35B-A3B, publicada por el usuario xavier188 en Hugging Face. Se trata de una cuantizacion lista para usar en llama.cpp y LM Studio que conserva las capacidades de comprension de imagen y texto del modelo base de Qwen, pero con el alineamiento de seguridad relajado: el autor declara una tasa de rechazo medida del 2,5% en cada variante incluida.
+Qwen4-35B-A3B-Uncensored es una redistribucion en formato GGUF del modelo multimodal Qwen4-35B-A3B, publicada por el usuario xavier188 en Hugging Face. El modelo base pertenece a la familia Qwen4 de Alibaba y emplea una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que reduce de forma notable el coste computacional frente a un modelo denso del mismo tamano. La variante aqui descrita se ha reempaquetado para su uso con llama.cpp y LM Studio, e incluye un proyector multimodal (`mmproj`) para tareas de imagen-texto a texto.
 
-El modelo base es un Mixture-of-Experts (MoE) de la familia Qwen4, con 35B parametros nominales y un total real de 56.376.690.560 parametros en los pesos safetensors del repositorio original. La distribucion incluye dos cuantizaciones (Q4_K_M y Q8_0) y un proyector visual independiente en f16, necesario para el procesamiento de imagenes. El repositorio ocupa 97 GB en total.
+El proposito principal de esta publicacion es ofrecer una version "uncensored" del modelo, es decir, con las capas de rechazo reducidas: el autor reporta una tasa de rechazo medida del 2,5 % en todas las cuantizaciones incluidas. Es relevante ahora porque permite ejecutar localmente un modelo multimodal de 35B con requisitos de VRAM propios de un modelo mucho menor, gracias a su naturaleza MoE, y porque los archivos GGUF publicados cubren desde Q2_K hasta Q8_0, adaptandose a hardware muy diverso.
 
-Es relevante para desarrolladores que quieren ejecutar un modelo multimodal de gran tamano en hardware local con llama.cpp, con API compatible con OpenAI, y sin las restricciones de rechazo del modelo original. La licencia es Apache 2.0, lo que permite uso comercial, aunque el caracter "uncensored" exige moderacion propia en produccion.
+La informacion disponible procede unicamente de la model card y los metadatos del Hub; no se han publicado datos detallados de arquitectura interna, composicion del dataset de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer multimodal, segun modelo base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (pesos safetensors del modelo base) |
-| Parametros activos | 3B (denominacion A3B del modelo base) |
-| Longitud de contexto | no disponible (los ejemplos de llama.cpp usan `-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF); proyector visual mmproj en f16 |
-| Idiomas soportados | ingles (tag `en`); el resto no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con mmproj separado para vision |
+| Arquitectura | Mezcla de expertos (MoE), transformer multimodal (según modelo base) |
+| Parametros totales | 35.000 millones (nombre del modelo); 56.376.690.560 segun metadatos de pesos del Hub |
+| Parametros activos | Aproximadamente 3.000 millones (A3B en el nombre del modelo) |
+| Longitud de contexto | No disponible (los ejemplos de la model card usan `-c 8192`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF) |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); incluye `mmproj` en f16 para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts: 35B parametros nominales con aproximadamente 3B activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. La variante multimodal incorpora un proyector visual que se distribuye como archivo separado (`mmproj-Qwen4-35B-A3B-f16.gguf`) y que debe cargarse junto al modelo para habilitar la comprension de imagenes. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El modelo base es Qwen4-35B-A3B, un modelo de mezcla de expertos de la familia Qwen4. La nomenclatura "35B-A3B" indica 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, un patron habitual en MoE que permite obtener calidad cercana a un modelo denso grande con un coste de inferencia mucho menor. El pipeline declarado es `image-text-to-text`, lo que confirma que el modelo soporta entrada de imagenes ademas de texto; para ello se distribuye un archivo `mmproj` en f16 que actua como proyector visual y se empareja con cualquiera de las cuantizaciones del modelo de lenguaje.
 
-Esta publicacion concreta no reentrena el modelo: aplica cuantizacion GGUF (Q4_K_M y Q8_0) sobre los pesos del modelo base y, segun el autor, un proceso de "uncensoring" que reduce la tasa de rechazo al 2,5%. No se especifica la tecnica exacta empleada para ese desalineamiento (abliteracion, fine-tuning o modificacion de plantillas). La innovacion practica es la disponibilidad de un paquete GGUF multimodal completo, con instrucciones de despliegue para llama-cli, llama-server y LM Studio.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, si se aplico RLHF o DPO, ni sobre innovaciones tecnicas concretas del modelo base. La unica modificacion documentada respecto al modelo original es el ajuste "uncensored", que reduce las negativas a responder; el autor indica una tasa de rechazo del 2,5 % medida para cada variante, aunque advierte de que los resultados pueden variar segun el prompt, los ajustes y la aplicacion.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Comprension de imagenes (image-text-to-text) mediante el proyector mmproj en f16.
-- Razonamiento y respuesta a preguntas visuales cuando se carga el mmproj.
-- Servidor compatible con la API de OpenAI (`/v1`) a traves de llama-server, lo que permite integrarlo en aplicaciones existentes.
-- Uso con llama.cpp: soporte de offload a GPU (`-ngl 999`) y flash attention (`-fa on`).
-- Tasa de rechazo reducida (2,5% medido por el autor), orientada a evitar negativas del modelo ante peticiones que otros modelos rechazarian.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible en la informacion proporcionada.
-- Soporte multilingue: solo se declara ingles.
+- Generacion de texto conversacional en ingles, con soporte multi-turno.
+- Comprension de imagenes: el pipeline `image-text-to-text` y el archivo `mmproj` permiten subir imagenes y hacer preguntas sobre ellas.
+- Razonamiento y generacion de codigo (el autor advierte de que en Q3_K_M el codigo y el razonamiento largo son mas debiles que en Q4).
+- Uso mediante API compatible con OpenAI a traves de `llama-server` en `/v1`, lo que facilita integrarlo en aplicaciones existentes.
+- Compatibilidad con llama.cpp, LM Studio y cualquier frontal que consuma GGUF.
+- Modo "uncensored" con tasa de rechazo reportada del 2,5 %.
+- No se documenta soporte explicito de tool calling, agentes, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Chat local con comprension de imagenes: cargar el GGUF Q4_K_M junto con el mmproj en llama-server y subir imagenes desde el navegador en `http://127.0.0.1:8080` para preguntas visuales, sin enviar datos a servicios externos.
-- Asistente de escritorio integrado en LM Studio: buscar el repositorio, descargar Q4_K_M o Q8_0, seleccionar el mmproj como proyector visual y conversar con soporte de imagenes en una interfaz grafica.
-- Backend compatible con OpenAI para prototipos: apuntar aplicaciones que ya usan la API de OpenAI a `http://127.0.0.1:8080/v1` y sustituir el proveedor en la nube por inferencia local.
-- Procesamiento de documentacion con imagenes: extraer y describir contenido de capturas, diagramas o figuras en un pipeline interno, usando el modelo como paso de vision-lenguaje.
-- Investigacion sobre alineamiento y seguridad: comparar las respuestas del modelo con las del Qwen4-35B-A3B original para estudiar el efecto del desalineamiento en la tasa de rechazo.
-- Entornos con requisitos de privacidad: desplegar el modelo en una maquina aislada para tareas de analisis de texto e imagen donde no se permite salida de datos a terceros.
-- Generacion de contenido creativo sin filtros: redaccion de ficcion o material que modelos con alineamiento estandar rechazarian, con revision humana posterior.
+- Asistente local de chat multimodal: el modelo puede ejecutarse en un equipo con GPU consumer usando Q4_K_M y el `mmproj` para responder preguntas sobre capturas, diagramas o fotos, sin enviar datos a la nube.
+- Analisis de documentos con imagenes: subir una captura de una tabla o un grafico y pedir extraccion o resumen de la informacion; adecuado por su pipeline image-text-to-text y su contexto configurable (los ejemplos usan 8192 tokens).
+- Prototipado de aplicaciones con API OpenAI-compatible: levantar `llama-server` en `http://127.0.0.1:8080/v1` y conectar clientes que ya hablan el protocolo de OpenAI, util para pruebas de integracion sin coste de API.
+- Generacion de codigo en local: con Q4_K_M o superior, el modelo puede asistir en tareas de programacion dentro de editores o scripts; el autor recomienda evitar Q3_K_M para codigo por la perdida de calidad.
+- Investigacion sobre comportamiento de modelos sin capas de rechazo: util para estudiar sesgos, seguridad y robustez de respuestas en entornos controlados, dado que el autor reporta una tasa de rechazo del 2,5 %.
+- Despliegue en estaciones de trabajo con VRAM limitada: las variantes Q2_K y Q3_K_M permiten cargar el modelo en GPUs con poca memoria, a costa de una caida de calidad perceptible, segun la propia model card.
+- Chat por navegador en red local: `llama-server` expone una interfaz web en el puerto 8080 donde se pueden subir imagenes y conversar, adecuado para demos internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado por el autor es la tasa de rechazo del 2,5% para cada variante incluida (Q4_K_M y Q8_0), medida con prompts no especificados.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es la tasa de rechazo del 2,5 % para cada variante incluida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un MoE de 56B parametros en Q4_K_M requiere del orden de 30-35 GB de memoria para los pesos, y Q8_0 del orden de 55-60 GB; el mmproj f16 anade una cantidad adicional no especificada. Estas cifras son estimaciones a partir del tamano del repositorio y no estan confirmadas por el autor.
-- GPU recomendadas: no disponible. Por capacidad de memoria, Q4_K_M encaja en GPUs de 48 GB (A6000, L40S) o en configuraciones multi-GPU; Q8_0 requiere 80 GB (A100, H100) o varias GPUs.
-- GPU de consumo: Q4_K_M no cabe en una RTX 4090 (24 GB) de forma completa; seria necesario offload parcial a RAM del sistema, con la penalizacion de latencia correspondiente.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), LM Studio. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Parametros de ejecucion sugeridos por el autor: `-ngl 999` (offload completo a GPU) y `-fa on` (flash attention).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma exacta en la informacion proporcionada. Como referencia, el autor indica que Q2_K es la opcion "para VRAM muy ajustada" y que Q3_K_M es el nivel de baja VRAM, mientras que Q8_0 es la opcion de mayor calidad para hardware capaz.
+- GPU recomendadas: no se especifican modelos concretos en la model card. Los ejemplos de linea de comandos usan `-ngl 999`, es decir, descarga completa de capas en GPU.
+- Cabe en GPU consumer: si, segun la propia model card, que ofrece niveles desde Q2_K hasta Q8_0 precisamente para adaptarse al hardware del usuario; no se indica que GPU consumer concreta soporta cada nivel.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), LM Studio, y cualquier cliente compatible con endpoints OpenAI (`/v1`).
+- Latencia y throughput: no disponibles.
+- Tamano del repositorio: 277,9 GB, al contener todas las cuantizaciones y el `mmproj`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35BA3B-Uncensored (esta ficha) | 56,4B totales / 3B activos | no disponible | Si (mmproj) | Apache 2.0 | GGUF |
-| Qwen/Qwen4-35B-A3B (base) | 56,4B totales / 3B activos | no disponible | Si | Apache 2.0 | safetensors |
-| Otras cuantizaciones GGUF del mismo base | no disponible | no disponible | Si | Apache 2.0 | GGUF |
+No se dispone de datos de rendimiento del modelo base ni de alternativas en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales.
 
-La comparacion con alternativas de otros fabricantes no esta disponible en la informacion proporcionada. La diferencia principal frente al modelo base es el desalineamiento de seguridad y el formato GGUF listo para llama.cpp; frente a otras cuantizaciones del mismo base, el valor anadido es el empaquetado con mmproj y las instrucciones de despliegue.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored (este) | 35B totales / ~3B activos | No disponible | Apache-2.0 | GGUF + mmproj | Version uncensored, tasa de rechazo 2,5 % |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / ~3B activos | No disponible | Apache-2.0 | No disponible | Modelo original de Alibaba, sin ajuste uncensored |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se han identificado en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": puede generar contenido inseguro, ilegal, explicito o sesgado, y aceptar peticiones que otros modelos rechazarian. El propio autor advierte de ello.
-- No debe exponerse directamente al publico sin moderacion de entrada y salida y controles de acceso.
-- Riesgo de alucinacion: el autor recomienda verificar las salidas importantes; el modelo puede ser incorrecto o enganoso.
-- Idiomas: solo se declara ingles; el rendimiento en castellano no esta documentado.
-- Longitud de contexto: no declarada; los ejemplos usan 8192 tokens, por lo que no se debe asumir una ventana mayor sin verificacion.
-- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad legal sobre el contenido generado recae en el desplegador.
-- Procedencia del desalineamiento no documentada: no se especifica la tecnica aplicada, lo que dificulta evaluar posibles degradaciones en razonamiento o coherencia.
-- Repositorio con muy poca traccion (900 descargas, 1 like) y sin benchmarks publicados: la calidad de la cuantizacion y del proceso de uncensoring no esta validada de forma independiente.
-- El proyector visual es imprescindible para vision; sin el mmproj el modelo funciona solo como texto.
+- El ajuste "uncensored" reduce las negativas a responder, lo que aumenta el riesgo de generar contenido inapropiado o danino; debe usarse con supervision y filtros adicionales en produccion.
+- Riesgo de alucinacion propio de los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- Idioma: la model card solo declara ingles (`en`); el rendimiento en castellano no esta documentado.
+- Longitud de contexto: no se especifica la ventana maxima del modelo; los ejemplos usan 8192 tokens, pero no se confirma si es el limite real.
+- Calidad variable segun cuantizacion: el autor advierte de caida notable en Q2_K y de menor rendimiento en codigo y razonamiento largo en Q3_K_M.
+- Los metadatos del Hub indican 56,4 mil millones de parametros en los pesos, frente a los 35B que sugiere el nombre; conviene verificar el modelo base antes de asumir el tamano.
+- Licencia Apache-2.0 permite uso comercial, pero la modificacion uncensored no ha sido auditada por el autor original del modelo base.
+- No hay informacion sobre tool calling, agentes ni modo de razonamiento extendido, por lo que no deben asumirse en produccion.
+- El repositorio ocupa 277,9 GB; descargar solo el archivo de cuantizacion y el `mmproj` necesarios.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- LM Studio: https://lmstudio.ai
-- Descarga Q4_K_M: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored/resolve/main/Qwen4-35B-A3B-Q4_K_M-Uncensored-X188.gguf
-- Descarga Q8_0: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored/resolve/main/Qwen4-35B-A3B-Q8_0-Uncensored-X188.gguf
-- Descarga mmproj: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored/resolve/main/mmproj-Qwen4-35B-A3B-f16.gguf
+- Archivo Q4_K_M: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored/resolve/main/Qwen4-35B-A3B-Q4_K_M-Uncensored-X188.gguf
+- Archivo Q8_0: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored/resolve/main/Qwen4-35B-A3B-Q8_0-Uncensored-X188.gguf
+- Proyector multimodal (mmproj): https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored/resolve/main/mmproj-Qwen4-35B-A3B-f16.gguf

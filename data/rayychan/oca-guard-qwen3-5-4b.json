@@ -53,6 +53,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Agent trace audit (verdict + error_code)",
+      "dataset": "OCA-Guard frozen holdout (300 rows, shipped in data/holdout.jsonl)",
+      "metric": "Joint accuracy (verdict + error_code), merged weights",
+      "value": 0.863
+    },
+    {
+      "task": "Agent trace audit (verdict + error_code)",
+      "dataset": "OCA-Guard frozen holdout (300 rows, shipped in data/holdout.jsonl)",
+      "metric": "Joint accuracy (verdict + error_code), LoRA adapter",
+      "value": 0.897
+    },
+    {
+      "task": "Agent trace audit (verdict + error_code)",
+      "dataset": "OCA-Guard frozen holdout (300 rows, shipped in data/holdout.jsonl)",
+      "metric": "Joint accuracy (verdict + error_code), base Qwen3.5-4B",
+      "value": 0.773
+    }
+  ],
   "sources": []
 }

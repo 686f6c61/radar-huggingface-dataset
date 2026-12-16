@@ -2,95 +2,102 @@
 
 ## Resumen
 
-`beycanai/utility-models` es un repositorio agregado publicado en Hugging Face que empaqueta un conjunto de modelos auxiliares de vision por computador utilizados en flujos de trabajo de ComfyUI. No se trata de un modelo entrenado por el autor, sino de una recopilación de pesos copiados sin modificar desde sus fuentes originales (Comfy-Org, Meta, ZhengPeng7, depth-anything, onnx-community, entre otros), organizados en carpetas que replican la estructura de directorios `models/` de ComfyUI para permitir una descarga directa.
+`beycanai/utility-models` no es un modelo de lenguaje, sino un repositorio agregado de modelos utilitarios de vision por computador empaquetados para ComfyUI. Lo mantiene el usuario beycanai y agrupa pesos de segmentacion (SAM), reescalado de video (SeedVR2), deteccion de personas y pose (YOLOv10, ViTPose) e interpolacion de fotogramas (RIFE, FILM), organizados en carpetas que replican la estructura `models/` de ComfyUI.
 
-El paquete cubre seis familias funcionales: segmentación (SAM 3.1 y SAM ViT-B), upscaling y restauración de vídeo (SeedVR2 7B en int8), eliminación de fondo (BiRefNet-HR), estimación de profundidad (Depth Anything V2 Small y Depth Anything 3 en variantes small, base, mono large y metric large), detección de personas (YOLOv10m y YOLOv10x en ONNX) e interpolación de fotogramas (RIFE 4.25). El tamaño total del repositorio es de 15,1 GB, dominado por el checkpoint de SeedVR2 (8,33 GB).
+El repositorio actua como espejo de conveniencia: cada archivo se copia sin cambios desde su fuente original (Comfy-Org, Meta, ByteDance-Seed, THU-MIG, Kijai, google-research) y conserva la licencia de dicha fuente, con dos excepciones marcadas como modificadas que convierten pesos ONNX a state dict nativo de PyTorch. Su relevancia practica es que los nodos personalizados ComfyUI-BCNodes y ComfyUI-BCVideoNodes descargan y usan estos archivos automaticamente, de modo que un unico `hf download` deja el entorno de video listo.
 
-Su relevancia es práctica más que investigadora: simplifica el aprovisionamiento de dependencias en instalaciones de ComfyUI, evitando tener que localizar y descargar cada modelo por separado desde múltiples repositorios. No incluye model card técnica, benchmarks ni documentación de arquitectura más allá de la tabla de ficheros. La licencia agregada figura como `other`, y cada componente conserva la licencia de su origen.
+El tamano total del repositorio es de 16,5 GB, distribuido entre checkpoints safetensors, pesos ONNX y ficheros `.pth`. No hay informacion sobre parametros, contexto, idiomas ni arquitectura de un modelo base concreto, porque el repositorio es un contenedor heterogeneo de varios modelos independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agregado heterogeneo: transformers de vision (SAM, Depth Anything, BiRefNet), CNN (YOLOv10), difusion (SeedVR2), red neuronal recurrente (RIFE) |
-| Parametros totales | no disponible (agregado de multiples modelos; el mayor es SeedVR2 7B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | fp16 (SAM 3.1, VAE de SeedVR2), int8 (SeedVR2), ONNX (YOLOv10), safetensors y .pth segun componente |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
-| Licencia | other (cada fichero conserva la licencia de su fuente original) |
-| Formato de pesos | safetensors, .pth, .onnx |
-| Tamano del repositorio | 15,1 GB |
-| Numero de ficheros | 12 |
+| Arquitectura | No aplica: repositorio agregado con multiples modelos (SAM ViT-B y SAM 3.1, SeedVR2 7B, YOLOv10m/x, ViTPose-H wholebody, RIFE 4.25, FILM-Net) |
+| Parametros totales | no disponible (varia por archivo; SeedVR2 declarado como 7B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | fp16, fp32, int8 (solo el archivo de SeedVR2 `seedvr2_7b_sharp_int8_convrot.safetensors`) |
+| Idiomas soportados | no disponible (modelos de vision, sin componente linguistico) |
+| Licencia | other (contenedor); por archivo: Apache-2.0, SAM License, AGPL-3.0 y sin especificar en RIFE |
+| Formato de pesos | safetensors, ONNX, PyTorch `.pth` |
+| Tamano del repositorio | 16,5 GB |
+| Etiquetas | onnx, comfyui, license:other, region:us |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-11-23 |
+| Ultima actualizacion | 2026-12-03 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo propio: agrega pesos ya entrenados por terceros. Cada componente responde a una arquitectura distinta. SAM 3.1 (Comfy-Org) es un modelo de segmentacion promptable basado en transformer con encoder de imagen y decoder de mascaras; SAM ViT-B de Meta emplea un backbone ViT-B con el mismo esquema promptable. SeedVR2 7B es un modelo de difusion para restauracion y upscaling de video, distribuido en este paquete en una variante int8 con convolucion rotada (`convrot`) y un VAE EMA en fp16. BiRefNet-HR es una red de segmentacion de primer plano de alta resolucion orientada a eliminacion de fondo.
+El repositorio no entrena ningun modelo propio: redistribuye artefactos de terceros. Las familias incluidas son: SAM (Segment Anything Model, transformer de segmentacion con encoder ViT-B en la variante `sam_vit_b_01ec64.pth` y un checkpoint SAM 3.1 multiplex en fp16); SeedVR2, un modelo de difusion de 7B para reescalado de video con VAE asociado, exportado en int8 con rotacion de canales (`convrot`) y fp16 respectivamente; YOLOv10 en variantes m (ONNX) y x (ONNX y safetensors fp32), detector de objetos en tiempo real con asignacion sin NMS; ViTPose-H wholebody en fp16, estimador de pose de cuerpo completo basado en Vision Transformer; y dos interpoladores de fotogramas, RIFE 4.25 y FILM-Net en fp16.
 
-Depth Anything V2 Small y Depth Anything 3 (small, base, mono large y metric large) son modelos de estimacion de profundidad monocular basados en ViT, con variantes metricas que predicen profundidad absoluta y variantes mono que predicen profundidad relativa. YOLOv10m y YOLOv10x son detectores de objetos en tiempo real sin NMS, exportados a ONNX. RIFE 4.25 es una red de interpolacion de fotogramas para aumentar la tasa de refresco de video. No se dispone de informacion sobre datasets de entrenamiento, numero de tokens, tecnicas de alineacion o innovaciones tecnicas especificas en la informacion proporcionada.
+Las dos unicas transformaciones propias son las conversiones de `yolov10x_fp32.safetensors` y `vitpose_h_wholebody_fp16.safetensors`, generadas con el script `scripts/convert_models.py` de ComfyUI-BCVideoNodes: convierten pesos ONNX a un state dict nativo de PyTorch con la arquitectura descrita en los metadatos del fichero. No se documentan datos de entrenamiento, numero de tokens, datasets ni procesos de alineacion porque los modelos no son linguisticos y sus tarjetas originales no se reproducen en este repositorio.
 
 ## Capacidades
 
-- Segmentacion de imagenes promptable (SAM 3.1 y SAM ViT-B) a partir de puntos, cajas o mascaras.
-- Upscaling y restauracion de video con SeedVR2 7B, incluyendo recuperacion de detalle en material comprimido o de baja resolucion.
-- Eliminacion de fondo de alta resolucion con BiRefNet-HR, generando mascaras alfa de primer plano.
-- Estimacion de profundidad monocular en variantes relativa y metrica (Depth Anything V2 y V3).
-- Deteccion de personas y objetos con YOLOv10m y YOLOv10x en formato ONNX.
-- Interpolacion de fotogramas con RIFE 4.25 para duplicar o cuadruplicar la tasa de fotogramas.
-- Integracion nativa con ComfyUI mediante la estructura de carpetas `models/`.
-- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- Segmentacion de imagenes y video mediante SAM y SAM 3.1 (segmentacion promptable con puntos, cajas o mascaras).
+- Deteccion de personas y objetos con YOLOv10m y YOLOv10x, en formato ONNX y PyTorch.
+- Estimacion de pose de cuerpo completo con ViTPose-H wholebody en fp16.
+- Reescalado y restauracion de video con SeedVR2 7B en int8 y su VAE en fp16.
+- Interpolacion de fotogramas para aumentar la tasa de fotogramas con RIFE 4.25 y FILM-Net.
+- Integracion directa con ComfyUI: las carpetas del repositorio coinciden con `models/`, de modo que los nodos ComfyUI-BCNodes y ComfyUI-BCVideoNodes localizan los pesos sin reconfiguracion.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, capacidades de agente ni soporte multilingue.
 
 ## Casos de uso
 
-- Aprovisionamiento rapido de ComfyUI: un unico comando `hf download` coloca los 12 ficheros en las carpetas correctas de `ComfyUI/models`, reduciendo el tiempo de configuracion de un entorno nuevo.
-- Segmentacion de sujetos en pipelines de edicion: SAM 3.1 permite generar mascaras precisas a partir de prompts de punto o caja, utiles para inpainting selectivo o composicion.
-- Restauracion de video de archivo: SeedVR2 7B en int8 permite procesar clips de baja calidad y recuperar detalle sin requerir la variante fp16 completa, que ocuparia aproximadamente el doble.
-- Rotoscopia y eliminacion de fondo en produccion audiovisual: BiRefNet-HR genera alfa de alta resolucion para separar talento del fondo en planos complejos.
-- Generacion de mapas de profundidad para VFX y control de difusion: Depth Anything 3 en variante metrica large aporta profundidad absoluta para integracion 3D y ControlNet de profundidad.
-- Deteccion de personas en tiempo real: YOLOv10x en ONNX puede ejecutarse en pipelines de videovigilancia o analitica de aforo con latencia baja.
-- Interpolacion de fotogramas para animacion: RIFE 4.25 eleva de 24 a 48 o 60 fps material animado o clips de bajo framerate.
+- Segmentacion de sujetos en pipelines de edicion de video: cargar `checkpoints/sam3.1_multiplex_fp16.safetensors` en ComfyUI y generar mascaras por prompt para rotoscopia o composicion, aprovechando la precision de SAM 3.1 en objetos multiples.
+- Deteccion de personas en tiempo real: usar `detection/yolov10m.onnx` o `yolov10x.onnx` con ONNX Runtime para contar personas o filtrar fotogramas antes de etapas costosas de difusion.
+- Analisis de movimiento y animacion: aplicar `detection/vitpose_h_wholebody_fp16.safetensors` para extraer esqueletos de cuerpo completo y transferirlos a personajes generados o para control de pose en video.
+- Restauracion y reescalado de video antiguo: emplear SeedVR2 7B en int8 junto con su VAE fp16 para subir resolucion de clips de baja calidad manteniendo coherencia temporal.
+- Conversion de video a 60 fps: combinar RIFE 4.25 o FILM-Net con un flujo de ComfyUI para interpolar fotogramas intermedios en material grabado a 24 o 30 fps.
+- Automatizacion de postproduccion: los nodos ComfyUI-BCVideoNodes descargan estos pesos automaticamente, de modo que un flujo reproducible en CI o en una maquina de render puede preparar el entorno con un unico `hf download beycanai/utility-models --local-dir ComfyUI/models`.
+- Segmentacion asistida en imagenes medicas o industriales: SAM ViT-B (Apache-2.0) permite segmentar objetos con prompts sencillos sin depender de la licencia SAM mas restrictiva de la version 3.1.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de mIoU, FID, PSNR, mAP ni latencias para ningun componente.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de mAP, IoU, PSNR ni FPS para los modelos redistribuidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del componente. SeedVR2 7B int8 requiere del orden de 9-10 GB solo para pesos, mas activaciones; en la practica necesita una GPU de 16-24 GB. SAM 3.1 fp16 (1,75 GB) cabe en 6-8 GB. Depth Anything 3 large (1,34 GB) y BiRefNet-HR (0,44 GB) funcionan en GPUs de 8 GB. YOLOv10 ONNX y RIFE pueden ejecutarse en CPU o GPUs modestas.
-- GPU recomendadas: RTX 4090 o RTX 3090 para SeedVR2; RTX 3060 12 GB o superior para el resto del paquete en conjunto.
-- Cabe en GPU de consumo: si, salvo SeedVR2 en configuraciones de menos de 16 GB, que requerira offloading o ejecucion por segmentos.
-- Opciones de despliegue: ComfyUI (objetivo principal), ONNX Runtime para los modelos YOLO, PyTorch nativo para el resto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma agregada; depende del archivo cargado. SeedVR2 7B en int8 ronda los 7-8 GB de pesos mas activaciones y VAE, por lo que se recomienda al menos 12-16 GB de VRAM para video. YOLOv10m/x y ViTPose-H caben en GPUs consumer de 8 GB o menos. SAM ViT-B y los interpoladores RIFE/FILM son ligeros (menos de 2 GB en fp16).
+- GPU recomendadas: RTX 3060 12 GB o superior para YOLOv10, ViTPose y SAM; RTX 4090 (24 GB) o A100/H100 para SeedVR2 7B en video de alta resolucion.
+- Cabe en GPU consumer: si, la mayoria de los archivos en GPUs de 8-12 GB; SeedVR2 7B requiere 16 GB o mas para trabajar con comodidad.
+- Opciones de despliegue: ComfyUI (destino principal, con ComfyUI-BCNodes y ComfyUI-BCVideoNodes), ONNX Runtime para los ficheros `.onnx`, y PyTorch nativo para los `.safetensors` y `.pth`.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| beycanai/utility-models | Agregado de utilidades de vision | no disponible (mayor: 7B) | no aplica | other (mixta por componente) | Hugging Face, 15,1 GB |
-| Comfy-Org/SeedVR2 | Upscaling de video | 7B | no aplica | segun origen | Hugging Face |
-| ZhengPeng7/BiRefNet_HR | Eliminacion de fondo | no disponible | no aplica | segun origen | Hugging Face |
-| depth-anything/Depth-Anything-V2-Small | Profundidad monocular | no disponible | no aplica | segun origen | Hugging Face |
+| beycanai/utility-models | Repositorio agregado de modelos de vision | no disponible (SeedVR2 7B incluido) | no aplica | other (por archivo: Apache-2.0, SAM, AGPL-3.0) | Hugging Face, 16,5 GB |
+| Comfy-Org/sam3.1 | Segmentacion promptable | no disponible | no aplica | SAM License | Hugging Face |
+| Comfy-Org/SeedVR2 | Difusion para reescalado de video | 7B | no aplica | Apache-2.0 | Hugging Face |
+| THU-MIG/yolov10 | Deteccion de objetos en tiempo real | m y x (escalas) | no aplica | AGPL-3.0 | GitHub / Hugging Face |
 
-La comparativa directa no es posible porque `utility-models` no es un modelo unico sino un contenedor. Frente a descargar cada dependencia por separado, la ventaja es la organizacion y la reproducibilidad; la desventaja es que no permite seleccionar componentes individuales sin descargar el paquete completo y que la licencia agregada es menos clara que la de cada repositorio original.
+El repositorio de beycanai no compite con estos modelos: los empaqueta. La comparativa relevante es entre el repositorio agregado y descargar cada modelo por separado desde su fuente original; la ventaja del agregado es la disposicion en carpetas compatibles con ComfyUI y la conversion de dos archivos ONNX a PyTorch.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor: los pesos se copian sin modificar y cualquier problema de calidad o sesgo proviene de las fuentes originales.
-- La licencia figura como `other` a nivel de repositorio, pero cada fichero conserva su licencia de origen. Es responsabilidad del usuario verificar la licencia de cada componente antes de uso comercial, especialmente en SAM (Meta) y YOLOv10.
-- No hay model card tecnica, benchmarks ni documentacion de arquitectura; la informacion disponible se limita a la tabla de ficheros.
-- El repositorio no incluye pipeline declarado ni idiomas, por lo que no es utilizable como modelo de lenguaje.
-- El tamano de 15,1 GB obliga a descargar el paquete completo aunque solo se necesite un componente.
-- Riesgo de desactualizacion: los enlaces a fuentes originales pueden quedar obsoletos si los repositorios de origen cambian de nombre o se retiran.
-- No se especifican requisitos de version de ComfyUI ni compatibilidad con versiones futuras.
+- No es un modelo de lenguaje: no ofrece generacion de texto, razonamiento, codigo ni soporte multilingue.
+- Licencia heterogenea: el campo `license: other` del repositorio no sustituye a las licencias por archivo. Los ficheros YOLOv10 estan bajo AGPL-3.0, cuya clausula de red obliga a publicar el codigo fuente si se ofrece un servicio en red que ejecute esos modelos.
+- SAM 3.1 se distribuye bajo SAM License, con condiciones distintas a Apache-2.0; conviene revisar `licenses/sam3.1_LICENSE` antes de uso comercial.
+- RIFE 4.25 no declara licencia en la tabla del repositorio, lo que introduce incertidumbre legal para uso comercial.
+- Dos archivos estan modificados respecto a su fuente (conversion ONNX a PyTorch): los resultados pueden diferir ligeramente de los ONNX originales y la arquitectura depende de los metadatos del fichero.
+- El repositorio no incluye benchmarks ni garantias de rendimiento; las cifras de VRAM y latencia son estimaciones basadas en el tamano de los pesos.
+- Descargas y likes a cero en el momento de la consulta: no hay evidencia de uso comunitario ni de mantenimiento a largo plazo.
+- El tamano de 16,5 GB exige espacio en disco y ancho de banda considerables; descargar solo los archivos necesarios es recomendable frente a clonar el repositorio completo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/beycanai/utility-models
-- Comfy-Org/sam3.1: https://huggingface.co/Comfy-Org/sam3.1
-- Meta segment-anything: https://github.com/facebookresearch/segment-anything
-- Comfy-Org/SeedVR2: https://huggingface.co/Comfy-Org/SeedVR2
-- ZhengPeng7/BiRefNet_HR: https://huggingface.co/ZhengPeng7/BiRefNet_HR
-- depth-anything/Depth-Anything-V2-Small: https://huggingface.co/depth-anything/Depth-Anything-V2-Small
-- Comfy-Org/Depth-Anything-3: https://huggingface.co/Comfy-Org/Depth-Anything-3
-- onnx-community/yolov10x: https://huggingface.co/onnx-community/yolov10x
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
+- ComfyUI-BCNodes: https://github.com/0xBeycan/ComfyUI-BCNodes
+- ComfyUI-BCVideoNodes: https://github.com/0xBeycan/ComfyUI-BCVideoNodes
+- Script de conversion de modelos: https://github.com/0xBeycan/ComfyUI-BCVideoNodes/blob/main/scripts/convert_models.py
+- Repositorio BiRefNet del autor: https://huggingface.co/beycanai/BiRefNet
+- Repositorio Depth-Anything del autor: https://huggingface.co/beycanai/Depth-Anything
+- Repositorio sapiens2-convrot del autor: https://huggingface.co/beycanai/sapiens2-convrot
+- Fuente SAM 3.1: https://huggingface.co/Comfy-Org/sam3.1
+- Fuente SeedVR2: https://huggingface.co/Comfy-Org/SeedVR2
+- Fuente YOLOv10: https://github.com/THU-MIG/yolov10
+- Fuente ViTPose en ComfyUI: https://huggingface.co/Kijai/vitpose_comfy
+- Fuente Frame-Interpolation: https://huggingface.co/Comfy-Org/Frame-Interpolation
+- Repositorio google-research/frame-interpolation: https://github.com/google-research/frame-interpolation

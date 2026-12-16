@@ -2,101 +2,100 @@
 
 ## Resumen
 
-smart-turn-uz-v1 es un modelo de deteccion de fin de turno (end-of-turn detection) para agentes de voz telefonicos en uzbeko. Lo desarrolla el usuario risqaliyevds como un fine-tune adicional de gurinbaev/smart-turn-uz, que a su vez deriva de pipecat-ai/smart-turn-v3. El modelo resuelve un problema concreto de los agentes conversacionales por telefono: decidir si el interlocutor ha terminado de hablar o simplemente ha hecho una pausa, a partir de los ultimos 8 segundos de audio del canal del llamante.
+smart-turn-uz-v1 es un clasificador de audio de 8 millones de parametros disenado para detectar el final de turno (end-of-turn) en llamadas telefonicas en uzbeko. Lo desarrolla el usuario risqaliyevds como un fine-tune adicional de gurinbaev/smart-turn-uz, que a su vez deriva de pipecat-ai/smart-turn-v3 (v3.2). El modelo recibe los ultimos 8 segundos del audio del interlocutor y devuelve la probabilidad de que su turno haya terminado, resolviendo el problema clasico de los agentes de voz: decidir si una pausa de 0,2 s implica que el hablante ha acabado o si va a continuar.
 
-La arquitectura es la de Smart Turn v3: un encoder Whisper tiny seguido de un clasificador, con unos 8 millones de parametros en total. El modelo recibe caracteristicas log-mel de Whisper (80 x 800 para 8 segundos de audio a 16 kHz) y devuelve la probabilidad de que el turno haya terminado. No genera texto ni transcribe: es un clasificador binario de audio orientado a la latencia, con unos 65 ms por peticion en un solo hilo de CPU en PyTorch.
-
-Su relevancia actual esta en el rendimiento medido: alcanza un AUC de 0.900 en llamadas telefonicas uzbekas de validacion, frente a 0.790 de su modelo base y 0.615 de Smart Turn v3.2 original. Se distribuye en formato PyTorch y ONNX con licencia BSD 2-Clause, lo que facilita su integracion en pipelines de telefonia en produccion.
+La relevancia practica reside en que los agentes de voz en telefonia necesitan decidir con rapidez y fiabilidad cuando responder, y los detectores genericos entrenados en ingles rinden peor en lenguas como el uzbeko. Este modelo se ha ajustado sobre un conjunto privado mas amplio de llamadas telefonicas uzbecas con etiquetado automatico, manteniendo la arquitectura, el tamano y la velocidad del modelo base. Se distribuye en PyTorch y ONNX, con una latencia de unos 65 ms por peticion en un solo hilo de CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Whisper tiny + clasificador (Smart Turn) |
-| Parametros totales | ~8 millones |
+| Arquitectura | Encoder de Whisper tiny (80 bandas mel, ventana de 8 s) mas cabeza clasificadora binaria |
+| Parametros totales | 8 millones (aproximadamente) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8 segundos de audio (ventana fija) |
+| Longitud de contexto | 8 segundos de audio (ventana fija; audio mas corto se rellena con ceros a la izquierda) |
 | Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch y ONNX en float32) |
-| Idiomas soportados | uzbeko (uz), ruso (ru) |
-| Licencia | BSD 2-Clause |
-| Formato de pesos | PyTorch `state_dict` (`.pt`) y ONNX (`.onnx`) |
+| Idiomas soportados | uz (uzbeko), ru (ruso) |
+| Licencia | BSD-2-Clause |
+| Formato de pesos | PyTorch `state_dict` (`.pt`) y ONNX (`.onnx`); el ONNX recibe `input_features` float32 `[batch, 80, 800]` y devuelve `logits` `[batch]` |
+| Tamano del repositorio | 0,1 GB |
+| Pipeline | audio-classification |
+| Libreria | onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza sin cambios la arquitectura de Smart Turn v3: un encoder Whisper tiny que procesa caracteristicas log-mel de 8 segundos de audio (tensor `[batch, 80, 800]`) y un clasificador que produce un logit de fin de turno. La extraccion de caracteristicas se realiza fuera del grafo ONNX, a diferencia del grafo de audio crudo de smart-turn-uz. El modelo base se entreno sobre llamadas telefonicas uzbekas y rusas; este fine-tune parte de los pesos publicados de smart-turn-uz y anade una etapa adicional sobre un conjunto privado mas amplio de llamadas uzbekas.
+El modelo reutiliza sin cambios la arquitectura de smart-turn-v3: un encoder de Whisper tiny que procesa caracteristicas log-mel de 80 bandas sobre una ventana de 8 segundos, seguido de una cabeza clasificadora que emite un logit. La salida se convierte en probabilidad mediante sigmoide. En la version ONNX, la extraccion de caracteristicas se realiza fuera del grafo (a diferencia del grafo de audio crudo de smart-turn-uz), lo que exige calcular las caracteristicas log-mel con `smart_turn.py` antes de la inferencia.
 
-El entrenamiento uso etiquetas automaticas: un punto de decision es una pausa de 0.2 s en el habla del interlocutor, y la etiqueta es `end` si otro hablante toma la palabra primero, o `continue` si el mismo hablante prosigue poco despues. Se excluyeron casos ambiguos como solapamientos y backchannels cortos. Se entrenaron 3 epocas con batch 64, optimizador AdamW (weight decay 0.01), learning rate 5e-5 con warm-up y decaimiento coseno, precision mixta fp16, y se publicaron los pesos promediados con EMA (0.999). Como aumento de datos se aplicaron desplazamiento temporal pequeno, enmascaramiento de frecuencia y de tiempo, sin enmascarar nunca los ultimos 0.6 s de la frase. El checkpoint se selecciono sobre llamadas de validacion separadas.
+El entrenamiento parte de los pesos publicados de smart-turn-uz.pt y aplica un fine-tune adicional sobre un conjunto privado de llamadas telefonicas uzbecas. Las etiquetas son automaticas: un punto de decision es una pausa de 0,2 s en el habla de un interlocutor, y la etiqueta es `end` si el siguiente en hablar es el otro participante o `continue` si el mismo hablante prosigue poco despues. Se excluyen casos ambiguos como solapamientos de voz y backchannels cortos. La mayoria de las llamadas de entrenamiento son grabaciones mono; para cada hablante se sustituye el habla del otro por ruido de linea, imitando un lado de la linea telefonica. El resto son grabaciones reales de dos canales. Se usan pausas tanto del operador como del cliente. La configuracion de entrenamiento indicada es 3 epocas, batch de 64, optimizador AdamW con weight decay 0,01 y learning rate 5e-5 con warm-up.
 
 ## Capacidades
 
-- Clasificacion binaria de fin de turno: devuelve la probabilidad de que el interlocutor haya terminado de hablar.
-- Deteccion de pausas en audio telefonico de 8 kHz remuestreado a 16 kHz.
-- Procesamiento de audio mono a 16 kHz en float32 en el rango [-1, 1].
-- Inferencia de baja latencia: aproximadamente 65 ms por peticion en un hilo de CPU.
-- Soporte de dos formatos de ejecucion: PyTorch y ONNX Runtime (CPUExecutionProvider), con coincidencia numerica de 5e-7 en probabilidad.
-- Manejo de audio mas corto que 8 segundos mediante relleno de ceros a la izquierda.
-- No soporta tool calling, agentes, generacion de texto, vision ni audio generativo: es exclusivamente un clasificador de audio.
+- Deteccion binaria de final de turno: devuelve la probabilidad de que el turno del hablante haya terminado.
+- Procesamiento de audio telefonico en uzbeko y ruso.
+- Entrada de 8 segundos mono a 16 kHz en float32 en el rango [-1, 1]; audio mas corto se rellena con ceros a la izquierda.
+- Compatibilidad con audio telefonico de 8 kHz (reescalado a 16 kHz) y con audio de banda ancha (filtrado paso bajo previo a la banda telefonica).
+- Inferencia en PyTorch y en ONNX Runtime con CPUExecutionProvider; el ONNX coincide con PyTorch con un error inferior a 5e-7 en probabilidad.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es un clasificador de audio, no un modelo generativo.
 
 ## Casos de uso
 
-- Agentes de voz telefonicos en tiempo real: el modelo se consulta en cada pausa de 0.2 s del llamante para decidir si el agente debe responder o seguir escuchando, evitando interrupciones prematuras en conversaciones uzbekas.
-- Telefonia de atencion al cliente en uzbeko: integrado en un pipeline de ASR y TTS, permite segmentar los turnos del llamante antes de transcribir y responder, reduciendo la latencia percibida.
-- Sistemas de IVR con reconocimiento de habla: sustituye los temporizadores fijos de silencio por una decision basada en el contenido acustico, mejorando la deteccion de pausas dubitativas frente a finales reales.
-- Enrutamiento de llamadas con mezcla de uzbeko y ruso: el modelo se entreno sobre llamadas con palabras rusas intercaladas, por lo que puede operar en entornos bilingues de telefonia en Asia Central.
-- Investigacion en deteccion de turnos: sirve como checkpoint de referencia para experimentos de end-of-turn detection en lenguas de bajos recursos, con AUC documentado y pesos ONNX reproducibles.
-- Despliegue en CPU sin GPU: al ejecutarse en ONNX Runtime sobre un solo hilo de CPU con ~65 ms por peticion, es viable en servidores de telefonia sin aceleradores dedicados.
-- Evaluacion de umbrales en produccion: el modelo permite ajustar el umbral de decision (por ejemplo 0.84 para un 5 % de falsos finales, o 0.74 para un 10 %) segun la tolerancia del agente a interrumpir.
+- Agentes de voz en telefonia: el modelo decide si el cliente ha terminado de hablar antes de que el agente sintetice respuesta, evitando interrupciones prematuras. Su ventana de 8 s y su latencia de 65 ms en CPU lo hacen apto para bucles en tiempo real.
+- Atencion al cliente automatizada en uzbeko: integrado en un pipeline de ASR mas LLM mas TTS, actua como componente de turn-taking para conversaciones multi-turno donde el reconocedor necesita saber cuando cerrar el turno.
+- Enrutamiento de llamadas en call centers: al detectar pausas finales con umbrales ajustados (por ejemplo 0,74 o 0,84), el sistema puede transferir la llamada o activar un menu sin esperar silencios largos.
+- Sistemas IVR con reconocimiento de habla: el detector permite cortar la grabacion de la respuesta del usuario en el momento adecuado, reduciendo la latencia percibida y el coste de transcripcion.
+- Evaluacion de calidad de grabaciones telefonicas: el modelo puede puntuar segmentos de audio para analizar patrones de pausa y solapamiento en llamadas reales de operador y cliente.
+- Investigacion en procesamiento de voz para lenguas de bajos recursos: sirve como referencia para adaptar detectores de turno a uzbeko y ruso, y como base para experimentos de mezcla de pesos (los archivos mix50 y mix25 permiten interpolar entre este modelo y smart-turn-uz).
+- Filtrado previo en pipelines de transcripcion: descartar segmentos que no corresponden a final de turno antes de invocar un ASR mas costoso.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre llamadas telefonicas de test no usadas en entrenamiento ni en seleccion de checkpoint. AUC: 0.5 es azar, 1.0 es perfecto.
+Los resultados publicados se refieren a llamadas telefonicas propias retenidas, nunca usadas en entrenamiento ni en la seleccion del checkpoint:
 
-| Modelo | AUC |
-|---|---|
-| Smart Turn v3.2, tal como se publico | 0.615 |
-| smart-turn-uz, tal como se publico | 0.790 |
-| smart-turn-uz-v1 (este modelo) | 0.900 |
+| Metrica | Valor | Notas |
+|---|---|---|
+| AUC en test propio | 0,900 | Mayoritariamente grabaciones mono con ruido de linea inyectado |
+| AUC en subconjunto de dos canales | 0,902 | Solo llamadas reales de dos canales |
+| AUC en test del modelo base | 0,800 | Medicion independiente; smart-turn-uz obtiene 0,822 |
+| Finales de turno detectados con 5 % de falsos positivos | 50 % | Umbral 0,84 |
+| Finales de turno detectados con 10 % de falsos positivos | 66 % | Umbral 0,74 |
+| Latencia por peticion | ~65 ms | Un hilo de CPU, PyTorch |
+| Diferencia ONNX frente a PyTorch | < 5e-7 | En probabilidad |
 
-La mejora sobre smart-turn-uz es de +0.110 (intervalo del 95 %: +0.098 a +0.123).
-
-Deteccion de finales reales de turno con una tasa fija de turnos inacabados clasificados erroneamente como finalizados:
-
-| Turnos inacabados clasificados como finalizados | smart-turn-uz | smart-turn-uz-v1 | Umbral de smart-turn-uz-v1 |
-|---|---|---|---|
-| 5 % | 27 % de finales | 50 % de finales | 0.84 |
-| 10 % | 41 % de finales | 66 % de finales | 0.74 |
-
-Nota del autor: el modelo base obtiene 0.822 en su propio conjunto de test, con una definicion distinta de fin de turno; smart-turn-uz-v1 no se ha evaluado en ese conjunto. La latencia es de unos 65 ms por peticion en un hilo de CPU en PyTorch, igual que el modelo base.
+Los archivos experimentales mix50 y mix25 alcanzan AUC 0,895 y 0,870 respectivamente en las llamadas de dos canales del test propio, frente a 0,902 del modelo principal. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo es de ~8 millones de parametros y esta pensado para ejecucion en CPU.
-- GPU recomendadas: no disponibles; no se documenta entrenamiento ni inferencia en GPU. Cualquier GPU consumer moderna (por ejemplo RTX 4090) es sobradamente suficiente por tamano, pero no hay datos publicados.
-- Cabe en GPU consumer: si, por tamano (~8M parametros), aunque el caso de uso documentado es CPU.
-- Opciones de despliegue: PyTorch (`smart_turn.py` con `state_dict`) y ONNX Runtime con `CPUExecutionProvider`; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de audio.
-- Latencia y throughput: ~65 ms por peticion en un solo hilo de CPU en PyTorch; no se publica throughput agregado.
+- VRAM estimada: no disponible de forma explicita; con 8 millones de parametros en float32 el modelo ocupa del orden de decenas de MB, por lo que cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no se especifican; el modelo esta pensado para ejecucion en CPU (ONNX Runtime con CPUExecutionProvider) y no requiere GPU.
+- Cabe en GPU consumer: si, practicamente en cualquier tarjeta, aunque el caso de uso declarado es CPU.
+- Opciones de despliegue: PyTorch (`smart_turn.py` con `SmartTurn` y `state_dict`), ONNX Runtime; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de audio.
+- Latencia y throughput: aproximadamente 65 ms por peticion en un solo hilo de CPU en PyTorch, igual que el modelo base. El throughput no se ha publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AUC (test propio) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| smart-turn-uz-v1 | ~8M | 8 s de audio | 0.900 | BSD 2-Clause | Hugging Face (PyTorch + ONNX) |
-| gurinbaev/smart-turn-uz | ~8M | 8 s de audio | 0.790 (test de este modelo) / 0.822 (test propio) | BSD 2-Clause | Hugging Face (PyTorch) |
-| pipecat-ai/smart-turn-v3 (v3.2) | ~8M | 8 s de audio | 0.615 (test de este modelo) | BSD 2-Clause | Hugging Face (multilingue) |
+| Modelo | Parametros | Contexto | AUC en test propio | AUC en test del base | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| smart-turn-uz-v1 (este modelo) | ~8 M | 8 s de audio | 0,900 | 0,800 | BSD-2-Clause | Hugging Face, PyTorch y ONNX |
+| gurinbaev/smart-turn-uz | ~8 M | 8 s de audio | no disponible | 0,822 | no disponible | Hugging Face, PyTorch |
+| pipecat-ai/smart-turn-v3 (v3.2) | ~8 M | 8 s de audio | no disponible | no disponible | no disponible | Hugging Face |
+
+El autor advierte explicitamente de que este modelo no ha demostrado ser mejor que smart-turn-uz: en el test del modelo base obtiene 0,800 frente a 0,822, y en el test propio del modelo nuevo la comparacion no se ha publicado de forma equitativa. La recomendacion del autor es probar ambos sobre llamadas propias antes de elegir.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado solo con llamadas telefonicas, mayoritariamente en uzbeko con palabras rusas intercaladas; el habla completamente en ruso no se evaluo por separado.
-- La definicion de "end" es que otro hablante tome la palabra en una conversacion humana, lo que se aproxima pero no coincide exactamente con el momento en que un agente de voz deberia responder.
-- Las etiquetas son automaticas y por tanto ruidosas, lo que introduce incertidumbre en el rendimiento real.
-- Los backchannels se excluyeron del entrenamiento, igual que en el modelo base; el modelo solo distingue "terminado o no".
-- Los umbrales difieren de los del modelo base: no se debe reutilizar 0.7 sin validarlo sobre las llamadas propias.
-- Los datos de entrenamiento y test son privados y no se comparten, lo que limita la reproducibilidad de las cifras.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y negativos en la clasificacion.
-- Licencia BSD 2-Clause: permite uso comercial con atribucion y conservacion del aviso de copyright; no se documentan restricciones adicionales.
+- El modelo no ha demostrado superioridad sobre su modelo base; en el test de smart-turn-uz rinde peor (0,800 frente a 0,822).
+- Los umbrales de decision difieren de los del modelo base: no se debe reutilizar 0,7 sin validar sobre llamadas propias.
+- Las etiquetas de entrenamiento son automaticas, no revisadas manualmente, lo que introduce ruido en la supervision.
+- La mayor parte de los datos de entrenamiento y test son grabaciones mono con ruido de linea inyectado; el rendimiento en llamadas reales de dos canales puede diferir.
+- Solo cubre uzbeko y ruso; no hay evidencia de rendimiento en otras lenguas.
+- Requiere alimentar unicamente el canal del interlocutor y respetar el formato (mono, 16 kHz, float32 en [-1, 1]); audio de 8 kHz debe reescalarse y el de banda ancha filtrarse paso bajo antes.
+- La version ONNX no incluye la extraccion de caracteristicas en el grafo, por lo que es obligatorio calcular las caracteristicas log-mel con `smart_turn.py`.
+- Licencia BSD-2-Clause: permisiva para uso comercial, con obligacion de conservar el aviso de copyright y la clausula de exencion de responsabilidad.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea en pausas ambiguas, solapamientos y backchannels, casos que el entrenamiento excluye deliberadamente.
+- Los archivos mix50 y mix25 son experimentales y no se han evaluado en el test del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/risqaliyevds/smart-turn-uz-v1
+- Hugging Face: https://huggingface.co/risqaliyevds/smart-turn-uz-v1
 - Modelo base: https://huggingface.co/gurinbaev/smart-turn-uz
-- Modelo original Smart Turn v3: https://huggingface.co/pipecat-ai/smart-turn-v3
+- Modelo original: https://huggingface.co/pipecat-ai/smart-turn-v3

@@ -2,131 +2,137 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-FLARE es un paquete de inferencia listo para ejecutar del modelo oficial `deepseek-ai/DeepSeek-V4.1-Flash-1017` de DeepSeek-AI, publicado por JMNI-Labs. No se trata de un modelo entrenado desde cero, sino de una exportación empaquetada y optimizada para su despliegue distribuido sobre clústeres de hosts NVIDIA GB10 (DGX Spark / ASUS GX10, SM121, RoCE), empleando el runtime hyperflare-inference de NVIDIA. El repositorio ofrece dos variantes de paralelismo tensorial: TP6 (seis hosts) y TP4 (cuatro hosts).
+DeepSeek-V4.1-Flash-1017-FLARE es un empaquetado listo para ejecutar del modelo oficial `deepseek-ai/DeepSeek-V4.1-Flash-1017` de DeepSeek-AI, exportado por JMNI-Labs con el runtime `hyperflare` de NVIDIA para clústeres de GB10 (DGX Spark y ASUS GX10, arquitectura SM121 con RoCE). No es un modelo nuevo: es una distribución cuantizada y particionada en tensor-parallel (TP) que permite servir el modelo base sobre hardware de escritorio de NVIDIA en configuraciones de 3, 4 o 6 nodos.
 
-El paquete incorpora optimizaciones concretas de prefill con sharding por filas (row-sharded prefill y row-sharded prefill attention), además de un stack de decodificación especulativa MTP con hasta cinco borradores y verificación adaptativa (alpha 0,75). El objetivo es permitir servir un modelo de gran tamaño y capacidades multimodales (pipeline image-text-to-text) en hardware de borde para centro de datos compacto, con un rendimiento agregado que escala hasta 401,4 tok/s en TP6 con 16 peticiones concurrentes.
+El paquete incluye sharding por filas de prefill y de atención, cuantización NVFP4 del draft head, muestreo con vocabulario paralelo y decodificación especulativa con MTP adaptativo (hasta cinco borradores). El pipeline declarado es `image-text-to-text`, lo que indica que el modelo base es multimodal, y la licencia es MIT, heredada del modelo original.
 
-La relevancia actual radica en que demuestra la viabilidad de ejecutar modelos tipo DeepSeek de última generación en flotas de DGX Spark interconectadas por RoCE, con capacidades de KV cache de hasta 24,9 millones de tokens en TP6 y 30,7 millones en TP4. La licencia es MIT, heredada del modelo base, lo que facilita su uso comercial, aunque las condiciones prácticas de despliegue dependen del runtime hyperflare y del hardware específico.
+Su relevancia radica en que demuestra que un modelo de escala frontier puede servirse con latencias y throughputs competitivos (hasta 547,3 tok/s en `8K × C32` y prefill de 11.385 tok/s a 128K en TP4) sobre cuatro nodos GB10, sin GPU de centro de datos. La versión recomendada es la rama `gb10-tp4`, con alternativas `gb10-tp3` y `gb10-tp6`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base DeepSeek-V4.1-Flash-1017); paquete de inferencia con paralelismo tensorial TP4/TP6 sobre hyperflare |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 245K tokens verificados en prueba needle; KV cache de 24.918.144 tokens (TP6) y 30.772.736 tokens (TP4) por GPU |
-| Tipos de cuantizacion | MXFP4 (tag `mxfp4`); compresión de escala de expertos CSF (Local Inference Lab) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos del modelo base no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 128K evaluados en benchmarks del paquete; contexto máximo del modelo base no disponible |
+| Tipos de cuantizacion | MXFP4 (tag del repo), NVFP4 para draft head, CSF expert-scale compression |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Paquete hyperflare (491 GB en TP6, 481 GB en TP4); no se especifica safetensors/GGUF |
-| Pipeline | image-text-to-text (multimodal) |
+| Formato de pesos | Paquetes propietarios de hyperflare; no se indica safetensors ni GGUF |
+| Tamano del repo | 1935,5 GB |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 |
+| Pipeline | image-text-to-text |
 | Hardware objetivo | GB10 (DGX Spark / ASUS GX10, SM121, RoCE) |
-| Prefill chunk | 6.144 (TP6) / 8.192 (TP4) |
-| Decodificacion especulativa | MTP hasta 5 borradores, verificación adaptativa alpha 0,75 |
+| Topologias | TP3 (3 nodos, 478 GiB), TP4 (4 nodos, 483 GiB, recomendada), TP6 (6 nodos, 491 GB) |
+| Prefill chunk | TP3: 6.144; TP4: 8.192; TP6: 12.288 tokens |
+| Concurrencia de imagen | 4 (TP3 y TP4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1017, desarrollado por DeepSeek-AI y publicado con licencia MIT. No se dispone en la información proporcionada de detalles sobre el número de parámetros, la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada imagen y texto.
+El repositorio no documenta la arquitectura interna del modelo base DeepSeek-V4.1-Flash-1017 (número de capas, dimensiones, mecanismo de atención o si emplea MoE). Lo que sí detalla es la arquitectura de despliegue: exportación con `hyperflare` para SM121, sharding por filas de prefill y de atención sobre RoCE, cuantización NVFP4 del draft head, muestreo con vocabulario paralelo y decodificación especulativa MTP con capacidad de 192 tokens y presupuesto de grafo de 80 (151 grafos, 74,74–74,76 GiB fijos por rango en TP4). El paquete TP4 se exportó con `--mtp-only --speculative-token-capacity 192 --speculative-graph-budget 80` y se sirve con `--mtp-adaptive-verification-alpha 1.0`.
 
-El repositorio FLARE no entrena el modelo, sino que lo empaqueta para inferencia distribuida. Las innovaciones técnicas destacables son: prefill con sharding por filas y atención de prefill con sharding por filas (contribuciones de FujitsuPolycom, issues #282–#284), gather de rutas (#284), y una rama de lectura anticipada de Engram en disco (#267, incluida pero desactivada en las mediciones). El paquete usa compresión de escala de expertos CSF de Local Inference Lab y sigue los ajustes del paquete de referencia `DeepSeek-V4.1-Flash-1017-FLARE@gb10`. La decodificación especulativa MTP con verificación adaptativa es parte del stack de serving.
+No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO. La model card menciona un componente denominado Engram en RAM para la variante TP6, sin más detalles. Tampoco se especifica qué innovaciones arquitectónicas introduce el modelo base respecto a versiones anteriores de DeepSeek.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: pipeline image-text-to-text, admite entradas de imagen y texto.
-- Decodificación especulativa MTP con hasta cinco borradores y verificación adaptativa (alpha 0,75), orientada a reducir latencia en generación.
-- Procesamiento de contexto largo: prueba needle superada con 245K tokens; KV cache de hasta 24,9M tokens en TP6 y 30,7M en TP4.
-- Serving concurrente: probado limpio con 1, 4, 8, 16 y 32 peticiones concurrentes sin fuga de tokens entre peticiones.
-- Despliegue distribuido multi-host con paralelismo tensorial TP4 y TP6 sobre GB10 y RoCE.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, visión o audio específicos: solo se confirma el pipeline image-text-to-text; no se detallan modos adicionales.
+- Generación de texto y razonamiento multimodal (pipeline image-text-to-text).
+- Procesamiento de imágenes con concurrencia de 4 en TP3 y TP4.
+- Tool calling con integridad DSML en streaming (corrección `#685` del runtime v0.6.2+).
+- Salidas estructuradas y gramáticas de herramientas con paradas de cadena (corrección `#814`).
+- Decodificación especulativa MTP adaptativa con hasta cinco borradores.
+- Determinismo verificado: 24/24 con KL 0.0000 en las pruebas del paquete.
+- Soporte de contexto largo: evaluado hasta 128K sin degradación apreciable en TP4 (349,0 tok/s de media en 6 contextos a 128K).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Serving de un modelo multimodal de gran tamaño en flotas de DGX Spark: el paquete TP4/TP6 permite desplegar DeepSeek-V4.1-Flash-1017 en cuatro o seis hosts GB10 interconectados por RoCE, adecuado para laboratorios con hardware de borde para centro de datos compacto.
-- Procesamiento de documentos largos con imágenes: gracias a la ventana de contexto verificada de 245K tokens y al pipeline image-text-to-text, puede ingerir informes extensos con figuras y responder preguntas sobre su contenido.
-- Atención al cliente automatizada multi-turno: con KV cache de decenas de millones de tokens y concurrencia probada hasta 32 peticiones, soporta conversaciones largas y muchas sesiones simultáneas en un solo clúster.
-- Generación de código en producción: el paquete reporta un pico de coding de 118,0–122,9 tok/s en TP6 y 98,7–100,8 en TP4 en petición única, adecuado para asistentes de código de baja latencia.
-- Investigación en inferencia distribuida: sirve como banco de pruebas reproducible para medir prefill, decode y escalado de concurrencia en clústeres GB10 con hyperflare.
-- Análisis de imágenes médicas o industriales con texto: el pipeline image-text-to-text permite combinar descripción visual y razonamiento textual en un mismo modelo, útil en entornos con hardware local.
-- Evaluación de calidad y alineación: los scripts `recipe/first_token_probe.py`, `recipe/teacher_forced_nll.py` y `recipe/concurrency_probe.py` permiten validar fidelidad respecto al modelo oficial antes de producción.
+- Inferencia multimodal en clúster de escritorio: servir un modelo image-text-to-text de gran escala sobre 4 GB10 con RoCE, útil para laboratorios que quieren evaluar modelos frontier sin acceso a H100 o A100.
+- Atención al cliente con contexto largo: el paquete TP4 mantiene 349 tok/s de media a 128K con 6 contextos concurrentes, lo que permite conversaciones multi-turno con historial extenso y documentos adjuntos.
+- Generación de código en producción: el soporte de tool calling con integridad DSML y salidas estructuradas permite integrarlo en pipelines de CI/CD y agentes de código; el benchmark Coding Peak reporta 118,6 tok/s de mediana y 126,1 de máximo.
+- Procesamiento por lotes de documentos e imágenes: con concurrencia de imagen 4 y prefill de 11.385 tok/s a 128K, es adecuado para ingesta masiva de PDFs o capturas con extracción estructurada.
+- Agentes multi-paso: la decodificación especulativa MTP adaptativa y el tool calling permiten bucles de razonamiento con múltiples llamadas a herramientas manteniendo latencia baja en C8–C32.
+- Evaluación comparativa de cuantizaciones: el paquete incluye métricas de NLL teacher-forced (−1,4525 frente a −1,4557 de referencia) que permiten medir la pérdida de calidad de la cuantización MXFP4/NVFP4 en tareas propias.
+- Despliegue en clústeres de 3 nodos: la variante TP3 alcanza 8.999 tok/s de prefill a 128K con el 75% del hardware de TP4, útil cuando el presupuesto de nodos es limitado.
 
 ## Benchmarks y rendimiento
 
-Decode agregado (tok/s) en TP6, GB10 con un enlace 200G por host vía switch, RoCE, techo GPU 2350 MHz, temperatura 1, salidas de 2.048 tokens, celdas de 20 s:
+Resultados del paquete TP4 (`gb10-tp4-202612010555`, 4 GB10, RoCE, 2350 MHz, LIL Bench 0.8.0, temperatura 1, salidas de 2.048 tokens):
 
-| TP6 | C1 | C2 | C4 | C8 | C16 |
-|---|---:|---:|---:|---:|---:|
-| 8K | 78,2 | 117,3 | 185,6 | 273,7 | 401,4 |
-| 16K | 76,8 | 124,0 | 183,9 | 278,7 | 400,6 |
-| 32K | 76,3 | 114,4 | 177,5 | 263,8 | 398,0 |
-| 64K | 76,4 | 122,1 | 182,9 | 261,4 | 391,1 |
-| 128K | 72,6 | 114,0 | 182,9 | 257,1 | 379,0 |
+| Metrica | Valor |
+|---|---|
+| Decode `8K × C32` | 547,3 tok/s |
+| Decode `64K × C16` | 356,9 tok/s |
+| Decode `128K × C16` | 355,7 tok/s (media 6 ctx: 349,0) |
+| Decode `C8` | 252,4 pico / 245,7 media |
+| Decode `C4` | 182,5 pico / 177,5 media |
+| Decode `C2` | 124,8 pico / 120,8 media |
+| Decode `C1` | 78,6 (128K) / 75,4 media |
+| `tetris_bench` | 128,17 avg / 134,49 high / 127,17 mediana |
+| Coding Peak | 118,6 med / 119,9 mean / 126,1 max (α=1.0) |
+| Prefill 128K | 11.385 tok/s |
+| Prefill 8K | 9.996 tok/s (0,82 s) |
+| Needle 32K en frío | 2,833 s, PASS |
+| Determinismo | 24/24, KL 0.0000 |
+| NLL teacher-forced | −1,4525 (referencia −1,4557) |
 
-Decode agregado (tok/s) en TP4:
+Resultados del paquete TP3 (`gb10-tp3-202611301245`, 3 GB10):
 
-| TP4 | C1 | C2 | C4 | C8 | C16 |
-|---|---:|---:|---:|---:|---:|
-| 8K | 64,7 | 100,9 | 149,8 | 224,2 | 315,9 |
-| 16K | 68,7 | 99,1 | 142,6 | 210,5 | 312,3 |
-| 32K | 63,9 | 100,8 | 151,4 | 225,2 | 310,0 |
-| 64K | 64,5 | 102,5 | 147,9 | 231,0 | 313,0 |
-| 128K | 66,5 | 95,3 | 146,5 | 213,3 | 298,5 |
+| Metrica | Valor |
+|---|---|
+| Prefill 128K | 8.999 tok/s (14,28 s) |
+| Prefill 64K | 8.983 tok/s (7,17 s) |
+| Needle 32K en frío | 3,495 s (8.747 tok/s), PASS |
+| Decode C16 | 263,1 avg / 268,0 pico |
+| Decode C1 | 55,1 tok/s (42,53 ms/rd) |
+| Coding Peak | 86,7 mediana / 91,1 máximo |
+| KV cache | 3,87M tokens con `--memory-limit=-8GiB`; hasta ~8,6–9,8M con `-4GiB`/`-3GiB` |
 
-Prefill (tok/s):
+Mejoras del runtime v0.6.2+ sobre el mismo paquete TP4: +2,8% en C32, +2,8% en 5× Coding Peak, +3,0% en C16, y capacidad de snapshot de prefix-cache 2,47× mayor (7.444 frente a 3.013 slots con `--memory-limit=-8GiB`). Un re-export completo sobre v0.6.2+ regresó un 4–6% en decode `b=1..32`, por lo que se recomienda mantener el core del 2026-12-01 con el runtime nuevo.
 
-| Prefill | 8K | 16K | 32K | 64K | 128K |
-|---|---:|---:|---:|---:|---:|
-| TP6 (este repo) | 5.256 | 5.824 | 6.260 | 6.427 | 6.154 |
-| TP4 (este repo) | 5.423 | 5.375 | 5.556 | 5.641 | 5.679 |
-| TP6 anterior sin row sharding | 4.278 | 4.969 | 4.985 | 5.221 | 5.055 |
-| gb10 TP4 oficial | 4.484 | 4.671 | 4.927 | 4.977 | 4.872 |
-
-Calidad y corrección: pico de coding en petición única (mediana) TP6 118,0–122,9 tok/s y TP4 98,7–100,8 tok/s; el paquete oficial gb10 midió 107,3 en la misma flota. Primera distribución de token sobre 24 prompts fijos frente al paquete oficial gb10 TP4: TP6 top-1 21/24 con KL media 0,051 nats; TP4 21/24 con 0,059. NLL forzado por profesor sobre 6 pasajes: TP6 −1,4562, TP4 −1,4461, oficial gb10 −1,4557.
+No hay resultados de MMLU, HumanEval, GSM8K ni benchmarks académicos estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- Cuatro hosts GB10 (TP4) o seis hosts GB10 (TP6) con agentes hyperflare emparejados y RoCE entre ellos (un enlace 200G por host vía switch en las mediciones).
-- Runtime hyperflare desde main `a5b3b2b0` o posterior; los paquetes se sirvieron y midieron solo en esa build (main `a5b3b2b0` + #282–#284 + #267 + cambio local en la reserva de host de GPU integrada). No probado con main `70069281`.
-- TP6 mantiene las tablas Engram en RAM (31,6 GiB por host); TP4 las lee de disco.
-- Tamaño del paquete: 491 GB (TP6) y 481 GB (TP4).
-- VRAM estimada para inferencia: no disponible de forma desagregada; el KV cache por GPU es de 24.918.144 tokens (TP6, Engram en RAM, `--memory-limit=112.9G`) y 30.772.736 tokens (TP4, Engram en disco, `--memory-limit=-2G`), con reserva de host de 3,5 GiB en la build propia frente a los 6,1 GiB de la build estándar.
-- No cabe en GPU de consumo (RTX 4090, etc.); requiere GB10 en clúster.
-- Despliegue mediante el cliente `flare orbit run` con `--cluster six-sparks` (TP6) y los parámetros indicados en la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: tiempo hasta el primer token de 42,4 s en prueba needle fría de 245K tokens en TP6.
-- Configuración obligatoria: `--scheduler-checkpoint-extra-work-fraction 0` para evitar bloqueos de 37–110 s antes del primer token (issue upstream #292).
+- VRAM: TP4 requiere 4 nodos GB10 con 74,74–74,76 GiB fijos por rango; TP3, 3 nodos; TP6, 6 nodos. El repo completo ocupa 1935,5 GB.
+- GPU: exclusivamente GB10 (DGX Spark / ASUS GX10, SM121). No hay soporte documentado para A100, H100 ni RTX 4090.
+- No cabe en GPU de consumo convencional: requiere clúster de 3 a 6 nodos GB10 conectados por RoCE sobre enlace de 200G por host.
+- Despliegue: runtime `hyperflare` de NVIDIA (v0.6.2+ recomendado) con `hyperflare-recipes` y FlashInfer `b12x`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks. Destacan 0,82 s de prefill a 8K, 2,833 s en needle 32K en frío y 42,53 ms por ronda en C1 con TP3.
+- Memoria KV: dimensionable en tiempo de carga con `--memory-limit` (~1,18M tokens KV por GiB en TP3).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-FLARE (este repo) | no disponible | 245K verificado; KV 24,9M/30,7M tokens | Decode TP6 hasta 401,4 tok/s agregado; prefill hasta 6.427 tok/s | MIT | Hugging Face, dos ramas TP4/TP6 |
-| DeepSeek-V4.1-Flash-1017-FLARE@gb10 (Local Inference Lab) | no disponible | no disponible | Referencia de calidad; prefill gb10 TP4 oficial 4.484–4.977 tok/s | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1017-abliterated-FLARE (JMNI-Labs) | no disponible | no disponible | no disponible | MIT | Hugging Face, repo con gating |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (oficial) | no disponible | no disponible | Referencia base | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1017-FLARE (TP4) | No disponible | 128K evaluados | 547,3 tok/s en 8K×C32; prefill 11.385 tok/s a 128K | MIT | Hugging Face, 4 GB10 |
+| DeepSeek-V4.1-Flash-1017 (base) | No disponible | No disponible | No disponible | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1017-FLARE (TP3) | No disponible | 128K evaluados | 263,1 tok/s en C16; prefill 8.999 tok/s a 128K | MIT | Hugging Face, 3 GB10 |
+| DeepSeek-V4.1-Flash-1017-abliterated-FLARE | No disponible | No disponible | No disponible | No disponible (repo con acceso restringido) | Hugging Face, gated |
+
+No se dispone de datos de benchmarks de los modelos comparables ni de alternativas de otros fabricantes en la misma categoría dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la model card; aplican las limitaciones generales del modelo base DeepSeek-V4.1-Flash-1017.
-- El paquete solo se ha probado en la build de runtime hyperflare main `a5b3b2b0` + #282–#284 + #267 + cambio local de reserva; cargar con main `70069281` no ha sido probado, aunque comparte ABI de proxy RoCE (14).
-- Requiere pasar `--scheduler-checkpoint-extra-work-fraction 0`; con el valor por defecto (0,05) los prompts nuevos se bloquean 37–110 s antes del primer token (issue #292).
-- TP4 es un 6–8% más lento que el paquete oficial gb10 en coding de petición única; la causa no está aislada.
-- Las comparativas con paquetes anteriores son de stack combinado (versión de motor, row-shard, read-ahead y ajustes de exportación difieren), por lo que no aíslan el efecto de cada cambio.
-- La rama de lectura anticipada de Engram en disco (#267) está incluida pero desactivada en todas las mediciones.
-- Dependencia de hardware muy específico (GB10, RoCE, cuatro o seis hosts); no desplegable en GPU convencionales.
-- Idiomas soportados no declarados; el pipeline multimodal no detalla cobertura lingüística.
-- La licencia MIT del modelo base permite uso comercial, pero el despliegue práctico depende del runtime hyperflare y de sus propias condiciones.
-- Cero descargas y cero likes en el momento de la consulta; sin validación comunitaria independiente.
+- El paquete está acoplado a hardware GB10 (SM121) y al runtime `hyperflare`; no es portable a otras GPU sin re-exportación.
+- El modelo base es multimodal image-text-to-text, pero no se documentan los idiomas soportados ni sesgos conocidos.
+- Riesgo de alucinación: no evaluado en la información disponible; los benchmarks publicados miden throughput, determinismo y NLL, no calidad factual.
+- La cuantización MXFP4 y NVFP4 introduce una pérdida medible de calidad (NLL −1,4525 frente a −1,4557 de referencia), aunque pequeña.
+- La licencia MIT del paquete no exime de verificar la licencia y condiciones de uso del modelo base DeepSeek-V4.1-Flash-1017.
+- El runtime v0.6.2+ mejora el rendimiento, pero un re-export completo sobre esa versión regresó un 4–6% en decode `b=1..32`; hay que mantener la combinación core 2026-12-01 + runtime nuevo.
+- La variante abliterated (WARMIND-1017 v1.1) es un repositorio separado y con acceso restringido; no forma parte de este paquete.
+- El repositorio tiene 0 descargas y 4 likes en el momento de la consulta; es un empaquetado reciente con poca validación comunitaria.
+- Diferencias del 5–10% entre celdas adyacentes de los benchmarks están dentro del ruido entre ejecuciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE
+- Repositorio Hugging Face: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Variante abliterada (gated): https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-abliterated-FLARE
-- Paquete de referencia Local Inference Lab: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10
-- Runtime hyperflare-inference: https://github.com/NVIDIA/hyperflare-inference
-- Rama TP6: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10-tp6
+- Variante abliterated: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-abliterated-FLARE
+- Referencia de empaquetado: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10
+- Runtime hyperflare: https://github.com/NVIDIA/hyperflare-inference
+- Recetas hyperflare: https://github.com/local-inference-lab/hyperflare-recipes
+- FlashInfer b12x: https://github.com/local-inference-lab/flashinfer
 - Rama TP4: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10-tp4
+- Rama TP3: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10-tp3
+- Rama TP6: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10-tp6

@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Qwen3.5-4B-cxr-decision es un modelo de decisión derivado de `unsloth/Qwen3.5-4B`, desarrollado por towardsinnovationlab. No es un modelo generativo de propósito general, sino un clasificador calibrado que recibe una radiografía de tórax pediátrica y devuelve probabilidades para tres clases: normal, neumonía bacteriana y neumonía viral. Se ha entrenado con Unsloth `FastDecisionModel` sobre una base Qwen3.5-4B cuantizada en 4 bits, añadiendo adaptadores LoRA de rango 16 y una cabeza de decisión con temperaturas calibradas.
+Qwen3.5-4B-cxr-decision-gguf es un modelo de decisión multimodal especializado en radiografías de tórax pediátricas, publicado por towardsinnovationlab. Se construye sobre `unsloth/Qwen3.5-4B` mediante un ajuste fino con LoRA (r=16) sobre la base cuantizada a 4 bits y una cabeza de decisión con temperaturas calibradas. El resultado se ha fusionado y exportado a GGUF Q8_0, junto con el componente de visión (`mmproj`) necesario para procesar imágenes.
 
-El modelo parte de una arquitectura transformer multimodal (Qwen3.5-4B, con capacidades de visión) y reutiliza su torre visual para procesar imágenes de 512 píxeles. El repositorio publicado es una conversión a GGUF Q8_0 que incluye el proyector multimodal (`mmproj`) y las temperaturas de calibración, pensada para builds de llama.cpp con soporte de decision model (b11443 o superior).
+El modelo no genera texto libre: expone una API de decisión estructurada (endpoint `/v1/systemone` en llama.cpp) que devuelve probabilidades calibradas para tres clases —normal, neumonía bacteriana y neumonía viral— ante una radiografía de tórax pediátrica. La calibración se realizó mediante Temperature Scaling sobre el conjunto de validación.
 
-Su relevancia es acotada y experimental: demuestra un flujo de trabajo de fine-tuning con Unsloth sobre un modelo base reciente para tareas de clasificación médica, pero el propio autor lo restringe a investigación y educación. No es un dispositivo médico y no debe usarse para diagnóstico ni decisiones de tratamiento.
+Su relevancia radica en que empaqueta un pipeline médico de clasificación de imágenes en un único artefacto GGUF ejecutable con llama.cpp en local o en la nube (incluido Google Colab), sin requerir Unsloth ni cargar por separado el modelo base. Los metadatos del Hub indican 4.237.797.892 parámetros totales y un repositorio de 4,9 GB. La licencia declarada es Apache 2.0, aunque el dataset de entrenamiento (Kaggle Chest X-Ray Images) tiene sus propias condiciones de uso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con cabeza de decisión y adaptadores LoRA |
-| Parámetros totales | 4.237.797.892 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF Q8_0 (publicado); base entrenada en 4 bits |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con `mmproj`); adaptadores LoRA en el repo hermano |
+| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con cabeza de decisión y componente de visión (`mmproj`) |
+| Parametros totales | 4.237.797.892 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 2048 tokens (valor usado en el ejemplo de `llama-server`; no se especifica el máximo del modelo base) |
+| Tipos de cuantizacion | GGUF Q8_0 (modelo y `mmproj`) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (`model-Q8_0.gguf`, `mmproj-Q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `unsloth/Qwen3.5-4B`, un transformer multimodal con torre visual. Sobre esa base se aplica un fine-tuning con LoRA de rango 16 manteniendo el modelo base en 4 bits, y se añade una cabeza de decisión con temperaturas calibradas que produce probabilidades por clase en lugar de texto libre. La inferencia se realiza mediante `FastDecisionModel.predict(..., images=[image])` en el repo de adaptadores, o mediante llama.cpp en la versión GGUF.
+El modelo parte de `unsloth/Qwen3.5-4B` y aplica un ajuste fino con LoRA de rango 16 sobre la base cuantizada a 4 bits, añadiendo una cabeza de decisión con temperaturas calibradas. Posteriormente, los pesos LoRA se fusionan con los pesos preentrenados originales y se exportan a GGUF Q8_0, incluyendo la cabeza de decisión, el componente de visión y los parámetros de calibración. La inferencia se realiza con llama.cpp (build b11443 o superior con soporte de modelos de decisión multimodales).
 
-Los datos de entrenamiento provienen del dataset de Kaggle `paultimothymooney/chest-xray-pneumonia`, con radiografías pediátricas anteroposteriores de niños de 1 a 5 años. Las etiquetas se derivan de los nombres de fichero, la validación se separa por paciente, la muestra de entrenamiento se balancea a 900 imágenes y las imágenes se redimensionan a 512 píxeles. No se documentan en la información disponible el número de tokens, la composición detallada del dataset ni el uso de RLHF o DPO.
+El entrenamiento utiliza el dataset público Chest X-Ray Images (Pneumonia) de Kaggle, con 5.856 imágenes pediátricas de tórax. Se seleccionó una muestra balanceada: 900 imágenes de entrenamiento (300 por clase: normal, neumonía bacteriana y neumonía viral), 150 de validación (50 por clase) y 624 de test (234 normal, 242 bacteriana, 148 viral). Las imágenes se convirtieron a RGB y se redimensionaron a un máximo de 512 píxeles preservando la relación de aspecto. La calibración de probabilidades se hizo con Temperature Scaling sobre el conjunto de validación. No se mencionan datos sobre número de tokens de entrenamiento, RLHF ni DPO.
 
 ## Capacidades
 
 - Clasificación de radiografías de tórax pediátricas en tres clases: normal, neumonía bacteriana y neumonía viral.
-- Salida de probabilidades calibradas por clase (no generación de texto libre).
-- Procesamiento de imágenes mediante la torre visual del modelo base, con entrada redimensionada a 512 píxeles.
-- Integración con llama.cpp a través del formato GGUF con `mmproj`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo en la información disponible.
+- Salida de probabilidades calibradas por clase mediante Temperature Scaling.
+- Procesamiento de imágenes a través del componente de visión (`mmproj-Q8_0.gguf`), con entrada en formato data URL Base64.
+- API de decisión estructurada (`/v1/systemone`) con `state`, `questions` (tipo `choice`, instrucciones y criterios) e `images`.
+- Soporte de contexto textual para describir el caso (`STATE`, p. ej. "Pediatric chest X-ray, anterior-posterior view, child aged 1 to 5 years").
+- No se documentan capacidades de generación de texto libre, tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- No se documenta modo de razonamiento (etiquetas think) ni otras modalidades (audio, vídeo).
 
 ## Casos de uso
 
-- Investigación en clasificación de neumonía pediátrica: el modelo sirve como referencia reproducible para comparar técnicas de fine-tuning con Unsloth sobre modelos multimodales en datasets públicos de radiografías.
-- Docencia y formación en IA médica: permite ilustrar el flujo completo de un decision model, desde el dataset de Kaggle hasta la calibración de probabilidades y la exportación a GGUF.
-- Prototipado de pipelines de triaje experimental: en entornos de laboratorio, se puede encadenar la salida de probabilidades con umbrales configurables para estudiar curvas de sensibilidad y especificidad.
-- Evaluación de calibración: las temperaturas calibradas permiten estudiar cómo se comportan las probabilidades del modelo frente a las etiquetas en distintos subconjuntos del dataset.
-- Benchmarking de despliegue en llama.cpp: el GGUF Q8_0 con `mmproj` sirve para medir latencia y throughput de modelos multimodales pequeños en hardware de consumo.
-- Reproducción de experimentos: el repo hermano de adaptadores LoRA permite reentrenar o ajustar la cabeza de decisión sobre el mismo dataset con fines de validación metodológica.
+- Triaje asistencial en entornos con recursos limitados: el modelo devuelve probabilidades calibradas para normal, bacteriana y viral, lo que permite priorizar casos con alta probabilidad de neumonía bacteriana en un flujo de revisión radiológica.
+- Segunda opinión en radiología pediátrica: integrado vía `/v1/systemone` en un sistema PACS o visor, ofrece una distribución de probabilidad que el radiólogo puede contrastar con su lectura.
+- Investigación y validación de pipelines médicos: al ser un GGUF ejecutable con llama.cpp, permite reproducir experimentos de clasificación en local o en Google Colab sin infraestructura GPU dedicada.
+- Docencia y formación: sirve para ilustrar diferencias radiológicas entre patrones normales, consolidación lobar focal (bacteriana) y patrón intersticial difuso bilateral (viral) mediante las salidas probabilísticas.
+- Prototipado de sistemas de alerta temprana: el endpoint estructurado facilita integrar la decisión en reglas de negocio (p. ej. umbral de probabilidad para derivar a revisión urgente).
+- Evaluación comparativa de modelos de decisión médica: al estar calibrado con Temperature Scaling, es adecuado como referencia para medir calibración (ECE, Brier) frente a clasificadores CNN tradicionales.
+- Despliegue en entornos sin conexión: el paquete GGUF Q8_0 con `mmproj` permite ejecutar inferencia en máquinas locales sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre las 624 imágenes de la carpeta de test oficial:
-
-| Métrica | Plain | Adjusted |
-|---|---|---|
-| Accuracy | 0.803 | 0.803 |
-| Balanced accuracy | 0.801 | 0.801 |
-| Pneumonia sensitivity | 0.964 | 0.964 |
-| Specificity | 0.812 | 0.812 |
-
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo GGUF ocupa 4,9 GB, por lo que la inferencia en Q8_0 requiere aproximadamente 5-6 GB de VRAM, incluyendo el proyector multimodal.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 6-8 GB de VRAM.
-- Opciones de despliegue: llama.cpp con soporte de decision model (build b11443 o superior); el repo de adaptadores usa `FastDecisionModel` de Unsloth.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio ocupa 4,9 GB en Q8_0 (modelo + `mmproj`); se requiere VRAM suficiente para cargar ambos ficheros, aproximadamente 5-6 GB en GPU, o uso de CPU con llama.cpp.
+- GPU recomendadas: no se especifican; por tamaño, cabría en GPUs consumer con 8 GB o más (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) sin necesidad de ellas.
+- Cabe en GPU consumer: sí, previsiblemente en modelos con 8 GB o más de VRAM en Q8_0; en GPUs con menos VRAM sería necesario recurrir a CPU o a cuantizaciones menores (no incluidas en el repositorio).
+- Opciones de despliegue: llama.cpp (build b11443 o superior) mediante `llama-server` con `--mmproj`; compatible con entornos locales y Google Colab. No se documenta soporte para vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de clasificación de radiografías ni con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-cxr-decision-gguf | 4.237.797.892 | 2048 (configurado en ejemplo) | Clasificación de radiografías pediátricas (3 clases) | apache-2.0 | GGUF Q8_0 en Hugging Face |
+| Qwen3.5-4B-cxr-decision (LoRA) | Base 4B + adaptador LoRA r=16 | no disponible | Igual que el anterior | apache-2.0 | Adaptador LoRA en Hugging Face; requiere cargar el modelo base y Unsloth |
+| unsloth/Qwen3.5-4B (base) | 4B | no disponible | Modelo multimodal generalista | no disponible en la información | Hugging Face |
+
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: el autor indica explícitamente que solo debe usarse para investigación y educación, y que no debe emplearse para diagnóstico ni decisiones de tratamiento.
-- Entrenado con un único dataset pediátrico de un solo centro, por lo que puede no generalizar a otras poblaciones, dispositivos o vistas radiológicas.
-- Las etiquetas se derivan de nombres de fichero, lo que puede introducir ruido o errores sistemáticos.
-- La muestra de entrenamiento es pequeña (900 imágenes balanceadas) y las imágenes se reducen a 512 píxeles, lo que limita la sensibilidad a hallazgos finos.
-- Riesgo de sesgo por la composición demográfica del dataset original (niños de 1 a 5 años de un único centro).
-- Licencia Apache 2.0 para el modelo, pero el dataset de Kaggle tiene su propia licencia que debe verificarse antes de cualquier reutilización.
-- No se documentan idiomas soportados ni comportamiento multilingüe.
-- El uso en producción requeriría validación externa, auditoría clínica y cumplimiento normativo, ninguno de los cuales está cubierto por este modelo.
+- Modelo especializado exclusivamente en radiografías de tórax pediátricas; no debe usarse con otras modalidades de imagen ni con poblaciones adultas sin validación previa.
+- Entrenado con una muestra pequeña y balanceada (900 imágenes de entrenamiento), lo que puede limitar la generalización a distribuciones distintas de las del dataset de Kaggle.
+- Riesgo de alucinación y de sobreconfianza: aunque las probabilidades están calibradas con Temperature Scaling, la calibración se realizó sobre un conjunto de validación de 150 imágenes.
+- No es un dispositivo médico ni sustituye el diagnóstico de un profesional sanitario; su uso clínico requeriría validación regulatoria adicional.
+- El dataset de entrenamiento (Chest X-Ray Images de Kaggle) tiene sus propias condiciones de uso que deben respetarse independientemente de la licencia Apache 2.0 del modelo.
+- No se documentan idiomas soportados ni capacidades multilingües.
+- Dependencia de una build reciente de llama.cpp (b11443 o superior) con soporte de modelos de decisión multimodales y del endpoint `/v1/systemone`; no es compatible con servidores de inferencia estándar que solo expongan APIs de chat o completions.
+- El contexto usado en el ejemplo es de 2048 tokens; no se especifica el máximo del modelo base ni el comportamiento con entradas más largas.
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a imágenes con artefactos, rotaciones o distintas técnicas de adquisición.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/towardsinnovationlab/Qwen3.5-4B-cxr-decision-gguf
-- Repo de adaptadores LoRA y cabeza de decisión: https://huggingface.co/towardsinnovationlab/Qwen3.5-4B-cxr-decision
+- Repositorio GGUF: https://huggingface.co/towardsinnovationlab/Qwen3.5-4B-cxr-decision-gguf
+- Adaptador LoRA: https://huggingface.co/towardsinnovationlab/Qwen3.5-4B-cxr-decision
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
 - Dataset de entrenamiento: https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia
+- llama.cpp: https://github.com/ggml-org/llama.cpp

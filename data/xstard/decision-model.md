@@ -2,101 +2,101 @@
 
 ## Resumen
 
-decision-model es un clasificador de texto experimental desarrollado por el usuario xstard. Se construye sobre el encoder mmBERT-small congelado (jhu-clsp/mmBERT-small, licencia MIT) al que se le añade una cabeza logística compartida para evaluar candidatos y un escalado de temperatura por tipo de tarea. El modelo está diseñado para el dominio de atención al cliente y trabaja en dos idiomas: ucraniano (uk) e inglés (en). Su propósito es resolver tareas de decisión estructurada sobre tickets: clasificación binaria sí/no (tipo "noul"), selección entre candidatos (tipo "choice") y puntuación ordinal (tipo "score").
+xstard/decision-model es un modelo de clasificación de texto experimental y bilingüe (ucraniano e inglés) desarrollado por el usuario xstard. Se trata de una adaptación parcial de mmBERT-small, un encoder multilingüe de la familia BERT, al que se ha añadido una cabeza logística compartida para candidatos y un escalado de temperatura por tipo de tarea. El modelo está diseñado para tareas de decisión estructurada en el dominio de atención al cliente, concretamente para clasificar tickets en tres tipos: noul (sí/no), choice (elección entre opciones) y score (puntuación en una escala de niveles).
 
-La relevancia de este modelo es limitada y muy acotada: se trata de un artefacto experimental con cero descargas y cero likes en el momento de la ficha, publicado en noviembre de 2026, y el propio autor declara explícitamente que no ofrece ninguna garantía de fiabilidad de propósito general. No es un modelo generativo ni un LLM conversacional, sino un clasificador pequeño y especializado cuya utilidad depende de un servicio FastAPI complementario (`/v1/systemone`) que no forma parte del repositorio.
-
-El interés técnico reside en su enfoque de evaluación: encoder congelado, pooling únicamente sobre los tokens de descripción del candidato y calibración mediante temperature scaling. Sin embargo, los propios datos del autor muestran fallos severos (recall cero en solicitudes de reembolso), por lo que debe tratarse como una prueba de concepto y no como un componente listo para producción.
+El modelo tiene un tamaño de repositorio de aproximadamente 0,1 GB, lo que sugiere un encoder pequeño (coherente con la variante small de mmBERT). Solo se adaptaron las últimas capas del encoder, mientras que las capas anteriores permanecen congeladas. La licencia es MIT y el modelo se distribuye con la etiqueta de "experimental", sin garantía de fiabilidad general. Su relevancia radica en que propone un enfoque ligero y desplegable para decisiones automáticas en soporte al cliente, con métricas de calibración (ECE, NLL) reportadas por tipo y idioma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (mmBERT-small congelado) con cabeza logística compartida para candidatos y temperature scaling por tipo |
-| Parametros totales | no disponible (el encoder base es mmBERT-small; el recuento exacto no se declara) |
+| Arquitectura | Encoder tipo BERT (mmBERT-small) con cabeza logística compartida y escalado de temperatura por tipo |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ucraniano (uk), inglés (en) |
+| Idiomas soportados | ucraniano (uk), ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (tamaño del repo: 0.0 GB) |
+| Formato de pesos | no disponible (repo de 0,1 GB; probablemente safetensors, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un encoder mmBERT-small congelado, identificado con la revisión `abc32620dd4f6ab06f5fbe905dc25f310618e09f`. Sobre las representaciones del encoder se aplica mean pooling restringido exclusivamente a los tokens de la descripción del candidato, y a continuación una cabeza logística compartida que produce la decisión. Se añade un escalado de temperatura específico por tipo de tarea para intentar mejorar la calibración de las probabilidades de salida.
+El modelo parte de mmBERT-small (jhu-clsp/mmBERT-small, revisión de encoder `abc32620dd4f6ab06f5fbe905dc25f310618e09f`), un encoder multilingüe basado en BERT. Sobre él se añade una cabeza logística compartida para candidatos y un escalado de temperatura específico por tipo de tarea. Solo se adaptaron las últimas capas del encoder; las capas anteriores se mantuvieron congeladas. Únicamente los tokens de descripción de candidatos se agrupan mediante mean pooling.
 
-No se detalla el volumen de tokens de entrenamiento ni la composición exacta del dataset. La model card menciona como fuente potencial el dataset bitext/Bitext-customer-support-llm-chatbot-training-dataset (licencia CDLA-Sharing-1.0), aunque los datos crudos y las claves no se suben al repositorio y la procedencia de anotaciones se conserva en un corpus local. El conjunto de test consta de 310 tickets con revisión semántica declarada por IA; se trata de un conjunto sintético revisado por IA, no de un benchmark anotado por humanos, y la atribución de la revisión es autodeclarada. No se realizó reentrenamiento guiado por test.
+El entrenamiento se realizó en el dominio de atención al cliente. El autor menciona como fuente de datos el dataset bitext/Bitext-customer-support-llm-chatbot-training-dataset (licencia CDLA-Sharing-1.0), aunque la procedencia de anotación se conserva en un corpus local y los datos brutos y claves no se suben al repositorio. No se detallan el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El conjunto de test consta de 314 tickets con revisión semántica declarada por IA (no es un benchmark anotado por humanos) y 156 familias bilingües independientes para la comparativa con la versión v1.
 
 ## Capacidades
 
-- Clasificación binaria sí/no sobre descripciones de candidatos (tipo "noul", devuelve P(yes)).
-- Selección entre candidatos múltiples (tipo "choice").
-- Puntuación ordinal con nivel esperado basado en cero (tipo "score").
-- Procesamiento bilingüe ucraniano/inglés en el dominio de atención al cliente.
-- Calibración mediante temperature scaling por tipo de tarea.
-- Integración prevista con un servicio FastAPI complementario (`/v1/systemone`).
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades de agente.
-- No dispone de visión, audio ni modo de pensamiento.
+- Clasificación de texto en tres tipos de tarea: noul (devuelve P(yes)), choice (selección entre opciones) y score (devuelve el nivel esperado con base cero).
+- Procesamiento bilingüe ucraniano e inglés.
+- Decisión estructurada en el dominio de atención al cliente (tickets, reembolsos, tono).
+- Salida probabilística calibrada mediante escalado de temperatura por tipo.
+- Integración con un servicio FastAPI companion (`/v1/systemone`).
+- No se reportan capacidades de generación de texto, razonamiento multi-paso, tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte con decisión binaria: el modelo puede evaluar si un ticket cumple un criterio predefinido (tipo "noul") y devolver P(yes), útil para enrutar automáticamente casos que requieren intervención humana frente a los que no.
-- Clasificación de intención entre opciones cerradas: con el tipo "choice" alcanza 0.935 de accuracy en inglés y 0.871 en ucraniano, lo que permite asignar tickets a una de varias categorías predefinidas en un flujo de atención al cliente.
-- Puntuación de prioridad o severidad: el tipo "score" devuelve un nivel ordinal esperado, aprovechable para ordenar colas de tickets por urgencia estimada, siempre que se acepte un MAE en torno a 0.63.
-- Filtrado previo en pipelines de soporte bilingüe: al cubrir ucraniano e inglés, puede actuar como primera capa de clasificación en operaciones que atienden ambos idiomas antes de derivar a modelos mayores.
-- Prototipado de sistemas de decisión con encoder congelado: sirve como referencia para experimentar con cabezas logísticas y calibración sobre mmBERT-small sin reentrenar el encoder.
-- Investigación sobre calibración: los valores de ECE y NLL publicados (por ejemplo, ECE 0.043 en uk/noul y 0.059 en en/choice) permiten estudiar el efecto del temperature scaling en clasificadores pequeños.
-- No debe emplearse para decisiones automáticas de reembolso: el propio autor documenta recall cero en las 21 solicitudes explícitas de reembolso por idioma.
+- Clasificación de tickets de soporte al cliente en ucraniano e inglés: el modelo puede etiquetar automáticamente consultas entrantes en las tres categorías (sí/no, elección, puntuación) usando la cabeza logística compartida, lo que permite enrutar tickets a colas especializadas con un coste computacional bajo.
+- Detección de solicitudes de reembolso: la tarea noul devuelve P(yes) para decidir si un ticket es una petición de reembolso; según la comparativa con v1, el F1 de reembolso sube de 0,363 a 0,687 en ucraniano y de 0,335 a 0,834 en inglés.
+- Evaluación de tono en interacciones: la tarea score devuelve un nivel esperado con base cero; el MAE de tono mejora de 0,601 a 0,432 en ucraniano y de 0,722 a 0,232 en inglés respecto a v1, lo que lo hace útil para monitorizar la calidad de respuestas de agentes.
+- Triage de opciones en formularios de soporte: la tarea choice (con precisión de 0,904 en ucraniano y 0,949 en inglés) permite seleccionar la opción correcta entre candidatos definidos por el sistema.
+- Servicio de decisión ligero en producción: al ser un encoder pequeño (repo de 0,1 GB) y exponerse mediante un servicio FastAPI (`/v1/systemone`), puede desplegarse en infraestructura modesta para decisiones en tiempo real.
+- Filtrado previo en pipelines de chatbots: el modelo puede actuar como clasificador de primera etapa para descartar o priorizar tickets antes de pasarlos a un LLM generativo, reduciendo costes de inferencia.
+- Evaluación comparativa de versiones: sus métricas por tipo e idioma (accuracy, macro F1, ECE, NLL, score MAE) permiten usarlo como referencia interna para validar nuevas iteraciones del propio modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 155 ejemplos por celda idioma/tipo:
+Resultados reportados por el autor en el conjunto de test (157 muestras por idioma y tipo):
 
 | Idioma/tipo | n | Accuracy | Macro F1 | ECE | NLL | Score MAE |
 |---|---:|---:|---:|---:|---:|---:|
-| uk/noul | 155 | 0.858 | 0.462 | 0.043 | 0.358 | — |
-| uk/choice | 155 | 0.871 | 0.870 | 0.086 | 0.435 | — |
-| uk/score | 155 | 0.555 | 0.539 | 0.082 | 0.925 | 0.629 |
-| en/noul | 155 | 0.865 | 0.464 | 0.043 | 0.384 | — |
-| en/choice | 155 | 0.935 | 0.935 | 0.059 | 0.290 | — |
-| en/score | 155 | 0.510 | 0.460 | 0.135 | 0.961 | 0.635 |
+| uk/noul | 157 | 0,688 | 0,687 | 0,066 | 0,640 | — |
+| uk/choice | 157 | 0,904 | 0,857 | 0,137 | 0,357 | — |
+| uk/score | 157 | 0,764 | 0,759 | 0,076 | 0,654 | 0,432 |
+| en/noul | 157 | 0,834 | 0,834 | 0,047 | 0,373 | — |
+| en/choice | 157 | 0,949 | 0,902 | 0,086 | 0,226 | — |
+| en/score | 157 | 0,834 | 0,817 | 0,046 | 0,438 | 0,232 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparativa con v1 en el mismo test nuevo (156 familias bilingües independientes):
+
+| Idioma | Refund F1 v1 → actual | Refund recall v1 → actual | Tone MAE v1 → actual |
+|---|---:|---:|---:|
+| uk | 0,363 → 0,687 | 0,026 → 0,731 | 0,601 → 0,432 |
+| en | 0,335 → 0,834 | 0,000 → 0,769 | 0,722 → 0,232 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el encoder base es mmBERT-small, lo que sugiere un modelo pequeño, pero no se declara el recuento de parámetros ni el tamaño de los pesos (repo de 0.0 GB).
+- VRAM estimada para inferencia: no disponible de forma explícita; con un repositorio de 0,1 GB y arquitectura encoder small, la inferencia en fp32 ocuparía previsiblemente menos de 1 GB, pero no se confirma en la información proporcionada.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente sí dado el tamaño del encoder base, pero no confirmado por el autor.
-- Opciones de despliegue: el autor indica un servicio FastAPI complementario (`/v1/systemone`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente, aunque el tamaño del repositorio sugiere que cabría en GPUs de consumo; no se especifican modelos concretos.
+- Opciones de despliegue: servicio FastAPI companion (`/v1/systemone`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| xstard/decision-model | Clasificador sobre encoder | no disponible | no disponible | uk, en | MIT | Hugging Face (0 descargas) |
-| jhu-clsp/mmBERT-small | Encoder base | no disponible | no disponible | multilingüe | MIT | Hugging Face |
-| Alternativas de clasificación de tickets | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| xstard/decision-model | no disponible (encoder small) | no disponible | Ver tabla de benchmarks | MIT | Hugging Face |
+| jhu-clsp/mmBERT-small (base) | no disponible | no disponible | No comparable directamente (encoder base sin cabeza de decisión) | MIT | Hugging Face |
+| v1 del mismo modelo | no disponible | no disponible | Inferior en refund F1, recall y tone MAE | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables con otros clasificadores de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks de mmBERT-small ni de otros clasificadores comparables en la información proporcionada, por lo que no se puede establecer una comparativa de rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado explícitamente como experimental, sin garantía de fiabilidad de propósito general.
-- Encoder congelado: solo se entrena la cabeza de candidatos, lo que limita la adaptación al dominio.
-- Dominio restringido a atención al cliente; criterios arbitrarios no vistos no están validados.
-- Fallo crítico documentado: recall cero en las 21 solicitudes explícitas de reembolso por idioma; la accuracy de reembolso es comparable a la línea base de la clase previa. No usar para decisiones automáticas de reembolso.
-- MAE de la tarea "score" de 0.629 (uk) y 0.635 (en), por encima del objetivo de 0.5.
-- Macro F1 bajo en la tarea "noul" (0.462 en uk, 0.464 en en), lo que indica desequilibrio entre clases.
-- El conjunto de test es sintético y revisado por IA, no anotado por humanos; la atribución de la revisión es autodeclarada.
-- El temperature scaling no constituye prueba de calibración; deben inspeccionarse ECE/NLL en tests independientes.
-- Solo cubre ucraniano e inglés; no hay soporte para castellano ni otros idiomas.
-- Licencia MIT permite uso comercial, pero las limitaciones técnicas desaconsejan su uso en producción sin validación adicional.
-- Dependencia de un servicio FastAPI externo no incluido en el repositorio.
+- Modelo marcado explícitamente como experimental (Experimental: True) y sin garantía de fiabilidad general.
+- Solo se adaptaron las últimas capas del encoder; las capas anteriores están congeladas, lo que limita la adaptación al dominio.
+- Entrenado en el dominio de atención al cliente; no está validado para criterios arbitrarios no vistos.
+- El conjunto de test es sintético y revisado por IA (314 tickets con revisión semántica declarada por el propio autor), no un benchmark anotado por humanos; la atribución de revisión es autodeclarada.
+- El escalado de temperatura no es prueba de calibración; conviene inspeccionar ECE y NLL en tests independientes y revisar el número de muestras.
+- El ejemplo de usuario reportado fue feedback de entrenamiento, no evidencia de test independiente.
+- El test RC1 anterior se retiró a desarrollo tras una evaluación sin éxito; la cohorte actual es distinta.
+- Riesgo de alucinación y sesgos: no se reportan análisis específicos en la información disponible.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías; el dataset fuente (Bitext) tiene licencia CDLA-Sharing-1.0, cuyas condiciones deben revisarse si se reutilizan datos derivados.
+- No se detallan limitaciones de longitud de contexto ni de idiomas distintos de ucraniano e inglés.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xstard/decision-model
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Dataset de origen: https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset
+- Modelo base mmBERT-small: https://huggingface.co/jhu-clsp/mmBERT-small
+- Dataset fuente: https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "kaanug/mistral-7b-loneliness-reviews",
+  "slug": "kaanug-mistral-7b-loneliness-reviews",
+  "author": "kaanug",
+  "url": "https://huggingface.co/kaanug/mistral-7b-loneliness-reviews",
+  "created_at": "2026-12-15T21:49:26.000Z",
+  "updated_at": "2026-12-15T22:57:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "text-classification",
+    "computational-social-science",
+    "en",
+    "base_model:mistralai/Mistral-7B-v0.1",
+    "base_model:adapter:mistralai/Mistral-7B-v0.1",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1204678496,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-7B-v0.1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

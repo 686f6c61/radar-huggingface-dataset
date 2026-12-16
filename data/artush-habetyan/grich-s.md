@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Grich-S es un modelo de restauracion de puntuacion para armenio oriental, desarrollado por el usuario de Hugging Face artush-habetyan. Su funcion es anadir los signos de puntuacion armenios (`։ , ՝ ․ ՞ ՛ ՜ « »` y el guion) a texto que se ha escrito sin ellos, ademas de capitalizar el inicio de frase, sin modificar ninguna letra del texto original. Se distribuye como un encoder de 47,8 millones de parametros exportado a ONNX en cuantizacion de 8 bits (49,8 MB), pensado para ejecutarse solo en CPU dentro de un teclado de Android.
+Grich-S es un modelo de restauracion de puntuacion para armenio oriental (Eastern Armenian) desarrollado por Artush Habetyan. Su tarea es anadir signos de puntuacion y mayusculas iniciales a texto armenio escrito sin ellos, sin modificar ninguna letra del original. El modelo emplea un encoder de 47,8 millones de parametros que etiqueta cada hueco entre dos letras con una edicion exacta (mantener o insertar una cadena de signos), y un decodificador determinista convierte esas etiquetas en texto final.
 
-El modelo aborda un problema muy concreto y poco cubierto: la mayoria de los sistemas de puntuacion automatica se centran en ingles u otras lenguas mayoritarias, y el armenio oriental carece de herramientas ligeras y desplegables en dispositivo. Grich-S se posiciona como una alternativa on-device con latencias de 23 ms para una frase de 30 palabras y 8 ms para una de 5 palabras en un Pixel 7, lo que lo hace viable para correccion en tiempo real mientras el usuario escribe.
+El modelo esta disenado para ejecutarse en dispositivo (on-device), concretamente en teclados de Android: el archivo ONNX cuantizado a 8 bits ocupa 49,8 MB y funciona solo en CPU, con 23 ms para una frase de 30 palabras y 8 ms para una de 5 palabras en un Pixel 7. Es relevante porque cubre un nicho poco atendido (puntuacion armenia, incluidos signos que se colocan dentro de la palabra) con un rendimiento que supera al mejor modelo publico previo de puntuacion armenia en el test set HamaKet (F1 de 0,926 frente a 0,785).
 
-La relevancia actual del modelo radica en su enfoque de etiquetado a nivel de hueco entre letras (token classification sobre los espacios) combinado con un decodificador determinista, y en unos resultados que, segun la model card, superan al mejor modelo publico de puntuacion para armenio (AraG-punct) y se acercan a modelos propietarios de gran tamano como Claude Sonnet 5.5 en el conjunto de prueba HamaKet.
+La licencia CC BY-SA 4.0 permite uso comercial con atribucion y compartir adaptaciones bajo la misma licencia. El modelo se publica con codigo de inferencia, tokenizador y un benchmark humano (HamaKet) junto a un preprint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (tipo no especificado) para token classification sobre huecos entre letras |
-| Parametros totales | 47,8 millones |
+| Arquitectura | Encoder (token classification por huecos entre letras); detalles internos no disponibles |
+| Parametros totales | 47,8 M |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (ONNX, 49,8 MB); no se detallan otras |
-| Idiomas soportados | Armenio oriental (codigo `hy`), ortografia reformada, norma escolar |
-| Licencia | no disponible |
+| Tipos de cuantizacion | ONNX int8 (archivo de 49,8 MB); otras cuantizaciones no disponibles |
+| Idiomas soportados | armenio oriental (hy), ortografia reformada, norma escolar |
+| Licencia | CC BY-SA 4.0 |
 | Formato de pesos | ONNX (`bundle/model/punct_int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-Grich-S es un encoder de 47,8 millones de parametros que trata la puntuacion como una tarea de etiquetado de tokens: cada hueco entre dos letras recibe una etiqueta que indica una edicion exacta (mantener el hueco tal cual o insertar una cadena concreta de signos). Un decodificador determinista convierte esas etiquetas en el texto final, lo que garantiza que nunca se altere una letra y que la salida sea reproducible. El modelo se exporta a ONNX en INT8 para inferencia exclusiva en CPU.
+El modelo es un encoder de 47,8 millones de parametros que aborda la restauracion de puntuacion como una tarea de etiquetado de huecos: cada espacio entre dos letras recibe una etiqueta que indica si se mantiene o si se inserta una cadena concreta de signos de puntuacion. Un decodificador determinista transforma esas etiquetas en el texto final, anadiendo los signos armenios (`։ , ՝ ․ ՞ ՛ ՜ « »` y el guion) y capitalizando inicios de frase, sin alterar ninguna letra. El modelo se distribuye en un bundle con codigo de inferencia, tokenizador, inventario de clases y pesos ONNX int8.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que el modelo se adapto sobre otros documentos de los mismos treebanks que el conjunto de prueba HamaKet, lo que le confiere conocimiento de la norma de los editores de dichos corpus, y advierte que parte del texto de entrenamiento fue puntuado por un LLM y que un revisor humano cuestiono parte de esa puntuacion. El repositorio incluye el codigo de inferencia, el tokenizador, el inventario de clases y el modelo en `bundle/`.
+El preprint asociado describe la receta de entrenamiento, ablaciones y analisis de errores. La ultima etapa de ajuste fino utilizo los treebanks de Universal Dependencies ArmTDP y BSUT, y el conjunto de test HamaKet. Parte del texto de entrenamiento fue puntuado por un LLM, y un revisor humano cuestiono parte de esa puntuacion. No se dispone del numero exacto de tokens de entrenamiento ni de la composicion completa del dataset.
 
 ## Capacidades
 
-- Restauracion de puntuacion en armenio oriental: inserta `։ , ՝ ․ ՞ ՛ ՜ « »` y el guion, incluidos los tres signos que se colocan dentro de la palabra.
-- Capitalizacion del inicio de frase.
-- Preservacion integra del texto: no modifica, corrige ni elimina letras.
-- Etiquetado por huecos con decodificacion determinista, lo que produce salidas estables y auditables.
-- Inferencia en CPU y en dispositivo (on-device), sin necesidad de GPU.
-- Procesamiento por lineas: acepta un texto por linea en modo batch (`python punctuate.py < input.txt > output.txt`).
-- Interfaz web local mediante Gradio (`python app.py`).
-- No se documentan capacidades de generacion libre, razonamiento, codigo, matematicas, vision, tool calling, agentes ni audio.
+- Restauracion de puntuacion en armenio oriental: inserta signos armenios (`։ , ՝ ․ ՞ ՛ ՜ « »` y guion), incluidos los tres que se colocan dentro de la palabra.
+- Capitalizacion de inicios de frase.
+- No modifica letras ni corrige palabras: solo anade marcas.
+- Ejecucion on-device en CPU con modelo ONNX int8 de 49,8 MB.
+- Inferencia rapida: 23 ms para 30 palabras y 8 ms para 5 palabras en Pixel 7.
+- Procesamiento linea a linea (el texto que abarca varias lineas se decodifica linea por linea).
+- No dispone de tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Teclados moviles en Android: el modelo se integra en el teclado para anadir puntuacion mientras el usuario escribe, gracias a sus 49,8 MB en INT8 y latencias de 8-23 ms en un Pixel 7, sin consumir GPU ni enviar texto a la nube.
-- Normalizacion de transcripciones y mensajes sin puntuar: convierte cadenas de texto plano (por ejemplo, de chats o notas) en frases con puntuacion armenia correcta antes de archivarlas o publicarlas.
-- Preprocesado para TTS y ASR en armenio: la puntuacion restaurada mejora la prosodia en sintesis de voz y la segmentacion en transcripcion automatica.
-- Limpieza de corpus y datasets: procesa ficheros linea a linea para dotar de puntuacion a textos que la perdieron en pipelines de extraccion o scraping.
-- Correccion editorial asistida: ayuda a editores a aplicar la norma escolar armenia en borradores, revisando despues los signos mas debiles (`․`, `՛`, `՞`, `՝`).
-- Herramientas de accesibilidad: mejora la legibilidad de texto para lectores de pantalla y usuarios con dificultades de lectura al anadir pausas y estructura.
-- Aplicaciones offline y de privacidad: al ejecutarse localmente en CPU, permite puntuar texto sin conexion y sin exponer contenido sensible.
+- Teclados moviles en Android: el modelo se integra en el teclado para puntuar automaticamente el texto que el usuario escribe sin signos, con 49,8 MB y latencia de 8-23 ms en CPU, lo que permite ejecucion local sin conexion.
+- Normalizacion de transcripciones: textos dictados o transcritos sin puntuacion pueden procesarse por lotes con `punctuate.py < input.txt > output.txt` para anadir signos y mayusculas antes de almacenarlos o publicarlos.
+- Preprocesado para TTS o ASR: antes de sintetizar voz o de entrenar modelos de habla, la puntuacion restaurada aporta pausas y entonacion correctas al texto armenio.
+- Limpieza de corpus para investigacion NLP: corpus armenios sin puntuar pueden normalizarse para tareas posteriores de etiquetado, traduccion o analisis sintactico.
+- Edicion y publicacion de contenido: articulos, mensajes o notas escritos sin signos pueden pasar por el modelo para obtener texto con puntuacion conforme a la norma escolar armenia.
+- Demostracion local: el repositorio incluye `app.py` con Gradio para probar el modelo en una pagina web local antes de integrarlo en un producto.
+- Evaluacion comparativa de puntuacion: el test set HamaKet, su scorer y las salidas de los sistemas comparados permiten reproducir y contrastar resultados frente a LLMs y modelos publicos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Conjuntos de prueba: HamaKet (1.144 frases de treebank puntuadas por humanos, evaluadas donde tres fuentes coinciden), dialogos de libros (272 pasajes) y el devtest armenio de FLORES-200 (1.011 frases). Los LLM se evaluaron en zero-shot.
+Datos del preprint sobre tres conjuntos de test: HamaKet (1.144 frases de treebank puntuadas por humanos, evaluadas donde tres fuentes coinciden), dialogos de libro (272 pasajes) y devtest armenio de FLORES-200 (1.011 frases). Los LLM se evaluaron con prompting zero-shot.
 
-| Sistema | HamaKet F1 | Errores HamaKet | Frases exactas HamaKet | Libros F1 | FLORES F1 |
+| Sistema | HamaKet F1 | Errores HamaKet | Frases exactas HamaKet | Books F1 | FLORES F1 |
 |---|---|---|---|---|---|
 | Grich-S | 0,926 | 315 | 83,0 % | 0,796 | 0,860 |
 | Claude Opus 5.5 | 0,970 | 129 | 92,5 % | 0,837 | 0,881 |
 | Claude Sonnet 5.5 | 0,919 | 345 | 80,6 % | 0,802 | 0,863 |
 | Claude Haiku 5.5 | 0,868 | 543 | 71,6 % | 0,718 | 0,824 |
-| Mejor modelo publico (AraG-punct) | 0,785 | 1.086 | 53,7 % | 0,510 | 0,781 |
+| Mejor modelo publico de puntuacion (AraG-punct) | 0,785 | 1.086 | 53,7 % | 0,510 | 0,781 |
 
-En frases simples (sin comillas, guion ni puntos suspensivos), Grich-S acierta el 88,2 % de las frases de HamaKet de forma exacta y el 85,4 % de las revisadas por humanos. Sus signos mas debiles son `․`, `՛`, `՞` y `՝`. La model card advierte que Grich-S se adapto sobre otros documentos de los mismos treebanks, por lo que en HamaKet conoce la norma de sus editores; los otros dos conjuntos no otorgan esa ventaja a ningun sistema.
+En frases sin comillas, guion ni puntos suspensivos, Grich-S acierta el 88,2 % de las frases HamaKet de forma exacta y el 85,4 % de las revisadas por humanos. Sus signos mas debiles son `․`, `՛`, `՞` y `՝`. El modelo fue adaptado sobre otros documentos de los mismos treebanks, por lo que conoce la norma de sus editores en HamaKet; los otros dos conjuntos no otorgan esa ventaja.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo esta pensado para CPU (49,8 MB en INT8).
-- GPU recomendadas: no aplica; no se documenta uso en GPU.
-- Consumer GPU: no aplica; cabe en cualquier dispositivo con CPU, incluidos moviles.
-- Despliegue: ONNX Runtime en CPU; scripts `punctuate.py` (CLI y batch) y `app.py` (interfaz Gradio local). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 23 ms para una frase de 30 palabras y 8 ms para una de 5 palabras en un Pixel 7 dentro de un teclado Android.
-- Throughput: no disponible.
+- VRAM estimada: no aplica en la configuracion publicada; el modelo ONNX int8 de 49,8 MB se ejecuta solo en CPU.
+- GPU recomendadas: no requiere GPU; funciona en CPU.
+- Cabe en cualquier dispositivo consumer: el caso objetivo es un telefono Android (medido en Pixel 7), y tambien cabe en cualquier portatil o servidor sin GPU.
+- Opciones de despliegue: inferencia ONNX con el codigo del bundle (`punctuate.py`, `app.py` con Gradio); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 23 ms para una frase de 30 palabras y 8 ms para una de 5 palabras en un Pixel 7, dentro de un teclado Android. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HamaKet F1 | Libros F1 | FLORES F1 | Licencia | Despliegue |
-|---|---|---|---|---|---|---|---|
-| Grich-S | 47,8 M | no disponible | 0,926 | 0,796 | 0,860 | no disponible | ONNX INT8, CPU, on-device |
-| Claude Opus 5.5 | no disponible | no disponible | 0,970 | 0,837 | 0,881 | propietaria | API en la nube |
-| Claude Sonnet 5.5 | no disponible | no disponible | 0,919 | 0,802 | 0,863 | propietaria | API en la nube |
-| Claude Haiku 5.5 | no disponible | no disponible | 0,868 | 0,718 | 0,824 | propietaria | API en la nube |
-| AraG-punct | no disponible | no disponible | 0,785 | 0,510 | 0,781 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | HamaKet F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Grich-S | 47,8 M | no disponible | 0,926 | CC BY-SA 4.0 | Hugging Face (ONNX int8) |
+| AraG-punct | no disponible | no disponible | 0,785 | no disponible | modelo publico de puntuacion armenia |
+| Claude Opus 5.5 | no disponible | no disponible | 0,970 | propietaria | API |
+| Claude Sonnet 5.5 | no disponible | no disponible | 0,919 | propietaria | API |
+| Claude Haiku 5.5 | no disponible | no disponible | 0,868 | propietaria | API |
 
-Grich-S es el unico sistema de la comparativa disenado para ejecucion local en dispositivo; los modelos Claude son propietarios y requieren API, y AraG-punct es el mejor modelo publico previo segun la model card, con rendimiento claramente inferior en HamaKet y libros.
+Grich-S supera a AraG-punct en F1 de HamaKet (0,926 frente a 0,785), en Books (0,796 frente a 0,510) y en FLORES (0,860 frente a 0,781), y queda por encima de Claude Sonnet 5.5 y Haiku 5.5 en HamaKet, aunque por debajo de Claude Opus 5.5. Frente a los LLM, su ventaja es el despliegue local en 50 MB y CPU, sin llamadas a API.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada al armenio oriental en ortografia reformada y una unica norma (la escolar); no cubre armenio occidental ni ortografia clasica.
-- El dialogo es la parte mas dificil: el texto que abarca varias lineas se decodifica linea a linea, lo que puede romper la coherencia de la puntuacion entre lineas.
-- El modelo solo anade signos; no corrige ortografia, palabras ni errores gramaticales.
+- Cobertura limitada al armenio oriental en ortografia reformada y una sola norma (la escolar); no cubre armenio occidental ni ortografia clasica.
+- Los dialogos son la parte mas dificil: el texto que abarca varias lineas se decodifica linea por linea.
+- El modelo solo anade marcas; no corrige ortografia ni palabras.
 - Parte del texto de entrenamiento fue puntuado por un LLM y un revisor humano cuestiono parte de esa puntuacion, lo que puede introducir ruido en la norma aprendida.
-- La ventaja en HamaKet puede estar inflada por la adaptacion a documentos de los mismos treebanks; los resultados en libros y FLORES son mas representativos de un uso general.
-- Los signos `․`, `՛`, `՞` y `՝` son los mas propensos a error.
-- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial; debe verificarse antes de integrarlo en produccion.
-- No se documentan sesgos especificos, pero al entrenarse sobre treebanks editoriales puede reproducir la norma de esos editores y no otras convenciones validas.
-- Riesgo de alucinacion limitado por diseno (solo inserta signos y no altera letras), pero puede insertar puntuacion incorrecta en contextos ambiguos.
+- En HamaKet el modelo se beneficia de haber sido adaptado sobre otros documentos de los mismos treebanks; los resultados en Books y FLORES son la referencia mas neutral.
+- Signos mas debiles: `․`, `՛`, `՞` y `՝`.
+- Licencia CC BY-SA 4.0: el uso comercial esta permitido con atribucion, pero las adaptaciones deben publicarse bajo la misma licencia.
+- Riesgo de alucinacion no aplicable en el sentido generativo (no produce texto libre), pero puede insertar puntuacion incorrecta en casos ambiguos.
+- No se documentan sesgos especificos ni longitud maxima de contexto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/artush-habetyan/grich-s
-- Dataset HamaKet (conjunto de prueba, scorer y salidas de todos los sistemas): https://huggingface.co/datasets/artush-habetyan/hamaket
+- Dataset HamaKet (test set, scorer y salidas de sistemas): https://huggingface.co/datasets/artush-habetyan/hamaket
+- Preprint (PDF): https://habetyan.github.io/CV/papers/grich-s-armenian-punctuation-preprint.pdf
+- Coleccion de proyectos NLP y LLM del autor: https://huggingface.co/collections/artush-habetyan/artush-habetyan-nlp-and-llm-projects-6b0eac3ea65e709fb648d010
+- CV del autor: https://habetyan.github.io/CV/

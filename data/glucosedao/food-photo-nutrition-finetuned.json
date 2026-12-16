@@ -5,7 +5,7 @@
   "author": "GlucoseDao",
   "url": "https://huggingface.co/GlucoseDao/food-photo-nutrition-finetuned",
   "created_at": "2026-12-11T22:32:03.000Z",
-  "updated_at": "2026-12-12T13:02:49.000Z",
+  "updated_at": "2026-12-16T00:16:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -27,6 +27,8 @@
     "origin-finetuned",
     "image-to-text",
     "arxiv:2604.12356",
+    "base_model:facebook/dinov2-small",
+    "base_model:finetune:facebook/dinov2-small",
     "license:apache-2.0",
     "region:us"
   ],
@@ -38,7 +40,7 @@
   "storage_bytes": 89015723,
   "storage_human": "89 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "facebook/dinov2-small",
   "formats": [
     "onnx"
   ],

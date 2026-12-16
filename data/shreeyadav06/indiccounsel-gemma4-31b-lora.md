@@ -2,106 +2,106 @@
 
 ## Resumen
 
-IndicCounsel-Gemma4-31B-LoRA es un adaptador LoRA publicado por Shree Yadav (usuario `shreeyadav06`) sobre el modelo base `google/gemma-4-31B-it`. Su proposito es especializar un modelo de lenguaje grande en el asesoramiento sobre admisiones universitarias en India: cortes de notas (cutoffs) del KCET, COMEDK, JEE JoSAA y NEET-UG, gestion de reservas por categoria, normas de eleccion de plazas y desbloqueo de cuotas estatales. El adaptador se entrena con PEFT/LoRA (`r=16`, `alpha=32`, `all-linear`, `n_epochs=2.0`) y se distribuye en formato safetensors con un tamano de repositorio de 1.0 GB.
+IndicCounsel-Gemma4-31B-LoRA es un adaptador LoRA de PEFT sobre el modelo base `google/gemma-4-31B-it`, desarrollado por Shree Yadav (`shreeyadav06`) en el marco del reto HackCulture x Adaption Labs Adaptive Intelligence Challenge. Su proposito es especializar un modelo de lenguaje generalista de 31B parametros en el dominio del asesoramiento sobre admisiones universitarias en India, cubriendo examenes y procesos como KCET, COMEDK, JEE JoSAA y NEET UG, con enfasis en la gestion de cupos de reserva y normativa oficial.
 
-El modelo forma parte del proyecto IndicCounsel-LLM, que incluye tambien un conjunto de datos (IndicCounsel-Data) y una aplicacion web en produccion llamada SeatSathi. El adaptador busca resolver el problema de las alucinaciones en consultas de admision: el modelo base, segun la model card, obtiene un 0/25 en el benchmark propio de cortes exactos, mientras que el adaptador entrenado aplica una politica de "zero-hallucination cutoff" que cita rangos oficiales verificados o rechaza responder emitiendo una llamada a herramienta estructurada.
+El adaptador se entrena con LoRA (`r=16`, `alpha=32`, `all-linear`, `n_epochs=2.0`) sobre un conjunto SFT de 1.500 filas curadas (`v5_apex_1500_sft.jsonl`) mas 15.000 filas de dominio y 12.000 de aumento generalista generadas con AutoScientist. El resultado declarado por el autor es una tasa de victoria del 71,04% en 5 iteraciones de AutoScientist, con una mejora de calidad de completado del +87%.
 
-La relevancia actual del modelo reside en su enfoque de dominio muy verticalizado (asesoria educativa en India) combinado con soporte multilingue para nueve idiomas (ingles, hinglish, hindi, kannada, tamil, telugu, marathi, bengali y malayo) y una capa de cumplimiento estricto de normativa de reservas y eleccion de plazas. El autor reporta una tasa de victoria del 71,04 % en el sistema AutoScientist de Adaption Labs y una mejora del 87 % en calidad de completado.
+Su relevancia radica en que el modelo base obtiene 0/25 en el protocolo de evaluacion offline `exact_cutoff_lookup` sin recuperacion (RAG), mientras que el adaptador alcanza 30/40 (75,0%) en una ejecucion preliminar en Kaggle T4 x2 en 4 bits. El modelo esta orientado a una aplicacion en produccion llamada SeatSathi y cubre nueve idiomas indigenas/indicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal/texto `google/gemma-4-31B-it` |
-| Parametros totales | 31B (modelo base); adaptador LoRA con `r=16`, `alpha=32` |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, hi, kn, ta, te, mr, bn, ml (y hinglish segun la model card) |
+| Arquitectura | Adaptador LoRA sobre transformer (modelo base `google/gemma-4-31B-it`, VLM/texto) |
+| Parametros totales | 31B (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits (usado en evaluacion preliminar en Kaggle T4 x2); no se detallan otros formatos |
+| Idiomas soportados | en, hi, kn, ta, te, mr, bn, ml (ingles, hindi, kannada, tamil, telugu, marathi, bengali, malayo, mas hinglish) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Formato de pesos | safetensors (`adapter_model.safetensors`), libreria peft |
+| Modelo base | google/gemma-4-31B-it |
+| Configuracion LoRA | r=16, alpha=32, all-linear, n_epochs=2.0 |
+| Tamano del repo | 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `google/gemma-4-31B-it`, un modelo de la familia Gemma 4 con capacidad VLM/texto. El entrenamiento usa LoRA con rango `r=16`, `alpha=32`, aplicado a todas las capas lineales (`all-linear`), durante 2 epocas. Las claves de tensor se remapean a `model.language_model.layers.*` para garantizar compatibilidad con el modelo base completo (WarmStart VLM/texto). El repositorio incluye una variante de SFT completo (`IndicCounsel-Gemma4-31B-SFT`) entrenada con `lr=3e-6` y `batch_size=8`.
+El adaptador se aplica sobre el modelo base `google/gemma-4-31B-it`, un transformer de 31.000 millones de parametros con capacidad de vision y lenguaje. El entrenamiento se realiza mediante PEFT/LoRA con rango 16, alpha 32 y aplicacion a todas las capas lineales (`all-linear`), durante 2 epocas. Las claves de tensor se remapean a `model.language_model.layers.*` para mantener compatibilidad completa con el modelo base VLM/texto.
 
-Los datos de entrenamiento proceden del dataset IndicCounsel-Data, con varios splits: `v5_apex_1500_sft.jsonl` (1.500 filas verificadas por Blueprint, 236,5 palabras de media), `v3_indic_counsel_sft_1500.jsonl` (1.500 filas), `v3_dpo_12k_seat_sathi.jsonl` (12.000 pares de preferencia para DPO), `v3_voice_9lang_3000.jsonl` (3.000 filas para voz, OCR de scorecard y tool calling), `v3_reasoning_sft_2500.jsonl` (2.500 filas con trazas de razonamiento explicito) y `seatsathi_kcet_clean_multilingual.jsonl` (26.346 filas limpias). El entrenamiento combina datos de dominio con aumentacion general mediante AutoScientist de Adaption Labs. La innovacion tecnica destacable es la "Blueprint Enforcement": una politica que obliga al modelo a citar cortes oficiales verificados (extraidos de 37 PDFs gubernamentales y ficheros `collegeData.json` con 267 colleges KCET y `comedkData.json` con 161 colleges COMEDK) o a rechazar la respuesta emitiendo un `<tool_call>` JSON estructurado.
+El dataset de entrenamiento combina 1.500 filas SFT curadas y verificadas contra un "Blueprint" (`v5_apex_1500_sft.jsonl`, con una media de 236,5 palabras por fila), 15.000 filas de dominio y 12.000 de aumento generalista generadas con AutoScientist. El proceso de adaptacion con AutoScientist reporta un 71,04% de tasa de victoria en 5 iteraciones y una mejora del +87% en calidad de completado. Existen tambien datasets adicionales del proyecto: 12.000 pares de preferencia DPO (`v3_dpo_12k_seat_sathi.jsonl`), 3.000 filas de voz multilingue, 2.500 filas de razonamiento explicito y 26.346 filas limpias multilingues de dominio. No se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento especializado en admisiones universitarias indias (KCET, COMEDK, JEE JoSAA, NEET-UG).
-- Consulta de cortes de notas (cutoffs) por ano, ronda, categoria y rama, con politica de cero alucinaciones.
-- Aplicacion estricta de normativa de reservas: `GM`, `2AG`, `2AK`, `2AR`, `3BG`, `SCG`, `STG`, `SNQ`, `KKR/HKR` (articulo 371J).
-- Gestion de reglas de eleccion de plazas: KEA `Choice 1-4`, JoSAA `Float/Slide/Freeze`, y debarment de cuota estatal en la ronda 3 de MCC.
-- Tool calling / function calling: emite `<tool_call>` JSON compatible con `toolsDeclaration` de SeatSathi cuando no puede verificar un dato.
-- Soporte multilingue en nueve idiomas (en, hi, kn, ta, te, mr, bn, ml, hinglish), manteniendo terminos legales oficiales de KEA textualmente.
-- Capacidades de voz y OCR de scorecard (segun el split `v3_voice_9lang_3000.jsonl`).
-- Razonamiento multi-paso con trazas explicitas (`reasoning_trace`) para aritmetica y verificacion de normativa.
-- Prediccion de merito cuantitativo (`quant_merit_prediction`) y consistencia multilingue.
+- Generacion de texto y razonamiento en el dominio de admisiones universitarias en India (KCET, COMEDK, JEE JoSAA, NEET UG).
+- Politica de corte por cero alucinaciones: cita rangos de corte oficiales verificados de 37 PDFs gubernamentales y de examenes, o rechaza explicitamente y emite un JSON estructurado de llamada a herramienta (`tool_call`) coincidente con el esquema `toolsDeclaration` de SeatSathi.
+- Segregacion estricta de reservas y normativa: distingue cupos `GM`, `2AG`, `2AK`, `2AR`, `3BG`, `SCG`, `STG`, `SNQ`, `KKR/HKR` (articulo 371J), `Choice 1-4` de KEA, `Float/Slide/Freeze` de JoSAA y la descalificacion por cuota estatal en la ronda 3 de MCC.
+- Fidelidad de voz y texto en nueve idiomas (ingles, hinglish, hindi, kannada, tamil, telugu, marathi, bengali, malayo), manteniendo terminos legales oficiales de KEA literalmente.
+- Soporte de tool calling mediante JSON estructurado.
+- Capacidad de vision heredada del modelo base VLM (OCR de boletas de notas, segun el dataset de voz/OCR).
+- Razonamiento paso a paso con trazas de razonamiento explicitas (dataset `v3_reasoning_sft_2500.jsonl`).
+- Prediccion cuantitativa de merito.
 
 ## Casos de uso
 
-- Asesoria de admisiones personalizada: el modelo responde consultas de estudiantes sobre que colleges y ramas son alcanzables con su puntuacion en KCET o COMEDK, citando cortes oficiales verificados y evitando inventar rangos.
-- Automatizacion de atencion al estudiante en la web SeatSathi: gestiona conversaciones multi-turno en varios idiomas indios, derivando a tool calling cuando falta informacion oficial.
-- Orientacion sobre reservas y cuotas: ayuda a familias a entender que categoria (`2AG`, `3BG`, `SCG`, etc.) aplica a su caso y como afecta a la eleccion de plazas, con segregacion estricta de normas.
-- Verificacion de elegibilidad para JoSAA y NEET-UG: explica las opciones Float/Slide/Freeze y las consecuencias de cada eleccion, reduciendo errores costosos en el proceso de asignacion.
-- Soporte por voz en movil: el split de voz en nueve idiomas permite desplegar un asistente telefonico de bajo coste para estudiantes en zonas con baja alfabetizacion digital.
-- OCR y lectura de scorecards: extrae puntuaciones de tarjetas de resultados y las cruza con los cortes para dar recomendaciones inmediatas.
-- Generacion de informes de elegibilidad: produce resumenes estructurados con las opciones realistas de un estudiante, utiles para orientadores escolares.
-- Integracion via API en portales educativos: el adaptador puede servirse como endpoint compatible con OpenAI (`/v1`) y evaluarse con `eval_indic_bench.py`.
+- Atencion al cliente automatizada en portales de admisiones: el modelo gestiona conversaciones multi-turno sobre cupos, rangos de corte y normativa, citando rangos oficiales verificados y usando tool calling para consultar datos cuando no dispone de ellos.
+- Asistente de eleccion de cupos para estudiantes: interpreta la categoria de reserva del estudiante (`GM`, `2AG`, `2AK`, etc.) y recomienda opciones de KEA o JoSAA aplicando las reglas de `Choice 1-4`, `Float/Slide/Freeze` y descalificacion de cuota estatal.
+- Generacion de respuestas multilingues: atiende consultas en hindi, kannada, tamil, telugu, marathi, bengali, malayo y hinglish manteniendo terminos legales oficiales en su idioma original, util para poblaciones estudiantiles diversas.
+- Verificacion de documentos y boletas: a partir de la capacidad VLM heredada del modelo base, extrae datos de boletas de notas y puntuaciones para alimentar el calculo de merito.
+- Pipeline de evaluacion de politicas de corte: integrado en un backend que consulta `collegeData.json` (267 colegios KCET) y `comedkData.json` (161 colegios COMEDK) para responder sin alucinar rangos.
+- Automatizacion de soporte en la aplicacion SeatSathi: el modelo emite llamadas a herramienta estructuradas que el backend ejecuta, reduciendo respuestas incorrectas en consultas sensibles de admision.
+- Simulacion de merito cuantitativo: predice posiciones y probabilidades de admision a partir de puntuaciones y categorias, segun la capacidad de `quant_merit_prediction` evaluada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / Metrica | Resultado | Contexto |
+| Evaluacion | Modelo | Resultado |
 |---|---|---|
-| AutoScientist win rate (LoRA) | 71,04 % (5/5 iteraciones) | Adaption Labs, adaptador LoRA |
-| AutoScientist win rate (SFT completo) | 73,96 % (4/4 iteraciones) | Variante SFT completa |
-| Mejora de calidad de completado | +87 % | Durante `datasets.adapt` |
-| Score DPO | 8,2/10 (+17,1 % de ganancia, 4.800 trampas detectadas) | Dataset `v3_dpo_12k_seat_sathi.jsonl` |
-| IndicCounsel-Bench-250 (base gemma-4-31b-it, 25 items) | 0/25 (0,0 %) | Fallos: `missing_cutoff`, `missing_band`, `missing_year_or_round` |
-| IndicCounsel-Bench-250 (adaptador) | no disponible como cifra agregada | El autor no publica el resultado completo del adaptador |
+| `exact_cutoff_lookup` offline (25 items) | Base `google/gemma-4-31B-it` | 0/25 (0,0%) |
+| `IndicCounsel-Bench-250` preliminar, 4 bits, Kaggle T4 x2 (40 items, version #3) | IndicCounsel-Gemma4-31B-LoRA | 30/40 (75,0%) global |
+| `bylaws_and_traps` (10 items) | IndicCounsel-Gemma4-31B-LoRA | 10/10 |
+| `multilingual_consistency` (10 items) | IndicCounsel-Gemma4-31B-LoRA | 10/10 |
+| `quant_merit_prediction` (10 items) | IndicCounsel-Gemma4-31B-LoRA | 10/10 |
+| `tool_calling_accuracy` (10 items) | IndicCounsel-Gemma4-31B-LoRA | 0/10 (registrado antes de anadir el prompt de esquema `SEATSATHI_TOOL_SYS`) |
+| AutoScientist win rate (LoRA) | IndicCounsel-Gemma4-31B-LoRA | 71,04% (5/5 iteraciones) |
+| AutoScientist win rate (SFT) | IndicCounsel-Gemma4-31B-SFT | 73,96% (4/4 iteraciones) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos de tool calling corresponden a una ejecucion preliminar sin el prompt de esquema, por lo que no reflejan el rendimiento actual del adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo base de 31B en precision completa se requieren del orden de 62 GB, y en cuantizacion de 4 bits en torno a 18-20 GB (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: A100 80 GB o H100 para el modelo base sin cuantizar; RTX 4090 (24 GB) o A6000 (48 GB) para versiones cuantizadas.
-- Cabe en GPU de consumo: probablemente en RTX 4090 con cuantizacion de 4 bits, aunque no hay confirmacion oficial.
-- Opciones de despliegue: el adaptador se sirve con PEFT sobre el modelo base; para produccion se sugiere vLLM o TGI con soporte de adaptadores LoRA, o llama.cpp/Ollama si se fusiona y cuantiza.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: el repositorio ocupa 1,0 GB, correspondiente solo al adaptador; es necesario descargar por separado el modelo base `google/gemma-4-31B-it`.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 31B en 4 bits requiere del orden de 16-20 GB de VRAM, segun cuantizacion y overhead.
+- GPU recomendadas: en la evaluacion preliminar se uso Kaggle T4 x2 (dos T4 de 16 GB). Para el modelo base de 31B se recomiendan GPU con al menos 24 GB (por ejemplo A10G, L4 o RTX 4090) en cuantizacion 4 bits, o A100/H100 para precision completa.
+- Cabe en consumer GPU: si, en cuantizacion 4 bits en GPU consumer con 24 GB o en configuraciones multi-GPU como T4 x2.
+- Opciones de despliegue: PEFT con el modelo base `google/gemma-4-31B-it`; el autor indica pasar `use_kernels=False` al cargar el modelo base y acotar `PeftConfig.target_modules` a las proyecciones de `language_model.layers` (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IndicCounsel-Gemma4-31B-LoRA | 31B (base) + LoRA | no disponible | Admisiones India (KCET, COMEDK, JoSAA, NEET) | apache-2.0 | Hugging Face (61 descargas) |
-| google/gemma-4-31B-it | 31B | no disponible | Proposito general, VLM/texto | Gemma license | Hugging Face |
-| IndicCounsel-Gemma4-31B-SFT | 31B | no disponible | Admisiones India (SFT completo) | apache-2.0 | Hugging Face (mismo autor) |
-| Modelos de dominio educativo indio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| IndicCounsel-Gemma4-31B-LoRA | 31B (base) + LoRA | No disponible | 75,0% en IndicCounsel-Bench-250 (40 items, 4 bits) | Apache 2.0 | Hugging Face, peft |
+| google/gemma-4-31B-it (base) | 31B | No disponible | 0/25 en `exact_cutoff_lookup` offline | Segun licencia de Gemma | Hugging Face |
+| IndicCounsel-Gemma4-31B-SFT | 31B (base) | No disponible | 73,96% win rate AutoScientist (4/4 iteraciones) | Apache 2.0 | Solo metadatos de config/tokenizer, no ejecutable |
 
-No se dispone de datos publicos de benchmarks estandar para comparar directamente con alternativas genericas de 30B; la comparativa se limita a las variantes del propio proyecto y al modelo base.
+No se dispone de datos de modelos alternativos de la misma categoria (asesoria de admisiones en India) ni de comparativas con modelos generalistas de 31B en benchmarks estandar.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta altamente especializado en admisiones indias; su rendimiento fuera de ese dominio no esta evaluado y probablemente degrade capacidades generales del modelo base.
-- Riesgo de alucinacion en cortes y normativa si la informacion no esta en los ficheros `collegeData.json`/`comedkData.json` o en los PDFs de referencia; la politica de rechazo mitiga pero no elimina el riesgo.
-- El modelo base `google/gemma-4-31B-it` tiene su propia licencia (Gemma), que puede imponer restricciones adicionales al uso comercial aunque el adaptador declare apache-2.0.
-- Solo 61 descargas y 0 likes: proyecto muy reciente (creado en diciembre de 2026) sin validacion independiente de la comunidad.
-- Los resultados de benchmarks provienen del propio autor mediante AutoScientist de Adaption Labs; no hay evaluacion externa ni comparacion con benchmarks estandar (MMLU, HumanEval).
-- No se especifican sesgos conocidos ni datos demograficos del corpus de entrenamiento.
-- La variante SFT completa reporta mejor win rate (73,96 %) que el adaptador LoRA (71,04 %); conviene evaluar ambas antes de elegir.
-- El repositorio solo contiene el adaptador (1,0 GB); el despliegue requiere descargar el modelo base de 31B, con el coste de hardware asociado.
-- No hay informacion sobre longitud de contexto efectiva ni sobre comportamiento en conversaciones muy largas.
+- El adaptador esta especializado en un dominio muy concreto (admisiones universitarias en India); su rendimiento fuera de ese dominio no esta documentado.
+- La puntuacion de `tool_calling_accuracy` fue 0/10 en la ejecucion preliminar, registrada antes de anadir el prompt de esquema `SEATSATHI_TOOL_SYS`; el rendimiento actual de tool calling no esta verificado.
+- La evaluacion preliminar se realizo con 40 items (no los 250 completos del benchmark) y en 4 bits, por lo que los resultados pueden variar con otros formatos de cuantizacion y en el conjunto completo.
+- La model card menciona etiquetas think en el contexto de razonamiento, pero no se detalla su comportamiento en produccion.
+- El repo `IndicCounsel-Gemma4-31B-SFT` contiene solo metadatos de config/tokenizer; para inferencia debe usarse el adaptador LoRA.
+- El modelo base `google/gemma-4-31B-it` tiene su propia licencia (Gemma), que debe respetarse ademas de la licencia Apache 2.0 declarada para el adaptador.
+- Riesgo de alucinacion: el modelo esta disenado para rechazar cuando no dispone de rangos verificados, pero no hay evaluacion exhaustiva de fidelidad fuera de los items del benchmark.
+- Requiere configuracion especifica de carga (`use_kernels=False`, `target_modules` acotados) para funcionar en entornos 4 bits.
+- Los datos de benchmark son escasos y preliminares; no hay resultados en benchmarks generalistas que permitan comparar con modelos de 31B de referencia.
+- Sesgos conocidos: no se documentan sesgos especificos, pero el modelo hereda los del base y los del corpus de dominio (normativa KEA/JoSAA/MCC).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shreeyadav06/IndicCounsel-Gemma4-31B-LoRA
+- Hugging Face: https://huggingface.co/shreeyadav06/IndicCounsel-Gemma4-31B-LoRA
+- Repositorio GitHub: https://github.com/shreeyadav06/IndicCounsel-LLM
+- Aplicacion en vivo SeatSathi: https://seat-sathi.vercel.app/
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Repositorio fuente: https://github.com/shreeyadav06/IndicCounsel-LLM
-- Aplicacion en produccion (SeatSathi): https://seat-sathi.vercel.app/
 - Dataset IndicCounsel-Data: https://huggingface.co/shreeyadav06/IndicCounsel-Data
-- Variante SFT completa: https://huggingface.co/shreeyadav06/IndicCounsel-Gemma4-31B-SFT
-- Adaption Labs (AutoScientist): https://adaptionlabs.ai/
-- Script de evaluacion: https://github.com/shreeyadav06/IndicCounsel-LLM/blob/main/scripts/eval_indic_bench.py
+- Modelo SFT (metadatos): https://huggingface.co/shreeyadav06/IndicCounsel-Gemma4-31B-SFT

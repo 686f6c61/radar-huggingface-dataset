@@ -1,107 +1,90 @@
 # NiCr42/elephant-1-decision-GGUF
 
 ## Resumen
+`NiCr42/elephant-1-decision-GGUF` es una conversion no oficial a formato GGUF de `baselabs/elephant-1`, un modelo de decision de 9B parametros desarrollado por Base Labs (Baseten) y afinado a partir de Qwen3.5-9B. El modelo resuelve un problema concreto: evaluar preguntas estructuradas sobre un estado textual dado (por ejemplo, si un mensaje de cliente solicita un reembolso) y devolver probabilidades calibradas para cada opcion, en lugar de generar texto libre. Se expone mediante el endpoint `POST /v1/systemone` en llama.cpp.
 
-elephant-1-decision-GGUF es una conversión no oficial a formato GGUF del modelo `baselabs/elephant-1`, un modelo de decisión de 9B parámetros desarrollado por Base Labs (Baseten) y afinado a partir de Qwen3.5-9B. El modelo original está diseñado como un "system-one decision model": en lugar de generar texto libre, responde a preguntas estructuradas sobre un estado (`state`) dado, devolviendo decisiones con probabilidades calibradas. Esta build concreta, publicada por el usuario NiCr42, añade metadatos y una plantilla de prompt que permiten invocar el modelo mediante el endpoint `POST /v1/systemone` en llama.cpp.
+La relevancia de esta publicacion radica en que permite ejecutar el modelo en local con llama.cpp, incluyendo cuantizaciones de 4 bits que reducen el peso a unos 5,3-5,7 GB y lo hacen viable en GPU de consumo. El repositorio anade metadatos de decision (`qwen35.decision.type = openjev`, atencion no causal) y una plantilla de prompt corregida que cierra el bloque de razonamiento, lo que segun el autor mejora de forma notable la precision en la seleccion de opciones.
 
-La relevancia de esta ficha radica en que ilustra un patrón poco habitual: un modelo de clasificación/decisiones con torre de visión, empaquetado para inferencia local con llama.cpp y con atención no causal (bidireccional). El repositorio incluye el modelo de lenguaje en Q4_K_M y la torre de visión en Q8_0, junto con el script `graft.py` y la plantilla `systemone.jinja` usados para añadir los metadatos de decisión.
+La ficha se centra en esta conversion GGUF; los datos del modelo base (entrenamiento, benchmarks originales) no estan incluidos en la informacion disponible y se marcan como no disponibles.
 
-Conviene subrayar que se trata de una conversión de terceros, sin afiliación con Baseten, Alibaba Cloud ni Qwen, y que los pesos no han sido modificados: los tensores proceden de `mradermacher/elephant-1-GGUF`, a su vez derivados de `waseigo/elephant-1-decision-GGUF`. La única diferencia respecto a esta última es la plantilla de prompt.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención no causal (bidireccional); incluye torre de visión. Basado en Qwen3.5-9B |
-| Parámetros totales | 8.953.803.264 (≈8,95B) |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 16.384 tokens (valor usado en el ejemplo de despliegue con `--ctx-size 16384`) |
-| Tipos de cuantización | Q4_K_M (modelo de lenguaje), Q8_0 (torre de visión) |
-| Idiomas soportados | en (inglés; el conjunto de validación privado incluye francés e inglés, pero el tag oficial es `en`) |
-| Licencia | MIT y Apache 2.0 (`mit-and-apache-2.0`); modificaciones bajo MIT, modelo base Qwen3.5-9B bajo Apache 2.0 |
-| Formato de pesos | GGUF (`elephant-1-Q4_K_M.gguf`, `mmproj-elephant-1-Q8_0.gguf`) |
+| Arquitectura | Transformer derivado de Qwen3.5-9B, con atencion no causal (`qwen35.attention.causal = false`) y mascara bidireccional por bloques en el modelo original |
+| Parametros totales | 8.953.803.264 (aproximadamente 8,95B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso emplea `--ctx-size 16384` |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M, Q4_K_S, IQ4_XS; torre de vision en Q8_0 |
+| Idiomas soportados | ingles (la model card menciona pruebas con prompts en frances e ingles) |
+| Licencia | MIT y Apache 2.0 (modificaciones MIT; modelo base Qwen3.5-9B bajo Apache 2.0) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer denso de 9B parametros derivado de Qwen3.5-9B mediante fine-tuning por parte de Base Labs (Baseten). La innovacion principal es su naturaleza de "decision model" o "system-one": en lugar de generar texto, evalua un estado textual frente a un conjunto de preguntas con opciones y devuelve probabilidades por opcion. El modelo original emplea una mascara de atencion bidireccional por bloques en la que el estado nunca atiende a la pregunta.
 
-El modelo subyacente es un transformer de 9B parámetros derivado de Qwen3.5-9B, reentrenado/afinado por Base Labs para tareas de decisión. La característica arquitectónica más destacable es el uso de atención no causal: el modelo original emplea una máscara *block-bidirectional* en la que el `state` nunca atiende a la pregunta, mientras que esta build de llama.cpp ejecuta todo el prompt como un único bloque bidireccional. Esa diferencia de enmascaramiento provoca que las probabilidades difieran ligeramente del motor de referencia.
+Esta conversion GGUF se genero con `convert_hf_to_gguf.py --no-nextn --outtype bf16` (llama.cpp v1.0.0), se cuantizo con `llama-quantize` usando una matriz de importancia calculada a partir de 200 prompts de decision en frances e ingles para los tres ficheros de 4 bits, y se le anadieron metadatos de decision y una plantilla `systemone`. La plantilla cierra el bloque de razonamiento (etiquetas think) que la version de referencia deja abierto con `enable_thinking=False`, correccion que segun el autor eleva la tasa de acierto en seleccion de palabra de 65/144 a 100/144 y en clasificacion de 18 vias de 78/98 a 83/98.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La model card sí documenta un conjunto de validación privado de 1.208 preguntas en francés e inglés, usado para comparar esta plantilla con la plantilla abierta con etiquetas think.
-
-La innovación técnica de esta build concreta no está en los pesos (que no se modifican), sino en el empaquetado: se añaden metadatos `qwen35.decision.type = openjev`, `qwen35.attention.causal = false`, temperaturas de 1.0 y una plantilla `systemone`. Además, se corrige la plantilla de `waseigo`, que terminaba con un bloque think abierto, cerrando dicho bloque para replicar el comportamiento del motor de referencia con `enable_thinking=False`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
-
-- Clasificación y decisión estructurada: responde a preguntas tipadas (por ejemplo, tipo `noul` para preguntas de sí/no) sobre un estado textual dado, devolviendo decisiones con probabilidad.
-- Preguntas de sí/no sobre documentos y páginas (la model card reporta AUC de 0.949, 0.818 y 0.814 en distintas tareas).
-- Clasificación multiclase: se documenta una tarea de clasificación de 18 vías.
-- Capacidades de visión: incluye torre de visión (`mmproj-elephant-1-Q8_0.gguf`), lo que permite procesar imágenes junto con el estado.
-- Soporte multilingüe parcial: el conjunto de validación incluye francés e inglés, aunque el tag oficial de idioma es `en`.
-- Integración con llama.cpp mediante endpoint compatible tipo OpenAI (`/v1/systemone`).
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
+- Clasificacion de texto y evaluacion de preguntas estructuradas sobre un estado textual, devolviendo probabilidades calibradas por opcion.
+- Soporte de preguntas de tipo si/no, seleccion de palabra y clasificacion multi-opcion (hasta 26 opciones con etiquetas A-Z identicas al motor de referencia; de 27 a 52 usa a-z; por encima de 52 devuelve HTTP 400).
+- Capacidad de vision mediante la torre multimodal `mmproj-elephant-1-Q8_0.gguf`, que permite evaluar preguntas sobre imagenes o paginas.
+- Modo de razonamiento con etiquetas think, cerrado por la plantilla corregida.
+- Multilingue en la practica: aunque la model card declara solo ingles, las pruebas de cuantizacion y plantilla se realizaron con prompts en frances e ingles.
+- No se menciona soporte de tool calling, function calling ni comportamiento de agente multi-paso.
 
 ## Casos de uso
-
-- Moderación y triaje de tickets de soporte: dado un mensaje de cliente como estado, el modelo responde a preguntas tipadas (por ejemplo, "¿el cliente pide un reembolso?") con probabilidad calibrada, lo que permite enrutar automáticamente casos a colas especializadas.
-- Verificación documental con visión: usando la torre de visión, se puede comprobar si una página o imagen contiene cierta información (preguntas de sí/no), adecuado para validación de formularios o extracción de conformidad.
-- Clasificación de intenciones en pipelines de atención al cliente: la clasificación de 18 vías documentada sugiere uso en categorización fina de solicitudes, con umbrales de probabilidad para derivar a revisión humana.
-- Cumplimiento normativo y auditoría: respondiendo preguntas binarias sobre documentos (contratos, políticas), el modelo sirve como primer filtro en revisiones de cumplimiento, con AUC reportada en torno a 0.81-0.95 según tarea.
-- Enrutamiento de correo o mensajes entrantes: el estado puede ser el cuerpo del mensaje y las preguntas definen etiquetas de negocio, permitiendo clasificación local sin enviar datos a la nube.
-- Despliegue en local con llama.cpp: al ser GGUF Q4_K_M (repo de 6,3 GB), encaja en estaciones de trabajo con GPU de consumo para inferencia privada de decisiones sobre datos sensibles.
-- Evaluación de calidad de datos anotados: las probabilidades del modelo pueden usarse para detectar discrepancias entre etiquetas humanas y la predicción del modelo en conjuntos de validación.
+- Enrutamiento de tickets de atencion al cliente: el modelo evalua si un mensaje solicita reembolso, cancelacion o cambio y devuelve una probabilidad por categoria, lo que permite automatizar la triage con umbrales de confianza.
+- Moderacion y clasificacion de contenido: con hasta 26 opciones etiquetadas A-Z, puede asignar un texto a una taxonomia cerrada y devolver la probabilidad de cada etiqueta para decidir si requiere revision humana.
+- Extraccion de decisiones sobre documentos con vision: usando la torre `mmproj`, puede responder preguntas si/no sobre paginas escaneadas (la model card reporta AUC de 0,949 y 0,818 en dos tareas de este tipo).
+- Validacion en pipelines de datos: clasificar registros en categorias predefinidas dentro de un proceso ETL, aprovechando la salida probabilistica para marcar casos ambiguos.
+- Sistemas de decision en tiempo real en local: al ejecutarse con llama.cpp en una unica GPU de consumo con cuantizacion Q4_K_M (5,68 GB), es adecuado para entornos con requisitos de privacidad donde los datos no pueden salir del equipo.
+- Filtrado previo en agentes o RAG: usar el modelo como "system-one" para decidir rapidamente si una consulta pertenece a una de varias rutas antes de invocar un modelo generativo mayor.
+- Evaluacion de formularios o encuestas: responder preguntas booleanas y multi-opcion sobre texto libre de usuarios con probabilidades calibradas para analisis posterior.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card incluye unicamente comparativas internas de cuantizacion frente al modelo BF16 en llama.cpp, sobre 120 preguntas en frances e ingles (diferencias de probabilidad media / maxima y respuestas identicas de 120):
 
-La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí reporta comparaciones internas en un conjunto privado de 1.208 preguntas en francés e inglés, comparando la plantilla cerrada (esta build) con la plantilla abierta con etiquetas think:
-
-| Tarea | Plantilla abierta (think) | Esta build (think cerrado) |
-|---|---|---|
-| Elección correcta de palabra a ≥0.85 de probabilidad | 65 de 144 (2 errores: 0) | 100 de 144 (2 errores: 2) |
-| Clasificación de 18 vías | 78 de 98 | 83 de 98 |
-| Preguntas sí/no en páginas (tarea A, AUC) | 0.949 | 0.949 |
-| Preguntas sí/no en páginas (tarea B, AUC) | 0.818 | 0.814 |
-
-Nota: la model card indica que esta build no fue comparada con el motor de referencia. No se han publicado resultados de benchmarks estándar en la información disponible.
+| Fichero | Diferencia media (CPU / GPU / Vulkan) | Maxima (CPU / GPU / Vulkan) | Mismas respuestas de 120 |
+|---|---|---|---|
+| Q8_0 | 0,008 / 0,007 / 0,008 | 0,051 / 0,040 / 0,051 | 119 / 119 / 119 |
+| Q6_K | 0,020 / 0,014 / 0,014 | 0,122 / 0,076 / 0,082 | 118 / 119 / 119 |
+| Q4_K_M | 0,032 / 0,028 / 0,029 | 0,288 / 0,230 / 0,204 | 115 / 116 / 115 |
+| Q4_K_S | 0,034 / 0,029 / 0,028 | 0,311 / 0,201 / 0,204 | 114 / 116 / 115 |
+| IQ4_XS | 0,033 / 0,030 / 0,030 | 0,135 / 0,143 / 0,159 | 117 / 117 / 117 |
+| Primer Q4_K_M publicado | 0,043 / 0,044 / 0,043 | 0,405 / 0,369 / 0,370 | 113 / 113 / 114 |
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repo pesa 6,3 GB; el modelo de lenguaje Q4_K_M más la torre de visión Q8_0 requieren en torno a 6-7 GB de VRAM para cargar, más overhead de contexto (16.384 tokens configurados en el ejemplo).
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño, una RTX 4090 (24 GB) o RTX 3090 (24 GB) son holgadas; una GPU de 8-12 GB podría ser suficiente para Q4_K_M con contexto moderado.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con ≥8 GB de VRAM, aunque no se confirma en la model card.
-- Opciones de despliegue: llama.cpp (`llama-server`) es el soporte documentado, con parámetros `--ctx-size 16384 --batch-size 8192 --ubatch-size 8192`. No se documenta soporte en vLLM, TGI u Ollama en la información disponible.
-- Restricción importante: el prompt completo debe caber en un único `--ubatch-size` debido a la atención no causal. Probado con llama.cpp v1.0.0 (build 12359).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 18 GB para BF16, 9,5 GB para Q8_0, 7,4 GB para Q6_K, 5,3-5,7 GB para las cuantizaciones de 4 bits, mas 0,62 GB para la torre de vision Q8_0.
+- GPU recomendadas: A100 o H100 para BF16 sin cuantizar; RTX 4090 (24 GB) para BF16 o Q8_0 con holgura; GPUs de 8-12 GB para Q4_K_M o Q6_K.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas con cuantizacion de 4 bits; IQ4_XS es el fichero mas pequeno (5,26 GB) pero mas lento en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj` para vision), compatible con el formato GGUF; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card advierte que el prompt debe caber en un unico `--ubatch-size` (ejemplo con 8192) debido a la atencion no causal, y que `--parallel 1` elimina la dependencia del orden de las preguntas.
 
 ## Comparativa con modelos similares
+No se dispone de comparativas con otros modelos de decision de la misma categoria en la informacion proporcionada. Como referencia de la misma familia, el propio autor menciona dos conversiones GGUF alternativas del mismo modelo base:
 
-No se dispone de datos de benchmarks estándar para comparar directamente. A continuación se comparan características estructurales con alternativas de la misma categoría (modelos de decisión/clasificación basados en LLM y el modelo base):
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| elephant-1-decision-GGUF (esta build) | 8,95B | 16.384 | MIT + Apache 2.0 | GGUF | Decisión estructurada, visión, atención bidireccional |
-| baselabs/elephant-1 (original) | 8,95B | no disponible | MIT + Apache 2.0 | safetensors (presumible) | Motor de referencia con máscara block-bidirectional |
-| waseigo/elephant-1-decision-GGUF | 8,95B | no disponible | no disponible | GGUF | Plantilla con bloque think abierto |
-| mradermacher/elephant-1-GGUF | 8,95B | no disponible | no disponible | GGUF | Origen de los tensores Q4_K_M y Q8_0 |
-| Qwen3.5-9B (modelo base) | ≈9B | no disponible | Apache 2.0 | safetensors | Modelo generativo generalista |
-
-No se dispone de modelos comparables adicionales con datos de rendimiento en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| NiCr42/elephant-1-decision-GGUF | 8,95B | no disponible | MIT y Apache 2.0 | Incluye metadatos de decision, plantilla corregida y torre de vision |
+| mradermacher/elephant-1-GGUF | 8,95B | no disponible | no disponible | Version Q4_K_M usada inicialmente en este repositorio |
+| waseigo/elephant-1-decision-GGUF | 8,95B | no disponible | no disponible | Origen de la plantilla y del enfoque de metadatos |
 
 ## Limitaciones y advertencias
-
-- Conversión no oficial: no está afiliada a Baseten, Alibaba Cloud ni Qwen; el soporte y la validez de los resultados no están garantizados por los autores originales.
-- Diferencia de enmascaramiento: el modelo original usa máscara block-bidirectional (el estado no atiende a la pregunta); llama.cpp ejecuta todo el prompt como bloque bidireccional, por lo que las probabilidades difieren ligeramente del motor de referencia.
-- Restricción operativa: el prompt debe caber en un único `--ubatch-size`; prompts largos pueden truncarse o fallar.
-- Idiomas: el tag oficial es `en`; aunque se validó con francés, no hay garantía de calidad multilingüe general.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de decisión, la salida está restringida a preguntas tipadas, lo que limita pero no elimina el riesgo.
-- Sesgos: no documentados en la información proporcionada.
-- Licencia: MIT para las modificaciones y Apache 2.0 para el modelo base Qwen3.5-9B; es necesario revisar `LICENSE` y `NOTICE` del repositorio antes de uso comercial.
-- Sin benchmarks estándar publicados: la evaluación se limita a un conjunto privado de 1.208 preguntas, no reproducible.
-- Sin comparación con el motor de referencia: la propia model card indica que esta build no se comparó con dicho motor, por lo que la fidelidad de las probabilidades no está verificada.
+- Mascara de atencion: el modelo original usa una mascara bidireccional por bloques en la que el estado no atiende a la pregunta; llama.cpp procesa todo el prompt como un unico bloque bidireccional, por lo que las probabilidades difieren ligeramente del motor de referencia.
+- Orden de las preguntas: con varias preguntas en una peticion, llama.cpp v1.0.0 evalua el estado por separado solo para la primera de cada grupo de `--parallel` preguntas (4 por defecto); la misma pregunta puede obtener una probabilidad distinta de hasta 0,08 con IQ4_XS y 0,05 con el resto. Usar `--parallel 1` para independencia del orden.
+- Numero de opciones: por encima de 26 opciones las etiquetas no coinciden con el motor de referencia (llama.cpp usa a-z donde la referencia usa AA, AB...), la calidad no fue verificada, y por encima de 52 devuelve HTTP 400 (la referencia acepta hasta 256).
+- Cuantizacion: con ficheros de 4 bits cambian algunas respuestas, no solo cuando dos opciones estan cerca; Q8_0 es la opcion por defecto recomendada.
+- Los ficheros no se compararon con el motor de referencia.
+- El modelo declara solo ingles como idioma, aunque se probo con frances; el rendimiento en otros idiomas no esta verificado.
+- Es una conversion no oficial, no afiliada a Baseten, Alibaba Cloud ni Qwen.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; al ser un modelo de clasificacion probabilistica, el riesgo se traslada a la calibracion de umbrales en produccion.
+- Restricciones de licencia: modificaciones bajo MIT; modelo base Qwen3.5-9B bajo Apache 2.0. Revisar `LICENSE` y `NOTICE` del repositorio antes de uso comercial.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/NiCr42/elephant-1-decision-GGUF
+- Repositorio GGUF: https://huggingface.co/NiCr42/elephant-1-decision-GGUF
 - Modelo base: https://huggingface.co/baselabs/elephant-1
-- Conversión de referencia con plantilla de decisión: https://huggingface.co/waseigo/elephant-1-decision-GGUF
-- Origen de los tensores GGUF: https://huggingface.co/mradermacher/elephant-1-GGUF
-- Licencia del repositorio: https://huggingface.co/NiCr42/elephant-1-decision-GGUF/blob/main/LICENSE
-- Aviso legal del repositorio: https://huggingface.co/NiCr42/elephant-1-decision-GGUF/blob/main/NOTICE
+- Conversion alternativa: https://huggingface.co/mradermacher/elephant-1-GGUF
+- Conversion con plantilla y metadatos de referencia: https://huggingface.co/waseigo/elephant-1-decision-GGUF

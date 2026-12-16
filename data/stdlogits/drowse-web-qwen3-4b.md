@@ -2,92 +2,90 @@
 
 ## Resumen
 
-drowse-web-qwen3-4b es una conversión del modelo Qwen3-4B de Alibaba Qwen preparada específicamente para ejecutarse en el navegador mediante WebGPU dentro de la plataforma drowse.ai. No es un checkpoint estándar de Transformers, sino un conjunto de artefactos compilados con MLC LLM que incluyen los pesos cuantizados, el tokenizador, una biblioteca de modelo en WebAssembly con los ganchos de instrumentación de drowse incorporados y un paquete de geometría de conceptos. El objetivo es la interpretabilidad en tiempo de generación: la aplicación lee y dirige el modelo mientras produce texto.
+`stdlogits/drowse-web-qwen3-4b` es un artefacto de inferencia en navegador derivado de Qwen/Qwen3-4B, publicado por stdlogits para el proyecto drowse.ai. No es un checkpoint de Transformers al uso: contiene los pesos cuantizados, el tokenizador y un "core geometry pack" (estadísticas neutras y variedades conceptuales por defecto para cada contexto) que la aplicación usa para leer y dirigir el modelo durante la generación. El objetivo es ejecutar un modelo conversacional de 4B parámetros íntegramente en el dispositivo del usuario mediante WebGPU, sin servidor, con capacidad de interpretabilidad y control en tiempo real.
 
-El modelo subyacente, Qwen3-4B, es un transformer denso de 4 mil millones de parámetros con capacidad de razonamiento y etiquetas think. La conversión mantiene dos longitudes de contexto (2048 y 4096 tokens) y emplea cuantización de 4 bits en los pesos con cómputo en float32. El repositorio ocupa 4,0 GB e incluye los packs de instrumentos (lentes R, lentes S y unidades) en un repositorio separado.
+El modelo se distribuye en cuantización `q4f32_1` (pesos de 4 bits con cómputo en float32), con dos longitudes de contexto soportadas: 2048 y 4096 tokens. El motor de ejecución es melatonin, el motor WebGPU de drowse, y el repositorio ocupa 4,1 GB. La relevancia actual está en la combinación de privacidad (todo el cómputo ocurre en el cliente), interpretabilidad (lentes R y S, paquetes de unidades) y despliegue ligero sin infraestructura.
 
-Su relevancia es acotada pero específica: demuestra un flujo completo de despliegue de un LLM de 4B en el cliente, sin servidor, con ganchos de interpretabilidad compilados en el runtime. Está pensado para la plataforma drowse.ai y no como modelo de propósito general para pipelines de producción convencionales.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), compilado con MLC LLM para WebGPU |
-| Parámetros totales | 4 mil millones (modelo base Qwen3-4B) |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | 2048 y 4096 tokens |
-| Tipos de cuantización | q4f32_1: pesos de 4 bits, cómputo en float32 |
+| Arquitectura | Transformer (derivada de Qwen3-4B); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 4B (modelo base Qwen/Qwen3-4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 y 4096 tokens (dos variantes de contexto) |
+| Tipos de cuantizacion | `q4f32_1`: pesos de 4 bits, computo en float32 |
 | Idiomas soportados | no disponible |
-| Licencia | other (mixed-artifact-licenses, ver LICENSES.md) |
-| Formato de pesos | artefactos MLC LLM para navegador (WebAssembly + WebGPU), no safetensors ni GGUF |
+| Licencia | other / mixed-artifact-licenses (licencias por componente; ver LICENSES.md) |
+| Formato de pesos | MLC LLM (no es un checkpoint de Transformers); libreria mlc-llm |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Qwen3-4B original: un transformer denso con atención completa, sin mezcla de expertos. Sobre esa base, el repositorio aplica una cadena de compilación de MLC LLM (con un commit base fijado) y superposiciones del compilador propias de drowse, que producen una biblioteca de modelo en WebAssembly con el ABI de ganchos `block-sites-v5` y el perfil `standard-v4`. El runtime es `drowse-web-runtime-v2`. La cuantización `q4f32_1` reduce los pesos a 4 bits manteniendo el cómputo en float32, lo que prioriza la fidelidad numérica de las activaciones frente al ahorro máximo de memoria.
+La arquitectura subyacente es la de Qwen/Qwen3-4B, un transformer de 4B parámetros. Este repositorio no contiene un entrenamiento propio: es una cuantización de 4 bits realizada con MLC LLM sobre el modelo base, empaquetada junto con el tokenizador y el core geometry pack. El pack de geometría incluye estadísticas neutras y variedades conceptuales ("concept manifolds") ajustadas por el script `webui/scripts/build-hosted-whitener.mjs` del repositorio `stdlogits/drowse.ai`, y se usa para leer y dirigir el modelo durante la generación.
 
-No se proporcionan datos sobre el entrenamiento del modelo base en la información disponible: ni número de tokens, ni composición del dataset, ni si hubo RLHF o DPO. Tampoco se documentan innovaciones de decodificación propias. La innovación del artefacto es de despliegue e instrumentación: los ganchos de lectura y dirección del modelo están compilados dentro de la biblioteca, y el repositorio incluye un paquete de geometría central con estadísticas neutras y variedades de conceptos por defecto para cada contexto. La reproducibilidad se documenta mediante `drowse-build.json` (ficheros fuente, commit de MLC LLM y hashes de las superposiciones) y `hosted-artifacts.json` / `hosted-pack-artifacts.json` (digests SHA-256 de cada fichero).
+No hay información en la model card sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) específicas de este artefacto; esos detalles corresponden al modelo base Qwen3-4B. La innovación destacable es el propio pipeline de artefactos: pesos cuantizados verificables por SHA-256, revisiones inmutables fijadas en el catálogo de drowse.ai, y un conjunto de "instrumentos" (lentes R y S, paquetes de unidades) publicados aparte en `stdlogits/drowse-web-qwen3-4b-instruments` para interpretabilidad y control en tiempo de generación.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada de Qwen3-4B.
-- Razonamiento con etiquetas think, según el modelo base.
-- Lectura y dirección de activaciones internas durante la generación mediante los ganchos de drowse (lentes R, lentes S y unidades).
-- Ejecución local en el navegador con WebGPU, sin servidor de inferencia.
-- Verificación de integridad de los artefactos mediante SHA-256 y catálogo firmado.
-- Soporte de dos ventanas de contexto seleccionables: 2048 y 4096 tokens.
-- Tool calling, function calling y capacidades de agente: no documentadas en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión o audio: no disponibles.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Ejecución en navegador mediante WebGPU con el motor melatonin, sin servidor.
+- Interpretabilidad en tiempo de generación: lectura y dirección del modelo mediante lentes R y S y paquetes de unidades (en el repositorio de instrumentos).
+- Control de la generación mediante variedades conceptuales ("concept manifolds") por contexto.
+- Dos ventanas de contexto seleccionables: 2048 y 4096 tokens.
+- Verificación de integridad de artefactos por SHA-256 y fijado a revisiones inmutables.
+- Capacidades de tool calling, agentes, visión, audio o modo de razonamiento extendido: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Interpretabilidad interactiva en el navegador: la plataforma drowse.ai usa los ganchos compilados para inspeccionar y dirigir las activaciones del modelo mientras genera, lo que permite estudiar cómo se forman los conceptos en un LLM de 4B sin infraestructura de servidor.
-- Demostraciones de LLM en el cliente: al ejecutarse con WebGPU, el modelo puede integrarse en una web educativa o de investigación donde el usuario conversa con el modelo sin enviar datos a un backend.
-- Experimentos de dirección de conceptos: el paquete de geometría central con variedades de conceptos por defecto permite probar intervenciones sobre representaciones internas y comparar resultados entre las ventanas de 2048 y 4096 tokens.
-- Prototipado de interfaces conversacionales privadas: útil cuando el requisito es que el texto del usuario no salga del dispositivo, aunque limitado a contextos de 2-4 mil tokens.
-- Reproducción de artefactos de compilación: los ficheros de build y los digests permiten a un equipo verificar que una copia local coincide exactamente con la revisión publicada, lo que sirve para auditorías de cadena de suministro de modelos.
-- Formación y docencia sobre cuantización y runtimes: el par de contextos y la configuración q4f32_1 ofrecen un caso concreto para explicar el equilibrio entre memoria, precisión y latencia en inferencia en navegador.
+- Asistente conversacional privado en navegador: el modelo se ejecuta en el dispositivo del usuario vía WebGPU, de modo que las conversaciones no salen del cliente; adecuado para aplicaciones donde la privacidad del texto es un requisito.
+- Interpretabilidad interactiva de modelos: investigadores pueden inspeccionar y dirigir la generación con las lentes R y S y los paquetes de unidades, usando el core geometry pack para analizar representaciones internas sin infraestructura de servidor.
+- Demos educativas de IA en el navegador: al no requerir GPU en la nube ni instalación de Python, sirve para mostrar generación de texto y control de conceptos en charlas y talleres.
+- Prototipado de aplicaciones web sin backend: el catálogo de drowse.ai fija revisiones inmutables y verifica digests, lo que simplifica la distribución reproducible de un modelo de 4B dentro de una app web.
+- Evaluación de cuantización 4-bit en cliente: permite medir calidad y latencia de `q4f32_1` en GPUs de consumidor integradas en el navegador frente a despliegues en servidor.
+- Control de estilo y contenido en generación: las variedades conceptuales permiten dirigir la salida hacia ciertos conceptos durante la decodificación, útil en experimentos de steerability y moderación.
+- Integración en flujos de análisis de texto local: para procesar documentos o conversaciones en el cliente con contexto de hasta 4096 tokens sin enviar datos a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo se ejecuta en el navegador sobre WebGPU, por lo que consume memoria de la GPU del cliente. El repositorio completo ocupa 4,0 GB, pero el peso en memoria durante la inferencia depende de la ventana de contexto seleccionada y del runtime.
-- GPU recomendadas: cualquier GPU con soporte WebGPU estable en el navegador; no se especifican modelos concretos en la información disponible.
-- ¿Cabe en GPU de consumo? El diseño apunta a ello, dado que está pensado para ejecutarse en el dispositivo del usuario, pero no se documentan requisitos mínimos verificados.
-- Opciones de despliegue: exclusivamente a través de drowse.ai y su runtime `drowse-web-runtime-v2`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un checkpoint de Transformers.
+- VRAM estimada: el repositorio ocupa 4,1 GB con pesos de 4 bits; el consumo real en WebGPU depende del navegador y del backend, pero el tamaño de artefacto sugiere un requisito del orden de 4-6 GB de memoria de GPU para cargar pesos y buffers de cómputo en float32.
+- GPU recomendadas: no disponibles en la información proporcionada; el requisito es un navegador con soporte WebGPU (Chrome/Edge en escritorio, según el soporte del motor melatonin).
+- GPU de consumidor: el tamaño de 4,1 GB es compatible con GPUs de consumidor con 8 GB o más de VRAM; no hay datos específicos de modelos concretos (RTX 4090, etc.) en la información proporcionada.
+- Opciones de despliegue: motor melatonin (WebGPU) a través de drowse.ai; no es un checkpoint de Transformers, por lo que vLLM, llama.cpp, Ollama o TGI no son vías de despliegue documentadas para este artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| drowse-web-qwen3-4b | 4B | 2048 / 4096 | artefactos MLC LLM para WebGPU | other (mixed-artifact-licenses) | navegador vía drowse.ai |
-| Qwen/Qwen3-4B | 4B | no disponible en esta ficha | safetensors | según Qwen3-4B | servidor, vLLM, llama.cpp, etc. |
-| Otros modelos de 4B para navegador (p. ej. conversiones WebLLM de MLC) | variable | variable | artefactos MLC LLM | variable | navegador |
+| stdlogits/drowse-web-qwen3-4b | 4B | 2048 / 4096 | q4f32_1 (4 bits, cómputo f32) | other (mixed-artifact-licenses) | WebGPU en navegador (melatonin) |
+| Qwen/Qwen3-4B | 4B | no disponible en esta ficha | BF16/FP16 (checkpoint original) | licencia de Qwen3 (no verificada aquí) | Transformers, vLLM, llama.cpp, etc. |
+| Otros artefactos WebGPU de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con alternativas de la misma categoría (modelos de 4B ejecutables en navegador) no está disponible con datos numéricos en la información proporcionada. La diferencia principal frente al Qwen3-4B original es el formato de artefacto y la inclusión de ganchos de interpretabilidad, no el rendimiento del modelo base.
+La comparación directa más relevante es con el modelo base Qwen/Qwen3-4B: este repositorio añade cuantización 4-bit, empaquetado para WebGPU y el core geometry pack para interpretabilidad, a costa de quedar restringido al ecosistema drowse/melatonin. No se dispone de datos de benchmarks ni de otros artefactos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint de Transformers: no puede cargarse con `transformers`, vLLM, llama.cpp ni Ollama. Solo funciona con el runtime de drowse.
-- La ventana de contexto máxima es de 4096 tokens, insuficiente para tareas de documento largo o conversaciones extensas.
-- La cuantización de 4 bits puede degradar la calidad respecto al modelo base en tareas de razonamiento y código; no se han publicado evaluaciones que cuantifiquen esa pérdida.
-- Sesgos conocidos: no documentados en la información disponible; se heredan los del modelo base Qwen3-4B.
-- Riesgo de alucinación: no evaluado en esta conversión; debe asumirse el del modelo base.
-- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento multilingüe.
-- Licencia mixta por componente: la licencia es `other` con nombre `mixed-artifact-licenses`; es obligatorio revisar LICENSES.md antes de cualquier uso, incluido el comercial, porque los términos pueden variar entre los pesos, el runtime y los packs de instrumentos.
-- Dependencia de la plataforma: la instalación se realiza a través de drowse.ai con catálogo firmado; no se documenta un procedimiento de uso autónomo fuera de esa plataforma.
-- Fecha de creación y actualización poco habituales (2026); conviene verificar la revisión concreta antes de desplegar.
+- No es un checkpoint de Transformers: debe instalarse a través de drowse.ai; no se documenta su uso con vLLM, llama.cpp, Ollama o TGI.
+- Licencia mixta por componente (`mixed-artifact-licenses`): es obligatorio revisar LICENSES.md antes de cualquier uso comercial o redistribución, ya que los términos pueden variar entre pesos, tokenizador y pack de geometría.
+- Contexto limitado a 2048 o 4096 tokens, insuficiente para tareas de contexto largo.
+- Idiomas soportados no documentados en esta ficha; la cobertura multilingüe depende del modelo base Qwen3-4B y no está verificada aquí.
+- Riesgo de alucinación inherente a un modelo de 4B cuantizado a 4 bits; la cuantización puede degradar la calidad respecto al checkpoint original.
+- Dependencia de WebGPU y del navegador: la disponibilidad y el rendimiento varían según el soporte WebGPU del cliente.
+- Sesgos conocidos: no disponibles en la información proporcionada; hereda los del modelo base.
+- El repositorio tiene muy poca tracción (4 descargas, 0 likes en el momento de la consulta), por lo que el soporte de la comunidad es limitado.
+- Los instrumentos de interpretabilidad (lentes R y S, unidades) están en un repositorio separado y son necesarios para las funciones de lectura y dirección.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stdlogits/drowse-web-qwen3-4b
-- Packs de instrumentos (lentes R, lentes S, unidades): https://huggingface.co/stdlogits/drowse-web-qwen3-4b-instruments
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B/tree/1cfa9a7208912126459214e8b04321603b3df60c
+- Repositorio Hugging Face: https://huggingface.co/stdlogits/drowse-web-qwen3-4b
+- Repositorio de instrumentos: https://huggingface.co/stdlogits/drowse-web-qwen3-4b-instruments
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B/tree/1cfa9a7208912126459214e8b04321603b3df60c
+- Aplicación: https://drowse.ai
+- Repositorio drowse: https://github.com/stdlogits/drowse
+- Repositorio drowse.ai: https://github.com/stdlogits/drowse.ai
+- Motor melatonin: https://github.com/stdlogits/melatonin
 - Licencias: https://huggingface.co/stdlogits/drowse-web-qwen3-4b/blob/main/LICENSES.md
-- Repositorio de drowse: https://github.com/stdlogits/drowse
-- Repositorio de drowse.ai (receta de compilación del runtime): https://github.com/stdlogits/drowse.ai
-- Plataforma drowse.ai: https://drowse.ai

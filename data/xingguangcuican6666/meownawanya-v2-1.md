@@ -2,51 +2,52 @@
 
 ## Resumen
 
-MeowNawaNya-v2.1 es un paquete de inferencia de texto a imagen publicado por el usuario xingguangcuican6666 en Hugging Face, distribuido íntegramente en formato GGUF y empaquetado para funcionar de forma directa con stable-diffusion.cpp (sd-cli). No es un modelo entrenado desde cero, sino un ajuste fino y fusión del modelo base z_image_turbo (Z-Image DiT), cuyos pesos de estilo se han integrado sin pérdida en el modelo BF16 antes de cuantizarlo a Q5_0. El objetivo declarado es generar ilustraciones de estilo novela ligera japonesa sin necesidad de LoRA adicionales ni de palabras de activación.
+MeowNawaNya-v2.1 es un paquete de inferencia de texto-a-imagen en formato GGUF, derivado de z_image_turbo (arquitectura Z-Image DiT, Diffusion Transformer) y ajustado para generar ilustraciones de estilo novela ligera japonesa. Lo publica el usuario xingguangcuican6666 en Hugging Face bajo licencia Apache 2.0, con 1081 descargas y unos 10,5 GB de repositorio.
 
-El paquete incluye tres componentes: el modelo de difusión DiT cuantizado a Q5_0 (unos 4,23 GiB), un codificador de texto Qwen3-4B-Instruct-2507 en Q4_K_M (unos 2,5 GB) y un VAE en safetensors (unos 335 MB), además de un script run.sh parametrizable. El recuento total de parámetros reportado en los safetensors es de 6.154.908.736 (aproximadamente 6,15 mil millones), que corresponde al conjunto del pipeline, no solo al modelo de difusión.
+El modelo fusiona de forma "sin pérdida" los pesos de estilo en el modelo base BF16 antes de cuantizar a Q5_0, de modo que no requiere cargar LoRA ni usar palabras de activación en tiempo de inferencia. El paquete incluye el DiT cuantizado (unos 4,23 GiB), un codificador de texto Qwen3-4B-Instruct-2507 en Q4_K_M (unos 2,5 GB), el VAE en safetensors (unos 335 MB) y un script `run.sh` pensado para `stable-diffusion.cpp` (`sd-cli`).
 
-La relevancia del modelo reside en su enfoque de despliegue: cuantización GGUF de un DiT, soporte de offload a CPU, atención flash y VAE tiling para poder ejecutarse en GPUs de consumo con 8 GB de VRAM, y un flujo de dos pasadas de refinado con selección automática del factor de escalado según la memoria disponible. La licencia es Apache 2.0.
+Su relevancia práctica está en que permite ejecutar un pipeline completo de generación de imágenes con estética 2D japonesa en GPUs de 8 GB de VRAM, con soporte de texto en chino e inglés, y con pasos de muestreo reducidos (8 pasos, CFG 1.0, sampler euler).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) derivada de z_image_turbo, con codificador de texto Qwen3-4B y VAE |
-| Parametros totales | 6.154.908.736 (conjunto del pipeline reportado en safetensors) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de difusion; el limite practico lo marca el codificador de texto Qwen3-4B) |
-| Tipos de cuantizacion | DiT en Q5_0 GGUF; codificador de texto en Q4_K_M GGUF; VAE en safetensors (sin cuantizar) |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Z-Image DiT (Diffusion Transformer) derivado de z_image_turbo, con codificador de texto Qwen3-4B-Instruct-2507 y VAE ae.safetensors |
+| Parametros totales | 6.154.908.736 (metadatos del Hub, peso completo del repositorio) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q5_0 (DiT, ~4,23 GiB) y Q4_K_M (codificador de texto, ~2,5 GB); VAE en safetensors sin cuantizar (~335 MB) |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo de difusion y text encoder) y safetensors (VAE) |
+| Formato de pesos | GGUF (DiT y text encoder) y safetensors (VAE) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de difusion basada en transformer (DiT) heredada de z_image_turbo, con un codificador de texto Qwen3-4B-Instruct-2507 y un VAE separado. El proceso de construccion descrito en la model card consiste en un ajuste fino y fusion de pesos de estilo sobre el modelo base BF16, seguido de una cuantizacion a Q5_0 en un unico archivo GGUF. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, algo esperable en un modelo de generacion de imagen.
+El modelo se basa en Z-Image DiT, un transformer de difusion para generacion de imagenes, afinado sobre `z_image_turbo` y fusionado con pesos de estilo en BF16 antes de la cuantizacion a Q5_0. El codificador de texto es Qwen3-4B-Instruct-2507 cuantizado en Q4_K_M, lo que habilita prompts en lenguaje natural en chino e ingles y la generacion de texto dentro de la imagen. El VAE se distribuye como `ae.safetensors` sin cuantizar.
 
-La innovacion tecnica destacable es de empaquetado e inferencia mas que de arquitectura: la fusion del estilo en los pesos del modelo elimina la necesidad de cargar LoRA en tiempo de ejecucion y de usar palabras de activacion, lo que reduce overhead y simplifica el pipeline. El script run.sh implementa un flujo de dos pasadas (generacion inicial de 8 pasos con euler y cfg-scale 1.0, seguida de un refinado de 10 pasos con fuerza configurable y factor de escalado calculado segun la VRAM libre), ademas de opciones de offload a CPU, atencion flash y VAE tiling.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF, DPO o tecnicas de ajuste por preferencias. La innovacion tecnica declarada es la fusion de estilo en el modelo base para evitar LoRA en tiempo de inferencia y reducir la latencia, junto con un esquema de refinamiento en dos pasadas (8 pasos iniciales con `euler` y CFG 1.0, mas una segunda pasada de 10 pasos con fuerza configurable). El script `run.sh` incorpora `--offload-to-cpu`, `--flash-attn on`, `--vae-tiling` y calculo dinamico del factor de reescalado de la segunda pasada segun la VRAM disponible.
 
 ## Capacidades
 
-- Generacion de texto a imagen de ilustraciones 2D de estilo novela ligera japonesa, con paleta pastel, bajo contraste y lineas delicadas.
-- Supresion del aspecto 2.5D/3D del modelo base, reduciendo reflejos especulares y renderizado volumetrico.
-- Renderizado de texto en chino e ingles dentro de la imagen.
-- Generacion de escenas sin personajes sin artefactos de personajes residuales.
-- Soporte de lenguaje natural en chino e ingles para los prompts, gracias al codificador Qwen3.
-- Refinado en dos pasadas con escalado automatico segun memoria disponible.
-- Generacion a partir de imagen de referencia mediante el parametro init-img (salta la primera pasada y entra directamente en refinado).
-- No dispone de tool calling, function calling, capacidades de agente ni modo de razonamiento; es exclusivamente un modelo de sintesis de imagen.
+- Generacion de imagenes a partir de texto (text-to-image) con estetica 2D de novela ligera japonesa: bajo contraste, tonos pastel, sombras aclaradas con niebla azul-gris y linework fino.
+- Supresion del aspecto 2.5D/3D del modelo base: reduce reflejos especulares duros y renderizado volumetrico.
+- Generacion de texto en la imagen en chino e ingles, apoyada en el codificador Qwen3.
+- Escenas sin personajes: evita artefactos de personajes residuales cuando el prompt describe solo paisaje.
+- Sin palabras de activacion ni LoRA en tiempo de ejecucion.
+- Refinamiento en dos pasadas con fuerza configurable (`-s`), pasos y reescalado ajustables.
+- Modo imagen-a-imagen parcial: `--init-img` permite saltar la primera pasada e ir directamente al refinamiento.
+- Resoluciones configurables (por defecto 896x1152; ejemplo horizontal 1344x768).
+- No dispone de tool calling, capacidades de agente, vision de entrada, audio ni modo de razonamiento textual: es un modelo exclusivamente de difusion de imagenes.
 
 ## Casos de uso
 
-- Ilustracion de portadas para novelas ligeras y ficcion web: el estilo matte integrado y la ausencia de palabras de activacion permiten generar portadas coherentes con una direccion de arte fija sin mantener LoRA por proyecto.
-- Generacion de arte conceptual para videojuegos con estetica anime: escenas de interiores (aulas, cafeterias) y exteriores (santuarios, calles lluviosas) con resoluciones verticales 896x1152 o panoramicas 1344x768.
-- Produccion de ilustraciones para merchandising y publicaciones en redes: el flujo de dos pasadas eleva la resolucion final de forma controlada, util para impresion en pequeno formato.
-- Prototipado rapido en estaciones de trabajo con GPU de 8 GB: el offload a CPU, la atencion flash y el VAE tiling permiten iterar en portatiles con RTX 5060 Laptop u opciones equivalentes.
-- Generacion de fondos sin personajes para composicion posterior: el modelo mantiene escenas vacias limpias, util para bancos de imagenes de paisajes japoneses (torii, escalinatas, hortensias).
-- Integracion en pipelines de generacion por lotes mediante sd-cli: al ser un unico GGUF con script de envoltura, se puede automatizar la produccion de variaciones con semilla fija para control de reproducibilidad.
-- Creacion de material para campanas con texto en imagen: la capacidad de renderizar texto en chino e ingles sirve para carteles o mockups de producto con rotulacion.
+- Ilustracion editorial para novelas ligeras y web novels: generacion de portadas e ilustraciones intercaladas con estetica 2D consistente, sin necesidad de gestionar LoRA ni palabras de activacion, lo que simplifica el pipeline editorial.
+- Creacion de fondos y escenas sin personajes: prompts de paisaje (por ejemplo, calles de santuario tras la lluvia) que el modelo mantiene libres de artefactos de personajes, utiles para fondos de visual novels o paginas de capitulo.
+- Prototipado rapido de conceptos visuales: con 8 pasos y CFG 1.0 la generacion es rapida, adecuada para explorar variaciones de composicion con semillas fijas antes de una pasada de refinamiento.
+- Generacion de carteles y banners con texto en chino o ingles: el codificador Qwen3 permite renderizar texto en la imagen, util para bocetos de portadas con titulo.
+- Despliegue en estaciones de trabajo modestas: con 8 GB de VRAM y las opciones de offload, tiling de VAE y flash attention, se puede ejecutar localmente en portatiles con GPU (el autor cita una RTX 5060 Laptop de 8 GB) para flujos de trabajo sin conexion.
+- Refinamiento de imagenes existentes: el parametro `--init-img` permite usar una imagen base y aplicar solo la segunda pasada con una fuerza controlada, util para reestilizar bocetos propios hacia la estetica del modelo.
+- Generacion por lotes en pipelines de contenido: al ser un unico GGUF sin LoRA, se integra de forma sencilla en scripts de `sd-cli` para producir variantes con semillas y resoluciones distintas de forma reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +55,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete esta disenado para funcionar con 8 GB de VRAM; el DiT Q5_0 ocupa unos 4,23 GiB, el text encoder Q4_K_M unos 2,5 GB y el VAE unos 335 MB, con margen adicional para activaciones y el buffer de refinado.
-- GPU recomendadas: RTX 5060 Laptop 8 GB (caso validado por el autor), GPUs de consumo con 8 GB o mas; para resoluciones mayores y refinado agresivo conviene 12-16 GB o superiores (RTX 4080/4090, A100, H100).
-- Cabe en GPU de consumo: si, con 8 GB usando offload a CPU, atencion flash y VAE tiling.
-- Opciones de despliegue: stable-diffusion.cpp (sd-cli) es el runtime objetivo; el formato GGUF tambien puede consumirse desde otras herramientas compatibles con GGUF, aunque la model card solo documenta sd-cli.
-- Latencia y throughput: no disponibles de forma numerica; el flujo por defecto son 8 pasos de generacion mas 10 de refinado, con factor de escalado automatico limitado a 1,25.
+- VRAM estimada: el paquete completo suma aproximadamente 4,23 GiB (DiT Q5_0) + 2,5 GB (text encoder Q4_K_M) + 335 MB (VAE), es decir, del orden de 7 GB solo en pesos; con activaciones y buffers de inferencia, el autor indica que 8 GB de VRAM son suficientes usando `--offload-to-cpu`, `--flash-attn on` y `--vae-tiling`.
+- GPU recomendadas: el autor cita como caso valido una RTX 5060 Laptop de 8 GB; no se han publicado recomendaciones para A100, H100 u otras GPUs de datacenter.
+- Cabe en GPU de consumo: si, en GPUs de 8 GB o mas con las opciones de offload y tiling activadas.
+- Opciones de despliegue: `stable-diffusion.cpp` (`sd-cli`), con el script `run.sh` incluido; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un pipeline de difusion de este tipo).
+- Latencia y throughput: no disponibles. El modelo declara 8 pasos en la primera pasada y 10 en la de refinamiento, con CFG 1.0 y sampler `euler`, pero no se publican tiempos medidos.
+- El factor de reescalado de la segunda pasada se calcula automaticamente segun la VRAM disponible, con un maximo de 1,25, y se reserva un 7 % de VRAM por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| MeowNawaNya-v2.1 | ~6,15 mil millones (pipeline) | 896x1152 por defecto, hasta 1344x768 documentado | GGUF + safetensors | Apache 2.0 | Estilo novela ligera integrado, sin LoRA, orientado a sd-cli |
-| z_image_turbo (base) | No disponible | No disponible | No disponible | No disponible | Modelo base del que deriva; el ajuste elimina el sesgo 2.5D/3D |
-| Modelos anime tipo SDXL con LoRA | ~2,6 mil millones (UNet) | 1024x1024 | safetensors, GGUF | Variable segun modelo | Requieren LoRA y palabras de activacion; ecosistema mas amplio |
+No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones detalladas de modelos comparables (por ejemplo, otros modelos de difusion cuantizados en GGUF para `stable-diffusion.cpp`). La comparativa se limita a los datos estructurales disponibles de este paquete:
 
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; los datos de rendimiento de z_image_turbo y de modelos anime equivalentes no se detallan en la model card.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MeowNawaNya-v2.1 | 6.154.908.736 (peso completo del repo) | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF + safetensors en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en un unico estilo (novela ligera japonesa); no es adecuado para fotorrealismo ni para otras esteticas sin un ajuste adicional.
-- Solo se documentan prompts en chino e ingles; el rendimiento con prompts en castellano no esta verificado y podria degradarse.
-- Riesgo de alucinacion visual: como todo modelo generativo de imagen, puede producir anatomia incorrecta, texto ilegible o artefactos en escenas complejas.
-- Sesgos: no se documentan evaluaciones de sesgo; la estetica japonesa de novela ligera puede reproducir estereotipos de representacion de personajes.
-- En cfg-scale 1.0 no deben usarse prompts negativos dentro del prompt positivo, segun advierte el autor; hacerlo puede introducir conceptos no deseados.
-- El recuento de parametros de 6,15 mil millones corresponde al pipeline completo, no al DiT; no debe compararse directamente con modelos de difusion de parametros similares.
-- Dependencia de stable-diffusion.cpp compilado y de su CLI; no se documentan integraciones con vLLM, TGI ni Ollama.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no detalla las condiciones de los pesos base z_image_turbo de los que deriva, por lo que conviene verificar la licencia del modelo original antes de un despliegue comercial.
-- El modelo se publico en diciembre de 2026 y cuenta con 590 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- Sesgos conocidos: no se han documentado sesgos especificos; al estar especializado en ilustracion de estilo novela ligera japonesa, su distribucion de estilos y personajes esta sesgada hacia esa estetica y puede no cubrir otros dominios visuales.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomia incorrecta, texto ilegible o artefactos en prompts complejos; el autor recomienda no incluir prompts negativos en el prompt positivo con CFG 1.0, ya que puede introducir conceptos no deseados.
+- Limitaciones de idioma: solo se declaran chino e ingles; no hay soporte documentado para castellano ni otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los componentes derivados (z_image_turbo, Qwen3-4B-Instruct-2507 y el VAE), cuyas licencias no se detallan en la informacion disponible.
+- Caveats para produccion: el modelo depende de una compilacion de `stable-diffusion.cpp` (`sd-cli`) y de un script de shell (`run.sh`); no se publican benchmarks, tiempos de inferencia ni evaluaciones de calidad objetivas. La cuantizacion Q5_0 del DiT y Q4_K_M del codificador de texto implica una perdida de precision frente al modelo base BF16, cuyo impacto en calidad no esta cuantificado.
+- El repositorio tiene 0 likes y 1081 descargas, con fechas de creacion y actualizacion en diciembre de 2026; no hay evidencia de validacion por parte de la comunidad en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xingguangcuican6666/MeowNawaNya-v2.1
-- stable-diffusion.cpp: https://github.com/leejet/stable-diffusion.cpp
-- Modelo base z_image_turbo: no disponible en la informacion proporcionada
-- Codificador de texto Qwen3-4B-Instruct-2507: no disponible enlace directo en la informacion proporcionada
-- Paper o blog del autor: no disponible
+- stable-diffusion.cpp (repositorio de `sd-cli`): https://github.com/leejet/stable-diffusion.cpp
+- Imagenes de ejemplo en la model card: https://cdn-uploads.huggingface.co/production/uploads/6928670eeafe4661fea1e1b5/VYd1ouMJp1Q05gQ5rPiZt.png , https://cdn-uploads.huggingface.co/production/uploads/6928670eeafe4661fea1e1b5/PvdMDo9SM1-1cI59ZYdsd.png , https://cdn-uploads.huggingface.co/production/uploads/6928670eeafe4661fea1e1b5/U4D9kRqXQBeKLV0dDbFI9.png

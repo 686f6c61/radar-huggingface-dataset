@@ -2,38 +2,47 @@
 
 ## Resumen
 
-Max-1-phantasma-v3-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Max-1-phantasma-v3, publicado originalmente por MaximusAILabs y convertido por el usuario mradermacher mediante su pipeline de cuantizacion con pesos ponderados e importance matrix (imatrix). El repositorio no incluye una model card descriptiva del modelo base: la informacion disponible se limita a metadatos de la conversion, por lo que no es posible confirmar arquitectura, tamano, contexto ni capacidades del modelo original.
+Max-1-phantasma-v3-i1-GGUF es la version cuantizada en formato GGUF del modelo Max-1-phantasma-v3, desarrollado por MaximusAILabs y cuantizado por mradermacher mediante el metodo i1 (imatrix). El modelo base cuenta con aproximadamente 1.728 millones de parametros (1,73B) y esta orientado a generacion de texto conversacional y escritura con estilo "human-like", segun las etiquetas de la model card. La arquitectura subyacente se asocia a la familia LFM3 (etiqueta `lfm3`), lo que sugiere un transformer de la linea Liquid Foundation Models, aunque la model card no detalla la arquitectura exacta.
 
-El dato de parametros totales reportado en los metadatos de safetensors es de 899.013, una cifra que no es coherente con un modelo de lenguaje completo y que probablemente corresponde a un unico tensor o a un recuento parcial; debe interpretarse con cautela. El repositorio tiene un tamano de 0.0 GB y cero descargas, lo que sugiere una publicacion reciente o incompleta.
-
-La relevancia de este repositorio es, por tanto, limitada y condicionada: sirve como punto de acceso a versiones cuantizadas del modelo base para inferencia local, pero cualquier evaluacion tecnica seria requiere consultar el repositorio original de MaximusAILabs, del que no se dispone de informacion en esta ficha.
+Este repositorio es relevante porque ofrece mas de 25 variantes de cuantizacion GGUF con tamanos desde 0,6 GB hasta 1,5 GB, lo que permite ejecutar el modelo en hardware muy modesto, incluidas CPU y GPUs de consumo. El modelo esta publicado bajo licencia lfm1.0 y su uso principal declarado es la escritura conversacional en ingles. La cuantizacion con imatrix (i1) busca preservar mejor la calidad frente a cuantizaciones estaticas equivalentes en tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 899.013 (dato de safetensors, posiblemente parcial o no representativo) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (etiqueta `lfm3` sugiere familia Liquid Foundation Models) |
+| Parametros totales | 1.728.801.600 (aprox. 1,73B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado a partir de safetensors del modelo base) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (i1/imatrix) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | lfm1.0 (etiqueta `license: other`) |
+| Formato de pesos | GGUF (cuantizaciones i1); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Max-1-phantasma-v3: la model card del repositorio cuantizado no describe si se trata de un transformer denso, un modelo MoE, un hibrido SSM/attention ni ninguna otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares.
+La model card del repositorio cuantizado no proporciona detalles sobre la arquitectura del modelo base MaximusAILabs/Max-1-phantasma-v3. La etiqueta `lfm3` apunta a la familia LFM3 de Liquid AI, pero no se confirma en la informacion disponible si se trata de un transformer clasico, un modelo hibrido con capas SSM o una arquitectura MoE. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Lo unico documentado es el proceso de cuantizacion: se han generado cuantizaciones ponderadas con importance matrix (imatrix) a partir del repositorio MaximusAILabs/Max-1-phantasma-v3, usando un pipeline con quantize_version 2 y convert_type hf. La etiqueta "nicoboss" en los metadatos sugiere el uso de una herramienta o metodologia asociada a ese autor para la generacion de imatrix, pero no se detalla mas.
+La innovacion tecnica destacable de este repositorio es el proceso de cuantizacion: mradermacher ha generado cuantizaciones ponderadas con imatrix (prefijo i1), que utilizan una matriz de importancia calculada a partir de datos de calibracion para minimizar la perdida de calidad en cuantizaciones de baja precision. El repositorio incluye el propio archivo imatrix (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. Ademas, existe una version con cuantizaciones estaticas en el repositorio mradermacher/Max-1-phantasma-v3-GGUF.
 
 ## Capacidades
 
-No disponible. La informacion proporcionada no documenta las capacidades del modelo base (generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes, multilingueismo ni modos especiales como thinking). Cualquier afirmacion al respecto requeriria consultar la model card del repositorio original de MaximusAILabs.
+- Generacion de texto conversacional en ingles, con enfasis en escritura de estilo humano (`writing`, `human-like`, `conversational`).
+- Generacion de texto general y continuacion de conversaciones multi-turno.
+- No se documentan capacidades de razonamiento avanzado, codigo o matematicas en la informacion disponible.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: solo ingles segun los metadatos (`language: en`).
+- No se documentan capacidades especiales como modo de pensamiento, vision o audio.
 
 ## Casos de uso
 
-No disponible. Sin conocer arquitectura, contexto, licencia ni capacidades del modelo base, no es posible recomendar casos de uso concretos con rigor. La unica aplicacion directamente inferible es la ejecucion local de inferencia mediante llama.cpp u otros runners compatibles con GGUF, eligiendo el nivel de cuantizacion segun la memoria disponible; no obstante, se desconoce si el modelo es adecuado para tareas de produccion, atencion al cliente, generacion de codigo, analisis de documentos o cualquier otro escenario.
+- Escritura creativa y generacion de ficcion en ingles: el modelo esta etiquetado como `writing` y `human-like`, por lo que es adecuado para generar prosa con estilo natural en aplicaciones de escritura asistida, con la ventaja de que las cuantizaciones Q4_K_M (1,2 GB) caben en cualquier portatil moderno.
+- Chatbots conversacionales ligeros en ingles: con 1,73B de parametros y cuantizaciones de 1,2-1,4 GB, puede desplegarse en entornos con recursos limitados para atencion al cliente o asistentes personales en ingles, aunque sin garantias documentadas de calidad en tareas de razonamiento.
+- Prototipado rapido de aplicaciones de IA en local: la amplia gama de cuantizaciones (desde IQ1_S de 0,6 GB hasta Q6_K de 1,5 GB) permite ajustar el equilibrio calidad/velocidad segun el hardware disponible en fases de desarrollo.
+- Educacion e investigacion sobre cuantizacion: el repositorio incluye el archivo imatrix y mas de 25 variantes, lo que lo convierte en un caso de estudio practico para comparar tecnicas de cuantizacion (IQ vs Q_K vs Q_0) y medir su impacto en perplejidad.
+- Despliegue en CPU o dispositivos edge: las cuantizaciones de 0,6-0,9 GB (IQ1, IQ2, Q2_K) permiten ejecutar el modelo en Raspberry Pi o CPUs sin GPU mediante llama.cpp, aunque con calidad reducida.
+- Generacion de texto por lotes en ingles con presupuesto de memoria minimo: para tareas de reescritura, resumen o parafraseo en ingles donde no se requiera razonamiento complejo, las cuantizaciones Q4_K_S o Q4_K_M ofrecen el mejor equilibrio tamano/calidad segun las notas del autor.
 
 ## Benchmarks y rendimiento
 
@@ -41,27 +50,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al no conocerse el numero real de parametros del modelo base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos aportados.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, koboldcpp) son compatibles con el formato GGUF; vLLM y TGI requeririan los pesos originales en safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 0,6 GB (IQ1_S) y 1,5 GB (Q6_K) solo para los pesos; anadir 0,5-1 GB adicionales para el contexto KV cache segun la longitud de contexto (no disponible).
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM puede ejecutar las cuantizaciones Q4_K_M o Q5_K_M; GPUs de consumo como RTX 3060, RTX 4060 o superiores ejecutan sin problemas las variantes de mayor calidad.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1060 6GB, RTX 2060, RTX 3050, etc.) e incluso en iGPUs con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base (no cuantizado) es compatible con transformers y endpoints compatibles segun los tags.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base (parametros, contexto, rendimiento, licencia) para establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Max-1-phantasma-v3-i1-GGUF | 1,73B | no disponible | lfm1.0 | GGUF (i1) | Enfoque en escritura human-like en ingles |
+| Max-1-phantasma-v3 (base) | 1,73B | no disponible | lfm1.0 | transformers | Version sin cuantizar del mismo modelo |
+| Max-1-phantasma-v3-GGUF (estatico) | 1,73B | no disponible | lfm1.0 | GGUF (estatico) | Cuantizaciones sin imatrix del mismo modelo |
+
+No se dispone de datos de benchmarks ni de especificaciones de contexto para comparar con modelos de otras familias de tamano similar (como Llama 3.2 1B o Qwen2.5 1.5B); la comparativa se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no se documentan sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion y comportamiento no evaluables sin benchmarks ni descripcion del modelo base.
-- La cifra de parametros reportada (899.013) es inconsistente con un LLM tipico y no debe usarse para dimensionar hardware.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia en el repositorio original de MaximusAILabs antes de cualquier despliegue.
-- Idiomas soportados desconocidos: no se puede garantizar un rendimiento adecuado en castellano.
-- Repositorio sin descargas ni likes y con tamano de 0.0 GB: posible publicacion incompleta o en curso; conviene verificar la integridad de los archivos antes de usarlos.
-- Las cuantizaciones de baja precision (IQ1, IQ2) pueden degradar notablemente la calidad; sin evaluaciones no es posible cuantificar esa perdida.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado solo en ingles, puede presentar sesgos culturales anglosajones.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo de 1,73B orientado a escritura, es previsible que tenga menor fiabilidad en tareas factuales que modelos mayores.
+- Limitaciones de contexto o idioma: solo soporta ingles (`en`); la longitud de contexto no esta documentada, lo que impide planificar aplicaciones que requieran ventanas largas.
+- Restricciones de licencia: licencia lfm1.0 (etiqueta `license: other`); es necesario revisar los terminos completos de lfm1.0 antes de cualquier uso comercial, ya que no se detallan en la informacion disponible.
+- Caveats para produccion: las cuantizaciones por debajo de Q4 (especialmente IQ1, IQ2 y Q2_K) degradan notablemente la calidad segun las notas del autor ("for the desperate", "very low quality"); para produccion se recomienda Q4_K_M o superior. El modelo no documenta soporte de tool calling ni agentes, por lo que no es adecuado para pipelines que requieran esas capacidades. La fecha de creacion del repositorio (2026-12-12) y la ausencia de likes y de documentacion detallada del modelo base aconsejan precaucion en su adopcion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Max-1-phantasma-v3-i1-GGUF
 - Modelo base: https://huggingface.co/MaximusAILabs/Max-1-phantasma-v3
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Max-1-phantasma-v3-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Max-1-phantasma-v3-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

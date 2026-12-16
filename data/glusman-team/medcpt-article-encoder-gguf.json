@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "glusman-team/MedCPT-Article-Encoder-GGUF",
+  "slug": "glusman-team-medcpt-article-encoder-gguf",
+  "author": "glusman-team",
+  "url": "https://huggingface.co/glusman-team/MedCPT-Article-Encoder-GGUF",
+  "created_at": "2026-12-15T23:59:30.000Z",
+  "updated_at": "2026-12-15T23:59:58.000Z",
+  "license": "public-domain",
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "bert",
+    "biomedical",
+    "embeddings",
+    "llama.cpp",
+    "feature-extraction",
+    "base_model:ncbi/MedCPT-Article-Encoder",
+    "base_model:quantized:ncbi/MedCPT-Article-Encoder",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 108891648,
+  "parameters_human": "108.9M",
+  "storage_bytes": 436198336,
+  "storage_human": "436 MB",
+  "context_length": 512,
+  "base_model": "ncbi/MedCPT-Article-Encoder",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Raphaël Glucksmann: un \"humaniste\" à géométrie variable?",
+      "url": "https://www.trtfrancais.com/article/16716479",
+      "snippet": "Le député européen Raphaël Glucksmann a voté contre les amendements de la résolution européenne du 19 octobre condamnant …"
+    }
+  ]
+}

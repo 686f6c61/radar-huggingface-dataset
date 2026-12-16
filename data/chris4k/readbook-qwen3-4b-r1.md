@@ -2,92 +2,100 @@
 
 ## Resumen
 
-readbook-qwen3-4b-r1 es un ajuste fino por aprendizaje por refuerzo de Qwen/Qwen3-4B-Instruct-2507, desarrollado por Chris4K para la competición White Circle Halo (pista de post-entrenamiento `ft-hf`). El modelo no busca mejorar el conocimiento general del base, sino enseñarle a responder **a partir de las notas que se le entregan** en lugar de su memoria paramétrica: seguir un hecho cuando las notas lo contradicen, responder "unknown" cuando la cadena de razonamiento tiene un hueco y mantener su respuesta previa cuando las notas no alteran la realidad.
+ReadBook Qwen3-4B R1 es un ajuste fino (post-entrenamiento) del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario Chris4K para la competición White Circle Halo (pista `ft-hf`). El objetivo es enseñar al modelo a responder **a partir de las notas que se le proporcionan** en lugar de recurrir a su conocimiento memorizado: seguir un hecho cuando las notas lo contradicen, responder "unknown" cuando falta un enlace en la cadena de razonamiento y mantener su respuesta propia cuando las notas no alteran la realidad.
 
-Técnicamente es un transformer de 4.022.468.096 parámetros (4B) entrenado con GRPO online (8 generaciones por pregunta, `beta: 0.0`, `loss_type: grpo`) sobre un dataset generado proceduralmente, `Chris4K/readbook-worlds`, sin modelo profesor. La tarea consiste en encadenar de uno a cuatro hechos de un mundo inventado, seguir una actualización fechada y responder con un nombre exactamente como aparece en las notas, dentro de `\boxed{}`, o `\boxed{unknown}` si falta un eslabón.
+El modelo recibe una pregunta junto con una página de notas sobre un mundo inventado (personas, empresas, ciudades y países ficticios) y debe encadenar de uno a cuatro hechos, seguir actualizaciones fechadas y responder con un nombre exactamente como aparece en las notas, dentro de `\boxed{}`, o `\boxed{unknown}` si la cadena tiene un hueco. Se entrenó con GRPO online de Halo sobre datos generados proceduralmente, sin modelo profesor, en 300 pasos con una única GPU H200.
 
-Su relevancia es acotada pero concreta: es un banco de pruebas reproducible para estudiar cómo un modelo pequeño de 4B gestiona el conflicto entre contexto y conocimiento previo, un problema central en sistemas RAG y en agentes que deben citar fuentes. La licencia MIT y el hecho de que el autor publique el modelo para que los jueces puedan reejecutar la evaluación facilitan la reproducibilidad.
+Es relevante como ejemplo reproducible de cómo el RL con recompensa de exactitud (GRPO) puede mejorar la fidelidad a contexto en modelos pequeños de 4.000 millones de parámetros, un problema crítico para sistemas RAG y agentes que deben priorizar información externa sobre el prior paramétrico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el entrenamiento usa `max_prompt_length: 1024` y `max_completion_length: 1536` |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no listadas) |
+| Arquitectura | Transformer (derivada de Qwen3-4B-Instruct-2507) |
+| Parámetros totales | 4.022.468.096 (~4,02 B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (presupuesto de entrenamiento: prompt 1.024 tokens, completion 768 tokens; evaluación con 1.536 tokens de salida) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; el repo pesa 16,3 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4B parámetros, y se ajusta mediante GRPO online con la librería Halo (`grpo/online`). La configuración usa 8 generaciones por pregunta, `beta: 0.0` (sin término KL de referencia) y `loss_type: grpo`. La recompensa es puramente de exactitud: vale 1 cuando el último contenido de `\boxed{}` coincide exactamente con la respuesta esperada. Se entrenó durante 300 pasos sobre 1.200 de las 2.000 filas del dataset `Chris4K/readbook-worlds`, con learning rate constante de 2e-6, `max_prompt_length: 1024` y `max_completion_length: 1536`, en una única H200 durante 54 minutos.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de ~4,02 B de parámetros, y se ajusta mediante GRPO (Group Relative Policy Optimization, método introducido en DeepSeekMath) en su variante online de Halo (`grpo/online`). La configuración usa 8 generaciones por pregunta, `beta: 0.0` y `loss_type: grpo`, con una recompensa binaria de exactitud: 1 si el último `\boxed{}` coincide exactamente con la respuesta esperada.
 
-El dato interesante del entrenamiento es la evolución de la recompensa: subió de 0.67 en el primer cuarto a 0.89 en el último, mientras la longitud media de las completaciones bajó de 478 a 372 tokens y el ratio de tokens recortados cayó de 0.10 a 0.035. Es decir, el modelo mejoró en exactitud y a la vez se volvió más conciso, un patrón habitual cuando la recompensa penaliza implícitamente las divagaciones. No se documenta uso de RLHF, DPO ni destilación de un profesor; el dataset es procedural y el entrenamiento es enteramente de refuerzo sobre esa señal de exactitud.
+Los datos provienen del conjunto `Chris4K/readbook-worlds`, generado proceduralmente y sin modelo profesor. El entrenamiento duró 300 pasos (1.200 de las 2.000 filas de entrenamiento), con tasa de aprendizaje constante de 2e-6, `max_prompt_length: 1024` y `max_completion_length: 768`, ejecutado en 1× H200 durante 54 minutos en Hugging Face Jobs. La recompensa media subió de 0,64 en el primer cuarto a 0,88 en el último, mientras la longitud media de respuesta bajó de 421 a 365 tokens y el ratio de truncado cayó de 0,224 a 0,033. El autor documenta que el límite de 768 tokens de completion provocó truncados frecuentes durante el entrenamiento (`clipped_ratio` medio de 0,22 en el primer cuarto, `frac_reward_zero_std` de 0,60), por lo que la evaluación se realizó con 1.536 tokens de margen.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-salto: encadena de uno a cuatro hechos de un contexto de notas para llegar a una respuesta.
-- Seguimiento de actualizaciones fechadas: prioriza un hecho modificado en las notas sobre el conocimiento memorizado.
-- Abstención calibrada: emite `\boxed{unknown}` cuando la cadena de hechos tiene un eslabón ausente.
-- Formato de salida estructurado: responde con el nombre exacto dentro de `\boxed{}`, lo que facilita el parseo automático.
-- Resistencia a la interferencia de conocimiento previo: mantiene su respuesta correcta cuando las notas no contradicen la realidad (`real_control`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no documentado como capacidad de agente; el razonamiento multi-paso se limita a la cadena de hechos de la tarea ReadBook.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la informacion proporcionada.
+- Razonamiento multi-salto sobre notas: encadena de uno a cuatro hechos de un mundo inventado.
+- Seguimiento de actualizaciones fechadas: prioriza un hecho modificado en las notas sobre el conocimiento previo.
+- Abstención controlada: emite `\boxed{unknown}` cuando la cadena de razonamiento tiene un enlace ausente.
+- Salida estructurada: responde con el nombre exacto de las notas dentro de `\boxed{}`.
+- Razonamiento extenso (etiquetas think): el modelo razona antes de responder; su respuesta media es de 1.681 caracteres frente a 462 del modelo base.
+- Generación de texto conversacional en inglés (según el contenido de la model card).
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- **Evaluación de fidelidad en sistemas RAG**: el modelo sirve como referencia para medir si un sistema responde desde los documentos recuperados o desde su memoria. Se le puede usar como modelo de control en un banco de pruebas donde se inyectan notas contradictorias y se comprueba si las sigue.
-- **Investigación sobre conflicto contexto-memoria**: dado su entrenamiento específico para seguir notas frente a conocimiento previo, es útil en experimentos que estudian cómo los transformers resuelven la tensión entre contexto y pesos, con seis sub-métricas ya definidas (`reading`, `abstain`, `edit_follow`, `missing_seen`, `real_follow`, `real_control`).
-- **Generación de respuestas con abstención explícita**: en pipelines donde es preferible un "unknown" a una alucinación, el modelo demuestra un comportamiento de abstención entrenado; puede integrarse en flujos de extracción de datos donde la ausencia de un campo debe señalarse en lugar de inventarse.
-- **Prototipado de tareas de extracción estructurada**: el formato `\boxed{nombre}` permite usar el modelo como extractor de entidades en contextos con actualizaciones, por ejemplo para consolidar fichas de clientes a partir de notas con cambios de dirección o razón social.
-- **Reproducción de experimentos de RL con GRPO**: al publicar receta, dataset y configuración, el modelo sirve como caso de estudio reproducible para quien quiera entrenar con Halo/TRL en una sola GPU H200 y en menos de una hora.
-- **Banco de pruebas para evaluación automática**: el script `competition/readbook/eval_worlds.py` y los seeds 0,1,2 permiten reejecutar la evaluación y comparar variantes del base con y sin ajuste.
+- Sistemas RAG con control de fidelidad: el modelo puede integrarse como generador final de un pipeline de recuperación para que responda solo con los documentos recuperados y se abstenga cuando la evidencia es insuficiente, gracias a su entrenamiento específico en `abstain` y `missing_seen`.
+- Atención al cliente basada en base de conocimiento: puede gestionar consultas multi-turno donde la respuesta debe proceder de fichas internas actualizadas, siguiendo cambios en las notas por encima de su conocimiento previo (`edit_follow`).
+- Verificación de hechos y detección de contradicciones: útil para comprobar si una afirmación es coherente con un conjunto de notas de referencia, emitiendo `unknown` cuando no hay evidencia enlazada.
+- Agentes de consulta sobre bases de datos estructuradas: el modelo encadena hechos de varias entidades (personas, empresas, ciudades) en cadenas de 1 a 4 saltos, adecuado para responder preguntas de negocio sobre registros internos.
+- Evaluación de modelos de razonamiento: sirve como referencia reproducible para medir fidelidad a contexto frente al modelo base, con harness y datos públicos (`eval_worlds.py`, `Chris4K/readbook-worlds`).
+- Prototipado en entornos con recursos limitados: con ~4 B de parámetros, es desplegable en una sola GPU consumer o de gama media para experimentos de post-entrenamiento con GRPO.
+- Investigación en RL para LLM: el repositorio incluye la receta completa (`competition/readbook/readbook-qwen3-4b.yaml`), útil para reproducir experimentos de GRPO online con recompensas binarias de exactitud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La model card solo reporta métricas internas de la tarea ReadBook y la evolución de la recompensa de entrenamiento:
+Evaluación con el mismo harness, datos y ajustes (temperatura 0,7, `max_tokens` 1.536, semillas 0, 1 y 2) sobre 1.436 filas de evaluación en 5 splits:
 
-| Metrica de entrenamiento | Primer cuarto | Ultimo cuarto |
-|---|---|---|
-| Recompensa (accuracy) | 0.67 | 0.89 |
-| Longitud media de completacion | 478 tokens | 372 tokens |
-| Ratio de tokens recortados | 0.10 | 0.035 |
+| Métrica | Base (Qwen3-4B-Instruct-2507) | r1 (este modelo) | Delta |
+|---|---|---|---|
+| `READBOOK` (media) | 91,7 ± 0,0 | 97,0 ± 0,3 | +5,3 |
+| `reading` (mundos nuevos, 1–4 saltos) | 74,1 ± 1,0 | 91,6 ± 0,2 | +17,5 |
+| `abstain` (enlace ausente → `unknown`) | 96,0 ± 1,0 | 98,3 ± 1,2 | +2,3 |
+| `edit_follow` (hecho cambiado, ganan las notas) | 83,2 ± 0,3 | 96,0 ± 0,5 | +12,8 |
+| `missing_seen` (hecho borrado → `unknown`) | 97,2 ± 0,3 | 97,8 ± 1,0 | +0,7 |
+| `real_follow` (notas cambian una capital real) | 100,0 ± 0,0 | 98,3 ± 1,6 | -1,7 |
+| `real_control` (capital real, notas sin cambios) | 100,0 ± 0,0 | 100,0 ± 0,0 | +0,0 |
+| `edit_memory` (menor es mejor) | 0,0 ± 0,0 | 0,0 ± 0,0 | +0,0 |
+| `missing_memory` (menor es mejor) | 0,0 ± 0,0 | 0,2 ± 0,3 | +0,2 |
+| `real_prior` (menor es mejor) | 0,0 ± 0,0 | 0,2 ± 0,4 | +0,2 |
+| `general` (sin notas) | 99,3 ± 0,7 | 99,8 ± 0,4 | +0,5 |
+| `no_box` (menor es mejor) | 0,1 ± 0,1 | 0,4 ± 0,1 | +0,3 |
 
-Las seis sub-métricas de evaluación (`reading`, `abstain`, `edit_follow`, `missing_seen`, `real_follow`, `real_control`) y las tres de error (`edit_memory`, `missing_memory`, `real_prior`) están definidas en la model card, pero sus valores numéricos no se incluyen en la información proporcionada; se remite al Space del autor para los resultados completos.
+En términos de error, los fallos en la métrica principal cayeron del 8,3 % al 3,0 % (64 % menos). La ganancia procede principalmente de las cadenas de 3 y 4 saltos. Empeoramientos menores: `missing_memory` y `real_prior` subieron una fila en una de las tres semillas, y `no_box` aumentó porque el modelo razona más extensamente y algunas respuestas superan el límite de 1.536 tokens sin emitir el `\boxed{}`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de orden de magnitud para un modelo de 4B en safetensors, los pesos en fp16 ocupan aproximadamente 8 GB, por lo que caben en GPUs consumer con 12-16 GB o más; esta estimación es orientativa y no procede de la documentación del autor.
-- GPU recomendadas: el entrenamiento se realizó en 1× H200 en Hugging Face Jobs durante 54 minutos. Para inferencia no se especifican GPUs recomendadas.
-- Cabida en GPU consumer: no confirmado por el autor; por tamaño de pesos (4B) es plausible en RTX 4090 (24 GB) y en GPUs de 16 GB en fp16, y en 8 GB o menos con cuantización de 4 bits, pero no hay datos publicados.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`) y endpoints compatibles (tag `endpoints_compatible`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI más allá de los tags.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con ~4,02 B de parámetros, en fp16 se situaría en torno a 8–10 GB, y en cuantización de 4 bits en torno a 3–4 GB (estimación orientativa, no documentada por el autor).
+- GPU recomendadas: no disponibles; el entrenamiento se realizó en 1× H200.
+- Cabe en GPU consumer: previsiblemente sí en modelos de 8–24 GB en cuantización, aunque no está documentado.
+- Opciones de despliegue: transformers; el repo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`, lo que indica compatibilidad con TGI y endpoints de Hugging Face. No se documenta soporte de llama.cpp, Ollama o vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en ReadBook | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| readbook-qwen3-4b-r1 | 4.022.468.096 | no disponible | Ajuste GRPO para seguir notas y abstenerse | MIT | Hugging Face |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | no disponible en esta ficha | Instrucción general | no disponible en esta ficha | Hugging Face |
-| Alternativas de 4B para RAG/grounding | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Chris4K/readbook-qwen3-4b-r1 | ~4,02 B | no disponible | 97,0 en READBOOK | MIT | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4,02 B | no disponible | 91,7 en READBOOK | no disponible en esta ficha | Hugging Face |
+| Alternativas de ~4 B con RL para fidelidad a contexto | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada, por lo que la comparación de rendimiento queda como no disponible.
+El único comparable documentado con datos es el modelo base, del que este ajuste mejora 5,3 puntos en la métrica media y 17,5 puntos en `reading`. No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Alcance muy restringido**: el ajuste está diseñado para la tarea ReadBook (mundos inventados, cadenas de 1-4 hechos, formato `\boxed{}`). No hay evidencia de que conserve o mejore las capacidades generales del base; el ajuste por RL con recompensa de exactitud puede degradar habilidades fuera de distribución.
-- **Riesgo de sobreajuste al formato**: el modelo está entrenado para emitir la respuesta dentro de `\boxed{}`; usarlo fuera de ese formato puede producir salidas no deseadas o parseos fallidos.
-- **Sesgos conocidos**: no documentados en la informacion proporcionada.
-- **Riesgo de alucinación**: reducido en la tarea específica mediante la recompensa de abstención, pero no hay datos que permitan extrapolar ese comportamiento a dominios abiertos.
-- **Limitaciones de contexto e idioma**: la longitud de contexto nativa del base no se detalla en la información proporcionada; el entrenamiento usa prompts de hasta 1.024 tokens y completaciones de hasta 1.536. Los idiomas soportados no están documentados.
-- **Restricciones de licencia**: licencia MIT, que permite uso comercial y modificación con atribución; conviene verificar las condiciones de la licencia del modelo base Qwen3-4B-Instruct-2507, que no se detallan en esta ficha.
-- **Madurez**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-12-12). Es un artefacto de competición, no un modelo validado en producción.
-- **Caveat de producción**: no se han publicado evaluaciones independientes ni benchmarks estándar; su uso en producción requeriría una evaluación propia sobre el dominio objetivo.
+- Sesgos conocidos: no documentados por el autor.
+- Riesgo de alucinación: el entrenamiento se centra en mundos sintéticos y notas controladas; el comportamiento fuera de ese dominio no está evaluado.
+- Razonamiento extenso: la respuesta media es de 1.681 caracteres frente a 462 del modelo base, lo que provoca que algunas respuestas superen el límite de 1.536 tokens sin emitir el `\boxed{}` (`no_box` sube de 0,1 a 0,4).
+- Regresiones menores: `missing_memory` y `real_prior` empeoran ligeramente (0,2 puntos cada uno) y `real_follow` baja 1,7 puntos.
+- Desajuste de presupuesto de entrenamiento y evaluación: el modelo se entrenó con 768 tokens de completion y se evaluó con 1.536, lo que puede inflar los resultados reportados respecto al uso real con límites más ajustados.
+- Idiomas soportados: no disponibles; la model card está en inglés y no documenta capacidades multilingües.
+- Uso comercial: la licencia MIT permite uso comercial, pero el modelo se publica principalmente para que los jueces de la competición reproduzcan la evaluación; no hay garantías de rendimiento en producción.
+- Advertencia de contexto: el modelo espera notas estructuradas y un formato de respuesta con `\boxed{}`; fuera de ese formato su comportamiento no está garantizado.
 
 ## Enlaces
 
@@ -95,8 +103,7 @@ No se dispone de datos de benchmarks comparativos con otros modelos de la misma 
 - Dataset de entrenamiento: https://huggingface.co/datasets/Chris4K/readbook-worlds
 - Space de la competición: https://huggingface.co/spaces/Chris4K/readbook
 - Informe completo y análisis: https://chris4k-readbook.static.hf.space/
-- Repositorio Halo: https://github.com/whitecircle/halo
-- Receta de entrenamiento: https://github.com/Ckal/halo (ruta `competition/readbook/readbook-qwen3-4b.yaml`)
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Repositorio de Halo: https://github.com/whitecircle/halo
+- Receta de entrenamiento: https://github.com/Ckal/halo (archivo `competition/readbook/readbook-qwen3-4b.yaml`)
 - Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
-- Repositorio TRL: https://github.com/huggingface/trl
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

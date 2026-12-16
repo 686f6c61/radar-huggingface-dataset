@@ -2,108 +2,85 @@
 
 ## Resumen
 
-Inkling-2-Mini-Infall_TT-GGUF es una familia de cuantizaciones GGUF del modelo multimodal thinkingmachines/Inkling-2-Mini, desarrollado por Thinking Machines Lab y cuantizado por Synthetic Minds mediante su stack propietario Astral-Q. El modelo original es un transformer autorregresivo multimodal con arquitectura de mezcla de expertos (MoE) y mecanismo de bucle (looped transformer), disenado para tareas de imagen-a-texto y conversacion. Con 26.400 millones de parametros totales y solo 3.400 millones activos por token, ofrece una relacion capacidad-coste computacional muy favorable para despliegue en produccion.
+Inkling-2-Mini-Infall_TT-GGUF es una cuantización comunitaria en formato GGUF del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario synthetic-minds bajo el esquema Prism Dynamic 2.0 de PrismMLX. El modelo original, desarrollado por Thinking Machines Lab y publicado el 20 de noviembre de 2026, es un transformer autorregresivo con arquitectura de bucle (looped transformer) y capas de mezcla de expertos (MoE) dispersas: 24 capas de decodificador con las 12 centrales reutilizadas tres veces, lo que resulta en 48 aplicaciones de capa por token generado.
 
-La relevancia de esta publicacion radica en que pone a disposicion de la comunidad un conjunto de cuantizaciones optimizadas para GPUs NVIDIA, desde Q4_K_M (18,7 GB) hasta Q8_0 (27,8 GB), con metricas de fidelidad publicadas frente a la referencia Q8_0. El modelo base se publico el 20 de noviembre de 2026 bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo cuenta con 26.070.385.152 parámetros totales (aproximadamente 26,4 mil millones) y un camino activo de unos 3,4 mil millones de parámetros, que ascienden a unos 5,4 mil millones efectivos debido al bucle. Cada capa enruta cada token a 8 de sus 128 expertos. La ventana de contexto configurada alcanza 1.048.576 tokens, con atención híbrida local/global y ventana deslizante de 1.024 tokens.
 
-Esta ficha cubre la version cuantizada en GGUF, que mantiene la licencia Apache 2.0 del modelo original y esta pensada para ejecutarse tanto en hardware de centro de datos (H100, H200, B200, GB200) como en GPUs de escritorio profesionales (RTX PRO). La cuantizacion emplea tecnicas de imatrix y precision de 8 bits en el pipeline de Astral-Q.
+Esta publicación es relevante porque ofrece siete recetas de cuantización GGUF (desde Q4_K_M de 17,38 GiB hasta Q8_0 de 25,91 GiB) optimizadas para Apple Silicon con aceleración Metal a través de llama.cpp, permitiendo ejecutar un modelo MoE de 26,4B en equipos con memoria unificada relativamente ajustada. Los archivos son solo de generación de texto: no incluyen el proyector de visión del modelo multimodal original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo multimodal con MoE y bucle (looped transformer) |
-| Parametros totales | 26.070.385.152 (26,4B) |
-| Parametros activos | 3,4B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_S, Q5_K_M, Q6_K_S, Q6_K, Q6_K_L, Q8_0 |
-| Idiomas soportados | Ingles y soporte multilingue general |
+| Arquitectura | `inkling2_loop`: transformer autorregresivo con bucle y MoE disperso |
+| Parametros totales | 26.070.385.152 (~26,4B) |
+| Parametros activos | ~3,4B (~5,4B efectivos con bucle) |
+| Longitud de contexto | 1.048.576 tokens configurados; ventana deslizante de 1.024 |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_S, Q5_K_M, Q6_K_S, Q6_K, Q6_K_L, Q8_0 (Prism Dynamic 2.0, precisión mixta) |
+| Idiomas soportados | Inglés y multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer autorregresivo multimodal que combina una arquitectura de mezcla de expertos (MoE) con un mecanismo de bucle (looped transformer, segun el tag `inkling2_loop`). La activacion de solo 3,4B de parametros por token sobre un total de 26,4B permite un coste de inferencia reducido manteniendo una capacidad de representacion amplia. El pipeline `image-text-to-text` confirma que acepta entradas de imagen y texto de forma nativa.
+El backbone lingüístico es un transformer autorregresivo con bucle (`inkling2_loop`). Define 24 capas de decodificador; las 12 centrales comparten pesos y se ejecutan tres veces, lo que da 48 aplicaciones de capa por token generado. Cada capa enruta cada token a 8 de sus 128 expertos, con un ancho de feed-forward por experto de 1.152 y un tamaño oculto de 2.304. La atención es híbrida local/global con ventana deslizante de 1.024 tokens, y el vocabulario del tokenizador tiene 201.024 entradas. El modelo original es multimodal (incluye un vision transformer para entrada de imagen), pero estos GGUF contienen únicamente el decodificador de lenguaje, sin tensores de visión ni proyector.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion Astral-Q se aplica sobre el modelo base con soporte de imatrix, y los pesos resultantes son GGUF estandar compatibles con llama.cpp. La model card indica que el proceso de cuantizacion se optimizo para GPUs NVIDIA, desde centros de datos hasta estaciones de trabajo.
+La cuantización Prism Dynamic 2.0 de PrismMLX emplea diseños de tensores de precisión mixta: mantiene las matrices de atención y salida en Q8_0 mientras reduce las proyecciones de expertos enrutados, que concentran el peso de almacenamiento. El repositorio incluye mediciones de calidad frente a Q8_0 (divergencia KL, acuerdo top-1 y perplejidad). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de imagen y texto de forma conjunta (image-text-to-text).
-- Razonamiento y respuesta a instrucciones en ingles y otros idiomas.
-- Soporte multilingue general (segun la model card, "general multilingual support").
-- Arquitectura MoE con 3,4B parametros activos, lo que reduce el coste por token.
-- Compatibilidad con llama.cpp y, por extension, con ecosistemas que consumen GGUF (Ollama, servidores llama-server, etc.).
-- Capacidad de ejecucion en endpoints compatibles (tag `endpoints_compatible`).
-
-No se documentan en la informacion disponible capacidades especificas de tool calling, function calling, agentes o modos de razonamiento extendido (thinking mode) para este modelo.
+- Generación de texto conversacional (checkpoints etiquetados como conversational y text-generation).
+- Razonamiento y generación de código y matemáticas: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: el modelo declara soporte de inglés y multilingüe.
+- Capacidades especiales: el modelo base es multimodal con entrada de imagen, pero estos GGUF no incluyen el proyector de visión.
+- Contexto largo: configuración de hasta 1.048.576 tokens, sujeto a la gestión de KV cache en llama.cpp mediante el parámetro `-c`.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en local: el modelo puede procesar imagenes junto con texto en un unico turno, adecuado para aplicaciones de escritorio o entornos con requisitos de privacidad donde no se quiere enviar datos a la nube.
-- Despliegue en estaciones de trabajo con GPU profesional: con cuantizaciones de 18,7 a 27,8 GB, cabe en GPUs RTX PRO y similares, permitiendo inferencia local de un modelo de 26,4B con solo 3,4B activos.
-- Servicio de atencion al cliente con entrada de imagenes: la naturaleza image-text-to-text permite gestionar consultas que incluyan capturas, fotos de productos o documentacion escaneada junto con texto.
-- Prototipado rapido con llama.cpp: la disponibilidad de GGUF estandar y la instalacion simplificada de llama.cpp permiten levantar un servidor con un solo comando, ideal para pruebas de concepto.
-- Investigacion en eficiencia de modelos MoE: el modelo sirve como caso de estudio para evaluar el equilibrio entre parametros totales y activos en tareas multimodales.
-- Evaluacion comparativa de cuantizaciones: las metricas publicadas de KL divergence, top-1 agreement y perplejidad permiten a los equipos elegir el nivel de cuantizacion segun su presupuesto de VRAM y tolerancia a la perdida de fidelidad.
-- Generacion de descripciones de imagenes y analisis visual en pipelines de datos: util para etiquetado automatico o enriquecimiento de catalogos con entrada visual.
+- Asistente conversacional local en Apple Silicon: ejecución mediante llama.cpp con Metal sobre memoria unificada, usando Q4_K_M (17,38 GiB) o Q5_K_S (17,85 GiB) para presupuestos ajustados y Q8_0 (25,91 GiB) como referencia de fidelidad.
+- Procesamiento de documentos extensos: la configuración admite hasta 1M de tokens de contexto, adecuada para resúmenes y preguntas sobre corpus largos, aunque el KV cache crece con el contexto y consume memoria adicional más allá del archivo del modelo.
+- Generación de texto en pipelines de CI/CD o herramientas de línea de comandos: los GGUF son compatibles con llama.cpp, lo que permite integrarlos en scripts y flujos automatizados sin depender de APIs externas.
+- Prototipado de aplicaciones de texto sin GPU dedicada: el tamaño reducido del Q4_K_M permite probar un MoE de 26,4B en equipos con memoria unificada limitada.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de calidad (divergencia KL, acuerdo top-1, perplejidad) frente a Q8_0, útil para elegir el nivel de precisión según el presupuesto de memoria.
+- Despliegue de inferencia en entornos con backend Metal: los comandos del repositorio apuntan a aceleración Metal a través de llama.cpp, orientados específicamente a Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente proporciona metricas de fidelidad de la cuantizacion frente a Q8_0 sobre wikitext-2:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Cuantizacion | Tamano (GB) | KL divergence media | Top-1 agreement con Q8_0 | Perplejidad (wikitext-2) |
-|---|---|---|---|---|
-| Q4_K_M | 18,7 | ~0,0059 | ~96,8% | ~5,943 |
-| Q5_K_S | 19,2 | ~0,0041 | ~97,3% | ~5,936 |
-| Q5_K_M | 21,2 | ~0,0037 | ~97,5% | ~5,935 |
-| Q6_K_S | 24,1 | ~0,0028 | ~97,7% | ~5,931 |
-| Q6_K | 24,7 | ~0,0027 | ~97,8% | ~5,934 |
-| Q6_K_L | 25,4 | ~0,0026 | ~97,9% | ~5,933 |
-| Q8_0 | 27,8 | 0 (referencia) | 100% (referencia) | ~5,931 |
-
-Las diferencias de perplejidad entre cuantizaciones (aproximadamente 0,01) son inferiores a los margenes de error (~±0,035), por lo que resultan estadisticamente indistinguibles de Q8_0 en esa metrica.
+El repositorio sí incluye mediciones de calidad de la cuantización (divergencia KL, acuerdo top-1 y perplejidad frente a Q8_0), pero los valores concretos no están disponibles en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 18,7 GB (Q4_K_M) y 27,8 GB (Q8_0) solo para los pesos; hay que anadir memoria para el contexto KV y overhead del runtime.
-- GPUs recomendadas por el autor: NVIDIA H100/H200, B200/B300, GB200/GB300, GB10 y RTX PRO.
-- Cabe en GPU consumer de gama alta con 24 GB (por ejemplo, RTX 4090) unicamente en cuantizaciones Q4_K_M o Q5_K_S, con contexto limitado; para Q6 y Q8_0 se necesita mas VRAM o descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli), y por compatibilidad de formato, herramientas que consumen GGUF como Ollama o interfaces basadas en llama.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada para inferencia: entre 17,38 GiB (Q4_K_M) y 25,91 GiB (Q8_0) solo para los pesos; hay que añadir buffers de Metal/runtime, KV cache, sobrecarga de macOS y otras aplicaciones en memoria unificada.
+- GPU recomendadas: Apple Silicon con Metal (objetivo declarado del repositorio). No se especifican modelos concretos de GPU NVIDIA en la información disponible.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente (al menos ~18 GiB para Q4_K_M y ~26 GiB para Q8_0, más margen para KV cache y sistema).
+- Opciones de despliegue: llama.cpp (runtime declarado), con backend Metal; el repositorio no incluye llama.cpp y requiere una build reciente con soporte para Inkling-2.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento de tareas que permitan una comparativa rigurosa con modelos alternativos. A nivel estructural, el modelo se situa en la categoria de MoE multimodal de ~26B totales con ~3,4B activos, con licencia Apache 2.0 y distribucion en GGUF. Cualquier comparacion con otros modelos de la misma categoria (por ejemplo, otros MoE multimodales de rango 20-30B) requeriria datos de benchmarks que no se han publicado aqui.
-
-| Criterio | Inkling-2-Mini (GGUF) | Alternativas |
-|---|---|---|
-| Parametros totales | 26,4B | no disponible |
-| Parametros activos | 3,4B | no disponible |
-| Contexto | no disponible | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Formato | GGUF | no disponible |
+No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo, toxicidad o alucinacion para este modelo en la informacion disponible.
-- El soporte idiomatico declarado es ingles con "soporte multilingue general"; el rendimiento en castellano no esta verificado.
-- La longitud de contexto no se especifica, lo que impide planificar casos de uso con documentos largos.
-- Las metricas de fidelidad de cuantizacion se basan en wikitext-2 y no cubren tareas multimodales ni de razonamiento; la perdida de calidad en dominios especificos puede ser mayor que la indicada.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base y de las herramientas de cuantizacion (Astral-Q) antes de un despliegue comercial.
-- El modelo esta pensado para GPUs NVIDIA segun el autor; el rendimiento en otras plataformas no esta documentado.
-- La fecha de publicacion (noviembre de 2026) y el numero reducido de descargas (310) sugieren un ecosistema aun poco contrastado por la comunidad.
+- Esta publicación es una cuantización comunitaria de PrismMLX (usuario Tudor Iustin), no una versión oficial de Thinking Machines Lab.
+- Los archivos GGUF son solo de generación de texto: no incluyen el proyector de visión del modelo multimodal original, por lo que no admiten entrada de imagen.
+- El contexto de 1M de tokens es el límite de configuración del modelo; en llama.cpp la sesión práctica se controla con `-c` y el KV cache crece con el contexto, consumiendo memoria adicional.
+- Riesgo de alucinación: no disponible en la información proporcionada.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, siguiendo la licencia del modelo base.
+- Requiere una build reciente de llama.cpp con soporte para Inkling-2 y Metal; el repositorio no incluye el runtime.
+- Descargar todos los GGUF es innecesario: cada archivo es una alternativa de precisión del mismo decodificador; basta con elegir uno.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/synthetic-minds/Inkling-2-Mini-Infall_TT-GGUF
+- Hugging Face: https://huggingface.co/synthetic-minds/Inkling-2-Mini-Infall_TT-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Web de Synthetic Minds: https://www.syntheticmindslab.com
-- Informacion sobre Astral-Q: https://www.syntheticmindslab.com/astral
-- Coleccion de cuantizaciones Astral-Q: https://hf.co/collections/synthetic-minds/astral-gguf-quants
-- GitHub de Synthetic Minds: https://github.com/syntheticminds-lab
-- Perfil en X de Synthetic Minds: https://x.com/syntheticminds2
-- Perfil en X del autor (Tudor): https://x.com/tudoriustin_
-- LinkedIn de Synthetic Minds: https://www.linkedin.com/company/synthetic-minds-lab/
-- Buy Me a Coffee: https://buymeacoffee.com/syntheticminds_lab
+- Perfil del cuantizador: https://huggingface.co/tudor-iustin22
+- PrismMLX: https://github.com/tudor-22/PrismMLX
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- ggml: https://github.com/ggml-org/ggml
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

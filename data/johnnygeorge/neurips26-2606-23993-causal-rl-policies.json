@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Neurips-2026-MLIntern-Repro/JohnnyGeorge-2606.23993-causal-rl-policies",
+  "renamed_at": "2026-12-16T04:35:47.759Z",
   "benchmarks": [],
   "sources": []
 }

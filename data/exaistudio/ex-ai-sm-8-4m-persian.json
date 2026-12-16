@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "EXAiStudio/EX-AI-SM-8.4M-Persian",
+  "slug": "exaistudio-ex-ai-sm-8-4m-persian",
+  "author": "EXAiStudio",
+  "url": "https://huggingface.co/EXAiStudio/EX-AI-SM-8.4M-Persian",
+  "created_at": "2026-12-15T22:35:05.000Z",
+  "updated_at": "2026-12-15T22:41:26.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "sentiment-analysis",
+    "persian",
+    "fa",
+    "license:mit",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8379395,
+  "parameters_human": "8.4M",
+  "storage_bytes": 33525892,
+  "storage_human": "34 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

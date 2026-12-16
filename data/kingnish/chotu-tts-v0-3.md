@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Chotu TTS v0.3 es un modelo de síntesis de voz (text-to-speech) en inglés de tamano ultrarreducido, desarrollado por KingNish, con tan solo 792.489 parámetros. Su característica principal es que implementa un pipeline 100 % en streaming sobre ONNX estándar (opset 17), sin operaciones DSP externas, lo que lo hace apto para despliegue en dispositivos de borde (edge AI) con recursos muy limitados. El modelo ofrece ocho voces predefinidas y está publicado bajo licencia Apache 2.0.
+Chotu-TTS v0.3 es un modelo de síntesis de voz (text-to-speech) ultraligero desarrollado por KingNish, con 792.489 parámetros y un peso cuantizado en INT8 de menos de 1 MB (0,973 MB en el archivo `chotu_tts_v0_3_int8_all.onnx`). Su propuesta principal es ofrecer TTS en streaming de baja latencia (5 ms de TTFA, tiempo hasta el primer audio) ejecutable en un único núcleo de CPU o en WebAssembly, lo que lo sitúa en el segmento de edge AI y aplicaciones de voz en navegador.
 
-La versión 0.3 introduce mejoras técnicas relevantes respecto a versiones anteriores: condicionamiento de hablante FiLM por bloque, un decodificador de mayor capacidad (d=160, H=4, head_dim=40, W=40) manteniendo el vector de voz en 896 bytes, una FFT más pequena (n_fft=512, hop_80hz=300) con ventana sqrt-Tukey COLA exacta, y una cabeza de vocoder factorizada (120 → 48 → GELU → 771). Además, se ofrecen variantes cuantizadas en INT8 con optimizaciones específicas para ONNX Runtime.
+El modelo se distribuye en formato ONNX (opset 17) con tres variantes: INT8 completamente cuantizado, INT8 solo en MatMul y FP32 de referencia. Genera audio a 24 kHz e incluye 8 voces integradas y combinables (896 bytes cada una, vector de 224 valores float32), con acentos de inglés estadounidense y británico, tanto masculinas como femeninas.
 
-El modelo es relevante porque demuestra que es posible obtener una calidad de voz razonable (UTMOS medio de 4,348) con menos de un millón de parámetros y un fichero de pesos por debajo de 1 MB en su versión INT8, con factores de tiempo real (RTF) inferiores a 0,01 sobre 2 núcleos de CPU. Esto lo posiciona como candidato para asistentes embebidos, aplicaciones móviles y sistemas con restricciones severas de memoria y cómputo.
+Su relevancia actual radica en la combinación de tamaño sub-megabyte, licencia Apache 2.0 y capacidad de streaming dúplex (acepta tokens de un LLM y emite audio simultáneamente), lo que elimina el silencio de espera típico de los sistemas TTS basados en acumulación de frases completas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder con condicionamiento FiLM por bloque + vocoder ConvNeXt con FFT (pipeline ONNX streaming) |
-| Parametros totales | 792.489 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32, INT8 (dos variantes: `int8_mm` e `int8_all`) |
-| Idiomas soportados | Inglés (8 voces en inglés) |
+| Arquitectura | Red neuronal de streaming con decodificador XSA (4 bucles, `dec_dim=160`, 4 cabezas) y vocoder ConvNeXt con FFT integrada (n_fft=512, 257 bins) |
+| Parametros totales | 792.489 (792K) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS; procesa tokens de texto en streaming) |
+| Tipos de cuantizacion | INT8 (todo el grafo), INT8 en MatMul, FP32 |
+| Idiomas soportados | Inglés (variantes US y UK) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17, operaciones `ai.onnx` estándar) |
+| Formato de pesos | ONNX (opset 17) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de dos etapas típica en TTS neuronal: un decodificador que transforma la representación textual en características acústicas y un vocoder que las convierte en forma de onda. El decodificador emplea un bucle XSA (probablemente atención cruzada) con K=4 iteraciones y condicionamiento de hablante mediante FiLM (Feature-wise Linear Modulation) inyectado en cada bloque. El vocoder es de tipo ConvNeXt con 4 bloques, también condicionado por FiLM por bloque, y una cabeza factorizada (120 → 48 → GELU → 771). La síntesis se realiza mediante una FFT radix-16x32 Cooley-Tukey de 14 KB con n_fft=512, ventana sqrt-Tukey que cumple COLA exacta, hop de 300 muestras (80 Hz) y un `ola_tail` de 212 muestras.
+La arquitectura de v0.3 se describe en la model card como un decodificador de streaming expandido con `dec_dim=160`, 4 cabezas de atención de dimensión 40, 4 bucles de decodificación y un lookahead de 2. La condición de hablante se inyecta mediante FiLM por bloque, tanto en cada bucle XSA del decodificador (K=4) como en los 4 bloques ConvNeXt del vocoder (`film_hidden=16`). El vocoder incorpora una FFT de streaming compacta con ventana sqrt-Tukey COLA exacta y una RFFT/IRFFT radix-16x32 Cooley-Tukey de 14 KB sin dependencias DSP externas. La cuantización INT8 es segura para FFT, preservando la precisión de fase del vocoder dentro de un único archivo ONNX.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card no detalla el proceso de entrenamiento más allá de las innovaciones arquitectónicas. Las innovaciones técnicas destacables son el condicionamiento FiLM por bloque, la cuantización INT8 segura para FFT (Opt #1), la optimización básica de ORT y la deduplicación de inicializadores (Opt #4), y el diseno de un pipeline 100 % streaming sin operaciones DSP externas.
+No se han publicado en la información disponible detalles sobre el conjunto de datos de entrenamiento, el número de tokens o muestras de audio utilizadas, ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se especifica el proceso de destilación o compresión que permitió reducir el modelo a 792K parámetros.
 
 ## Capacidades
 
-- Síntesis de voz en inglés con 8 voces predefinidas (`af_heart`, `af_bella`, `af_nicole`, `am_adam`, `am_fenrir`, `am_michael`, `bf_emma`, `bm_lewis`).
-- Generación de audio en streaming, adecuada para aplicaciones de baja latencia.
-- Condicionamiento de hablante mediante un vector de voz compacto (224 × float32 = 896 B).
-- Ejecución sobre ONNX Runtime con operaciones estándar `ai.onnx` (opset 17), sin dependencias DSP externas.
-- Variantes cuantizadas INT8 para reducir el tamano del modelo y acelerar la inferencia.
-- No se mencionan capacidades de tool calling, agentes, razonamiento multietapa, visión ni audio de entrada.
-- Capacidades multilingües: solo inglés.
+- Síntesis de voz en inglés (US y UK) a 24 kHz con 8 voces integradas y combinables.
+- Streaming dúplex: acepta tokens de texto (por ejemplo, de un LLM) y emite fragmentos de audio de forma continua con 5 ms de TTFA.
+- Ejecución en CPU de un solo núcleo con velocidades de hasta 125x tiempo real (variante INT8 MatMul).
+- Despliegue en WebAssembly para aplicaciones de navegador.
+- Control de hablante mediante vectores de 224 float32 (896 bytes por voz) e inyección FiLM por bloque.
+- No soporta tool calling, agentes, visión ni otras modalidades fuera del audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Asistentes de voz embebidos en dispositivos IoT: el modelo cabe en menos de 1 MB en INT8 y se ejecuta con RTF inferior a 0,01 en 2 núcleos de CPU, lo que permite integrarlo en microcontroladores o SoCs de baja potencia para respuestas habladas locales.
-- Lectura de notificaciones y accesibilidad en aplicaciones móviles: la síntesis en streaming y el reducido consumo de memoria permiten generar audio en tiempo real sin conexión a la nube, útil para lectores de pantalla o avisos del sistema.
-- Sistemas de navegación y automoción: la baja latencia y el soporte de 8 voces permiten anuncios de giro y alertas en tiempo real dentro de la unidad de infoentretenimiento, con independencia de la conectividad.
-- Juguetes interactivos y dispositivos educativos: el modelo puede generar respuestas habladas en inglés con calidad aceptable (UTMOS 4,348) en hardware de bajo coste, sin necesidad de GPU.
-- Pruebas de concepto y prototipado de pipelines TTS: al ser un modelo ONNX estándar y ligero, sirve como base para validar arquitecturas de streaming o para comparar técnicas de cuantización en entornos con recursos limitados.
-- Síntesis de voz en aplicaciones de domótica: respuestas verbales locales para asistentes del hogar que deben funcionar sin conexión y con requisitos mínimos de huella de memoria.
-- Generación de avisos en kioscos o terminales de autoservicio: el modelo puede producir mensajes hablados pregrabados dinámicamente en inglés con una latencia muy baja y sin dependencia de servicios externos.
+- Agentes de voz en tiempo real: el modelo puede conectarse a la salida de tokens de un LLM y emitir audio con 5 ms de TTFA, eliminando la espera de acumulación de frases en asistentes conversacionales.
+- Aplicaciones web de accesibilidad: al compilarse a WASM con un peso de 0,95 MB, puede integrarse en el navegador para leer contenido en voz alta sin servidor ni conexión.
+- Dispositivos embebidos y edge: con 792K parámetros y ejecución en un solo núcleo de CPU a ~96x RT, es viable en microcontroladores con recursos limitados o Raspberry Pi para avisos y notificaciones habladas.
+- Sistemas de atención al cliente telefónica: la latencia de 5 ms y el streaming continuo permiten respuestas naturales en IVR y menús interactivos donde la espera degrada la experiencia.
+- Generación de audio para prototipos y pruebas: la licencia Apache 2.0 y el tamaño reducido facilitan la integración en pipelines de CI para generar locuciones de prueba sin coste de GPU.
+- Lectura de notificaciones en aplicaciones móviles o de escritorio: el modelo puede ejecutarse localmente en CPU para anunciar alertas y mensajes sin enviar texto a servicios externos.
+- Sistemas de navegación y avisos en vehículo: la baja latencia y el consumo mínimo de recursos permiten integrarlo en unidades con CPU limitada para instrucciones habladas.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| UTMOS medio | 4,348 (min 4,000, max 4,469) |
+| Mean UTMOS | 4,348 (rango 4,000-4,469) |
 | MCD | 3,28 dB |
-| Mel80 | 0,444 |
+| Mel80 L1 | 0,444 |
 | F0 RMSE | 19,24 Hz |
+| F0 Corr | 0,938 |
+| Dynamic Range | 74,31 dB |
 
-| Voz | UTMOS |
-|---|---:|
-| `af_heart` | 4,469 |
-| `af_bella` | 4,406 |
-| `af_nicole` | 4,000 |
-| `am_adam` | 4,375 |
-| `am_fenrir` | 4,469 |
-| `am_michael` | 4,438 |
-| `bf_emma` | 4,312 |
-| `bm_lewis` | 4,312 |
+| Archivo | Tamano | RTF (CPU) | Velocidad tiempo real |
+|---|---|---|---|
+| `chotu_tts_v0_3_int8_all.onnx` | 0,973 MB | 0,0104 | ~96x RT |
+| `chotu_tts_v0_3_int8_mm.onnx` | 1,282 MB | 0,0080 | 125x RT |
+| `chotu_tts_v0_3_fp32.onnx` | 3,223 MB | 0,0111 | ~90x RT |
 
-| Fichero | Tamano | RTF (2 CPU) |
-|---|---:|---:|
-| `chotu_tts_v0_3_fp32.onnx` | 3,223 MB | 0,0111 |
-| `chotu_tts_v0_3_int8_mm.onnx` | 1,282 MB | 0,0080 |
-| `chotu_tts_v0_3_int8_all.onnx` | 0,973 MB | 0,0104 |
-
-No se han publicado resultados comparativos con otros modelos TTS en la información disponible.
+UTMOS por voz: `af_heart` 4,469; `am_fenrir` 4,469; `am_michael` 4,438; `af_bella` 4,406; `am_adam` 4,375; `bf_emma` 4,312; `bm_lewis` 4,312; `af_nicole` 4,000.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo está disenado para CPU. En FP32 ocupa 3,223 MB y en INT8 entre 0,973 y 1,282 MB, por lo que puede residir íntegramente en memoria RAM o en caché de CPU.
-- GPU recomendadas: no se especifican; el modelo está orientado a CPU y edge. Cualquier GPU con soporte ONNX Runtime podría ejecutarlo, pero no se proporcionan datos de rendimiento en GPU.
-- Cabe en GPU de consumo: sí, con un consumo de memoria despreciable (menos de 4 MB), por lo que cabe en cualquier GPU de consumo, aunque su objetivo es CPU.
-- Opciones de despliegue: ONNX Runtime (con optimizaciones básicas y deduplicación de inicializadores), así como cualquier runtime compatible con ONNX opset 17. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: RTF de 0,0080 en la variante INT8 `mm` sobre 2 núcleos de CPU, lo que implica que genera audio aproximadamente 125 veces más rápido que tiempo real en ese entorno. La variante FP32 presenta un RTF de 0,0111 y la INT8 `all` de 0,0104.
+- VRAM: no requiere GPU; el modelo está diseñado para CPU y WASM, con un peso de 0,95 MB en INT8.
+- GPU recomendadas: no aplica; el despliegue objetivo es CPU de un solo núcleo o navegador.
+- Cabe en cualquier GPU consumer y en dispositivos sin GPU; el consumo de memoria es inferior a 1 MB para los pesos INT8.
+- Opciones de despliegue: ONNX Runtime (CPU y WASM), con optimización de grafo ORT incluida en la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS ONNX).
+- Latencia y throughput: 5 ms de TTFA en streaming dúplex; RTF de 0,0080-0,0111 según variante, equivalente a 90x-125x tiempo real en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los modelos TTS ligeros habituales (por ejemplo, variantes reducidas de VITS o Piper) no se han evaluado en esta ficha por falta de datos. Se indica "no disponible".
+| Modelo | Parametros | Tamano desplegable | Streaming | Hardware | Licencia |
+|---|---|---|---|---|---|
+| Chotu-TTS v0.3 | 792K | 0,95 MB (INT8 ONNX) | Duplex (5 ms TTFA) | CPU un nucleo / WASM | Apache 2.0 |
+| KittenTTS-nano (v0.8) | ~15M | ~24 MB (ONNX cuantizado) | Chunk / frase | CPU / WASM | Apache 2.0 |
+| Piper VITS (medium) | ~15M-30M | ~63 MB (ONNX por voz) | Nivel de frase | CPU | GPL-3.0 / MIT + por voz |
+| Kokoro-82M (ONNX) | 82M | ~92 MB (INT8 ONNX) | Nivel de frase | CPU / WASM / GPU | Apache 2.0 |
+| F5-TTS (v1 Base) | ~335M | ~1,35 GB (safetensors) | Flow-matching por chunks | GPU recomendada | CC-BY-NC-4.0 |
+
+Chotu-TTS v0.3 es entre 19 y 100 veces más pequeño que las alternativas de la tabla, a costa de un alcance lingüístico limitado al inglés y de un conjunto de voces fijo.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se han declarado otros idiomas.
-- La calidad de voz, aunque razonable para su tamano, presenta un UTMOS máximo de 4,469 y un mínimo de 4,000, lo que indica variabilidad entre voces.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado con datos no especificados, pueden existir sesgos de pronunciación o prosodia no declarados.
-- Riesgo de alucinación: en TTS, esto se traduce en posibles artefactos, pronunciaciones incorrectas o prosodia anómala ante textos fuera del dominio de entrenamiento; no se han publicado análisis al respecto.
-- Limitaciones de contexto: no se especifica la longitud máxima de texto de entrada; el diseno streaming sugiere procesamiento por fragmentos, pero no se detalla.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se mantenga el aviso de licencia y la atribución correspondiente.
-- Para producción, es necesario validar la calidad en el dominio específico y verificar el comportamiento de las variantes INT8, ya que la cuantización puede afectar a la calidad de la FFT y a la prosodia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y ausencia de validación externa.
+- Solo soporta inglés (variantes US y UK); no hay soporte multilingüe ni de castellano.
+- Las 8 voces integradas son fijas, aunque combinables; no se documenta clonación de voz ni adaptación a nuevos hablantes.
+- Al ser un modelo de 792K parámetros, la naturalidad y prosodia estarán por debajo de modelos de mayor tamaño como Kokoro-82M o F5-TTS en textos complejos.
+- No se han publicado detalles sobre sesgos del dataset de entrenamiento ni sobre el proceso de evaluación subjetiva (MOS humano).
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar que las voces integradas no arrastren restricciones adicionales no documentadas.
+- La información de benchmarks se limita a métricas automáticas (UTMOS, MCD, F0); no hay comparativas ciegas con modelos de referencia.
+- El repositorio figura con tamaño 0,0 GB en los metadatos de Hugging Face, lo que puede indicar que los pesos se alojan en archivos LFS o en un espacio separado; verificar la disponibilidad real de los archivos antes de integrarlo en producción.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/KingNish/Chotu-TTS-v0.3)
+- Hugging Face: https://huggingface.co/KingNish/Chotu-TTS-v0.3
+- Demo en Space: https://huggingface.co/spaces/KingNish/Chotu-TTS
+- Archivo INT8 completo: https://huggingface.co/KingNish/Chotu-TTS-v0.3/blob/main/chotu_tts_v0_3_int8_all.onnx
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada.

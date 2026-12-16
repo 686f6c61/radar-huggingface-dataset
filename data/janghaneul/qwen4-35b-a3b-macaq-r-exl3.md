@@ -2,69 +2,65 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MACaQ-R-EXL3 es una cuantizacion mixta en formato EXL3 del checkpoint BF16 Qwen4-35B-A3B de Qwen. El modelo lo publica el usuario janghaneul en Hugging Face y no es un modelo nuevo entrenado desde cero, sino una conversion de pesos orientada a reducir el espacio en disco y la VRAM necesarios para ejecutar el modelo base en GPUs de consumo, incluyendo tarjetas AMD via ROCm. La relevancia inmediata esta en que permite servir un modelo MoE de la familia Qwen4 con un peso principal de 21,69 GiB y un total de 41,06 GiB incluyendo la tabla de embeddings N-gram (PLE), lo que lo hace viable en GPUs de 24 GiB usando RAM del sistema para la parte N-gram.
+Qwen4-35B-A3B-MACaQ-R-EXL3 es una cuantizacion mixta en formato EXL3 (MUL1, 4,68 bpw nominales) del checkpoint BF16 Qwen/Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario janghaneul. El modelo base es un MoE multimodal de 35.000 millones de parametros totales con 3.000 millones activos (segun el nombre A3B) y torre de vision, orientado a tareas image-text-to-text. La cuantizacion se genero directamente desde el BF16 original, usando la asignacion de bits del GGUF MACaQ-R-Q4 como referencia.
 
-La arquitectura subyacente es un transformer MoE con atencion y capas propias de Qwen4, con pesos MTP (multi-token prediction) y vision incluidos en los shards principales. El checkpoint cuantizado usa EXL3 MUL1 con una media nominal de 4,68 bpw en el cuerpo principal, 8 bits para el LM head y la tabla PLE, 5 bits para MTP y 6 bits para vision. La licencia es Apache 2.0, heredada del checkpoint base.
+El checkpoint se distribuye en 11 shards safetensors: el cuerpo del modelo (lenguaje, MTP y torre de vision) ocupa 22,00 GiB en EXL3 MUL1, mientras que la tabla de embeddings N-gram (PLE, 128 tensores) se mantiene en BF16 sin perdida y suma 38,15 GiB, para un total de 60,15 GiB. La actualizacion del 13 de diciembre de 2026 sustituyo la torre de vision y el PLE cuantizados por versiones BF16 sin perdida, reduciendo el Max KLD un 35 % y el delta de perplejidad un 42 % en evaluacion de 32K.
 
-El modelo esta pensado para inferencia de texto con ExLlamaV3 y con el runtime Nefon, y el autor reporta una degradacion muy contenida frente al BF16 original: perplejidad de 3,6790 frente a 3,6570, KLD media de 0,04569 nats y una coincidencia top-1 del 95,16 %. Es, por tanto, una opcion practica para desplegar Qwen4-35B-A3B en hardware modesto sin renunciar a la mayor parte de la calidad del original.
+Es relevante porque demuestra que una cuantizacion agresiva de 4,68 bpw puede acercarse al BF16 en KLD y perplejidad (delta PPL de +0,000138 frente a 1,06176 en 32K) manteniendo el modelo en una GPU de consumo de 24 GiB, a cambio de requerir un runtime con soporte de MUL1 mixto (ExLlamaV3 adaptado o Nefon) y de gestionar el PLE en RAM del host o por streaming.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con MTP y pesos de vision incluidos |
-| Parametros totales | 11.634.587.008 (segun safetensors del repo cuantizado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 MUL1 mixto, nominal 4,68 bpw en el cuerpo; LM head 8 bits; MTP 5 bits; vision 6 bits; PLE 8 bits |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), con MTP y torre de vision |
+| Parametros totales | 35B (segun nombre del modelo base; recuento no verificado) |
+| Parametros activos | 3B (segun nombre A3B; no verificado) |
+| Longitud de contexto | no disponible (evaluado a 32K en la model card) |
+| Tipos de cuantizacion | EXL3 MUL1 mixto nominal 4,68 bpw; LM head 8-bit EXL3 MUL1; MTP 5-bit EXL3 MUL1; torre de vision BF16; PLE BF16 sin perdida |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors EXL3 (libreria exllamav3) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (11 shards, 60,15 GiB en total) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) de Qwen, con atencion estandar y modulos adicionales de multi-token prediction (MTP) y vision. El checkpoint cuantizado conserva esos componentes: los shards principales incluyen pesos MTP y de vision, y el autor especifica cuantizaciones diferenciadas para cada bloque (5 bits para MTP, 6 bits para vision). El LM head y la tabla de embeddings N-gram (PLE) se guardan a 8 bits. La tabla PLE es un sidecar separado de 19,37 GiB que debe colocarse en la misma carpeta que los shards principales.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidad de vision, etiquetado como qwen4_moe en el repositorio. La cuantizacion conserva la estructura completa: red de lenguaje, cabeza LM, modulo MTP (multi-token prediction) y torre de vision. La asignacion de bits por capa y tensor es mixta y sigue la distribucion del GGUF MACaQ-R-Q4; los tensores EXL3 se generaron directamente desde el checkpoint BF16 de Qwen, sin fusionar LoRA ni aplicar modificaciones adicionales a los pesos base.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si hubo RLHF o DPO en el modelo base. La conversion a EXL3 se hizo directamente desde el checkpoint BF16, sin fusionar LoRA, y la asignacion de bits por capa y tensor se inspiro en la configuracion del GGUF MACaQ-R-Q4. La innovacion tecnica principal es la cuantizacion mixta MUL1 con reparto de bits guiado por una referencia GGUF, junto con la separacion del sidecar PLE para permitir cargarlo en RAM del sistema.
+La innovacion tecnica principal es el tratamiento diferenciado de componentes: el cuerpo del modelo se comprime a EXL3 MUL1 (22,00 GiB), pero la torre de vision y la tabla de embeddings N-gram (PLE, 128 tensores) se mantienen en BF16 sin perdida. El PLE se reparte en 8 shards de 4,77 GiB y se indexa en model.safetensors.index.json, lo que permite cargarlo directamente en RAM del host y evitar su descompresion durante el decode. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si el modelo base recibio RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Soporte de vision: los pesos de vision estan incluidos en los shards, aunque el autor indica que la compatibilidad con entrada de imagen no esta verificada.
-- Multi-token prediction (MTP) incluido en el checkpoint, con cuantizacion a 5 bits.
-- Tabla de embeddings N-gram (PLE) a 8 bits como sidecar, pensada para cargarse en RAM del sistema.
-- Capacidades de tool calling, agentes y multilingues: no verificadas en esta ficha; dependen del modelo base y no se detallan en la model card.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en un modelo MoE de 35B con 3B activos.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante torre de vision en BF16.
+- Prediccion multi-token (MTP) para decodificacion especulativa integrada en el checkpoint.
+- Soporte de cuantizacion mixta MUL1 en EXL3, con tensores de distinto bit-width conviviendo en el mismo checkpoint.
+- Ejecucion en GPU AMD (ROCm) y NVIDIA mediante ExLlamaV3 y Nefon.
+- Capacidades de tool calling, agentes o modo thinking: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo AMD: el autor verifico generacion de texto en una Radeon RX 7900 XTX de 24 GiB con el runtime Nefon, cargando el sidecar PLE en RAM del sistema. Es el escenario principal del release.
-- Despliegue en estaciones de trabajo con ROCm: al estar cuantizado en EXL3 y probado con ExLlamaV3 adaptado, encaja en entornos Linux con ROCm donde no se quiere depender de CUDA.
-- Servicio de texto en una sola GPU de 24 GiB: el cuerpo principal de 21,69 GiB deja margen para el contexto y el estado de inferencia si el PLE se aloja en RAM.
-- Evaluacion comparativa de cuantizaciones: el autor publica metricas KLD, PPL y top-1 frente a BF16 y frente a otros GGUF (Unsloth, Mia AI, Huawei, DeAlign, ISTA-DASLab), lo que lo hace util como referencia en estudios de compresion.
-- Prototipado de aplicaciones de texto sobre Qwen4 sin acceso a hardware de 80 GiB: permite iterar sobre prompts y pipelines con una fidelidad cercana al BF16 (95,16 % de coincidencia top-1).
-- Reproduccion de experimentos de cuantizacion mixta: el reparto de bits por tensor y el sidecar PLE separado sirven como base para probar otras asignaciones de bits o runtimes.
+- Inferencia multimodal en GPU de consumo: el cuerpo de 22,00 GiB cabe en una Radeon RX 7900 XTX de 24 GiB (configuracion probada por el autor), permitiendo describir imagenes, responder preguntas sobre capturas o extraer informacion de documentos escaneados sin servidor dedicado.
+- Despliegue local con PLE en RAM del host: en equipos con 96 GiB o mas de RAM, mantener el PLE BF16 residente en memoria host ofrece el mayor throughput de decode, adecuado para asistentes personales con contexto largo.
+- Servicio con streaming de PLE desde NVMe: en sistemas de 64 GiB o menos, la opcion --mmap-ngram de Nefon permite servir el modelo cargando shards bajo demanda, util para estaciones de trabajo con VRAM limitada.
+- Evaluacion de calidad de cuantizaciones: el checkpoint incluye datos de KLD y perplejidad frente al BF16 que sirven como referencia para comparar tecnicas de cuantizacion (EXL3, GGUF Q8_K_XL, Q4_K_M, IQ3_XXS) en tareas de compresion de modelos MoE.
+- Prototipado de pipelines image-text-to-text: la torre de vision sin perdida permite experimentar con tareas de vision-lenguaje sin la degradacion que introduciria una torre cuantizada.
+- Investigacion en decodificacion especulativa: el modulo MTP en 5-bit EXL3 incluido en el checkpoint permite medir ganancias de velocidad frente a decodificacion autoregresiva estandar.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de texto del autor sobre cuatro ventanas de 512 tokens y 2.044 predicciones de siguiente token, con MTP desactivado.
+Evaluacion de KLD a 32K frente al BF16 de referencia (32.752 predicciones, Nefon v0.4.0, KV INT8 por grupo de 32):
 
-| Metrica | Resultado |
-|---|---|
-| Perplejidad BF16 | 3,6570 |
-| Perplejidad EXL3 | 3,6790 |
-| KL(BF16 ∥ EXL3), media | 0,04569 nats |
-| KL(BF16 ∥ EXL3), mediana | 0,00105 nats |
-| KL(BF16 ∥ EXL3), percentil 95 | 0,13946 nats |
-| KL(EXL3 ∥ BF16), media | 0,04469 nats |
-| Coincidencia top-1 con BF16 | 95,16 % |
+| PLE | KLD medio (nats) | P95 KLD | Max KLD | PPL (BF16: 1,06176) | Delta PPL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| BF16 PLE (version actual) | 0,000991 | 0,000488 | 0,7985 | 1,06190 | +0,000138 | 99,737 % |
+| EXL3 PLE 8-bit (anterior) | 0,000979 | 0,000473 | 1,2301 | 1,06199 | +0,000236 | 99,747 % |
 
-Comparativa de cuantizaciones publicada por el autor (mismas entradas y posiciones):
+Comparativa EXL3 frente a GGUF (2.044 predicciones, ventanas de 512 tokens, MTP desactivado):
 
-| Modelo | bpw | KLD media (nats) | KLD P95 (nats) | PPL | Top-1 |
+| Modelo | bpw | KLD medio | P95 KLD | PPL | Top-1 |
 |---|---:|---:|---:|---:|---:|
 | Unsloth UD-Q8_K_XL | 9,03 | 0,04042 | 0,08807 | 3,6668 | 95,89 % |
-| MACaQ-R EXL3 MUL1 (este modelo) | 5,12 | 0,04569 | 0,13946 | 3,6790 | 95,16 % |
+| MACaQ-R EXL3 MUL1 | 5,12 | 0,04569 | 0,13946 | 3,6790 | 95,16 % |
 | Mia AI EXL3 24GB | 4,60 | 0,05456 | 0,16507 | 3,6774 | 94,52 % |
 | Huawei MACaQ-R Q4_K_M | 5,27 | 0,06540 | 0,17123 | 3,6579 | 93,79 % |
 | DeAlign UNCENSORED Q8_0 + BF16 PLE | 8,60 | 0,07541 | 0,21542 | 3,6519 | 93,40 % |
@@ -74,42 +70,42 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) e
 
 ## Requisitos de hardware
 
-- VRAM estimada: 21,69 GiB para los shards principales (incluye MTP y vision); el sidecar PLE de 19,37 GiB puede residir en RAM del sistema, segun el autor.
-- GPU recomendadas: Radeon RX 7900 XTX (24 GiB) verificada por el autor con Nefon y ROCm; GPUs con 24 GiB o mas en general; no se ha verificado en GPUs NVIDIA en la informacion disponible.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GiB como la RX 7900 XTX, con el PLE en RAM. En GPUs de 16 GiB no hay datos de viabilidad.
-- Opciones de despliegue: ExLlamaV3 adaptado y Nefon (builds modificados). No se ha verificado compatibilidad con builds estandar ni con llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 22,00 GiB para el cuerpo EXL3 (lenguaje, MTP y torre de vision) mas overhead de KV cache; el PLE BF16 de 38,15 GiB se carga en RAM del host o por streaming.
+- GPU recomendadas: Radeon RX 7900 XTX (24 GiB) es la configuracion probada por el autor con Nefon y ExLlamaV3 adaptado; no hay datos publicados para A100, H100 o RTX 4090.
+- RAM del host: 96 GiB o mas para mantener el PLE BF16 residente y maximizar el throughput de decode; 64 GiB o menos requiere --mmap-ngram con streaming desde NVMe.
+- Despliegue: ExLlamaV3 adaptado y Nefon; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI (el formato EXL3 MUL1 mixto no es compatible con esos runtimes).
+- Latencia y throughput: no disponibles; la model card solo indica cualitativamente que el PLE en RAM ofrece la mayor velocidad de decode.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-MACaQ-R-EXL3 | 11.634.587.008 (repo cuantizado) | no disponible | EXL3 MUL1 | Apache 2.0 | Hugging Face, runtime adaptado |
-| Mia AI EXL3 24GB | no disponible | no disponible | EXL3 | no disponible | Hugging Face |
-| Huawei MACaQ-R Q4_K_M | no disponible | no disponible | GGUF Q4_K_M | no disponible | Hugging Face |
-| ISTA-DASLab GSQ-RCO IQ3_XXS | no disponible | no disponible | GGUF IQ3_XXS | no disponible | Hugging Face |
+| Modelo | Formato | bpw | Tamano | KLD medio | Top-1 | Licencia |
+|---|---|---:|---|---:|---:|---|
+| Este modelo (MACaQ-R EXL3) | EXL3 MUL1 + PLE BF16 | 4,68 nominal (5,12 evaluado) | 60,15 GiB | 0,04569 | 95,16 % | apache-2.0 |
+| Mia AI EXL3 24GB | EXL3 | 4,60 | no disponible | 0,05456 | 94,52 % | no disponible |
+| Huawei MACaQ-R Q4_K_M | GGUF | 5,27 | no disponible | 0,06540 | 93,79 % | no disponible |
+| Unsloth UD-Q8_K_XL | GGUF | 9,03 | no disponible | 0,04042 | 95,89 % | no disponible |
+| ISTA-DASLab GSQ-RCO IQ3_XXS | GGUF | 3,46 | no disponible | 0,13197 | 90,46 % | no disponible |
 
-En rendimiento de cuantizacion, este modelo queda entre el Unsloth UD-Q8_K_XL (mejor KLD media, 0,04042) y el Mia AI EXL3 24GB (peor KLD media, 0,05456), con un bpw de 5,12. Frente al Huawei Q4_K_M mejora la KLD media (0,04569 frente a 0,06540) con menor bpw (5,12 frente a 5,27). Frente al ISTA-DASLab IQ3_XXS mejora claramente la fidelidad a costa de mas bits.
+Frente a Mia AI EXL3 24GB, este modelo logra menor KLD y mayor coincidencia Top-1 con un bpw ligeramente superior. Frente a Q4_K_M, mejora tanto KLD como Top-1 con bpw menor. Unsloth UD-Q8_K_XL obtiene mejor fidelidad pero a 9,03 bpw, casi el doble de bits por peso.
 
 ## Limitaciones y advertencias
 
-- Requiere runtimes adaptados (ExLlamaV3 y Nefon modificados); la compatibilidad con builds estandar no esta verificada.
-- La entrada de imagen no esta verificada pese a incluir pesos de vision.
-- El sidecar PLE debe colocarse en la misma carpeta que los shards principales; el manejo del sidecar depende del runtime.
-- Las metricas de KLD y PPL se calcularon sobre un conjunto fijo de cuatro ventanas de texto; no describen el comportamiento en todos los dominios.
-- No hay datos publicados sobre sesgos, alucinacion, rendimiento multilingue ni contexto maximo en esta ficha.
-- Licencia Apache 2.0 heredada del checkpoint base; el autor no anade restricciones adicionales, pero conviene revisar los terminos del modelo base Qwen4-35B-A3B.
-- El numero de parametros del repo (11.634.587.008) no coincide con los 35B del nombre del modelo base; probablemente refleja solo parte de los tensores almacenados, por lo que no debe usarse como recuento total de parametros del modelo original.
+- Requiere un runtime con soporte de tensores EXL3 MUL1 mixtos (ExLlamaV3 adaptado o Nefon); los runtimes estandar no cargaran el checkpoint.
+- El PLE BF16 de 38,15 GiB exige 96 GiB de RAM para residir en memoria; con menos RAM el streaming desde NVMe puede degradar la latencia.
+- El recuento de parametros (35B totales, 3B activos) procede del nombre del modelo y no esta verificado; no debe usarse para inferir VRAM.
+- Los datos de evaluacion provienen de una muestra fija de texto (2.044 y 32.752 predicciones); no cubren tareas multimodales ni benchmarks estandar.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni capacidades de tool calling o agentes.
+- La licencia apache-2.0 permite uso comercial, pero deben verificarse las condiciones del modelo base Qwen4-35B-A3B.
+- El checkpoint se publica sin LoRA fusionado y con la asignacion de bits heredada de un GGUF Q4, lo que puede no ser optima para todas las capas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/janghaneul/Qwen4-35B-A3B-MACaQ-R-EXL3
+- Hugging Face: https://huggingface.co/janghaneul/Qwen4-35B-A3B-MACaQ-R-EXL3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint BF16 referenciado: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - Nefon: https://github.com/catonooka/nefon
-- Unsloth UD-Q8_K_XL: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/36b23cec84baac33888468e2a2852c4db11593c1
-- Mia AI EXL3 24GB: https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-24GB/tree/9db95bc0262e15e2eb0d1efe5330fbe5aebd86b1
-- Huawei MACaQ-R Q4_K_M: https://huggingface.co/huawei-csl/Qwen4-35B-A3B-MACaQ-R-Q4-GGUF/tree/580d694087435c7882c47efc216b8cb8a9ec8707
-- DeAlign UNCENSORED Q8_0 + BF16 PLE: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF/tree/0f8c3565aecedec3d233f20a5bd5ffb1f7b4fa1a
-- ISTA-DASLab GSQ-RCO IQ3_XXS: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/44ffdcf79f095f919c39039aec829d7591813fe9
+- Unsloth UD-Q8_K_XL: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Mia AI EXL3 24GB: https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-24GB
+- Huawei MACaQ-R Q4_K_M: https://huggingface.co/huawei-csl/Qwen4-35B-A3B-MACaQ-R-Q4-GGUF
+- DeAlign UNCENSORED: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
+- ISTA-DASLab GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF

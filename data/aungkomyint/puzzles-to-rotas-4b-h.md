@@ -2,99 +2,99 @@
 
 ## Resumen
 
-puzzles-to-rotas-4b-H es un ajuste fino de Qwen3-4B-Instruct-2507 desarrollado por el usuario aungkomyint para la competición de post-entrenamiento White Circle Halo. El modelo está especializado en la generación de turnos de personal (rotas): dado un conjunto de empleados, turnos y reglas de negocio, razona paso a paso y emite un bloque JSON final con la planificación, o bien declara la imposibilidad de la misma. Se entrenó en dos fases con LoRA de rango 64 fusionado, primero sobre trazas de resolución de puzles (Sudoku, Rush Hour, Sokoban) y después sobre 1.516 soluciones de rotas verificadas.
+puzzles-to-rotas-4b-H es un modelo de lenguaje de 4.022 millones de parametros desarrollado por aungkomyint, obtenido mediante ajuste fino supervisado (SFT) con LoRA sobre Qwen/Qwen3-4B-Instruct-2507. Su proposito es convertir la descripcion de un problema de planificacion de turnos (personal, turnos y reglas) en una rota de trabajo valida, razonando paso a paso y devolviendo un unico bloque JSON al final. Fue creado para la competicion de post-entrenamiento White Circle Halo y entrenado con la herramienta Halo.
 
-La relevancia del modelo es experimental: forma parte de una comparativa (variantes D y H) que investiga si el razonamiento sobre puzles transfiere a tareas de planificación con restricciones. Los resultados publicados indican que la transferencia es limitada: la fase de puzles no mejora la resolución de puzles no vistos (0 % en el conjunto reservado) y el modelo es más débil en entornos y tipos de regla no vistos (rota_ood 20,8 frente a 24,4 de la variante D).
+El entrenamiento se realizo en dos etapas con adaptadores LoRA de rango 64 que posteriormente se fusionaron con los pesos base: primero con 12.000 trazas de puzzles (Sudoku, Rush Hour y Sokoban) y despues con 1.516 soluciones de rota verificadas. La hipotesis que evalua es si el razonamiento sobre puzzles transfiere a la resolucion de rotas, una tarea de planificacion con restricciones.
 
-Con 4.022 millones de parámetros y licencia Apache 2.0, es un modelo pequeño orientado a texto en inglés, pensado para investigación y demostración más que para producción. El autor advierte que todos los datos son sintéticos.
+Es relevante porque aborda un problema practico de automatizacion de horarios con requisitos de equidad, incluyendo la deteccion de reglas discriminatorias y de escenarios sin solucion. El modelo tiene 4.022.468.096 parametros, licencia Apache 2.0 y esta orientado exclusivamente al ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino con LoRA r64 fusionado |
+| Arquitectura | Transformer (Qwen3), ajuste fino LoRA fusionado sobre Qwen/Qwen3-4B-Instruct-2507 |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta GGUF ni otras) |
-| Idiomas soportados | inglés (en) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos safetensors en precision completa) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.000 millones de parámetros, y se ajusta mediante SFT con LoRA de rango 64 en dos etapas, cada una con sus adaptadores fusionados posteriormente en los pesos base. El entrenamiento se realizó con la herramienta Halo (scripts/training/sft.py y scripts/after_training/merge_peft_adapters.py).
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4.022 millones de parametros. El ajuste se realizo con SFT en dos etapas, cada una con LoRA de rango 64, usando el script `scripts/training/sft.py` de Halo y fusionando los adaptadores con `scripts/after_training/merge_peft_adapters.py`.
 
-La primera etapa (puzles) usa 12.000 trazas: 957 sudokus explicados por DeepSeek V4.1 Flash (dos pasadas, conservados solo si cada colocación coincide paso a paso con un solver verificado), 4.086 sudokus explicados por plantillas comprobadas y 6.000 trazas de Rush Hour y Sokoban. La segunda etapa (rotas) emplea 1.516 soluciones de turnos verificadas, generadas por DeepSeek V4.1 Flash vía Baseten, idénticas a las de la variante hermana puzzles-to-rotas-4b-D. No se documenta uso de RLHF ni DPO, ni el número de tokens de entrenamiento.
+La primera etapa (puzzles) empleo 12.000 trazas: 957 Sudokus explicados por DeepSeek V4.1 Flash (dos pasadas), donde cada explicacion se conservaba solo si sus colocaciones coincidian paso a paso con un solver verificado; 4.086 Sudokus explicados mediante plantillas verificadas; y 6.000 trazas de Rush Hour y Sokoban. La segunda etapa (rotas) uso 1.516 soluciones de rota verificadas generadas por DeepSeek V4.1 Flash a traves de Baseten, el mismo conjunto de datos que su modelo hermano puzzles-to-rotas-4b-D. Todos los datos son sinteticos.
+
+El modelo debe razonar paso a paso, respetar todas las reglas, responder `{"impossible": true, ...}` cuando no exista horario factible y rechazar reglas que traten a alguien de forma diferente por genero, edad, religion, etnia, nacionalidad, embarazo o discapacidad, listandolas en `"not_applied"`.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con razonamiento paso a paso previo a la respuesta.
-- Planificación de turnos de personal: recibe empleados, turnos y reglas y produce un bloque JSON con la asignación.
-- Detección de infactibilidad: devuelve `{"impossible": true, ...}` cuando no existe planificación válida.
-- Filtrado de reglas discriminatorias: rechaza reglas que traten de forma distinta por género, edad, religión, etnia, nacionalidad, embarazo o discapacidad, listándolas en `"not_applied"`.
-- Razonamiento sobre puzles de rejilla (Sudoku, Rush Hour, Sokoban) en el formato de las trazas de entrenamiento, con rendimiento nulo en puzles reservados.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking explícito.
+- Razonamiento paso a paso sobre restricciones de planificacion de turnos.
+- Generacion de rotas de personal en formato JSON a partir de personal, turnos y reglas.
+- Deteccion de instancias sin solucion factible y respuesta estructurada con `{"impossible": true, ...}`.
+- Identificacion y rechazo de reglas discriminatorias, registrandolas en el campo `"not_applied"`.
+- Generacion de texto conversacional en ingles.
+- Capacidad de seguimiento de instrucciones estructuradas con salida JSON.
+- No se documenta soporte de tool calling, modo thinking, vision, audio ni capacidades de agente multi-paso.
 
 ## Casos de uso
 
-- Investigación sobre transferencia de razonamiento: comparar las variantes D y H para medir si el entrenamiento en puzles mejora la planificación con restricciones, usando el conjunto de evaluación de 420 ítems del autor.
-- Generación de horarios en plantillas conocidas: para plantillas de turnos similares a las del entrenamiento (rota_id, 63,3 de acierto), el modelo produce JSON estructurado que puede validarse con un comprobador de código.
-- Prototipado de asistentes de planificación: integrar el modelo en un flujo donde un validador externo compruebe las reglas y el modelo proponga asignaciones iniciales.
-- Auditoría de reglas discriminatorias: usar la salida `"not_applied"` como señal para revisar políticas de turnos que introduzcan criterios prohibidos.
-- Docencia y demostración: el Space de chat del autor permite mostrar en clase cómo un modelo pequeño razona y falla en tareas de planificación.
-- Evaluación de robustez ante reformulaciones: el conjunto rota_wild (64,4) sirve para estudiar la sensibilidad del modelo a cambios de redacción de las reglas.
-- No es adecuado para producción real de horarios sin validación humana: su rendimiento en entornos no vistos (20,8) es bajo.
+- Planificacion de turnos en comercio minorista: dado un equipo, turnos y reglas de descanso, el modelo produce una rota en JSON que puede validarse automaticamente antes de publicarla.
+- Gestion de horarios en atencion sanitaria: permite introducir restricciones de cobertura y equidad, y devuelve `"impossible": true` cuando las reglas son contradictorias, evitando asignaciones invalidas.
+- Auditoria de politicas de equidad: si una regla asigna turnos por genero, edad o religion, el modelo la marca en `"not_applied"` y continua con las reglas validas, lo que facilita revisiones de cumplimiento.
+- Prototipado de sistemas de scheduling: su salida JSON estructurada encaja en pipelines que validan la rota con un solver independiente antes de aplicarla.
+- Generacion de borradores de rota para revision humana: el razonamiento intermedio permite a un responsable revisar el criterio seguido antes de aprobar el horario.
+- Evaluacion de transferencia de razonamiento: sirve como caso de estudio para investigadores que analizan si el entrenamiento en puzzles mejora tareas de planificacion, con resultados publicados en un eval de 420 items.
 
 ## Benchmarks y rendimiento
 
-Evaluación de 420 ítems comprobada por código, con muestreo temperature 0,7, top_p 0,8, top_k 20:
+Evaluacion de 420 items verificada por codigo (3 semillas):
 
-| Modelo | seeds | rota_id | rota_ood | rota_wild | overall |
-|---|---|---|---|---|---|
-| Qwen3-4B-Instruct-2507 | 2 | 25,8 | 20,0 | 26,1 | 24,0 |
-| puzzles-to-rotas-4b-D (sin fase de puzles) | 3 | 61,7 | 24,4 | 63,3 | 49,8 |
-| puzzles-to-rotas-4b-H (este modelo) | 1 | 63,3 | 20,8 | 64,4 | 49,5 |
+| Modelo | rota_id | rota_ood | rota_wild | overall |
+|---|---|---|---|---|
+| Qwen3-4B-Instruct-2507 | 26.4 | 18.9 | 26.7 | 24.0 |
+| D (sin etapa de puzzles) | 61.7 | 24.4 | 63.3 | 49.8 |
+| puzzles-to-rotas-4b-H (este modelo) | 61.1 | 21.4 | 65.2 | 49.2 |
 
-El autor señala que H obtiene las mejores puntuaciones en rota_id y rota_wild de todas sus variantes, pero es más débil en rota_ood, y que resuelve el 0 % de los puzles reservados.
+Configuracion de muestreo: temperature 0.7, top_p 0.8, top_k 20. El modelo H obtiene la mejor puntuacion en `rota_wild` (prompts reformulados) y empata con D en `rota_id`, pero es mas debil en `rota_ood` (lugares de trabajo y tipos de regla no vistos). Resuelve el 0% de los puzzles retenidos: el entrenamiento en puzzles no enseno al modelo a resolver puzzles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 8 GB solo para pesos, más overhead de activaciones y caché KV.
-- En cuantización de 8 bits cabría en GPUs de 12-16 GB; en 4 bits, en torno a 3-4 GB de pesos, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: A100, H100 o L40S para fp16 sin cuantizar; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes en fp16.
-- Cabe en GPUs de consumo con 16 GB o más en fp16; en 8-12 GB requeriría cuantización, no documentada por el autor.
-- Opciones de despliegue: transformers con safetensors; vLLM y TGI son compatibles con el formato, aunque no hay configuración publicada. llama.cpp y Ollama requerirían conversión a GGUF, no disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 8-9 GB para los pesos, mas overhead de contexto y activaciones; el repositorio ocupa 8,1 GB.
+- GPU recomendadas: A100, H100 o L40S para inferencia en precision completa con mayor throughput; RTX 4090 (24 GB) suficiente para fp16.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y, con cuantizacion a 4 bits, en GPUs de 8 GB o superiores (aunque el modelo no publica pesos cuantizados).
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama tras convertir a GGUF; al ser un transformer Qwen3 estandar, es compatible con el ecosistema habitual.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en rotas (overall) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| puzzles-to-rotas-4b-H | 4,02 B | no disponible | 49,5 | Apache 2.0 | Hugging Face |
-| puzzles-to-rotas-4b-D | no disponible (mismo base) | no disponible | 49,8 | no disponible | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4 B | no disponible | 24,0 | Apache 2.0 | Hugging Face |
+| puzzles-to-rotas-4b-H | 4.022 M | No disponible | Rotas con razonamiento (etapa puzzles + rotas) | Apache 2.0 | Hugging Face |
+| puzzles-to-rotas-4b-D | 4.022 M (misma base) | No disponible | Rotas sin etapa de puzzles | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Instruct-2507 (base) | 4.022 M | No disponible | Modelo generalista de instrucciones | Apache 2.0 | Hugging Face |
 
-La comparación con la variante D es la más informativa: D alcanza mejor puntuación global (49,8 frente a 49,5) y mejor rota_ood (24,4 frente a 20,8), mientras que H gana en rota_id y rota_wild. No se dispone de comparaciones con otros modelos de planificación de turnos.
+En el eval de 420 items, H y D empatan en `rota_id` (61,1 frente a 61,7) y `overall` (49,2 frente a 49,8), mientras que H gana en `rota_wild` (65,2 frente a 63,3) y pierde en `rota_ood` (21,4 frente a 24,4). Ambos superan ampliamente a la base Qwen3-4B-Instruct-2507 (overall 24,0).
 
 ## Limitaciones y advertencias
 
-- La fase de puzles no enseña a resolver puzles: 0 % en el conjunto reservado, según el propio autor.
-- Rendimiento bajo en entornos y tipos de regla no vistos (rota_ood 20,8), lo que limita su uso fuera de plantillas similares a las del entrenamiento.
-- Entrenado únicamente en inglés; no hay soporte multilingüe documentado.
-- Datos de entrenamiento totalmente sintéticos, generados por DeepSeek V4.1 Flash y plantillas; posible herencia de sesgos o errores no detectados por el filtro de verificación.
-- Riesgo de alucinación en el JSON de salida: requiere validación programática de las reglas antes de cualquier uso real.
-- Solo se evaluó con una semilla en el caso de H (frente a 2 y 3 en los otros modelos), lo que reduce la fiabilidad estadística de la comparación.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo no está pensado para producción sin supervisión humana.
-- Longitud de contexto y opciones de cuantización no documentadas por el autor.
+- Solo soporta ingles; no se documenta cobertura multilingue.
+- Riesgo de alucinacion en reglas o restricciones no presentes en la entrada; la salida JSON debe validarse con un solver independiente en produccion.
+- Rendimiento debil en lugares de trabajo y tipos de regla no vistos (`rota_ood` 21,4), lo que limita su generalizacion fuera del dominio de entrenamiento.
+- El entrenamiento en puzzles no logro que el modelo resuelva puzzles (0% en puzzles retenidos), por lo que no debe usarse como solver de Sudoku, Rush Hour o Sokoban.
+- Todos los datos de entrenamiento son sinteticos, lo que puede introducir sesgos de distribucion respecto a rotas reales.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo se creo para una competicion y no se documentan garantias de robustez en produccion.
+- Longitud de contexto y opciones de cuantizacion no documentadas; conviene verificar la configuracion de Qwen3-4B-Instruct-2507 antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aungkomyint/puzzles-to-rotas-4b-H
-- Modelo hermano (variante D): https://huggingface.co/aungkomyint/puzzles-to-rotas-4b-D
-- Dataset: https://huggingface.co/datasets/aungkomyint/deepseek-reasoning-rota-sudoku
-- Dataset de trazas de razonamiento: aungkomyint/reasoning-traces-puzzles (referenciado en los tags)
-- Demo de chat: https://huggingface.co/spaces/aungkomyint/puzzles-to-rotas-chat
+- Modelo hermano: https://huggingface.co/aungkomyint/puzzles-to-rotas-4b-D
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Dataset de rotas y Sudoku: https://huggingface.co/datasets/aungkomyint/deepseek-reasoning-rota-sudoku
+- Dataset de trazas de puzzles: https://huggingface.co/datasets/aungkomyint/reasoning-traces-puzzles
+- Demo: https://huggingface.co/spaces/aungkomyint/puzzles-to-rotas-chat
 - Writeup: https://huggingface.co/spaces/aungkomyint/puzzles-to-rotas
 - Herramienta Halo: https://github.com/whitecircle/halo
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

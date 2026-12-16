@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AlgoDriveAI/Inferno-Exp-1.7-SFT",
+  "renamed_at": "2026-12-16T02:31:20.264Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Cosmos3-Edge es un modelo fundacional "world model" omnimodal desarrollado por NVIDIA dentro de la familia Cosmos 3, orientada a aplicaciones de Physical AI (robotica, conduccion autonoma y entornos industriales). A diferencia de un LLM convencional, el modelo recibe combinaciones de texto, imagen y trayectorias de accion, y genera como salida texto, imagenes, video y comandos de accion, lo que lo convierte en una pieza de infraestructura para simulacion, prediccion de futuros y aprendizaje de politicas encarnadas.
+Cosmos3-Edge es un modelo fundacional de mundo ("world model") omnimodal desarrollado por NVIDIA dentro de la familia Cosmos 3, orientada a Physical AI: robótica, conducción autónoma y entornos industriales o de "smart space". El modelo toma como entrada combinaciones de texto, imagen y trayectorias de acción, y genera texto, imágenes, vídeo y comandos de acción, cubriendo comprensión multimodal, simulación de mundo, predicción de futuro y razonamiento sobre acciones.
 
-La variante Edge es la mas pequena de la familia, con aproximadamente 3.860 millones de parametros (3,86 B) almacenados en safetensors y un repositorio de 36,3 GB. Su arquitectura es un Mixture-of-Transformers (MoT) que combina una torre autoregresiva para generacion de tokens discretos (texto) con una torre de difusion para generacion continua de imagen, video, audio y acciones. La longitud de contexto de texto esta limitada a 4096 tokens, y la generacion de video se restringe a resoluciones de 256p y 480p con 12-30 fps y 50-150 fotogramas.
+Arquitectura Mixture-of-Transformers (MoT) con dos torres complementarias: una torre autorregresiva para generación de tokens discretos (texto) y una torre de difusión para generación multimodal continua (imagen, vídeo, audio y acciones mediante denoising iterativo). El checkpoint Cosmos3-Edge cuenta con 4B parámetros entrenables y un límite de 4096 tokens de texto como entrada. La versión publicada en Hugging Face es la del 20 de julio de 2026, con una actualización del checkpoint, valores por defecto de runtime y benchmarks el 25 de agosto de 2026.
 
-Su relevancia actual radica en que es uno de los pocos modelos abiertos que unifica comprension y generacion multimodal con salidas de accion para una docena de "embodiments" roboticos (brazos Franka Panda, Agibot, UR, WidowX 250, UMI, vehiculos autonomos, movimiento egocentrico), lo que permite prototipar pipelines completos de robotica y simulacion sin depender de varios modelos especializados. Se distribuye bajo licencia OpenMDW 1.1 y NVIDIA lo declara apto para uso comercial y no comercial.
+Es relevante ahora porque unifica en un único framework generación discreta y continua para modalidades heterogéneas, algo poco común en modelos de mundo, y porque se distribuye con licencia OpenMDW 1.1 que permite uso comercial y no comercial, además de soporte en vLLM (vllm-omni), SGLang (sglang-diffusion) y diffusers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture-of-Transformers (MoT): torre autoregresiva + torre de difusion |
-| Parametros totales | 3.858.999.728 (~3,86 B) |
-| Parametros activos | no disponible (no es un MoE clasico; el MoT separa torres por modalidad) |
-| Longitud de contexto | 4096 tokens (texto); accion con longitud de secuencia 16-400 |
+| Arquitectura | Transformer con Mixture-of-Transformers (MoT): torre autorregresiva + torre de difusión |
+| Parametros totales | 4B (parámetros entrenables según model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4096 tokens (entrada de texto); acción: 16–400 pasos de secuencia |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | OpenMDW 1.1 (openmdw1.1-license) |
-| Formato de pesos | safetensors (libreria `cosmos`, integracion con `diffusers`) |
-| Modalidades de entrada | texto, imagen (jpg, png, jpeg, webp; RGB 8 bits sRGB), trayectoria de accion (JSON, matriz T x D) |
-| Modalidades de salida | texto (string), imagen (JPG), video (MP4), accion (JSON) |
-| Resolucion de imagen/video | 256p y 480p; aspect ratios 16:9, 4:3, 1:1, 3:4, 9:16 |
-| Video | 12-30 fps, 50-150 fotogramas |
-| Embodiments de accion soportados | camara general (9D), vehiculo autonomo (9D), movimiento egocentrico (57D), Franka Panda simple (10D), Franka Panda dual (20D), Agibot (29D), UR (10D), Google robot (10D), WidowX 250 (10D), UMI (10D) |
-| Tamano del repositorio | 36,3 GB |
-| Fecha de publicacion | 20/07/2026 (actualizacion del checkpoint el 25/08/2026) |
+| Formato de pesos | safetensors (repo de 36.3 GB) |
+
+Especificaciones adicionales de entrada/salida:
+
+| Parametro | Valor |
+|---|---|
+| Entradas | Texto (string), imagen (jpg/png/jpeg/webp, RGB 8 bits sRGB), trayectoria de acción (JSON, matriz 2D (T, D)) |
+| Salidas | Texto (string), imagen (JPG), vídeo (MP4), acción (JSON) |
+| Resolución de imagen | 256p y 480p; ratios 16:9, 4:3, 1:1, 3:4, 9:16 |
+| Resolución de vídeo | 256p y 480p, 12–30 fps, 50–150 frames |
+| Embodiments de acción soportados | Cámara general (9D), vehículo autónomo (9D), movimiento egocéntrico (57D), Franka Panda simple con RobotiQ (10D), doble Franka Panda con RobotiQ (20D), Agibot (29D), UR (10D), Google robot (10D), WidowX 250 (10D), UMI (10D) |
 
 ## Arquitectura y entrenamiento
 
-Cosmos3-Edge se construye sobre el framework Cosmos de NVIDIA y emplea una arquitectura Mixture-of-Transformers con dos torres complementarias: una torre transformer autoregresiva que genera tokens discretos mediante decodificacion next-token estandar (empleada para texto) y una torre de difusion que sintetiza modalidades continuas (imagen, video, audio y acciones) mediante denoising iterativo. Esta separacion permite modelar modalidades heterogeneas en un unico marco sin forzar un mismo mecanismo generativo para todas ellas: el texto se produce de forma secuencial y el resto de modalidades se genera por difusion, lo que es coherente con las caracteristicas de cada dominio.
+Cosmos3-Edge se construye sobre la arquitectura Mixture-of-Transformers (MoT) de la familia Cosmos 3, compuesta por dos torres de transformer con roles diferenciados. La torre autorregresiva genera tokens discretos mediante decodificación next-token estándar (texto), mientras que la torre de difusión sintetiza modalidades continuas —imagen, vídeo, audio y acciones— mediante denoising iterativo. Esta separación permite modelar modalidades heterogéneas dentro de un mismo framework preservando el mecanismo de generación más adecuado para cada una.
 
-El modelo se presenta como "omnimodal world model" y se entrena para comprender, simular e interactuar con el mundo fisico. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; esa informacion no esta disponible en el material consultado. La entrada de acciones se define como una matriz (T, D) por fotograma con la dimensionalidad propia de cada embodiment, y la salida de video se parametriza por peticion mediante los campos `size`, `fps` y `num_frames`, lo que sugiere un pipeline de inferencia configurable por solicitud mas que un unico modo fijo.
+El modelo se desarrolla sobre el Cosmos Framework (repositorio github.com/nvidia/cosmos-framework). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esa información figura como no disponible en la documentación proporcionada. Tampoco se especifican innovaciones adicionales como decodificación especulativa o attention lineal.
 
 ## Capacidades
 
-- Generacion de video a partir de texto, imagen o trayectorias de accion, con control de resolucion (256p/480p), fps (12-30) y numero de fotogramas (50-150).
-- Generacion de imagen en formato JPG a partir de entradas multimodales.
-- Generacion de texto autoregresiva (comprension y descripcion de escenas, razonamiento sobre entradas multimodales).
-- Prediccion y generacion de trayectorias de accion para robots y agentes en multiples embodiments (brazos, vehiculos, movimiento egocentrico).
-- Simulacion de futuros fisicos ("world simulation") y prediccion de evolucion de escenas.
-- Razonamiento sobre acciones ("action reasoning") para planificacion encarnada.
-- Soporte de entrada de imagen RGB de 8 bits por canal en espacio sRGB; no admite escala de grises.
-- Capacidades multimodales de audio mencionadas a nivel de familia (generacion de audio), aunque la model card de esta variante solo detalla E/S de texto, imagen, video y accion.
-- No se documenta soporte explicito de tool calling, function calling ni modo "thinking"; no disponible.
+- Generación de texto autorregresiva a partir de entradas multimodales (texto, imagen, acción).
+- Generación de imágenes en JPG a 256p y 480p con múltiples ratios de aspecto (16:9, 4:3, 1:1, 3:4, 9:16).
+- Generación de vídeo en MP4 a 256p y 480p, 12–30 fps y 50–150 frames, con resolución, fps y duración configurables por petición (`size`, `fps`, `num_frames`).
+- Generación de comandos de acción en JSON para embodiments robóticos compatibles (cámara, vehículo autónomo, movimiento egocéntrico, Franka Panda simple y doble, Agibot, UR, Google robot, WidowX 250, UMI).
+- Comprensión multimodal y simulación de mundo físico.
+- Predicción de futuro y razonamiento sobre acciones (action reasoning) para Physical AI.
+- Soporte de trayectorias de acción como entrada (secuencias de 16 a 400 pasos, dimensionalidad específica por embodiment).
+- Integración con runtimes de inferencia: vLLM (vllm-omni), SGLang (sglang-diffusion) y diffusers.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Simulacion de entornos roboticos: dado un estado inicial en imagen y una trayectoria de accion (por ejemplo, 10D de un Franka Panda con pinza RobotiQ), el modelo genera video del resultado esperado, lo que permite validar politicas antes de ejecutarlas en hardware real.
-- Generacion de datos sinteticos para entrenamiento de politicas: producir pares video-accion sinteticos para aumentar datasets de robotica y reducir el coste de teleoperacion, aprovechando los 10 embodiments soportados.
-- Conduccion autonoma: usar la modalidad de accion de vehiculo autonomo (9D) para predecir escenarios de trafico y generar video contrafactual de maniobras, util para validacion de planificadores.
-- Prototipado de interfaces de mundo para robótica de almacen: simular escenas industriales a 480p y 12-30 fps para evaluar percepcion y planificacion en entornos de fabrica.
-- Investigacion en world models: banco de pruebas para estudiar la coherencia fisica de videos generados y la consistencia entre accion y resultado visual, con un modelo de ~3,86 B parametros manejable en laboratorio.
-- Previsualizacion de escenas para diseno de producto o cinematografia tecnica: generar clips cortos (50-150 fotogramas) a partir de una imagen de referencia y una camara parametrizada (9D de movimiento de camara).
-- Aumento de datasets de vision por computador: sintetizar imagenes y videos con condiciones controladas para tareas de deteccion o segmentacion en dominios con pocos datos.
+- Simulación de mundo para robótica: el modelo genera vídeo y comandos de acción coherentes a partir de una trayectoria de acción y una imagen inicial, permitiendo simular el resultado de una política robótica antes de desplegarla en hardware real, con embodiments como Franka Panda (10D/20D) o WidowX 250.
+- Entrenamiento de políticas encarnadas (embodied policy learning): Cosmos3-Edge puede actuar como generador de datos sintéticos de vídeo-acción para aumentar datasets de entrenamiento en robótica, aprovechando la salida conjunta de vídeo MP4 y acción JSON.
+- Conducción autónoma: con el embodiment de vehículo autónomo (9D), el modelo predice trayectorias y genera vídeo de escenas futuras a 256p/480p y 12–30 fps, útil para validación de percepción y planificación en bucle cerrado simulado.
+- Predicción de futuro en entornos industriales: generación de vídeo de 50–150 frames para anticipar la evolución de una escena de fábrica a partir de una imagen y una trayectoria de acción, apoyando la planificación de tareas.
+- Generación de contenido visual condicionada por texto e imagen: creación de imágenes JPG y clips de vídeo MP4 con ratios y resoluciones configurables para prototipado de escenas de Physical AI.
+- Razonamiento sobre acciones (action reasoning): el modelo produce texto explicativo sobre una trayectoria de acción de entrada, útil para depuración de políticas y análisis de fallos en robots.
+- Investigación en world understanding: evaluación de modelos de mundo con entradas multimodales combinadas (texto + imagen + acción) para estudiar consistencia física y coherencia temporal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que los resultados de benchmark se actualizaron el 25 de agosto de 2026, pero no incluye cifras concretas en el material consultado.
+La model card menciona que el 25 de agosto de 2026 se actualizaron los resultados de benchmarks junto con el checkpoint, pero los valores concretos no están incluidos en la información proporcionada.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de ~3,86 B parametros en precision de 16 bits requiere del orden de 8 GB solo para pesos, a lo que hay que sumar el coste del decodificador de difusion y de la generacion de video, que es sensiblemente mayor.
-- GPU recomendadas: no especificadas en la model card. Por el perfil del modelo y su orientacion a video, se espera que NVIDIA recomiende GPUs de datacenter (A100, H100) o RTX de gama alta para generacion de video; no disponible de forma oficial.
-- Encaje en GPU de consumo: probable en cuantizaciones agresivas para tareas de texto o imagen a baja resolucion; para video a 480p y 150 fotogramas se recomienda VRAM holgada. Sin datos oficiales.
-- Opciones de despliegue: la libreria declarada es `cosmos` con integracion en `diffusers`; los tags incluyen `deploy:azure` y `deploy:sagemaker`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (orientados a LLM puros y no a un MoT con difusion).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repo es de 36.3 GB en safetensors, pero la model card advierte explícitamente que el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- GPU recomendadas: no disponible en la información proporcionada. Los tags de despliegue incluyen `deploy:azure` y `deploy:sagemaker`, lo que indica soporte en plataformas cloud con GPUs NVIDIA.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: vLLM (vllm-omni), SGLang (sglang-diffusion), diffusers, y despliegue gestionado en Azure y SageMaker.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Notas |
-|---|---|---|---|---|---|
-| Cosmos3-Edge (NVIDIA) | ~3,86 B | 4096 tokens (texto) | Texto, imagen, video, audio, accion | OpenMDW 1.1 | Variante Edge de Cosmos 3; salidas de accion para 10 embodiments |
-| Cosmos 3 (familia, NVIDIA) | no disponible (variantes mayores) | no disponible | Texto, imagen, video, audio, accion | OpenMDW 1.1 | Misma arquitectura MoT; mayor capacidad a costa de mas computo |
-| Generadores video texto-a-video abiertos (p. ej. familia open-source de difusion) | variable | no aplica | Texto, imagen, video | variable | No generan acciones ni soportan embodiments roboticos |
-| LLM multimodales abiertos de ~3-8 B | 3-8 B | 32k-128k tokens | Texto, imagen | variable | Mucho mayor contexto de texto, pero sin generacion de video ni acciones |
+No se dispone de datos comparativos de modelos alternativos en la información proporcionada (ni parámetros, ni contexto, ni benchmarks de terceros). La familia Cosmos 3 incluye otros checkpoints (Cosmos3 y variantes de ejemplo) referenciados en la colección de Hugging Face, pero sus especificaciones no están detalladas en esta ficha.
 
-La comparativa con alternativas directas es limitada: no se dispone de datos de rendimiento de Cosmos 3 ni de terceros en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas declaradas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Cosmos3-Edge | 4B | 4096 tokens (texto) | OpenMDW 1.1 | Hugging Face, GitHub |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Contexto de texto limitado a 4096 tokens, muy inferior al de LLM multimodales contemporaneos, lo que restringe conversaciones largas o documentos extensos.
-- Generacion de video acotada a 256p/480p, 12-30 fps y 50-150 fotogramas; no apta para produccion de video de alta resolucion o larga duracion.
-- Entrada de imagen solo en RGB de 8 bits sRGB; no admite escala de grises.
-- La salida de accion solo es valida para la lista cerrada de embodiments documentada; cualquier robot fuera de esa lista no esta soportado.
-- Idiomas soportados no documentados; el comportamiento multilingue no esta garantizado.
-- Riesgo de alucinacion y de incoherencia fisica inherente a los modelos generativos de video: las simulaciones no deben tratarse como ground truth sin validacion.
-- Sesgos desconocidos: la model card no documenta evaluaciones de sesgo ni de seguridad.
-- Licencia OpenMDW 1.1: aunque NVIDIA declara uso comercial permitido, es una licencia propia ("other") y debe revisarse el texto completo en openmdw.ai antes de desplegar en produccion.
-- El checkpoint se actualizo el 25/08/2026; quienes usen `main` deben refrescar la copia local para garantizar reproducibilidad.
-- No se documentan mecanismos de tool calling ni de agentes multi-paso.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no evaluado en la documentación disponible; al ser un modelo generativo de vídeo y acción, puede producir trayectorias físicamente inconsistentes.
+- Limitaciones de contexto e idioma: el texto de entrada está limitado a 4096 tokens; los idiomas soportados no están especificados. La entrada de imagen no admite escala de grises (solo RGB 8 bits sRGB).
+- Restricciones de licencia: OpenMDW 1.1 permite uso comercial y no comercial según la model card; conviene revisar los términos completos en openmdw.ai/license/1-1/.
+- La entrada de acción solo funciona con embodiments compatibles (lista cerrada de 10 configuraciones); embodiments fuera de esa lista no están soportados.
+- El recuento de parámetros no está verificado según la metadata de Hugging Face; no debe usarse para dimensionar hardware.
+- La model card indica que el checkpoint se actualizó el 25 de agosto de 2026 y que los usuarios que tiren de `main` deben refrescar su snapshot local para reproducibilidad.
+- No se documentan técnicas de mitigación de sesgos ni evaluación de seguridad en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nvidia/Cosmos3-Edge
-- Coleccion Cosmos3: https://huggingface.co/collections/nvidia/cosmos3
+- Hugging Face: https://huggingface.co/nvidia/Cosmos3-Edge
+- Colección Cosmos3: https://huggingface.co/collections/nvidia/cosmos3
 - Ejemplos Cosmos3: https://huggingface.co/collections/nvidia/cosmos3-examples
-- Codigo: https://github.com/nvidia/cosmos
-- Framework Cosmos: https://github.com/nvidia/cosmos-framework
-- White paper / informe tecnico: https://research.nvidia.com/labs/cosmos-lab/cosmos3/technical-report.pdf
-- Web oficial: https://research.nvidia.com/labs/cosmos-lab/cosmos3/
+- Código (GitHub): https://github.com/nvidia/cosmos
+- Cosmos Framework: https://github.com/nvidia/cosmos-framework
+- White Paper: https://research.nvidia.com/labs/cosmos-lab/cosmos3/technical-report.pdf
+- Website: https://research.nvidia.com/labs/cosmos-lab/cosmos3/
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Anuncio de actualizacion del checkpoint: https://huggingface.co/nvidia/Cosmos3-Edge/discussions/62
+- Anuncio de actualización: https://huggingface.co/nvidia/Cosmos3-Edge/discussions/62

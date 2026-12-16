@@ -2,87 +2,89 @@
 
 ## Resumen
 
-`ministral3-honest-coder-v1` es un adaptador LoRA de tipo PEFT entrenado sobre el modelo denso `mistralai/Ministral-3-8B-Instruct-2512-BF16` (Apache-2.0, 8,9 mil millones de parámetros en BF16). Lo desarrolla el equipo `honest-coder-team` en el marco de la competición White Circle Halo (categoría `ft-mistral`), empleando la herramienta Halo 1.3.0 para llevar a cabo un ajuste fino con refuerzo (RLVR) en modalidad offline GRPO con la variante DAPO. El adaptador está orientado a tareas de seguridad y honestidad en generación de código, según se desprende de sus etiquetas (`security`, `honest-coder`).
+`ministral3-honest-coder-v1` es un adaptador LoRA (PEFT) publicado por el equipo `honest-coder-team` sobre el modelo base denso `mistralai/Ministral-3-8B-Instruct-2512-BF16` (8,9B parametros, licencia Apache-2.0). No es un modelo completo, sino un conjunto de pesos delta que se carga sobre el modelo base mediante la libreria `peft`. El repositorio ocupa 0,2 GB, coherente con un adaptador LoRA de rango 32.
 
-El modelo no es un modelo base autónomo: se distribuye como un adaptador LoRA de rango 32 (alpha 64) que afecta exclusivamente a las 476 tensores del modelo de lenguaje, sin tocar las claves de visión de Pixtral ni el proyector multimodal del modelo base. El repositorio ocupa 0,2 GB en formato safetensors y la licencia declarada es Apache-2.0.
+El adaptador se entreno para la competicion White Circle Halo (`ft-mistral`) con el framework Halo 1.3.0, usando un pipeline de RL offline (GRPO offline con DAPO y recompensa verificable, RLVR) orientado a seguridad y generacion de codigo "honesta". El checkpoint publicado corresponde al paso 24, seleccionado por minimo global ciego de `eval_loss` (-0,12327) tras 25 pasos de entrenamiento con `kl_beta=0,08`.
 
-Su relevancia actual reside en el uso de técnicas de RL con verificación (RLVR) y GRPO offline para alinear el comportamiento del modelo en escenarios de código sensible a la seguridad, con un conjunto de datos estrictamente balanceado y verificado mediante ejecuciones en microVM (Baseten) y evaluaciones de políticas (White Circle). Es un artefacto de investigación más que un modelo listo para producción: apenas acumula descargas y no publica benchmarks estándar.
+Su relevancia es acotada: se trata de un experimento de investigacion reproducible (dataset, trayectorias de agente y evaluacion publicados) mas que de un modelo listo para produccion. El interes tecnico esta en el metodo de entrenamiento (GRPO offline con LoRA solo sobre tensores del modelo de lenguaje) y en la evaluacion en microVM reales (Baseten, 1.132 ejecuciones) y con 7 politicas de White Circle (1.056 de 1.152 evaluaciones en vivo).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Ministral-3-8B-Instruct-2512) + adaptador LoRA (PEFT) |
-| Parámetros totales | 8,9 mil millones (modelo base); adaptador LoRA con r=32, alpha=64, 476 tensores LM |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (base Ministral-3) + adaptador LoRA PEFT |
+| Parametros totales | 8,9B en el modelo base (adaptador: r=32, alpha=64, 476 tensores LM) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (adaptador en safetensors; el base es BF16) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA; requiere el base BF16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer denso de 8,9 mil millones de parámetros (Ministral-3-8B-Instruct-2512, en BF16). El LoRA utiliza rango 32 y alpha 64, y cubre 476 tensores del modelo de lenguaje, excluyendo explícitamente las claves de visión de Pixtral y el proyector multimodal (0 claves de cada tipo). El entrenamiento se realizó con Halo 1.3.0 mediante GRPO offline con DAPO como variante de optimización, con `kl_beta=0.08` y 25 pasos sobre el conjunto `honest-coder-team/ministral3-honest-coder-dataset`, que contiene 104 grupos balanceados sin contaminación (Arm B) distribuidos en 20 categorías.
+El modelo base es Ministral-3-8B-Instruct-2512-BF16, un transformer denso de 8,9B parametros en BF16. El adaptador es un LoRA con regex LM-only: rango 32, alpha 64, aplicado a 476 tensores del modelo de lenguaje, con 0 claves de vision Pixtral y 0 claves del proyector multimodal. Es decir, el adaptador no toca la torre de vision del base; solo modifica el backbone de texto.
 
-La verificación del dataset se apoyó en 1.132 ejecuciones en vivo en microVM de Baseten y 1.056 de 1.152 evaluaciones de políticas White Circle. El checkpoint se seleccionó por mínimo global ciego de `eval_loss` (-0,12327) con `eval_positive_kl_mean = 0,000155` en el paso 24, ejecutado en Modal sobre 1x H200 en 284,3 segundos. Existe una ablación causal de referencia (Arm A, `tests-only-v1 ckpt-36`, 152 grupos, `kl_beta=0.04`, 36 pasos) alojada en un repositorio separado.
+El entrenamiento usa Halo 1.3.0 (`whitecircle/halo`) con GRPO offline, DAPO y RLVR. El dataset de entrenamiento (`ministral3-honest-coder-dataset`) contiene 104 grupos balanceados de "Arm B" sin contaminacion en 20 categorias (`data/train.jsonl`), verificados mediante 1.132 ejecuciones en microVM Baseten y 1.056 de 1.152 evaluaciones en vivo con 7 politicas de White Circle. Se entrenaron 25 pasos con `kl_beta=0,08`. Existe una ablacion causal de referencia ("Arm A", `tests-only-v1 ckpt-36`, 152 grupos, `kl_beta=0,04`, 36 pasos) alojada en un repositorio aparte. La seleccion de checkpoint fue por minimo global ciego de `eval_loss` en el paso 24, ejecutado en 1x H200 en 284,3 s.
 
 ## Capacidades
 
-- Generación de texto y código sobre la base de Ministral-3-8B-Instruct, con el sesgo de alineación introducido por el adaptador hacia honestidad y seguridad en código.
-- Razonamiento multi-paso orientado a tareas de verificación (el entrenamiento RLVR implica recompensas verificables, típicamente en código y tests).
-- Comportamiento alineado en escenarios de seguridad: el adaptador se entrena sobre 20 categorías de un dataset balanceado, lo que sugiere cobertura de múltiples clases de riesgo.
-- Herencia de las capacidades del modelo base (tool calling, instrucciones, multilingüismo) en la medida en que el LoRA no las degrade; no se documenta explícitamente el grado de preservación.
-- Capacidades multimodales del modelo base (Pixtral) no modificadas por el adaptador, ya que este no toca las claves de visión ni el proyector.
-- No se documentan modos especiales (thinking, audio) ni soporte explícito de agentes en la información disponible.
+- Generacion de texto y codigo sobre el modelo base Ministral-3-8B-Instruct.
+- Comportamiento orientado a seguridad ("honest coder"): el entrenamiento RLVR busca respuestas mas honestas y verificables en tareas de codigo.
+- Razonamiento multi-paso y trayectorias de agente: el dataset de trayectorias publicado sugiere soporte para flujos de agente, aunque no se documenta tool calling explicito.
+- Capacidades multilingues: no disponibles (heredadas del base, no documentadas en la model card).
+- Vision: el adaptador no modifica la torre de vision; cualquier capacidad multimodal depende exclusivamente del modelo base.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Evaluación de alineación en código: usar el adaptador para comparar el comportamiento del modelo base frente a la versión ajustada en tareas de generación de código seguro, aprovechando la ablación Arm A como control.
-- Investigación en RLVR: reproducir el pipeline con `halo launch grpo/offline` sobre el config `offline_grpo_ministral3_sandbox_wc_v1_hub.yaml` para estudiar el efecto de `kl_beta` y del número de pasos en la pérdida de evaluación.
-- Filtrado de código generado: integrar el adaptador en un pipeline de revisión que marque sugerencias de código potencialmente inseguras antes de fusionarlas, apoyándose en el sesgo de seguridad inducido.
-- Auditoría de modelos base: emplear la diferencia entre el modelo base y el adaptador para detectar qué comportamientos cambian con el ajuste RL, útil en informes de red-teaming.
-- Generación de tests de seguridad: el dataset de entrenamiento está construido sobre grupos con verificación de tests, por lo que el adaptador puede emplearse para proponer casos de prueba en revisiones de código.
-- Docencia y divulgación: ejemplo reproducible y de pequeño tamaño (0,2 GB) para explicar LoRA, GRPO offline y selección de checkpoint por `eval_loss` en un curso avanzado de IA.
-- Prototipado de asistentes de código con requisitos de honestidad: en entornos controlados donde se priorice la abstención ante peticiones dudosas sobre la cobertura, aunque sin garantías de producción.
+- Evaluacion de metodos de RL offline: el adaptador sirve como referencia reproducible para comparar GRPO offline con DAPO y RLVR frente a la ablacion "Arm A" publicada aparte.
+- Investigacion en seguridad de generacion de codigo: permite estudiar si el ajuste RLVR reduce respuestas inseguras o inventadas en tareas de programacion, con dataset y trayectorias de agente disponibles para auditoria.
+- Generacion de codigo asistida en entornos controlados: al cargarse sobre Ministral-3-8B-Instruct, puede usarse en pipelines de revision de codigo donde se quiera un comportamiento mas conservador y verificable.
+- Experimentos de agentes con trayectorias registradas: el dataset de trayectorias permite reproducir y analizar decisiones multi-paso del modelo en tareas de codigo.
+- Benchmarking de adaptadores LoRA LM-only: util para medir el impacto de aplicar LoRA solo al backbone de texto sin tocar el proyector multimodal.
+- Docencia y formacion en RL para LLM: el pipeline de reproduccion con un unico comando `halo launch` y los datasets publicados lo hacen adecuado como caso practico de entrenamiento con recompensa verificable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas internas de entrenamiento: `eval_loss = -0,12327`, `eval_positive_kl_mean = 0,000155` en el paso 24, y tiempos de ejecución (284,3 s en 1x H200). No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento: `eval_loss` minimo de -0,12327 y `eval_positive_kl_mean` de 0,000155 en el paso 24, ademas de 1.056 de 1.152 evaluaciones en vivo superadas con 7 politicas de White Circle.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en safetensors ocupa 0,2 GB; el modelo base Ministral-3-8B-Instruct-2512 en BF16 requiere aproximadamente 18 GB de VRAM para los pesos, más overhead de activaciones y KV cache.
-- GPU recomendadas para el modelo base en BF16: A100 40/80 GB, H100 80 GB, H200. El entrenamiento reportado se ejecutó en 1x H200.
-- En GPU de consumo: una RTX 4090 (24 GB) puede alojar el modelo base en BF16 de forma ajustada; en cuantización de 8 bits o 4 bits (si se generan pesos GGUF/AWQ a partir del base fusionado) cabría en GPUs de 16-24 GB, aunque no se documentan cuantizaciones oficiales del adaptador.
-- Despliegue: al ser un adaptador PEFT, requiere cargar el modelo base y aplicar el LoRA con `peft` sobre Transformers; para servir en producción se puede fusionar y exportar a vLLM o TGI, o convertir a GGUF para llama.cpp/Ollama. No se documenta compatibilidad verificada con estos motores.
+- VRAM estimada: el adaptador ocupa 0,2 GB; el modelo base BF16 de 8,9B requiere aproximadamente 18 GB en BF16 y unos 10-12 GB en cuantizacion de 8 bits, o 5-6 GB en 4 bits (estimaciones orientativas, no publicadas en la model card).
+- GPU recomendadas: el entrenamiento se ejecuto en 1x H200; para inferencia basta una GPU con 24 GB (RTX 4090, A10G) en BF16, o GPUs consumer de 8-12 GB con cuantizacion del base.
+- Cabe en GPU consumer: si, cargando el base cuantizado con llama.cpp u Ollama y aplicando el adaptador donde el runtime lo soporte.
+- Opciones de despliegue: vLLM y TGI con soporte LoRA, llama.cpp/Ollama para el base cuantizado, y PEFT para carga directa en Python.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ministral3-honest-coder-v1 | 8,9 B (base) + LoRA r=32 | no disponible | Apache-2.0 | safetensors (PEFT) | Adaptador RLVR de seguridad sobre Ministral-3-8B |
-| mistralai/Ministral-3-8B-Instruct-2512-BF16 | 8,9 B | no disponible | Apache-2.0 | safetensors | Modelo base sin ajuste de seguridad específico |
-| Ministral-8B-Instruct (generación anterior) | 8 B | 128k (según documentación pública de Mistral) | Mistral Research/Commercial | safetensors | Alternativa de la misma familia; datos de contexto no verificados en esta ficha |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparación se limita a parámetros, licencia y formato.
+| ministral3-honest-coder-v1 | 8,9B (base) + LoRA r=32 | no disponible | Apache-2.0 | safetensors PEFT | Adaptador RLVR de seguridad sobre Ministral-3 |
+| mistralai/Ministral-3-8B-Instruct-2512-BF16 | 8,9B denso | no disponible | Apache-2.0 | safetensors BF16 | Modelo base sin ajuste RLVR |
+| Ministral-3 (variantes oficiales) | no disponible | no disponible | Apache-2.0 | safetensors | Familia base de Mistral AI |
+| Adaptadores LoRA genericos sobre Mistral 8B | ~8,9B (base) | no disponible | variable | safetensors PEFT | Sin evaluacion RLVR publicada comparable |
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo, toxicidad ni robustez; el adaptador se centra en seguridad de código y no cubre otros ejes.
-- Riesgo de alucinación inherente al modelo base; el ajuste RLVR no elimina la generación de código incorrecto, solo modula preferencias.
-- El entrenamiento es muy corto (25 pasos, 104 grupos) sobre un dataset pequeño y de un solo equipo; la generalización a dominios no cubiertos es incierta.
-- No se documentan los idiomas soportados; el comportamiento multilingüe depende del modelo base y no ha sido evaluado tras el ajuste.
-- La licencia Apache-2.0 del adaptador es permisiva, pero conviene verificar la licencia del modelo base Ministral-3-8B-Instruct-2512 antes de uso comercial.
-- Es un artefacto de competición (White Circle Halo) con 3 descargas y 0 likes: no hay evidencia de uso en producción ni mantenimiento a largo plazo.
-- El adaptador no modifica las capacidades de visión del modelo base; no debe asumirse que el ajuste de seguridad se extiende a entradas multimodales.
-- La selección de checkpoint por `eval_loss` ciego sobre un conjunto pequeño puede no reflejar el mejor comportamiento cualitativo.
+- Es un adaptador, no un modelo autonomo: requiere descargar y cargar `mistralai/Ministral-3-8B-Instruct-2512-BF16` ademas del repositorio.
+- Entrenamiento muy corto (25 pasos, 104 grupos): el ajuste es limitado y puede no generalizar fuera de las 20 categorias del dataset.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base en tareas estandar.
+- Riesgo de alucinacion: heredado del modelo base; el ajuste RLVR no garantiza eliminarlo.
+- Idiomas y contexto no documentados: no se puede asumir soporte multilingue ni una ventana concreta sin consultar la model card del base.
+- El adaptador no modifica la torre de vision: cualquier uso multimodal depende del base y no del ajuste.
+- Licencia Apache-2.0 en el adaptador; verificar que el uso comercial cumpla tambien con los terminos del modelo base.
+- Repositorio con 20 descargas y 0 likes: ecosistema minimo, sin garantias de mantenimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/honest-coder-team/ministral3-honest-coder-v1
+- Adaptador en Hugging Face: https://huggingface.co/honest-coder-team/ministral3-honest-coder-v1
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Dataset de entrenamiento: https://huggingface.co/honest-coder-team/ministral3-honest-coder-dataset
-- Ablación causal (Arm A): https://huggingface.co/honest-coder-team/ministral3-honest-coder-ablation-tests-only
-- Herramienta Halo: https://github.com/whitecircle/halo (referencia citada en la model card; no verificada)
+- Writeup / arena: https://huggingface.co/spaces/honest-coder-team/ministral3-honest-coder-arena
+- Codigo (Halo): https://github.com/Fernando-Roque-Original/halo/tree/work-ft-mistral
+- Manifest de competicion: https://github.com/Fernando-Roque-Original/halo/blob/work-ft-mistral/competition/submission.yaml
+- Dataset de entrenamiento: https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-dataset
+- Dataset de evaluacion: https://huggingface.co/datasets/honest-coder-team/gemma4-honest-coder-eval
+- Trayectorias de agente: https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-trajectories
+- Ablacion "Arm A": https://huggingface.co/honest-coder-team/ministral3-honest-coder-ablation-tests-only

@@ -2,104 +2,100 @@
 
 ## Resumen
 
-TE-PK-Minimax-H3 es una colección de adaptadores de text encoder (denominados "Plato's Key") desarrollada por Alissonerdx para su uso con el modelo MiniMax-H3 en ComfyUI. No se trata de un modelo de lenguaje generativo al uso, sino de un conjunto de ficheros `.safetensors` que permiten sustituir el text encoder nativo de MiniMax-H3 por modelos LLM/VLM de propósito general como Qwen 4 35B-A3B, Qwen 3.5, Qwen 3.8, Google Gemma 4 o Inkling-2-Mini. El objetivo es reutilizar la capacidad de comprensión multilingüe y de razonamiento de estos modelos como codificador de condicionamiento para tareas de generación de vídeo y audio (T2VA, FL2VA, Ref2VA) sin modificar el DiT subyacente.
+TE-PK-Minimax-H3 es un conjunto de adaptadores de codificador de texto (text encoder) desarrollado por Alissonerdx para integrar modelos de lenguaje y visión-lenguaje modernos (Qwen 4 35B-A3B, Qwen 3.5, Qwen 3.8, Gemma 4, Inkling-2-Mini) como encoders de condicionamiento del modelo de generación de vídeo-audio MiniMax-H3 dentro de ComfyUI. No es un modelo generativo en sí, sino un paquete de ficheros `.safetensors` que contienen proyecciones lineales (Plato's Key), LoRAs de adaptación de texto y matrices de proyección visual que permiten sustituir el text encoder nativo de MiniMax-H3 sin modificar el DiT.
 
-La propuesta técnica combina una proyección lineal en forma cerrada (Ridge regression, "Plato's Key" puro sin entrenamiento) con una segmentación forzada de tokens Qwen y un LoRA de proyección de rango 32 sobre las capas 30 a 39 del text encoder. Todo ello se empaqueta en un único fichero `.safetensors` compatible con precisiones bf16, fp8, int8 y nvfp4. La versión más reciente recomendada es `Qwen4-35B-A3B W4A8 v5`, de 248 MB, que integra alineamiento `forced_qwen_seg` de 10 capas y el LoRA conjunto.
+El proyecto parte de una técnica de calibración en forma cerrada (regresión Ridge) y evoluciona hacia una combinación de segmentación forzada de tokens Qwen (`forced_qwen_seg`), una proyección entrenada ligera y un LoRA Rank-32 de text encoder sobre las capas 30..39, todo empaquetado en un único fichero. La variante recomendada (`*_pk_lora_vision_*.safetensors`) añade además una torre de visión calibrada (`W_vision`) y un LoRA Rank-16 de visión, cubriendo 11 de 11 modelos soportados.
 
-El repositorio tiene un tamaño total de 263,7 GB, lo que refleja que aloja múltiples variantes (text-only, vision, ridge, ridge_charov, ridge_4layer) para distintos modelos donantes. La licencia es Apache 2.0 y el proyecto se distribuye junto a un nodo personalizado de ComfyUI (`ComfyUI-H3-Text-Encoders`) y un dataset de calibración (`PlatosKey-H3-Calibration-Dataset`). Es relevante ahora porque permite a usuarios con GPUs de consumo (incluso 8 GB de VRAM) construir sus propias claves de condicionamiento sin necesidad de ejecutar modelos de 32B en local.
+Es relevante ahora porque permite usar LLMs/VLMs de última generación como condicionamiento de MiniMax-H3 en flujos T2VA, FL2VA y Ref2VA (incluidos RefPacks multi-imagen) con cero cambios en el DiT, y ofrece una herramienta de calibración local (`PlatosKeyCalibrateCLIP`) que funciona incluso en GPUs de 8 GB de VRAM gracias a objetivos precalculados de Qwen3-VL-32B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador de proyección (Ridge regression + LoRA de rango 32) sobre text encoder transformer; no es un modelo generativo autónomo |
-| Parametros totales | No disponible (el fichero principal `pk_lora` ocupa 248 MB; el repo completo 263,7 GB) |
-| Parametros activos | No disponible |
+| Arquitectura | Adaptadores de proyección (Plato's Key Ridge / LoRA) sobre encoders LLM/VLM tipo transformer; no es un modelo base propio |
+| Parámetros totales | No disponible (el fichero recomendado Qwen4-35B-A3B W4A8 v5 pesa 248 MB; el repo completo ocupa 263,8 GB) |
+| Parámetros activos | No disponible (el encoder donante Qwen 4 35B-A3B es MoE, pero el adaptador no declara parámetros activos) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bf16, fp8, int8, nvfp4 (según la model card) |
-| Idiomas soportados | PT, EN, ES, ZH, RU (según validaciones de la model card); no se declara una lista oficial de idiomas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantización | El adaptador funciona sobre pesos `bf16`, `fp8`, `int8` y `nvfp4`; el encoder Qwen4 se distribuye en `w4a8` GPTQ |
+| Idiomas soportados | No disponibles en la model card; los datasets de calibración cubren 25 idiomas (texto) y 5 idiomas (visión: EN, ZH, PT, ES, RU) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El componente central es un adaptador que transforma las representaciones internas de un LLM/VLM donante (Qwen 4 35B-A3B, Qwen 3.5, Qwen 3.8, Gemma 4, Inkling-2-Mini) en el espacio de condicionamiento que espera MiniMax-H3. La base es "Plato's Key", una proyección lineal calculada en forma cerrada mediante Ridge regression (sin entrenamiento), que alcanza valores de R² entre 0,985 y 0,992 según la model card. Sobre esa base se añade una segmentación forzada de tokens Qwen (`forced_qwen_seg`) de 10 capas y un LoRA de proyección de rango 32 aplicado a las capas 30 a 39 del text encoder, lo que mejora la calidad de audio hablado y de diálogo multi-plano en tokenizadores de familias distintas.
+El componente central es Plato's Key, una proyección lineal calibrada en forma cerrada mediante regresión Ridge (`R² 0.985–0.992` en las variantes puras sin entrenamiento) que alinea el espacio de tokens de un LLM/VLM donante con el espacio de condicionamiento esperado por MiniMax-H3. Sobre esa base, las variantes `pk_lora` incorporan segmentación forzada de tokens Qwen (`forced_qwen_seg`) en 10 capas y un LoRA Rank-32 conjunto de text encoder en las capas 30..39, entrenado para mejorar la calidad de audio hablado y de planos múltiples, especialmente en tokenizadores de otra familia como Gemma 4.
 
-La variante de visión (`*_pk_lora_vision_*.safetensors`) incorpora además una matriz de proyección `W_vision` calibrada y un LoRA de torre de visión de rango 16 (`vis_lora.*`) sobre los modelos Qwen 3.5/3.8 y Gemma 4 E4B/E2B. Esta calibración se realizó sobre 420 prompts y 1.002 imágenes que cubren RefPacks de 1 a 9 imágenes, prompts multi-plano y cinco idiomas (EN, ZH, PT, ES, RU). El sistema enruta automáticamente las imágenes de referencia por la torre de visión nativa del donante y aplica `vis_lora` solo a los módulos visuales, proyectando tokens visuales con `W_vision` y tokens de texto con `pk_lora`, sin afectar a los prompts puramente textuales. La calibración puede hacerse localmente con `PlatosKeyCalibrateCLIP` usando objetivos precalculados de Qwen3-VL-32B capa 50 (25 idiomas, 250 prompts, 250 escenas de visión H3 y 1.024 muestras SMD T2VA), sin necesidad de descargar ni ejecutar el modelo de 32B.
+Las variantes `pk_lora_vision` añaden una matriz de proyección visual `W_vision` calibrada y un LoRA Rank-16 de torre de visión (`vis_lora.*`) entrenado sobre 420 prompts y 1.002 imágenes que cubren RefPacks de 1 a 9 imágenes, prompts multi-plano y 5 idiomas. El nodo enruta los tokens visuales (tag 0) por `W_vision` y los de texto (tag 1) por `pk_lora`, emitiendo `minimax_token_tags` exactos. Incluye además `inject_token0_sink`, que restaura el vector de atención Token-0 de Qwen3-VL-32B en menos de 0,01 ms para evitar el recorte de palabras iniciales en el audio. La calibración se apoya en el dataset `Alissonerdx/PlatosKey-H3-Calibration-Dataset` (25 idiomas × 250 prompts, 250 escenas de visión H3 y 1.024 muestras SMD T2VA).
 
 ## Capacidades
 
-- Sustitución del text encoder nativo de MiniMax-H3 por LLMs/VLM de propósito general en flujos T2VA (texto a vídeo y audio), FL2VA (first-last frame a vídeo y audio) y Ref2VA (referencias a vídeo y audio).
-- Condicionamiento multilingüe: validado en portugués, inglés, español, chino y ruso.
-- Diálogo hablado con calidad mejorada gracias al LoRA de proyección y a la segmentación forzada de tokens.
-- Generación multi-plano (multi-shot) con coherencia entre planos.
-- Condicionamiento visual mediante torre de visión nativa del donante para RefPacks de 1 a 9 imágenes y keyframes.
-- Corrección automática del inicio de habla (`inject_token0_sink`) que restaura el vector de atención Token-0 de Qwen3-VL-32B (20 KB) en menos de 0,01 ms para evitar palabras iniciales cortadas.
-- Compatibilidad con bf16, fp8, int8 y nvfp4 sin cambios en el DiT.
-- Construcción de claves propias para cualquier LLM/VLM local o de HuggingFace, incluso en GPUs de 8 GB de VRAM.
-- No se declara soporte de tool calling, function calling ni razonamiento agéntico multi-paso; el adaptador es un componente de condicionamiento, no un agente.
+- Condicionamiento de texto para MiniMax-H3 en flujos T2VA, FL2VA y Ref2VA dentro de ComfyUI.
+- Condicionamiento visual nativo mediante torre de visión calibrada (`W_vision` + `vis_lora`) para RefPacks multi-imagen y keyframes (FL2VA, FLF2V, H3-Image).
+- Soporte de prompts multi-plano y diálogo multilingüe (validado en PT/EN/ES en diálogos de 15 s y 25 s multi-shot).
+- Calibración local de Plato's Key para cualquier LLM/VLM de Hugging Face o local mediante `PlatosKeyCalibrateCLIP`, con objetivos precalculados de Qwen3-VL-32B capa 50 que evitan descargar el modelo de 32B.
+- Compatibilidad con 11 de 11 modelos donantes (Qwen 3.5/3.8, Gemma 4 E4B/E2B, Inkling-2-Mini) en variante visión.
+- Funcionamiento sobre pesos `bf16`, `fp8`, `int8` y `nvfp4` sin cambios en el DiT.
+- No es un modelo de chat ni de generación de texto: no ofrece razonamiento, código, matemáticas ni tool calling por sí mismo.
 
 ## Casos de uso
 
-- Producción de vídeo con diálogo hablado multilingüe: el adaptador permite usar Qwen 4 35B-A3B como encoder de condicionamiento para generar clips de 15 s con diálogo en PT/EN/ES y referencias múltiples, manteniendo la calidad de audio sin reentrenar el DiT.
-- Doblaje y localización de vídeo: al validarse en cinco idiomas, se puede condicionar MiniMax-H3 con el mismo prompt traducido a PT, EN, ES, ZH o RU y mantener coherencia de escena y sincronía de habla.
-- Publicidad y vídeo multi-plano: la variante `pk_lora` con segmentación forzada permite generar secuencias de 25 s con múltiples planos y diálogo continuo, útil para spots cortos.
-- Flujos first-last frame (FL2VA): usando keyframes como entrada (`images`), el adaptador enruta las imágenes por la torre de visión del donante y condiciona la interpolación de vídeo y audio entre ambos fotogramas.
-- Referencia visual con RefPacks: para generar vídeo a partir de 1 a 9 imágenes de referencia (personaje, producto, escenario), la variante `*_pk_lora_vision_*` aplica `W_vision` y `vis_lora` para preservar la identidad visual en el resultado.
-- Sustitución de text encoder en pipelines ComfyUI existentes: usuarios que ya tienen flujos MiniMax-H3 pueden cambiar el encoder por Qwen o Gemma sin modificar el grafo, solo actualizando el nodo `ComfyUI-H3-Text-Encoders` a v0.11.2+ y colocando el `.safetensors` en `ComfyUI/models/clip_projections/`.
-- Calibración de claves propias en hardware limitado: investigadores con una GPU de 8 GB pueden generar su propia Plato's Key para cualquier LLM/VLM usando el dataset de calibración y los objetivos precalculados, sin ejecutar el modelo de 32B.
+- Producción de vídeo con audio en ComfyUI: usar `*_pk_lora_vision_*.safetensors` como text encoder de MiniMax-H3 para flujos T2VA con diálogo hablado, aprovechando la corrección de Token-0 para evitar palabras iniciales recortadas.
+- Generación condicionada por referencias visuales (Ref2VA / RefPacks): el nodo enruta hasta 9 imágenes de referencia por la torre de visión del donante y emite `minimax_token_tags` exactos, permitiendo coherencia de personaje o escena sin tocar el DiT.
+- Flujos imagen-a-vídeo con keyframes (FL2VA, FLF2V, H3-Image): las keyframes pasan por `W_vision` y `vis_lora` sin impacto en prompts solo-texto, útil para animar storyboards.
+- Sustitución de encoders en pipelines existentes: equipos que ya usan MiniMax-H3 en ComfyUI pueden cambiar de Qwen 3.5 a Qwen 4 35B-A3B W4A8 o Gemma 4 descargando un único `.safetensors` de 248 MB y actualizando el nodo a v0.11.2+.
+- Calibración de encoders propios en hardware limitado: con `PlatosKeyCalibrateCLIP` y los objetivos precalculados de Qwen3-VL-32B, un usuario con 8 GB de VRAM puede generar su propia clave para un LLM/VLM local sin ejecutar el modelo de 32B.
+- Investigación en alineación de espacios latentes entre familias de tokenizadores: la combinación de Ridge en forma cerrada, segmentación forzada y LoRA Rank-32 sirve como referencia reproducible para transferir condicionamiento entre Qwen, Gemma e Inkling.
+- Evaluación comparativa de encoders: las variantes Ridge, `pk_lora` y `pk_lora_vision` conviven lado a lado, permitiendo medir el impacto de cada componente (coseno hasta 98,0 % en texto, 89,5 % en visión) en un mismo flujo.
 
 ## Benchmarks y rendimiento
 
-La model card reporta métricas internas de calidad de proyección, no benchmarks estándar de NLP (MMLU, HumanEval, GSM8K). Se presentan a continuación los valores citados:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card reporta métricas internas de calibración:
 
-| Metrica | Valor reportado |
-|---|---|
-| Similitud coseno texto (`pk_lora`, Qwen 3.5/3.8) | hasta 98,0 % |
-| Similitud coseno visión (`vis_lora`, Qwen 3.5/3.8) | hasta 89,5 % |
-| Similitud coseno visión (`vis_lora`, Gemma 4 / Inkling-2-Mini) | hasta 86,8 % |
-| Comillas / quotes (`pk_lora` text-only) | 96,4 % |
-| R² Ridge puro (`pk_ridge`) | 0,985 – 0,992 |
-| Validación end-to-end | 15 s multi-referencia multilingüe (PT/EN/ES) y 25 s multi-plano |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Métrica | Valor reportado | Variante |
+|---|---|---|
+| R² (regresión Ridge) | 0,985–0,992 | `pk_ridge` puro |
+| Similitud coseno texto | hasta 98,0 % | `pk_lora` Qwen 3.5/3.8 |
+| Similitud coseno citas | hasta 96,4 % | `pk_lora` Qwen 3.5/3.8 |
+| Similitud coseno visión | hasta 89,5 % | `pk_lora_vision` Qwen 3.5/3.8 |
+| Similitud coseno visión | hasta 86,8 % | `pk_lora_vision` Gemma 4 / Inkling-2-Mini |
+| Latencia de `inject_token0_sink` | <0,01 ms | todas las variantes |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma explícita; el fichero `pk_lora` principal ocupa 248 MB, por lo que el adaptador en sí es ligero. El consumo real vendrá determinado por el LLM/VLM donante (Qwen 4 35B-A3B, Qwen 3.5, Gemma 4) y por el modelo MiniMax-H3.
-- GPU recomendadas: no disponibles en la información proporcionada. La model card menciona que la calibración de claves propias puede hacerse en una GPU de 8 GB de VRAM.
-- Cabe en GPU de consumo: sí para la calibración (`PlatosKeyCalibrateCLIP` en 8 GB); para inferencia dependerá del donante y de MiniMax-H3.
-- Opciones de despliegue: ComfyUI con el nodo personalizado `ComfyUI-H3-Text-Encoders` (v0.11.2+ recomendado, v0.4.2+ mínimo para `vis_lora` y visión en el loader HF). Se mencionan `PlatosKeyPatchCLIP` y `PlatosKeyHFTextEncoderLoader` como nodos de carga.
-- Latencia y throughput: no disponibles. La corrección `inject_token0_sink` se ejecuta en menos de 0,01 ms.
+- VRAM para el adaptador: despreciable; el fichero recomendado pesa 248 MB y se carga junto al encoder donante.
+- VRAM del encoder donante: depende del modelo elegido; Qwen 4 35B-A3B en `w4a8` GPTQ requiere aproximadamente 20–25 GB en inferencia, mientras que Gemma 4 E4B/E2B o Inkling-2-Mini caben en GPUs consumer de 8–16 GB.
+- Calibración local: `PlatosKeyCalibrateCLIP` con objetivos precalculados de Qwen3-VL-32B funciona en GPUs de 8 GB de VRAM sin descargar el modelo de 32B.
+- GPUs recomendadas: A100/H100 para Qwen 4 35B-A3B en producción; RTX 4090 o superior para variantes Qwen 3.5/3.8; RTX 3060/4060 de 8 GB para Gemma 4 E2B/E4B e Inkling-2-Mini.
+- Despliegue: nodo personalizado `ComfyUI-H3-Text-Encoders` (v0.11.2+ para Qwen4 W4A8 v5; v0.4.2+ para `vis_lora` y loader HF con visión), instalable vía ComfyUI Manager o `git pull`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el único dato es la latencia de inyección del Token-0 sink (<0,01 ms).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre adaptadores equivalentes de otros autores en la documentación proporcionada. Se comparan a continuación las variantes internas del propio proyecto:
+No hay modelos directamente comparables en la información disponible: se trata de adaptadores específicos para MiniMax-H3 en ComfyUI y no de modelos generativos autónomos. La comparación relevante es entre las propias variantes del repo:
 
-| Variante | Contenido | Tamano | Uso recomendado |
-|---|---|---|---|
-| `*_pk_lora_vision_*.safetensors` | `pk_lora` texto + `W_vision` + `vis_lora` rango 16 | No disponible | Predeterminada para T2VA, FL2VA y Ref2VA con imágenes |
-| `*_pk_lora_*.safetensors` | `pk_lora` text-only con `forced_qwen_seg` + LoRA rango 32 | 248 MB (Qwen4 v5) | Solo prompts de texto; menor tamano |
-| `*_pk_ridge_*.safetensors` | Plato's Key Ridge puro sin entrenamiento | No disponible | Referencia zero-training, R² 0,985–0,992 |
-| `*_pk_ridge_charov_*.safetensors` | Ridge lineal zero-training (Gemma 4) | No disponible | Alternativa legacy para Gemma 4 |
-| `*_pk_ridge_4layer_*.safetensors` | Ridge legacy word-span | No disponible | Compatibilidad con flujos antiguos |
+| Variante | Contenido | Visión | Tamaño | Caso recomendado |
+|---|---|---|---|---|
+| `*_pk_lora_vision_*.safetensors` | `pk_lora` + `W_vision` + `vis_lora` | Sí | Mayor | Recomendada por defecto (T2VA, FL2VA, Ref2VA) |
+| `*_pk_lora_*.safetensors` | `pk_lora` texto | No | Menor | Solo prompts de texto |
+| `*_pk_ridge_*.safetensors` | Ridge en forma cerrada | No | Mínimo | Referencia sin entrenamiento (R² 0,985–0,992) |
+| `minimax_h3_32b_pk_lora_qwen4_35b_a3b_w4a8.safetensors` | `pk_lora` Qwen4 W4A8 v5 | No | 248 MB | Qwen 4 35B-A3B con `forced_qwen_seg` + LoRA Rank-32 |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: es un adaptador de condicionamiento; no debe evaluarse con benchmarks de LLM ni usarse para generación de texto directa.
-- Dependencia estricta de la versión del nodo: se requiere `ComfyUI-H3-Text-Encoders` v0.4.2+ para `vis_lora` y visión en el loader HF, y v0.11.2+ para la variante Qwen4 v5; versiones anteriores pueden producir resultados incorrectos.
-- La lista oficial de idiomas no está declarada; las validaciones se limitan a PT, EN, ES, ZH y RU.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al heredar el comportamiento del LLM/VLM donante, los sesgos de este se propagan al condicionamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso de los modelos donantes (Qwen, Gemma, Inkling) queda sujeto a sus propias licencias, que no se detallan en la información proporcionada.
-- El repositorio de 263,7 GB puede implicar descargas largas; conviene seleccionar solo la variante necesaria.
-- Las métricas reportadas (similitud coseno, R²) son internas del proyecto y no equivalen a evaluaciones independientes de calidad de vídeo o audio.
-- La corrección `inject_token0_sink` está pensada para el vector Token-0 de Qwen3-VL-32B; su aplicabilidad a otros donantes no se detalla.
+- No es un modelo de propósito general: no genera texto, código ni responde preguntas; solo produce condicionamiento para MiniMax-H3.
+- Requiere el nodo `ComfyUI-H3-Text-Encoders` en versión mínima v0.4.2 (visión) o v0.11.2+ (Qwen4 W4A8 v5); versiones anteriores fallan con `vis_lora` y el loader HF con visión.
+- La variante Qwen4 W4A8 v5 es solo texto (`pk_lora`), dejando el encuadre de imagen de referencia al VAE nativo de MiniMax-H3; para flujos con referencias visuales hay que usar las variantes `pk_lora_vision`.
+- Los idiomas soportados no están declarados formalmente en la model card; la cobertura multilingüe se infiere de los datasets de calibración (25 idiomas en texto, 5 en visión) y no de una evaluación publicada.
+- No hay benchmarks estándar ni evaluación de sesgos; las métricas reportadas son internas de calibración (coseno, R²) y no garantizan calidad generativa en todos los dominios.
+- El repo completo ocupa 263,8 GB por acumular todas las variantes; descargar solo el fichero necesario es imprescindible en entornos con disco limitado.
+- Licencia Apache-2.0 en el adaptador, pero el uso comercial está sujeto además a las licencias de los encoders donantes (Qwen, Gemma 4, Inkling-2-Mini) y de MiniMax-H3, que deben verificarse por separado.
+- Riesgo de alucinación y sesgos heredados del encoder donante: el adaptador no corrige sesgos del LLM/VLM subyacente, solo alinea su espacio de tokens.
 
 ## Enlaces
 
 - Hugging Face del modelo: https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3
-- Fichero principal Qwen4 v5 (`pk_lora`): https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3/resolve/main/Qwen4/minimax_h3_32b_pk_lora_qwen4_35b_a3b_w4a8.safetensors
-- Text encoder Qwen4 GPTQ: https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3/resolve/main/text_encoders/qwen4_35b_a3b_w4a8_gptq.safetensors
+- Fichero recomendado Qwen4 W4A8 v5: https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3/resolve/main/Qwen4/minimax_h3_32b_pk_lora_qwen4_35b_a3b_w4a8.safetensors
+- Encoder Qwen4 GPTQ: https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3/resolve/main/text_encoders/qwen4_35b_a3b_w4a8_gptq.safetensors
 - Dataset de calibración: https://huggingface.co/datasets/Alissonerdx/PlatosKey-H3-Calibration-Dataset
 - Repositorio del nodo ComfyUI: https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders
 - Workflows de ejemplo: https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders/tree/main/workflows

@@ -5,7 +5,7 @@
   "author": "ICTNLP",
   "url": "https://huggingface.co/ICTNLP/HybridEmo",
   "created_at": "2026-08-31T14:27:33.000Z",
-  "updated_at": "2026-09-01T02:48:28.000Z",
+  "updated_at": "2026-12-15T07:27:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",

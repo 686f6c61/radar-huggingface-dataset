@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF es una familia de cuantizaciones GGUF publicada por AtomicChat a partir del modelo base AtomicChat/Qwen4-35B-A3B-Uncensored-BF16, una variante sin censura alineada con la familia Qwen4 de Alibaba. El modelo emplea una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso de tamano equivalente. La release se centra en ofrecer pesos optimizados para llama.cpp en un rango amplio de niveles de cuantizacion (desde IQ1_S hasta Q5_K_M), con dos variantes de calibracion (GSQ y RCO) y un LoRA de reparacion compartido de rango 8.
+Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF es un repositorio de cuantizaciones GGUF publicadas por AtomicChat a partir del modelo base AtomicChat/Qwen4-35B-A3B-Uncensored-BF16, una variante "sin censura" de una familia Qwen4 con arquitectura de mezcla de expertos (MoE) de 35B parámetros totales y unos 3B activos por token, segun indica el propio identificador del modelo. El repositorio agrupa 24 builds GGUF (12 en formato GSQ y 12 en formato RCO) en cuantizaciones que van de IQ1_S a Q4_K_M, con tamanos de fichero entre 21,48 GB y 36,24 GB.
 
-La relevancia de esta publicacion reside en la combinacion de tres factores: el caracter "uncensored" del modelo base, que elimina las capas de rechazo tipicas de los modelos alineados; la eficiencia de la arquitectura MoE con solo 3.000 millones de parametros activos, que permite ejecutar el modelo en hardware de consumo; y la infraestructura de cuantizacion de AtomicChat, que documenta metricas de fidelidad (top-1 agreement y divergencia KL) frente a los pesos BF16 originales para cada nivel de cuantizacion.
+El problema que resuelve es doble: por un lado, ofrecer versiones cuantizadas de baja precision de un modelo MoE grande para que pueda ejecutarse en hardware de consumo mediante llama.cpp; por otro lado, distribuir un adaptador LoRA de reparacion (rank 8, compartido por todos los builds) que mitiga la degradacion introducida por la cuantizacion agresiva. La relevancia actual radica en que permite desplegar localmente un modelo de 35B con solo ~3B activos, con metricas de fidelidad frente al modelo BF16 publicadas por el autor (acuerdo top-1 y KL medio sobre 42.987 tokens de validacion).
 
-El repositorio ocupa 763,8 GB en total porque incluye todas las variantes de cuantizacion. La licencia es Apache 2.0, lo que facilita su uso comercial y su integracion en productos derivados, aunque conviene revisar las condiciones del modelo base original.
+La licencia declarada es Apache 2.0. No se dispone de informacion sobre la longitud de contexto, los idiomas soportados ni la composicion exacta del entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, derivada de Qwen4 |
-| Parametros totales | 35.000 millones (aproximado, segun nomenclatura 35B-A3B) |
-| Parametros activos | Aproximadamente 3.000 millones por token |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S, IQ4_XS, Q4_K_M, Q5_K_M (cada una en variantes GSQ y RCO) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | Mezcla de expertos (MoE), transformer; inferencia via llama.cpp |
+| Parametros totales | 35B (segun el identificador del modelo; no verificado) |
+| Parametros activos | 3B (segun el identificador "A3B"; no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S, IQ4_XS, Q4_K_M, en variantes GSQ y RCO (24 builds) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
-| Modelo base | AtomicChat/Qwen4-35B-A3B-Uncensored-BF16 |
-| Adaptador adicional | LoRA de reparacion compartido de rango 8 (Qwen4-35B-A3B-Uncensored-Repair-LoRA.gguf) |
-| Tamano del repositorio | 763,8 GB (todas las variantes) |
-| Descargas | 35.068 |
-| Likes | 44 |
+| Formato de pesos | GGUF (llama.cpp); modelo base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura MoE de la familia Qwen4, con 35.000 millones de parametros totales de los cuales se activan aproximadamente 3.000 millones por token. Esta configuracion reduce drasticamente el coste computacional de la inferencia en comparacion con un modelo denso del mismo tamano, ya que solo una fraccion de los expertos se ejecuta en cada paso. La variante "Uncensored" implica que el modelo base ha sido ajustado para eliminar los mecanismos de rechazo y las restricciones de contenido tipicas de los modelos alineados con RLHF/DPO convencionales.
+El modelo base es una variante "uncensored" de Qwen4 con arquitectura MoE de 35B parametros totales y aproximadamente 3B activos por token, segun el nombre del repositorio. No se ha publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino adicional para eliminar el alineamiento de seguridad (el calificativo "Uncensored" sugiere un proceso de ablation o fine-tuning especifico, pero el detalle no aparece).
 
-La publicacion de AtomicChat no entrena el modelo desde cero, sino que produce cuantizaciones GGUF a partir de los pesos BF16 del modelo base. Cada cuantizacion se ofrece en dos calibraciones denominadas GSQ y RCO, y se acompana de un LoRA de reparacion de rango 8 que se carga junto con el GGUF para la inferencia "Repair". El autor documenta la fidelidad de cada cuantizacion frente a los pesos BF16 mediante dos metricas: top-1 agreement (porcentaje de coincidencia en el token mas probable) y mean KL (divergencia de Kullback-Leibler media) sobre 42.987 tokens de validacion. Ademas, se reporta que el adaptador externo obtuvo 260/300 en el panel de tareas IQ3_S-GSQ. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens utilizados ni los detalles del proceso de alineacion del modelo base.
+La innovacion tecnica destacable del repositorio no esta en el modelo base sino en el proceso de cuantizacion: AtomicChat publica dos familias de cuantizacion propietarias (GSQ y RCO) y un LoRA de reparacion de rango 8 compartido entre todos los builds, que se carga como adaptador externo en llama.cpp o se fusiona en las releases Strata y Basalt v6. El autor reporta metricas de fidelidad frente al BF16 de referencia: acuerdo top-1 entre 86,06% (IQ1_S) y 94,45% (IQ4_XS-RCO), y KL medio entre 0,11501 (IQ1_S) y 0,02337 (IQ4_XS), medidas sobre 42.987 tokens retenidos. En el panel de tareas de 300 preguntas, el build IQ3_S-GSQ con Repair respondio correctamente 260.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional y completado, segun el pipeline text-generation declarado.
-- Razonamiento y respuesta sin restricciones de contenido, al tratarse de una variante "uncensored" del modelo base.
-- Ejecucion local eficiente gracias a la arquitectura MoE con aproximadamente 3.000 millones de parametros activos por token.
-- Compatibilidad con llama.cpp y el ecosistema GGUF (Ollama, LM Studio, entre otros).
-- Soporte de cuantizaciones de muy baja precision (IQ1_S, IQ2_XXS) para hardware con VRAM limitada.
-- Posibilidad de cargar un LoRA de reparacion de rango 8 para mejorar la fidelidad de la inferencia.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling, agentes o vision: no disponible en la informacion proporcionada.
+- Generacion de texto en ingles y otros idiomas (idiomas no documentados en la informacion disponible).
+- Razonamiento y respuesta a preguntas: el autor reporta 260/300 aciertos en su panel de tareas para el build IQ3_S-GSQ con Repair.
+- Codigo y matematicas: capacidades esperables en la familia Qwen4, aunque no se documentan resultados especificos en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo "uncensored": el modelo base ha sido modificado para reducir los rechazos de seguridad, lo que amplia el rango de respuestas pero elimina las salvaguardas del modelo original.
+- Compatibilidad con llama.cpp: todos los builds son ficheros GGUF ejecutables con llama.cpp y, presumiblemente, con servidores compatibles (Ollama, LM Studio, etc.), aunque solo llama.cpp se menciona explicitamente.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo con GPU de consumo: el modelo puede ejecutarse con cuantizaciones IQ2 o Q2_K_XL (aproximadamente 24-26 GB) en GPUs con 24 GB de VRAM mediante offloading parcial, o con Q4_K_M (36,24 GB) en configuraciones de 48 GB o superiores.
-- Despliegue en servidores con llama.cpp: la disponibilidad de cuantizaciones IQ3_S y IQ4_XS (28-34 GB) permite servir el modelo en una sola GPU de 40-48 GB con buena fidelidad respecto a BF16 (93-94 por ciento de top-1 agreement).
-- Generacion de contenido sin restricciones para investigacion: el caracter uncensored del modelo base lo hace adecuado para estudios sobre sesgos, seguridad y comportamiento de modelos sin alineacion.
-- Prototipado de asistentes conversacionales: la arquitectura MoE con 3.000 millones de parametros activos ofrece latencia reducida en comparacion con modelos densos de 35.000 millones, lo que facilita iteraciones rapidas en desarrollo.
-- Evaluacion de tecnicas de cuantizacion: el repositorio documenta metricas de fidelidad (top-1 agreement y KL) para cada nivel, lo que lo convierte en un banco de pruebas util para comparar calibraciones GSQ frente a RCO.
-- Integracion en aplicaciones de escritorio: la disponibilidad de GGUF y la compatibilidad con llama.cpp permiten empaquetar el modelo en herramientas locales tipo Atomic Chat sin dependencia de APIs en la nube.
-- Fine-tuning ligero sobre la base cuantizada: el LoRA de reparacion de rango 8 demuestra que es posible aplicar adaptadores sobre los pesos GGUF, lo que abre la puerta a personalizaciones por dominio.
+- Inferencia local en estacion de trabajo con GPU de 24 GB: los builds IQ2_XXS (24,12 GB) e IQ2_XS (26,09 GB) permiten cargar un MoE de 35B con ~3B activos en una RTX 4090 o similar, manteniendo un acuerdo top-1 superior al 92% frente al BF16.
+- Despliegue en servidores con VRAM limitada: el build IQ1_S (21,48 GB) reduce el peso a ~21,5 GB a costa de un acuerdo top-1 del 86,07%, util para entornos donde la memoria es el cuello de botella y se tolera cierta perdida de calidad.
+- Evaluacion de cuantizaciones: el repositorio incluye metricas de fidelidad (top-1 y KL) para cada build, lo que permite comparar el compromiso tamano-calidad antes de elegir una cuantizacion para produccion.
+- Investigacion sobre alineamiento y seguridad: al tratarse de una variante "uncensored", es util para estudiar el comportamiento de modelos sin salvaguardas, siempre que se respeten las politicas de uso responsable y la legislacion aplicable.
+- Generacion de texto creativo sin restricciones de contenido: el modelo base ha sido modificado para reducir rechazos, lo que lo hace adecuado para tareas de escritura donde el modelo original bloquearia ciertos temas.
+- Prototipado rapido con llama.cpp: los ficheros GGUF se cargan directamente en llama.cpp sin necesidad de convertir pesos, lo que acelera la puesta en marcha de demos y pruebas de concepto.
+- Ajuste fino ligero sobre el modelo base: el LoRA de reparacion de rango 8 publicado por AtomicChat sirve como ejemplo de adaptador de bajo rango aplicable a todos los builds, util como plantilla para tecnicas similares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta metricas de fidelidad de cuantizacion frente a los pesos BF16:
+El autor publica metricas de fidelidad de cuantizacion (no benchmarks academicos tipo MMLU o HumanEval) sobre 42.987 tokens retenidos, comparando cada build con el BF16 de referencia:
 
-| Cuantizacion | Tamano | Top-1 agreement | Mean KL |
+| Build | Tamano | Acuerdo top-1 | KL medio |
 |---|---:|---:|---:|
 | IQ1_S-GSQ | 21,48 GB | 86,07% | 0,11498 |
+| IQ1_S-RCO | 21,48 GB | 86,06% | 0,11501 |
 | IQ2_XXS-GSQ | 24,12 GB | 92,03% | 0,04470 |
+| IQ2_XXS-RCO | 24,12 GB | 92,02% | 0,04470 |
 | IQ2_XS-GSQ | 26,09 GB | 93,00% | 0,03774 |
+| IQ2_XS-RCO | 26,09 GB | 92,94% | 0,03774 |
 | IQ2_S-GSQ | 24,91 GB | 92,19% | 0,04444 |
+| IQ2_S-RCO | 24,91 GB | 92,23% | 0,04439 |
 | Q2_K_XL-GSQ | 25,98 GB | 92,69% | 0,04057 |
+| Q2_K_XL-RCO | 25,98 GB | 92,63% | 0,04060 |
 | IQ3_XXS-GSQ | 27,06 GB | 93,05% | 0,03755 |
+| IQ3_XXS-RCO | 27,06 GB | 93,10% | 0,03756 |
 | IQ3_S-GSQ | 28,13 GB | 93,10% | 0,03634 |
+| IQ3_S-RCO | 28,13 GB | 93,09% | 0,03635 |
 | IQ4_XS-GSQ | 34,01 GB | 94,42% | 0,02337 |
+| IQ4_XS-RCO | 34,01 GB | 94,45% | 0,02337 |
 | Q4_K_M-GSQ | 36,24 GB | 94,43% | 0,02390 |
-| Q5_K_M-GSQ | 40,08 GB | no disponible | no disponible |
 
-El adaptador externo obtuvo 260/300 en el panel de tareas IQ3_S-GSQ, segun la model card.
+Panel de tareas: el build IQ3_S-GSQ con Repair respondio correctamente 260 de 300 preguntas. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde aproximadamente 21,5 GB con IQ1_S hasta 40 GB con Q5_K_M; las opciones intermedias IQ2 (24-26 GB), IQ3 (27-28 GB) y IQ4 (34 GB) cubren el rango practico.
-- GPU recomendadas: A100 40/80 GB, H100, RTX A6000 48 GB, RTX 4090 24 GB (con cuantizaciones IQ2 y offloading parcial), RTX 3090 24 GB (mismas condiciones).
-- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 con cuantizaciones IQ1_S a IQ2_S (21-26 GB) y offloading parcial de capas a RAM; en GPUs de 48 GB como la RTX A6000 o la RTX 6000 Ada caben IQ3_S e IQ4_XS sin offloading.
-- Opciones de despliegue: llama.cpp (referencia principal), Ollama, LM Studio, y cualquier runtime compatible con GGUF. El LoRA de reparacion se carga junto con el GGUF en llama.cpp.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al tratarse de un MoE con aproximadamente 3.000 millones de parametros activos, el throughput por token es sustancialmente mayor que el de un modelo denso de 35.000 millones, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: entre ~21,5 GB (IQ1_S) y ~36,2 GB (Q4_K_M) solo para los pesos; hay que anadir el contexto KV y el overhead de llama.cpp, por lo que en la practica se recomienda al menos 24 GB para los builds IQ1_S a IQ2_XXS y 32-48 GB para IQ3_S en adelante.
+- GPU recomendadas: RTX 4090 (24 GB) para IQ1_S e IQ2_XXS con contexto moderado; A6000, RTX A6000 o dos GPU consumer para IQ3_S; A100 40/80 GB o H100 para Q4_K_M y contextos largos.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con los builds IQ1_S (21,48 GB) e IQ2_XXS (24,12 GB), siempre que se limite el contexto y se use descarga parcial a CPU si es necesario.
+- Opciones de despliegue: llama.cpp es la opcion documentada explicitamente; por compatibilidad GGUF deberian funcionar tambien Ollama, LM Studio y servidores basados en llama.cpp, aunque no se mencionan en la informacion disponible. vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan el modelo base en BF16.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al ser un MoE con ~3B activos, el throughput deberia ser sustancialmente mayor que el de un modelo denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored (este) | 35B | ~3B | no disponible | Apache 2.0 | GGUF |
-| Qwen3-30B-A3B | 30B | ~3B | 128K (segun familia Qwen3) | Apache 2.0 | GGUF, safetensors |
-| Mixtral 8x7B | 46,7B | ~12,9B | 32K | Apache 2.0 | GGUF, safetensors |
-| DeepSeek-V2-Lite | 15,7B | ~2,4B | 128K | Model license | safetensors |
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos concretos de la misma categoria. Como referencia estructural, el modelo comparte categoria (MoE ~35B totales, ~3B activos) con familias como Qwen3-MoE o Mixtral, pero no hay resultados de benchmarks ni especificaciones de contexto que permitan una comparativa rigurosa.
 
-La comparativa se limita a la arquitectura y la licencia, ya que no se dispone de resultados de benchmarks del modelo en la informacion proporcionada. Frente a Mixtral 8x7B, este modelo activa muchos menos parametros por token (aproximadamente 3.000 millones frente a 12.900 millones), lo que reduce el coste de inferencia. Frente a Qwen3-30B-A3B, el tamano total es ligeramente superior y la principal diferencia es el caracter uncensored del ajuste.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored (este) | 35B totales / 3B activos (no verificado) | no disponible | Apache 2.0 | GGUF en HF; base BF16 en HF |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo es una variante "uncensored": no incorpora las capas de rechazo habituales, por lo que puede generar contenido inapropiado, ofensivo o peligroso sin filtros. No es adecuado para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad en la informacion disponible.
-- Las cuantizaciones de baja precision (IQ1_S, IQ2_XXS) degradan la fidelidad de forma notable: IQ1_S presenta un top-1 agreement del 86,07 por ciento y una KL de 0,115, frente al 94,43 por ciento y 0,024 de Q4_K_M. Para produccion se recomienda IQ3_S o superior.
-- La longitud de contexto no esta documentada en la informacion proporcionada; conviene verificarla en el modelo base antes de disenar aplicaciones con ventanas largas.
-- Los idiomas soportados no estan documentados; el rendimiento en castellano no puede garantizarse sin evaluacion previa.
-- La licencia Apache 2.0 se aplica a esta publicacion, pero el modelo base y los datos de entrenamiento originales pueden tener condiciones adicionales que conviene revisar.
-- El LoRA de reparacion debe cargarse explicitamente junto con el GGUF para obtener la inferencia "Repair"; sin el, el comportamiento puede diferir del documentado.
-- El repositorio completo ocupa 763,8 GB; conviene descargar unicamente la variante de cuantizacion necesaria.
+- El modelo es una variante "uncensored": se han reducido o eliminado las salvaguardas de seguridad del modelo original, por lo que puede generar contenido que el modelo base rechazaria. El uso en produccion exige filtros y politicas de contenido propias.
+- La cuantizacion introduce degradacion medible: en IQ1_S el acuerdo top-1 cae al 86,07% y el KL medio sube a 0,11501, lo que puede traducirse en respuestas menos coherentes o errores en tareas de razonamiento.
+- El LoRA de reparacion es un adaptador externo que debe cargarse en llama.cpp junto con el GGUF; si se omite, la calidad puede ser inferior a la reportada en el panel de tareas.
+- No hay informacion sobre sesgos conocidos, idiomas soportados ni longitud de contexto; estos datos deben verificarse antes de un despliegue en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; como cualquier LLM, el modelo puede inventar informacion, y la ausencia de alineamiento de seguridad puede agravar el riesgo en dominios sensibles.
+- El recuento de parametros (35B totales / 3B activos) procede del identificador del modelo y no esta verificado por el autor en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza "uncensored" del modelo puede entrar en conflicto con politicas de proveedores o con legislacion sobre contenido generado; se recomienda revision legal.
+- El tamano del repositorio (763,8 GB) refleja los 24 builds GGUF; descargar el repositorio completo no es necesario, basta con el fichero de la cuantizacion elegida.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF
 - Modelo base BF16: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-BF16
-- Release complementaria (Strata): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO
-- LoRA de reparacion: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-Uncensored-Repair-LoRA.gguf
-- Guia de instalacion local: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-locally
+- Release Strata (con Repair incluido): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO
+- Release Basalt v6: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Basalt
+- Guia de ejecucion local: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-uncensored-locally
 - Sitio de Atomic Chat: https://atomic.chat/
 - Discord: https://discord.gg/8wGSsvmg4V
 - GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
-- Perfil en X: https://x.com/atomic_chat_hq
+- X (Twitter): https://x.com/atomic_chat_hq

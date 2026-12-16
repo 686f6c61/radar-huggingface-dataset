@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Gemma 4 E4B it text 4-bit MLX es una derivacion del modelo Gemma 4 E4B instruct de Google, publicada por el usuario mgazar en Hugging Face. No es un modelo entrenado desde cero, sino una cuantizacion y poda selectiva del checkpoint original: elimina los codificadores de audio e imagen y re-cuantiza a 4 bits las capas feed-forward que el checkpoint de origen mantenia a 8 bits. El resultado es un modelo unicamente de texto, de 7.463.013.418 parametros, que ocupa 4,2 GB en disco frente a los 6,8 GB del checkpoint del que se deriva (`mlx-community/gemma-4-E4B-it-qat-4bit`).
+`mgazar/gemma-4-E4B-it-text-4bit-mlx` es una copia cuantizada a 4 bits, solo texto, del modelo `google/gemma-4-E4B-it` de Google, empaquetada en formato MLX para Macs con Apple Silicon. La publica el usuario mgazar como componente del asistente de voz Shams, un proyecto que ejecuta reconocimiento de voz, generacion de respuestas y sintesis de voz completamente en local en un Mac de 16 GB.
 
-La motivacion declarada por el autor es practica: ejecutar un asistente de voz en arabe egipcio sobre un Mac de 16 GB de memoria unificada, conviviendo con modelos de reconocimiento y sintesis de voz, sin que el sistema operativo recurra al swap. Para ello se recorta el modelo hasta que su pico de memoria medido baja a 4,85 GB, y se acelera la generacion hasta 42 tokens por segundo en un Apple M5.
+El problema que resuelve es de huella de memoria: la version original cuantizada (`mlx-community/gemma-4-E4B-it-qat-4bit`) ocupa 6,8 GB en disco y empujaba a macOS a usar swap cuando convivia con los modelos de voz. Esta version elimina los codificadores de audio (0,6 GB) y vision (0,34 GB) y recuantiza las capas feed-forward de 8 a 4 bits, reduciendo el tamano a 4,2 GB y el pico de memoria a 4,85 GB, con una velocidad de generacion de 42 tokens/s frente a 27 tokens/s del original en un Apple M5.
 
-Es relevante para desarrolladores que trabajan en inferencia local sobre Apple Silicon con `mlx-lm`, porque demuestra una tecnica de re-cuantizacion selectiva (dequantizar las capas a 8 bits y volver a cuantizarlas a 4 bits con grupos de 64 y modo affine) que reduce el peso y mejora el throughput a costa de una posible perdida de precision que el autor no ha medido en benchmarks. El modelo conserva la licencia Apache 2.0 del original.
+Es relevante para desarrolladores que despliegan LLMs en portatiles Apple con memoria limitada y para quienes necesitan un modelo conversacional con buen rendimiento en arabe egipcio sin depender de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E4B, derivado del checkpoint oficial de Google); solo texto tras eliminar los codificadores de audio y vision |
-| Parametros totales | 7.463.013.418 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits affine, group_size 64, en todas las capas (las feed-forward se dequantizan desde 8 bits y se re-cuantizan a 4 bits) |
-| Idiomas soportados | ar (arabe, con enfasis en arabe egipcio), en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato MLX, libreria `mlx`) |
+| Arquitectura | Transformer (Gemma 4, segun modelo base); no se detalla en la model card |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits afines, grupos de 64 (todas las capas) |
+| Idiomas soportados | Arabe (con enfasis en arabe egipcio) e ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (safetensors); tamano del repo 4,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del checkpoint `google/gemma-4-E4B-it`, cargado a traves de `mlx-lm` (que carga unicamente el modelo de texto). Sobre esa base se aplican dos transformaciones: se eliminan del `config.json` las claves `audio_config` y `vision_config`, descartando el codificador de audio (0,6 GB) y el de imagen (0,34 GB); y se recorren todos los modulos `QuantizedLinear` cuyo numero de bits no sea 4, se dequantizan a bfloat16 y se vuelven a cuantizar con `QuantizedLinear.from_linear(..., group_size=64, bits=4)`. El resto de capas se deja intacta. No hay entrenamiento adicional, ni RLHF, ni DPO: es puramente un proceso de compresion post-entrenamiento.
+La model card no describe la arquitectura interna del modelo base `google/gemma-4-E4B-it` ni sus datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo que si se documenta es el proceso de derivacion: se parte de `mlx-community/gemma-4-E4B-it-qat-4bit`, se carga solo el modelo de texto con `mlx-lm`, se eliminan las claves `audio_config` y `vision_config` de `config.json`, y se recuantizan las capas `QuantizedLinear` que estaban a 8 bits: se desquantizan a bfloat16 y se vuelven a cuantizar a 4 bits con `group_size=64` y modo afine, igual que el resto de capas. El script completo de conversion se incluye en la model card.
 
-La innovacion tecnica es la re-cuantizacion selectiva de las capas feed-forward, que en el checkpoint de origen estaban a 8 bits. Al homogeneizar todo el modelo a 4 bits se consigue una reduccion de tamano del 38 % (de 6,8 GB a 4,2 GB) y un aumento de velocidad del 55 % (de 27 a 42 tokens/s) en el hardware medido. El autor advierte explicitamente de que bajar esas capas de 8 a 4 bits puede costar algo de precision, y que no lo ha medido en benchmarks. El modelo conserva la capacidad de modo thinking del original, que se puede desactivar en el servidor con `--chat-template-args '{"enable_thinking": false}'` (etiquetas think).
+La innovacion practica es la combinacion de tres decisiones: eliminar los encoders multimodales, homogeneizar toda la red a 4 bits y mantener el formato MLX nativo, lo que permite cargar el modelo directamente con `mlx-lm` en Apple Silicon sin conversion adicional.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat instruct.
-- Razonamiento y modo thinking (etiquetas think), desactivable por argumento del template.
-- Conversacion en arabe egipcio, idioma para el que fue ajustado el asistente original; el autor reporta que en evaluaciones ciegas las respuestas del modelo base se prefirieron a las de Gemma 4 E2B.
-- Ingles como segundo idioma soportado.
+- Generacion de texto conversacional multi-turno en arabe egipcio e ingles.
+- Memoria de conversaciones previas: en una prueba guionizada respondio 6 de 6 preguntas sobre una llamada anterior, frente a 5 de 6 con Gemma 4 E2B.
+- Razonamiento y comprension del lenguaje heredados del modelo base Gemma 4 E4B-it (no se detallan capacidades especificas en la model card).
 - Servido mediante API compatible con OpenAI a traves de `mlx_lm.server`.
-- Generacion por streaming, con primera frase emitida en 0,34 s (mediana) en el hardware de referencia.
-- No admite audio ni imagen: los codificadores correspondientes han sido eliminados.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Soporte de modo thinking del modelo base, desactivable con `--chat-template-args '{"enable_thinking": false}'`.
+- Sin capacidades de vision ni audio: los encoders correspondientes fueron eliminados.
+- No se documenta soporte de tool calling ni de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de voz local en arabe egipcio: es el caso para el que se construyo. El modelo se ejecuta junto a un modelo de speech-to-text y otro de text-to-speech en un Mac de 16 GB, con un pico de 4,85 GB que deja margen para el resto del pipeline sin entrar en swap.
-- Inferencia en Apple Silicon con memoria limitada: cualquier aplicacion que necesite un modelo de ~7.500 millones de parametros en un equipo de 16 GB puede usar este checkpoint, que ocupa 4,2 GB en disco y 4,85 GB de pico en memoria.
-- Servicio de chat con API compatible con OpenAI: `mlx_lm.server` expone el modelo como endpoint, lo que permite integrarlo en aplicaciones existentes que ya hablan el protocolo de OpenAI sin cambiar el cliente.
-- Prototipado rapido de conversacion en arabe: la velocidad de 42 tokens/s y la primera frase en 0,34 s hacen viable una experiencia de streaming fluida para pruebas de producto y demos.
-- Despliegue en portatiles para desarrollo offline: al ser un modelo local sin dependencia de red, sirve para entornos con conectividad restringida o requisitos de privacidad en los que los datos no pueden salir del equipo.
-- Base para experimentos de cuantizacion: el script de creacion documentado en la model card sirve como referencia reproducible para re-cuantizar otros checkpoints de MLX con mezcla de precisiones.
+- Asistente de voz local en Mac: es el caso de uso original. El modelo genera las respuestas de Shams en arabe egipcio junto a modelos de STT y TTS, cabiendo en 16 GB de RAM sin swap.
+- Chat conversacional offline con privacidad: al ejecutarse integramente en el dispositivo, ninguna conversacion sale a internet, lo que lo hace adecuado para entornos con requisitos de confidencialidad.
+- Aplicaciones en arabe egipcio: pocos modelos abiertos de este tamano tienen un rendimiento medido en dialecto egipcio; sirve para atencion al cliente o asistentes personales en esa variante.
+- Despliegue en portatiles Apple Silicon de gama media: con 4,85 GB de pico de memoria cabe en Macs de 16 GB junto a otras aplicaciones, y genera a 42 tokens/s en un M5.
+- Prototipado rapido con API OpenAI-compatible: `mlx_lm.server` expone el modelo como endpoint local para integrarlo en pipelines existentes sin cambiar el codigo cliente.
+- Evaluacion de cuantizacion: sirve como referencia para estudiar el impacto de bajar capas de 8 a 4 bits en calidad conversacional, aunque el autor advierte que no se ha medido en benchmarks.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Solo reporta mediciones de eficiencia en un Apple M5 con 16 GB y `mlx-lm` 0.32.2, comparando con el modelo de origen:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye mediciones de eficiencia en un Apple M5 con 16 GB y mlx-lm 0.32.2:
 
 | Metrica | Este modelo | `gemma-4-E4B-it-qat-4bit` |
 |---|---|---|
 | Tamano en disco | 4,2 GB | 6,8 GB |
 | Velocidad de generacion | 42 tokens/s | 27 tokens/s |
 | Memoria pico | 4,85 GB | 6,5 GB |
-| Primera frase en streaming (mediana) | 0,34 s | no disponible |
+| Primera frase en streaming | 0,34 s (mediana) | No disponible |
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+Ademas, en una prueba guionizada de memoria conversacional: 6 de 6 preguntas correctas frente a 5 de 6 con Gemma 4 E2B. En valoraciones ciegas de conversaciones en arabe egipcio, las respuestas del modelo fuente se prefirieron a las de Gemma 4 E2B; las de esta copia "se leen igual" pero no se valoraron por separado.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: 4,85 GB de pico medido en inferencia con `mlx-lm`; el checkpoint ocupa 4,2 GB en disco.
-- Hardware de referencia medido: Apple M5 con 16 GB de memoria unificada.
-- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4, M5 y variantes Pro/Max/Ultra), ya que el formato es MLX. No es compatible con CUDA.
-- Cabe en GPU de consumo: si, en cualquier Mac con al menos 8 GB de memoria unificada en teoria, aunque el autor lo valida en 16 GB para convivir con otros modelos del pipeline de voz.
-- Opciones de despliegue: `mlx-lm` (CLI `mlx_lm.generate` y servidor `mlx_lm.server` con API compatible con OpenAI). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato de pesos.
-- Latencia y throughput: 42 tokens/s de generacion y 0,34 s hasta la primera frase en streaming, medidos en M5 de 16 GB.
+- VRAM/RAM unificada: pico medido de 4,85 GB en inferencia; el repo ocupa 4,2 GB en disco.
+- Hardware objetivo: Macs con Apple Silicon (M1 o posteriores) y macOS 14 o superior, segun los requisitos del proyecto Shams.
+- Medicion de referencia: Apple M5 con 16 GB, 42 tokens/s y primera frase en 0,34 s (mediana).
+- No es compatible con GPU NVIDIA/AMD: el formato MLX es especifico de Apple Silicon.
+- Despliegue: `mlx-lm` (CLI `mlx_lm.generate` y servidor `mlx_lm.server` con API compatible con OpenAI). No se mencionan vLLM, llama.cpp ni Ollama.
+- Cabe en Macs de 16 GB junto a modelos de voz, que es precisamente el escenario para el que se creo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Tamano | Velocidad | Licencia |
-|---|---|---|---|---|---|---|
-| Este modelo (Gemma 4 E4B text 4-bit MLX) | 7.463.013.418 | no disponible | MLX safetensors 4-bit | 4,2 GB | 42 tok/s (M5) | apache-2.0 |
-| `mlx-community/gemma-4-E4B-it-qat-4bit` | no disponible | no disponible | MLX safetensors (FF a 8 bits) | 6,8 GB | 27 tok/s (M5) | apache-2.0 |
-| Gemma 4 E2B | no disponible | no disponible | no disponible | no disponible | no disponible | apache-2.0 |
+| Modelo | Tamano en disco | Velocidad | Memoria pico | Licencia | Notas |
+|---|---|---|---|---|---|
+| `mgazar/gemma-4-E4B-it-text-4bit-mlx` | 4,2 GB | 42 tokens/s | 4,85 GB | Apache 2.0 | Solo texto, 4 bits en todas las capas |
+| `mlx-community/gemma-4-E4B-it-qat-4bit` | 6,8 GB | 27 tokens/s | 6,5 GB | Apache 2.0 | Modelo fuente; feed-forward a 8 bits; incluye encoders |
+| Gemma 4 E2B | No disponible | No disponible | No disponible | Apache 2.0 (segun modelo base) | Peor memoria conversacional (5/6 frente a 6/6) |
 
-El modelo de origen es mas pesado y mas lento pero conserva las capas feed-forward a 8 bits, por lo que previsiblemente tiene mayor precision, aunque el autor no lo ha medido. Gemma 4 E2B es la alternativa mas pequena de la familia, preferida en las evaluaciones ciegas de arabe egipcio segun el autor, pero sin datos de tamano ni velocidad en la informacion disponible.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: no procesa audio ni imagen, ya que los codificadores fueron eliminados del checkpoint.
-- Posible perdida de precision por la re-cuantizacion de las capas feed-forward de 8 a 4 bits; el autor no ha medido el impacto en benchmarks.
-- No se han publicado evaluaciones de calidad (MMLU, HumanEval, GSM8K) de esta copia concreta.
-- El enfasis linguistico es el arabe egipcio y el ingles; el rendimiento en otras lenguas no esta documentado.
-- La longitud de contexto no se especifica en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0, permite uso comercial, pero conviene verificar los terminos del modelo base de Google (`google/gemma-4-E4B-it`) por si imponen condiciones adicionales.
-- Dependencia exclusiva del ecosistema MLX y de hardware Apple Silicon; no hay pesos GGUF ni compatibilidad con CUDA.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion comunitaria.
+- Solo texto: no acepta imagenes ni audio porque los encoders fueron eliminados.
+- La recuantizacion de las capas feed-forward de 8 a 4 bits puede costar precision; el autor lo advierte explicitamente y no lo ha medido.
+- No hay evaluacion en benchmarks estandar, por lo que el impacto real en calidad es desconocido.
+- El rendimiento en arabe egipcio esta respaldado solo por una prueba guionizada de 6 preguntas y valoraciones ciegas no cuantificadas.
+- Cobertura linguistica limitada a arabe e ingles segun la model card.
+- Exclusivo para Apple Silicon con MLX: no se puede desplegar en CUDA ni en CPU generica sin conversion.
+- Riesgo de alucinacion inherente a modelos de este tamano; no se documentan mitigaciones.
+- Sesgos no documentados en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero hereda las condiciones del modelo base de Google.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mgazar/gemma-4-E4B-it-text-4bit-mlx
+- Hugging Face: https://huggingface.co/mgazar/gemma-4-E4B-it-text-4bit-mlx
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Checkpoint de origen de la cuantizacion: https://huggingface.co/mlx-community/gemma-4-E4B-it-qat-4bit
-- Libreria `mlx-lm`: https://github.com/ml-explore/mlx-lm
-- Documentacion de MLX: https://ml-explore.github.io/mlx/
+- Modelo fuente de la cuantizacion: https://huggingface.co/mlx-community/gemma-4-E4B-it-qat-4bit
+- Proyecto Shams para Mac: https://huggingface.co/mgazar/shams-mac
+- Script de instalacion de Shams: https://huggingface.co/mgazar/shams-mac/resolve/main/install.sh

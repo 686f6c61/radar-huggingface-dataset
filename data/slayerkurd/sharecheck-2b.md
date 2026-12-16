@@ -2,99 +2,113 @@
 
 ## Resumen
 
-ShareCheck 2B es un modelo derivado de Qwen3.5-2B, publicado por el usuario slayerkurd en Hugging Face, especializado en una tarea muy concreta: clasificar los números que aparecen en quejas públicas de reembolso y en borradores de soporte privado, asignándoles un rol de visibilidad (`keep`, `ref` o `hide`) según el contexto. No es un modelo de propósito general, sino un afinado con LoRA (rango 32, alpha 64) sobre el modelo base, fusionado en pesos BF16, que se emplea con decodificación restringida para emitir una etiqueta por cada span numérico detectado de forma determinista.
+ShareCheck-2B es un modelo de clasificación de texto en inglés, hindi e hinglish desarrollado por el usuario slayerkurd, afinado mediante LoRA sobre Qwen/Qwen3.5-2B. Su tarea concreta es etiquetar cada número presente en un borrador de reclamación o queja (identificadores de pedido, importes, códigos de acceso, tickets de soporte) para decidir qué cifras deben mostrarse a cada audiencia: un post público no necesita ningún identificador, un agente de soporte verificado puede necesitar el ID del autor, y nadie debería ver códigos de inicio de sesión.
 
-El problema que aborda es la fuga de datos en textos de atención al cliente: códigos de acceso, identificadores de pago, números de contacto o referencias ajenas que no deberían mostrarse en una publicación pública o en un canal de comercio. El modelo propone una etiqueta por número y deja la decisión final al redactor, sin publicar automáticamente nada. Está pensado para inglés, hindi en Devanagari e hinglish romanizado.
+El modelo resuelve un problema de privacidad cotidiano: antes de copiar una queja en un formulario o red social, el usuario debe decidir qué números ocultar. ShareCheck funciona en local, no contacta con el comercio y solo asigna etiquetas; el código local se encarga de renderizar los números originales. La relevancia actual radica en que es un ejemplo de modelo pequeño (2B) especializado en una tarea de seguridad de datos con evaluación sintética reproducible, aunque con métricas modestas que exigen revisión humana.
 
-Es relevante por su enfoque de privacidad aplicada y por su tamaño contenido (1.880 millones de parámetros), que permite ejecución local. Sin embargo, sus propios datos de evaluación muestran que aceptar sus sugerencias de forma automática seguiría exponiendo valores privados en 15 borradores públicos y 62 de comercio, por lo que debe usarse exclusivamente como ayuda a la revisión.
+El checkpoint se publica en safetensors con pesos BF16 y el adaptador LoRA ya fusionado, bajo licencia Apache 2.0, con 25 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer generativo (derivado de Qwen3.5-2B), adaptado con LoRA rango 32 y fusionado; decodificación restringida para la tarea |
-| Parámetros totales | 1.881.825.088 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3.5, tipo text-generation) con adaptador LoRA fusionado |
+| Parametros totales | No disponible (el recuento de parámetros del repo está sin verificar; no se infiere del tamaño de pesos) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en BF16 safetensors) |
-| Idiomas soportados | Inglés (en), hindi (hi), hinglish romanizado |
+| Tipos de cuantizacion | No disponible (el autor indica pesos BF16 con adaptador fusionado; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (en), hindi (hi) e hinglish (tag declarado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (BF16), librería transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-2B (revisión `15852e8c16360a2fea060d615a32b45270f8a8fc`) y se obtiene fusionando un adaptador LoRA de rango 32 con alpha 64 generado mediante Adaption AutoScientist. Se excluye la pila de visión del modelo base, por lo que es estrictamente texto. Los módulos objetivo del adaptador son `k_proj`, `up_proj`, `o_proj`, `q_proj`, `down_proj`, `v_proj` y `gate_proj`. El entrenamiento consistió en 1 iteración, 4 épocas, learning rate de 1e-05, schedule coseno y 84 pasos de optimizador.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer decoder-only de la familia Qwen3.5, y se afina con LoRA sobre una tarea de clasificación de números en contexto. El adaptador se fusiona en los pesos BF16 finales, de modo que la inferencia se realiza con un único checkpoint de transformers sin cargar adaptadores separados. La model card indica que el modelo solo asigna etiquetas por posición (por ejemplo, `ref` para el identificador necesario y `keep` para importes que deben conservarse); la generación libre de texto queda fuera de la evaluación.
 
-Los datos de entrenamiento son 3.096 borradores sintéticos generados con asistencia de IA, sin registros reales de clientes. En el piloto, Adaption corrigió 15 etiquetas débiles e introdujo dos errores; solo 38 filas de pares completos y verificados usaron las etiquetas de la plataforma. Se añadieron 144 ejemplos para corregir fallos de ambigüedad y de selección de orden. El JSONL supervisado final tiene SHA-256 `1eeafb0d7c399f083d884bb33ff9b75d6563116dfc4d34b4361b5f2d78341727`. Un hallazgo relevante: los 28 borradores iniciales con cinco números contenían tanto una referencia relevante como otro valor privado, por lo que se añadió una segunda colección de 1.224 borradores pareados (incluyendo 113 excepciones de cinco números) y una evaluación separada con 18 contraejemplos a ese atajo.
-
-La inferencia se realiza con decodificación restringida: el código extrae los spans numéricos con una expresión regular y el modelo emite una etiqueta por cada uno, en orden. La fusión a BF16 cambió 1 de 18 predicciones de diagnóstico; se verificaron las 18 salidas tras recargar los pesos guardados.
+El entrenamiento se apoya en datos sintéticos. Se mencionan tres conjuntos: 1.728 borradores originales (usados por la variante Lite), 11.088 borradores de tercera ronda (usados por el perceptrón emparejado) y un conjunto de selección de 72 borradores nuevos, más una comprobación separada con 36 mensajes originales y sus 36 copias con identificadores alterados. No se documentan número total de tokens, composición del dataset, RLHF ni DPO. La innovación destacable no es arquitectónica sino de evaluación: el autor publica comparativas contra línea base Qwen3.5-2B, reglas de palabras clave, un perceptrón emparejado y versiones anteriores (V2, V3) del propio modelo, con intervalos de confianza por remuestreo de pares.
 
 ## Capacidades
 
-- Clasificación de spans numéricos en textos cortos de quejas y borradores de soporte, asignando uno de tres roles: `keep`, `ref` o `hide`.
-- Extracción determinista de números, incluidos precios agrupados con separadores (`1,299`, `1.299`).
-- Soporte multilingüe limitado a inglés, hindi en Devanagari e hinglish romanizado.
-- Generación de texto subyacente (modelo causal), aunque en la práctica se usa con decodificación restringida para la tarea de etiquetado.
-- No soporta tool calling, function calling ni razonamiento multi-paso de agentes.
-- No dispone de visión, audio ni modo de razonamiento explícito (etiquetas think desactivadas en el ejemplo de inferencia).
-- No identifica nombres, direcciones de correo, todos los detalles de pago, números escritos con palabras ni todas las convenciones de puntuación.
+- Clasificación de números en borradores de queja en inglés, hindi e hinglish, asignando etiquetas por posición (identificador de referencia, importe a conservar, código a ocultar, etc.).
+- Diferenciación de roles para las mismas cifras: un mismo número puede ser un código de inicio de sesión o un ticket de soporte según el contexto.
+- Soporte multilingüe limitado a inglés, hindi e hinglish.
+- Inferencia local sin llamadas remotas, con servidor loopback incluido en el código fuente.
+- Plantilla de chat propia con modo de pensamiento desactivado, decodificación greedy y token permitido por posición.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Revisión previa a la publicación de quejas de reembolso: el modelo etiqueta cada número del texto para que el redactor decida qué ocultar antes de publicar en un foro o red social de consumidores.
-- Borradores de soporte para comercios: distingue la referencia de pedido o ticket (`ref`) que el comercio sí debe ver de códigos de acceso o identificadores de pago que deben ocultarse (`hide`).
-- Moderación asistida en plataformas de atención al cliente: se integra como paso de previsualización que resalta números potencialmente sensibles antes de que un agente envíe un mensaje.
-- Formación de agentes de soporte: sirve como ejemplo didáctico de qué datos numéricos son seguros en cada canal, mostrando las tres categorías de rol.
-- Investigación sobre privacidad en texto: útil como caso de estudio de clasificación de entidades numéricas con datos sintéticos y evaluación de atajos.
-- Filtrado en pipelines de datos: puede emplearse para marcar borradores que contengan identificadores antes de almacenarlos o exportarlos, siempre con revisión humana posterior.
-- Prototipado local en entornos con requisitos de privacidad: al ejecutarse en local con safetensors y transformers, permite probar el flujo sin enviar textos a servicios externos.
+- Redacción de reclamaciones de reembolso: el modelo etiqueta los IDs de pedido y los importes en un borrador antes de que el usuario lo copie en un formulario, de modo que el sistema oculta los identificadores que no corresponden a la audiencia.
+- Publicación de quejas en redes sociales: el modelo distingue qué números deben eliminarse de un post público (ningún ID de pedido ni código de acceso) y qué importes pueden mantenerse.
+- Atención al cliente con agente verificado: el modelo identifica el ID del autor que el agente necesita para tramitar la incidencia, evitando exponer IDs de terceros (por ejemplo, el pedido de un familiar).
+- Filtrado previo en formularios de soporte: integrado en una app de soporte, el modelo etiqueta los números de un mensaje entrante y la capa local decide qué mostrar u ocultar antes de enviarlo al comercio.
+- Revisión de borradores en hinglish: usuarios que mezclan hindi e inglés en sus reclamaciones obtienen etiquetado específico para ese registro lingüístico, que las reglas de palabras clave no cubren bien.
+- Auditoría de privacidad en pipelines de datos sintéticos: el modelo sirve como componente de etiquetado para verificar que los conjuntos de prueba no filtran identificadores entre audiencias.
+- Prototipado de asistentes de privacidad en local: al ejecutarse sin conexión y con pesos BF16 de 2B, permite probar flujos de ocultación de datos en entornos sin acceso a la nube.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | ShareCheck 2B | Qwen3.5-2B (base) |
-|---|---|---|
-| Borradores con todos los roles correctos (192 borradores sintéticos retenidos) | 116 | 20 |
-| Mejora absoluta | +50,00 puntos porcentuales | — |
-| Borradores públicos con valor privado expuesto al aceptar automáticamente | 15 | No disponible |
-| Borradores de comercio con valor privado expuesto al aceptar automáticamente | 62 | No disponible |
+Los datos publicados por el autor corresponden a pruebas sintéticas propias, no a benchmarks estándar (MMLU, HumanEval, GSM8K). Se reproducen a continuación.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La evaluación es sintética, con familias de plantillas repetidas y sin validación humana independiente ni en despliegue real.
+Prueba de selección de 72 borradores nuevos (un número incorrecto invalida el borrador; un par solo pasa si ambos borradores pasan; las exposiciones cuentan borradores en los que aceptar todas las sugerencias revelaría al menos un número inapropiado):
+
+| Metodo | Borradores exactos | Pares exactos | Exposiciones publicas | Exposiciones soporte |
+|---|---:|---:|---:|---:|
+| Qwen3.5-2B | 1/72 | 0/36 | 30 | 50 |
+| Keywords | 16/72 | 6/36 | 3 | 34 |
+| Matched perceptron | 33/72 | 8/36 | 2 | 18 |
+| ShareCheck V2 | 33/72 | 8/36 | 10 | 23 |
+| ShareCheck V3 | 56/72 | 24/36 | 1 | 9 |
+| V3 con revision Lite | 28/72 | 8/36 | 0 | 6 |
+
+Benchmark anterior sobre 192 borradores originales (comprobación de regresión, no se agrupa con la prueba nueva): Qwen3.5-2B 20/192, ShareCheck V2 116/192, ShareCheck V3 136/192.
+
+Comprobación separada tras la selección (36 mensajes originales y 36 copias con identificadores alterados): V3 etiquetó correctamente todos los números en 30/36 originales y en ambas versiones en 29/36 pares; su recomendación cambió en 3/36 pares; hubo 2 borradores públicos y 2 de soporte con exposición potencial sobre los 72 mensajes.
+
+La mejora de V3 frente a V2 en corrección por borrador completo es de +31,9 puntos, con intervalo del 95 % de +20,8 a +43,1 puntos tras remuestrear los 36 pares; 25 borradores mejoraron y 2 empeoraron. La regla Lite de revisión retiene las discrepancias y además retiene 44 de 166 números útiles para soporte en esta prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 4 GB para los pesos (1.880 millones de parámetros × 2 bytes), más overhead de activaciones y tokenizer; con cuantización a 8 bits bajaría a unos 2 GB y a 4 bits a unos 1 GB, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16; una RTX 3060, RTX 4060 o superior es suficiente. Para mayor throughput, A100 o H100.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en BF16; en 4-6 GB requeriría cuantización.
-- Opciones de despliegue: transformers con safetensors (método documentado por el autor); llama.cpp, Ollama o vLLM no están documentados para este modelo, pero al ser un transformer estándar podrían adaptarse convirtiendo los pesos.
-- Latencia y throughput: no disponibles. El autor menciona que la extracción de números y el renderizado son deterministas y que la tarea del modelo es solo la selección de rol.
+- VRAM estimada para inferencia en BF16: no disponible de forma explícita; el tamaño del repositorio es de 7,5 GB, lo que da una referencia del orden de magnitud de los pesos almacenados.
+- GPU recomendadas: no disponibles en la documentación; por el tamaño de repositorio, cabría esperar ejecución en GPU de consumo con suficiente VRAM, pero el autor no publica requisitos.
+- Cabe en GPU de consumo: no confirmado; el autor menciona ejecución en Kaggle y en local con Python 3.11.
+- Opciones de despliegue: transformers con safetensors y `local_files_only=True`, más un servidor local loopback incluido en el código fuente (`run_local.py`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ShareCheck 2B | 1.880 M | No disponible | Clasificación de roles numéricos en quejas | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen3.5-2B (base) | ~2.000 M | No disponible | Generación de texto general | Apache 2.0 | Hugging Face |
-| Modelos de clasificación de entidades (NER) genéricos | Variable | Variable | Detección de entidades, no roles de visibilidad | Variable | Variable |
+| ShareCheck-2B (V3) | No disponible (base 2B) | No disponible | 56/72 borradores exactos; 24/36 pares | Apache 2.0 | Hugging Face, 25 descargas |
+| Qwen3.5-2B (base) | 2B (según nombre del modelo) | No disponible | 1/72 borradores exactos; 0/36 pares | No disponible en la información | Hugging Face (Qwen/Qwen3.5-2B) |
+| ShareCheck V2 | No disponible (base 2B) | No disponible | 33/72 borradores exactos; 8/36 pares | Apache 2.0 | Revisión original en Hugging Face |
+| Reglas de palabras clave | No aplica | No aplica | 16/72 borradores exactos; 6/36 pares | No aplica | Implementación propia del autor |
+| Perceptrón emparejado | No aplica | No aplica | 33/72 borradores exactos; 8/36 pares | No aplica | Implementación propia del autor |
 
-La comparación directa con alternativas específicas no está disponible en la información proporcionada. El modelo base Qwen3.5-2B es el referente inmediato: ShareCheck lo supera en la tarea concreta (+50 puntos porcentuales en borradores con todos los roles correctos) a costa de perder generalidad.
+No se dispone de comparativas con otros modelos de clasificación de privacidad de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Aceptar automáticamente las sugerencias expone valores privados en 15 borradores públicos y 62 de comercio según la propia evaluación del autor; nunca debe publicarse el resultado sin revisión humana.
-- El modelo puede exponer códigos, números de otras personas o identificadores, y también ocultar información útil.
-- No identifica nombres, direcciones de correo, todos los detalles de pago, números escritos con palabras ni todas las convenciones de puntuación.
-- No puede autenticar al destinatario de un mensaje.
-- Al ser un modelo generativo usado con decodificación restringida, una respuesta sin restricciones puede no seguir la política de etiquetado.
-- La evaluación es sintética, con plantillas repetidas y sin validación humana independiente ni en despliegue real; los recuentos no establecen fiabilidad en el mundo real.
-- Riesgo de alucinación inherente al modelo base generativo, mitigado parcialmente por la decodificación restringida.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías de exactitud; el uso en producción requiere validación propia.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica ausencia de validación por parte de la comunidad.
+- Rendimiento limitado: incluso la mejor versión acierta 56 de 72 borradores y 24 de 36 pares; aceptar todas las sugerencias sin revisión causaría exposiciones incorrectas en 1 borrador público y 9 de soporte.
+- La revisión humana es esencial según el propio autor; el modelo no debe usarse como única barrera de privacidad.
+- Los resultados provienen de datos sintéticos con revisión asistida por IA; no se han medido resultados con clientes reales.
+- La prueba de selección de 72 borradores se usó una sola vez para elegir la versión y no puede estimar de forma independiente el rendimiento tras la selección.
+- El benchmark anterior de 192 borradores guió el desarrollo, por lo que es una comprobación de regresión y no una medida independiente.
+- La regla Lite de revisión retiene 44 de 166 números útiles para soporte, lo que reduce la utilidad práctica en ese escenario.
+- El modelo solo asigna etiquetas; no genera texto libre ni importes de reemplazo. La generación directa queda fuera de la evaluación.
+- Idiomas limitados a inglés, hindi e hinglish; no se documenta soporte para castellano ni otros idiomas.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no evaluado en la documentación; el modo de evaluación restringe la salida a etiquetas por posición.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso; no se documentan restricciones adicionales.
+- El recuento de parámetros del repositorio está sin verificar y el tamaño de pesos (7,5 GB) no debe usarse para inferir el número de parámetros ni la VRAM necesaria.
+- La model card advierte de que el modelo no contacta con el comercio y funciona en local; cualquier integración remota queda fuera del diseño documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/slayerkurd/ShareCheck-2B
-- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Demo offline (HTML): https://huggingface.co/slayerkurd/ShareCheck-2B/resolve/main/ShareCheck.html?download=true
-- Evaluación con 135 pares: https://huggingface.co/slayerkurd/ShareCheck-2B/resolve/main/Results.html?download=true
-- Código fuente y tests: https://huggingface.co/slayerkurd/ShareCheck-2B/resolve/main/ShareCheck-source.zip?download=true
+- Recorrido de 90 segundos (Brief.html): https://huggingface.co/slayerkurd/ShareCheck-2B/resolve/main/Brief.html?download=true
+- Revisor interactivo (ShareCheck.html): https://huggingface.co/slayerkurd/ShareCheck-2B/resolve/main/ShareCheck.html?download=true
+- Inspección de pares (Progress.html): https://huggingface.co/slayerkurd/ShareCheck-2B/resolve/main/Progress.html?download=true
+- Código fuente y pruebas (ShareCheck-source.zip): https://huggingface.co/slayerkurd/ShareCheck-2B/resolve/main/ShareCheck-source.zip?download=true
+- Revisión original de la versión V2: https://huggingface.co/slayerkurd/ShareCheck-2B/tree/3faed51df941c8614127ed101b375af62dd07811
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

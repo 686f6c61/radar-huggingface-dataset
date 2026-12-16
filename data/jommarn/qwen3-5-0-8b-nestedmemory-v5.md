@@ -2,61 +2,95 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-NestedMemory-v5 es un ajuste fino experimental del modelo Qwen/Qwen3.5-0.8B desarrollado por el usuario Jommarn. Su objetivo es dotar a un transformer pequeno de capacidad de memoria persistente a largo plazo sin recurrir a RAG: el modelo congelado se complementa con dos capas de memoria ("NestedMemoryLayers") insertadas tras las capas 10 y 18 del decodificador, que escriben hechos en sus propios pesos durante la conversacion y los recuperan posteriormente. Toda la escritura, consolidacion, olvido y reinicio se controla mediante compuertas neuronales aprendidas.
+Qwen3.5-0.8B-NestedMemory-v5 es un modelo experimental derivado de Qwen/Qwen3.5-0.8B (0,8 mil millones de parametros, congelado) al que se le han inyectado dos capas de memoria persistente llamadas NestedMemoryLayers, situadas despues de las capas 10 y 18 del decoder. Lo desarrolla el usuario Jommarn y esta publicado en Hugging Face bajo licencia Apache 2.0. La propuesta es un mecanismo de memoria a largo plazo sin RAG: el modelo escribe hechos en sus propios pesos durante la conversacion y los recupera en sesiones posteriores mediante compuertas neuronales aprendidas.
 
-La version v5 corrige el principal defecto de v4: la memoria ya no degrada la conversacion normal. Segun la comprobacion en entrenamiento (12 conversaciones), la precision en conocimiento general con memoria cargada pasa del 71% de v4 al 94% (base original: 89%), la fuga de valores recordados en respuestas no relacionadas baja del 17% al 0% y la recuperacion de hechos mejora (90% a mitad de conversacion, 83% al volver al final). El autor advierte que estas cifras son preliminares y provienen de una muestra reducida.
+El modelo resuelve un problema concreto: mantener informacion personal entre sesiones de chat sin depender de una base vectorial externa. La version v5 corrige el principal defecto de la v4, en la que la memoria interferia con la conversacion normal (fugas de valores recordados en respuestas no relacionadas); segun la model card, la tasa de fuga baja del 17 % al 0,6 % y la precision en conocimiento general con memoria cargada sube del 71 % al 97 %.
 
-El modelo esta pensado para investigacion sobre memoria en tiempo de inferencia (test-time memory) inspirada en Titans/Atlas y aprendizaje anidado. El repositorio pesa 1,6 GB y se distribuye bajo licencia Apache 2.0, con soporte declarado de tailandes e ingles.
+Es relevante ahora porque explora una linea de investigacion activa (memoria en test-time inspirada en Titans/Atlas y nested learning) aplicada a un modelo pequeno de 0,8B, con evaluaciones publicadas de recuperacion, fuga y simulacion de vida completa. El alcance es limitado: solo ingles y tailandes, y el propio autor reconoce que la simulacion de vida a 90 dias sigue lejos de resolverse (9,4 % de acierto global).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3.5-0.8B congelado) + dos NestedMemoryLayers inyectadas tras las capas 10 y 18 |
-| Parametros totales | No disponible (base de 0,8B mas dos capas de memoria; el autor no publica el recuento exacto) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen como state dict en bfloat16, `unified_nested_L18_v5_l10_blank.pt`) |
-| Idiomas soportados | Tailandes (th) e ingles (en) |
+| Arquitectura | Transformer (Qwen3.5-0.8B congelado) + dos NestedMemoryLayers inyectadas tras las capas 10 y 18 del decoder |
+| Parametros totales | 0,8B en el modelo base; parametros adicionales de las dos capas de memoria no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en bfloat16 como state dict completo) |
+| Idiomas soportados | tailandes (th), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | State dict de PyTorch (`.pt`), no safetensors ni GGUF |
+| Formato de pesos | State dict PyTorch (`unified_nested_L18_v5_l10_blank.pt`, 3,1 GB en el repo); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B con los pesos congelados y anade dos capas de memoria anidada ("nested"), una tras la capa 10 y otra tras la 18 del decodificador. Cada capa escribe hechos en sus propios pesos durante el chat y los lee despues; no hay recuperacion externa tipo RAG. Los controles de escritura, consolidacion, olvido y reinicio son compuertas neuronales aprendidas y se aplican conjuntamente a ambas capas.
+El modelo parte de Qwen3.5-0.8B con pesos congelados y anade dos capas de memoria anidada (NestedMemoryLayers) tras las capas 10 y 18 del decoder. Cada capa escribe hechos en sus propios pesos durante la interaccion y los lee posteriormente; el control de escritura, consolidacion, olvido y reinicio se gestiona mediante compuertas neuronales aprendidas, sin componentes de recuperacion externos (no hay RAG). Las operaciones de control (write, consolidate, forget, reset) se aplican a ambas capas de forma conjunta.
 
-El checkpoint publicado (`unified_nested_L18_v5_l10_blank.pt`) corresponde al paso 2000 de una ejecucion de 5000 pasos, detenida en torno al paso 2300 por limite de gasto en la nube. La capa de la 18 se inicializo a partir de v4_atlas y la capa de la 10 se entreno desde cero. La receta de entrenamiento incluye un 40% de episodios que plantean preguntas generales o de charla cotidiana con memoria personal cargada, exigiendo que la respuesta coincida con la del Qwen original (entropia cruzada mas KL sobre la respuesta completa, compuertas de lectura cerradas y penalizacion de verosimilitud si un valor recordado inicia la respuesta). Los datos de entrenamiento provienen de los datasets Jommarn/Thai-LifeSim-PersonalMemory, iapp/iapp_wiki_qa_squad, Muennighoff/babi y nayohan/multi_session_chat. La seleccion de checkpoint incluye una prueba de "charlar y volver" que mide recuperacion, precision general frente a la base y fuga.
+El entrenamiento de la v5 parte de la v4_atlas (memoria en la capa 18) como inicializacion en caliente y anade la capa 10 desde cero. El 40 % de los episodios de entrenamiento incluyen preguntas generales o de charla informal con la memoria personal cargada, y la respuesta debe coincidir con la respuesta completa del Qwen original (entropia cruzada mas KL sobre la respuesta completa, compuertas de lectura cerradas y penalizacion de "unlikelihood" si un valor recordado inicia la respuesta). La seleccion de checkpoint incluye una prueba de "charla y vuelve" que mide recuperacion, precision general frente al base y fuga. El mejor checkpoint es el paso 2000 de una ejecucion de 5000 pasos, detenida en torno al paso 2300 al agotarse el limite de gasto en la nube. Los datasets citados son Jommarn/Thai-LifeSim-PersonalMemory, iapp/iapp_wiki_qa_squad, Muennighoff/babi y nayohan/multi_session_chat.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en tailandes e ingles.
-- Memoria persistente en pesos: el modelo memoriza hechos proporcionados durante el chat (`memorize_text`) y los recupera en turnos posteriores.
-- Control explicito de la memoria: escritura, consolidacion, olvido por dias (`forget(days=1)`) y reinicio.
-- Preservacion de la conversacion normal: responde a preguntas generales sin que los hechos memorizados se filtren en la respuesta.
-- Recuperacion de hechos a mitad de conversacion (90% en la comprobacion preliminar) y al volver al final (83%).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto en tailandes e ingles con el modelo base Qwen3.5-0.8B congelado.
+- Memoria a largo plazo en test-time: escritura de hechos personales en los pesos de dos capas dedicadas y recuperacion en turnos y sesiones posteriores.
+- Control explicito de memoria mediante operaciones de write, consolidate, forget y reset aplicadas a ambas capas.
+- Recuperacion de hechos tras conversaciones intermedias sobre otros temas (protocolo "charla y vuelve": 71 % a mitad de conversacion, 70 % al final, frente a 0 % con la memoria borrada).
+- Preservacion de la conversacion normal: 97 % de acierto en conocimiento general con memoria cargada (92 % del Qwen original) y 0,6 % de fuga de valores recordados en respuestas no relacionadas.
+- Generalizacion fuera de distribucion a patrones de frase no vistos en entrenamiento: 58,0 % global en 600 items (frente a 48,2 % de la v4), con 0 % cuando la memoria esta borrada.
+- Capacidad de "nunca contado": 90 % de acierto al responder que no se ha dicho algo, frente al 100 % de la v4.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistentes personales con memoria de usuario: el modelo puede recordar datos como el nombre de una mascota o preferencias entre sesiones escribiendolos en sus pesos, sin necesidad de una base de datos vectorial externa.
-- Investigacion sobre memoria en tiempo de inferencia: sirve como banco de pruebas reproducible para estudiar capas de memoria anidadas frente a RAG en modelos pequenos.
-- Chatbots de dominio acotado en tailandes: con soporte nativo de ese idioma, puede gestionar conversaciones donde se acumulan hechos del cliente a lo largo de varios turnos.
-- Experimentos de olvido controlado: la funcion `forget(days=N)` permite estudiar politicas de retencion y caducidad de informacion en agentes conversacionales.
-- Prototipos de bajo coste: al partir de una base de 0,8B, es viable ejecutarlo en hardware modesto para validar ideas antes de escalar a modelos mayores.
-- Evaluacion de fuga de memoria: util para medir hasta que punto un hecho memorizado contamina respuestas no relacionadas, con metricas de fuga reportadas por el autor.
+- Asistentes personales con memoria entre sesiones: el modelo puede recordar el nombre de una mascota, una provincia o una ocupacion mencionados en una conversacion anterior y recuperarlos dias despues sin base de datos externa, gracias a las dos capas de memoria que escriben en pesos.
+- Prototipos de investigacion sobre memoria en test-time: sirve como banco de pruebas reproducible para estudiar escritura, consolidacion y olvido en modelos pequenos, con evaluaciones publicadas de recuperacion, fuga y OOD.
+- Chat de soporte con contexto de usuario persistente: al mantener hechos basicos del usuario entre sesiones (nombre, ocupacion), puede reducir la repeticion de preguntas en flujos de atencion multi-sesion, siempre que el dominio se limite a tailandes o ingles.
+- Evaluacion de mecanismos de olvido: la operacion `forget(days=N)` permite experimentar con politicas de caducidad de recuerdos en escenarios de privacidad o retencion de datos.
+- Investigacion en narrativa y simulacion de vida: el propio autor lo evalua con 19 vidas simuladas de 90 dias y unas 30 sesiones, un escenario util para estudiar coherencia de personajes a largo plazo.
+- Educacion e idiomas: al soportar tailandes e ingles, puede emplearse en tutoria conversacional que recuerde el progreso o los datos del estudiante entre sesiones.
+- Analisis de interferencia memoria-conversacion: util para medir y depurar fugas de informacion recordada en respuestas generales, un problema documentado y cuantificado en la model card.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son comprobaciones en entrenamiento (12 conversaciones, 20 elementos por prueba de memoria; ruido estimado de mas/menos 10-15 puntos) y no benchmarks estandar como MMLU o HumanEval.
+Los datos provienen de la model card del autor. "Wiped" indica el mismo modelo con la memoria reiniciada.
 
-| Metrica (chat y volver) | v4 (una capa) | v5 (L10+L18) |
+Charla y vuelta (40 conversaciones: se cuenta un hecho, 3-7 turnos sobre otros temas, se pregunta de nuevo):
+
+| Metrica | v4 | v5 |
 |---|---|---|
-| Precision en conocimiento general con memoria cargada | 71% (base 92%) | 94% (base 89%) |
-| Fuga de valor recordado en respuestas no relacionadas | 17% | 0% |
-| Recuerdo del hecho preguntado a mitad | 67% | 90% |
-| Recuerdo del hecho al volver al final | 60% | 83% |
+| Conocimiento general correcto con memoria cargada | 71 % (Qwen original 92 %) | 97 % (Qwen original 92 %) |
+| Fuga de valor recordado en respuestas no relacionadas | 17 % | 0,6 % |
+| Recuerdo a mitad de conversacion | 67 % | 71 % |
+| Recuerdo al volver al final | 60 % | 70 % (wiped 0 %) |
+| Igual, en chat continuo (hecho tambien en contexto) | 73 % / general 67 % | 73 % / general 93 % (base 93 %) |
 
-| Experimento fase B | Memoria | Score | Recuerdo al volver | A mitad | General (base 0,89) | Fuga |
+OOD, patrones de frase nunca usados en entrenamiento (600 items):
+
+| Tipo | v4_atlas_wide | v5 | v5 tras 3 sesiones | wiped |
+|---|---|---|---|---|
+| Cadena arbitraria | 82 % | 82 % | 77 % | 0 % |
+| Nombre de mascota (palabra real) | 60 % | 73 % | 62 % | 0 % |
+| Nombre extranjero | 32 % | 57 % | 44 % | 0 % |
+| Nombre, patron nuevo | 51 % | 56 % | 62 % | 0 % |
+| Numero | 63 % | 59 % | 47 % | 0 % |
+| Provincia | 30 % | 28 % | 33 % | 0 % |
+| Global | 48,2 % | 58,0 % | no disponible | 0 % |
+
+Dataset real de vida, protocolo corto (validacion, 222 preguntas):
+
+| Version | Global | Wiped | Nombre | Ocupacion | "Nunca contado" |
+|---|---|---|---|---|---|
+| v4_atlas_wide | 59,9 % | 2,3 % | 61 % | 91 % | 100 % |
+| v5 | 55,9 % | 2,3 % | 66 % | 84 % | 90 % |
+
+Simulacion de vida completa (19 vidas no vistas, 90 dias, ~30 sesiones):
+
+| Version | Global | Wiped | Nombre | Ocupacion |
+|---|---|---|---|---|
+| v4_atlas_wide | 8,2 % | 5,9 % | 0 % | 0 % |
+| v5 | 9,4 % | 5,9 % | 16 % | 37 % |
+
+Comparativa interna de experimentos de fase B (mejor checkpoint en entrenamiento):
+
+| Ejecucion | Memoria | Puntuacion | Recuerdo al volver | Mitad | General (base 0,89) | Fuga |
 |---|---|---|---|---|---|---|
 | v5 (L10+18) | 2 capas | 0,710 | 0,83 | 0,90 | 0,94 | 0 |
 | v4.1 + LoRA r16 (capas 19-23) | L18, 512 | 0,603 | 0,50 | 0,40 | 0,89 | 0 |
@@ -64,44 +98,47 @@ Los datos disponibles son comprobaciones en entrenamiento (12 conversaciones, 20
 | v5 3 capas (L6+12+18) | 3 capas | 0,590 | 0,50 | 0,50 | 0,97 | 0 |
 | v4.1 + dense recall loss | L18, 512 | 0,550 | 0,33 | 0,50 | 0,97 | 0 |
 
+Nota del autor: 20 items por prueba de memoria y 12 conversaciones por prueba de chat implican un ruido de mas o menos 10-15 puntos. El experimento con RL (GRPO) sobre v5 no mejoro el modelo y esta documentado pero no publicado.
+
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; al tratarse de una base de 0,8B en bfloat16 mas dos capas de memoria, el state dict completo ocupa aproximadamente 1,6 GB en disco, por lo que la inferencia en bf16 deberia caber en GPUs consumer con 4-8 GB de VRAM.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU consumer moderna (RTX 3060 o superior) deberia ser suficiente por el tamano del modelo.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del repositorio, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: el autor proporciona codigo Python basado en `QwenMemoryWrapper` y `ProjectConfig`, con carga via `torch.load` y `load_state_dict(strict=False)`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato `.pt` no es directamente compatible con esos runners sin conversion.
+- El state dict completo ocupa 3,1 GB en bfloat16 (modelo base de 0,8B mas las dos capas de memoria), por lo que la inferencia cabe con holgura en GPUs de consumo.
+- VRAM estimada: en torno a 2-3 GB en bfloat16 incluyendo overhead de contexto; no se publican cifras oficiales de cuantizacion porque no se distribuyen pesos GGUF ni safetensors cuantizados.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (RTX 3050, RTX 4060, RTX 4090) es suficiente; en datacenter, A100 o H100 no son necesarias para un modelo de este tamano.
+- Opciones de despliegue: la model card solo documenta la carga mediante PyTorch con `QwenMemoryWrapper` y `load_state_dict`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos (state dict `.pt` con capas personalizadas) no es directamente compatible con esos motores sin adaptacion.
 - Latencia y throughput: no disponibles.
+- Advertencia de tokenizer: con versiones recientes de `transformers` (por ejemplo 5.15), `AutoTokenizer` para Qwen3.5 puede dividir el texto tailandes de forma distinta al `tokenizer.json` propio de Qwen (17 frente a 9 tokens para la misma frase), degradando las respuestas en tailandes. La funcion `load_tokenizer()` de `Model/qwen_memory.py` detecta el problema y recurre a `PreTrainedTokenizerFast(tokenizer_file=tokenizer.json)`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria persistente | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-0.8B-NestedMemory-v5 | Base 0,8B + 2 capas | No disponible | Si, en pesos con compuertas | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | No | No disponible en la informacion | Hugging Face |
-| Qwen3.5-0.8B-NestedMemory-L18-v4 | Base 0,8B + 1 capa | No disponible | Si, una capa | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Memoria persistente | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.5-0.8B-NestedMemory-v5 | 0,8B + 2 capas de memoria | no disponible | Si (en pesos, dos capas) | th, en | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | No | no disponible | no disponible | Hugging Face |
+| Qwen3.5-0.8B con RAG externo | 0,8B | depende del retriever | Si (fuera del modelo) | th, en | Apache 2.0 | Requiere infraestructura adicional |
+| v4_atlas_wide (version anterior del mismo autor) | 0,8B + 1 capa de memoria | no disponible | Si (capa 18) | th, en | Apache 2.0 | No disponible como release independiente en la informacion |
 
-No se dispone de datos de benchmarks estandar para establecer comparaciones de rendimiento con alternativas de la misma categoria.
+El modelo no tiene comparables directos publicados con memoria en pesos a este tamano; la comparacion natural es con el Qwen3.5-0.8B base (sin memoria) y con enfoques de RAG externo. En las metricas del autor, la v5 supera a la v4 en recuperacion al volver (83 % frente a 42 % en la comparativa de fase B) y en preservacion de la charla normal.
 
 ## Limitaciones y advertencias
 
-- Las cifras de v5 son preliminares: provienen de una comprobacion en entrenamiento con 12 conversaciones, no de la evaluacion completa (600 elementos OOD, protocolo corto de life-dataset, simulacion de vida de 90 dias y prueba de 40 conversaciones), aun pendiente.
-- Simulacion de vida completa de 90 dias y unas 30 sesiones: aproximadamente 8% en v4, con 0% en nombres; se espera que persista en v5.
-- El modelo "delata" en ingles: el autor senala que solo responde en ingles en ciertos casos, y la QA parafraseada de Wikipedia en tailandes ronda el 0%.
-- Los valores largos pueden entrar en bucles de repeticion.
-- La respuesta a "nunca te lo he dicho" a veces es incorrecta; hay una fase de RL (GRPO) planificada pero no ejecutada.
-- El entrenamiento se detuvo en el paso 2300 de 5000 por limite de gasto, por lo que el checkpoint no esta completamente entrenado.
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados por el autor.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la falta de evaluacion completa desaconsejan su uso en produccion sin validacion propia.
-- El formato de pesos `.pt` requiere codigo especifico del autor; no hay integracion con runners estandar.
+- El modelo solo cubre tailandes e ingles; no hay soporte documentado para castellano ni otros idiomas.
+- La simulacion de vida completa a 90 dias sigue muy lejos de resolverse: 9,4 % global, 16 % en nombres y 37 % en ocupaciones, con 5,9 % incluso con la memoria borrada.
+- El conocimiento general con memoria cargada alcanza el 97 %, pero el propio autor senala errores de copia aproximada (por ejemplo, `ลูกชิ้น` -> `ลูกเล่น`).
+- La recuperacion OOD es desigual: 28 % en provincias y 47 % en numeros tras tres sesiones, frente a 82 % en cadenas arbitrarias.
+- El entrenamiento se detuvo en el paso ~2300 de 5000 por agotamiento del limite de gasto en la nube; el checkpoint publicado es el paso 2000.
+- El experimento de RL (GRPO) no mejoro el modelo, segun la propia model card.
+- El formato de pesos es un state dict `.pt` con modulos personalizados (`Model.qwen_memory`, `train_nested`), lo que exige el codigo del autor para cargarlo y complica su integracion en motores de inferencia estandar.
+- Riesgo de tokenizacion incorrecta del tailandes con versiones recientes de `transformers`, que degrada las respuestas en ese idioma.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la pipeline no esta declarada; se trata de un artefacto de investigacion sin validacion externa.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
+- Las metricas provienen exclusivamente del autor y tienen un ruido estimado de mas o menos 10-15 puntos en las pruebas de memoria y chat.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jommarn/Qwen3.5-0.8B-NestedMemory-v5
-- Version anterior v4: https://huggingface.co/Jommarn/Qwen3.5-0.8B-NestedMemory-L18-v4
-- Version v3: https://huggingface.co/Jommarn/Qwen3.5-0.8B-NestedMemory-L18-v3
-- Version v2: https://huggingface.co/Jommarn/Qwen3.5-0.8B-NestedMemory-L18-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Dataset Thai-LifeSim-PersonalMemory: https://huggingface.co/datasets/Jommarn/Thai-LifeSim-PersonalMemory
 - Dataset iapp_wiki_qa_squad: https://huggingface.co/datasets/iapp/iapp_wiki_qa_squad
-- Dataset bAbI: https://huggingface.co/datasets/Muennighoff/babi
+- Dataset babi: https://huggingface.co/datasets/Muennighoff/babi
 - Dataset multi_session_chat: https://huggingface.co/datasets/nayohan/multi_session_chat

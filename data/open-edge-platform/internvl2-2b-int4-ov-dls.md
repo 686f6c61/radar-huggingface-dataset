@@ -2,57 +2,51 @@
 
 ## Resumen
 
-InternVL2-2B INT4 (OpenVINO) es una distribucion optimizada del modelo vision-lenguaje InternVL2-2B de OpenGVLab, empaquetada por open-edge-platform (Intel) como representacion intermedia (IR) de OpenVINO con pesos comprimidos a INT4 mediante NNCF. El modelo resuelve la tarea de descripcion libre de contenido de video en lenguaje natural a partir de un prompt textual, orientada a casos de vigilancia urbana y analitica de trafico en el borde (edge).
+InternVL2-2B INT4 (OpenVINO) es una distribucion pre-cuantizada del modelo vision-lenguaje InternVL2-2B de OpenGVLab, empaquetada por open-edge-platform (Intel) como representacion intermedia (IR) de OpenVINO con pesos comprimidos en INT4 mediante NNCF. Su proposito es ejecutar inferencia multimodal de imagen-texto en hardware de borde (CPU y GPU Intel) sin necesidad de exportar ni cuantizar localmente, usando OpenVINO GenAI o Intel DLStreamer.
 
-La relevancia de esta variante reside en su eficiencia: el IR INT4 ocupa aproximadamente 1,44 GB, se ejecuta directamente con OpenVINO GenAI sin pasos adicionales de exportacion o cuantizacion local, y funciona tanto en CPU como en GPU (sin soporte de NPU). Esto lo hace adecuado para despliegues en hardware de consumo o equipos de borde donde no hay aceleradores de datacenter.
+El caso de uso principal documentado es la descripcion de video en entornos de ciudad inteligente: a partir de un flujo de camara de trafico y un prompt en lenguaje natural, el modelo genera subtitulos continuos sobre vehiculos, peatones y flujo circulatorio. El modelo base es un transformer multimodal de 2.000 millones de parametros con codificador visual y LLM de decodificacion; la version INT4 reduce el peso a aproximadamente 1,44 GB, lo que permite desplegarlo en equipos de borde.
 
-El modelo base InternVL2-2B es un transformer vision-lenguaje de 2 mil millones de parametros. Esta ficha se centra en la distribucion OpenVINO INT4 tal como se documenta en su model card, que incluye ejemplos de integracion con OpenVINO GenAI y con Intel DLStreamer para procesamiento de video en tiempo real.
+Es relevante porque demuestra un flujo completo de VLM de borde listo para produccion: pesos ya cuantizados, ejemplos funcionales con OpenVINO GenAI y DLStreamer, y licencia MIT, lo que facilita su evaluacion y reutilizacion en proyectos de analitica visual en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (InternVL2, base OpenGVLab) |
-| Parametros totales | 2B (modelo base InternVL2-2B) |
+| Arquitectura | Transformer multimodal (codificador visual + LLM decoder), modelo base InternVL2-2B |
+| Parametros totales | 2.000 millones (modelo base InternVL2-2B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (compresion de pesos con NNCF); solo se distribuye INT4 |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | INT4 (compresion de pesos con NNCF, IR de OpenVINO) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (INT4, pesos comprimidos por NNCF) |
-| Framework de inferencia | OpenVINO GenAI |
-| Hardware soportado | CPU y GPU (NPU no soportado) |
-| Tamano del IR | ~1,44 GB |
-| Pipeline | image-text-to-text |
+| Formato de pesos | OpenVINO IR (INT4), libreria openvino |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es InternVL2-2B de OpenGVLab, un transformer vision-lenguaje que combina un codificador visual con un modelo de lenguaje para tareas de comprension imagen-texto. Esta distribucion concreta no reentrena el modelo: parte del build pre-cuantizado `OpenVINO/InternVL2-2B-int4-ov` y lo empaqueta como IR de OpenVINO con pesos comprimidos a INT4 mediante NNCF (Neural Network Compression Framework).
+El modelo es una adaptacion del InternVL2-2B de OpenGVLab, un VLM de arquitectura transformer que combina un codificador de vision con un modelo de lenguaje de decodificacion para tareas de comprension imagen-texto. La version distribuida aqui no se reentrena: se parte del checkpoint PyTorch original y se convierte a OpenVINO Intermediate Representation, comprimiendo los pesos a INT4 con NNCF (Neural Network Compression Framework) para reducir el tamano y acelerar la inferencia en CPU y GPU.
 
-No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF/DPO) ni innovaciones tecnicas especificas mas alla de la propia cuantizacion INT4 y la integracion con OpenVINO GenAI y DLStreamer. El flujo de uso documentado procesa fotogramas de video con un `FRAME_STRIDE` configurable (15 por defecto) y genera descripciones con un limite de tokens nuevos (40 por defecto en el ejemplo).
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base utilizo RLHF o DPO. La innovacion tecnica destacable de esta distribucion es el pipeline de cuantizacion y empaquetado: el modelo se descarga ya listo para OpenVINO GenAI y DLStreamer, sin pasos adicionales de exportacion o cuantizacion local. La inferencia se realiza sobre frames de video muestreados (el ejemplo usa un stride de 15 frames) y el modelo genera descripciones de texto libre condicionadas por un prompt.
 
 ## Capacidades
 
-- Descripcion libre de contenido de video e imagen a partir de un prompt en lenguaje natural.
-- Generacion de texto descriptivo sobre vehiculos, peatones y flujo de trafico.
-- Respuesta a preguntas visuales (visual question answering) sobre fotogramas de camara.
-- Procesamiento de secuencias de video con generacion periodica de subtitulos superpuestos.
-- Inferencia en CPU y GPU mediante OpenVINO GenAI.
-- Integracion con Intel DLStreamer para pipelines de video.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de audio: no disponible.
+- Generacion de descripciones de texto libre a partir de imagenes y frames de video.
+- Respuesta a prompts en lenguaje natural sobre el contenido visual (preguntas visuales abiertas).
+- Descripcion de escenas urbanas: vehiculos, peatones, flujo de trafico y actividad en calles.
+- Procesamiento de video mediante muestreo de frames y generacion periodica de subtitulos.
+- Integracion con OpenVINO GenAI (API `VLMPipeline`) y con Intel DLStreamer para pipelines de video.
+- Ejecucion en CPU y GPU Intel (NPU no soportado).
+- Soporte de tool calling, agentes, razonamiento multi-paso, modo thinking, audio y vision avanzada: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles segun la model card.
 
 ## Casos de uso
 
-- Vigilancia de ciudad inteligente: el modelo procesa el stream de una camara de trafico y genera descripciones continuas de vehiculos, peatones y flujo circulatorio, aprovechando su bajo coste computacional en INT4 para ejecucion en el borde.
-- Triaje y monitorizacion de incidentes: analisis automatico de escenas callejeras para detectar y describir eventos anormales, con el modelo generando texto que un operador puede revisar.
-- Analitica de trafico: registro multimodal de densidad de vehiculos, flujo de peatones y actividad en pasos de cebra mediante descripciones periodicas de fotogramas.
-- Asistencia a operadores: preguntas y respuestas visuales conversacionales sobre feeds de camara en directo, usando el modelo como capa de comprension de la escena.
-- Subtitulado automatico de video: superposicion de leyendas descriptivas sobre los fotogramas (como en el ejemplo `openvino_sample.py`) para revision humana o archivo.
-- Despliegue en hardware de consumo o borde: al ocupar ~1,44 GB en INT4 y funcionar en CPU/GPU sin NPU, encaja en equipos sin aceleradores de datacenter.
-- Prototipado rapido de pipelines VLM: el IR se descarga y ejecuta directamente con OpenVINO GenAI sin exportacion ni cuantizacion local, lo que acelera la puesta en marcha.
+- Vigilancia urbana en tiempo real: el modelo procesa frames de camaras de trafico y genera subtitulos continuos sobre vehiculos y peatones, adecuado para despliegue en equipos de borde con GPU o CPU Intel gracias a su peso INT4 de 1,44 GB.
+- Triaje de incidentes: ante una escena anomala en la calle, el modelo produce una descripcion textual automatica que puede alimentar sistemas de alerta y monitorizacion de eventos.
+- Analisis de trafico: registro multimodal de densidad de vehiculos, flujo de peatones y actividad en pasos de cebra, integrable en pipelines de DLStreamer.
+- Asistencia a operadores: preguntas visuales en lenguaje natural sobre feeds de camara en directo, con respuestas generadas por el VLM.
+- Pipelines de video con DLStreamer: superposicion de subtitulos generados por el modelo sobre los frames del video, como muestra el ejemplo incluido.
+- Prototipado de VLM en borde: evaluacion rapida de un modelo vision-lenguaje pre-cuantizado sin necesidad de exportar pesos ni configurar cuantizacion, util para validar casos de uso antes de escalar.
+- Documentacion automatica de escenas: generacion de descripciones textuales de clips de video para indexacion o archivo.
 
 ## Benchmarks y rendimiento
 
@@ -60,39 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el IR INT4 ocupa ~1,44 GB; el consumo en GPU sera algo superior por buffers de activacion y cache, aunque no se especifica cifra exacta.
-- Hardware soportado: CPU y GPU (NPU explicitamente no soportado).
-- GPU recomendadas: no se detallan modelos concretos; al ser un modelo de 2B en INT4, es plausible en GPUs de consumo, pero la model card no lo confirma.
-- Cabida en GPU de consumo: probable por tamano, pero no confirmado en la informacion disponible.
-- Opciones de despliegue: OpenVINO GenAI (`VLMPipeline`), Intel DLStreamer; se menciona `CACHE_DIR` para cache en GPU.
-- Latencia y throughput: no disponibles. El ejemplo usa `FRAME_STRIDE = 15` y `max_new_tokens = 40`, lo que sugiere procesamiento por muestreo de fotogramas mas que por fotograma completo.
+- VRAM/RAM estimada: el IR INT4 ocupa aproximadamente 1,44 GB, por lo que la huella de memoria es reducida y apta para equipos de borde.
+- Dispositivos soportados: CPU y GPU Intel; NPU no soportado.
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; el ejemplo usa `DEVICE = "GPU"` con OpenVINO, lo que apunta a GPU integradas o discretas Intel compatibles con OpenVINO.
+- Cabe en GPU consumer: si, en GPU Intel compatibles con OpenVINO; no hay datos sobre GPU NVIDIA en esta distribucion.
+- Opciones de despliegue: OpenVINO GenAI (`VLMPipeline`) e Intel DLStreamer; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el ejemplo configura `max_new_tokens = 40` y muestrea frames con stride de 15, pero no se publican cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| InternVL2-2B INT4 (OpenVINO) | 2B | no disponible | OpenVINO IR INT4 | MIT | Esta distribucion; CPU/GPU, sin NPU |
-| InternVL2-2B (OpenGVLab) | 2B | no disponible | PyTorch/safetensors | no disponible en la informacion | Modelo base original |
-| OpenVINO/InternVL2-2B-int4-ov | 2B | no disponible | OpenVINO IR INT4 | no disponible en la informacion | Build pre-cuantizado del que parte esta distribucion |
+| InternVL2-2B INT4 (OpenVINO) | 2B | no disponible | OpenVINO IR INT4 | MIT | Hugging Face (open-edge-platform) |
+| InternVL2-2B (OpenGVLab) | 2B | no disponible | PyTorch (Transformers) | no disponible en la informacion | Hugging Face (OpenGVLab) |
+| OpenVINO/InternVL2-2B-int4-ov | 2B | no disponible | OpenVINO IR INT4 | no disponible en la informacion | Hugging Face (OpenVINO) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La diferencia principal de esta distribucion frente al modelo base es el formato pre-cuantizado para OpenVINO y los ejemplos de integracion con DLStreamer y OpenVINO GenAI; frente a la version de OpenVINO, anade el flujo de muestra para descripcion de video en ciudad inteligente.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se documentan otros idiomas.
-- No soporta NPU; limitado a CPU y GPU.
-- Solo se distribuye en INT4, lo que puede degradar la calidad respecto al modelo base en precision completa; no se aportan metricas de esa degradacion.
-- Riesgo de alucinacion inherente a los modelos vision-lenguaje: las descripciones de escenas pueden contener detalles no presentes en la imagen.
-- Sesgos conocidos del modelo base no documentados en la informacion disponible.
-- Longitud de contexto no especificada; el ejemplo limita la generacion a 40 tokens nuevos, lo que restringe descripciones largas.
-- Licencia MIT, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base InternVL2-2B de OpenGVLab, cuya licencia no se detalla aqui.
-- El ejemplo procesa un fotograma de cada 15 (`FRAME_STRIDE`), por lo que no analiza el video fotograma a fotograma.
-- Validado con un stack de desarrollo RC1 segun la model card; conviene revisar la matriz de soporte de dispositivos antes de desplegar.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- La cuantizacion INT4 puede degradar la calidad de las descripciones frente al modelo en precision completa; no se publican evaluaciones comparativas.
+- NPU no soportado: solo CPU y GPU Intel.
+- Riesgo de alucinacion inherente a los VLM al describir escenas visuales; las descripciones deben validarse en aplicaciones criticas.
+- No se documentan sesgos conocidos ni composicion del dataset de entrenamiento.
+- La licencia MIT permite uso comercial, pero se recomienda revisar la licencia del modelo base InternVL2-2B de OpenGVLab.
+- El ejemplo procesa frames con stride de 15 y `max_new_tokens = 40`, lo que limita la granularidad temporal y la longitud de las descripciones; para otros casos habra que ajustar estos parametros.
+- La validacion se realizo con un stack de desarrollo RC1; conviene verificar compatibilidad con versiones estables de OpenVINO GenAI y DLStreamer.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/open-edge-platform/internvl2-2B-int4-ov-dls
-- Modelo base: https://huggingface.co/OpenGVLab/InternVL2-2B
-- Build pre-cuantizado: https://huggingface.co/OpenVINO/InternVL2-2B-int4-ov
-- Documentacion OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
+- Modelo en Hugging Face: https://huggingface.co/open-edge-platform/internvl2-2B-int4-ov-dls
+- Repositorio de muestra: https://huggingface.co/open-edge-platform/internvl2-2B-int4-ov-dls-sample
+- Modelo base InternVL2-2B: https://huggingface.co/OpenGVLab/InternVL2-2B
+- Version INT4 de OpenVINO: https://huggingface.co/OpenVINO/InternVL2-2B-int4-ov
+- Guia de instalacion de OpenVINO GenAI: https://docs.openvino.ai/2026/get-started/install-openvino/install-openvino-genai.html
+- Guia de instalacion de DLStreamer en Ubuntu: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/install/install_guide_ubuntu.html
+- Documentacion de inferencia con OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
 - FFmpeg: https://ffmpeg.org/

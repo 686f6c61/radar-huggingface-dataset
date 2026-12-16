@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "JingwenGu/qwen3-4b-online-sft-pool2scaffold-continued",
+  "slug": "jingwengu-qwen3-4b-online-sft-pool2scaffold-continued",
+  "author": "JingwenGu",
+  "url": "https://huggingface.co/JingwenGu/qwen3-4b-online-sft-pool2scaffold-continued",
+  "created_at": "2026-12-08T12:03:10.000Z",
+  "updated_at": "2026-12-16T01:19:29.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 32191373118,
+  "storage_human": "32.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

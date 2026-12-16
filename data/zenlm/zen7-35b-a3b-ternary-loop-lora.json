@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen7-35b-a3b-ternary-loop-lora",
   "created_at": "2026-12-15T04:17:25.000Z",
-  "updated_at": "2026-12-15T04:17:35.000Z",
+  "updated_at": "2026-12-15T05:08:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,10 +17,11 @@
     "qwen4",
     "ternary",
     "looped-transformer",
+    "lora",
     "hanzo",
     "text-generation",
     "base_model:Qwen/Qwen4-35B-A3B",
-    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
     "region:us"
   ],
@@ -32,7 +33,7 @@
   "storage_bytes": 44592110,
   "storage_human": "45 MB",
   "context_length": null,
-  "base_model": "Qwen/Qwen4-35B-A3B",
+  "base_model": "zenlm/zen7-35b-a3b-mlx-3bit, Qwen/Qwen4-35B-A3B",
   "formats": [
     "mlx"
   ],

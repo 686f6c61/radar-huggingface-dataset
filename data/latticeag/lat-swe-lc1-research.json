@@ -5,7 +5,7 @@
   "author": "LatticeAG",
   "url": "https://huggingface.co/LatticeAG/LAT-SWE-LC1-research",
   "created_at": "2026-12-10T12:35:24.000Z",
-  "updated_at": "2026-12-15T13:24:33.000Z",
+  "updated_at": "2026-12-15T15:53:09.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -13,25 +13,21 @@
   "languages": [],
   "tags": [
     "safetensors",
-    "gguf",
-    "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
   "downloads_30d": 9,
   "trending_score": 0,
   "parameters": 8350921088,
   "parameters_human": "8.35B",
-  "storage_bytes": 124462005111,
+  "storage_bytes": 124462287768,
   "storage_human": "124.5 GB",
   "context_length": 1048576,
   "base_model": null,
   "formats": [
-    "gguf",
     "safetensors"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": true,
   "disabled": false,
   "removed": false,

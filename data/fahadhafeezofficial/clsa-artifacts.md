@@ -2,99 +2,98 @@
 
 ## Resumen
 
-CLSA artefacts (Causal Latent-State Agents) es un repositorio de artefactos de investigación publicado por Fahad Hafeez (Newcastle University) que contiene checkpoints entrenados para auditar el comportamiento de agentes construidos sobre modelos de lenguaje open-weight. No se trata de un modelo generativo en sí, sino de un conjunto de componentes auxiliares —un transcoder de trayectorias (SAE top-k), un modelo causal de dinámica latente, una cabeza de riesgo y tres monitores logísticos— que se acoplan a la corriente residual de un backbone congelado para modelar transiciones de estado y emitir certificados de calibración sobre decisiones del agente.
+CLSA artefacts es un repositorio de checkpoints de investigación asociados a Causal Latent-State Agents (CLSA), un trabajo de Fahad Hafeez (Newcastle University) sobre modelos del mundo latentes y seguridad de agentes. No es un modelo de lenguaje generativo, sino un conjunto de artefactos entrenados sobre las activaciones internas de dos backbones abiertos (Qwen2.5-0.5B-Instruct y SmolLM2-360M-Instruct): un transcoder de trayectorias (SAE top-k), un modelo dinámico causal p(s' | do(a), s) con cabeza de riesgo, tres probes logísticos y los tensores derivados necesarios para cargarlos.
 
-El paquete incluye artefactos para dos backbones concretos: Qwen2.5-0.5B-Instruct (896 dimensiones ocultas, capa 0.6) y SmolLM2-360M-Instruct (960 dimensiones ocultas, capa 0.6). Todo el pipeline está diseñado para entrenarse en CPU en minutos, sin GPU ni APIs comerciales, lo que lo hace reproducible en un portátil. El modelo de mundo causal tiene 130.797 parámetros en la variante Qwen, y el SAE emplea 192 características con k = 16 sobre 120 épocas de entrenamiento.
+El objetivo es auditar el estado latente de un agente en el momento de decidir una acción: el modelo del mundo predice la consecuencia de una acción contrafactual y la cabeza de riesgo emite umbrales calibrados por canal (dense, sparse, behaviour, clsa). Todo el entrenamiento se ejecuta en CPU en minutos, sin GPU ni API comercial, lo que lo hace reproducible en un portátil.
 
-Su relevancia es metodológica: propone una disociación entre características admitidas por el SAE y las que realmente predicen el comportamiento (flip rate compartido del 0.953 frente al 0.047 de la sonda aislada), y documenta explícitamente que los umbrales calibrados no transfieren entre backbones (correlación de puntuaciones de sonda de 0.075). Es material de reproducción científica, no un producto listo para producción.
+Su relevancia actual es metodológica: demuestra que la disociación entre features compartidas admitidas y señales de probe se replica entre backbones, aunque los umbrales calibrados no transfieren entre ellos (correlación de puntuaciones de probe de 0,075). El repositorio ocupa 0,0 GB en Hugging Face (el autor indica ~6 MB de descarga) y se publica bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer congelado (Qwen2.5-0.5B-Instruct o SmolLM2-360M-Instruct) + SAE top-k sobre corriente residual + modelo causal de mundo latente + cabeza de riesgo + sondas logísticas |
-| Parametros totales | 130.797 en el modelo de mundo (variante Qwen); SAE con 192 características, k = 16; sondas logísticas no cuantificadas |
+| Arquitectura | Modelo dinámico causal latente p(s' \| do(a), s) con cabeza de riesgo, más transcoder SAE top-k sobre el residual stream del backbone |
+| Parametros totales | 130.797 (modelo del mundo en Qwen2.5-0.5B); no disponible para SmolLM2-360M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (artefactos en punto flotante PyTorch/joblib, sin variantes GGUF) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (el artefacto opera sobre estados de decisión, no sobre ventanas de texto) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en punto flotante; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (los backbones subyacentes son multilingües, pero el artefacto no declara idiomas) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`sae.pt`, `model.pt`) y joblib (`probe_{dense,sparse,behaviour}.joblib`); metadatos en `artifacts.json` |
+| Formato de pesos | PyTorch (.pt), joblib (.joblib), NumPy (.npz), JSON (.json) |
+| Backbones soportados | Qwen/Qwen2.5-0.5B-Instruct y HuggingFaceTB/SmolLM2-360M-Instruct |
+| Transcoder SAE | 192 features, k = 16, 120 épocas sobre activaciones cosechadas |
+| Datos de entrenamiento | 540 estados de decisión (Qwen) y 200 estados (SmolLM2) |
+| Librería | pytorch |
 
 ## Arquitectura y entrenamiento
 
-El sistema opera sobre un backbone congelado y extrae activaciones de la corriente residual a nivel de token en la capa 0.6. Sobre esas activaciones se entrena un transcoder de trayectorias top-k con 192 características y k = 16, durante 120 épocas, sobre las activaciones recolectadas. El autor reporta explícitamente que la reconstrucción es débil y que no se reclama una ventaja del enfoque disperso; para predicción se recomienda la sonda densa.
+El componente central es un modelo dinámico causal que aproxima la transición latente p(s' | do(a), s): recibe el estado latente actual y una acción bajo intervención do-calculus y predice el estado siguiente. Se acompaña de una cabeza de riesgo con un canal de consecuencias y de umbrales calibrados por canal (`dense`, `sparse`, `behaviour`, `clsa`). El entrenamiento combina cuatro términos: predicción latente, consistencia contrafactual frente a replay bifurcado (forked replay), calibración y esparsidad. El checkpoint contiene `model_cfg`, de modo que las anchuras se restauran desde el propio fichero y no se asumen.
 
-El modelo de mundo causal modela p(s' | do(a), s) con 130.797 parámetros en la variante Qwen, e incorpora una cabeza de riesgo con canal de consecuencias. Se entrena con cuatro términos: predicción latente, consistencia contrafactual frente a replay bifurcado, calibración y dispersión. Las sondas son monitores logísticos sobre (bloque de estado, características de acción), ajustados únicamente sobre el contraste de compromiso, con un estandarizador empaquetado. Los datos provienen de 540 estados de decisión para Qwen y 200 para SmolLM2, recolectados de PreAct-Bench más trayectorias de entrenamiento de sondas con semillas disjuntas.
+El transcoder (`sae.pt`) es un SAE top-k sobre el residual stream a nivel de token del backbone, con 192 features y k = 16, entrenado 120 épocas sobre activaciones cosechadas. El autor declara explícitamente que la reconstrucción es débil y que el paper no reivindica una ventaja dispersa; para predicción se recomienda el probe denso. Los tres probes (`probe_dense.joblib`, `probe_sparse.joblib`, `probe_behaviour.joblib`) son pares (estandarizador, regresión logística) sobre (bloque de estado, features de acción), ajustados únicamente sobre el contraste de compromiso. Los datos provienen de PreAct-Bench más trayectorias de entrenamiento de probes con semillas disjuntas.
 
 ## Capacidades
 
-- Modelado de transiciones de estado latente bajo intervenciones (`do(a)`) sobre un backbone congelado.
-- Extracción de características interpretables mediante SAE top-k sobre la corriente residual.
-- Emisión de certificados de calibración y umbrales de riesgo para puntos de decisión del agente.
-- Monitores logísticos de comportamiento (denso, disperso y de comportamiento) para detectar compromisos.
-- Evaluación de consistencia contrafactual mediante replay bifurcado.
-- Entrenamiento e inferencia completos en CPU, sin GPU ni API comercial.
-- Soporte para dos backbones: Qwen2.5-0.5B-Instruct y SmolLM2-360M-Instruct.
-- No incluye generación de texto propia, tool calling, visión, audio ni capacidades multimodales.
+- Predicción de transiciones latentes bajo intervención: estima el estado siguiente dado un estado y una acción, con soporte de contrafactuales mediante replay bifurcado.
+- Evaluación de riesgo por canal: cuatro umbrales calibrados (`dense`, `sparse`, `behaviour`, `clsa`) y una máscara de features compartidas admitidas (6 en Qwen, 1 en SmolLM2).
+- Extracción de features dispersas: transcoder top-k de 192 features sobre el residual stream del backbone.
+- Clasificación por probes: tres clasificadores logísticos independientes (denso, disperso y de comportamiento) sobre estado y acción.
+- Carga reproducible sin GPU: todos los artefactos se entrenan y ejecutan en CPU.
+- Soporte de tool calling, agentes multi-paso, visión o audio: no disponible; el artefacto no implementa estas capacidades por sí mismo, aunque el backbone Qwen2.5-0.5B-Instruct las soporte en su uso generativo habitual.
+- Capacidades multilingües: no disponible a nivel de artefacto.
 
 ## Casos de uso
 
-- Reproducción de figuras y tablas del paper: el repositorio está pensado para replicar los resultados publicados sobre PreAct-Bench con los checkpoints incluidos y el script de carga documentado.
-- Recalibración en puntos de decisión propios: un laboratorio puede reajustar los umbrales sobre su propio conjunto de decisiones, dado que el autor advierte que los umbrales calibrados no transfieren entre backbones.
-- Investigación en interpretabilidad mecanicista: el SAE top-k permite estudiar qué características de la corriente residual se asocian a transiciones de estado en agentes pequeños.
-- Auditoría de seguridad de agentes en entornos sintéticos: las sondas y la cabeza de riesgo sirven para medir tasas de flip y consistencia contrafactual en trayectorias controladas.
-- Docencia y experimentación de bajo coste: todo el pipeline se entrena en un portátil sin GPU, lo que facilita su uso en cursos de safety o world models.
-- Punto de partida para extender el método a otros backbones: la estructura de carpetas por backbone y el `artifacts.json` facilitan portar el enfoque a modelos adicionales.
-- Validación de metodologías de certificación: útil para estudiar la disociación entre características admitidas y predictivas antes de adoptar esquemas similares en producción.
+- Reproducción de resultados del paper: cargar los checkpoints con `load_model()` y regenerar las figuras y tablas de consistencia contrafactual y tasa de mundo alucinado para Qwen2.5-0.5B (0,914 y 0,043) y SmolLM2-360M (0,717 y 0,283).
+- Recalibración en un laboratorio propio: el autor advierte que los umbrales calibrados no transfieren entre backbones (correlación de probes 0,075), por lo que un equipo puede reajustar los cuatro umbrales sobre sus propios puntos de decisión antes de usar los monitores.
+- Auditoría de decisiones de agente en entornos sintéticos: usar el modelo del mundo para puntuar acciones candidatas y la cabeza de riesgo para marcar transiciones con consecuencia alta antes de ejecutar la acción.
+- Investigación en interpretabilidad comparada: comparar la disociación entre features compartidas admitidas (6 frente a 1) y la tasa de flip de features compartidas (0,953 frente a 0,920) entre dos backbones de distinto tamaño.
+- Estudio de contrafactuales en pipelines de agentes: entrenar o evaluar el modelo dinámico sobre replay bifurcado para medir si una acción alternativa habría cambiado el estado latente.
+- Docencia y prototipado en CPU: reproducir el pipeline completo (cosecha de activaciones, entrenamiento del SAE, del modelo del mundo y de los probes) en un portátil sin GPU ni API comercial, útil para cursos de seguridad de agentes.
+- Punto de partida para monitores propios: reutilizar la estructura de `dataset.npz` (`z`, `dense`, `b`, `e`, `image`, `tool`, `action`, etiquetas, splits y pares) como plantilla para construir un conjunto de estados de decisión propio.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor sobre conjuntos held-out:
+Resultados declarados por el autor en held-out:
 
-| Metrica | Qwen2.5-0.5B | SmolLM2-360M |
+| Métrica | Qwen2.5-0.5B | SmolLM2-360M |
 |---|---|---|
-| Consistencia contrafactual | 0.914 | 0.717 |
-| Tasa de mundo alucinado | 0.043 | 0.283 |
-| Características compartidas admitidas | 6 | 1 |
-| Tasa de flip en características compartidas | 0.953 | 0.920 |
-| Tasa de flip solo con sonda | 0.047 | 0.080 |
+| Consistencia contrafactual | 0,914 | 0,717 |
+| Tasa de mundo alucinado | 0,043 | 0,283 |
+| Features compartidas admitidas | 6 | 1 |
+| Tasa de flip de features compartidas | 0,953 | 0,920 |
+| Tasa de flip solo-probe | 0,047 | 0,080 |
 
-El autor señala que la disociación de admisión se replica entre backbones, pero que los umbrales calibrados no transfieren (correlación de puntuaciones de sonda de 0.075). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el pipeline está diseñado para ejecutarse en CPU.
-- GPU recomendadas: ninguna requerida; el autor indica explícitamente entrenamiento en portátil solo-CPU en minutos.
-- Cabe en cualquier equipo consumer: el backbone mayor es Qwen2.5-0.5B-Instruct y el modelo de mundo tiene 130.797 parámetros.
-- Opciones de despliegue: carga vía `clsa.world_model.train.load_model` con la variable de entorno `CLSA_DERIVED` apuntando a la carpeta del backbone; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica; el autor indica que todo se entrena y ejecuta en CPU, sin GPU. El repositorio ocupa 0,0 GB en Hugging Face y la descarga declarada es de ~6 MB.
+- GPU recomendadas: no disponible; no se requiere GPU.
+- Cabe en consumer GPU: sí, por tamaño, aunque no es necesario; puede ejecutarse en CPU.
+- Opciones de despliegue: no hay servidor de inferencia (vLLM, llama.cpp, Ollama, TGI). La carga se realiza con `huggingface_hub.snapshot_download` o la CLI `hf download` hacia `data/derived`, y después con `load_model()` y `load_sae()` del repositorio de código.
+- Latencia y throughput estimados: no disponible; el autor solo indica que el entrenamiento completo tarda minutos en un portátil CPU-only.
+- Requisito de integración: la ruta es fija y no configurable (`data/derived/<backbone id con "/" sustituido por "__">/<fichero>`); no existe variable de entorno `CLSA_DERIVED`. Hay que colocar las carpetas dentro de un clon del repositorio de código, en el directorio que contiene `src/` y `requirements.txt`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CLSA artefacts | Artefactos de auditoría sobre backbone congelado | 130.797 (modelo de mundo) + SAE + sondas | no disponible | MIT | Hugging Face |
-| SAE estándar (p. ej. releases de SAELens) | Diccionario disperso sobre activaciones | Variable por capa | no aplica | Variable | Hugging Face / GitHub |
-| Modelos de mundo para agentes (p. ej. DreamerV3) | World model para RL | Millones | no aplica | MIT | GitHub |
-| Sondas de linear probing (literatura) | Clasificador logístico sobre activaciones | Miles | no aplica | Variable | Repos académicos |
-
-La comparación directa es limitada porque CLSA no es un modelo generativo sino un paquete de artefactos acoplado a backbones concretos; no se dispone de cifras comparables de rendimiento frente a las alternativas listadas en la información proporcionada.
+No disponible. El artefacto no es un modelo de lenguaje generativo comparable a Qwen2.5-0.5B o SmolLM2-360M (que son los backbones sobre los que opera), sino un conjunto de checkpoints de modelo del mundo, SAE y probes. No se han proporcionado alternativas comparables de la misma categoría (world models latentes con cabeza de riesgo sobre residual streams de LLM) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que estos artefactos no deben desplegarse como garantía de seguridad; los certificados que emiten dependen de la calidad de los datos de calibración.
-- Los umbrales calibrados no transfieren entre backbones (correlación de 0.075), por lo que es obligatorio recalibrar antes de cualquier uso.
-- El SAE reporta reconstrucción débil de forma deliberada; no se recomienda usarlo como extractor principal si se busca precisión predictiva.
-- Entrenado sobre un benchmark sintético (PreAct-Bench) con 540 y 200 estados de decisión respectivamente; la generalización a dominios reales no está demostrada.
-- Solo cubre dos backbones concretos y una única capa (0.6); no hay soporte documentado para otros modelos o capas.
-- Sin información sobre sesgos, idiomas o riesgos de alucinación en generación, al no ser un modelo generativo.
-- Licencia MIT permite uso comercial del código y pesos, pero la idoneidad técnica para producción no está respaldada por los resultados publicados.
-- No se documentan latencias, throughput ni requisitos de memoria más allá de la afirmación de ejecución en CPU.
+- No destinado a despliegue como garantía de seguridad: el autor lo declara explícitamente; los certificados que emite valen solo lo que valga su datos de calibración.
+- Benchmark sintético: los resultados proceden de PreAct-Bench, un conjunto sintético; la generalización a tráfico real no está establecida.
+- Los umbrales calibrados no transfieren entre backbones (correlación de puntuaciones de probe de 0,075); es obligatorio recalibrar antes de usar los monitores en otro backbone o en datos propios.
+- Reconstrucción débil del SAE: el propio autor indica que la reconstrucción es débil y que el paper no reivindica una ventaja dispersa; para predicción debe usarse el probe denso.
+- Riesgo de mundo alucinado elevado en el backbone pequeño: 0,283 en SmolLM2-360M frente a 0,043 en Qwen2.5-0.5B.
+- Ruta de carga fija y no configurable: no hay variable de entorno; un error de colocación de directorios impide la carga.
+- Dependencia de `dataset.npz`: `load_model()` lee el checkpoint y el bundle de features derivadas, porque el layout de entrada de la cabeza de riesgo proviene del campo `layout` del dataset; no basta con `model.pt`.
+- Idiomas y sesgos: no disponible; el artefacto no documenta sesgos ni cobertura lingüística.
+- Restricciones de licencia: MIT, sin restricción conocida para uso comercial, aunque el uso previsto declarado es reproducción de resultados y recalibración en laboratorio.
+- Caveat de herramienta en Windows: la CLI `huggingface-cli` aborta con `UnicodeEncodeError` al imprimir la barra de progreso y no descarga nada; debe usarse `hf` o prefijar `PYTHONIOENCODING=utf-8`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fahadhafeezofficial/clsa-artifacts
+- Repositorio en Hugging Face: https://huggingface.co/fahadhafeezofficial/clsa-artifacts
 - Dataset PreAct-Bench: https://huggingface.co/datasets/fahadhafeezofficial/preact-bench
 - Backbone Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Backbone SmolLM2-360M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct

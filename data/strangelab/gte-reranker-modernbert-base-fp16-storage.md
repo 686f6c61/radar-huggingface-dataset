@@ -2,96 +2,98 @@
 
 ## Resumen
 
-GTE-reranker-modernbert-base-fp16-storage es una versión optimizada en almacenamiento del cross-encoder de reranking Alibaba-NLP/gte-reranker-modernbert-base, publicada por el usuario strangelab. El modelo original lo desarrolla el equipo GTE de Alibaba, y esta variante se limita a recuantizar la mayoría de las matrices de pesos a FP16 para reducir el peso del checkpoint de 598,44 MB a 300,48 MB, manteniendo la cabeza de clasificación y los tensores unidimensionales en su tipo original.
+`gte-reranker-modernbert-base-fp16-storage` es una version cuantizada en FP16 del reranker cross-encoder `Alibaba-NLP/gte-reranker-modernbert-base`, publicada por el usuario `strangelab`. Su proposito es reordenar (rerank) resultados de busqueda puntuando cada pasaje candidato frente a una consulta, una tarea clave en pipelines RAG y motores de busqueda local. La particularidad de esta variante es que reduce el peso de descarga de 598,44 MB a 300,48 MB almacenando la mayoria de matrices en FP16, manteniendo la cabeza de clasificacion y los tensores unidimensionales en su dtype original.
 
-Se trata de un reranker nativo (cross-encoder) construido sobre la arquitectura ModernBERT, con 149.605.633 parámetros totales y una longitud máxima de entrada de 2.048 tokens. Su función es puntuar pares consulta-pasaje para reordenar resultados de recuperación, una pieza habitual en pipelines RAG y motores de búsqueda semántica.
+El modelo se apoya en la arquitectura ModernBERT, un transformer encoder optimizado para contextos largos y ejecucion eficiente, con 149.605.633 parametros. Esta pensado para ejecutarse en CPU mediante `sentence-transformers` (CrossEncoder) y tambien es compatible con backends como Open WebUI o text-embeddings-inference. Su relevancia actual radica en que permite reranking de calidad con ventanas de hasta 2.048 tokens en hardware sin GPU, algo habitual en despliegues de busqueda local y asistentes sobre documentacion propia.
 
-La relevancia de esta variante es práctica: el checkpoint reducido se puede cargar con el loader estándar de Torch en CPU en float32, lo que abarata el despliegue en entornos sin GPU y facilita su uso con Sentence Transformers 6.3.0 o como reranker local en Open WebUI. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La ficha se basa en la informacion publicada en Hugging Face y en las mediciones declaradas por el autor; no se dispone de datos adicionales de entrenamiento ni de benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (cross-encoder / reranker) |
+| Arquitectura | ModernBERT (transformer encoder, cross-encoder para reranking) |
 | Parametros totales | 149.605.633 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens (max_length usado en la model card) |
-| Tipos de cuantizacion | FP16 para la mayoria de matrices de pesos; cabeza de clasificacion y tensores 1D en dtype original; ejecucion en float32 en CPU |
+| Longitud de contexto | 2.048 tokens (limite usado en las pruebas del autor) |
+| Tipos de cuantizacion | FP16 en almacenamiento para la mayoria de matrices; cabeza de clasificacion y tensores 1D en dtype original; carga en float32 en CPU |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0,3 GB); el repositorio original ofrece exportaciones ONNX |
+| Formato de pesos | safetensors (repo de 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en ModernBERT que recibe un par (consulta, pasaje) y produce una puntuacion de relevancia mediante una cabeza de clasificacion con activacion sigmoide. ModernBERT es una arquitectura transformer encoder de ultima generacion que incorpora attention linear (alternando capas de atencion local y global), RoPE y un contexto nativo ampliado; esta variante hereda esas caracteristicas del modelo base de Alibaba.
+El modelo es un cross-encoder basado en ModernBERT: recibe pares (consulta, pasaje) y produce una puntuacion de relevancia mediante una cabeza de clasificacion. ModernBERT introduce mejoras sobre BERT clasico como atencion con rotatory embeddings, alternancia de capas locales y globales, y soporte nativo de contextos largos, lo que encaja con el uso de ventanas de 2.048 tokens. Al ser un modelo de ranking, no genera texto: su salida es un score por par.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados ni si hubo fases de RLHF o DPO en la model card proporcionada. La unica innovacion documentada en esta variante es la recuantizacion selectiva: las matrices de pesos se almacenan en FP16 mientras que la cabeza de clasificacion y los tensores unidimensionales conservan el dtype del modelo fuente, de modo que el checkpoint se puede cargar con el loader estandar de Torch en float32 sin perdida funcional aparente.
+Esta variante concreta no ha sido reentrenada; es una conversion de almacenamiento del checkpoint original de Alibaba-NLP. La model card indica que la mayoria de matrices de pesos se guardan en FP16, mientras que la cabeza de clasificacion y los tensores unidimensionales conservan el dtype de origen. El cargador estandar de Torch en CPU puede ejecutar el checkpoint en float32. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste (RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Reranking de pares consulta-pasaje mediante puntuacion de relevancia (cross-encoder).
-- Reordenacion de listas de candidatos recuperados por un retriever previo (lexico o denso).
-- Manejo de entradas largas de hasta 2.048 tokens, util para pasajes extensos y tablas.
-- Ejecucion en CPU con Sentence Transformers 6.3.0 y Torch, sin necesidad de GPU.
-- Integracion con Open WebUI mediante su backend Torch para reranking local.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles (segun tags del repositorio).
-- Soporte de exportaciones ONNX en el repositorio original para backends basados en ONNX.
-- No dispone de tool calling, generacion de texto, vision ni modo de razonamiento: es exclusivamente un modelo de ranking.
+- Reranking de pasajes y documentos: puntua pares consulta-pasaje para reordenar candidatos de un sistema de recuperacion.
+- Procesamiento de contextos largos de hasta 2.048 tokens, adecuado para tablas extensas y pasajes largos.
+- Ejecucion en CPU mediante `sentence-transformers` CrossEncoder, sin necesidad de GPU.
+- Compatibilidad con Open WebUI como backend de reranking local (backend Torch).
+- Compatibilidad con text-embeddings-inference y con exportaciones ONNX del repositorio upstream.
+- Funcion de activacion configurable (el ejemplo usa sigmoide para obtener scores entre 0 y 1).
+- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- RAG sobre documentacion corporativa: recuperar los N pasajes mas relevantes con un retriever y reordenarlos con el cross-encoder para mejorar la precision del contexto entregado al LLM generador, aprovechando la ventana de 2.048 tokens.
-- Busqueda sobre tablas y hojas de calculo: la model card reporta coincidencia del top-1 en 24 de 24 consultas sobre entrada de tabla larga, lo que lo hace adecuado para reranking de filas tabulares en asistentes de datos.
-- Atencion al cliente con base de conocimiento: reordenar articulos de ayuda antes de pasarlos al modelo generativo, reduciendo respuestas irrelevantes en conversaciones multi-turno.
-- Despliegue en CPU en entornos sin GPU: el checkpoint de 300,48 MB cargado en float32 permite servir reranking en servidores modestos o en el borde, con latencia contenida para volumenes moderados.
-- Reranking local en Open WebUI: usar el ID del modelo directamente en la configuracion de reranking local con backend Torch, sin depender de APIs externas.
-- Filtrado de candidatos en pipelines de busqueda semantica: combinar un retriever denso con este cross-encoder para reducir falsos positivos antes de la etapa de generacion.
-- Evaluacion de calidad de recuperacion: puntuar pares consulta-pasaje para construir conjuntos de validacion y medir la precision de un sistema de busqueda.
+- Reranking en pipelines RAG: tras una recuperacion inicial (por ejemplo, busqueda lexica o vectorial), el modelo reordena los candidatos puntuando cada pasaje frente a la consulta, mejorando la precision del contexto que se envia al LLM generador.
+- Busqueda local sobre documentacion propia en CPU: al ejecutarse en CPU con 300 MB de pesos, es viable en portatiles y servidores sin GPU para indexar y reordenar documentacion tecnica o wikis internas.
+- Reranking de tablas largas: las pruebas del autor muestran coincidencia 24/24 en la primera tabla tanto con tablas completas como con ventanas de filas que conservan cabeceras, lo que lo hace util en busqueda sobre informes y hojas de calculo.
+- Integracion en Open WebUI: se puede configurar el model ID como reranker local en el backend Torch de Open WebUI para mejorar las respuestas del asistente sobre documentos cargados.
+- Preguntas sobre pasajes de prosa (estilo SQuAD): coincidencia 16/16 en la primera respuesta en las pruebas del autor, util para sistemas de QA extractiva donde se necesita seleccionar el pasaje correcto.
+- Despliegue en entornos con restricciones de memoria: la reduccion de 598,44 MB a 300,48 MB facilita contenedores pequenos y despliegues edge.
+- Servicio de ranking via text-embeddings-inference: compatible con endpoints de TEI para exponer el reranker como API HTTP en un cluster.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, etc.), pero si una comparacion funcional frente al modelo original:
+Los datos disponibles provienen de las mediciones declaradas por el autor (no verificadas) en un test propio con CrossEncoder en CPU y limite de 2.048 tokens:
 
-| Prueba | Resultado |
+| Metrica | Valor |
 |---|---|
-| Coincidencia del top-1 en entrada de tabla larga | 24 de 24 consultas |
-| Coincidencia del top-1 con ventanas de filas preservando cabecera | 24 de 24 consultas |
-| Coincidencia del top-1 en consultas de prosa SQuAD | 16 de 16 consultas |
-| Longitud de puntuacion | 2.048 tokens, ruta nativa CrossEncoder en CPU |
+| Descarga de pesos (MB) | 300,48 |
+| Descarga de pesos de referencia (MB) | 598,44 |
+| Coincidencia en primera tabla, tablas completas | 24/24 |
+| Coincidencia en primera tabla, ventanas con cabeceras | 24/24 |
+| Coincidencia en primer pasaje, SQuAD | 16/16 |
 
-Los candidatos comparados procedian de la misma lista corta lexica para cada consulta. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, MTEB, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; en CPU el checkpoint en float32 ocupa aproximadamente 600 MB en memoria, y el almacenamiento en disco es de 300,48 MB.
-- GPU recomendadas: cualquiera con al menos 1-2 GB de memoria libre si se desea acelerar; no se especifican modelos concretos en la informacion disponible.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer puede alojarlo, aunque el caso de uso declarado es CPU.
-- Opciones de despliegue: Sentence Transformers 6.3.0 (CrossEncoder), Torch CPU, Open WebUI (backend Torch), text-embeddings-inference y backends compatibles con endpoints; el repositorio original ofrece exportaciones ONNX.
-- Latencia y throughput: no disponibles. La model card solo indica que la puntuacion se ejecuto a 2.048 tokens por la ruta nativa CrossEncoder en CPU.
+- VRAM estimada para inferencia: no requiere GPU; en CPU el checkpoint se carga en float32 (aproximadamente 600 MB de RAM para los pesos en float32, segun el tamano de 149,6 M de parametros).
+- GPU recomendadas: no disponible; el modelo esta orientado a CPU, aunque puede ejecutarse en cualquier GPU con soporte de PyTorch.
+- Cabe en consumer GPU: si, en cualquier GPU consumer, aunque su diseno apunta a ejecucion en CPU.
+- Opciones de despliegue: `sentence-transformers` (CrossEncoder), Open WebUI (backend Torch), text-embeddings-inference, exportaciones ONNX del repositorio upstream.
+- Latencia y throughput estimados: no disponible; las pruebas del autor se hicieron en CPU con entradas de 2.048 tokens sin reportar tiempos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| strangelab/gte-reranker-modernbert-base-fp16-storage | 149,6 M | 2.048 tokens | Apache 2.0 | Variante FP16 del reranker GTE ModernBERT, orientada a CPU |
-| Alibaba-NLP/gte-reranker-modernbert-base | 149,6 M | no disponible | Apache 2.0 | Modelo fuente; checkpoint de 598,44 MB, exportaciones ONNX |
-| BAAI/bge-reranker-base | no disponible | no disponible | no disponible | Reranker cross-encoder de referencia de la familia BGE |
-| cross-encoder/ms-marco-MiniLM-L-6-v2 | no disponible | no disponible | no disponible | Reranker ligero muy extendido en pipelines RAG |
+| `strangelab/gte-reranker-modernbert-base-fp16-storage` | 149,6 M | 2.048 tokens (pruebas) | Apache 2.0 | Version FP16, 300,48 MB de pesos, orientada a CPU |
+| `Alibaba-NLP/gte-reranker-modernbert-base` | 149,6 M | no disponible | Apache 2.0 | Modelo base original, 598,44 MB de pesos |
+| Otros rerankers de la familia GTE | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada; la unica comparacion documentada es la equivalencia funcional de esta variante con su modelo fuente en las pruebas descritas.
+La comparativa se limita al modelo base del que deriva, ya que no hay datos de alternativas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Es un modelo exclusivamente de ranking: no genera texto ni admite tool calling, por lo que debe combinarse con un retriever y, si procede, con un LLM generador.
-- La recuantizacion a FP16 puede introducir diferencias numericas minimas frente al modelo original; la model card solo verifica coincidencia del top-1 en las pruebas realizadas, no equivalencia exacta de puntuaciones.
-- No se especifican los idiomas soportados; se desconoce su rendimiento fuera del ingles.
-- Riesgo de alucinacion no aplicable en sentido estricto (no genera texto), pero si puede producir rankings erroneos ante consultas ambiguas o pasajes fuera de dominio.
-- La ventana de 2.048 tokens limita el reranking de documentos muy largos, que habria que trocear.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar los avisos de licencia y atribucion del modelo fuente.
-- El repositorio tiene un volumen de descargas muy bajo (20) y no cuenta con likes, por lo que su adopcion en produccion es limitada y conviene validarlo con datos propios antes de desplegarlo.
+- Es un modelo de ranking, no generativo: no produce texto ni respuestas, solo puntuaciones de relevancia.
+- Los resultados de benchmarks son mediciones propias del autor, marcadas como no verificadas, sobre un conjunto de prueba reducido (24 consultas de tablas y 16 de SQuAD); no equivalen a evaluaciones estandar como MTEB.
+- El limite de contexto de 2.048 tokens implica truncar pasajes mas largos; en documentos extensos habra que trocear en ventanas.
+- Idiomas soportados no disponibles: no se puede garantizar el rendimiento en castellano sin evaluacion propia.
+- Riesgo de sesgo y alucinacion: al no generar texto, el riesgo de alucinacion se traslada a la seleccion de pasajes irrelevantes; no hay informacion sobre sesgos del modelo base.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las condiciones del modelo base upstream.
+- La cuantizacion FP16 en almacenamiento puede introducir diferencias numericas menores frente al modelo original; el autor reporta coincidencia total en sus pruebas, pero no se ha medido en otros dominios.
+- Para produccion, verificar el comportamiento con el backend elegido (Torch, ONNX, TEI) y con la longitud real de los pasajes del caso de uso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/strangelab/gte-reranker-modernbert-base-fp16-storage
-- Pesos fuente: https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base/tree/f7481e6055501a30fb19d090657df9ec1f79ab2c
-- Benchmark NQTablesRetrieval: https://huggingface.co/datasets/ibm-research/NQTablesRetrieval
+- Modelo en Hugging Face: https://huggingface.co/strangelab/gte-reranker-modernbert-base-fp16-storage
+- Modelo base: https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base/tree/f7481e6055501a30fb19d090657df9ec1f79ab2c
+- Dataset de benchmark citado: https://huggingface.co/datasets/ibm-research/NQTablesRetrieval
+- Mediciones y limitaciones del autor: https://huggingface.co/strangelab/gte-reranker-modernbert-base-fp16-storage/blob/24922e34a17cf8324f19300e049435ff5ef662f8/README.md

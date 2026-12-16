@@ -5,7 +5,7 @@
   "author": "JP-AI-2026",
   "url": "https://huggingface.co/JP-AI-2026/Sweepcoder_300M",
   "created_at": "2026-12-03T11:52:32.000Z",
-  "updated_at": "2026-12-08T10:09:17.000Z",
+  "updated_at": "2026-12-15T22:08:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 1298,
+  "downloads_30d": 1329,
   "trending_score": 0,
   "parameters": 320951296,
   "parameters_human": "321.0M",

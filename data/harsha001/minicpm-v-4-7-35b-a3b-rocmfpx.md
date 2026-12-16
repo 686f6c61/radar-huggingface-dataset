@@ -2,99 +2,100 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-35B-A3B-ROCmFPX es una cuantizacion del modelo multimodal MiniCPM-V-4.7-35B-A3B de OpenBMB, publicada por el usuario Harsha001. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 34.659.889.792 parametros totales, del que solo se activa una fraccion por token (la nomenclatura A3B sugiere aproximadamente 3.000 millones de parametros activos, aunque el dato exacto no esta confirmado en la informacion disponible). El modelo original es vision-lenguaje, pero esta cuantizacion concreta es solo de texto, ya que el fork ROCmFPX todavia no incorpora el proyector visual.
+MiniCPM-V-4.7-35B-A3B-ROCmFPX es una cuantización en formato GGUF del modelo multimodal openbmb/MiniCPM-V-4.7-35B-A3B, publicada por el usuario Harsha001. El modelo base es un vision-language model de arquitectura Mixture-of-Experts con 34.659.889.792 parámetros totales (aproximadamente 35B) y unos 3B activos por token, según indica el sufijo A3B del identificador. Esta versión concreta emplea los tipos de cuantización de baja precisión ROCmFPX (ROCmFP2, ROCmFP4, ROCmFP6, ROCmFP8 y ROCmI4), un fork de llama.cpp orientado a hardware AMD (Vulkan y HIP/ROCm), con recetas ajustadas y validadas en AMD Strix Halo (Ryzen AI Max, gfx1151).
 
-La particularidad de esta publicacion es el formato de cuantizacion: ROCmFPX es un fork de llama.cpp orientado a AMD que introduce tipos de peso de bajo bit (ROCmFP2/4/6/8 y ROCmI4) disenados para Vulkan y HIP/ROCm, con especial atencion al hardware Strix Halo (Ryzen AI Max, gfx1151). Los ficheros van desde 11 GB (2 bits) hasta 34 GB (8 bits), con una recomendacion explicita del autor de empezar por `Q4_0_ROCMFP4` (22 GB) como el 4 bits mas cercano al modelo BF16 original.
-
-Es relevante ahora porque permite ejecutar un modelo MoE de casi 35.000 millones de parametros en hardware AMD de consumo con perdida de calidad medida y documentada (perplejidad y divergencia KL frente a BF16), algo que los tipos estandar de llama.cpp no cubren en esa plataforma. La licencia es Apache-2.0, igual que el modelo base.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 35B parámetros en hardware AMD con requisitos de memoria muy reducidos: las variantes de 4 bits ocupan entre 18 y 22 GB, y la de 2 bits solo 11 GB. El autor publica métricas de calidad (perplejidad, divergencia KL y coincidencia de top-1 frente a BF16) para cada archivo, lo que facilita la elección del compromiso calidad/tamaño. Es importante señalar que estos archivos solo cargan en el fork ROCmFPX y que, por ahora, son únicamente de texto: el proyector de visión no está implementado en el fork.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts), base MiniCPM-V 4.7 |
-| Parametros totales | 34.659.889.792 (aprox. 34,7 B) |
-| Parametros activos | aprox. 3 B (inferido de la nomenclatura A3B; no confirmado en la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ROCmFP8 (Q8_0), ROCmFP6 (Q6_0), ROCmFP4 (Q4_0), ROCmI4 (enteros con signo de 4 bits), ROCmFP2 (Q2_0); con variantes AGENT, LEAN, COHERENT, FAST y STRIX |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE) sobre transformer; modelo base MiniCPM-V 4.7 |
+| Parametros totales | 34.659.889.792 (aprox. 35B) |
+| Parametros activos | Aprox. 3B (según el sufijo A3B del identificador; no se detalla en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ROCmFP2, ROCmFP4, ROCmFP6, ROCmFP8, ROCmI4 (tipos propietarios del fork ROCmFPX; no compatibles con llama.cpp estándar) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tipos propietarios del fork ROCmFPX; no compatibles con llama.cpp estandar, LM Studio ni Ollama) |
+| Formato de pesos | GGUF (librería gguf; cuantización con imatrix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM-V 4.7-35B-A3B es un transformer con capas de mezcla de expertos (MoE), con 34,7 mil millones de parametros totales y un subconjunto activo por token (denominacion A3B). La model card del autor de la cuantizacion menciona que la configuracion del checkpoint lista una capa MTP (multi-token prediction), pero el checkpoint no incluye pesos MTP, por lo que la cabeza MTP se omite en la conversion a GGUF. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las fases de RLHF o DPO del modelo original.
+El modelo base es un transformer con arquitectura Mixture-of-Experts de aproximadamente 35B parámetros totales y unos 3B activos por token. La model card de esta cuantización no aporta detalles sobre el dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO; esa información corresponde a la model card del modelo original de OpenBMB, no incluida aquí.
 
-El proceso de cuantizacion es el siguiente: conversion a BF16 con `convert_hf_to_gguf.py --no-mtp --outtype bf16` del llama.cpp upstream; generacion de una importance matrix a partir del modelo BF16 con 300 fragmentos de 512 tokens de texto de entrenamiento de WikiText-103; y cuantizacion con `llama-quantize --imatrix` del fork ROCmFPX (commit `fb08d7c`), una ejecucion por tipo. La cuantizacion es solo CPU y determinista: el mismo comando produce ficheros identicos byte a byte en x86 y ARM. Las metricas de calidad (perplejidad y divergencia KL) se midieron en backend CPU (`-dev none --no-op-offload`), ya que los kernels CUDA del fork para estos tipos no son correctos en NVIDIA. En GPU AMD los kernels calculan la misma matematica en distinto orden y algunas rutas cuantizan tambien las activaciones (especialmente la ruta W4A4 opt-in de ROCmI4), por lo que los resultados en hardware AMD pueden ser ligeramente peores.
+El proceso de cuantización sí está documentado: conversión desde Hugging Face a GGUF en BF16 con `convert_hf_to_gguf.py --no-mtp` (se omite la cabeza MTP porque el checkpoint no incluye pesos MTP), generación de una importance matrix con 300 fragmentos de 512 tokens de WikiText-103 de entrenamiento, y cuantización con `llama-quantize --imatrix` del fork ROCmFPX (commit fb08d7c), una ejecución por tipo. La cuantización es determinista y solo CPU: la misma orden produce archivos idénticos byte a byte en x86 y ARM. Las métricas de perplejidad y KL se midieron en backend CPU porque los kernels CUDA del fork para estos tipos no son correctos en NVIDIA; en GPU AMD los resultados pueden ser ligeramente peores, especialmente en la ruta ROCmI4 W4A4.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de proposito general (el modelo base es vision-lenguaje, pero esta cuantizacion es solo texto).
-- Soporte de tool calling y function calling: las variantes AGENT incluyen enrutamiento especifico para llamadas a herramientas, y la variante COHERENT protege los tensores importantes para tool calls, JSON y codigo.
-- Capacidad de agente y razonamiento multi-paso, segun la orientacion de las recetas AGENT del autor.
-- Generacion de codigo y estructuras JSON (proteccion explicita en la receta COHERENT).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision: no soportada en esta cuantizacion (el fork ROCmFPX no incluye el proyector visual); para entrada de imagen hay que usar llama.cpp upstream con cuantizaciones estandar.
+- Generación de texto y conversación multi-turno (pipeline text-generation).
+- Razonamiento y matemáticas: capacidades heredadas del modelo base, no verificadas en esta cuantización.
+- Generación de código: las recetas COHERENT y AGENT protegen tensores relevantes para tool calls, JSON y código.
+- Tool calling / function calling: las variantes con sufijo AGENT incluyen enrutado específico para tool calls.
+- Capacidades de agente y razonamiento multi-paso: soportadas por el modelo base y reforzadas en las recetas AGENT.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión: el modelo base es vision-language, pero esta cuantización es solo texto porque el fork ROCmFPX aún no tiene proyector de visión. Para entrada de imagen hay que usar llama.cpp upstream con cuantizaciones estándar.
+- Modo thinking y otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional local en hardware AMD: con el fichero `Q4_0_ROCMFP4` (22 GB) se puede servir un modelo MoE de 34,7 B en una maquina con GPU AMD de gran memoria (por ejemplo Strix Halo) usando `llama-server` del fork, con calidad cercana a BF16 (KLD 0,0344).
-- Automatizacion de agentes con tool calling: la variante `Q8_0_ROCMFPX_AGENT` (34 GB) incorpora enrutamiento para llamadas a herramientas y es la mas cercana al BF16 (96,16 % de coincidencia en el siguiente token), adecuada para pipelines de agentes donde la fidelidad importa mas que el tamano.
-- Generacion de JSON y codigo en produccion: la variante `Q4_0_ROCMFP4_COHERENT` (19 GB) protege los tensores criticos para tool calls, JSON y codigo, lo que la hace apropiada para integraciones que parsean salidas estructuradas.
-- Despliegue en equipos con memoria limitada: el fichero `Q2_0_ROCMFPX` (11 GB) permite ejecutar el modelo en configuraciones con poca VRAM, asumiendo una perdida clara de calidad (KLD 0,5395, 72,42 % de coincidencia).
-- Prototipado e investigacion en ROCm: el fork permite medir el comportamiento de tipos de bajo bit en gfx1151 o gfx1100, util para estudiar el impacto de la cuantizacion en modelos MoE.
-- Sustitucion de APIs en entornos sin conectividad: al ser un GGUF local con licencia Apache-2.0, se puede desplegar en infraestructura propia sin dependencia de servicios externos.
+- Asistente conversacional local en equipos AMD Strix Halo: con la variante Q4_0_ROCMFP4 (22 GB) se puede servir un modelo de 35B en un Ryzen AI Max con 128 GB de memoria unificada, usando llama-server con Vulkan o HIP y `-ngl 999 -fa on --jinja`.
+- Agentes con tool calling en producción: las variantes AGENT (Q8_0_ROCMFPX_AGENT, 34 GB, o Q6_K_ROCMFPX_AGENT_LEAN, 27 GB) mantienen un 95-96% de coincidencia de top-1 con BF16, lo que las hace adecuadas para pipelines donde el modelo debe emitir JSON y llamadas a funciones de forma fiable.
+- Generación de código asistida en estación de trabajo: la receta Q4_0_ROCMFP4_COHERENT (19 GB) protege los tensores importantes para código y JSON, con una pérdida de calidad moderada (KLD 0.0597) respecto a BF16.
+- Despliegue con restricciones de memoria: la variante Q2_0_ROCMFPX (11 GB) permite cargar el modelo en GPUs de gama media o sistemas con poca memoria, aceptando una pérdida de calidad notable (PPL 8.3989 frente a 6.1663 de BF16, coincidencia top-1 del 72,42%).
+- Evaluación y benchmarking de cuantizaciones: los archivos publicados con métricas de PPL, KLD y coincidencia top-1 permiten comparar recetas de cuantización sobre un modelo MoE de 35B sin necesidad de reentrenar.
+- Inferencia en entornos sin NVIDIA: al estar orientado a Vulkan y HIP/ROCm, es una opción para clústeres o estaciones con GPUs AMD (gfx1151 en Strix Halo, gfx1100 en RX 7900) donde las cuantizaciones estándar de llama.cpp no aprovechan kernels específicos.
+- Servidor de texto para aplicaciones internas: el pipeline text-generation y la compatibilidad con endpoints permiten integrarlo como backend de texto en aplicaciones que no requieran visión.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de calidad de cuantizacion medidas contra el modelo BF16 (65 GB, perplejidad 6,1663) sobre WikiText-2 test, 40 fragmentos de 512 tokens. KLD es la divergencia KL media de la distribucion de tokens respecto a BF16 (menor es mejor) y "Same top" es la frecuencia con la que la cuantizacion elige el mismo siguiente token que BF16.
+Métricas publicadas por el autor frente al modelo BF16 (65 GB, perplejidad 6.1663) en WikiText-2 test, 40 fragmentos de 512 tokens:
 
-| Fichero | Tamano | PPL | KLD | Same top |
-|---|---:|---:|---:|---:|
-| Q8_0_ROCMFPX_AGENT | 34 GB | 6,1528 | 0,0087 | 96,16 % |
-| Q6_K_ROCMFPX_AGENT_LEAN | 27 GB | 6,1383 | 0,0128 | 95,34 % |
-| Q4_0_ROCMFP4 | 22 GB | 6,2530 | 0,0344 | 92,54 % |
-| Q4_0_ROCMFP4_COHERENT | 19 GB | 6,3375 | 0,0597 | 89,81 % |
-| Q4_0_ROCMFP4_FAST | 18 GB | 6,3100 | 0,0691 | 89,33 % |
-| Q4_0_ROCMFP4_STRIX | 18 GB | 6,3571 | 0,0689 | 89,03 % |
-| Q4_0_ROCMI4 | 18 GB | 6,1835 | 0,0654 | 89,78 % |
-| Q2_0_ROCMFPX | 11 GB | 8,3989 | 0,5395 | 72,42 % |
+| Archivo | Tamano | PPL | KLD | Same top | Notas |
+|---|---:|---:|---:|---:|---|
+| Q8_0_ROCMFPX_AGENT.gguf | 34 GB | 6.1528 | 0.0087 | 96,16% | 8 bits con enrutado de agente/tool-call, el más cercano a BF16 |
+| Q6_K_ROCMFPX_AGENT_LEAN.gguf | 27 GB | 6.1383 | 0.0128 | 95,34% | 6 bits con enrutado de agente sin refuerzos Q8 |
+| Q4_0_ROCMFP4.gguf | 22 GB | 6.2530 | 0.0344 | 92,54% | Recomendado; mejor calidad de los archivos de 4 bits |
+| Q4_0_ROCMFP4_COHERENT.gguf | 19 GB | 6.3375 | 0.0597 | 89,81% | Protege tensores de tool calls, JSON y código |
+| Q4_0_ROCMFP4_FAST.gguf | 18 GB | 6.3100 | 0.0691 | 89,33% | Orientado a velocidad (4,25 bpw, una escala por bloque) |
+| Q4_0_ROCMFP4_STRIX.gguf | 18 GB | 6.3571 | 0.0689 | 89,03% | Receta de calidad/velocidad para Strix Halo (gfx1151) |
+| Q4_0_ROCMI4.gguf | 18 GB | 6.1835 | 0.0654 | 89,78% | Enteros de 4 bits con signo; ruta W4A4 experimental de Strix Halo, solo HIP/ROCm |
+| Q2_0_ROCMFPX.gguf | 11 GB | 8.3989 | 0.5395 | 72,42% | ROCmFP2 (2,50 bpw), el más pequeño, con pérdida clara de calidad |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas anteriores son de calidad de cuantización (perplejidad y divergencia KL), no de capacidades.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun fichero: 11 GB (Q2_0_ROCMFPX), 18-19 GB (variantes Q4_0 ROCmFP4/I4), 22 GB (Q4_0_ROCMFP4), 27 GB (Q6_K AGENT_LEAN), 34 GB (Q8_0 AGENT).
-- GPU objetivo: AMD Strix Halo (Ryzen AI Max, gfx1151) y RX 7900 (gfx1100) mediante HIP/ROCm o Vulkan. El fork tambien compila con `-DGGML_VULKAN=ON`.
-- GPU NVIDIA: los kernels CUDA del fork para estos tipos no son correctos, por lo que no se recomienda su uso en NVIDIA con estos ficheros.
-- Cabe en GPU de consumo AMD de gran memoria (Strix Halo); no es compatible con llama.cpp estandar, LM Studio ni Ollama.
-- Despliegue: `llama-server` del fork ROCmFPX, compilado con `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151` (o `gfx1100`) o con Vulkan. Ejemplo: `build/bin/llama-server -m <fichero>.gguf -ngl 999 -fa on --jinja`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor indica que la ruta ROCmI4 W4A4 requiere un flag de compilacion opt-in y solo esta disponible en HIP/ROCm (sin shaders Vulkan).
+- VRAM estimada para inferencia: entre 11 GB (Q2_0_ROCMFPX) y 34 GB (Q8_0_ROCMFPX_AGENT) solo para los pesos; hay que añadir memoria para el contexto KV cache, que no se detalla.
+- GPU recomendadas: AMD Strix Halo (Ryzen AI Max, gfx1151) es el objetivo principal de las recetas; también se menciona gfx1100 (RX 7900) como destino de compilación HIP. Las GPUs NVIDIA no son compatibles con estos tipos en el fork (kernels CUDA incorrectos para ROCmFPX).
+- Cabe en GPU de consumo: sí, en GPUs AMD con al menos 11-22 GB de VRAM según la variante; no se recomienda para NVIDIA.
+- Opciones de despliegue: exclusivamente el fork ROCmFPX de llama.cpp (compilado con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`), usando `llama-server` con `-ngl 999 -fa on --jinja`. llama.cpp estándar, LM Studio y Ollama no reconocen estos tipos de cuantización.
+- Latencia y throughput: no disponibles. El autor no publica números de rendimiento en GPU AMD y pide informes de `llama-perplexity` en hardware AMD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad de cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM-V-4.7-35B-A3B-ROCmFPX (esta ficha) | 34,7 B (MoE, aprox. 3 B activos) | no disponible | GGUF ROCmFPX (solo fork) | Apache-2.0 | Hugging Face, 661 descargas |
-| MiniCPM-V-4.7-35B-A3B (base, OpenBMB) | 34,7 B (MoE) | no disponible | safetensors y GGUF estandar | Apache-2.0 | Hugging Face (openbmb) |
-| Cuantizaciones GGUF estandar de llama.cpp del mismo base | 34,7 B (MoE) | no disponible | GGUF estandar (Q4_K_M, Q5_K_M, etc.) | Apache-2.0 | Hugging Face |
-
-No se dispone de datos de rendimiento de tareas para comparar con modelos de la misma categoria; la comparacion se limita a parametros, formato, licencia y disponibilidad.
+| MiniCPM-V-4.7-35B-A3B-ROCmFPX (esta ficha) | 35B totales, aprox. 3B activos | No disponible | PPL 6,15-8,40 según variante (BF16: 6,1663) | Apache-2.0 | Requiere fork ROCmFPX; solo texto |
+| openbmb/MiniCPM-V-4.7-35B-A3B (modelo base) | 35B totales, aprox. 3B activos | No disponible | BF16 de referencia (PPL 6,1663) | Apache-2.0 | Hugging Face; multimodal completo |
+| Cuantizaciones estándar GGUF del modelo base (llama.cpp upstream) | 35B totales, aprox. 3B activos | No disponible | No disponible en esta información | Apache-2.0 | Compatible con llama.cpp, LM Studio, Ollama; soporta visión |
+| Alternativas MoE de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo texto: el proyector visual no esta incluido en el fork ROCmFPX, por lo que no se puede usar para entrada de imagen. Para vision hay que recurrir a llama.cpp upstream con cuantizaciones estandar.
-- Compatibilidad restringida: los ficheros solo cargan en el fork ROCmFPX; llama.cpp estandar, LM Studio y Ollama no reconocen estos tipos.
-- Los kernels CUDA del fork no son correctos en NVIDIA; el uso esta pensado para AMD (HIP/ROCm o Vulkan).
-- Las metricas de calidad se midieron en CPU; en GPU AMD los resultados pueden ser ligeramente peores, especialmente en la ruta W4A4 de ROCmI4.
-- El fichero Q2_0_ROCMFPX presenta una perdida de calidad clara (KLD 0,5395, 72,42 % de coincidencia con BF16); no es adecuado para tareas que requieran fidelidad.
-- La nomenclatura Q6_K del fichero de 6 bits es solo para que Hugging Face lo liste como 6 bits; sus pesos son del tipo ROCmFPX Q6_0, no un Q6_K estandar.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; son los heredados del modelo base OpenBMB.
-- Idiomas soportados: no disponibles; conviene validar el comportamiento multilingue antes de usarlo en produccion.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base y sus condiciones deben respetarse igualmente.
+- Exclusividad de formato: los archivos solo cargan en el fork ROCmFPX de llama.cpp; llama.cpp estándar, LM Studio y Ollama no reconocen estos tipos de cuantización.
+- Solo texto: aunque el modelo base es vision-language, esta cuantización no incluye proyector de visión. Para imágenes hay que usar llama.cpp upstream con cuantizaciones estándar.
+- Compatibilidad con NVIDIA limitada: los kernels CUDA del fork para estos tipos no son correctos en NVIDIA; el despliegue está pensado para AMD (Vulkan y HIP/ROCm).
+- Calidad variable: la variante Q2_0_ROCMFPX pierde claramente calidad (PPL 8,3989 frente a 6,1663 de BF16; coincidencia top-1 del 72,42%). Las variantes de 4 bits tienen KLD entre 0,0344 y 0,0691.
+- Métricas medidas en CPU: las cifras de PPL y KL describen los pesos almacenados; en GPU AMD los kernels reordenan operaciones y algunas rutas cuantizan activaciones (especialmente ROCmI4 W4A4), por lo que el rendimiento real puede ser algo peor.
+- Riesgo de alucinación: no se han publicado evaluaciones de alucinación ni de tareas específicas para esta cuantización; el riesgo es el del modelo base, no cuantificado aquí.
+- Sesgos: no disponibles en la información proporcionada.
+- Idiomas: no disponibles; el modelo base puede tener sesgo hacia inglés y chino, pero no se confirma en esta ficha.
+- Licencia: Apache-2.0, igual que el modelo base; permite uso comercial con las obligaciones de atribución y aviso de la licencia.
+- Advertencia de mantenimiento: la model card incluye una nota promocional sobre otro modelo del mismo autor (DeepSeek-V4.1-Flash-1214) que no debe interpretarse como recomendación técnica.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/Harsha001/MiniCPM-V-4.7-35B-A3B-ROCmFPX
+- Hugging Face: https://huggingface.co/Harsha001/MiniCPM-V-4.7-35B-A3B-ROCmFPX
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B
-- Repositorio del fork ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Fork ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Otro modelo del autor (no relacionado técnicamente): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

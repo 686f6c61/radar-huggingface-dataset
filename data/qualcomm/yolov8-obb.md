@@ -2,104 +2,106 @@
 
 ## Resumen
 
-YOLOv8-OBB es una variante del detector de objetos Ultralytics YOLOv8 especializada en la predicción de cajas delimitadoras orientadas (oriented bounding boxes, OBB). A diferencia de las cajas alineadas a los ejes, las OBB permiten ajustar la geometría de detección a objetos rotados, lo que resulta crítico en imágenes aéreas, satelitales, texto inclinado o cualquier escena donde la orientación importa. El modelo base es YOLOv8-N-OBB, la variante nano de la familia, con una resolución de entrada de 640x640 píxeles.
+YOLOv8-OBB es una exportación optimizada para dispositivos Qualcomm del detector de objetos Ultralytics YOLOv8 en su variante OBB (oriented bounding boxes), que predice cajas delimitadoras orientadas y clases de objetos en una imagen. El modelo está pensado para detectar objetos que no están alineados con los ejes de la imagen, como imagery aérea, texto inclinado o vehículos en vistas cenitales. Lo publica Qualcomm dentro de su iniciativa Qualcomm AI Hub Models, que compila, perfila y evalúa modelos para ejecutarse en la NPU de chips Snapdragon y Dragonwing.
 
-Este repositorio, publicado por Qualcomm bajo el identificador `qualcomm/YOLOv8-OBB`, no contiene pesos preentrenados listos para usar, sino los artefactos y la configuración necesarios para compilar y exportar el modelo a los aceleradores NPU de Qualcomm mediante la librería Qualcomm AI Hub Models y el servicio AI Hub Workbench. La model card indica explícitamente que, por restricciones de licencia, no se distribuyen los assets preexportados; el usuario debe compilar el modelo con sus propios pesos, formas de entrada y configuraciones de dispositivo.
+El repositorio no contiene pesos pre-exportados: por restricciones de licencia, el autor distribuye únicamente la configuración y las herramientas para que el usuario compile y exporte el modelo con sus propios pesos, formas de entrada y dispositivo objetivo mediante la librería Python `qai-hub-models`. El checkpoint de referencia es YOLOv8-N-OBB (variante nano), con una resolución de entrada de 640x640 y un tamaño en float de 12,1 MB, que baja a unos 3,5 MB en cuantizaciones de 8 bits.
 
-El interés actual del modelo radica en su perfil de rendimiento sobre hardware móvil y embebido: con cuantización w8a8 alcanza tiempos de inferencia de 0,648 ms en el Snapdragon 8 Elite Gen 5 y de 1,037 ms en el Snapdragon 8 Gen 3, con un tamaño de modelo de 3,53 MB. Esto lo sitúa como una opción viable para detección orientada en tiempo real en dispositivos con recursos limitados, como drones, cámaras inteligentes o terminales Android.
+Su relevancia actual radica en que demuestra el flujo de despliegue de detección orientada en el borde (edge): inferencias de 0,65 a 3,8 ms en NPU según chipset y precisión, con consumo de memoria en el rango de decenas a ~200 MB, lo que habilita aplicaciones de visión en tiempo real en móviles, IoT industrial y plataformas embebidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8 (CNN, detección de objetos con cajas orientadas) |
-| Parametros totales | no disponible (checkpoint YOLOv8-N-OBB, tamaño float 12,1 MB) |
+| Arquitectura | YOLOv8 (detector de una etapa basado en CNN), variante OBB con cabeza de cajas orientadas |
+| Parametros totales | no disponible (checkpoint YOLOv8-N-OBB, tamaño en float 12,1 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 640x640) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 640x640) |
 | Tipos de cuantizacion | float, w8a16, w8a8, w8a8_mixed_int16 |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible (repositorio de compilación/exportación; runtime ONNX en los benchmarks) |
+| Formato de pesos | no se distribuyen pesos pre-exportados; exportación vía Qualcomm AI Hub Models (runtime ONNX en los perfiles publicados) |
 
 ## Arquitectura y entrenamiento
 
-YOLOv8-OBB es una red neuronal convolucional de una sola etapa (single-stage detector) orientada a la detección densa de objetos. La variante OBB añade una cabeza de predicción que estima, además de la clase y la confianza, un ángulo de rotación para cada caja, de modo que la salida incluye cajas delimitadoras orientadas en lugar de rectángulos alineados a los ejes. El checkpoint de referencia es YOLOv8-N-OBB, la versión nano de la familia, con una resolución de entrada fija de 640x640.
+YOLOv8-OBB es un detector de objetos de una etapa de la familia Ultralytics YOLOv8, adaptado para predecir cajas delimitadoras orientadas (OBB) en lugar de cajas alineadas con los ejes. La arquitectura sigue el esquema backbone-neck-head de YOLOv8, con una cabeza específica que regresa el ángulo de orientación además de las coordenadas y la clase. La implementación de referencia está en el repositorio de Ultralytics (`ultralytics/models/yolo/obb`).
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO (no aplicables en un detector de objetos). El repositorio de Qualcomm no entrena el modelo: parte de la implementación de Ultralytics y se centra en la compilación y el perfilado sobre NPU de Qualcomm mediante AI Hub Workbench. La innovación destacable es la optimización para aceleradores heterogéneos (NPU) con soporte de cuantización w8a8 y w8a16, que reduce el tamaño del modelo de 12,1 MB en float a 3,53 MB en w8a8.
+No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO, ya que no son aplicables a un detector de visión y la model card no los detalla. La innovación destacable de este repositorio no está en el entrenamiento, sino en el pipeline de despliegue: Qualcomm AI Hub Workbench compila, perfila y evalúa el modelo para NPU de chips Snapdragon y Dragonwing, con soporte de cuantización w8a16, w8a8 y w8a8_mixed_int16, y permite exportar con pesos propios, formas de entrada personalizadas y configuraciones de dispositivo y runtime a medida.
 
 ## Capacidades
 
-- Detección de objetos con cajas delimitadoras orientadas (OBB), adecuada para objetos rotados o no alineados a los ejes.
-- Detección en imágenes aéreas y satelitales, donde la orientación de vehículos, barcos o edificios es relevante.
-- Detección de texto inclinado y elementos gráficos rotados en documentos escaneados.
-- Salida de clase, confianza y geometría orientada por objeto detectado.
-- Inferencia en tiempo real sobre NPU de Qualcomm con latencias inferiores a 1 ms en los chipsets de gama alta (w8a8).
-- Exportación y compilación con formas de entrada y pesos personalizados mediante Qualcomm AI Hub Models.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Detección de objetos con cajas delimitadoras orientadas (OBB) y clasificación de clase en imágenes.
+- Diseñado específicamente para objetos no alineados con los ejes: imagery aérea, texto inclinado, vehículos en vistas cenitales.
+- Inferencia en tiempo real en NPU de dispositivos Qualcomm (móvil, IoT industrial, plataformas Dragonwing).
+- Soporte de múltiples precisiones de cuantización (float, w8a16, w8a8, w8a8_mixed_int16) para equilibrar latencia y memoria.
+- Exportación personalizable: pesos fine-tuned, formas de entrada propias y configuración de dispositivo/runtime.
+- No dispone de generación de texto, razonamiento, código, tool calling, capacidades de agente ni multilingües.
 
 ## Casos de uso
 
-- Inspección aérea con drones: el modelo detecta vehículos, embarcaciones o infraestructuras con cajas orientadas, lo que mejora el ajuste en imágenes cenitales donde las cajas alineadas a los ejes generan solapamientos. Su tamaño de 3,53 MB en w8a8 permite ejecutarlo a bordo del dron sobre un Snapdragon embebido.
-- Vigilancia y videovigilancia en dispositivos edge: con latencias de 0,648 a 1,037 ms por inferencia en chipsets de gama alta, puede procesar flujos de vídeo a decenas de FPS en la NPU sin saturar la CPU.
-- Digitalización de documentos: detección de bloques de texto inclinado en escaneos o fotografías, donde la caja orientada ajusta mejor el área del texto que un rectángulo axis-aligned.
-- Análisis de imágenes satelitales: detección de barcos, aviones o almacenes en ortomosaicos, con la orientación como dato útil para el análisis geoespacial.
-- Robótica y vehículos autónomos de bajo consumo: percepción de objetos rotados en el entorno cercano sobre plataformas con Dragonwing IQ-8275 o QCS8550, con tiempos de 1,5 a 4,7 ms en w8a8.
-- Aplicaciones Android de realidad aumentada: integración en apps que necesitan localizar y orientar objetos en la cámara en tiempo real, aprovechando la NPU del Snapdragon 8 Gen 3 o superior.
-- Control de calidad industrial: detección de piezas rotadas en cintas transportadoras, donde la orientación permite calcular el ángulo de alineación para tareas de manipulación.
+- Detección de vehículos y embarcaciones en imagery aérea o de dron: el modelo predice cajas orientadas, lo que permite estimar rumbo y dimensiones reales de objetos que aparecen rotados en la imagen; su latencia de milisegundos en NPU lo hace apto para procesado a bordo.
+- Lectura de texto inclinado en escenas reales: la cabeza OBB delimita líneas de texto rotadas, útil como etapa previa a un OCR en aplicaciones de captura documental en móvil.
+- Inspección industrial en el borde: detección de piezas o defectos orientados en cadenas de producción con cámaras fijas, ejecutando el modelo en plataformas Dragonwing o Snapdragon con consumo de memoria inferior a 200 MB.
+- Robótica móvil y AGVs: localización de objetos y obstáculos con orientación para planificación de agarre o navegación, aprovechando la inferencia de 1-4 ms en chips Snapdragon 8 Gen 3 o superiores.
+- Analítica de retail y aforo: conteo y seguimiento de personas u objetos en vistas cenitales de cámaras de techo, donde las cajas alineadas pierden precisión.
+- Visión embebida en IoT (tag `bu_iot`): despliegue en dispositivos Qualcomm QCS6490, QCS8450 o IQ-8275 para monitorización continua con presupuesto de memoria muy reducido (5-10 MB en varios chipsets).
+- Prototipado y ajuste fino: uso de la librería `qai-hub-models` para exportar checkpoints propios fine-tuned con YOLOv8-OBB y perfilar su rendimiento antes de llevarlos a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (mAP, etc.) en la información disponible. La model card únicamente proporciona métricas de latencia y memoria por chipset. Extracto representativo:
+La model card no publica métricas de precisión (mAP u otras) sobre datasets de detección. Sí publica tiempos de inferencia y rangos de memoria pico por chipset y precisión en runtime ONNX sobre NPU. Extracto representativo:
 
-| Chipset | Precision | Runtime | Inferencia (ms) | Memoria pico (MB) |
-|---|---|---|---|---|
-| Snapdragon 8 Elite Gen 5 For Galaxy | float | ONNX | 3,014 | 1 - 172 |
-| Snapdragon 8 Elite Gen 5 For Galaxy | w8a16 | ONNX | 2,046 | 0 - 77 |
-| Snapdragon 8 Elite Gen 5 For Galaxy | w8a8 | ONNX | 0,648 | 0 - 56 |
-| Snapdragon 8 Gen 3 | float | ONNX | 4,141 | 1 - 191 |
-| Snapdragon 8 Gen 3 | w8a8 | ONNX | 1,037 | 0 - 73 |
-| Snapdragon X Elite | w8a8 | ONNX | 1,603 | 0 - 0 |
-| Dragonwing IQ-8275 | w8a8 | ONNX | 1,603 | 0 - 4 |
-| Dragonwing QCS8550 (Proxy) | w8a8 | ONNX | 1,565 | 0 - 50 |
-| Dragonwing Q-6690 | w8a8 | ONNX | 9,084 | 1 - 168 |
+| Chipset | Precision | Inferencia (ms) | Memoria pico (MB) |
+|---|---|---|---|
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | float | 3,233 | 0 - 172 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | w8a16 | 2,035 | 1 - 81 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | w8a8 | 0,65 | 5 - 60 |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | w8a16 | 1,219 | 2 - 78 |
+| Snapdragon 8 Gen 3 Mobile | float | 4,141 | 1 - 191 |
+| Snapdragon 8 Gen 3 Mobile | w8a8 | 1,037 | 0 - 73 |
+| Snapdragon X Elite | float | 6,206 | 5 - 5 |
+| Snapdragon X Elite | w8a8 | 1,611 | 1 - 1 |
+| Dragonwing IQ-8275 | w8a8 | 1,457 | 1 - 6 |
+| Dragonwing QCS6490 | w8a8 | 4,851 | 5 - 9 |
 
-Todas las mediciones se ejecutan sobre la NPU como unidad de cómputo principal, con runtime ONNX.
+No se han publicado resultados de benchmarks de precisión (mAP, recall, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo está pensado para NPU de Qualcomm. El tamaño de pesos va de 12,1 MB (float) a 3,53 MB (w8a8), por lo que la memoria necesaria es mínima.
-- GPU recomendadas: no se documentan despliegues en GPU NVIDIA o AMD; el objetivo son los aceleradores Hexagon NPU de Qualcomm.
-- Cabe en hardware consumer: sí, en chipsets móviles y embebidos Qualcomm (Snapdragon 8 Gen 1/3/Elite, Snapdragon X Elite/X2 Elite, Dragonwing QCS6490, QCS8550, IQ-8275, IQ-9075, Q-6690, Q-7790, Q-8750, entre otros).
-- Opciones de despliegue: Qualcomm AI Hub Workbench y la librería `qai_hub_models` para compilar y exportar; runtime ONNX en los benchmarks publicados.
-- Latencia y throughput: latencias de 0,648 ms (w8a8, Snapdragon 8 Elite Gen 5) hasta 27,054 ms (w8a16, Dragonwing Q-6690). El throughput depende del pipeline de pre/post-proceso, no documentado.
+- VRAM/memoria: el modelo en float ocupa 12,1 MB de pesos; en w8a16, 3,55 MB; en w8a8, 3,53 MB; en w8a8_mixed_int16, 3,62 MB. Los rangos de memoria pico medidos en NPU van de 1 MB a ~202 MB según chipset y precisión.
+- GPU recomendadas: el repositorio está orientado a NPU de Qualcomm (Snapdragon 8 Gen 1/3/4/6/Elite, Snapdragon X Elite/X2 Elite, Dragonwing QCS6490/QCS8550/QCS8450, IQ-8275/IQ-9075/IQ-X7181, Q-6690/Q-7790/Q-8750). No se publican perfiles para GPU NVIDIA/AMD.
+- Cabe en hardware de consumo: sí, en móviles y portátiles con Snapdragon; no hay datos para GPUs de consumo estándar.
+- Opciones de despliegue: Qualcomm AI Hub Models (`qai-hub-models`) para compilar y exportar; runtime ONNX en los perfiles publicados; Qualcomm AI Hub Workbench para perfilado en dispositivo alojado. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de visión).
+- Latencia y throughput: inferencias de 0,65-3,8 ms en chipsets de gama alta con cuantización de 8 bits; hasta ~27,7 ms en chipsets de gama baja (Dragonwing Q-6690 en w8a16). No se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de caja | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Licencia | Distribución | Notas |
 |---|---|---|---|---|---|
-| YOLOv8-OBB (este) | Orientada (OBB) | YOLOv8-N (12,1 MB float) | 640x640 | AGPL-3.0 | Repositorio de compilación Qualcomm |
-| YOLOv8 (variante estándar) | Alineada a ejes | YOLOv8-N/S/M/L/X | 640x640 | AGPL-3.0 | Ultralytics, Hugging Face |
-| YOLOv11-OBB | Orientada (OBB) | variantes N/S/M/L/X | 640x640 | AGPL-3.0 | Ultralytics |
-| RT-DETR | Alineada a ejes | no disponible | variable | Apache-2.0 (según variante) | Hugging Face, repos oficiales |
+| YOLOv8-OBB (Qualcomm) | Detector OBB, YOLOv8-N | 640x640 | AGPL-3.0 | Sin pesos pre-exportados; exportación vía qai-hub-models | Optimizado para NPU Qualcomm |
+| Ultralytics YOLOv8-OBB (original) | Detector OBB, YOLOv8-N/S/M/L/X | Configurable | AGPL-3.0 | Pesos disponibles en Ultralytics | Referencia de la implementación |
+| YOLOv8 (detección estándar) | Detector de cajas alineadas | 640x640 | AGPL-3.0 | Pesos disponibles | No predice orientación |
+| YOLO11-OBB (Ultralytics) | Detector OBB, generación posterior | Configurable | AGPL-3.0 | Pesos disponibles | Alternativa más reciente de la misma familia |
 
-No se dispone de datos de precisión comparada (mAP) en la información proporcionada para establecer una comparación cuantitativa con estas alternativas.
+No se dispone de datos de benchmarks de precisión para comparar numéricamente el rendimiento entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos preentrenados: por restricciones de licencia, el usuario debe compilar y exportar el modelo con sus propios pesos mediante Qualcomm AI Hub Models.
-- Licencia AGPL-3.0: el uso en servicios de red puede obligar a liberar el código fuente derivado; revisar implicaciones antes de un despliegue comercial.
-- Modelo de visión sin capacidades de lenguaje: no soporta tool calling, agentes ni razonamiento textual.
-- La precisión de detección no se documenta en la model card; no hay métricas de mAP ni de recall que permitan evaluar su calidad frente a alternativas.
-- Dependencia del ecosistema Qualcomm: los benchmarks y la optimización están ligados a NPU Hexagon y al runtime ONNX; el rendimiento en otras plataformas no está caracterizado.
-- Riesgo de falsos positivos y negativos inherente a los detectores de una etapa, especialmente en objetos pequeños o con oclusión; no se documentan sesgos específicos del dataset de entrenamiento.
-- La variante nano prioriza velocidad sobre precisión; para escenas complejas puede ser insuficiente frente a variantes S/M/L.
-- No se especifican los idiomas ni la composición del dataset de entrenamiento, lo que limita la evaluación de sesgos por dominio.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso en productos propietarios o servicios en red requiere revisión legal y, en muchos casos, liberar el código derivado.
+- No se distribuyen pesos pre-exportados por restricciones de licencia; es necesario compilar y exportar con la librería de Qualcomm, lo que añade fricción al despliegue.
+- Modelo de visión sin capacidades de lenguaje: no sirve para tareas de texto, razonamiento o agentes.
+- No hay métricas de precisión publicadas (mAP, recall) en la ficha; el rendimiento en una aplicación concreta debe validarse con datos propios.
+- Los perfiles de rendimiento están atados a chipsets Qualcomm y runtime ONNX; el rendimiento en GPU de otro fabricante no está caracterizado.
+- El checkpoint de referencia es la variante nano (YOLOv8-N-OBB), con menor capacidad que las variantes S/M/L/X de YOLOv8; para escenas complejas puede requerir fine-tuning o una variante mayor.
+- El modelo está entrenado para detección OBB; su comportamiento en objetos alineados o en dominios muy distintos al de entrenamiento no está documentado.
+- Riesgo de alucinación de detecciones en escenas fuera de distribución: como todo detector, puede producir falsos positivos y cajas mal orientadas sin datos de calibración publicados.
+- Los tiempos de inferencia publicados corresponden a entradas de 640x640; formas de entrada personalizadas requieren recompilación y reprofilado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/YOLOv8-OBB
-- Implementación de referencia YOLOv8-OBB (Ultralytics): https://github.com/ultralytics/ultralytics/tree/main/ultralytics/models/yolo/obb
-- Qualcomm AI Hub Models (librería): https://github.com/qualcomm/ai-hub-models/blob/v0.66.0/src/qai_hub_models/models/yolov8_obb
+- Repositorio Qualcomm AI Hub Models (YOLOv8-OBB): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/yolov8_obb
+- Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Registro en Qualcomm AI Hub: https://myaccount.qualcomm.com/signup
-- Qualcomm (sitio corporativo): https://www.qualcomm.com/
+- Implementación original Ultralytics YOLOv8-OBB: https://github.com/ultralytics/ultralytics/tree/main/ultralytics/models/yolo/obb
+- Qualcomm (empresa): https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

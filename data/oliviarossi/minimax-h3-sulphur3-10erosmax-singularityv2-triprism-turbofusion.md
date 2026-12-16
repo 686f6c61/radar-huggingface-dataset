@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion es un modelo de difusion para generacion de video (text-to-video e image-to-video) publicado por el usuario OliviaRossi en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una fusion experimental de tres checkpoints derivados de MiniMax-H3 mediante una tecnica propia denominada Tri-PRISM, que combina reduccion espectral de ruido, SLERP hiperesferico a tres bandas, mediacion de conflictos de signo y reanclaje de magnitud por filas. Sobre esa base se han horneado dos LoRA: LightX2V Turbo-Fusion de 8 pasos y el MMH3 Realism Slider.
+Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion es un modelo de difusión para generación de vídeo (text-to-video e image-to-video) publicado por el usuario OliviaRossi en Hugging Face. No es un modelo entrenado desde cero, sino un merge de tres vías (denominado Tri-PRISM) que combina los modelos Sulphur-3, 10Eros-Max 8stepTurbo y Singularity V2 (ref2va), todos ellos derivados o finetunes de MiniMaxAI/MiniMax-H3. Sobre ese merge se han aplicado técnicas de plegado de curvas AdaLN de rango 8, la fusión LightX2V Turbo-Fusion de 8 pasos y un ajuste de realismo MMH3.
 
-El resultado es un checkpoint pruned para ComfyUI en BF16 (con proyecciones AdaLN rank-8 en FP32) y una variante INT8 ConvRot nativa, pensada para reducir el coste de VRAM en inferencia. El repositorio ocupa 61,4 GB y esta etiquetado con pipeline image-to-video, lo que lo situa en la categoria de modelos de generacion de video con acondicionamiento por imagen de referencia.
+El modelo se distribuye en múltiples variantes cuantizadas (BF16, INT8 ConvRot, W6A8, W4A8 mixto y versiones H3-Tiny con poda de profundidad de 42 bloques) pensadas para ejecutarse en ComfyUI. El repositorio ocupa 179,5 GB e incluye además híbridos construidos sobre SenseNova-Realita V1.0 mediante injerto de conocimiento (knowledge graft) con SLERP hiperesférico asimétrico y protección coseno.
 
-Su relevancia es acotada y experimental: se publica como prueba de concepto de tecnicas de merge espectral aplicadas a un modelo de video grande, con 0 descargas y 11 likes en el momento de la consulta. Hereda la MiniMax H3 Community License, lo que condiciona fuertemente su uso comercial.
+Su relevancia radica en que empaqueta en un solo checkpoint un pipeline de vídeo acelerado (8 pasos) con cuantizaciones agresivas (hasta W4A8) y variantes podadas para reducir requisitos de VRAM, lo que facilita el despliegue en GPUs de consumo dentro de flujos ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion derivado de MiniMax-H3 (merge de checkpoints, no disponible el detalle interno de la red) |
-| Parametros totales | no disponible (el checkpoint base Singularity V2 referenciado pesa 66,28 GB en BF16) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Modelo de difusión transformer (derivado de MiniMax-H3), con bloques AdaLN de rango 8 y token_refiner; layout ComfyUI fusionado (qkv_proj, fc1 SwiGLU) |
+| Parametros totales | no disponible (la variante H3-Tiny se denomina "17B-style" tras poda de profundidad, sin cifra exacta publicada) |
+| Parametros activos | no disponible (se menciona un "MoE Patch" en vídeo externo, sin datos de parámetros activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pruned, AdaLN rank-8 en FP32) e INT8 ConvRot (`int8_tensorwise`, `convrot_groupsize=256`, 200 lineales de bloque cuantizadas, error L2 relativo medio 0,936 %) |
+| Tipos de cuantizacion | BF16, INT8 ConvRot (int8_tensorwise, convrot_groupsize=256), W6A8 (w6a8_int8, group_size=32), W4A8 mixto (asym_w4a8_int8, group_size=16, codebook de 16 entradas) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license (hereda tambien las licencias de los modelos y LoRA de origen) |
-| Formato de pesos | safetensors (BF16 e INT8), pensado para ComfyUI |
+| Licencia | minimax-h3-community-license (etiquetada como "other") |
+| Formato de pesos | safetensors (variantes pruned de 50 bloques y H3-Tiny de 42 bloques) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se entrena en el sentido convencional: es una fusion por pesos de tres checkpoints derivados de MiniMax-H3. La receta declarada incluye `SulphurAI/Sulphur-3` (s3.safetensors), `TenStrip/10Eros-Max` en su variante 8stepTurbo hybrid y `WarmBloodAban/Minimax-h3_Singularity` en su variante ref2va v2 BF16, un checkpoint completo de 66,28 GB que se pliega en una base AdaLN compartida de rango 8. La tecnica Tri-PRISM aplica reduccion espectral de ruido, SLERP hiperesferico a tres bandas, mediacion de conflictos de signo entre tensores y reanclaje de magnitud por filas para evitar la deriva de escala tras la interpolacion.
+El modelo es un merge de difusión basado en MiniMax-H3. La construcción Tri-PRISM combina Sulphur-3, 10Eros-Max 8stepTurbo y Singularity V2 (ref2va) con plegado exacto de curvas AdaLN de rango 8 (canonical_t1), integrando además LightX2V Turbo-Fusion a 8 pasos (peso 1.0) y el MMH3 Realism Slider (peso 1.5). Los checkpoints están podados a 50 bloques en formato ComfyUI, con proyecciones AdaLN en FP32 y layout fusionado qkv_proj / fc1 SwiGLU.
 
-Sobre la base fusionada se aplican secuencialmente dos LoRA con fuerza fija: `lightx2v/Minimax-H3-Turbo-Fusion` (variante ref2v turbo fusion 8step v1.0 para ComfyUI) a peso 1.0, que habilita la inferencia en 8 pasos, y `MMH3-RealismSlider-V1` a peso 1.5, orientado a sesgar la estetica hacia mayor realismo. El checkpoint resultante se poda para uso en ComfyUI y se ofrece tambien en una cuantizacion INT8 ConvRot propia, con telemetria por capa en `merge_report.json`. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, ya que el modelo no entrena sobre datos nuevos.
+Las variantes H3-Tiny aplican poda de profundidad sin entrenamiento según fuyi25/MiniMax-H3-Tiny, eliminando los bloques [6, 7, 8, 9, 10, 11, 13, 15] para quedarse en 42 bloques, seguida de cuantización INT8 ConvRot con recorte MSE sobre 176 capas (error relativo L2 medio de 0,914 %). La cuantización W6A8 reporta 208 capas cuantizadas más token_refiner INT8 con error relativo L2 medio de 2,289 %, y la W4A8 mixta 200 capas con error de 7,315 %.
+
+Los híbridos SenseNova-Realita V1.0 se obtienen convirtiendo transformer_realita (14 shards Diffusers) al layout ComfyUI e injertando conocimiento visual y de realismo de piel desde el merge BF16 mediante SLERP hiperesférico asimétrico con protección coseno. El perfil de injerto escala los MLP de 0,14 (bloque 0) a 0,34 (bloque 49), mantiene la atención entre 0,08 y 0,14 para proteger el enrutado causal, y aplica pesos menores (0,06-0,10) a token_refiner, proyecciones de parche de vídeo y condition_proj.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) e imagen (image-to-video), con el pipeline declarado como image-to-video.
-- Acondicionamiento por imagen de referencia (`ref2va`), heredado de la variante Singularity V2.
-- Inferencia acelerada en 8 pasos gracias a la LoRA LightX2V Turbo-Fusion horneada, con ajustes recomendados de Euler, flow shift de video 12 y flow shift de audio 3.
-- Control de estetica y realismo mediante el MMH3 Realism Slider integrado a peso 1.5.
-- Soporte de audio implicito en los parametros de flow shift de audio, aunque no se detalla la naturaleza de la salida de audio.
-- Ejecucion nativa en ComfyUI con INT8 ConvRot (requiere ComfyUI >= v0.27.0).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue textual.
+- Generación de vídeo a partir de texto (text-to-video) e imagen (image-to-video) en ComfyUI.
+- Generación acelerada en 8 pasos gracias a la integración de LightX2V Turbo-Fusion.
+- Control de realismo ajustable mediante el MMH3 Realism Slider (fijado en 1,5 en este merge).
+- Variante ref2va (referencia a vídeo/audio) heredada de Singularity V2, con atención causal en streaming y sincronización audio-labios estable en los híbridos Realita.
+- Ejecución nativa en ComfyUI con soporte de cuantizaciones INT8 ConvRot, W6A8 y W4A8.
+- Compatibilidad con el flujo estándar "Load Diffusion Model" para las variantes H3-Tiny.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Prototipado de pipelines de video generativo en ComfyUI: el checkpoint se carga directamente con `UNETLoader` desde `ComfyUI/models/diffusion_models/`, lo que permite integrarlo en flujos de trabajo existentes sin conversion adicional.
-- Investigacion sobre tecnicas de merge de modelos: el `merge_report.json` con telemetria por capa de Tri-PRISM y de cuantizacion sirve para estudiar el efecto del plegado AdaLN rank-8 y la mediacion de conflictos de signo en modelos de gran tamano.
-- Evaluacion de cuantizacion INT8 en difusion de video: la variante ConvRot con error L2 relativo medio de 0,936 % permite medir la perdida de calidad frente a BF16 en un mismo prompt y configuracion.
-- Generacion de clips cortos con estetica realista: el Realism Slider a 1.5 y los ejemplos de piel publicados en la model card apuntan a primeros planos y material con detalle facial.
-- Image-to-video para animar referencias estaticas: la herencia `ref2va` de Singularity V2 permite partir de una imagen y generar movimiento condicionado.
-- Pruebas de inferencia de bajo numero de pasos: con 8 pasos y Euler se puede medir latencia y throughput en hardware consumer frente a configuraciones de mas pasos.
-- Benchmarking interno de merges experimentales: util como linea base para comparar futuras iteraciones de Tri-PRISM sobre la misma familia MiniMax-H3.
+- Prototipado rápido de vídeo en ComfyUI: la variante Turbo-Fusion de 8 pasos permite generar clips con muy pocas iteraciones de muestreo, adecuada para iterar ideas de guion o storyboard sin esperar pipelines lentos.
+- Image-to-video para marketing y redes sociales: a partir de una imagen fija se animan productos o escenas con la variante BF16 o INT8, manteniendo coherencia temporal en clips cortos.
+- Despliegue en GPUs de consumo: las variantes H3-Tiny (42 bloques) y W4A8 reducen el peso del checkpoint (INT8 ConvRot de Realita ocupa 21,1 GB frente a 40,3 GB en BF16), lo que permite cargar el modelo en tarjetas de 24 GB con cuantización agresiva.
+- Generación de vídeo con referencia visual/audio: los híbridos Realita conservan atención causal en streaming y estabilidad de lip-sync, útiles para avatares parlantes o doblaje visual.
+- Investigación en merges y cuantización: los informes merge_report.json, quant_report.json y realita_graft_report.json permiten reproducir y auditar el proceso de fusión, útil para estudiar técnicas PRISM, SLERP hiperesférico y cuantización W4A8/W6A8.
+- Integración en pipelines de postproducción: al ser un checkpoint safetensors cargable en ComfyUI, se puede encadenar con nodos de upscaling, interpolación de fotogramas o corrección de color dentro de un grafo reproducible.
+- Evaluación de realismo de piel y anatomía: el injerto de conocimiento desde Sulphur-3/10Eros-Max está orientado a texturas y detalle dérmico, adecuado para pruebas comparativas de fidelidad visual en primeros planos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas internas de cuantización e injerto:
+
+| Metrica | Valor |
+|---|---|
+| Error relativo L2 medio (W6A8, 208 capas + token_refiner) | 2,289 % |
+| Error relativo L2 medio (W4A8 mixto, 200 capas) | 7,315 % |
+| Error relativo L2 medio (H3-Tiny INT8 ConvRot, 176 capas) | 0,914 % |
+| Error relativo L2 medio (Realita INT8 ConvRot, 200 lineales) | 0,915 % |
+| Coseno mínimo (Realita INT8 ConvRot) | 0,999924 |
+| Error relativo de curva AdaLN (Realita) | 4,44e-5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint base Singularity V2 en BF16 pesa 66,28 GB, por lo que la variante BF16 pruned del repositorio (61,4 GB de repo total) requiere del orden de 60 GB o mas de VRAM para cargarse completa; la variante INT8 ConvRot reduce aproximadamente a la mitad el peso de las 200 lineales cuantizadas, aunque no se especifica el tamano final del archivo.
-- GPU recomendadas: para BF16, A100 80 GB o H100 80 GB; para INT8, tarjetas de 40-48 GB como A6000, L40S o A100 40 GB, segun el peso efectivo tras cuantizar.
-- GPU consumer: no cabe en RTX 4090 (24 GB) en ninguna de las dos variantes segun los tamanos declarados; se requeriria offloading a RAM del sistema o cuantizaciones adicionales no publicadas.
-- Despliegue: ComfyUI >= v0.27.0 con `UNETLoader` es la unica via documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de difusion de video.
-- Latencia y throughput: no disponibles; la configuracion de 8 pasos con Euler y flow shift 12/3 es la recomendada por el autor para minimizar coste.
+- VRAM estimada: no disponible de forma explícita. Como referencia de tamaños de checkpoint: BF16 pruned 50 bloques (tamaño no indicado), Realita BF16 40,3 GB, Realita INT8 ConvRot 21,1 GB, H3-Tiny INT8 y W4A8 (tamaños no indicados). El repo completo ocupa 179,5 GB.
+- GPU recomendadas: no disponible. La model card recomienda Ampere SM 80+ para W6A8 nativo; el resto de variantes no especifica GPU objetivo.
+- Cabe en GPU de consumo: presumiblemente las variantes H3-Tiny y W4A8 (alrededor de 21 GB o menos según el checkpoint), aunque no se publican cifras exactas de VRAM en inferencia.
+- Opciones de despliegue: ComfyUI (librería declarada). W6A8 requiere ComfyUI >= v0.45.0; W4A8 carga de forma nativa en ComfyUI >= v0.31.0 o mediante ComfyUI-W4A8-Loader; las variantes H3-Tiny se cargan con el nodo estándar "Load Diffusion Model". No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
+- Latencia y throughput: no disponible. Se indica que el pipeline está pensado para 8 pasos de muestreo, pero sin cifras de tiempo por clip.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion | no disponible (repo 61,4 GB) | no disponible | sin benchmarks publicados | minimax-h3-community-license | Hugging Face, 0 descargas |
-| MiniMaxAI/MiniMax-H3 (base) | no disponible | no disponible | no disponible en la informacion | minimax-h3-community-license | Hugging Face |
-| SulphurAI/Sulphur-3 | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
-| TenStrip/10Eros-Max (8stepTurbo) | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
-| WarmBloodAban/Minimax-h3_Singularity (ref2va v2) | 66,28 GB en BF16 | no disponible | no disponible en la informacion | no disponible | Hugging Face |
+| Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion | no disponible (H3-Tiny "17B-style") | no disponible | sin benchmarks publicados | minimax-h3-community-license | Hugging Face, ComfyUI |
+| MiniMaxAI/MiniMax-H3 (base) | no disponible | no disponible | no disponible | minimax-h3-community-license | Hugging Face |
+| SulphurAI/Sulphur-3 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| TenStrip/10Eros-Max | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| sensenova/SenseNova-Realita-V1.0 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+Los tres últimos son modelos base del merge; no se dispone de datos comparativos de parámetros, contexto ni benchmarks en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de merge, no un entrenamiento validado: no hay evaluacion cuantitativa publicada de calidad, coherencia temporal ni fidelidad al prompt.
-- 0 descargas y 11 likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Licencia MiniMax H3 Community License, que restringe el uso comercial y obliga a revisar tambien las licencias de Sulphur-3, 10Eros-Max, Singularity y las dos LoRA horneadas antes de cualquier despliegue.
-- La cuantizacion INT8 ConvRot introduce un error L2 relativo medio de 0,936 % por capa; el impacto agregado en calidad visual no esta medido.
-- Requiere ComfyUI >= v0.27.0 para INT8 ConvRot nativo; versiones anteriores no cargaran esa variante.
-- No se documentan idiomas soportados ni sesgos conocidos; al ser un modelo de video, los sesgos se manifestarian en la representacion visual de personas y escenas, sin analisis publicado.
-- Riesgo de artefactos propios de merges por interpolacion de pesos (conflictos de signo, deriva de escala) pese al reanclaje de magnitud por filas.
-- El uso de LoRA de realismo y turbo horneadas a pesos fijos elimina la capacidad de ajustar esos efectos sin re-fusionar el checkpoint.
-- No apto para produccion sin evaluacion previa: sin benchmarks, sin documentacion de datos y sin garantias de estabilidad entre prompts.
+- Licencia minimax-h3-community-license: es necesario revisar sus términos antes de cualquier uso comercial, ya que se etiqueta como "other" y no como licencia permisiva estándar.
+- Sin benchmarks públicos: no hay evidencia cuantitativa de calidad frente a los modelos base; el rendimiento real depende del pipeline ComfyUI y de los parámetros de muestreo.
+- Riesgo de alucinación visual y artefactos: al ser un merge de difusión con poda de bloques y cuantización agresiva (W4A8 con 7,315 % de error L2), pueden aparecer artefactos en texturas, anatomía o movimiento, especialmente en las variantes más comprimidas.
+- Poda de profundidad no entrenada: las variantes H3-Tiny eliminan 8 bloques sin reentrenamiento, lo que puede degradar la coherencia en secuencias largas o escenas complejas.
+- Dependencia estricta de ComfyUI: las variantes W6A8 y W4A8 requieren versiones concretas de ComfyUI (>= v0.45.0 y >= v0.31.0 respectivamente) o nodos adicionales; no son portables a otros runtimes sin conversión.
+- Idiomas no especificados: no se documenta el soporte multilingüe de los prompts de texto.
+- Tamaño del repositorio elevado (179,5 GB): requiere almacenamiento significativo y descarga selectiva de checkpoints.
+- Sin información de sesgos: no se documentan sesgos conocidos en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion
+- Hugging Face: https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion
+- Vídeo sobre el MoE Patch (Winnougan): https://youtu.be/ZVo_WNnW3rc
 - Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Sulphur-3: https://huggingface.co/SulphurAI/Sulphur-3
-- 10Eros-Max: https://huggingface.co/TenStrip/10Eros-Max
-- Minimax-h3_Singularity: https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
-- LoRA LightX2V Turbo-Fusion: https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
+- Modelo base Sulphur-3: https://huggingface.co/SulphurAI/Sulphur-3
+- Modelo base 10Eros-Max: https://huggingface.co/TenStrip/10Eros-Max
+- Modelo base Singularity: https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
+- Modelo base SenseNova-Realita V1.0: https://huggingface.co/sensenova/SenseNova-Realita-V1.0
+- Repositorio H3-Tiny (referenciado en la model card): fuyi25/MiniMax-H3-Tiny (sin URL directa en la información disponible)

@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Idol-Turbo-MLX-8bit es una conversión a MLX de 8 bits del denoiser del modelo Idol, un sistema de reconstrucción 3D a partir de una sola imagen (image-to-3D) que genera Gaussian splats. Lo publica cfahlgren1, que fusiona el experto de alto ruido ("slow") del adaptador Idol Turbo de Speri Labs dentro del denoiser de Idol en precisión completa y lo cuantiza para su uso con mlx-serve en Apple Silicon. No es un modelo de lenguaje: es un componente de un pipeline de visión 3D.
+Idol-Turbo-MLX-8bit es una conversión cuantizada a 8 bits del denoiser del modelo Idol (Speri Labs), con el experto de alto ruido del adaptador Idol Turbo fusionado en los pesos, empaquetada en formato MLX para ejecutarse en Apple Silicon a través de mlx-serve. No es un modelo de lenguaje: es un modelo de generación de imágenes a 3D, concretamente un denoiser de difusión que produce Gaussian splats (3DGS) a partir de una única fotografía.
 
-El modelo base, Idol, es de Speri Labs y emplea una arquitectura de difusión con denoiser transformer y adaptadores LoRA de dos expertos (alto y bajo ruido). La versión Turbo documenta una ruta "simple" que usa únicamente el experto de alto ruido durante los 5 pasos de muestreo, reduciendo el coste de inferencia de 50 pasos a 5: aproximadamente 15 segundos en un M3 Max frente a unos 3 minutos del modelo base.
+El problema que resuelve es de latencia y despliegue local: el Idol base necesita 50 pasos de denoising (unos 3 minutos en un M3 Max), mientras que esta variante con Turbo fusionado genera el splat en 5 pasos, unos 15 segundos en el mismo hardware. Al estar cuantizado a 8 bits, el denoiser ocupa 447 MB, lo que permite ejecutar el pipeline completo en un portátil con chip de Apple.
 
-Su relevancia es práctica: permite ejecutar reconstrucción image-to-3D en hardware de consumo Apple (Mac con chip M-series) sin GPU dedicada, con un fichero de solo 447 MB. La ficha corresponde únicamente al denoiser; el resto de componentes (decoders, eliminador de fondo, encoders de imagen) provienen de ddalcu/Idol-MLX-Serve-8bit.
+Es relevante porque demuestra un flujo de trabajo reproducible de fusión de LoRA y cuantización determinista sobre MLX, y porque expone el modelo mediante una API HTTP local (endpoint `/v1/3d/generations`) que devuelve GLB con la extensión `KHR_gaussian_splatting`, convertible a `.ply` estándar para visores 3DGS. El repositorio solo contiene el denoiser; el resto del pipeline (decoders, eliminador de fondo, codificadores de imagen) proviene de otro paquete.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Denoiser de difusion (transformer) con adaptadores LoRA de dos expertos; fusionado a un unico experto de alto ruido |
-| Parametros totales | no disponible (fichero del denoiser: 447 MB en 8 bits) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | 8 bits afín (affine), group size 64, solo en capas Linear en bloque |
-| Idiomas soportados | no disponible (modelo de imagen a 3D, sin interfaz de texto) |
+| Arquitectura | Denoiser de difusion para image-to-3D con Gaussian splatting (3DGS); pesos derivados de Idol con el experto de alto ruido de Idol Turbo fusionado |
+| Parametros totales | no disponible (el fichero de pesos ocupa 447 MB en 8 bits) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica: modelo de imagen, no de texto) |
+| Tipos de cuantizacion | 8 bits affine, group size 64 en capas Linear en bloque; resto de capas segun el pack de 8 bits publicado |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (denoiser.safetensors) + idol-mlx.json con revisiones y SHA-256 |
-| Pipeline | image-to-3d |
-| Libreria | mlx |
-| Tamano del repo | 0.4 GB |
-| Hardware objetivo | Apple Silicon (mlx-serve) |
+| Formato de pesos | safetensors (MLX); salida en GLB con `KHR_gaussian_splatting` y conversion a `.ply` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un denoiser de difusión que opera sobre representaciones de Gaussian splatting (3DGS). Idol emplea dos expertos LoRA, uno de alto ruido y otro de bajo ruido; Idol Turbo documenta una ruta simplificada que usa solo el experto de alto ruido en los 5 pasos de muestreo. Esta conversión implementa esa ruta: fusiona el experto "slow" de Idol Turbo en el denoiser de Idol en precisión completa mediante la fórmula `W' = W + (128 / 32) · B · A` en cada una de las 112 capas adaptadas, y después cuantiza las capas Linear en bloque a 8 bits afín con group size 64, replicando exactamente el pack de 8 bits publicado.
+El modelo es un denoiser de difusion que, dado un codificador de imagen y decoders auxiliares, genera una representacion 3D en forma de Gaussian splat. El paquete distribuido aqui contiene unicamente `denoiser.safetensors` (447 MB), que sustituye al denoiser del pack `ddalcu/Idol-MLX-Serve-8bit`; el resto del pipeline (decoders, eliminador de fondo, codificadores de imagen) se toma de ese pack. El modelo base es `speridlabs/idol` y el adaptador es `speridlabs/idol-turbo`, ambos Apache-2.0.
 
-El proceso de construcción es determinista: los tests de idol-mlx verifican que el cuantizador reproduce el pack de 8 bits publicado y que reconstruir el fichero desde las revisiones registradas en `idol-mlx.json` produce tensores idénticos (los bytes pueden diferir entre versiones de mlx por el layout de los tensores). No se dispone de datos sobre el conjunto de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO, ya que la información proporcionada no los incluye.
+La construccion es determinista y esta documentada en la model card: primero se fusiona el experto LoRA de alto ruido ("slow") en el denoiser a precision completa mediante `W' = W + (128 / 32) · B · A` en cada una de las 112 capas adaptadas; despues se cuantiza con el mismo esquema que el pack de 8 bits publicado (capas Linear en bloque a affine 8 bits con group size 64). Los tests de `idol-mlx` verifican que el cuantizador reproduce exactamente el pack publicado y que reconstruir el fichero desde las revisiones registradas en `idol-mlx.json` produce tensores identicos (los bytes pueden diferir entre versiones de `mlx` por el layout). No se dispone de datos sobre el numero de tokens, composicion del dataset ni uso de RLHF/DPO, ya que no aplica a este tipo de modelo.
 
 ## Capacidades
 
-- Reconstrucción image-to-3D: convierte una única fotografía en un Gaussian splat 3D.
-- Generación de 3DGS en 5 pasos de difusión (frente a los 50 del modelo base), con un tiempo aproximado de 15 s en un M3 Max.
-- Ejecución nativa en Apple Silicon mediante MLX y mlx-serve.
-- Integración con el CLI idol-mlx (`uvx idol-mlx photo.jpg --view`), que descarga automáticamente este fichero.
-- Sustitución directa del denoiser en el pack ddalcu/Idol-MLX-Serve-8bit, completando el pipeline con decoders, eliminador de fondo y encoders de imagen.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- Generacion de 3D Gaussian splats a partir de una sola imagen (pipeline image-to-3D).
+- Inferencia en 5 pasos de denoising con `guidance_scale` 0, ya que el guidance esta incorporado en los pesos de Turbo.
+- Dos modos de entrada: `"real"` para fotografias y `"synthetic"` para renders e imagenes generadas por IA (recorta mas ajustado alrededor del objeto).
+- Control del numero de gaussianas de salida (por ejemplo, 262144) y de la semilla.
+- Salida en GLB con extension `KHR_gaussian_splatting`, convertible a `.ply` estandar mediante `idol_mlx.Splat.from_glb`.
+- Ejecucion local en Apple Silicon a traves de mlx-serve, con API HTTP (`/v1/3d/generations`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Prototipado rápido de assets 3D en Mac: un desarrollador con un MacBook M-series puede generar un splat desde una foto en unos 15 s, sin GPU dedicada, para iterar sobre diseños de personajes u objetos.
-- Previsualización en pipelines de e-commerce: generar vistas 3D aproximadas de productos a partir de fotos de catálogo para visores web basados en Gaussian splatting.
-- Herramientas creativas locales: integrar idol-mlx en aplicaciones de escritorio para macOS que conviertan fotos en modelos 3D sin enviar datos a la nube, aprovechando la licencia Apache-2.0.
-- Investigación en 3DGS: usar el denoiser cuantizado como referencia reproducible (construcción determinista verificada por SHA-256) para comparar recetas de muestreo de 5 pasos frente a 50.
-- Automatización por lotes en estaciones de trabajo Apple: procesar colecciones de imágenes en un pipeline por CLI, dado el bajo coste por inferencia (~15 s) y el tamaño reducido del fichero (447 MB).
-- Educación y demos: desplegar un servicio local con mlx-serve para mostrar reconstrucción 3D en talleres o clases, sin depender de infraestructura cloud.
+- Reconstruccion 3D de producto para comercio electronico: a partir de una foto de catalogo se genera un splat en unos 15 segundos en un M3 Max, suficiente para previsualizaciones interactivas en web sin pipeline de fotogrametria.
+- Prototipado rapido de assets 3D en estudio de videojuegos: el modo `"synthetic"` recorta ajustado sobre renders, lo que permite iterar sobre conceptos generados por IA y convertirlos a `.ply` para visores 3DGS.
+- Escaneo de objetos en movilidad: al caber en un portatil Apple Silicon y ejecutarse con mlx-serve en local, se puede capturar una foto con el movil y obtener el splat sin subir datos a la nube.
+- Integracion en pipelines de e-commerce o catalogos: la API HTTP local con parametros `steps`, `seed`, `num_gaussians` y `mode` permite automatizar lotes de imagenes a GLB desde scripts.
+- Visualizacion aumentada y experiencias web: el GLB con `KHR_gaussian_splatting` se carga directamente en visores compatibles, y la conversion a `.ply` cubre los visores 3DGS mas extendidos.
+- Investigacion en generacion 3D: el build determinista y la posibilidad de reconstruir el fichero desde `idol-mlx.json` facilitan la reproducibilidad de experimentos de fusion de LoRA y cuantizacion en MLX.
+- Demos educativas de difusion para 3D: el salto de 50 a 5 pasos hace viable mostrar el pipeline completo en tiempo real durante una charla o tutorial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta datos de latencia: aproximadamente 15 s en un M3 Max con 5 pasos, frente a unos 3 minutos del modelo base de 50 pasos.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento proporcionada es la latencia: aproximadamente 15 segundos en un M3 Max con 5 pasos, frente a unos 3 minutos del modelo base con 50 pasos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el fichero del denoiser ocupa 447 MB en 8 bits; el pipeline completo requiere además los componentes de ddalcu/Idol-MLX-Serve-8bit, cuyo tamaño conjunto no se detalla en la información disponible.
-- Hardware objetivo: Apple Silicon (probado en M3 Max). No se documentan requisitos para GPU NVIDIA o AMD.
-- Cabe en hardware de consumo Apple (Mac con chip M-series); no se especifican modelos mínimos.
-- Despliegue: MLX y mlx-serve; también mediante el CLI idol-mlx. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia: ~15 s por imagen en M3 Max con 5 pasos. No se publica throughput para otros chips.
+- VRAM/unified memory: el denoiser cuantizado ocupa 447 MB; el pack completo de 8 bits (decoders, eliminador de fondo, codificadores) se descarga aparte desde `ddalcu/Idol-MLX-Serve-8bit`, cuyo tamano no se detalla en la informacion disponible.
+- Hardware objetivo: Apple Silicon (MLX). El dato de latencia proporcionado corresponde a un M3 Max (unos 15 s por splat con 5 pasos).
+- GPU consumer: no aplica en el sentido habitual; requiere chip de Apple. No hay datos de ejecucion en GPU NVIDIA/AMD.
+- Despliegue: mlx-serve (instalable via Homebrew) expone la API HTTP; `idol-mlx` (via `uvx`) actua como cliente que descarga el modelo y ejecuta el pipeline; conversion a `.ply` con `idol_mlx`.
+- Throughput estimado: no disponible mas alla de la latencia indicada (un splat cada ~15 s en M3 Max).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Pasos | Latencia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Idol-Turbo-MLX-8bit | no disponible (denoiser 447 MB) | no aplica | ~15 s en M3 Max, 5 pasos | Apache-2.0 | Hugging Face, MLX |
-| speridlabs/idol (base) | no disponible | no aplica | ~3 min, 50 pasos | Apache-2.0 | Hugging Face |
-| speridlabs/idol-turbo | no disponible | no aplica | 5 pasos (ruta Turbo) | Apache-2.0 | Hugging Face |
-| ddalcu/Idol-MLX-Serve-8bit | no disponible | no aplica | 8 bits para mlx-serve | no disponible en la informacion | Hugging Face |
+| Idol-Turbo-MLX-8bit (este) | Denoiser image-to-3D 3DGS, MLX 8 bits | 5 | ~15 s en M3 Max | Apache-2.0 | Hugging Face, via idol-mlx / mlx-serve |
+| Idol (speridlabs/idol) | Modelo base image-to-3D 3DGS | 50 | ~3 min en M3 Max | Apache-2.0 | Hugging Face |
+| Idol Turbo (speridlabs/idol-turbo) | Adaptador LoRA de alto ruido sobre Idol | 5 (receta de dos expertos) | no disponible | Apache-2.0 | Hugging Face |
+| ddalcu/Idol-MLX-Serve-8bit | Pack completo MLX 8 bits de Idol | 50 | no disponible | no disponible en la informacion | Hugging Face |
 
-La comparativa se limita a variantes del mismo linaje Idol; no se dispone de datos de otros modelos image-to-3D en la información proporcionada.
+Nota: este fichero no es un modelo independiente, sino el denoiser de reemplazo para el pack de mlx-serve; la comparativa con modelos de otra familia (por ejemplo, otros image-to-3D) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo contiene el denoiser: no es un pipeline autónomo; requiere los decoders, el eliminador de fondo y los encoders de imagen de ddalcu/Idol-MLX-Serve-8bit.
-- La ruta de 5 pasos con solo el experto de alto ruido produce colores algo más oscuros que la receta completa de dos expertos o que el modelo base de 50 pasos.
-- Al ser tratado como Idol plano por mlx-serve, ejecuta Turbo sin soporte de adaptadores.
-- Cuantización a 8 bits: puede introducir degradación frente a la precisión completa, aunque la construcción replica el pack publicado.
-- Exclusivo de Apple Silicon (MLX); no hay soporte documentado para CUDA ni ROCm.
-- No es oficial: no está afiliado a Speri Labs.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas; al no ser un modelo de lenguaje, estos riesgos no aplican del mismo modo, pero la calidad de reconstrucción 3D depende de la foto de entrada.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los componentes del pipeline completo.
+- Solo contiene el denoiser: sin el resto del pack (`ddalcu/Idol-MLX-Serve-8bit`) el modelo no funciona.
+- Usar unicamente el experto "slow" durante los 5 pasos es la ruta "simple" documentada de Idol Turbo; los colores salen algo mas oscuros que con la receta completa de dos expertos o con el modelo base de 50 pasos.
+- Para mlx-serve es un Idol normal: ejecuta Turbo sin soporte de adaptadores, por lo que no se puede alternar entre expertos.
+- Requiere fijar `"geometry": "splat"` en la peticion; sin ello mlx-serve devuelve una malla normal en lugar de un Gaussian splat.
+- Requiere `steps` 5 y `guidance_scale` 0; otros valores no estan documentados para estos pesos.
+- El modo de entrada debe coincidir con el tipo de imagen (`"real"` para fotos, `"synthetic"` para renders/IA); usar el modo equivocado degrada el encuadre.
+- Los bytes del fichero pueden diferir entre versiones de `mlx` aunque los tensores sean identicos; la verificacion debe hacerse por tensores, no por hash de bytes.
+- Es un proyecto no oficial y no afiliado a Speri Labs.
+- Riesgo de alucinacion geometrica: no hay datos publicados sobre fidelidad de reconstruccion, sesgos del dataset de entrenamiento ni comportamiento con objetos fuera de distribucion.
+- Descargas y likes muy bajos en el momento de la consulta (0 descargas, 2 likes), lo que implica poca validacion comunitaria.
+- Licencia Apache-2.0 en este fichero y en los modelos base, pero la licencia del pack complementario no se detalla en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cfahlgren1/Idol-Turbo-MLX-8bit
+- Repositorio Hugging Face: https://huggingface.co/cfahlgren1/Idol-Turbo-MLX-8bit
 - Modelo base Idol: https://huggingface.co/speridlabs/idol
 - Adaptador Idol Turbo: https://huggingface.co/speridlabs/idol-turbo
-- Pack MLX completo: https://huggingface.co/ddalcu/Idol-MLX-Serve-8bit
-- Repositorio idol-mlx: https://github.com/cfahlgren1/idol-mlx
-- mlx-serve: https://github.com/ddalcu/mlx-serve
+- Pack MLX 8 bits de mlx-serve: https://huggingface.co/ddalcu/Idol-MLX-Serve-8bit
+- Cliente idol-mlx: https://github.com/cfahlgren1/idol-mlx
+- Servidor mlx-serve: https://github.com/ddalcu/mlx-serve

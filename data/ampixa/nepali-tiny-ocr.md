@@ -2,110 +2,111 @@
 
 ## Resumen
 
-sanoOCR (anteriormente Nepali Tiny OCR) es un sistema de reconocimiento óptico de caracteres (OCR) desarrollado por Ampixa para texto impreso y manuscrito en nepalí (escritura devanagari) e inglés. Su propuesta central es la eficiencia extrema: el sistema completo, incluyendo localizador de líneas, lector y modelo de lenguaje, suma menos de 0,9 millones de parámetros de red (873.889 en la versión v0.2), funciona íntegramente en CPU, no requiere GPU ni PyTorch y se distribuye en formato ONNX.
+sanoOCR (anteriormente Nepali Tiny OCR) es un sistema de OCR desarrollado por ampixa, orientado a texto impreso y manuscrito en nepalí (devanagari) e inglés. Su principal particularidad es el tamano: el conjunto de redes suma menos de 0,9 M de parámetros (873.889 en la versión v0.2), lo que permite ejecutarlo en CPU sin GPU ni PyTorch. Se distribuye en formato ONNX y esta entrenado desde cero.
 
-El modelo se entrena desde cero, sin reutilizar pesos de otros sistemas como Indra, y se organiza en dos carpetas: v0.1, orientada a texto impreso (escaneos, periódicos, PDFs), y v0.2, que añade manuscrito, cuadernos y fotografías de móvil manteniendo la calidad de impresión. Es una vista previa de investigación (research preview) publicada en noviembre de 2026, con licencia interna que restringe su uso.
+El modelo resuelve un problema concreto: el reconocimiento de texto devanagari en condiciones reales (documentos escaneados, periódicos, fotos de móvil de cuadernos y formularios) donde los modelos grandes fallan sistemáticamente, emitiendo escrituras incorrectas o bucles de repetición. Existen tres versiones públicas: v0.1 (impreso), v0.2 (manuscrito) y v0.1.1 (impreso con corrección automática de orientación).
 
-Su relevancia radica en que demuestra que un OCR de menos de un millón de parámetros puede superar a modelos de visión-lenguaje de 686M a 4.400M de parámetros en escritura manuscrita devanagari, un dominio donde los grandes modelos fallan sistemáticamente produciendo caracteres de escrituras incorrectas o bucles de repetición.
+Es relevante porque demuestra que un OCR especializado y muy pequeno puede superar en devanagari manuscrito a modelos de 686 M a 4.438 M de parámetros, con un coste de despliegue mínimo. Se trata de una research preview con licencia interna, no de un modelo listo para producción comercial sin revisión de licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR en cascada: localizador de líneas, lector y modelo de lenguaje de caracteres (7-gram); redes neuronales en ONNX |
-| Parametros totales | 873.889 (v0.2); el modelo de lenguaje `lm.npz` es una tabla de búsqueda y no se cuenta como red |
+| Arquitectura | Red neuronal de reconocimiento OCR (detalles internos no disponibles); pipeline completo con localizador de líneas, lector y modelo de lenguaje de caracteres 7-gram opcional (`lm.npz`) |
+| Parametros totales | 873.889 (v0.2); menos de 0,9 M en el sistema completo |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Longitud de contexto | no disponible (no aplica; entrada por líneas de imagen) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el repo ocupa 0,2 GB) |
 | Idiomas soportados | nepalí (devanagari) e inglés |
-| Licencia | other / internal (licencia interna del autor; restricciones no detalladas) |
+| Licencia | other / internal (licencia interna del autor) |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer monolítico sino una cascada de componentes: un localizador de líneas, un lector de texto y un modelo de lenguaje opcional de 7-gramas de caracteres (`lm.npz`) implementado como tabla de búsqueda. Todo el conjunto se ejecuta sobre ONNX sin dependencia de PyTorch, lo que permite inferencia en CPU. El modelo se entrena desde cero, sin incorporar pesos de Indra ni de otros sistemas OCR.
+No se detalla la arquitectura interna de las redes en la información disponible. El sistema completo integra un localizador de líneas, un lector y un modelo de lenguaje de caracteres 7-gram (`lm.npz`) que es una tabla de consulta, no una red neuronal, y no se cuenta en el total de parámetros. Todo el sistema esta entrenado desde cero, sin partir de un modelo preentrenado.
 
-Los datos de entrenamiento no se detallan en la información disponible (número de tokens, composición del dataset, uso de RLHF o DPO). La model card menciona que los conjuntos de test están bloqueados y nunca se usaron para entrenamiento ni ajuste, e indica que la versión v0.2 incorpora datos de práctica h1 cuyas páginas de entrenamiento podrían solaparse con el conjunto de evaluación h1, lo que conviene tener en cuenta al interpretar esa métrica.
+Las mejoras entre versiones documentadas son: v0.2 entrena el lector de v0.1 con reglas de cuaderno (fondos de papel rayado) y una simulación de aspecto de foto de móvil sobre imágenes de entrenamiento manuscrito, lo que reduce el CER en fotos reales de móvil del 16,71 % al 10,25 %. v0.1.1 anade corrección automática de orientación (`upright.py`): mide la inclinación a partir de la alineación de la tinta, corrige giros laterales solo si la imagen resultante es claramente más nítida y corrige 180° solo cuando coinciden la confianza del lector y la posición del titular devanagari. No se mencionan datos de RLHF ni DPO.
 
 ## Capacidades
 
-- OCR de texto impreso en nepalí (devanagari) e inglés: escaneos, periódicos y documentos.
-- OCR de escritura manuscrita en devanagari e inglés, incluyendo cuadernos y fotografías de móvil (v0.2).
-- Extracción de texto de PDFs a través de su capa de texto.
-- Ejecución en CPU sin GPU ni PyTorch, con pesos ONNX.
-- Localización de líneas de texto como etapa previa al reconocimiento.
-- Modelo de lenguaje de caracteres opcional para corrección o desambiguación.
-- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo de razonamiento extendido.
+- Reconocimiento de texto impreso en nepalí (devanagari) e inglés.
+- Reconocimiento de escritura manuscrita en nepalí e inglés (versión v0.2).
+- Extracción de texto de PDF a través de su capa de texto.
+- Corrección automática de orientación de página: inclinación, giro de 90° y 180° (v0.1.1).
+- Ejecución en CPU sin GPU y sin PyTorch, mediante ONNX.
+- Salida image-to-text por líneas, con localizador de líneas integrado.
+- No se documentan tool calling, function calling, capacidades de agente ni modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalización de prensa nepalí: el sistema procesa líneas de periódicos como Gorkhapatra con un CER del 0,37% (v0.1), adecuado para crear archivos searchables de hemerotecas con hardware de bajo coste.
-- Extracción de texto de PDFs administrativos: al aprovechar la capa de texto del PDF y ejecutarse en CPU, puede integrarse en servidores sin GPU para indexar documentación oficial en nepalí e inglés.
-- Reconocimiento de notas manuscritas en movilidad: v0.2 obtiene un CER del 10,25% en fotografías reales de móvil de escritura a mano (610 líneas, 27 páginas), lo que permite aplicaciones de captura de cuadernos desde el teléfono.
-- Procesamiento por lotes en entornos con recursos limitados: con menos de 0,9M de parámetros y ONNX, cabe en dispositivos embebidos o servidores modestos donde desplegar un VLM de miles de millones de parámetros sería inviable.
-- Archivado de manuscritos históricos en devanagari: el modelo mantiene el menor error en conjuntos de palabras manuscritas (IndicScan: 15,4% CER frente a 25,1% de PP-OCRv5 y más del 45% de Surya 2), útil para proyectos de preservación documental.
-- Preprocesado para pipelines de NLP en nepalí: al generar transcripciones fiables de documentos impresos, sirve como primera etapa antes de tareas de traducción, búsqueda o análisis posteriores.
-- Evaluación comparativa de sistemas OCR: su reducido tamaño y su batería de benchmarks publicados permiten usarlo como línea base ligera en estudios de reconocimiento de escritura devanagari.
+- Digitalización de periódicos y documentos escaneados en nepalí: el pipeline localiza líneas y las lee con un CER de 0,37 % en líneas de Gorkhapatra y 4,76 % en documentos reales de Sarvam, por lo que es adecuado para archivo masivo en CPU sin infraestructura GPU.
+- Procesamiento de formularios y cuadernos manuscritos fotografíados con móvil: la versión v0.2 alcanza 10,25 % CER en 610 líneas de fotos reales de 27 páginas, frente al 16,71 % de v0.1, lo que la hace viable para captura de campo en dispositivos sin aceleración.
+- Digitalización de PDF con capa de texto: el sistema puede extraer el texto directamente de la capa del PDF, evitando el coste de OCR sobre imagen en documentos ya digitales.
+- Escaneo de documentos girados o mal orientados: v0.1.1 corrige páginas a 90° (de 79,8 % a 6,2 % CER) y a 180° (de 86,9 % a 6,5 %), útil en lotes de escaneo sin control de orientación.
+- Despliegue en entornos con recursos muy limitados: con menos de 0,9 M de parámetros y formato ONNX, cabe en dispositivos embebidos o servidores sin GPU para tareas de OCR en tiempo casi real.
+- Preprocesado para pipelines de NLP en nepalí: el texto extraído puede alimentar busqueda, indexación o análisis posterior en aplicaciones de administración pública o medios.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos el 24 de noviembre de 2026 sobre los mismos ítems y con un único evaluador (CER % / WER %; menor es mejor):
+Resultados en conjuntos de test bloqueados (CER % / WER %, menor es mejor; sistema completo):
 
-| Sistema | Parámetros | Manuscrito devanagari, IndicScan (835) | Manuscrito nepalí, h1 (871) | Documentos nepalí reales Sarvam (437) | Documentos ingleses reales Sarvam (299) |
+| Test set | v0.1 CER / WER | v0.2 CER / WER | Indra OCR 0.3.2 (2,19 M) |
+|---|---|---|---|
+| Sarvam documentos reales nepalí (437 bloques) | 4,76 % / 15,5 % | 4,92 % / 16,6 % | 21,59 % / 66,1 % |
+| Sarvam documentos reales inglés (299 bloques) | 6,34 % / 16,7 % | 6,23 % | 7,21 % / 20,3 % |
+| Líneas de periódico Gorkhapatra | 0,37 % | 0,35 % | — |
+| Líneas manuscritas (92 escritores no vistos) | 5,28 % | 5,33 % | — |
+| Fotos reales de móvil de manuscrito (610 líneas, 27 páginas) | 16,71 % / 61,0 % | 10,25 % / 32,9 % | — |
+
+Comparativa con otros sistemas OCR, misma evaluación (CER % / WER %, medido el 24 de noviembre de 2026):
+
+| Sistema | Parámetros | Devanagari manuscrito IndicScan (835) | Nepalí manuscrito h1 (871) | Sarvam nepalí (437) | Sarvam inglés (299) |
 |---|---|---|---|---|---|
 | sanoOCR v0.2 | 873.889 | 15,4 / 44,4 | 13,6 / 34,8 | 4,71 / 15,2 | 6,05 / 15,7 |
-| PP-OCRv5 Devanagari mobile | ~2,0M (rec) | 25,1 / 64,4 | 40,7 / 81,3 | 11,7 / 39,4 | 3,86 / 9,9 |
-| Indra OCR 1.1.2 | 3,61M | 96,4 / 100,4 | 81,3 / 97,1 | 27,3 / 44,8 | 4,88 / 10,6 |
-| Indra OCR 0.3.2 | 2,19M | 97,0 / 101,4 | 81,0 / 97,8 | 24,8 / 65,6 | 8,54 / 22,0 |
-| Tesseract 4.1.1 (nep/hin/eng) | no contabilizado | 83,3 / 122,5 | 80,6 / 104,0 | 4,32 / 11,8 | 4,48 / 11,5 |
-| Surya 2 | 686M | 45,2 / 74,9 | 166,1 / 209,4 | no ejecutado | no ejecutado |
-| PaddleOCR-VL-1.6 | 906M | 110,9 / 105,9 | 143,1 / 104,4 | 55,4 / 86,2 | 1,49 / 6,3 |
-| GLM-OCR | 1.107M | 124,3 / 133,3 | 137,9 / 134,4 | 104,3 / 128,6 | 1,43 / 6,4 |
-| Qwen3-VL-4B-Instruct | 4.438M | no ejecutado | no ejecutado | 16,05 / 43,2 | 1,24 / 4,2 |
+| PP-OCRv5 Devanagari mobile | ~2,0 M (rec) | 25,1 / 64,4 | 40,7 / 81,3 | 11,7 / 39,4 | 3,86 / 9,9 |
+| Indra OCR 1.1.2 | 3,61 M | 96,4 / 100,4 | 81,3 / 97,1 | 27,3 / 44,8 | 4,88 / 10,6 |
+| Tesseract 4.1.1 (nep/hin/eng) | no contado | 83,3 / 122,5 | 80,6 / 104,0 | 4,32 / 11,8 | 4,48 / 11,5 |
+| Surya 2 (mejor de 2 modos) | 686 M | 45,2 / 74,9 | 166,1 / 209,4 | no ejecutado | no ejecutado |
+| PaddleOCR-VL-1.6 | 906 M | 110,9 / 105,9 | 143,1 / 104,4 | 55,4 / 86,2 | 1,49 / 6,3 |
+| GLM-OCR | 1.107 M | 124,3 / 133,3 | 137,9 / 134,4 | 104,3 / 128,6 | 1,43 / 6,4 |
+| Qwen3-VL-4B-Instruct | 4.438 M | no ejecutado | no ejecutado | 16,05 / 43,2 | 1,24 / 4,2 |
 
-Resultados adicionales sobre conjuntos de test bloqueados (sistema completo):
-
-| Conjunto de test | v0.1 CER / WER | v0.2 CER / WER | Indra OCR 0.3.2 (2,19M) |
-|---|---|---|---|
-| Documentos nepalí reales Sarvam (437 bloques) | 4,76% / 15,5% | 4,92% / 16,6% | 21,59% / 66,1% |
-| Documentos ingleses reales Sarvam (299 bloques) | 6,34% / 16,7% | 6,23% | 7,21% / 20,3% |
-| Líneas de periódico Gorkhapatra | 0,37% | 0,35% | no disponible |
-| Líneas manuscritas (92 escritores no vistos) | 5,28% | 5,33% | no disponible |
-| Fotografías reales de manuscritos (610 líneas, 27 páginas) | 16,71% / 61,0% | 10,25% / 32,9% | no disponible |
+Resultados de corrección de orientación (CER %, v0.1 frente a v0.1.1): Sarvam nepalí 4,58 frente a 4,58; Sarvam inglés 6,73 frente a 6,73; PDF gubernamental 4,75 frente a 4,77; nepalí girado 90° 79,79 frente a 6,17; líneas manuscritas giradas 180° 95,93 frente a 50,89.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el sistema completo son menos de 0,9M de parámetros de red y el repositorio pesa 0,2 GB.
-- GPU recomendadas: ninguna necesaria. Las pruebas se ejecutaron en CPU; los modelos comparativos grandes se corrieron en Tesla T4 y Apple silicon.
-- GPU de consumo: irrelevante, ya que el diseño es CPU-first; cabe en cualquier equipo con CPU moderna.
-- Opciones de despliegue: ONNX Runtime como vía principal; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM: no se requiere GPU; el modelo esta disenado para ejecución en CPU en formato ONNX.
+- GPU recomendadas: no aplica; cualquier CPU es suficiente dado el tamano (menos de 0,9 M de parámetros, repo de 0,2 GB).
+- Cabe en cualquier dispositivo con CPU moderna, incluidos portátiles y entornos embebidos.
+- Opciones de despliegue: runtime ONNX (onnxruntime) en CPU; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Manuscrito devanagari (CER) | Nepalí impreso (CER) | Licencia |
+| Modelo | Parámetros | Devanagari manuscrito | Nepalí impreso | Licencia | Formato |
 |---|---|---|---|---|---|
-| sanoOCR v0.2 | 873.889 | ne, en | 15,4 (IndicScan) | 4,71 | internal (restrictiva) |
-| Indra OCR 1.1.2 | 3,61M | ne, en | 96,4 | 27,3 | OpenRAIL-M modificada (cláusula de uso competitivo) |
-| PP-OCRv5 Devanagari mobile | ~2,0M (rec) | devanagari, en | 25,1 | 11,7 | no disponible |
-| Tesseract 4.1.1 | no contabilizado | nep/hin/eng | 83,3 | 4,32 | Apache 2.0 (no confirmado en la información) |
-| GLM-OCR | 1.107M | multilingüe | 124,3 | 104,3 | no disponible |
+| sanoOCR v0.2 | 873.889 | 15,4 % CER | 4,71 % CER | internal | ONNX |
+| Indra OCR 1.1.2 | 3,61 M | 96,4 % CER | 27,3 % CER | no disponible | no disponible |
+| Tesseract 4.1.1 | no contado | 83,3 % CER | 4,32 % CER | Apache 2.0 (no indicada en la información) | no disponible |
+| PaddleOCR-VL-1.6 | 906 M | 110,9 % CER | 55,4 % CER | no disponible | no disponible |
 
-sanoOCR destaca en manuscrito devanagari con una ventaja de 3 a 10 veces menos error que los grandes modelos, pero queda por detrás de Tesseract en nepalí impreso (4,71% frente a 4,32%) y muy por detrás de los VLM grandes en inglés impreso (6,05% frente a 1,24-1,49%).
+sanoOCR es entre 2,5 y 4 veces menor que Indra OCR y entre 1.000 y 1.270 veces menor que PaddleOCR-VL o GLM-OCR, con el menor error en manuscrito devanagari. En inglés impreso, los modelos grandes (Qwen3-VL, PaddleOCR-VL) obtienen CER menores (1,24 % y 1,49 %), por lo que sanoOCR no es la mejor opción para inglés de alta precisión.
 
 ## Limitaciones y advertencias
 
-- Licencia interna (`internal`): no se detallan los términos, por lo que el uso comercial requiere consultar al autor antes de desplegarlo en producción.
-- Rendimiento inferior en inglés impreso: los VLM grandes son aproximadamente 4 veces mejores (1,2-1,5% frente a 6,05% CER).
-- Tesseract supera ligeramente a sanoOCR en nepalí impreso (4,32% frente a 4,71% CER), aunque sanoOCR gana en número de bloques (192 frente a 167, con 78 empates).
-- Posible solapamiento de datos en el conjunto h1: la propia model card advierte que las páginas de entrenamiento de v0.2 podrían coincidir con ese conjunto, por lo que IndicScan es la comparación más limpia.
-- Los conjuntos de manuscrito de la model card (610 líneas de móvil y 92 escritores) no pudieron re-ejecutarse, por lo que esas cifras no están verificadas de forma independiente.
-- En un conjunto plateado de 40 páginas reales de fotos de móvil (referencias no revisadas), el CER sube al 29,6%, lo que indica degradación en condiciones reales de captura.
-- Riesgo de alucinación y bucles: aunque el modelo es pequeño, la model card señala que los grandes VLM comparados producen bucles y escrituras incorrectas; no se documenta el comportamiento de sanoOCR en dominios fuera de distribución.
-- Sesgos y cobertura: solo nepalí e inglés; no se documentan sesgos por escritor, género o tipo de letra.
-- No se comparó con Chandra OCR 2, Google Cloud Vision ni Azure, por lo que su posición frente a servicios comerciales es desconocida.
+- Licencia "internal": no hay autorización clara para uso comercial sin consultar con el autor; el modelo es una research preview.
+- En inglés impreso, los modelos grandes de visión-lenguaje obtienen mejor CER (Qwen3-VL-4B: 1,24 % frente a 6,05 % de sanoOCR).
+- En documentos nepalí impresos reales, Tesseract obtiene un CER ligeramente mejor (4,32 % frente a 4,71 %), aunque con peor rendimiento en manuscrito.
+- En fotos reales de móvil de manuscrito el error sigue siendo alto (10,25 % CER, 32,9 % WER), insuficiente para transcripción automática sin revisión.
+- La corrección de orientación en líneas manuscritas giradas 180° solo reduce el CER al 50,89 %, lejos de un resultado fiable.
+- Los modelos grandes tienden a emitir escrituras incorrectas o bucles en devanagari manuscrito; sanoOCR esta especializado y puede degradarse en textos fuera de su dominio (otros idiomas, tablas complejas).
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no documentado; al ser un OCR de reconocimiento de caracteres, el riesgo principal es de sustitución de caracteres, no de generación libre.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ampixa/nepali-tiny-ocr
-- Repositorio del proyecto con benchmarks (`bench/`): Ampixa/sanoOCR (referenciado en la model card; URL exacta no disponible)
+- Hugging Face: https://huggingface.co/ampixa/nepali-tiny-ocr
+- Versión v0.1 (impreso): https://huggingface.co/ampixa/nepali-tiny-ocr/tree/main/v0.1
+- Versión v0.2 (manuscrito): https://huggingface.co/ampixa/nepali-tiny-ocr/tree/main/v0.2
+- Versión v0.1.1 (impreso con corrección de orientación): https://huggingface.co/ampixa/nepali-tiny-ocr/tree/main/v0.1.1
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

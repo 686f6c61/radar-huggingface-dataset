@@ -2,115 +2,111 @@
 
 ## Resumen
 
-Bilge-9B-base en formato MLX 4-bit es una conversión comunitaria del modelo base Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM (el centro de investigación tecnológica dependiente del gobierno turco). El modelo original es un transformer denso de 9.031 millones de parámetros entrenado desde cero para generación de texto libre (completado), sin plantilla de chat ni afinado instructivo, con foco principal en turco e inglés. Esta versión concreta la publica mesutfelat, que se identifica como Lead AI Architect en Nokia y realiza la conversión a título personal, sin vinculación oficial con TÜBİTAK.
+`mesutfelat/mesutfelat-Bilge-9B-base-MLX-4bit` es una conversion comunitaria a MLX en cuantizacion de 4 bits del modelo `BILGEM-AI/Bilge-9B-base`, un modelo de lenguaje preentrenado de 9.000 millones de parametros desarrollado por TUBITAK BILGEM (Turquia) con enfasis en turco e ingles. La conversion la firma el usuario `mesutfelat` a titulo personal y no cuenta con aprobacion, certificacion ni respaldo oficial de TUBITAK ni de TUBITAK BILGEM, tal y como declara el propio autor en la model card.
 
-La relevancia de esta ficha está en que se trata de una de las primeras conversiones cuantizadas a 4 bits para MLX de un modelo base turco de tamaño medio-alto, con un informe de evaluación reproducible sobre tareas en turco (perplejidad, QA extractiva y clasificación de noticias). El autor documenta con detalle el proceso de cuantización, las métricas de degradación frente a bf16 y las condiciones de medición de velocidad en Apple Silicon, lo que permite evaluar el coste real de usar 4 bits en lugar de precisión completa.
+El modelo base es un transformer denso de tipo Qwen3 con `rope_theta` de 1.000.000, orientado a generacion de texto y completado puro: no dispone de plantilla de chat ni de modo instruct. La version MLX cuantiza las proyecciones del transformer, el embedding de tokens y la cabeza de salida a 4 bits con grupos afines de 64 pesos (escala y sesgo en bfloat16), manteniendo las capas de normalizacion en bfloat16. Los pesos ocupan 5,08 GB en decimales, lo que permite ejecutar un modelo de 9B en Apple Silicon con memoria unificada relativamente modesta.
 
-El resultado es un artefacto de 5,08 GB de pesos que cabe en Macs con memoria unificada de 16 GB o más, con una velocidad de decodificación medida de unos 20-25 tokens/s en un M3 Max. No es un modelo listo para producción conversacional: al ser un modelo base sin chat template, requiere prompts de completado y no sigue instrucciones de forma fiable sin un proceso de afinado posterior.
+Su relevancia radica en dos factores: por un lado, ofrece una via de ejecucion local de un modelo entrenado especificamente para turco, un idioma con menos cobertura que el ingles en el ecosistema open source; por otro, el autor publica una evaluacion comparativa reproducible frente a la referencia en bf16, con intervalos de confianza bootstrap, lo que permite cuantificar la perdida de calidad introducida por la cuantizacion de 4 bits.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3, según tags del repo) |
-| Parámetros totales | 9.031.693.312 |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (rope_theta = 1.000.000, longitud máxima no declarada) |
-| Tipos de cuantización | 4-bit affine con grupos de 64 pesos, escala y sesgo en bfloat16; embeddings y cabeza de salida también a 4 bits; pesos de normalización en bfloat16 |
-| Idiomas soportados | turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (licencia "other" en Hugging Face) |
-| Formato de pesos | safetensors (MLX), 5,08 GB decimales, 4,50 bits por parámetro original |
+| Arquitectura | Transformer denso tipo Qwen3 (derivado de BILGEM-AI/Bilge-9B-base) |
+| Parametros totales | 9B (segun el nombre del modelo; el recuento no esta verificado) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits afines con grupos de 64 pesos, escala y sesgo en bfloat16 (normalizacion en bfloat16) |
+| Idiomas soportados | Turco (tr) e ingles (en) |
+| Licencia | `bilge-community-1.0` (categoria `other`) |
+| Formato de pesos | MLX safetensors (libreria `mlx`); 5,08 GB decimales, 4,50 bits por parametro original |
+| Tamano del repositorio | 5,1 GB |
+| Revision fuente | `80a1afcddd45b33cebad7924d3233316d33dde88` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Bilge-9B-base es un transformer denso de aproximadamente 9.000 millones de parámetros. Los tags del repositorio lo etiquetan como "qwen3", lo que sugiere que la arquitectura sigue el diseño de la familia Qwen3 (atención con RoPE, capas de normalización RMSNorm y proyecciones estándar de atención y MLP). El valor de `rope_theta` es 1.000.000, coherente con contextos largos, aunque la longitud máxima de contexto no se declara en la información disponible.
+La arquitectura subyacente es un transformer denso de la familia Qwen3, con `rope_theta` de 1.000.000 copiado desde `rope_parameters` al nivel superior de `config.json` para compatibilidad con `mlx-lm` 0.31.1. La conversion a MLX cuantiza a 4 bits las proyecciones del transformer, el embedding de tokens y la cabeza de salida, usando grupos afines de 64 pesos con escala y sesgo en bfloat16; las capas de normalizacion permanecen en bfloat16. El autor documento ademas dos ajustes de compatibilidad: `eos_token_id` se almacena como `[1]` en lugar de `1` para preservar el token, y se anadieron las entradas `quantization` y `quantization_config` propias de MLX. Los ficheros `tokenizer.json`, `tokenizer_config.json`, `generation_config.json` y las tres licencias se copiaron sin modificaciones.
 
-No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El modelo se describe explícitamente como "pretrained text completion model", es decir, sin afinado instructivo ni plantilla de chat. La conversión a MLX cuantiza las proyecciones del transformer, los embeddings de tokens y la cabeza de salida a 4 bits con grupos afines de 64 pesos (escala y sesgo en bfloat16), dejando las normalizaciones en bfloat16. El autor partió de la revisión `80a1afcddd45b33cebad7924d3233316d33dde88` del modelo original y copió `rope_theta` a nivel superior de `config.json` para compatibilidad con mlx-lm 0.31.1.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base paso por fases de RLHF, DPO u otro ajuste por preferencias. La model card del modelo base no se incluye en la informacion proporcionada. El autor si documenta una comprobacion de conversion: sobre 1.335 posiciones, con MLX y PyTorch CPU en fp32, la coincidencia del token mas probable fue del 100,00%, con una KL media de 1,98e-09 nats y una diferencia maxima absoluta de logits de 0,0147.
 
 ## Capacidades
 
-- Generación de texto libre y completado de secuencias en turco e inglés.
-- Razonamiento básico de lenguaje derivado del preentrenamiento (sin afinado instructivo).
-- Capacidad de responder preguntas extractivas sobre pasajes, según la evaluación del autor (QA exact match 50,37 sobre 100).
-- Clasificación de textos cortos (el autor evalúa clasificación de noticias con 90,25 de precisión).
-- No dispone de plantilla de chat: no soporta conversaciones multi-turno nativas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades de visión, audio ni modo thinking.
-- Capacidades multilingües limitadas a turco e inglés según los metadatos.
+- Generacion de texto y completado autoregresivo en turco e ingles, en modo base (sin plantilla de chat).
+- Razonamiento y conocimiento general, heredados del modelo preentrenado Bilge-9B-base.
+- Generacion de codigo y matematicas: no disponible de forma explicita en la informacion proporcionada.
+- Tool calling y function calling: no disponible; al ser un modelo base sin plantilla de chat, no hay soporte documentado.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues limitadas a turco e ingles.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Ejecucion local en Apple Silicon mediante `mlx-lm` 0.31.1, con decodificacion greedy o muestreo configurable.
 
 ## Casos de uso
 
-- Completado de texto en turco para asistentes de escritura: el modelo puede continuar frases y párrafos en turco con calidad razonable, útil en editores que necesitan sugerencias de autocompletado sin depender de APIs externas.
-- Evaluación de técnicas de cuantización en Apple Silicon: sirve como caso de estudio reproducible para medir la degradación de perplejidad (27,45 frente a 20,79 en bf16) y el impacto en tareas downstream al pasar a 4 bits en MLX.
-- Clasificación de noticias en turco: con prompts few-shot (5 demostraciones) alcanza 90,25 de precisión en el conjunto trmteb/news-cat, adecuado para pipelines de etiquetado de contenidos periodísticos.
-- Extracción de respuestas sobre documentos: en QA extractiva sobre TurHistQuadRetrieval obtiene 50,37 de exact match y 72,27 de F1 de palabra, útil para sistemas de búsqueda de respuestas en corpus turcos.
-- Investigación lingüística sobre modelos turcos: permite estudiar el comportamiento de un modelo base entrenado específicamente para turco en tareas de perplejidad y generación controlada.
-- Prototipado local en Mac: con 5,08 GB de pesos y 5,70 GB de pico de asignación MLX, se puede ejecutar en portátiles Apple Silicon para experimentos de generación sin GPU dedicada.
-- Generación de datos sintéticos en turco: el modelo puede producir continuaciones de texto para aumentar corpus de entrenamiento, siempre con revisión humana por el riesgo de alucinación.
+- Completado de texto en turco para prototipos locales: el modelo puede ejecutarse en un Mac con Apple Silicon usando `mlx-lm`, generando continuaciones de prompts en turco con decodificacion greedy o con temperatura 0,6, top-p 0,9 y penalizacion de repeticion 1,1, segun la configuracion de generacion del autor.
+- Evaluacion comparativa de cuantizacion: el autor publica un benchmark completo con intervalos de confianza, util para investigadores que quieran medir el impacto de 4 bits frente a bf16 y fp32 en tareas de turco.
+- Clasificacion de noticias en turco: la evaluacion reporta un 90,25% de acierto en `trmteb/news-cat` con 5 demostraciones, por lo que el modelo es adecuado como clasificador few-shot de categorias (spor, saglik, ekonomi, siyaset, magazin).
+- Question answering extractivo en turco: con 3 demostraciones sobre `mteb/TurHistQuadRetrieval`, el modelo alcanza un F1 de palabras de 72,27, lo que lo hace util para extraccion de respuestas en dominios historicos o de retrieval.
+- Investigacion sobre modelos de bajo consumo: con 5,08 GB de pesos y un pico de asignacion MLX de 5,70 GB, es adecuado para experimentos en portatiles Apple con 16-32 GB de memoria unificada.
+- Generacion de texto en entornos sin GPU dedicada: al ejecutarse sobre Metal via MLX, permite desplegar un modelo de 9B en un Mac sin tarjeta grafica NVIDIA.
+- Analisis de perplejidad y calibracion: la evaluacion de perplejidad sobre 88.150 posiciones de cuatro datasets de `trmteb` lo convierte en una referencia practica para estudios de cuantizacion en turco.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación en turco comparando esta conversión 4-bit con el mismo modelo en bf16, ejecutada en un Apple M3 Max con 128 GB de memoria unificada, MLX 0.31.1 y mlx-lm 0.31.1.
+Evaluacion en turco realizada por el autor en un Apple M3 Max con 128 GB de memoria unificada, MLX 0.31.1 y `mlx-lm` 0.31.1, frente a la misma arquitectura en bf16:
 
-| Métrica | Este modelo (4-bit) | bf16 | Cambio [IC 95%] |
-|:---|---:|---:|---:|
+| Metrica | Este modelo (4 bits) | bf16 | Cambio [IC 95%] |
+|---|---:|---:|---:|
 | Perplejidad (menor es mejor) | 27,45 | 20,79 | +32,02% [31,03; 33,00] |
 | QA exact match | 50,37 | 53,24 | -2,87 [-6,00; 0,13] |
-| QA F1 de palabra | 72,27 | 75,36 | -3,09 [-4,71; -1,48] |
-| Precisión en noticias | 90,25 | 89,00 | +1,25 [-0,50; 3,00] |
+| QA word F1 | 72,27 | 75,36 | -3,09 [-4,71; -1,48] |
+| Precision en noticias | 90,25 | 89,00 | +1,25 [-0,50; 3,00] |
 
-Datos adicionales de la evaluación:
+Detalles metodologicos relevantes:
 
-- KL medio (bf16 ‖ este modelo): 0,33755 nats por posición.
-- Coincidencia del token más probable con bf16: 65,26% de las posiciones.
-- Frente a fp32: coincidencia del 63,96%, empates en primera posición en el 29,57% de las posiciones, KL medio de 0,30649 nats.
-- Perplejidad calculada sobre 88.150 posiciones de 350 entradas turcas (trmteb/news-cat, trmteb/75haber, trmteb/scifact-tr, trmteb/tquad), con BOS incluido y entradas truncadas a 512 tokens.
-- QA extractiva: 3 demostraciones, 802 preguntas sobre 254 pasajes de mteb/TurHistQuadRetrieval.
-- Noticias: 5 demostraciones, 400 ítems de test y validación de trmteb/news-cat.
+- Perplejidad: 88.150 posiciones de 350 entradas turcas (347 entradas truncadas distintas) de `trmteb/news-cat`, `trmteb/75haber`, `trmteb/scifact-tr` y `trmteb/tquad`, con BOS incluido, entradas limitadas a 512 tokens.
+- QA extractivo: 3 demostraciones y 802 preguntas sobre 254 pasajes distintos de `mteb/TurHistQuadRetrieval`; 5 respuestas de referencia exceden el presupuesto de 32 tokens de generacion.
+- Noticias: 5 demostraciones y 400 items de test y validacion de `trmteb/news-cat`; 18 items empatados, y repartiendo credito entre maximos empatados la precision sube a 91,12%.
+- Frente a bf16, la KL media (bf16 frente a este modelo) fue de 0,33755 nats por posicion; el token ID mas probable coincidio en el 65,26% de las posiciones.
+- Frente a fp32: coincidencia del token ID en el 63,96% de las posiciones, con empates en primera posicion en el 29,57% y KL media de 0,30649 nats por posicion.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 5,08 GB de pesos; pico de asignación MLX medido de 5,70 GB con prompt de 402 tokens y 256 tokens generados.
-- GPU recomendadas: Apple Silicon con memoria unificada (el autor usa un M3 Max de 128 GB); no se documenta soporte CUDA ni ROCm para este artefacto concreto.
-- Cabe en GPU de consumo: sí, en Macs con 16 GB de memoria unificada o más; no se documenta compatibilidad con GPUs NVIDIA de consumo para este formato MLX.
-- Opciones de despliegue: mlx-lm 0.31.1 (probado por el autor); no se documenta vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- Latencia y throughput medidos: 20,9 tokens/s de mediana en decodificación (rango 9,9-49,4) y 388,6 tokens/s de procesamiento de prompt, con prompt de 402 tokens y 256 tokens generados en modo greedy. En una segunda pasada invertida, 24,5 tokens/s de mediana (rango 7,0-51,8). El Mac estaba compartido con otras cargas (uso agregado de GPU del 36% y 99% en las pausas), por lo que las cifras pueden variar en un equipo inactivo.
-- Configuración de generación sugerida por el autor: temperatura 0,6, top-p 0,9 y penalización de repetición 1,1 (en mlx-lm requiere un procesador de logits separado).
+- VRAM/memoria: pesos de 5,08 GB decimales; pico de asignacion MLX medido de 5,70 GB con prompt de 402 tokens y 256 tokens generados.
+- GPU recomendadas: Apple Silicon con memoria unificada (la evaluacion se hizo en un Apple M3 Max con 128 GB). No aplica a GPU NVIDIA por el formato MLX.
+- Cabe en consumer GPU: si, en Mac con memoria unificada; se midio en un equipo con 128 GB, aunque 5,70 GB de pico sugiere que cabe en configuraciones de 16 GB o superiores, condicionado al resto de cargas del sistema.
+- Opciones de despliegue: `mlx-lm` 0.31.1 (unica libreria documentada). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este formato.
+- Rendimiento medido: con prompt de 402 tokens y 256 tokens greedy, mediana de 20,9 tokens/s (rango 9,9-49,4) y procesamiento de prompt de 388,6 tokens/s. En una segunda pasada en orden inverso, mediana de 24,5 tokens/s (rango 7,0-51,8) con el mismo pico de 5,70 GB. El Mac compartia carga con otras tareas (uso agregado de GPU del 36% y 99% en pausas), por lo que las cifras pueden variar en un equipo ocioso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---:|---|---|---|---|
-| mesutfelat-Bilge-9B-base-MLX-4bit | 9,03 B | no disponible | bilge-community-1.0 | Hugging Face (MLX) | Conversión comunitaria 4-bit; perplejidad 27,45 en turco |
-| BILGEM-AI/Bilge-9B-base (bf16) | 9,03 B | no disponible | bilge-community-1.0 | Hugging Face | Modelo original en bf16; perplejidad 20,79 en la misma evaluación |
-| Modelos base turcos de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| `mesutfelat/mesutfelat-Bilge-9B-base-MLX-4bit` | 9B (no verificado) | No disponible | MLX safetensors 4 bits | `bilge-community-1.0` | Conversion comunitaria no oficial; evaluacion en turco |
+| `BILGEM-AI/Bilge-9B-base` | 9B | No disponible | PyTorch (bf16/fp32) | `bilge-community-1.0` | Modelo original de TUBITAK BILGEM; referencia bf16 en la evaluacion |
+| `mesutfelat/mesutfelat-Bilge-9B-MLX-Benchmark` (dataset) | No aplica | No aplica | Dataset | No disponible | Benchmark de las nueve variantes MLX y control fp32 |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (modelos base turcos de ~9B) en la documentación aportada.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de otros fabricantes en parametros, contexto o rendimiento. El autor menciona "nueve builds" en el benchmark, pero no se detallan en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo instructivo: no tiene plantilla de chat ni sigue instrucciones de forma fiable; para uso conversacional requiere afinado o prompts de completado cuidadosamente diseñados.
-- Degradación medible por cuantización: la perplejidad sube un 32,02% frente a bf16 y el QA extractivo pierde 2,87 puntos de exact match; la coincidencia del token más probable con bf16 es solo del 65,26%.
-- Riesgo de alucinación inherente a un modelo base sin alineación; no se ha documentado ningún proceso de RLHF o DPO.
-- Sesgos conocidos: no se documentan en la información disponible; al ser un modelo entrenado por una institución pública turca, puede reflejar sesgos del corpus de preentrenamiento, no auditados en esta ficha.
-- Limitaciones de idioma: solo turco e inglés declarados; el rendimiento en otros idiomas no está evaluado.
-- Longitud de contexto no declarada: aunque `rope_theta` es 1.000.000, no se especifica la ventana máxima soportada, lo que limita la planificación de cargas con documentos largos.
-- Restricciones de licencia: la licencia bilge-community-1.0 ("other") puede imponer condiciones para uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegar en producción.
-- Carácter no oficial: la conversión la realiza un particular y no está aprobada, probada, certificada ni respaldada por TÜBİTAK ni TÜBİTAK BİLGEM, según declara el propio autor.
-- Rendimiento medido en condiciones no controladas: el Mac estaba compartido con otras cargas, por lo que las cifras de throughput pueden no ser representativas de un equipo dedicado.
-- Compatibilidad limitada: el artefacto está pensado para mlx-lm 0.31.1; no se documenta su uso con otros runtimes.
+- Modelo base sin plantilla de chat: no esta ajustado para instrucciones ni para conversacion multi-turno; requiere prompts de completado y, para uso instructivo, un ajuste posterior.
+- Perdida de calidad por cuantizacion: la perplejidad empeora un 32,02% frente a bf16 y el QA exact match cae 2,87 puntos; el QA word F1 cae 3,09 puntos. La precision en noticias no muestra degradacion significativa.
+- Conversion no oficial: el autor declara explicitamente que no cuenta con aprobacion, pruebas, certificacion ni respaldo de TUBITAK ni de TUBITAK BILGEM.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo base preentrenado, no hay garantia de factualidad.
+- Cobertura idiomatica limitada a turco e ingles; no se documenta soporte para castellano ni otros idiomas.
+- Longitud de contexto: no disponible; la evaluacion trunca entradas a 512 tokens, lo que no implica que ese sea el limite del modelo.
+- Licencia `bilge-community-1.0`: es una licencia "other" con terminos propios; las restricciones para uso comercial deben consultarse en el fichero `LICENSE` del repositorio, que no se incluye en la informacion proporcionada.
+- Dependencia de hardware Apple: el formato MLX solo se ejecuta de forma nativa en Apple Silicon; para GPU NVIDIA o CPU conviene usar el modelo base en PyTorch.
+- Rendimiento medido en un Mac con carga concurrente: las cifras de velocidad tienen alta variabilidad (rango 9,9-49,4 tokens/s) y no son representativas de un equipo dedicado.
+- Las metricas del benchmark son del propio autor y usan prompts y muestras distintos a los de la evaluacion del editor original; el solapamiento con datos de entrenamiento es desconocido.
+- El recuento de parametros de 9B proviene del nombre del modelo y no esta verificado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mesutfelat/mesutfelat-Bilge-9B-base-MLX-4bit
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Benchmark completo: https://huggingface.co/datasets/mesutfelat/mesutfelat-Bilge-9B-MLX-Benchmark
 - Licencia Bilge: https://bilge.gov.tr/license
-- Repositorio de evaluación trmteb/news-cat: https://huggingface.co/datasets/trmteb/news-cat
-- Repositorio de evaluación trmteb/75haber: https://huggingface.co/datasets/trmteb/75haber
-- Repositorio de evaluación trmteb/scifact-tr: https://huggingface.co/datasets/trmteb/scifact-tr
-- Repositorio de evaluación trmteb/tquad: https://huggingface.co/datasets/trmteb/tquad
-- Corpus de QA TurHistQuadRetrieval: https://huggingface.co/datasets/mteb/TurHistQuadRetrieval
-- Librería mlx-lm: https://github.com/ml-explore/mlx-lm

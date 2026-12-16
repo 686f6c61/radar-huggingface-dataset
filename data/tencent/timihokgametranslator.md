@@ -2,101 +2,91 @@
 
 ## Resumen
 
-TiMiHOKGameTranslator es un proyecto de ingenieria open source publicado por el equipo del juego Honor of Kings (王者荣耀) del estudio TiMi L1 de Tencent Games, orientado a la localizacion multilingue de videojuegos. No se trata de un modelo de lenguaje en sentido estricto, sino de una cadena de herramientas completa que cubre el ciclo de traduccion automatica y control de calidad (LQA) de textos de juego: traduccion, captura en tiempo de ejecucion, reconstruccion en editor y deteccion automatica de defectos de localizacion.
+TiMiHOKGameTranslator es un proyecto de código abierto publicado por Tencent (concretamente el equipo del proyecto Honor of Kings del estudio TiMi L1) que agrupa una cadena de herramientas completa para la localización de videojuegos: traducción automática, captura de datos en tiempo de ejecución, reconstrucción visual en el editor y control de calidad lingüístico (LQA). No es un modelo de lenguaje aislado, sino un repositorio de 4,5 GB que integra plugins para Unity y Unreal Engine, una plataforma web de gestión de LQA y un conjunto de evaluación de traducción de 4500 entradas en 15 géneros de juego.
 
-El nucleo de traduccion no es un modelo propio del repositorio, sino que delega en la familia de modelos de traduccion Hunyuan MT3 (Hy-MT3) de Tencent, que el proyecto declara como ya adaptada. El repositorio incluye ademas un conjunto de evaluacion abierto, GameTrans_EvalSet, con 4500 segmentos de texto en chino procedentes de 15 generos de videojuegos, cada uno acompanado de glosarios terminologicos para 14 idiomas de destino.
+El objetivo es resolver tres problemas específicos del sector: desbordamiento de texto (texto que excede su caja), traducciones omitidas e inconsistencia de terminología propia del juego. La cadena de traducción está adaptada al modelo de traducción de Tencent, Hy-MT3, que soporta 33 idiomas y ofrece control de terminología y preservación de marcado estructurado (JSON, XML, etiquetas de texto enriquecido).
 
-Su relevancia actual reside en el problema concreto que aborda: en localizacion de juegos los fallos tipicos no son solo de traduccion, sino de desbordamiento de caja (texto que no cabe en la UI), claves sin traducir, terminos propios inconsistentes y solapamientos. La propuesta del proyecto es capturar una unica vez la linea base en chino y reconstruir despues cualquier idioma destino en el editor, evitando reejecutar el juego y rehacer capturas por cada idioma.
+Su relevancia radica en que cubre el ciclo completo desde la traducción hasta la detección automática de defectos y la apertura de tickets en sistemas como Bugzilla o Zentao, lo que reduce la intervención humana antes de la revisión final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cadena de herramientas (plugins Unity/UE, plataforma web Django) que invoca modelos de traduccion externos Hunyuan MT3; no es un modelo neuronal unico |
-| Parametros totales | no disponible (el repositorio no publica pesos de un modelo propio) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 14 idiomas de destino en el conjunto de evaluacion: en, vi, th, id, zh-Hant, fr, de, ru, ja, pt-BR, ko, ar, es, tr; el modelo Hunyuan MT3 subyacente cubre 33 idiomas |
-| Licencia | Apache 2.0 (segun el badge de la model card; el campo de licencia de Hugging Face figura como no disponible) |
-| Formato de pesos | no disponible; el repositorio contiene codigo, plugins y datos (4,5 GB), no pesos en safetensors ni GGUF |
+| Arquitectura | No disponible (el repositorio es una cadena de herramientas, no un modelo único; el motor de traducción subyacente es Hy-MT3) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | 33 idiomas en el motor de traducción Hy-MT3; 14 idiomas objetivo en el conjunto de evaluación (en, vi, th, id, zh-Hant, fr, de, ru, ja, pt-BR, ko, ar, es, tr) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (repositorio de código y datos; tamaño total 4,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni distribuye un modelo fundacional propio. La traduccion se apoya en Hunyuan MT3, un modelo de traduccion de Tencent con capacidades de instruccion: intervencion terminologica, control de estilo, preservacion de delimitadores y traduccion de datos estructurados (JSON, XML). Esa capacidad de instruccion es la que permite manejar marcadores de posicion, etiquetas de texto enriquecido y nombres propios del juego sin romper el formato.
+El repositorio se organiza en ocho submódulos: la cadena de traducción (`TiMi_HOK_Game_Translator`), el conjunto de evaluación (`GameTrans_EvalSet`), plugins de captura y restauración para Unity y Unreal, una herramienta de subida de datos y la plataforma web `LQA_WMP` con su servicio de reconocimiento por IA. La arquitectura del sistema es de tipo «captura una vez, restaura en cualquier idioma»: la fase de captura registra el árbol de nodos UI, el texto, la clave de localización y una captura de pantalla; la fase de restauración reemplaza el texto por la traducción y vuelve a renderizar la escena en el editor, exponiendo desbordamientos, solapamientos y omisiones sin volver a ejecutar el juego en cada idioma.
 
-La parte de ingenieria del proyecto se organiza en cinco modulos: la cadena de traduccion (que produce una tabla clave a traduccion), el conjunto de evaluacion GameTrans_EvalSet, plugins de captura para Unity y Unreal Engine, plugins de reconstruccion en editor para ambos motores y la plataforma web LQA_WMP. La plataforma usa Python 3.12 con Django 5.1, Celery, MySQL 8 y Redis 7 en el backend, y Vue 3 con Vite 5 y Element Plus en el frontend, con un servicio de reconocimiento en Flask y despliegue mediante Docker Compose. La deteccion de defectos combina comparacion de capturas con OCR mediante una capa de adaptacion intercambiable con 9 implementaciones.
+La plataforma `LQA_WMP` está construida con Python 3.12, Django 5.1, Celery, MySQL 8 y Redis 7 en el backend, y Vue 3, Vite 5 y Element Plus en el frontend. El servicio de reconocimiento usa Flask y admite un adaptador OCR intercambiable con nueve implementaciones. El despliegue se realiza con Docker Compose.
 
-La innovacion metodologica destacable es el principio de "capturar una vez en chino, reconstruir en cualquier idioma": los plugins de captura registran el arbol de nodos de UI, las coordenadas, los estilos, el texto y la clave de localizacion, sin traducir; los plugins de reconstruccion vuelven a renderizar la escena en el editor aplicando la tabla de traducciones y generan una imagen de restauracion junto con las posiciones de las cajas de texto, que el servicio de IA analiza para localizar traducciones ausentes, erroneas, desbordadas o solapadas. El modelo de integracion es "nucleo generico mas adaptador de proyecto": los componentes propios de localizacion o texto enriquecido se registran mediante un extractor o restaurador especifico sin modificar el nucleo.
+No se han publicado detalles sobre el entrenamiento del modelo de traducción subyacente (Hy-MT3) en la información disponible. El conjunto de evaluación contiene 4500 entradas en chino distribuidas en 15 géneros (MOBA 410, MMO 324, terror 293, casual 333, lucha 315, carreras 290, mundo abierto 333, acción-aventura 309, sandbox 289, shooter 306, RPG 305, simulación 286, SLG 276, estilo chino 255, juegos de mesa 176), cada una con glosarios en 14 idiomas.
 
 ## Capacidades
 
-- Traduccion automatica de textos de juego en 14 idiomas de destino a partir de chino, con soporte de glosarios terminologicos por idioma.
-- Intervencion terminologica y control de estilo mediante instrucciones al modelo Hunyuan MT3.
-- Preservacion de marcadores de posicion, etiquetas de texto enriquecido y estructuras JSON/XML durante la traduccion.
-- Captura en tiempo de ejecucion de la jerarquia de nodos de UI, coordenadas, estilos, textos y claves de localizacion en Unity y Unreal Engine.
-- Deteccion de visibilidad real de cada texto mediante mapa de identificadores coloreado y diferencia de pixeles entre la captura con texto y la captura de fondo.
-- Reconstruccion en editor de la interfaz en el idioma destino, con sustitucion de traducciones, variantes de fuente y correccion manual de visibilidad.
-- Deteccion automatica por IA de cinco clases de defecto: traduccion ausente, traduccion erronea, desbordamiento de caja, clave ausente y solapamiento.
-- Gestion de defectos con envio individual, por lotes o automatico a Bugzilla 5.x y Zentao, y verificacion de regresion posterior.
-- Orquestacion de tareas de reconstruccion mediante Webhook compatible con Jenkins, GitLab CI o servicios propios.
-- Separacion multiinquilino por proyecto con cuatro roles (superadministrador, administrador de proyecto, probador, desarrollador) y tokens de acceso por API.
+- Traducción automática de texto de videojuegos con control de terminología y estilo.
+- Preservación de marcado estructurado (JSON, XML, etiquetas de texto enriquecido) y de delimitadores.
+- Captura en tiempo de ejecución de árboles de UI, texto, claves de localización y capturas de pantalla en Unity y Unreal Engine.
+- Restauración de escenas en el editor con reemplazo de texto por idioma y detección de problemas visuales.
+- Reconocimiento automático por IA de omisiones, errores de traducción, desbordamiento de texto, claves ausentes y solapamientos.
+- Gestión de defectos con integración en Bugzilla 5.x y Zentao, con apertura individual, por lotes y automática, además de verificación de regresiones.
+- Gestión de proyectos y roles (superadministrador, administrador de proyecto, probador, desarrollador) con tokens de acceso por API.
+- Disparo de tareas de restauración mediante webhooks (Jenkins, GitLab CI o servicio propio).
+- Evaluación de calidad de traducción con 4500 entradas y glosarios en 14 idiomas.
 
 ## Casos de uso
 
-- Localizacion de un juego a varios idiomas antes de la revision humana: la cadena de traduccion genera la tabla clave a traduccion para los 14 idiomas soportados y el equipo de localizacion revisa solo las entradas marcadas por la plataforma, reduciendo el volumen de revision manual previa a la ingestion.
-- Deteccion de desbordamiento de caja en interfaces con texto expansible: la reconstruccion en editor aplica la traduccion real sobre el diseno original y el servicio de IA compara la caja de texto con el area disponible, de modo que un texto aleman o ruso mas largo que el chino se detecta antes de publicar.
-- Control de terminologia en juegos con nombres propios densos: los glosarios por idioma del conjunto de evaluacion y la intervencion terminologica de Hunyuan MT3 permiten fijar la traduccion de habilidades, objetos y nombres de personaje y verificar su consistencia en toda la base de textos.
-- Automatizacion de LQA en integracion continua: la plataforma dispara tareas de reconstruccion por Webhook desde Jenkins o GitLab CI, de forma que cada compilacion nocturna regenera las capturas en todos los idiomas y abre incidencias automaticamente en Bugzilla o Zentao.
-- Verificacion de regresion tras corregir traducciones: una vez corregida una entrada, la plataforma relanza la reconstruccion del mismo conjunto de pantallas y comprueba que el defecto ya no aparece, sin necesidad de repetir la partida manual.
-- Auditoria de cobertura de localizacion: la deteccion de claves ausentes y de cadenas sin traducir permite medir el porcentaje de cobertura por idioma y por pantalla antes de la entrega, sobre la base de capturas de la version en chino.
-- Evaluacion comparativa de motores de traduccion: GameTrans_EvalSet, con 4500 segmentos en 15 generos (MOBA 410, MMO 324, terror 293, casual 333, lucha 315, carreras 290, mundo abierto 333, accion y aventura 309, sandbox 289, shooter 306, RPG 305, simulacion 286, SLG 276, estilo chino 255, juegos de mesa 176), sirve para comparar modelos de traduccion en dominio de videojuego con glosarios controlados.
+- Localización de videojuegos en producción: la cadena de traducción genera tablas clave→traducción para 33 idiomas con control de terminología, lo que permite mantener consistencia de nombres propios y términos del juego entre versiones.
+- Control de calidad visual automatizado: tras traducir, los plugins de restauración vuelven a renderizar las pantallas en el editor y el servicio de IA detecta desbordamientos y solapamientos antes de que lleguen a producción.
+- Integración en pipelines de CI/CD: la plataforma expone webhooks que disparan tareas de restauración desde Jenkins o GitLab CI, de modo que cada compilación puede validar automáticamente las traducciones nuevas.
+- Gestión de defectos de localización: los hallazgos de la IA se convierten en tickets en Bugzilla o Zentao con un clic, con seguimiento y verificación de regresiones posteriores.
+- Evaluación comparativa de motores de traducción: `GameTrans_EvalSet` ofrece 4500 entradas con glosarios en 14 idiomas para medir la adherencia terminológica y la calidad de distintos motores en contextos de juego.
+- Auditoría de textos en juegos ya publicados: la captura en tiempo de ejecución (botón flotante o F9 en Unity, `r.EnableLQATool 1` en Unreal) permite extraer el estado actual de la interfaz sin modificar el código del juego.
+- Validación de textos de UI con texto enriquecido: la preservación de marcado estructurado permite traducir cadenas con etiquetas y placeholders sin romper el formato.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio no incluye pesos de modelo, por lo que no aplica una estimacion de VRAM para inferencia del propio proyecto; el consumo depende del modelo Hunyuan MT3 que se despliegue en la cadena de traduccion, cuyas especificaciones no figuran en la informacion disponible.
-- La plataforma LQA_WMP se despliega con Docker Compose y requiere Python 3.12, Django 5.1, Celery, MySQL 8 y Redis 7, ademas de un servicio Flask de reconocimiento; no se detallan requisitos minimos de CPU, RAM o GPU para ese servicio.
-- El servicio de reconocimiento usa OCR con una capa de adaptacion intercambiable de 9 implementaciones; el coste de computo depende de la implementacion elegida y no se publica.
-- Los plugins de captura y reconstruccion se ejecutan en el editor o en el dispositivo de prueba (Win64, Mac, iOS, Android para Unity y Unreal), no en un servidor de inferencia.
-- Opciones de despliegue documentadas: Docker Compose para la plataforma; plugins nativos para Unity y Unreal Engine; herramienta de carga en Python para Unreal.
+- VRAM estimada para inferencia: no disponible (no se especifica el modelo de traducción subyacente ni sus requisitos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Despliegue: la plataforma `LQA_WMP` se despliega con Docker Compose; los plugins de Unity y Unreal se integran en el editor del motor correspondiente. No se indican opciones de servidor de inferencia como vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 4,5 GB.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|
-| TiMiHOKGameTranslator (Tencent) | Cadena de herramientas de localizacion y LQA | 14 de destino en el conjunto de evaluacion; 33 en el modelo subyacente | Apache 2.0 | Traduccion mas captura, reconstruccion y deteccion de defectos de UI |
-| Hunyuan MT3 (Tencent) | Modelo de traduccion | 33 | no disponible en la informacion proporcionada | Traduccion con instrucciones, terminologia y estructuras |
-| Herramientas genericas de localizacion de motores (Unity/Unreal) | Plugins de internacionalizacion | Segun proyecto | Segun motor | Gestion de claves y sustitucion de cadenas, sin deteccion visual de defectos |
-
-No se dispone de datos de rendimiento comparables entre estas opciones en la informacion proporcionada.
+No disponible. No se han identificado en la información proporcionada proyectos comparables de localización de videojuegos con cadena completa de captura, restauración y LQA.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no puede usarse como sustituto de un LLM o de un modelo de traduccion; requiere desplegar aparte Hunyuan MT3 u otro motor compatible con la cadena.
-- La calidad de la traduccion depende integramente del modelo externo invocado; el repositorio no publica metricas de calidad propias.
-- La deteccion de defectos se basa en OCR y comparacion de pixeles, por lo que puede fallar con fuentes decorativas, texto sobre fondos complejos o efectos de particulas.
-- El conjunto de evaluacion cubre 14 idiomas de destino y fuente en chino; no se documenta cobertura para pares distintos de chino a X.
-- La licencia figura como Apache 2.0 en el badge de la model card, pero el campo de licencia de Hugging Face aparece como no disponible; conviene verificar los terminos antes de uso comercial.
-- La reconstruccion depende de que el proyecto registre adaptadores para sus componentes propios de localizacion y texto enriquecido; sin esa integracion, el nucleo generico puede no extraer o restaurar correctamente el texto.
-- El repositorio ocupa 4,5 GB e incluye plugins, plataforma y datos; no se especifican requisitos de infraestructura para el servicio de reconocimiento en produccion.
-- No se publican sesgos conocidos, tasas de alucinacion ni limites de contexto del modelo subyacente en la informacion disponible.
+- La información disponible no detalla el modelo de traducción subyacente (Hy-MT3): no se conocen sus parámetros, contexto ni requisitos de hardware.
+- El repositorio es una cadena de herramientas, no un modelo listo para usar; requiere integración con Unity o Unreal Engine y despliegue de la plataforma web.
+- La detección automática depende de OCR con adaptador intercambiable; la precisión real no está documentada en la información disponible.
+- No se especifican sesgos conocidos ni tasas de alucinación del motor de traducción.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los submódulos y del modelo Hy-MT3 por separado.
+- Los idiomas objetivo del conjunto de evaluación son 14, aunque el motor declara 33; no se detalla la cobertura completa.
+- No se documentan limitaciones de longitud de contexto ni de idiomas concretos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/tencent/TiMiHOKGameTranslator
-- Coleccion de modelos Hunyuan MT3: https://huggingface.co/collections/tencent/hy-mt3
-- Subrepositorio de traduccion: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/TiMi_HOK_Game_Translator
-- Conjunto de evaluacion GameTrans_EvalSet: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/GameTrans_EvalSet
-- Plugin de captura para Unity: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/Unity_LQATool_Plugin
-- Plugin de reconstruccion para Unity: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/Unity_LQARestore_Plugin
-- Plugin de captura para Unreal Engine: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/UE_LQATool_Plugin
-- Herramienta de carga para Unreal Engine: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/UE_LQAUpload_Tool
-- Plugin de reconstruccion para Unreal Engine: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/UE_LQARestore_Plugin
-- Plataforma web LQA_WMP: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/LQA_WMP
-- Sitio corporativo de Tencent: https://www.tencent.com/
-- Tencent Games: https://www.tencent.com/products/tencent-games/
+- Colección Hy-MT3: https://huggingface.co/collections/tencent/hy-mt3
+- Cadena de traducción: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/TiMi_HOK_Game_Translator
+- Conjunto de evaluación: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/GameTrans_EvalSet
+- Plugin de captura Unity: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/Unity_LQATool_Plugin
+- Plugin de restauración Unity: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/Unity_LQARestore_Plugin
+- Plugin de captura Unreal: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/UE_LQATool_Plugin
+- Herramienta de subida Unreal: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/UE_LQAUpload_Tool
+- Plugin de restauración Unreal: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/UE_LQARestore_Plugin
+- Plataforma LQA: https://huggingface.co/tencent/TiMiHOKGameTranslator/tree/main/timi_hok_game_translator/LQA_WMP

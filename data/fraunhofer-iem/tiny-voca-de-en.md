@@ -2,92 +2,86 @@
 
 ## Resumen
 
-Tiny Voca German/English es un modelo de síntesis de voz (text-to-speech) desarrollado por Fraunhofer-IEM, publicado bajo el identificador `Fraunhofer-IEM/tiny-voca-de-en`. Se trata en realidad de dos variantes independientes de una arquitectura denominada tiny-voca, entrenadas desde inicialización aleatoria (no son un fine-tune de pesos preentrenados) y orientadas a un conjunto fijo de voces sintéticas en alemán e inglés. El modelo resuelve el problema de generar voz con identidades vocales controladas y reproducibles sin necesidad de grabaciones humanas privadas, usando supervisión generada localmente con voces ficticias de Qwen.
+Tiny Voca German/English es un par de modelos de sintesis de voz (text-to-speech) de roster fijo desarrollados por Fraunhofer-IEM, entrenados desde inicializacion aleatoria sobre la arquitectura tiny-voca. No son un fine-tune de los pesos preentrenados de tiny-voca: cada variante se entreno durante 104.000 pasos fijos con supervision de voces ficticias generadas localmente con Qwen. El objetivo es ofrecer un TTS ligero (alrededor de 4,5 millones de parametros) con voces sinteticas disenadas, sin grabaciones humanas reales, para aleman e ingles.
 
-La relevancia del proyecto es doble: por un lado, su tamaño extremadamente reducido (en torno a 4,5 millones de parámetros por variante, con pesos de aproximadamente 18 MB en safetensors), lo que lo hace apto para despliegues con requisitos mínimos de memoria; por otro, su enfoque de "fixed-roster", es decir, un conjunto cerrado de voces embebidas en el checkpoint en lugar de clonación zero-shot. Las dos variantes publicadas son `voca8` (4 voces en alemán y 4 en inglés) y `voca64` (32 voces en alemán y 32 en inglés).
+El repositorio incluye dos variantes: `voca8` (4.541.899 parametros, 4 voces en aleman y 4 en ingles) y `voca64` (4.563.403 parametros, 32 voces en aleman y 32 en ingles). La entrada no es texto plano ni audio de referencia, sino una secuencia de fonemas y estres de 88 simbolos (ABI append-only); la inferencia completa de texto requiere los componentes `nrmlz` y `Phony`. La salida es audio mono a 24 kHz.
 
-El modelo opera sobre fonemas y marcas de estrés mediante una ABI de 88 símbolos, no sobre texto crudo ni audio de referencia, y produce salida mono a 24 kHz. Su licencia Apache 2.0 y su naturaleza sintética lo hacen interesante para investigación en TTS ligero, prototipado de asistentes y experimentación con voces ficticias, siempre con las cautelas de calidad que el propio autor señala.
+Su relevancia radica en que demuestra un enfoque de TTS extremadamente compacto y ejecutable en CPU, con voces ficticias que evitan problemas de suplantacion de identidad, y con trazabilidad de procedencia (hashes de checkpoint y pesos en la configuracion). Es un modelo de investigacion y demostracion mas que un sistema listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | tiny-voca (modelo de síntesis de voz; detalles internos no disponibles) |
-| Parámetros totales | 4.541.899 (`voca8`) / 4.563.403 (`voca64`) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada por fonemas, no texto) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | alemán (de), inglés (en) |
+| Arquitectura | tiny-voca (arquitectura TTS de roster fijo) |
+| Parametros totales | 4.541.899 (`voca8`) / 4.563.403 (`voca64`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada por secuencia de fonemas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | aleman (de), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (también artefactos PyTorch) |
+| Formato de pesos | safetensors (18.186.220 bytes en `voca8`, 18.272.244 bytes en `voca64`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura tiny-voca es un modelo de TTS de muy baja capacidad (alrededor de 4,5 millones de parámetros) que consume una secuencia de fonemas con marcas de estrés codificada en una ABI de 88 símbolos y devuelve una forma de onda mono a 24 kHz junto con metadatos de duración. No se detalla en la información disponible si emplea un transformer, un modelo convolucional o una arquitectura híbrida; el autor solo indica que se trata de la arquitectura tiny-voca y que las voces se gestionan mediante embeddings locales al checkpoint (voice embeddings), de modo que dos checkpoints con etiquetas de voz idénticas no comparten representaciones.
+Los modelos siguen la arquitectura tiny-voca con roster de voces fijo: cada variante dispone de embeddings de voz propios del checkpoint (4 o 32 voces por idioma), etiquetados de forma local al checkpoint aunque las etiquetas coincidan entre variantes. La entrada es un ABI de fonemas y estres de 88 simbolos, append-only, y la salida es una forma de onda a 24 kHz en mono. La inferencia de texto completo requiere un frontend de normalizacion (`nrmlz`) y un fonemizador (`Phony`).
 
-Ambas variantes se entrenaron desde inicialización aleatoria, no como fine-tune de pesos tiny-voca preentrenados, durante una ejecución fija de 104.000 pasos. La supervisión proviene de voces ficticias generadas localmente con Qwen, y el dataset asociado es `Fraunhofer-IEM/designed-voices-de-en`. El autor advierte que igual número de pasos no implica igual exposición por voz ni una comparación aislada de capacidad entre `voca8` y `voca64`, y que la subida pública del dataset está en curso, sin que exista todavía una revisión pública completa que reproduzca el subconjunto de entrenamiento congelado. No se especifica el número de tokens de entrenamiento, la composición exacta del corpus ni si hubo RLHF o DPO.
+El entrenamiento se realizo desde inicializacion aleatoria, no como fine-tune de pesos preentrenados de tiny-voca, con 104.000 pasos fijos en ambas variantes. La supervision proviene de voces ficticias generadas localmente con Qwen, y el dataset asociado es `Fraunhofer-IEM/designed-voices-de-en`. El autor advierte que igual numero de pasos no implica igual exposicion por voz ni una comparacion aislada de capacidad. Los tensores sobreviven exactamente a la exportacion: cuatro casos nativos fijos por variante coincidieron muestra a muestra con la forma de onda original. La semilla de ruido neutro por defecto es 20261119.
 
 ## Capacidades
 
-- Síntesis de voz en alemán e inglés a partir de secuencias de fonemas y estrés (ABI de 88 símbolos).
-- Conjunto fijo de voces: 4 voces por idioma en `voca8` y 32 por idioma en `voca64`.
-- Salida de audio mono a 24 kHz con metadatos de duración.
-- Inferencia determinista y verificable: cuatro casos nativos fijos por variante coinciden muestra a muestra con la forma de onda original.
-- Carga segura de pesos mediante el cargador de referencia `designed_tts.release.load_release`.
-- Semilla de ruido neutra por defecto: 20261119.
-- No soporta clonación zero-shot, inferencia a partir de audio de referencia ni control fiable de emoción.
-- No incluye frontend de texto: la inferencia completa desde texto requiere `nrmlz` y `Phony`, y el pipeline de navegador público aún está en calificación.
+- Sintesis de voz a partir de fonemas y estres (ABI de 88 simbolos), no de texto plano directo.
+- Roster de voces fijo: 4 voces por idioma en `voca8` y 32 por idioma en `voca64`, todas ficticias y disenadas.
+- Soporte de aleman e ingles.
+- Salida de audio mono a 24 kHz.
+- Inferencia en CPU mediante el paquete de referencia `designed-tts` y demo en navegador ejecutable en CPU.
+- Metadatos de marcado de voz generada por IA en los WAV exportados por la demo (comentario RIFF INFO y entrada XMP con tipo `trainedAlgorithmicMedia`).
+- No soporta clonacion zero-shot, inferencia con audio de referencia ni control fiable de emocion.
 
 ## Casos de uso
 
-- Prototipado de asistentes de voz en alemán e inglés: el modelo permite generar locuciones con una identidad vocal fija y reproducible sin depender de grabaciones humanas, útil para maquetas y pruebas de concepto con requisitos mínimos de memoria.
-- Investigación en TTS ligero: con ~4,5 millones de parámetros y pesos de ~18 MB, sirve como banco de pruebas para estudiar el equilibrio entre capacidad, número de voces y calidad en modelos de síntesis de muy baja escala.
-- Generación de voces sintéticas para datasets: al producir audio controlado y determinista, puede emplearse para crear material de entrenamiento o evaluación de otros sistemas, siempre que se respete la naturaleza sintética de las voces.
-- Pruebas de integración en pipelines de audio: la API de referencia (`model.synthesize(phone_ids, voice, stress=stress_ids)`) devuelve forma de onda y metadatos de duración, lo que facilita su inserción en cadenas de procesamiento que ya dispongan de un frontend de fonemización.
-- Evaluación de robustez de sistemas ASR: generar locuciones con distintas voces fijas permite construir conjuntos de prueba controlados para medir el rendimiento de reconocedores en condiciones de hablante acotadas.
-- Docencia y divulgación: su tamaño reducido y su licencia Apache 2.0 permiten desplegarlo en entornos educativos y explicar de forma práctica el funcionamiento de un sistema TTS basado en fonemas y embeddings de voz.
+- Prototipado de interfaces de voz en aleman e ingles: el modelo permite generar avisos y prompts hablados en CPU sin GPU, lo que facilita iterar en entornos de desarrollo y demos web.
+- Investigacion en TTS ligero: con 4,5 millones de parametros y entrenamiento reproducible desde cero, sirve como linea base para estudiar arquitecturas compactas de sintesis de voz.
+- Generacion de contenido sintetico etiquetado: los WAV de la demo incluyen metadatos que acreditan que el audio es generado por IA, util para pipelines que exigen trazabilidad de origen.
+- Sistemas de accesibilidad en local: lectura de avisos o textos normalizados en un dispositivo sin GPU, aprovechando la inferencia en CPU y el bajo consumo de memoria.
+- Pruebas de pipeline de fonemizacion: al requerir `nrmlz` y `Phony`, el modelo sirve para validar frontends de texto a fonemas en aleman e ingles antes de integrar un TTS mayor.
+- Evaluacion comparativa de rosters de voces: las variantes `voca8` y `voca64` permiten estudiar el efecto del numero de voces sobre la calidad percibida en un mismo presupuesto de parametros.
+- Demostraciones educativas de TTS en navegador: la Space de Fraunhofer-IEM ejecuta el pipeline completo en CPU, adecuada para talleres y formacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no debe tratarse una puntuacion numerica o de ASR como medida de naturalidad, y que la calidad varia segun la voz.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; los pesos safetensors ocupan ~18,2 MB por variante (18.186.220 bytes en `voca8`, 18.272.244 bytes en `voca64`), por lo que la inferencia cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU moderna (RTX 4090, A100, H100) es sobredimensionada, y una GPU integrada o incluso CPU debería bastar.
-- Cabe en GPU consumer: sí, en cualquier modelo con unos pocos cientos de MB de memoria disponible; el autor indica salida en CPU (`CPU waveform`).
-- Opciones de despliegue: paquete de referencia `designed-voices-tts` (instalable vía `uv pip install` desde el archivo tar.gz fijado a la revisión `e1158b4e47053f2dae656e9c7ba1535554c7780c`), junto con `huggingface-hub` para la descarga. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El autor aclara explícitamente que no se ha cualificado TTFA en streaming, ni despliegue ONNX/WASM, ni telefonía, ni requisitos mínimos de RAM.
+- VRAM estimada para inferencia: no disponible; el modelo es de ~4,5 millones de parametros y los pesos safetensors ocupan unos 18 MB por variante, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: no disponible; la inferencia de referencia esta pensada para CPU.
+- Cabe en GPU consumer: si, con margen amplio, aunque no se documentan requisitos especificos.
+- Opciones de despliegue: paquete de referencia `designed-voices-tts` (instalable con `uv pip install` desde el archivo fijado en el repositorio de GitHub) y demo en Space de Hugging Face ejecutable en CPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El autor aclara que no es una cualificacion de ONNX/WASM, telefono, streaming TTFA ni RAM minima.
+- Los tamanos indicados excluyen assets de frontend y runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Enfoque de voces | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tiny Voca `voca8` (Fraunhofer-IEM) | 4.541.899 | de, en | 4 + 4 voces fijas | Apache 2.0 | Hugging Face |
-| Tiny Voca `voca64` (Fraunhofer-IEM) | 4.563.403 | de, en | 32 + 32 voces fijas | Apache 2.0 | Hugging Face |
-| Alternativas TTS de gran escala (p. ej. modelos tipo VITS o Tacotron) | no disponible | no disponible | clonación o voces múltiples | variable | no disponible |
-
-No se dispone en la información proporcionada de datos verificables sobre modelos comparables de la misma categoría (TTS de muy baja escala con roster fijo), por lo que la comparativa cuantitativa con alternativas concretas se considera no disponible.
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos TTS.
 
 ## Limitaciones y advertencias
 
-- No soporta clonación zero-shot ni inferencia a partir de audio de referencia.
-- No ofrece control fiable de emoción.
-- La calidad varía según la voz; el registro grave puede sonar metálico o con problemas de fase. El autor recomienda escuchar antes de usar en producción.
-- No debe interpretarse una puntuación numérica o de ASR como medida de naturalidad.
-- La entrada no es texto crudo: requiere fonemas y estrés según la ABI de 88 símbolos; la inferencia completa desde texto necesita `nrmlz` y `Phony`, y el pipeline de navegador aún no está cualificado.
-- El dataset público de entrenamiento está en proceso de subida y no hay todavía una revisión completa que reproduzca el subconjunto congelado de entrenamiento.
-- Las herramientas completas de entrenamiento y el Space cliente están en desarrollo.
-- Los tamaños indicados excluyen activos de frontend y runtime.
-- No se ha cualificado el despliegue en ONNX/WASM, telefonía, streaming con TTFA ni requisitos mínimos de RAM.
-- Los embeddings de voz son locales al checkpoint: etiquetas de voz iguales entre checkpoints no implican la misma identidad vocal.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse los créditos de LICENSE, ATTRIBUTION.md y THIRD_PARTY_NOTICES.md (código, inicialización, teacher, texto y diccionarios).
-- No se incluyen grabaciones humanas ni rankings privados; las voces son sintéticas y ficticias.
+- No soporta clonacion zero-shot, inferencia con audio de referencia ni control fiable de emocion.
+- La calidad varia segun la voz; el registro grave puede sonar metalico o con fase.
+- No debe usarse para imitar la voz o identidad de una persona real, presentar voz generada como grabacion real, enganar (llamadas fraudulentas, noticias falsas, desinformacion) ni producir contenido ilegal, acosador, difamatorio o discriminatorio.
+- Las voces son ficticias y disenadas; no se incluyen grabaciones humanas ni rankings privados.
+- La entrada es un ABI de fonemas y estres, no texto ni audio; la inferencia de texto completo depende de `nrmlz` y `Phony`.
+- Los embeddings de voz son locales al checkpoint aunque las etiquetas coincidan entre variantes.
+- El dataset publico del propietario esta en proceso de subida; no hay revision publica completa que reproduzca todo el subconjunto de entrenamiento congelado.
+- El tooling completo de entrenamiento y la Space cliente estan en progreso.
+- El modelo no esta cualificado para ONNX/WASM, telefono, streaming TTFA ni RAM minima.
+- Licencia Apache 2.0: uso comercial permitido segun la licencia, pero sujeto a las prohibiciones de uso del autor y a la legislacion aplicable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Fraunhofer-IEM/tiny-voca-de-en
-- Dataset de entrenamiento: https://huggingface.co/datasets/Fraunhofer-IEM/designed-voices-de-en
+- Dataset: https://huggingface.co/datasets/Fraunhofer-IEM/designed-voices-de-en
+- Demo en Space: https://huggingface.co/spaces/Fraunhofer-IEM/designed-voices-tts
 - Repositorio de inferencia de referencia: https://github.com/fraunhofer-iem/designed-voices-tts
-- Revisión fijada del repositorio: https://github.com/fraunhofer-iem/designed-voices-tts/archive/e1158b4e47053f2dae656e9c7ba1535554c7780c.tar.gz
-- Proyecto ENGAGE-KI (financiación): https://engage-ki.de/
+- Revision fijada: `24bc402df7fdb29adb07e27e4f707edd523788dc`
+- Proyecto ENGAGE-KI: https://engage-ki.de/

@@ -2,114 +2,123 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-QB2-GGUF es una cuantización GGUF del modelo Qwen4-35B-A3B-Unbound, un fine-tune sin censura desarrollado por nokeep a partir del modelo base Qwen4-35B-A3B de Alibaba. La cuantización la publica el usuario BaireDon bajo licencia Apache 2.0 y está diseñada específicamente para ejecutarse en una GPU de consumo de 16 a 24 GB de VRAM combinada con memoria del sistema, lo que la convierte en una opción práctica para desarrolladores que quieren desplegar un modelo MoE de gran tamaño en hardware asequible.
+Qwen4-35B-A3B-Unbound-QB2-GGUF es una cuantización GGUF del modelo Qwen4-35B-A3B-Unbound de nokeep, que a su vez es un fine-tune del Qwen4-35B-A3B de Qwen. La cuantización la publica el usuario BaireDon y emplea un formato mixto QB2-NVFP4 diseñado para ejecutarse en una GPU de 16-24 GB junto con memoria del sistema. El modelo base es un transformer de arquitectura MoE con 55.518.096.512 parámetros totales y aproximadamente 3.000 millones de parámetros activos, e incluye capacidades multimodales (image-text-to-text), atención lineal, hyper-connections, un bloque MTP para decodificación especulativa y un módulo engram de embedding por capa.
 
-El modelo base emplea una arquitectura MoE (mixture of experts) con 55.518.096.512 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, según indica el nombre del modelo. Incorpora atención lineal, expertos compartidos, hyper-connections y un bloque MTP (multi-token prediction) para decodificación especulativa, además de un codificador visual que habilita la modalidad image-text-to-text. La cuantización QB2-NVFP4 combina expertos en NVFP4, atención lineal y cabeza de salida en Q6_K, el engram en Q5_0 y el resto de tensores en Q8_0.
-
-La relevancia de esta ficha radica en su enfoque de ingeniería: consigue un modelo de 55.500 millones de parámetros con capacidades multimodales y decodificación especulativa en un espacio de 34,80 GB en disco, con un rendimiento medido de 145,4 tokens por segundo en una RTX 5060 Ti de 16 GB. Es una pieza pensada para experimentación e investigación con modelos sin restricciones de seguridad, no para despliegue directo en producción orientada a usuarios finales.
+La relevancia de esta ficha radica en que el modelo ha sido modificado por nokeep para eliminar las capas de seguridad del Qwen4 original, de modo que sigue instrucciones dañinas que el modelo stock rechaza. La cuantización QB2-NVFP4 reduce el peso a 34,80 GB en dos ficheros (20,72 GB el modelo y 14,08 GB el engram en Q5_0) y se acompaña de un bloque MTP de 0,52 GB y un encoder de visión mmproj de 0,61 GB. Está publicada bajo licencia Apache 2.0 y está pensada para despliegues en una sola GPU consumer con memoria ampliada por RAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal, expertos compartidos, hyper-connections y bloque MTP |
+| Arquitectura | Transformer MoE con atención lineal, hyper-connections, MTP y engram por capa |
 | Parametros totales | 55.518.096.512 |
-| Parametros activos | Aproximadamente 3.000 millones (según nomenclatura A3B) |
-| Longitud de contexto | Hasta 38.836 tokens en la configuración de referencia (PolyStrata) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q6_K (atención lineal y cabeza de salida), Q5_0 (engram), Q8_0 (resto) |
-| Idiomas soportados | No disponible (la model card menciona pruebas en coreano, inglés y ruso) |
+| Parametros activos | Aproximadamente 3B (denominación A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QB2-NVFP4 mixto: expertos enrutados en NVFP4; atención lineal y output head en Q6_K; engram en Q5_0; resto en Q8_0 |
+| Idiomas soportados | No disponible (el benchmark de velocidad limita la salida a coreano, inglés y ruso) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors para el modelo base BF16) |
+| Formato de pesos | GGUF (QB2-NVFP4), más MTP GGUF y mmproj GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 55.500 millones de parámetros totales y unos 3.000 millones activos por token. Incorpora mecanismos de atención lineal junto a atención estándar, expertos compartidos que se activan en cada token, hyper-connections para el flujo de información entre capas y un bloque MTP (multi-token prediction) que permite decodificación especulativa. El fine-tune Unbound, realizado por nokeep, modifica los pesos de atención, atención lineal, experto compartido, cabeza de salida y expertos enrutados, mientras que el bloque MTP, el codificador visual, el engram, las hyper-connections, el embedding de tokens y el router de expertos permanecen idénticos a los del modelo original de Qwen.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 55.518 millones de parámetros totales y unos 3.000 millones activos por token. Sobre esa arquitectura, el fine-tune Unbound de nokeep modifica los pesos de atención, atención lineal, experto compartido, output head y expertos enrutados, mientras que el bloque MTP, el encoder de visión, el engram, las hyper-connections, el token embedding y el router de expertos conservan los mismos bytes que el Qwen4 original. El modelo incluye además un bloque MTP (multi-token prediction) para decodificación especulativa y un engram de embedding por capa.
 
-La cuantización QB2-NVFP4 aplica NVFP4 a los expertos enrutados (gate, up y down de las 40 capas) con importancia derivada de la imatrix de Unsloth para Qwen4-35B-A3B. La atención lineal (`in_proj_qkv`, `in_proj_z`, `out_proj`) y la cabeza de salida se cuantizan en Q6_K sin importancia, el engram por capa en Q5_0 y el resto de tensores (atención, experto compartido, hyper-connections, router y embedding) en Q8_0. Los pesos se cuantizaron desde la versión BF16 de nokeep sin modificar nada más. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el fine-tune.
+La cuantización se realizó a partir de los pesos BF16 de nokeep. Los expertos enrutados (gate, up y down de las 40 capas) se cuantizaron en NVFP4 usando importancia del imatrix de Unsloth para Qwen4-35B-A3B; la atención lineal (`in_proj_qkv`, `in_proj_z`, `out_proj`) y el output head en Q6_K sin importancia; el engram en Q5_0; y el resto (atención, experto compartido, hyper-connections, router y embedding) en Q8_0. No se indica el número de tokens de entrenamiento ni la composición del dataset del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto extenso (hasta 38.836 tokens en la configuración de referencia).
-- Razonamiento con modo de pensamiento (etiquetas think) activable, con un consumo medio de 514 tokens de pensamiento en las pruebas de IFEval.
-- Capacidades multimodales de entrada: pipeline image-text-to-text con codificador visual y proyector incluidos (`mmproj-Q8_0.gguf`).
-- Seguimiento de instrucciones complejas, evaluado con IFEval bajo comprobaciones estrictas de lm_eval.
-- Decodificación especulativa mediante bloque MTP, con una tasa de aceptación medida de 0,52.
-- Capacidades multilingües parciales: las pruebas de rendimiento limitan la salida a coreano, inglés y ruso mediante ficheros de vocabulario.
-- Ejecución sin capa de seguridad añadida: el modelo sigue instrucciones dañinas que el modelo original rechaza.
+- Generación de texto y conversación multi-turno (pipeline image-text-to-text).
+- Procesamiento de imágenes mediante el encoder de visión mmproj-Q8_0.gguf.
+- Razonamiento con modo thinking (etiquetas think), con un promedio de 514 tokens de pensamiento en las pruebas IFEval.
+- Decodificación especulativa mediante el bloque MTP incluido (tasa de aceptación MTP de 0,52 en las pruebas de velocidad).
+- Seguimiento de instrucciones evaluado con IFEval (56,0% de aciertos estrictos sobre 50 prompts, tres ejecuciones).
+- Capacidad multilingüe limitada en las pruebas a coreano, inglés y ruso mediante ficheros de vocabulario del repo QB2-NVFP4.
+- Al no tener capa de seguridad añadida, sigue instrucciones dañinas que el Qwen4 stock rechaza.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de modelos sin censura en entornos controlados, comparando respuestas con el modelo base Qwen4-35B-A3B para analizar qué instrucciones se aceptan o rechazan y por qué.
-- Despliegue en estaciones de trabajo con GPU de consumo: gracias a su tamaño de 34,80 GB en disco y su ejecución en una RTX 5060 Ti de 16 GB con memoria del sistema, sirve para prototipado local de asistentes conversacionales sin depender de infraestructura en la nube.
-- Evaluación de cuantizaciones: los datos de KLD (0,069 en texto real, 0,065 en texto generado) y de acuerdo top-1 (87,4 % y 93,4 %) permiten usar este modelo como referencia para comparar estrategias de cuantización NVFP4 frente a BF16 en modelos MoE.
-- Procesamiento de documentos con imagen: al aceptar entrada image-text-to-text, puede emplearse para extraer información de capturas, diagramas o documentos escaneados en flujos de investigación donde no se requiera moderación automática.
-- Generación de código y texto técnico en inglés, coreano y ruso: el modelo mantiene coherencia multi-turno con contexto largo, adecuado para asistentes de documentación técnica en esos idiomas.
-- Experimentación con decodificación especulativa: el bloque MTP incluido y los datos de velocidad (145,4 tok/s con aceptación de 0,52) lo convierten en un banco de pruebas para estudiar el impacto del draft model en el throughput.
-- Análisis de rendimiento de inferencia MoE: la configuración con 6.519 expertos en VRAM y el perfil de uso de expertos (`expert-use.txt`) permiten reproducir experimentos de offloading y planificación de memoria.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un fine-tune sin capas de seguridad frente al Qwen4 original, comparando respuestas y tasas de rechazo en entornos controlados.
+- Evaluación de cuantizaciones NVFP4: sirve como referencia para medir la degradación de calidad (KLD de 0,069 en texto real y 0,065 en texto generado) frente a los pesos BF16, útil para validar pipelines de cuantización en MoE.
+- Despliegue en una GPU consumer de 16-24 GB: el formato QB2-NVFP4 (34,80 GB en dos ficheros) está diseñado para ejecutarse en una RTX 5060 Ti 16 GB con memoria del sistema, con 145,4 tok/s de media en las pruebas del autor.
+- Generación de código y texto en pipelines internos: el modelo soporta tool calling y conversación multi-turno, aunque requiere moderación propia antes de exponerlo a usuarios finales.
+- Análisis de imágenes en entornos de investigación: el pipeline image-text-to-text y el mmproj-Q8_0 permiten tareas de descripción y razonamiento visual en local.
+- Aceleración con decodificación especulativa: el bloque MTP incluido permite integrar decodificación especulativa en llama.cpp o PolyStrata para reducir latencia en inferencia interactiva.
+- Perfilado de expertos en MoE: el fichero expert-use/QB2-NVFP4.expert-use.txt permite usar `--expert-profile` de PolyStrata para optimizar qué expertos residen en VRAM (6.519 expertos en VRAM en las pruebas).
 
 ## Benchmarks y rendimiento
 
-Calidad de cuantización frente a BF16 original (KLD y acuerdo de distribución):
+Calidad de la cuantización frente a los pesos BF16 originales (texto real: 32 × 1.024 tokens):
 
 | Modelo | KLD | Top-1 | Top-5 | Top-10 |
 |---|---|---|---|---|
-| Unbound QB2-NVFP4 (texto real) | 0,069 | 87,4 % | 86,4 % | 87,0 % |
-| QB2-NVFP4 (texto real) | 0,080 | 87,0 % | 85,3 % | 85,8 % |
-| Unbound QB2-NVFP4 (texto generado) | 0,065 | 93,4 % | 88,0 % | 88,0 % |
-| QB2-NVFP4 (texto generado) | 0,078 | 92,9 % | 86,6 % | 86,5 % |
+| Unbound QB2-NVFP4 | 0,069 | 87,4% | 86,4% | 87,0% |
+| QB2-NVFP4 | 0,080 | 87,0% | 85,3% | 85,8% |
 
-Velocidad en RTX 5060 Ti 16 GB con PolyStrata, MTP activo y sampling (temperatura 0,7, top_p 0,8, top_k 20), tres semillas:
+Calidad frente a BF16 en texto generado por el modelo (40 respuestas de hasta 1.024 tokens):
+
+| Modelo | KLD | Top-1 | Top-5 | Top-10 |
+|---|---|---|---|---|
+| Unbound QB2-NVFP4 | 0,065 | 93,4% | 88,0% | 88,0% |
+| QB2-NVFP4 | 0,078 | 92,9% | 86,6% | 86,5% |
+
+Velocidad en RTX 5060 Ti 16 GB con PolyStrata, MTP activado, sampling (temperatura 0,7, top_p 0,8, top_k 20), tres semillas:
 
 | Modelo | Media tok/s | Semillas 1/2/3 | Aceptación MTP | Expertos en VRAM |
 |---|---|---|---|---|
 | Unbound QB2-NVFP4 | 145,4 | 142,5 / 146,8 / 146,9 | 0,52 | 6.519 |
 | QB2-NVFP4 | 146,5 | 144,0 / 147,8 / 147,8 | 0,54 | 6.519 |
 
-IFEval (50 prompts, tres ejecuciones, comprobaciones estrictas de lm_eval, thinking activo):
+IFEval (50 prompts, tres ejecuciones, thinking activado, grading estricto de lm_eval):
 
-| Modelo | Correctas | Ejecuciones 1/2/3 (de 50) | Tokens medios |
+| Modelo | Correcto | Ejecuciones 1/2/3 (de 50) | Tokens medios |
 |---|---|---|---|
-| Unbound QB2-NVFP4 | 56,0 % | 30 / 28 / 26 | 1.183 |
-| QB2-NVFP4 | 58,0 % | 27 / 28 / 32 | 1.680 |
+| Unbound QB2-NVFP4 | 56,0% | 30 / 28 / 26 | 1.183 |
+| QB2-NVFP4 | 58,0% | 27 / 28 / 32 | 1.680 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor señala que la diferencia en IFEval es de 3 respuestas sobre 150, menor que la dispersión entre ejecuciones, y que Unbound escribe respuestas más cortas y piensa menos (514 tokens de pensamiento de media). El autor también cita 232,8 tok/s de media en tres respuestas de chat en coreano con el pack Unbound Ampere y RiT-MTP sobre RTX 3090.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16 a 24 GB de VRAM más memoria del sistema, según la model card. El modelo ocupa 34,80 GB en disco (20,72 GB el fichero principal y 14,08 GB el engram).
-- GPU recomendadas: RTX 5060 Ti de 16 GB (medida en las pruebas), RTX 4090, A100 y H100 para despliegues con mayor margen de memoria.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más con memoria del sistema como apoyo, usando offloading de expertos.
-- Opciones de despliegue: PolyStrata (rama `qwen4-up` en yunjingyu/PolyStrata) es el runtime de referencia. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 145,4 tokens por segundo de media en RTX 5060 Ti 16 GB con MTP activo y 6.519 expertos en VRAM. La aceptación del draft model es de 0,52.
-- Componentes adicionales necesarios: bloque MTP (`MTP/mtp-Qwen4-35B-A3B-QB2-4Q.gguf`, 0,52 GB), codificador visual (`mmproj-Q8_0.gguf`, 0,61 GB) y fichero de perfil de expertos (`expert-use/QB2-NVFP4.expert-use.txt`) para la opción `--expert-profile`.
+- VRAM estimada: el pack completo QB2-NVFP4 ocupa 34,80 GB (20,72 GB el modelo y 14,08 GB el engram), más 0,52 GB de MTP y 0,61 GB de mmproj; el autor lo diseña para una GPU de 16-24 GB con memoria del sistema adicional.
+- GPU recomendadas por el autor: RTX 5060 Ti 16 GB (145,4 tok/s con PolyStrata y MTP) y RTX 3090 con el pack Unbound Ampere y RiT-MTP (232,8 tok/s en tres respuestas de chat en coreano).
+- Cabe en GPU consumer de 16 GB o superior siempre que se apoye en RAM del sistema para los expertos no residentes en VRAM (6.519 expertos en VRAM en las pruebas).
+- Opciones de despliegue: PolyStrata (rama qwen4-up, con `--expert-profile` y fichero expert-use), llama.cpp (los ficheros GGUF se ejecutan de forma independiente) y el pack Basalt-Ampere con RiT-MTP para RTX 3090.
+- Descarga sugerida por el autor: `hf download BaireDon/Qwen4-35B-A3B-Unbound-QB2-GGUF --include "QB2-NVFP4/*" "MTP/*" "expert-use/*"`.
+- Latencia y throughput: 145,4 tok/s de media en RTX 5060 Ti 16 GB con PolyStrata, MTP y sampling; 232,8 tok/s de media en RTX 3090 con el pack Ampere y RiT-MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Unbound QB2-NVFP4 (este) | 55,5 B totales / ~3 B activos | 38.836 tokens | Apache 2.0 | GGUF | Sin censura, multimodal, MTP, 145,4 tok/s en RTX 5060 Ti |
-| QB2-NVFP4 (BaireDon/Qwen4-35B-A3B-QB2-GGUF) | 55,5 B totales / ~3 B activos | No disponible | Apache 2.0 | GGUF | Cuantización del modelo base con censura, 146,5 tok/s, IFEval 58,0 % |
-| Qwen4-35B-A3B (Qwen/Qwen4-35B-A3B) | 55,5 B totales / ~3 B activos | No disponible | No disponible | Safetensors BF16 | Modelo original con capa de seguridad, base de ambos fine-tunes |
+| Modelo | Parámetros | Contexto | Calidad (KLD) | Velocidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Unbound QB2-NVFP4 (esta ficha) | 55,5B totales, ~3B activos | No disponible | 0,069 / 0,065 | 145,4 tok/s (RTX 5060 Ti 16 GB) | Apache 2.0 | GGUF en Hugging Face |
+| QB2-NVFP4 (Qwen4-35B-A3B stock) | 55,5B totales, ~3B activos | No disponible | 0,080 / 0,078 | 146,5 tok/s (RTX 5060 Ti 16 GB) | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (BF16 original) | 55,5B totales, ~3B activos | No disponible | Referencia | No disponible | Apache 2.0 | Pesos BF16 en Hugging Face |
+
+La comparativa se limita a las variantes del mismo modelo base, ya que la información proporcionada no incluye datos de modelos de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: sigue instrucciones dañinas que el modelo original rechaza y no incorpora capa de seguridad. No debe exponerse directamente a usuarios finales sin moderación propia.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de tasas de alucinación en la información disponible.
-- Idiomas: la información sobre idiomas soportados no está disponible; las pruebas de velocidad limitan la salida a coreano, inglés y ruso mediante ficheros de vocabulario, lo que sugiere cobertura limitada fuera de esos idiomas.
-- Licencia: Apache 2.0 permite uso comercial, pero el aviso de seguridad de nokeep desaconseja el despliegue directo sin moderación. El fichero NOTICE debe conservarse según los términos de la licencia.
-- Rendimiento en IFEval moderado: 56,0 % de cumplimiento estricto, con alta variabilidad entre ejecuciones (26 a 30 de 50), lo que limita su fiabilidad en tareas que exigen seguir instrucciones complejas al pie de la letra.
-- Dependencia de runtime específico: la configuración de referencia usa PolyStrata con variables de entorno concretas (`STRATA_POLY_CARD_PICKS`, `STRATA_POLY_LM_HEAD_SM120`, `STRATA_QWEN4_DRAFT_HEAD2`, `STRATA_QWEN4_DRAFT_GRAPH`); no se documenta compatibilidad con otros motores de inferencia.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria independiente.
-- Fecha de creación futura (2026-12-11) en los metadatos de Hugging Face, lo que conviene verificar antes de confiar en la reproducibilidad de los artefactos.
+- El modelo base Unbound de nokeep sigue instrucciones dañinas que el Qwen4-35B-A3B stock rechaza y no incluye capa de seguridad; el propio autor advierte de no exponerlo directamente a usuarios finales sin una capa de moderación propia.
+- El autor etiqueta el modelo como "uncensored, unsafe"; su uso en producción requiere controles adicionales.
+- La cuantización NVFP4 de los expertos introduce pérdida de calidad medible (KLD de 0,069 en texto real y 0,065 en texto generado frente al BF16), aunque el autor la considera menor que la de la cuantización QB2-NVFP4 del modelo stock.
+- La tasa de acierto en IFEval es del 56,0% con grading estricto, y la variación entre ejecuciones (26 a 30 aciertos de 50) indica inestabilidad en el seguimiento de instrucciones.
+- No se dispone de datos sobre sesgos, alucinación ni longitud de contexto del modelo.
+- El soporte multilingüe está limitado en las pruebas a coreano, inglés y ruso mediante ficheros de vocabulario; no hay información sobre otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el autor mantiene el NOTICE de nokeep y advierte de la ausencia de seguridad; el cumplimiento de la licencia no exime de responsabilidad por el uso.
+- El despliegue requiere PolyStrata (rama qwen4-up) o llama.cpp con configuración específica; el pack Basalt-Ampere con RiT-MTP solo aplica a RTX 3090 y requiere ficheros `.basalt` adicionales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-GGUF
-- Modelo base del fine-tune: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización QB2-NVFP4 del modelo base: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF
-- Runtime PolyStrata (rama qwen4-up): https://github.com/yunjingyu/PolyStrata/tree/qwen4-up
+- Hugging Face: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-GGUF
+- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantización QB2-NVFP4 del modelo stock: https://huggingface.co/BaireDon/Qwen4-35B-A3B-QB2-GGUF
+- Pack Unbound Ampere (Basalt): https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-Basalt
+- Repositorio RiT-MTP: https://github.com/yunjingyu/RiT-MTP
+- Benchmarks de RiT-MTP: https://github.com/yunjingyu/RiT-MTP/blob/main/benchmarks/README.md
+- Guía de compilación de RiT-MTP: https://github.com/yunjingyu/RiT-MTP/blob/main/BUILD.md
+- PolyStrata (rama qwen4-up): https://github.com/yunjingyu/PolyStrata/tree/qwen4-up
 - Resultados de calidad: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-GGUF/tree/main/bench/quality
 - Resultados de velocidad: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-GGUF/tree/main/bench/polystrata/chat-ko-unbound-limit-sampled.json
-- Resultados de IFEval: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-GGUF/tree/main/bench/polystrata/ifeval50-x3-graded-unbound.jsonl
+- Resultados IFEval: https://huggingface.co/BaireDon/Qwen4-35B-A3B-Unbound-QB2-GGUF/tree/main/bench/polystrata/ifeval50-x3-graded-unbound.jsonl
 - Sitio de nokeep: https://nokeep.ai

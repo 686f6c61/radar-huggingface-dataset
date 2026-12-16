@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Vega-31B-it-v2-SimPO-GGUF es la versión cuantizada en formato GGUF del modelo h4ruka/Vega-31B-it-v2-SimPO, publicado por el usuario h4ruka. Se trata de una conversión text-only en la que se ha eliminado la torre de visión del modelo original, de modo que solo quedan los pesos del decoder de lenguaje. El modelo se apoya en la arquitectura Gemma (etiquetada como "gemma4" en los tags del repositorio) y cuenta con aproximadamente 30.700 millones de parámetros totales.
+Vega-31B-it-v2-SimPO-GGUF es la version cuantizada en formato GGUF del modelo h4ruka/Vega-31B-it-v2-SimPO, un modelo de lenguaje de aproximadamente 30,7 mil millones de parametros afinado con SimPO (Simple Preference Optimization) por el autor h4ruka. Esta publicacion concreta contiene unicamente cuantizaciones de texto, con la torre de vision eliminada, y esta orientada a casos de uso conversacionales en japones, con enfasis declarado en roleplay.
 
-La relevancia de esta publicación es fundamentalmente práctica: ofrece dos cuantizaciones listas para usar con llama.cpp y entornos compatibles con GGUF, lo que permite ejecutar un modelo de ~31B en hardware modesto. Concretamente, la variante Q6_K ocupa 25,20 GB y está pensada para caber en 2x T4 con 32 GB de VRAM total usando caché KV en FP16, mientras que la Q8_0 (32,64 GB) sirve como referencia casi sin pérdida.
+El modelo deriva de una arquitectura de la familia Gemma (etiquetada como "gemma4" en los tags de la model card) y se distribuye bajo la licencia Gemma. El repositorio ofrece cuatro niveles de cuantizacion (Q4_K_M, Q5_K_M, Q6_K y Q8_0) pensados para distintos presupuestos de VRAM, desde una unica GPU de 24 GB hasta configuraciones multi-GPU o de memoria unificada.
 
-El modelo está orientado a generación de texto conversacional y roleplay, con etiqueta de idioma japonés en los metadatos. La ficha del modelo base no proporciona detalles sobre datos de entrenamiento, benchmarks ni composición del corpus, por lo que buena parte de las especificaciones técnicas deben marcarse como no disponibles.
+Su relevancia practica radica en que permite ejecutar localmente un modelo de ~31B con cuantizacion de 4 a 8 bits en hardware de consumo o semiprofesional, manteniendo la fidelidad del ajuste SimPO del modelo base. No se dispone de informacion detallada sobre el dataset de entrenamiento, la longitud de contexto ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only basado en Gemma (tag "gemma4"); detalles no disponibles |
+| Arquitectura | No disponible (etiquetada como "gemma4" en los tags; derivada de la familia Gemma) |
 | Parametros totales | 30.697.345.596 (~30,7B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q6_K (25,20 GB) y Q8_0 (32,64 GB) |
-| Idiomas soportados | Japones (tag explicito); resto no disponible |
-| Licencia | Gemma (Gemma Terms of Use) |
+| Tipos de cuantizacion | GGUF: Q4_K_M (18,69 GB), Q5_K_M (21,85 GB), Q6_K (25,20 GB), Q8_0 (32,64 GB) |
+| Idiomas soportados | Japones (tag "japanese"); resto no disponible |
+| Licencia | Gemma |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Gemma, según el tag "gemma4" del repositorio y la licencia Gemma asociada. La versión publicada aquí es una cuantización GGUF realizada con llama.cpp (implícito por el formato y la nomenclatura Q6_K/Q8_0) que excluye la torre de visión del modelo original, convirtiéndolo en text-only. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron fases de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. Los tags indican "gemma4", lo que sugiere que se trata de un modelo derivado de la arquitectura Gemma de Google, pero no se confirman detalles como el tipo de atencion, la composicion de capas ni si incorpora mecanismos como atencion lineal o decodificacion especulativa.
 
-El sufijo "SimPO" en el nombre sugiere que el modelo base fue ajustado mediante Simple Preference Optimization, una variante de optimización de preferencias sin modelo de referencia. Sin embargo, la model card no detalla el proceso de alineamiento, los datos de preferencia utilizados ni las innovaciones técnicas del entrenamiento. Tampoco se documenta la longitud de contexto nativa del modelo base, dato relevante para planificar despliegues.
+El sufijo "SimPO" del nombre indica que el modelo base fue afinado mediante Simple Preference Optimization, una tecnica de alineacion por preferencias que no requiere un modelo de recompensa separado. Esta publicacion es una cuantizacion del modelo base ya afinado; la model card no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO. La cuantizacion excluye explicitamente la torre de vision, por lo que el resultado es un modelo solo de texto.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno, orientada a diálogo y roleplay.
-- Soporte de idioma japonés según los tags del repositorio; el resto de idiomas no está documentado.
-- Funcionamiento text-only: la torre de visión ha sido eliminada en esta cuantización, por lo que no procesa imágenes.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso.
-- No se documenta modo de razonamiento (thinking) ni etiquetas think.
-- Compatible con endpoints (tag "endpoints_compatible"), lo que facilita su despliegue en infraestructuras de inferencia estándar.
+- Generacion de texto conversacional en japones, con enfasis en roleplay segun los tags del modelo.
+- Conversaciones multi-turno (tag "conversational").
+- Generacion de texto general (pipeline text-generation).
+- No se indica soporte de tool calling / function calling en la informacion disponible.
+- No se indica soporte de agentes ni razonamiento multi-paso en la informacion disponible.
+- Capacidades multilingues: solo se declara japones; el resto no disponible.
+- Vision: la torre de vision ha sido eliminada en esta version GGUF, por lo que no hay capacidades visuales.
+- No se mencionan modos especiales (thinking, audio) en la informacion disponible.
 
 ## Casos de uso
 
-- Roleplay y personajes conversacionales: el modelo está etiquetado explícitamente para roleplay y conversación, por lo que puede usarse para construir chatbots de personaje con memoria de conversación, siempre que se valide la longitud de contexto real.
-- Asistente conversacional en japonés: al estar etiquetado como modelo japonés, encaja en productos de atención al usuario dirigidos al mercado nipón, con la ventaja de ejecutarse en local sin depender de APIs externas.
-- Despliegue en infraestructura modesta: la variante Q6_K (25,20 GB) está dimensionada para 2x T4 con 32 GB de VRAM, lo que permite servir el modelo en instancias cloud económicas o en estaciones de trabajo con dos GPU de gama media.
-- Prototipado e investigación de alineamiento: al ser una cuantización de un modelo ajustado con SimPO, sirve para experimentar con técnicas de preferencia en entornos con recursos limitados usando llama.cpp.
-- Generación de texto creativo y narrativa: el perfil de roleplay y el tamaño de 31B permiten producir textos largos y coherentes en tareas de escritura asistida, con la ventaja de la inferencia local.
-- Evaluación comparativa de cuantizaciones: disponer de Q6_K y Q8_0 del mismo modelo permite medir la degradación de calidad entre 6 y 8 bits en tareas de diálogo, útil para calibrar compromisos de memoria y fidelidad.
-- Integración en aplicaciones de escritorio offline: el formato GGUF es compatible con llama.cpp y derivados, lo que facilita empaquetar el modelo en herramientas de escritorio sin conexión.
+- Roleplay y personajes conversacionales en japones: el modelo esta etiquetado explicitamente para roleplay y conversacion, por lo que es adecuado para chatbots de personajes o simulaciones de dialogo en japones ejecutadas localmente con cuantizacion Q4_K_M o Q5_K_M.
+- Asistente conversacional privado en japones: al ejecutarse en local con llama.cpp u Ollama, permite desplegar un asistente de ~31B sin enviar datos a la nube, util en entornos con requisitos de privacidad.
+- Generacion de texto creativo en japones: la combinacion de un modelo de 31B afinado con SimPO y cuantizacion Q6_K o Q8_0 permite generar narrativa y ficcion con mayor fidelidad que cuantizaciones de 4 bits.
+- Prototipado de aplicaciones conversacionales: el formato GGUF y la compatibilidad con endpoints permiten integrar el modelo en pipelines de desarrollo y pruebas antes de escalar a infraestructura mayor.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye cuatro niveles de cuantizacion, lo que facilita medir el compromiso entre calidad y VRAM en un mismo modelo para elegir la variante optima en produccion.
+- Despliegue en hardware de consumo: la variante Q4_K_M (18,69 GB) cabe en una GPU de 24 GB con contexto generoso, permitiendo ejecutar un modelo de ~31B en equipos de escritorio con RTX 4090 o similares.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q6_K requiere unos 25,20 GB de pesos más la caché KV; el autor indica que cabe en 2x T4 (32 GB totales) con caché KV en FP16. Q8_0 ocupa 32,64 GB solo en pesos, por lo que necesita al menos 40 GB de VRAM sumando caché.
-- GPU recomendadas: 2x NVIDIA T4 (16 GB cada una) para Q6_K según el autor; para Q8_0 se necesitan GPUs con 40-48 GB o más (A100 40/80 GB, H100, o reparto en varias GPU).
-- GPU de consumo: Q6_K no cabe en una RTX 4090 (24 GB) solo con pesos; sería necesario offloading parcial a CPU/RAM. Q8_0 tampoco cabe en consumer de 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con servidores de inferencia tipo endpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada segun cuantizacion:
+  - Q4_K_M: 18,69 GB de pesos; recomendada para una unica GPU de 24 GB con contexto amplio.
+  - Q5_K_M: 21,85 GB de pesos; indicada para GPU de 24 GB o memoria unificada de 32 GB.
+  - Q6_K: 25,20 GB de pesos; cabe en 2x T4 (32 GB de VRAM) con cache KV en FP16.
+  - Q8_0: 32,64 GB de pesos; referencia casi sin perdida de 8 bits.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; 2x T4 (32 GB) para Q6_K; configuraciones de mayor VRAM o memoria unificada de 32 GB para Q8_0.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q4_K_M o Q5_K_M; no cabe en GPUs de 16 GB o menos con estas cuantizaciones.
+- Opciones de despliegue: formato GGUF, compatible con llama.cpp, Ollama y otros runners GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Vega-31B-it-v2-SimPO-GGUF | ~30,7B | No disponible | Gemma | GGUF (Q6_K, Q8_0) | Text-only, orientado a roleplay y japones |
-| Modelo base Vega-31B-it-v2-SimPO | ~30,7B | No disponible | Gemma | Safetensors | Incluye torre de vision |
-| Alternativas de ~30B de la familia Gemma | No disponible | No disponible | Gemma | Safetensors/GGUF | No se dispone de datos verificados para comparar |
+No se dispone de datos de rendimiento ni de modelos comparables explicitos en la informacion proporcionada. Como referencia estructural, se puede comparar con el propio modelo base y con otras variantes del mismo:
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| h4ruka/Vega-31B-it-v2-SimPO (base) | ~30,7B | No disponible | Safetensors | Gemma | Incluye torre de vision; referencia completa |
+| Vega-31B-it-v2-SimPO-GGUF (Q4_K_M) | ~30,7B | No disponible | GGUF | Gemma | 18,69 GB, solo texto |
+| Vega-31B-it-v2-SimPO-GGUF (Q8_0) | ~30,7B | No disponible | GGUF | Gemma | 32,64 GB, casi sin perdida |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion elimina la torre de vision: el modelo no puede procesar imágenes, a diferencia del modelo base.
-- La Q6_K introduce pérdida de precisión respecto a los pesos originales; la Q8_0 se presenta como referencia casi sin pérdida, pero sigue siendo una conversión.
-- No hay datos publicados sobre sesgos, tasas de alucinación ni evaluación de seguridad del modelo base.
-- El soporte idiomático documentado se limita al japonés; el rendimiento en castellano u otros idiomas no está verificado.
-- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los Gemma Terms of Use antes de un despliegue en producción.
-- El repositorio no tiene descargas ni likes y fue creado recientemente, por lo que no existe validación comunitaria de la calidad de la cuantización.
-- La longitud de contexto no está documentada, lo que dificulta planificar aplicaciones con conversaciones largas o RAG.
-- El tamaño de 31B implica costes de inferencia considerables; no es adecuado para entornos con VRAM inferior a 32 GB sin offloading.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar orientado a roleplay y japones, puede presentar sesgos propios de los datos de entrenamiento del modelo base.
+- Riesgo de alucinacion: no se aportan evaluaciones de fidelidad; como todo modelo generativo de ~31B, existe riesgo de alucinacion, especialmente en tareas factuales.
+- Limitaciones de contexto o idioma: solo se declara soporte de japones; el rendimiento en otros idiomas no esta documentado. La longitud de contexto no se especifica.
+- Restricciones de licencia: se distribuye bajo licencia Gemma, que impone condiciones de uso (incluidas obligaciones de atribucion y restricciones de uso aceptable) que deben revisarse antes de un uso comercial.
+- La cuantizacion elimina la torre de vision, por lo que no debe esperarse ninguna capacidad multimodal en esta version.
+- Las cuantizaciones de 4 bits pueden degradar la calidad respecto al modelo base; para tareas sensibles se recomienda Q6_K o Q8_0 si la VRAM lo permite.
+- No se dispone de informacion sobre el proceso de entrenamiento ni de evaluaciones de seguridad del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/h4ruka/Vega-31B-it-v2-SimPO-GGUF
 - Modelo base: https://huggingface.co/h4ruka/Vega-31B-it-v2-SimPO
-- Licencia Gemma: https://ai.google.dev/gemma/terms

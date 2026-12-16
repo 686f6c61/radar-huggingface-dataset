@@ -2,78 +2,88 @@
 
 ## Resumen
 
-BurnyCoder/thirdloss-stories es un checkpoint de investigacion publicado en Hugging Face por el usuario BurnyCoder, orientado a la generacion de texto en ingles. El nombre del repositorio y la model card lo vinculan a un estudio sobre la tercera derivada de la funcion de perdida (penalizacion de cambios rapidos en la curvatura del loss), un experimento de entrenamiento mas que un modelo de produccion. El repositorio pesa aproximadamente 0,1 GB, lo que sugiere un modelo de escala muy reducida, y no incluye pesos consolidados en la raiz: los checkpoints completos se almacenan en subdirectorios bajo `runs`.
+`BurnyCoder/thirdloss-stories` es un repositorio de modelos de lenguaje de pesos completos entrenados sobre el corpus TinyStories, publicado por el usuario BurnyCoder en Hugging Face. No es un modelo único, sino una colección de ejecuciones ("runs") experimentales que incluyen tarjetas con puntuaciones de predicción, mediciones de "flatness" (planitud del paisaje de pérdida) y, en los casos ajustados, pesos, tokenizador y estado de entrenamiento reanudable.
 
-La informacion publicada es minima. No se declaran parametros totales, longitud de contexto, arquitectura concreta ni regimen de licencia, y el modelo no registra descargas ni likes en el momento de la consulta. La relevancia es, por tanto, exclusivamente academica: sirve como material reproducible para estudiar el efecto de penalizar la tercera derivada del loss durante el entrenamiento, no como base para aplicaciones en produccion.
+El proyecto se enmarca en un estudio sobre la relación entre la planitud del paisaje de pérdida y el rendimiento en modelos pequeños entrenados con TinyStories, un corpus sintético de cuentos infantiles en inglés diseñado para estudiar el aprendizaje en modelos de lenguaje a pequeña escala. El repositorio acompaña a un dataset de tokens preparado, un espacio de exploración y una página de comparación de variantes.
 
-Dado que la model card remite a una guia de estudio y reproduccion en GitHub y separa los checkpoints por ejecuciones (`runs`), debe tratarse como un artefacto de investigacion experimental, con las limitaciones habituales de un modelo sin evaluacion publica ni documentacion de sesgos.
+Su relevancia es principalmente investigadora: sirve como material reproducible para estudiar dinámicas de entrenamiento, no como un modelo listo para producción. El tamaño del repositorio (2,5 GB) corresponde al conjunto de pesos y estados de las distintas ejecuciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de lenguaje tipo transformer, segun pipeline `text-generation`) |
+| Arquitectura | Transformer (familia TinyStories; detalles concretos no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria pytorch); checkpoints completos bajo `runs/` |
+| Formato de pesos | safetensors, PyTorch (pytorch) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura interna. Los metadatos indican `pytorch` como libreria y `safetensors` como formato de pesos, con pipeline de generacion de texto, lo que es compatible con un transformer autoregresivo, pero el autor no especifica capas, dimensiones, cabezas de atencion ni vocabulario. El tamano del repositorio (0,1 GB) acota el orden de magnitud a un modelo muy pequeno, aunque el numero exacto de parametros no se publica.
+La model card describe el repositorio como "Full-weight TinyStories models", es decir, modelos de pesos completos entrenados sobre el corpus TinyStories. Cada ejecución dispone de una tarjeta con puntuaciones de predicción y mediciones de planitud ("flatness measurements"), y las ejecuciones ajustadas incluyen además pesos, tokenizador y estado de entrenamiento reanudable. No se especifican en la información disponible el número de capas, dimensiones, cabezas de atención, número de tokens de entrenamiento ni si se emplearon técnicas como RLHF o DPO.
 
-El elemento diferenciador declarado es el metodo de entrenamiento: el estudio gira en torno a penalizar cambios rapidos en la curvatura de la funcion de perdida, es decir, controlar la tercera derivada del loss respecto a los parametros. La model card no aporta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones de inferencia como decodificacion especulativa o atencion lineal. La guia de reproduccion enlazada en GitHub es la unica fuente adicional citada por el autor.
+La innovación metodológica destacable es la inclusión de mediciones de planitud del paisaje de pérdida junto a los pesos, lo que permite analizar la relación entre la geometría del paisaje de optimización y el rendimiento de los modelos. El proyecto se acompaña de un dataset de tokens preparado (`BurnyCoder/thirdloss-tinystories-tokens`), una página de comparación de variantes y líneas base, y un espacio explorador.
 
 ## Capacidades
 
-- Generacion de texto en ingles: es la unica capacidad declarada mediante el pipeline `text-generation`.
-- Checkpoints de investigacion: el repositorio almacena ejecuciones completas con pesos, tokenizer, model card y puntuaciones legibles por maquina en cada directorio de `runs`.
-- Reproducibilidad experimental: permite replicar el estudio de penalizacion de la curvatura del loss a partir de la guia del autor.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; solo se declara ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto en inglés, orientada a cuentos infantiles sintéticos (dominio TinyStories).
+- Modelos de pesos completos con tokenizador incluido en las ejecuciones ajustadas.
+- Estado de entrenamiento reanudable en las ejecuciones ajustadas, lo que permite continuar el entrenamiento.
+- Tarjetas por ejecución con puntuaciones de predicción y mediciones de planitud.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Capacidad multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Reproduccion de experimentos de entrenamiento: el modelo sirve para replicar el estudio sobre penalizacion de la tercera derivada del loss, comparando los checkpoints de `runs` entre si con las puntuaciones incluidas en cada directorio.
-- Analisis de dinamica de entrenamiento: util para investigadores que estudien como afecta la penalizacion de la curvatura a la estabilidad del loss y a la calidad del texto generado en modelos pequenos.
-- Docencia en optimizacion: puede emplearse como ejemplo practico en cursos sobre funciones de perdida y regularizacion de orden superior, ya que el repositorio incluye pesos y resultados por ejecucion.
-- Pruebas de infraestructura de evaluacion: al ser un modelo de ~0,1 GB, permite validar pipelines de evaluacion de generacion de texto con coste computacional minimo.
-- Generacion de texto en ingles de caracter exploratorio: solo para prototipos internos sin requisitos de calidad, dado que no hay benchmarks publicados.
-- Comparacion de checkpoints intermedios: los subdirectorios de `runs` permiten estudiar la evolucion del modelo entre ejecuciones con distinta configuracion del termino de penalizacion.
+- Investigación sobre planitud del paisaje de pérdida: el repositorio permite reproducir experimentos que relacionan mediciones de flatness con puntuaciones de predicción, usando los pesos y tarjetas de cada ejecución.
+- Estudio de escalado en modelos pequeños: TinyStories está diseñado para analizar cómo aprenden los modelos de lenguaje con vocabulario y gramática restringidos, y estas ejecuciones sirven como puntos de comparación.
+- Reproducción de experimentos de entrenamiento: las ejecuciones ajustadas incluyen estado reanudable, lo que facilita continuar o replicar el entrenamiento desde un punto intermedio.
+- Benchmarking de variantes y líneas base: la página de comparación del proyecto permite contrastar variantes entre sí y frente a líneas base bajo las mismas condiciones.
+- Exploración interactiva de resultados: el espacio `thirdloss-explorer` permite inspeccionar las ejecuciones y sus métricas sin descargar los pesos.
+- Docencia y formación: el dominio de cuentos infantiles y el tamaño reducido de los modelos lo hacen adecuado para demostraciones de entrenamiento de modelos de lenguaje en entornos académicos.
+- Análisis de tokenización: el dataset de tokens preparado permite estudiar decisiones de tokenización sobre el corpus TinyStories de forma aislada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona "machine-readable scores" dentro de cada directorio de `runs`, pero no se proporcionan valores numericos (MMLU, HumanEval, GSM8K u otros) en la informacion accesible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que cada ejecución incluye puntuaciones de predicción y mediciones de planitud en su tarjeta, pero no se proporcionan valores concretos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (0,1 GB) cabria en cualquier GPU consumer con al menos 2-4 GB de VRAM, incluso en FP32, aunque es una estimacion basada solo en el peso del repo.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) seria suficiente; no se requieren A100 ni H100.
-- Cabe en consumer GPU: si, con margen amplio, segun el tamano del repositorio.
-- Opciones de despliegue: al publicarse pesos en safetensors con libreria PyTorch, el despliegue natural es mediante `transformers` en Python; no se documenta soporte de llama.cpp, Ollama, vLLM ni TGI, y la conversion a GGUF no esta verificada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible (los parámetros totales no se especifican; el repositorio completo ocupa 2,5 GB, pero incluye múltiples ejecuciones y estados de entrenamiento, no un único modelo).
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio usa PyTorch y safetensors; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica modelos comparables de la misma categoria (estudios de regularizacion de orden superior con checkpoints publicados), y el modelo carece de benchmarks que permitan situarlo frente a alternativas.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BurnyCoder/thirdloss-stories | no disponible | no disponible | puntuaciones por ejecución en tarjetas (valores no disponibles) | no disponible | Hugging Face (0 descargas, 0 likes) |
+| TinyStories (modelos de referencia del paper) | ~1M-33M (rango del paper original) | no disponible | no disponible en esta ficha | no disponible | Hugging Face / paper |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia de calidad de generacion ni de rendimiento en tareas estandar.
-- Model card minima: no se documentan parametros, contexto, datos de entrenamiento ni proceso de alineacion.
-- Licencia no disponible: no puede asumirse uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
-- Solo ingles: no se declara soporte multilingue.
-- Riesgo de alucinacion y sesgos: no evaluado ni documentado por el autor; al ser un modelo pequeno y de investigacion, el riesgo es alto y desconocido.
-- Naturaleza experimental: los pesos se organizan como checkpoints de estudio en `runs/`, no como un modelo consolidado listo para produccion.
-- Sin traccion comunitaria: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que existan informes independientes de uso.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe consultarse con el autor antes de cualquier uso en producción.
+- Dominio muy restringido: entrenado sobre TinyStories (cuentos infantiles sintéticos en inglés), por lo que su utilidad fuera de ese dominio es muy limitada.
+- Solo inglés: no hay soporte multilingüe documentado.
+- Repositorio experimental: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por la comunidad.
+- No es un modelo de producción: no se documentan tool calling, agentes, cuantizaciones ni integraciones de despliegue.
+- Riesgo de alucinación: no evaluado en la información disponible; en modelos pequeños de este tipo es esperable un rendimiento limitado en coherencia y factualidad.
+- Sesgos: no documentados; el corpus TinyStories es sintético y puede contener sesgos propios del generador.
+- Los pesos incluidos en el repositorio corresponden a múltiples ejecuciones; es necesario identificar la ejecución concreta antes de usarlos.
+- El tamaño del repositorio (2,5 GB) incluye estados de entrenamiento, no solo pesos de inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BurnyCoder/thirdloss-stories
-- Checkpoints por ejecucion: https://huggingface.co/BurnyCoder/thirdloss-stories/tree/main/runs
-- Guia de estudio y reproduccion (GitHub): https://github.com/BurnyCoder/llm-training-with-penalizing-rapid-changes-of-curvature-of-its-loss
+- Repositorio en Hugging Face: https://huggingface.co/BurnyCoder/thirdloss-stories
+- Árbol de ejecuciones: https://huggingface.co/BurnyCoder/thirdloss-stories/tree/main/runs
+- Comparación de variantes y líneas base: https://huggingface.co/BurnyCoder/thirdloss-study#all-variants-and-baselines
+- Dataset de tokens preparado: https://huggingface.co/datasets/BurnyCoder/thirdloss-tinystories-tokens
+- Espacio explorador: https://huggingface.co/spaces/BurnyCoder/thirdloss-explorer

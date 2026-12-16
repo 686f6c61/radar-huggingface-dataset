@@ -2,81 +2,82 @@
 
 ## Resumen
 
-salad-flagship54-v2 es un artefacto de modelo publicado por SZLHOLDINGS en Hugging Face dentro de lo que la organizacion denomina "governed-AI estate": un conjunto de modelos, datasets y Spaces con trazabilidad declarada hacia un repositorio canonico (szl-frontier) y ficheros de "recibos" (receipts) de auditoria. El repositorio contiene pesos en formato safetensors con un tamano total de 27,5 GB, lo que sugiere un modelo de decenas de miles de millones de parametros en precision completa o media, aunque el autor no declara el numero de parametros ni la arquitectura en la model card.
+`salad-flagship54-v2` es un modelo de generación de texto publicado por SZLHOLDINGS bajo licencia Apache 2.0. Según la model card, se trata de un artefacto interno del "estate" de SZL Holdings derivado del modelo base `SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1`, con pipeline declarado `text-generation` y etiquetas internas `szl-estate` y `flagship`. El repositorio ocupa 27,5 GB e incluye 887 ficheros, de los cuales 364 son ficheros de pesos según la auditoría interna citada en la propia card.
 
-La relevancia de esta ficha es fundamentalmente metodologica: la model card es explicita al afirmar que cualquier cifra de entrenamiento o evaluacion no incluida en sus recibos debe considerarse UNKNOWN, y que no se afirma ningun resultado de benchmark mas alla de lo medido en una auditoria fechada. Esto es una practica poco habitual y merece destacarse, pero tambien implica que la informacion tecnica disponible publicamente es practicamente nula: no hay arquitectura declarada, ni contexto, ni idiomas, ni licencia, ni pipeline de inferencia.
+La información pública disponible es muy limitada: la model card no documenta arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni idiomas soportados. La auditoría del 2026-12-06 registra cero descargas, algo que el autor describe como esperado por tratarse de un artefacto de linaje interno. Por tanto, esta ficha recoge únicamente los datos verificables y marca como "no disponible" todo aquello que no aparece en la información proporcionada.
 
-Por tanto, esta ficha documenta lo que se puede verificar (formato de pesos, tamano del repositorio, autor, fechas, enlaces) y marca explicitamente como "no disponible" todo lo demas. Cualquier evaluacion de idoneidad para produccion requeriria inspeccionar los pesos y los recibos del repositorio canonico, que no forman parte de la informacion proporcionada.
+Su relevancia actual es reducida fuera del ecosistema del autor: no hay benchmarks publicados, no hay documentación técnica sustantiva y el modelo no parece pensado para distribución pública, sino como pieza de una cadena de gobernanza interna.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el repo pesa 27,5 GB en safetensors) |
+| Parametros totales | no disponible (el nombre del modelo base sugiere ~4B, no confirmado en la card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (según tags del repositorio) |
+
+Datos adicionales del repositorio: 887 ficheros totales, 364 ficheros de pesos, tamaño del repo 27,5 GB, creado el 2026-11-17 y actualizado el 2026-12-14.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con atencion lineal o un modelo multimodal. El unico dato estructural verificable es el formato de serializacion (safetensors) y el tamano agregado del repositorio (27,5 GB), que es consistente con un modelo de decenas de miles de millones de parametros almacenado en bf16/fp16, pero esta inferencia no esta confirmada por el autor.
+No se ha publicado información sobre la arquitectura en la model card. El único dato estructural es la filiación declarada a `SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1` como modelo base, lo que sugiere un ajuste o derivación sobre un modelo de la familia Nemotron Mini, pero la card no confirma tipo de transformer, número de capas, dimensiones ni mecanismos de atención.
 
-Respecto al entrenamiento, la model card declara explicitamente que las afirmaciones sobre entrenamiento y evaluacion viven en los ficheros de recibos del "estate mesh" y que cualquier cosa no receiptada debe tratarse como UNKNOWN. No se indica numero de tokens de entrenamiento, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Tampoco se documenta el proceso de tokenizacion ni el vocabulario.
+Tampoco hay información sobre el proceso de entrenamiento: no se indica número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO u otras) ni innovaciones técnicas. La card se limita a describir el artefacto como "TRAINED ESTATE ARTIFACT" con linaje interno y gobernanza de procedencia ("measured truth doctrine"), sin detallar el pipeline de entrenamiento.
 
 ## Capacidades
 
-- No se declaran capacidades especificas en la model card: no hay mencion a generacion de texto, razonamiento, codigo, matematicas, vision o audio.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se documenta ningun modo especial (thinking mode, vision, audio, decodificacion especulativa).
-- La unica capacidad verificable es la de servir pesos en safetensors para carga mediante librerias compatibles (por ejemplo, transformers con safetensors), condicionada a que la arquitectura sea reconocible por dichas librerias.
+- Generación de texto: capacidad declarada por el pipeline `text-generation` del repositorio.
+- Razonamiento, código, matemáticas: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (el campo de idiomas figura como no disponible).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-Dado que no se declaran capacidades ni arquitectura, los casos de uso son hipoteticos y deben validarse empíricamente antes de cualquier adopcion:
+La ausencia de documentación técnica y de benchmarks limita seriamente los casos de uso defendibles. Los escenarios realistas, dado el contexto del repositorio, son:
 
-- Evaluacion interna de modelos: el repositorio puede cargarse en un entorno controlado para inspeccionar la arquitectura real, el tokenizador y el comportamiento base, como paso previo a decidir si merece la pena integrarlo en un pipeline.
-- Investigacion sobre trazabilidad y governanza de IA: el modelo sirve como ejemplo de publicacion con recibos de auditoria y etiquetado MEASURED/REPORTED/UNKNOWN, util para estudiar practicas de documentacion reproducible.
-- Pruebas de carga y despliegue: con 27,5 GB de pesos, es un candidato para validar infraestructura de servido (vLLM, TGI, llama.cpp si se convierte a GGUF) y medir latencia y throughput reales en el hardware disponible.
-- Fine-tuning experimental: si la licencia lo permite (dato no disponible), podria usarse como base para ajuste supervisado en dominios concretos, siempre que la arquitectura sea compatible con las herramientas estandar.
-- Benchmarking comparativo propio: al no haber cifras publicadas, cualquier uso evaluativo requeriria ejecutar los benchmarks internamente y documentar los resultados con la misma disciplina de recibos que el autor propone.
-- Analisis de seguridad y sesgos: inspeccionar los pesos y realizar pruebas de red teaming para detectar comportamientos indeseados antes de cualquier despliegue, dado que no hay documentacion de alineacion.
+- Evaluación interna de linaje de modelos: el modelo puede emplearse dentro del ecosistema SZL Holdings para verificar la cadena de derivación respecto a `SZL-Nemotron-Mini-4B-Estate-v1`, ya que la card lo describe como artefacto de linaje interno.
+- Auditoría de gobernanza de artefactos: sirve como objeto de prueba para el scorecard de gobernanza del estate, que según la card puntúa los activos publicados.
+- Pruebas de tooling interno: el repositorio incluye 887 ficheros y 364 ficheros de pesos, lo que lo convierte en un caso de prueba para herramientas de gestión de artefactos y canarios de linaje.
+- Generación de texto en entornos controlados: al declarar pipeline `text-generation` y licencia Apache 2.0, podría integrarse en prototipos internos de generación de texto, aunque sin garantías de calidad al no haber benchmarks.
+- Reproducción de experimentos internos: útil para reproducir resultados de la cadena de modelos del estate en entornos de investigación cerrados.
+- Base para experimentos de ajuste: al estar bajo Apache 2.0 y en formato safetensors, podría servir como punto de partida para fine-tuning interno, siempre que se valide antes su comportamiento real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se afirma ningun numero de benchmark mas alla de lo medido en una auditoria fechada, y que dichas mediciones residen en los ficheros de recibos del estate mesh, no incluidos en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia puramente orientativa a partir del tamano del repo (27,5 GB en safetensors), la carga en bf16/fp16 requeriria al menos ~28 GB de VRAM solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits rondaria ~14-15 GB y en 4 bits ~7-8 GB, pero estas cifras no estan confirmadas por el autor.
-- GPU recomendadas: no disponible. Por tamano, una A100 40/80 GB o H100 serian las opciones conservadoras para precision completa; una RTX 4090 (24 GB) solo cabria con cuantizacion agresiva.
-- Compatibilidad con GPU de consumo: probablemente solo mediante cuantizacion (no se publican ficheros GGUF), lo que exigiria conversion manual.
-- Opciones de despliegue: no documentadas. Serian aplicables vLLM, TGI o llama.cpp (previa conversion a GGUF) si la arquitectura es compatible, pero no hay confirmacion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Como referencia orientativa basada en el tamaño del repo (27,5 GB) y en el nombre del modelo base (~4B), la inferencia en fp16 requeriría del orden de 8-10 GB de VRAM, pero es una estimación no confirmada por el autor.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no confirmado; si el tamaño real es ~4B, cabría en GPUs de 12-16 GB en cuantizaciones de 4-8 bits, pero no hay datos oficiales.
+- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no permite identificar modelos comparables, ya que se desconoce la arquitectura, el tamano en parametros, el contexto y las capacidades del modelo. Cualquier comparacion seria especulativa.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación rigurosa. El único punto de referencia es el modelo base declarado, `SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1`, del que tampoco se ofrecen especificaciones en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se declaran arquitectura, parametros, contexto, idiomas ni licencia, lo que impide evaluar su idoneidad para produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; tratar como no apto para produccion hasta verificar la licencia en el repositorio.
-- Riesgo de alucinacion y sesgos: desconocidos, al no haber documentacion de alineacion, datos de entrenamiento ni evaluaciones de seguridad.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas estandar (MMLU, HumanEval, GSM8K, etc.).
-- Sin ficheros cuantizados: solo safetensors, lo que limita el despliegue en hardware de consumo sin conversion manual.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay senales de adopcion ni de validacion por parte de la comunidad.
-- La model card remite a recibos externos (estate mesh) no incluidos en la informacion proporcionada; cualquier afirmacion del autor debe verificarse en el repositorio canonico szl-frontier.
-- Fechas de creacion y actualizacion (2026-11-17 y 2026-11-20) son posteriores a la fecha habitual de publicacion de modelos; conviene verificar la integridad y procedencia del artefacto antes de usarlo.
+- Sesgos conocidos: no disponible; no hay documentación sobre datos de entrenamiento ni evaluaciones de sesgo.
+- Riesgo de alucinación: no evaluado; sin benchmarks ni pruebas publicadas.
+- Limitaciones de contexto o idioma: no disponible; el campo de idiomas figura como no disponible y no se declara longitud de contexto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; sin embargo, la card describe el artefacto como interno del estate, lo que puede implicar expectativas de uso restringido no reflejadas en la licencia.
+- Cero descargas registradas en la auditoría del 2026-12-06: el autor lo justifica como esperado en artefactos de linaje, pero implica ausencia de validación comunitaria.
+- Documentación insuficiente para producción: no hay arquitectura, parámetros, contexto ni benchmarks; no se recomienda su uso en producción sin una evaluación propia previa.
+- Procedencia: la card cita una auditoría interna (`SZLHOLDINGS/wave-logs`, `mesh/2026-12-06/ouroboros/lap105-model-audit/`) no verificable públicamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v2
-- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Repositorio canonico declarado: https://github.com/szl-holdings/szl-frontier
-- Herramienta de generacion de cards: https://github.com/szl-holdings/estate-cards
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v2
+- Modelo base: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1
+- Índice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Repositorio del autor: https://github.com/szl-holdings

@@ -2,93 +2,112 @@
 
 ## Resumen
 
-CunSeg es un modelo de segmentación de palabras en vietnamita distribuido como artefacto ONNX Runtime por el colectivo cun-research. Resuelve una tarea de preprocesamiento clásica en el pipeline de NLP vietnamita: dividir una secuencia de sílabas en unidades léxicas (palabras), paso previo necesario para POS tagging, parsing, NER y búsqueda. Se publica como `token-classification` con etiquetas BIO sobre sílabas, empaquetado en un único `model.onnx` de 1,81 MB cuantizado dinámicamente a int8.
+CunSeg es un modelo ligero de segmentación de palabras en vietnamita desarrollado por cun-research. Su tarea es dividir texto vietnamita en unidades léxicas (sílabas agrupadas en palabras), un paso previo habitual en pipelines de NLP para vietnamita. Se distribuye como modelo ONNX cuantizado en INT8, pensado para inferencia en CPU y dispositivos edge mediante ONNX Runtime.
 
-El modelo sigue las convenciones de VnCoreNLP/RDRsegmenter, que actuó como teacher durante el desarrollo. No es un transformer entrenado desde cero ni un modelo generativo: es un componente ligero y portable pensado para integrarse en pipelines de producción con ONNX Runtime, sin dependencia de PyTorch ni de la librería Transformers. Su licencia es Apache-2.0, aunque la model card advierte de una decisión pendiente sobre la licencia de los pesos derivada del upstream GPL-3.0.
+La arquitectura es una red convolucional temporal (TCN) que opera sobre sílabas y caracteres, con 6 bloques de convolución dilatada y etiquetado B/I. Se ha destilado a partir de RDRsegmenter (licencia Apache-2.0) y se acompaña de un motor nativo basado en reglas que replica el comportamiento de RDRsegmenter. El modelo principal tiene 1.824.890 parámetros y existe una variante compacta de 821.370 parámetros.
 
-La relevancia es acotada pero clara: para equipos que construyen sistemas de NLP en vietnamita y necesitan un segmentador de palabras rápido, de menos de 2 MB y desplegable en CPU, CunSeg evita la dependencia de Java (VnCoreNLP) o de modelos pesados, a costa de una F1 en gold de 0,8413, inferior a la de los segmentadores de referencia.
+Su relevancia radica en ofrecer una alternativa de código abierto, rápida y de bajo consumo de memoria (130 MB de RSS pico, arranque en frío de 0,26 s) frente a VnCoreNLP o RDRsegmenter en Java, con una F1 reportada de 0,9934 en el conjunto de evaluación del autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefacto ONNX; la model card no detalla la topología interna) |
-| Parametros totales | no disponible (pesos en `model.onnx` de 1,81 MB en int8 dinámico) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 dinámica (única versión publicada) |
+| Arquitectura | TCN (red convolucional temporal) con 6 bloques de convolución dilatada sobre sílabas y caracteres, etiquetado B/I |
+| Parametros totales | 1.824.890 (perfil principal); 821.370 (perfil compacto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 sílabas por fragmento (chunk máximo) |
+| Tipos de cuantizacion | FP32 (model.onnx) e INT8 (cun-seg.onnx, cun-seg-compact.onnx) |
 | Idiomas soportados | vietnamita (vi) |
-| Licencia | Apache-2.0 (con reserva sobre los pesos por upstream GPL-3.0) |
-| Formato de pesos | ONNX (`model.onnx`) + `vocab.json` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (onnxruntime); motor nativo rule-based en binario `cun-seg.bin` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna más allá de indicar que es un artefacto ONNX Runtime sin operadores personalizados y que el contrato de featurización está documentado en el repositorio de GitHub. La salida es de tipo token-classification sobre sílabas, con etiquetas compatibles con el esquema BIO implícito en la segmentación de palabras. El vocabulario se distribuye aparte en `vocab.json`.
+CunSeg es un modelo de clasificación de tokens basado en una TCN con 6 bloques de convolución dilatada que procesa entradas a nivel de sílaba y carácter, asignando etiquetas B/I para delimitar palabras. Se destiló a partir de RDRsegmenter (Apache-2.0): como no había JDK disponible en el entorno de investigación, las etiquetas del profesor se generaron mediante un port nativo que, según el autor, coincidió con la implementación Java en 193.946 de 193.946 frases medidas.
 
-El entrenamiento se realizó con destilación desde VnCoreNLP/RDRsegmenter, usado como teacher para generar etiquetas sobre datos no anotados manualmente. La model card reporta dos métricas: word-F1 de 0,8413 sobre el conjunto gold segmentado a mano y word-F1 de 0,9955 sobre el conjunto held-out etiquetado por el teacher. Esta segunda cifra mide la fidelidad al teacher, no la calidad real de segmentación, y debe interpretarse como tal. Las sílabas fuera de vocabulario se representan mediante hash embeddings.
+Los datos de entrenamiento combinan datos plateados etiquetados por el profesor con frases oro verificadas manualmente. Antes de cada ejecución se comprueba que los conjuntos de test congelados no se solapen con los datos de entrenamiento. El autor advierte que el conjunto oro manual se repitió durante el entrenamiento y por tanto no se usa como métrica independiente.
 
 ## Capacidades
 
-- Segmentación de palabras en vietnamita a nivel de sílaba, con salida de etiquetas por token.
-- Featurización documentada en el repositorio de GitHub, reproducible sin operadores ONNX personalizados.
-- Inferencia en CPU mediante ONNX Runtime, sin dependencia de PyTorch ni de Transformers.
-- Wrapper opcional en Python disponible en el repositorio de GitHub.
-- Manejo de sílabas OOV mediante hash embeddings.
-- Convención de segmentación compatible con VnCoreNLP/VLSP.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un segmentador.
+- Segmentación de palabras en vietnamita con etiquetado B/I a nivel de sílaba.
+- Ejecución offline en CPU y dispositivos edge mediante ONNX Runtime.
+- Motor nativo basado en reglas compatible con RDRsegmenter, exacto por construcción frente al profesor en los corpus medidos.
+- Perfil neuronal destilado con F1 más alta que el profesor en el conjunto oro manual original.
+- Variante compacta (821.370 parámetros, 0,86 MB en INT8) para entornos con restricciones severas de memoria.
+- Procesamiento por fragmentos de hasta 512 sílabas.
+- No dispone de tool calling, razonamiento multi-paso, capacidades de agente, visión ni audio.
 
 ## Casos de uso
 
-- Preprocesamiento para POS tagging y parsing: CunSeg produce la segmentación de palabras que alimenta etiquetadores y analizadores sintácticos en vietnamita, sustituyendo la dependencia de VnCoreNLP basado en Java por un artefacto ONNX de 1,81 MB.
-- Indexación y búsqueda en vietnamita: la segmentación correcta de palabras compuestas mejora la precisión de índices invertidos y motores de búsqueda; el modelo puede ejecutarse en el pipeline de ingesta en CPU sin GPU.
-- Extracción de entidades (NER): al agrupar sílabas en palabras, CunSeg mejora los límites de entidades en sistemas NER vietnamitas construidos sobre modelos multilingües que tokenizan por subpalabras.
-- Normalización de texto para análisis de sentimiento: en pipelines de clasificación de reseñas o redes sociales en vietnamita, la segmentación previa reduce la fragmentación de términos compuestos y estabiliza las features.
-- Despliegue en entornos edge o serverless: el tamaño reducido y la ausencia de operadores personalizados permiten incluirlo en funciones lambda o contenedores mínimos con ONNX Runtime, donde un transformer no cabría por latencia o memoria.
-- Generación de datasets de segmentación: la salida del modelo sobre corpus no anotados puede servir como preetiquetado para revisión humana, dado su alto acuerdo con el teacher (word-F1 0,9955).
-- Traducción automática y sistemas de diálogo: como paso previo a la tokenización de entrada en pipelines de traducción vi→xx, donde la segmentación de palabras mejora la alineación.
+- Preprocesado de pipelines de NLP en vietnamita: CunSeg se sitúa como primer paso antes de POS tagging, NER o análisis sintáctico, sustituyendo a VnCoreNLP o RDRsegmenter con un arranque en frío de 0,26 s frente a 20,92 s de VnCoreNLP.
+- Procesamiento en dispositivos edge o móviles: el perfil INT8 de 1,88 MB y 130 MB de RSS pico permite ejecutar segmentación en entornos con poca memoria y sin GPU.
+- Servicios de búsqueda y recuperación de información en vietnamita: la segmentación correcta de consultas y documentos mejora la coincidencia de términos en índices invertidos y motores de búsqueda.
+- Análisis de texto a gran escala en servidores CPU: con 0,929 ms por frase en caliente, el modelo puede procesar corpus masivos sin necesidad de aceleradores.
+- Sistemas de moderación y clasificación de contenido: como paso previo a modelos de clasificación de texto que requieren tokenización a nivel de palabra en vietnamita.
+- Integración en aplicaciones de escritorio o CLI: el paquete Python del repositorio GitHub es opcional y el modelo puede cargarse directamente con ONNX Runtime, facilitando su inclusión en herramientas locales.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Word-F1 sobre gold (segmentado a mano) | 0,8413 |
-| Word-F1 sobre held-out etiquetado por el teacher | 0,9955 |
+Resultados declarados por el autor (model-index, no verificados):
 
-No se han publicado resultados comparativos con otros segmentadores (VnCoreNLP, RDRsegmenter, underthesea, pyvi) en la información disponible, ni métricas de latencia o throughput.
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Segmentación de palabras en vietnamita | Cún Research held-out benchmarks (custom) | F1 | 0,9934 |
+
+Tabla de artefactos publicada en la model card:
+
+| Artefacto | Tamano | Silver word F1 | Hard lower exact | Hard lower F1 |
+|---|---:|---:|---:|---:|
+| `cun-seg.bin` (nativo, compatible RDR) | 170 KB | equivalente al profesor | — | — |
+| `model.onnx` (FP32) | 7,32 MB | 0,9975 | 0,770 | 0,9934 |
+| `cun-seg.onnx` (INT8, recomendado) | 1,88 MB | 0,9974 | 0,770 | 0,9934 |
+| `cun-seg-compact.onnx` (INT8) | 0,86 MB | 0,9970 | 0,705 | 0,9913 |
+
+Comparativa con VnCoreNLP y RDRsegmenter (conjunto oro manual original de 63 frases):
+
+| Backend | Gold word F1 | Gold exact | Warm ms/frase | Cold start | Peak RSS |
+|---|---:|---:|---:|---:|---:|
+| VnCoreNLP (Java, referencia GPL) | 0,8422 | 0,4127 | 0,254 | 20,92 s | 201 MB |
+| RDRsegmenter Java (profesor Apache) | 0,8422 | 0,4127 | 0,421 | — | — |
+| CunSeg nativo (port RDR) | 0,8422 | 0,4127 | — | — | — |
+| CunSeg v1.0.0 neuronal (INT8) | 0,8524 | 0,4286 | 0,929 | 0,26 s | 130 MB |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para inferencia en CPU. El artefacto ONNX ocupa 1,81 MB, por lo que la memoria de trabajo es de unos pocos megabytes.
-- GPU: no necesaria; cualquier GPU compatible con ONNX Runtime serviría, pero no aporta ventaja significativa frente a CPU.
-- Consumer GPU: irrelevante; cabe en cualquier dispositivo con CPU moderna, incluidos Raspberry Pi y entornos serverless.
-- Despliegue: ONNX Runtime (Python, C++, C#, Java, JavaScript) o el wrapper Python del repositorio de GitHub. No es compatible con `AutoModel` de Transformers.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no requiere GPU; el modelo está diseñado para inferencia en CPU mediante ONNX Runtime.
+- GPU recomendadas: no aplica; no se documenta uso en GPU.
+- Cabe en cualquier CPU consumer y en dispositivos edge: el perfil INT8 ocupa 1,88 MB en disco y 130 MB de RSS pico.
+- Opciones de despliegue: ONNX Runtime (librería principal), paquete Python `cunseg` del repositorio GitHub (opcional) y motor nativo rule-based incluido en el repositorio.
+- Latencia y throughput: 0,929 ms por frase en caliente (INT8), arranque en frío de 0,26 s y pico de RSS de 130 MB según la comparativa del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Tamaño | Segmentación vi | Disponibilidad |
-|---|---|---|---|---|---|
-| CunSeg | ONNX token-classification | Apache-2.0 (pesos con reserva) | 1,81 MB int8 | word-F1 0,8413 (gold) | Hugging Face, ONNX Runtime |
-| VnCoreNLP / RDRsegmenter | Java, CRF/RDR | GPL-3.0 | no disponible | referencia estándar en la literatura | GitHub, Java |
-| underthesea | Python, CRF/SVM | Apache-2.0 | no disponible | segmentador ampliamente usado en la comunidad vi | PyPI |
-| pyvi | Python, perceptron | MIT | no disponible | segmentador ligero | PyPI |
+| Modelo | Enfoque | Tamano | Licencia | Arranque en frío | Peak RSS | Gold F1 (63 frases) |
+|---|---|---|---:|---:|---:|---:|
+| CunSeg v1.0.0 neuronal (INT8) | TCN destilada, ONNX | 1,88 MB | Apache-2.0 | 0,26 s | 130 MB | 0,8524 |
+| CunSeg compacto (INT8) | TCN destilada, ONNX | 0,86 MB | Apache-2.0 | no disponible | no disponible | no disponible |
+| RDRsegmenter (Java) | Basado en reglas | no disponible | Apache-2.0 | no disponible | no disponible | 0,8422 |
+| VnCoreNLP (Java) | Basado en reglas | no disponible | GPL | 20,92 s | 201 MB | 0,8422 |
 
-No se dispone de métricas comparativas directas publicadas en la información proporcionada; la comparación se limita a tipo, licencia y disponibilidad.
+CunSeg neuronal supera ligeramente a RDRsegmenter y VnCoreNLP en el conjunto oro original (0,8524 frente a 0,8422 de F1) con un arranque en frío dos órdenes de magnitud menor y menor consumo de memoria. El motor nativo de CunSeg replica exactamente a RDRsegmenter por construcción.
 
 ## Limitaciones y advertencias
 
-- F1 en gold de 0,8413: por debajo de los segmentadores de referencia en vietnamita, por lo que en aplicaciones sensibles a la segmentación conviene evaluar contra VnCoreNLP o underthesea antes de adoptarlo.
-- La métrica de 0,9955 mide acuerdo con el teacher, no calidad absoluta; no debe citarse como rendimiento real.
-- Licencia de los pesos pendiente de decisión por derivación de un upstream GPL-3.0; la model card remite a `NOTICE.md`. Verificar antes de uso comercial en producción.
-- Las sílabas OOV se resuelven con hash embeddings, lo que puede degradar la segmentación en dominios con vocabulario técnico, nombres propios o neologismos.
-- Convención de segmentación fija (VnCoreNLP/VLSP); no es configurable y puede no coincidir con la convención de otros corpus o anotadores.
-- No es compatible con `AutoModel` de Transformers; requiere ONNX Runtime y el contrato de featurización documentado en el repositorio.
-- Sin datos publicados sobre sesgos, latencia, throughput ni comportamiento en textos ruidosos (redes sociales, OCR).
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: sin validación comunitaria independiente.
+- El motor neuronal no es bit-exacto respecto al profesor RDRsegmenter; puede diferir en casos concretos.
+- Errores documentados en palabras fuera de vocabulario (OOV), nombres propios raros y contextos específicos.
+- El motor nativo basado en reglas solo está disponible en Python.
+- Límite de fragmento de 512 sílabas; los textos más largos deben trocearse.
+- No corrige errores ortográficos automáticamente.
+- Solo soporta vietnamita; no es multilingüe.
+- El conjunto oro manual se repitió durante el entrenamiento, por lo que las métricas actuales sobre ese conjunto no son independientes.
+- La métrica F1 de 0,9934 del model-index está marcada como no verificada por el autor.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar `LICENSE`, `NOTICE.md` y `MODEL_LICENSE.md` del repositorio.
+- El modelo se publicó con 185 descargas y 0 likes en el momento de la consulta; es un proyecto de investigación con poca validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cun-research/CunSeg
-- Repositorio GitHub con el contrato de featurización y wrapper Python: no disponible en la información proporcionada (la model card lo menciona sin URL).
-- VnCoreNLP (upstream de referencia): no disponible en la información proporcionada.
-- Paper o blog del modelo: no disponible en la información proporcionada.
+- Repositorio GitHub: https://github.com/cun-research/CunSeg
+- Contrato ONNX: `docs/ONNX_CONTRACT.md` dentro del repositorio GitHub
+- RDRsegmenter (profesor, Apache-2.0): no se proporciona enlace directo en la información disponible
+- VnCoreNLP (referencia GPL): no se proporciona enlace directo en la información disponible

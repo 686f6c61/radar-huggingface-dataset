@@ -2,85 +2,80 @@
 
 ## Resumen
 
-NVIDIA Nemotron 3.5 Lightning 30B-A3B SoloSpec es un adaptador LoRA (formato PEFT) publicado por NVIDIA que implementa decodificación especulativa autocontenida sobre el modelo base NVIDIA Nemotron 3.5 Lightning 30B-A3B en su variante cuantizada NVFP4. La idea central es que el mismo modelo congelado actúa como drafter y como verificador: en la pasada de borrador el LoRA modifica las proyecciones de atención y Mamba para proponer varios tokens en paralelo, y en la pasada de verificación el LoRA se desactiva y el modelo comprueba causalmente las propuestas, corrigiendo el primer token rechazado.
+NVIDIA Nemotron 3.5 Lightning 30B-A3B SoloSpec es un adaptador LoRA (PEFT) publicado por NVIDIA para su modelo objetivo NVFP4 Nemotron 3.5 Lightning 30B-A3B. No es un modelo independiente: implementa la técnica SoloSpec de decodificación especulativa, en la que el mismo modelo congelado actúa como drafter y como verificador en dos pasadas. En la pasada de borrador, el adaptador LoRA modifica las proyecciones de atención y Mamba para proponer varios tokens en paralelo; en la pasada de verificación, el objetivo desactiva LoRA y valida causalmente los tokens propuestos.
 
-El adaptador no es un modelo autónomo: requiere el target NVFP4 y su tokenizador, y comparte con él embeddings, cabeza de salida, pesos de mezcla de expertos y estado de prefijo. El checkpoint liberado corresponde al paso de entrenamiento 125.000, con rango 512 y alpha 1.024, y va acompañado de un cabezal LiteTree específico que puntúa las continuaciones candidatas.
+El modelo objetivo combina capas de espacio de estados Mamba-2, atención y bloques de mezcla de expertos (MoE), con aproximadamente 30.000 millones de parámetros totales y 3.000 millones activos por token. El adaptador tiene 292.651.008 parámetros y el scorer LiteTree asociado, 4.505.176. La relevancia de esta publicación radica en que NVIDIA libera conjuntamente el adaptador, el scorer y la configuración de servicio, permitiendo acelerar la inferencia del modelo objetivo sin cambiar su distribución de muestreo autorregresiva.
 
-Es relevante porque propone una vía de aceleración de inferencia sin necesidad de un modelo borrador separado, manteniendo la distribución de muestreo autorregresiva del target. Está orientado a desarrolladores e investigadores que sirven el modelo compatible con lotes pequeños.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer híbrido (Mamba-2 + atención + MoE) de 52 capas |
-| Parámetros totales | 292.651.008 en el adaptador (140 tensores FP32); 297.156.184 incluyendo el cabezal LiteTree |
-| Parámetros activos | Adaptador: no aplica; modelo base: aproximadamente 3B activos por token sobre 30B totales |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Target en NVFP4; adaptador en FP32; se menciona un adaptador derivado de rango 256 por SVD como configuración separada |
-| Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (PEFT LoRA); `adapter_model.safetensors`, `tree_head/model.safetensors` |
+| Arquitectura | Adaptador LoRA sobre modelo híbrido Mamba-2 + atención + MoE (modelo objetivo) |
+| Parametros totales | 292.651.008 (adaptador); scorer LiteTree: 4.505.176; modelo objetivo: ~30B |
+| Parametros activos | ~3B por token (modelo objetivo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (modelo objetivo); adaptador en safetensors |
+| Idiomas soportados | No disponible |
+| Licencia | OpenMDW 1.1 |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un híbrido de 52 capas que combina capas de espacio de estados Mamba-2, bloques de atención y bloques de mezcla de expertos, con aproximadamente 30B parámetros totales y 3B activos por token. El adaptador aplica LoRA a las proyecciones query, key, value y output de las seis capas de atención, y a las proyecciones de entrada y salida de las 23 capas Mamba: en total, 70 proyecciones. El rango es 512 con alpha 1.024, y el checkpoint publicado corresponde al paso 125.000 de entrenamiento.
+El adaptador SoloSpec se aplica sobre las proyecciones de atención y Mamba del modelo objetivo para habilitar una pasada de borrador que predice tokens enmascarados de forma paralela, compartiendo los expertos enrutados. Un head aprendido selecciona los candidatos y un scorer LiteTree, que utiliza los estados ocultos del borrador y los embeddings de tokens del objetivo, ordena las continuaciones candidatas. En la pasada de verificación, el modelo objetivo ejecuta sin LoRA y comprueba causalmente los tokens seleccionados, corrigiendo el primer token rechazado. La regla de aceptación preserva la distribución de muestreo autorregresiva del objetivo con los mismos ajustes de decodificación.
 
-NVIDIA entrenó el adaptador contra la dequantización BF16 del target NVFP4. Los ficheros públicos en FP32 contienen los dos factores LoRA de cada proyección; un runtime de dos pasadas puede aplicarlos durante el borrador o fusionarlos en un conjunto de pesos de borrador, mientras que el verificador debe conservar las proyecciones originales del target. El cabezal LiteTree (4.505.176 parámetros aprendidos, 19 tensores) usa los estados ocultos del borrador y los embeddings del target para clasificar continuaciones candidatas en siete posiciones de borrador, con hasta 20 candidatos por posición. La configuración de servicio usa siete posiciones de borrador y 20 candidatos por posición.
+El modelo objetivo subyacente combina capas Mamba-2, atención y MoE. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones adicionales más allá de la propia decodificación especulativa con dos pasadas y el scorer LiteTree.
 
 ## Capacidades
 
-- Generación de texto verificada: la interfaz evaluada acepta texto tokenizado y devuelve texto verificado por el target.
-- Decodificación especulativa autocontenida: borrador y verificación con el mismo modelo congelado, preservando la distribución de muestreo autorregresiva del target con la regla de aceptación y los ajustes de decodificación correspondientes.
-- Seguimiento de instrucciones, razonamiento, código, resumen y respuesta a preguntas, heredados del modelo base Nemotron.
-- Puntuación de continuaciones mediante el cabezal LiteTree, que permite proponer alternativas cuando una rama anterior falla.
-- Compatibilidad con plantilla de prompt, tokenizador y condiciones de parada del target.
-- No se documentan en la información disponible capacidades de visión, audio ni tool calling específicas del adaptador.
+- Generación de texto en el modelo objetivo: instrucciones, razonamiento, generación de código, resumen y respuesta a preguntas.
+- Decodificación especulativa de dos pasadas con el mismo modelo como drafter y verificador.
+- Preservación de la distribución de muestreo autorregresiva del objetivo.
+- Verificación causal con corrección del primer token rechazado.
+- Scorer LiteTree para ordenar continuaciones candidatas.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Servicio de inferencia de baja latencia: desplegar el par adaptador más target en un runtime de dos pasadas para acelerar la generación en lotes pequeños, que es el escenario declarado por NVIDIA.
-- Investigación en decodificación especulativa: usar el checkpoint y el cabezal LiteTree como referencia reproducible para estudiar reglas de aceptación y árboles de candidatos.
-- Generación de código asistida: aprovechar las capacidades del modelo base en código con la verificación causal del target para reducir tokens inválidos en pipelines de desarrollo.
-- Resumen y respuesta a preguntas sobre documentos: el modelo base cubre estas tareas y el esquema de verificación mantiene la fidelidad al muestreo del target.
-- Evaluación comparativa de runtimes: medir tasas de aceptación y rondas de borrador en distintos motores (el ejemplo publicado usa vLLM de investigación sobre una GB200).
-- Ajuste fino de políticas de decodificación: variar temperatura, top-k y top-p y observar el impacto en la aceptación, como en la validación publicada con temperatura 1, top-k 20 y top-p 0,95.
+- Aceleración de inferencia en producción: servir el modelo objetivo NVFP4 con el adaptador SoloSpec en vLLM para reducir la latencia de generación en lotes pequeños, manteniendo la distribución de muestreo original.
+- Asistentes de código en IDE: el modelo objetivo genera código y el adaptador acelera la decodificación en entornos con GPU Blackwell (GB200) donde se despliega la configuración de servicio publicada.
+- Resumen de documentos: aprovechar la decodificación especulativa para reducir el tiempo de generación en tareas de resumen con el modelo objetivo.
+- Respuesta a preguntas en lote pequeño: servir el par adaptador y objetivo en configuraciones de baja concurrencia donde la decodificación especulativa aporta ganancias de throughput.
+- Investigación en decodificación especulativa: usar el adaptador y el scorer LiteTree como referencia reproducible para estudiar técnicas de drafting y verificación.
+- Evaluación comparativa de serving: desplegar el par en vLLM sobre GB200 y comparar latencia y throughput frente a la decodificación autorregresiva estándar del objetivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una validación de un único prompt en una GB200: una continuación de 28 tokens con decodificación greedy usó cuatro rondas de borrador y aceptó 24 de 28 tokens propuestos; con temperatura 1, top-k 20, top-p 0,95 y semilla 1246 usó seis rondas y aceptó 21 de 42 propuestas. Son resultados de un solo prompt y no deben generalizarse.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador y el cabezal suman unos 1,2 GB en FP32, pero requieren el target NVFP4 de aproximadamente 30B parámetros para funcionar.
-- La validación publicada se realizó en una NVIDIA GB200 con un runtime vLLM de investigación.
-- VRAM estimada para el target en NVFP4: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible; la única referencia explícita es GB200.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: runtime vLLM de investigación con soporte de dos pasadas; otras opciones (llama.cpp, Ollama, TGI) no están documentadas.
-- Latencia y throughput: no disponibles más allá del recuento de rondas y aceptación del ejemplo publicado.
+- VRAM estimada: no disponible de forma explícita; el adaptador ocupa 2,4 GB en el repositorio y el modelo objetivo NVFP4 de ~30B requiere memoria adicional según su cuantización.
+- GPU recomendadas: la guía de vLLM sirve el objetivo NVFP4 y el par LiteTree en una GB200 Linux arm64.
+- La guía de PyTorch expande el objetivo público a BF16, lo que implica requisitos de memoria superiores a los de la versión NVFP4.
+- Opciones de despliegue: vLLM (configuración publicada) y referencia en PyTorch.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros adaptadores de decodificación especulativa ni con modelos de tamaño equivalente.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores de decodificación especulativa sobre modelos híbridos MoE).
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin el target NVFP4 compatible y su tokenizador no puede ejecutarse.
-- Los resultados de rendimiento publicados corresponden a un único prompt y a un runtime de investigación; no hay evidencia de generalización.
-- El adaptador se entrenó contra la dequantización BF16 del target NVFP4; usar otras variantes o cuantizaciones puede invalidar el comportamiento esperado.
-- El verificador debe conservar las proyecciones originales del target; fusionar el LoRA en el verificador rompería el esquema.
-- No se documentan idiomas soportados ni sesgos conocidos.
-- Riesgo de alucinación: no evaluado en la información disponible, aunque el esquema de verificación preserva la distribución del target, no la veracidad factual.
-- Licencia openmdw-1.1: deben revisarse sus términos antes de uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere adopción muy temprana.
+- Es un adaptador, no un modelo autónomo: requiere descargar por separado el modelo objetivo NVFP4 y su tokenizador.
+- La configuración de servicio publicada está orientada a una GB200 Linux arm64; el despliegue en otras GPU puede requerir adaptaciones.
+- La guía de PyTorch expande el objetivo a BF16, con mayor consumo de memoria.
+- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de idioma en la información disponible.
+- La licencia OpenMDW 1.1 permite uso comercial y no comercial según la model card, pero conviene revisar el texto completo de la licencia.
+- La fecha de publicación indicada (diciembre de 2026) y la versión 1.0 deben verificarse en el repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-SoloSpec
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4
-- Paper: https://nvlabs.github.io/SoloSpec/downloads/SoloSpec.pdf
-- GitHub: https://github.com/NVlabs/SoloSpec
+- Modelo objetivo: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4
+- Paper SoloSpec: https://nvlabs.github.io/SoloSpec/downloads/SoloSpec.pdf
+- Repositorio GitHub: https://github.com/NVlabs/SoloSpec
 - Página del proyecto: https://nvlabs.github.io/SoloSpec/
-- Licencia: https://openmdw.ai/license/1-1/
-- Instrucciones de uso: USAGE.md (en el repositorio)
-- Manifiesto de release: manifest.json (en el repositorio)
+- Colección de modelos: https://huggingface.co/collections/nvidia/solospec
+- Guía de serving vLLM: https://github.com/NVlabs/SoloSpec/blob/main/serving/vllm/nemotron-lightning/README.md#download-and-prepare
+- Guía PyTorch: https://github.com/NVlabs/SoloSpec/blob/main/serving/nemotron_lightning/README.md#run-the-released-pair
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/

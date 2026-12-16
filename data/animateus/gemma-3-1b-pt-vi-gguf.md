@@ -2,99 +2,99 @@
 
 ## Resumen
 
-`Animateus/gemma-3-1b-pt-vi-GGUF` es una cuantización GGUF del checkpoint base `google/gemma-3-1b-pt` de Google, publicada por el usuario Animateus. El cambio principal respecto al modelo original no es la cuantización en sí, sino un recorte drástico del vocabulario: de los 262.144 tokens del tokenizer original se conservan 32.295, seleccionados para cubrir el vietnamita. El resultado es un fichero de 0,72 GB frente a los 1,01 GB de la versión GGUF sin recortar del mismo autor.
+`Animateus/gemma-3-1b-pt-vi-GGUF` es una version cuantizada en formato GGUF del checkpoint base `google/gemma-3-1b-pt` de Google, adaptada por el desarrollador Animateus (a traves de TypeSeer) para su uso en sugerencias de texto en dispositivo. El cambio principal respecto al original es un recorte del vocabulario: de los 262.144 tokens del tokenizer original se conservan 32.295, seleccionados para cubrir el vietnamita y el ingles, lo que reduce el tamano del fichero de 1,01 GB a 0,72 GB en cuantizacion Q6_K.
 
-El modelo está pensado para inferencia en dispositivo (on-device) dentro de TypeSeer, un sistema de sugerencias de texto, y se distribuye en un único fichero Q6_K cuantizado con importance matrix. No es una versión instruction-tuned: es un checkpoint base, por lo que debe usarse con texto plano para continuación, no con formato de chat.
+El modelo no es una version oficial de Google y no esta afinado para instrucciones: es un checkpoint base (pre-entrenado) pensado para continuar texto, no para mantener conversaciones con formato de chat. Se distribuye en dos cuantizaciones (Q6_K y Q5_K_M) generadas con matriz de importancia (imatrix) y compatibles con `llama.cpp`.
 
-La relevancia de esta ficha es acotada: se trata de una variante muy especializada, con cero descargas y cero likes en el momento de la consulta, orientada a un caso de uso concreto (autocompletado en vietnamita en local) y no a propósito general. El recorte de vocabulario degrada de forma medible el rendimiento en otros idiomas, incluido el inglés.
+Su relevancia practica es acotada pero concreta: sirve como ejemplo de optimizacion de vocabulario para despliegue en dispositivos con recursos limitados, y como modelo de continuacion de texto en vietnamita con un pie de memoria muy bajo (234 MB en pico segun las mediciones del autor).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3), según el modelo base `google/gemma-3-1b-pt` |
-| Parámetros totales | 735.099.904 (dato real de safetensors del modelo base); el GGUF recortado reduce las filas de `token_embd` |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | Q6_K con importance matrix (único fichero publicado) |
-| Idiomas soportados | Vietnamita (objetivo del recorte); otros idiomas funcionan pero con peor predicción |
-| Licencia | Gemma Terms of Use (licencia `gemma`) |
-| Formato de pesos | GGUF para llama.cpp |
+| Arquitectura | Transformer decoder-only (Gemma 3, checkpoint base `google/gemma-3-1b-pt`) |
+| Parametros totales | 735.099.904 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q6_K y Q5_K_M (ambas con matriz de importancia) |
+| Idiomas soportados | Vietnamita (optimizado) e ingles (degradado por el recorte); otros idiomas funcionan peor |
+| Licencia | Gemma Terms of Use (con Gemma Prohibited Use Policy) |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva directamente de `google/gemma-3-1b-pt`, un transformer decoder-only de aproximadamente 735 millones de parámetros. No se ha reentrenado ni ajustado: el autor indica explícitamente que "todo lo demás es igual: mismas capas, mismos pesos". El proceso aplicado fue: conversión a bf16 con `convert_hf_to_gguf.py` de llama.cpp (build b11115), recorte del vocabulario y cuantización a Q6_K usando la misma importance matrix que `Animateus/gemma-3-1b-pt-GGUF`.
+El modelo hereda la arquitectura de `google/gemma-3-1b-pt`, un transformer decoder-only de aproximadamente 735 millones de parametros. No se ha reentrenado: segun la model card, "everything else is unchanged: same layers, same weights". El proceso aplicado fue convertir el checkpoint a bf16 con `convert_hf_to_gguf.py` de llama.cpp (build b11115), recortar el vocabulario con scripts propios de TypeSeer y cuantizar a Q6_K o Q5_K_M usando la misma matriz de importancia que `Animateus/gemma-3-1b-pt-GGUF`.
 
-El recorte del vocabulario es la innovación técnica central. Se conservaron los tokens que aparecen al menos 3 veces en unos 40 millones de caracteres de texto web por idioma (FineWeb y FineWeb-2), los tokens necesarios para construirlos, y todos los tokens de control, byte y ASCII imprimibles. Se eliminaron el resto de filas de `token_embd` y las entradas correspondientes del tokenizer (y merges cuando aplica). Los ids de token se renumeran y los ids de tokens especiales se remapean. Dado que cerca de un tercio de los parámetros del modelo original corresponden a la tabla de embeddings, esta poda reduce el tamaño de forma sustancial. No se dispone de información sobre el dataset de preentrenamiento original ni sobre si hubo RLHF o DPO en el modelo base.
+El recorte del vocabulario es la innovacion tecnica central. Se conservaron: todos los tokens que aparecen al menos 3 veces en unos 40 millones de caracteres de texto web por idioma (FineWeb y FineWeb-2), todos los tokens necesarios para construirlos, y todos los tokens de control, byte y ASCII imprimible. Se eliminaron las filas restantes de `token_embd` y las entradas correspondientes del tokenizer (incluidos merges cuando existen), renumerando los ids de token y remapeando los ids especiales. Dado que aproximadamente un tercio de los parametros del modelo original es la tabla de embeddings, el ahorro es sustancial.
+
+No se dispone de informacion sobre el dataset de pre-entrenamiento original, el numero de tokens vistos, ni si hubo RLHF o DPO (el checkpoint es base, por lo que no se espera ajuste por instrucciones).
 
 ## Capacidades
 
-- Generación de texto por continuación de texto plano (modelo base, sin instrucciones).
-- Predicción de siguiente token optimizada para vietnamita: el 100,0 % de las líneas de test en vietnamita se tokenizan igual que con el vocabulario completo y el 97,5 % produce la misma sugerencia.
-- Sugerencia de texto en local con latencia baja: 120 pulsaciones en 2,2 s, 0,3 s de CPU y 234 MB de pico de memoria.
-- Manejo de otros idiomas a nivel de bytes: las palabras ausentes del vocabulario se deletrean con tokens más cortos o bytes, aunque la calidad cae.
-- Soporte de tool calling / function calling: no disponible (es un checkpoint base, no instruction-tuned).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas por el recorte; el inglés baja al 19,3 % de líneas con la misma tokenización.
-- Modo thinking, visión o audio: no disponible.
+- Generacion y continuacion de texto en vietnamita e ingles.
+- Modelo base: no sigue instrucciones ni formatos de chat; se debe alimentar con texto plano para continuar.
+- Capacidad multilingue limitada: el autor advierte que otros idiomas siguen funcionando (las palabras ausentes se deletrean con tokens mas cortos o bytes), pero el modelo los predice "noticeably worse".
+- No dispone de soporte documentado de tool calling, function calling, modo thinking, vision, audio ni razonamiento multi-paso.
+- No hay indicacion de capacidades de agentes.
+- Optimizado para el caso de uso de autocompletado/sugerencia de texto en dispositivo (TypeSeer).
 
 ## Casos de uso
 
-- Autocompletado en vietnamita en dispositivo: es el caso para el que se creó. El modelo se integra en un teclado o editor y sugiere la continuación del texto que el usuario escribe, con un pico de 234 MB de memoria que permite ejecutarlo en móvil o portátil sin GPU.
-- Sugerencia de siguiente palabra en aplicaciones de mensajería: con 0,3 s de CPU por cada 120 pulsaciones, encaja en un flujo interactivo donde la latencia percibida debe ser mínima.
-- Procesamiento de texto vietnamita en entornos sin conectividad: al ser un GGUF ejecutable con llama.cpp, funciona offline en dispositivos de gama baja, útil para aplicaciones de campo o kioscos.
-- Prototipado rápido de funciones de continuación de texto: sirve para validar una UX de autocompletado antes de invertir en un modelo mayor o en un servicio en la nube.
-- Investigación sobre poda de vocabulario: el repositorio documenta el método y las métricas de degradación por idioma, lo que lo convierte en una referencia útil para estudiar el equilibrio entre tamaño de embeddings y cobertura lingüística.
-- Filtrado y generación de texto auxiliar en vietnamita dentro de pipelines ligeros: por ejemplo, expansión de plantillas o normalización de texto donde no se requiere un modelo grande.
+- Sugerencia de texto en dispositivo para vietnamita: el modelo fue disenado especificamente para esta tarea; con 234 MB de pico de memoria (Q6_K) y 0,3 s de CPU para 120 pulsaciones, es viable en movil o portatil sin GPU dedicada.
+- Autocompletado en editores de texto ligeros: al ser un modelo base pequeno, puede integrarse en un editor para continuar lineas o parrafos en vietnamita con latencia baja.
+- Prototipado de pipelines de generacion de texto en llama.cpp: sirve como modelo de prueba rapido para validar integraciones con `llama-cli` o `llama-server` antes de pasar a modelos mayores.
+- Experimentos academicos sobre recorte de vocabulario: el repositorio documenta el metodo y las mediciones, por lo que es util como referencia reproducible para investigar compresion de embeddings en modelos multilingues.
+- Generacion de texto en entornos con restricciones de memoria: con 0,56 GB (Q5_K_M) o 0,72 GB (Q6_K) en disco y pico de RAM bajo, encaja en dispositivos embebidos o contenedores pequenos.
+- Base para fine-tuning ligero en vietnamita: al ser un checkpoint base con vocabulario ya adaptado, puede servir de punto de partida para ajuste supervisado en tareas especificas de ese idioma.
+- Evaluacion comparativa de cuantizaciones: las tablas del autor permiten comparar Q6_K frente a Q5_K_M en calidad de sugerencia y consumo de recursos para decidir el compromiso en produccion.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas propias de su test de continuación de texto (longitud media, temperatura 0), comparando el modelo recortado con el GGUF completo `Animateus/gemma-3-1b-pt-GGUF`:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor proporciona mediciones propias de su tarea de continuacion de texto (test de TypeSeer, longitud media, temperatura 0):
 
-| Idioma | Recortado para | Misma tokenización | Misma sugerencia | Caracteres ahorrados (completo → recortado) | Primera palabra correcta (completo → recortado) |
-|---|---|---|---|---|---|
-| vi | sí | 100,0 % | 97,5 % | 1,87 → 1,87 | 59,1 % → 58,7 % |
-| en | no | 19,3 % | 48,7 % | 2,26 → 2,14 | 55,3 % → 52,1 % |
+| Metrica | Q6_K (vi) | Q6_K (en) | Q5_K_M (vi) | Q5_K_M (en) |
+|---|---|---|---|---|
+| Mismos tokens que el modelo completo | 100,0% | 19,3% | 100,0% | 19,3% |
+| Misma sugerencia | 97,5% | 48,7% | 74,4% | 39,6% |
+| Caracteres ahorrados (completo → recortado) | 1,87 → 1,87 | 2,26 → 2,14 | 1,87 → 1,85 | 2,26 → 2,06 |
+| Primera palabra correcta (completo → recortado) | 59,1% → 58,7% | 55,3% → 52,1% | 59,1% → 58,8% | 55,3% → 51,2% |
 
-Mediciones de rendimiento con 120 pulsaciones: el modelo completo tarda 2,0 s (0,6 s de CPU, 333 MB de pico) y el recortado 2,2 s (0,3 s de CPU, 234 MB de pico).
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Mediciones de recursos para 120 pulsaciones: modelo completo 2,0 s, 0,6 s de CPU, 333 MB de pico; modelo recortado 2,2 s, 0,3 s de CPU, 234 MB de pico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q6_K ocupa 0,72 GB; con overhead de llama.cpp, cabe holgadamente en menos de 1 GB de memoria.
-- GPU recomendadas: no requiere GPU; está diseñado para CPU. Cualquier GPU con al menos 1-2 GB de memoria libre puede ejecutarlo.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en iGPU y dispositivos móviles.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`); compatible con endpoints según los tags del repositorio. No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput estimados: 0,3 s de CPU y 234 MB de pico para 120 pulsaciones en el test del autor; no se publica throughput en tokens por segundo.
+- VRAM/RAM para inferencia: aproximadamente 0,56 GB para Q5_K_M y 0,72 GB para Q6_K en disco; el autor reporta 234 MB de pico de memoria en su prueba de continuacion.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es sobrada, y el modelo esta pensado para ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, y tambien en CPU.
+- Opciones de despliegue: `llama.cpp` (el autor muestra `llama-cli -hf Animateus/gemma-3-1b-pt-vi-GGUF:Q5_K_M -p "..." -n 32`), y por extension cualquier runtime compatible con GGUF (Ollama, llama-server, etc.); no se mencionan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput estimados: 2,2 s para 120 pulsaciones en el entorno de prueba del autor, con 0,3 s de CPU (Q6_K recortado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Vocabulario | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vocabulario | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Animateus/gemma-3-1b-pt-vi-GGUF | ~735 M (embeddings recortados) | no disponible | 32.295 tokens (vietnamita) | Gemma Terms of Use | GGUF, 0,72 GB |
-| Animateus/gemma-3-1b-pt-GGUF | ~735 M | no disponible | 262.144 tokens | Gemma Terms of Use | GGUF, 1,01 GB |
-| google/gemma-3-1b-pt | ~735 M | no disponible | 262.144 tokens | Gemma Terms of Use | safetensors (Hugging Face) |
+| Animateus/gemma-3-1b-pt-vi-GGUF | ~735 M | No disponible | 32.295 tokens | Gemma Terms of Use | GGUF (Q6_K, Q5_K_M) |
+| Animateus/gemma-3-1b-pt-GGUF | ~735 M | No disponible | 262.144 tokens | Gemma Terms of Use | GGUF |
+| google/gemma-3-1b-pt | ~735 M | No disponible | 262.144 tokens | Gemma Terms of Use | Safetensors (checkpoint original) |
 
-La comparación con modelos de otros tamaños o familias no está disponible en la información proporcionada.
+La diferencia clave frente a las dos alternativas es el vocabulario reducido, que baja el tamano del fichero de 1,01 GB a 0,72 GB en Q6_K a costa de degradar el rendimiento en idiomas distintos del vietnamita (en ingles, solo el 19,3% de las lineas se tokenizan igual y la tasa de misma sugerencia cae al 48,7% en Q6_K). No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo instruction-tuned: no debe usarse con formato de chat ni con instrucciones; solo continuación de texto plano.
-- El recorte de vocabulario degrada el rendimiento fuera del vietnamita: en inglés la tokenización coincide solo en el 19,3 % de las líneas y la sugerencia correcta baja al 48,7 %.
-- Riesgo de alucinación inherente a un modelo base de 735 M de parámetros; no se han publicado evaluaciones de factualidad.
-- Sesgos conocidos: no documentados en la información disponible; al derivar de un modelo preentrenado con web, es esperable que herede sesgos del corpus original.
-- Restricciones de licencia: sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy (sección 3.2); es obligatorio revisar ambas antes de cualquier uso comercial.
-- No es una publicación oficial de Google; "Gemma" es una marca de Google LLC y este repositorio no está afiliado ni patrocinado por Google.
-- Longitud de contexto no documentada en esta ficha; conviene consultar la model card del modelo base.
-- Repositorio con cero descargas y cero likes: no hay evidencia de uso en producción ni validación por terceros.
-- El autor no publica los scripts de recorte ("TypeSeer's own scripts"), lo que dificulta la reproducibilidad del proceso.
+- Modelo base sin ajuste por instrucciones: no debe usarse con formatos de chat ni como asistente conversacional.
+- Degradacion multilingue: el recorte de vocabulario penaliza idiomas distintos del vietnamita; en ingles la calidad de sugerencia cae aproximadamente a la mitad.
+- Sesgos: no se documentan sesgos especificos, pero al derivar de un checkpoint pre-entrenado de Google sobre datos web, es previsible que herede sesgos de esos datos.
+- Riesgo de alucinacion: presente, como en cualquier modelo generativo base; no hay datos especificos.
+- Restricciones de licencia: sujeta a Gemma Terms of Use y a la Gemma Prohibited Use Policy; el uso comercial esta permitido bajo esas condiciones, pero conviene revisar la seccion 3.2 de los terminos.
+- No es una release oficial de Google: "Gemma" es marca de Google LLC y el repositorio no esta afiliado ni respaldado por Google.
+- Longitud de contexto no documentada en la informacion disponible.
+- El autor indica que el recorte se hizo con scripts propios de TypeSeer no publicados en el repositorio; la reproducibilidad del proceso depende de esa documentacion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Animateus/gemma-3-1b-pt-vi-GGUF
 - Modelo base: https://huggingface.co/google/gemma-3-1b-pt
-- GGUF sin recortar del mismo autor: https://huggingface.co/Animateus/gemma-3-1b-pt-GGUF
+- Version GGUF sin recorte: https://huggingface.co/Animateus/gemma-3-1b-pt-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - TypeSeer: https://typeseer.com
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms

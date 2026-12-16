@@ -2,103 +2,96 @@
 
 ## Resumen
 
-Phi-4-mini-instruct-GGUF es una familia de cuantizaciones en formato GGUF del modelo microsoft/Phi-4-mini-instruct, publicada por Xylolabs y orientada a su ejecución con llama.cpp. El modelo base es un transformer denso de 3.836.021.856 parámetros (aproximadamente 3,8 mil millones), desarrollado originalmente por Microsoft Research, que se distribuye bajo licencia MIT. Esta ficha describe la versión cuantizada, no el modelo original.
+Phi-4-mini-instruct-GGUF es el repositorio de cuantizaciones GGUF del modelo microsoft/Phi-4-mini-instruct, publicado por Xylolabs. Se trata de una familia de ficheros cuantizados calibrados con imatrix y pensados para su uso con llama.cpp, con niveles que van desde Q2_K hasta Q8_0, además de variantes IQ propias del autor (IQ1_S a IQ4_NL) orientadas a entornos con memoria muy limitada.
 
-El interés de esta publicación reside en la escalera de cuantizaciones que ofrece: desde Q2_K (1,73 GB) hasta Q8_0 (4,08 GB), incluyendo variantes IQ de la propia Xylolabs con calibración imatrix y evaluaciones de divergencia KL frente a una referencia BF16. Eso permite desplegar el modelo en hardware muy modesto, desde GPUs de consumo con 8 GB hasta estaciones con 128 GB de memoria unificada, manteniendo la ventana de contexto de 32K que anuncia la model card.
+El modelo base es un transformer denso de aproximadamente 3.836 millones de parámetros (3,84 B) desarrollado por Microsoft, con licencia MIT y una ventana de contexto de 32.000 tokens según la tabla de hardware del propio repositorio. El repositorio no es un modelo nuevo: es una redistribución cuantizada que permite ejecutar Phi-4-mini en GPU de consumo y equipos con poca VRAM sin salir del ecosistema llama.cpp.
 
-La relevancia actual es práctica: un modelo de 3,8B con contexto de 32K y licencia MIT es un candidato habitual para asistentes locales, clasificación, extracción estructurada y agentes ligeros, y las cuantizaciones GGUF con métricas de fidelidad publicadas facilitan elegir el compromiso entre tamaño y calidad sin reentrenar ni recalibrar nada.
+Su relevancia práctica radica en la combinación de tamaño reducido, licencia permisiva y un abanico amplio de cuantizaciones con métricas de fidelidad publicadas (divergencia KL y acuerdo top-1 frente a la referencia BF16), lo que facilita elegir el compromiso entre tamaño en disco, memoria y calidad para despliegues locales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base microsoft/Phi-4-mini-instruct); esta publicación es una cuantización GGUF para llama.cpp |
-| Parámetros totales | 3.836.021.856 (~3,8B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32K (según la tabla de hardware de la model card) |
-| Tipos de cuantización | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0; además IQ4_NL, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_S, IQ3_M (estas últimas marcadas como "pending" y por debajo de 4,5 bits por peso) |
-| Idiomas soportados | No disponible en la información proporcionada |
+| Arquitectura | Transformer denso (modelo base microsoft/Phi-4-mini-instruct; detalles finos no disponibles en el repositorio) |
+| Parametros totales | 3.836.021.856 (~3,84 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.000 tokens (según tabla de hardware del repositorio) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0; variantes Xylolabs: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_S, IQ3_M, IQ4_NL |
+| Idiomas soportados | No disponible en el repositorio |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Phi-4-mini-instruct es un transformer denso de unos 3,8 mil millones de parámetros. La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card de Microsoft, que no forma parte del material proporcionado.
+El repositorio contiene únicamente los pesos cuantizados en formato GGUF del modelo microsoft/Phi-4-mini-instruct, identificado en la model card con el commit `cfbefacb`. La cuantización se ha realizado con calibración imatrix y se ha evaluado frente a una referencia BF16 en GGUF midiendo divergencia KL media y acuerdo top-1 sobre WikiText-2 y prosa reservada (held-out). No se documentan en este repositorio los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, si hubo RLHF o DPO), por lo que esos datos deben consultarse en la model card de Microsoft.
 
-Lo que sí documenta esta publicación es el proceso de cuantización: cuantizaciones GGUF calibradas con imatrix, generadas a partir del commit `cfbefacb` del modelo base, con evaluación de fidelidad frente a una referencia BF16 en GPU completa. Se publican dos métricas por cuantización: divergencia KL media y acuerdo top-1 de token, medidas sobre WikiText-2 y sobre prosa reservada (held-out). La actualización del 9 de diciembre de 2026 rehizo la escalera para que sea estrictamente monótona y reconstruyó Q4_K_M con calibración imatrix limpia.
+Las cuantizaciones propias de Xylolabs incluyen niveles por debajo de 4,5 bits por peso (marcados como "pending" en la tabla de ficheros) destinados a uso con memoria limitada. Para IQ3_M, IQ3_XXS e IQ2_M se indica que los tipos de tensor se han ajustado al tamaño de una cuantización pública equivalente. No se mencionan innovaciones técnicas adicionales en el repositorio más allá de la calibración imatrix y la evaluación KL/top-1.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es text-generation con etiqueta "conversational".
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Phi-4-mini-instruct (no se detallan métricas en la información disponible).
-- Generación de código: heredada del modelo base; no se aportan evaluaciones específicas en esta publicación.
-- Soporte de tool calling y function calling: no confirmado en la información proporcionada para esta versión cuantizada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información proporcionada.
-- Capacidades multilingües: no disponibles; la model card no declara lista de idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere uso con infraestructura de inferencia compatible con la API de Hugging Face.
+- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Razonamiento, código y matemáticas: capacidades heredadas del modelo base Phi-4-mini-instruct (no detalladas en este repositorio).
+- Ejecución local con llama.cpp mediante `llama-cli`, con ficheros desde 1,16 GB (IQ1_S) hasta 4,08 GB (Q8_0).
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Capacidades multilingües: no disponibles en la información del repositorio.
+- Tool calling, agentes, visión, audio o modo de razonamiento extendido: no disponibles en la información del repositorio (dependen del modelo base).
 
 ## Casos de uso
 
-- Asistente local en portátil o mini-PC: con la cuantización IQ4_XS (2,22 GB) o Q4_K_M (2,67 GB), el modelo cabe en equipos con 8 GB de RAM o VRAM y permite un chatbot conversacional sin conexión, con contexto de hasta 32K para conversaciones largas.
-- Clasificación y extracción estructurada de documentos: un modelo de 3,8B con Q5_K_M (2,81 GB) puede procesar lotes de textos en CPU o GPU modesta para etiquetado, extracción de entidades y resumen de contratos o informes, con coste por token muy bajo.
-- Generación de código asistida en el IDE: la variante Q6_K (3,16 GB) ofrece un buen equilibrio entre fidelidad (KL 0,0458 en WikiText-2, top-1 86,25%) y huella de memoria, adecuada para autocompletado y explicación de fragmentos en un plugin local.
-- Enrutamiento y preprocesado en pipelines de agentes: usar Q4_K_S (2,35 GB) como modelo "barato" que decide a qué modelo mayor derivar una consulta, dado su bajo coste de inferencia y su capacidad conversacional.
-- Despliegue en GPU de consumo para demos y prototipos: con Q8_0 (4,08 GB) cabe holgadamente en una RTX 4090 o 3090 de 24 GB y permite servir la ventana completa de 32K, según la tabla de hardware de la model card.
-- Evaluación y benchmarking de cuantizaciones: la escalera publicada, con métricas KL y top-1 por variante, sirve para estudiar el impacto de la cuantización en un modelo pequeño antes de fijar una configuración de producción.
-- Inferencia en Apple Silicon: la model card cita un Mac Studio M5 Max con 128 GB ejecutando Q8_0 a 32K de contexto, lo que habilita uso en estaciones de trabajo sin GPU dedicada.
+- Despliegue local en portátil o estación de trabajo sin GPU dedicada: usar Q4_K_M (2,67 GB) o IQ4_XS (2,22 GB) con llama.cpp para asistentes de texto y chat en CPU, manteniendo un acuerdo top-1 superior al 84 % frente a BF16.
+- Prototipado rápido de aplicaciones conversacionales: cargar Q8_0 (4,08 GB) en una RTX 4090 o 3090 con contexto de 32K para obtener la máxima fidelidad del repositorio (96,18 % top-1 en WikiText-2) durante el desarrollo.
+- Evaluación de compromiso calidad/memoria en pipelines de CI: el repositorio publica métricas KL y top-1 por cuantización, lo que permite fijar un umbral de calidad (por ejemplo, top-1 ≥ 85 %) y seleccionar automáticamente la cuantización más pequeña que lo cumpla.
+- Servidores de inferencia con múltiples instancias: en una H100 de 80 GB o RTX PRO 6000 de 96 GB se pueden cargar varias copias de Q8_0 con 32K de contexto, aprovechando el tamaño reducido del modelo para servir peticiones concurrentes.
+- Entornos con restricciones extremas de memoria: las variantes IQ1_S (1,16 GB) e IQ2_XXS (1,30 GB) permiten ejecutar el modelo en dispositivos con menos de 2 GB disponibles, a costa de una fidelidad mucho menor (Q2_K ya baja al 62,98 % top-1).
+- Integración en herramientas de escritorio o plugins basados en llama.cpp: al ser GGUF y licencia MIT, el modelo puede empaquetarse dentro de aplicaciones de terceros sin restricciones de redistribución.
+- Fine-tuning ligero o destilación sobre salidas del modelo: usar la referencia Q8_0 como generador de datos sintéticos local con coste cero de API.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K), sino métricas de fidelidad de la cuantización frente a la referencia BF16. Se reproducen a continuación:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El repositorio sí publica métricas de fidelidad de la cuantización frente a la referencia BF16:
 
-| Cuantización | Tamaño | KL WikiText-2 | Top-1 WikiText-2 | KL held-out | Top-1 held-out |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| Q2_K | 1,73 GB | 0,569702 | 62,98% | 0,597137 | 63,81% |
-| Q3_K_M | 2,12 GB | 0,113649 | 82,03% | 0,114701 | 82,20% |
-| IQ4_XS | 2,22 GB | 0,069340 | 85,73% | 0,061631 | 86,32% |
-| Q4_K_S | 2,35 GB | 0,059689 | 86,34% | 0,048213 | 87,89% |
-| Q4_K_M | 2,67 GB | 0,063527 | 84,31% | 0,037154 | 89,72% |
-| Q5_K_M | 2,81 GB | 0,050209 | 86,20% | 0,025609 | 91,22% |
-| Q6_K | 3,16 GB | 0,045848 | 86,25% | 0,020520 | 92,51% |
-| Q8_0 | 4,08 GB | 0,003487 | 96,18% | 0,002397 | 97,36% |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+| Q2_K | 1,73 GB | 0,569702 | 62,98 % | 0,597137 | 63,81 % |
+| Q3_K_M | 2,12 GB | 0,113649 | 82,03 % | 0,114701 | 82,20 % |
+| IQ4_XS | 2,22 GB | 0,069340 | 85,73 % | 0,061631 | 86,32 % |
+| Q4_K_S | 2,35 GB | 0,059689 | 86,34 % | 0,048213 | 87,89 % |
+| Q4_K_M | 2,67 GB | 0,063527 | 84,31 % | 0,037154 | 89,72 % |
+| Q5_K_M | 2,81 GB | 0,050209 | 86,20 % | 0,025609 | 91,22 % |
+| Q6_K | 3,16 GB | 0,045848 | 86,25 % | 0,020520 | 92,51 % |
+| Q8_0 | 4,08 GB | 0,003487 | 96,18 % | 0,002397 | 97,36 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,16 GB (IQ1_S) y 4,08 GB (Q8_0) solo para pesos; hay que sumar la memoria de la caché KV, que crece con el contexto y puede ser de varios GB a 32K.
-- GPU recomendadas según la model card: RTX 4090 / 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB) y RTX PRO 6000 (96 GB), todas con Q8_0 a 32K de contexto.
-- Cabe en GPU de consumo: sí; Q4_K_M (2,67 GB) y Q8_0 (4,08 GB) caben en tarjetas de 8 GB o más, dejando margen para la caché KV.
-- Apple Silicon: la model card cita un Mac Studio M5 Max (128 GB) con Q8_0 a 32K.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server) es el soporte nativo; también es compatible con los endpoints de Hugging Face según la etiqueta `endpoints_compatible`. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- VRAM estimada para inferencia: desde ~1,2 GB (IQ1_S) hasta ~4,1 GB (Q8_0) solo para los pesos; hay que sumar la memoria de la caché KV para el contexto elegido (hasta 32K tokens).
+- GPU recomendadas según el repositorio: RTX 4090 / 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB) y RTX PRO 6000 (96 GB), todas con Q8_0 y contexto de 32K.
+- Cabe en GPU de consumo: sí; con Q4_K_M (2,67 GB) o Q8_0 (4,08 GB) más caché KV entra en GPUs de 8-12 GB para contextos moderados, y en GPUs de 24 GB con contexto completo de 32K.
+- Apple Silicon: el repositorio cita Mac Studio M5 Max (128 GB) con Q8_0 y 32K de contexto.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf Xylolabs/Phi-4-mini-instruct-GGUF:Q4_K_M`), y por compatibilidad GGUF, servidores basados en llama.cpp (llama-server, Ollama, LM Studio, etc.); el repositorio solo documenta llama.cpp explícitamente.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-La información proporcionada solo cubre esta publicación y su modelo base, por lo que la comparativa se limita a esos dos elementos y a las variantes internas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/Phi-4-mini-instruct-GGUF | ~3,84 B | 32K | MIT | GGUF | Cuantizaciones Q2_K–Q8_0 e IQ1_S–IQ4_NL con métricas KL/top-1 |
+| microsoft/Phi-4-mini-instruct | ~3,84 B | 32K (según repositorio) | MIT | safetensors | Modelo base original en BF16 |
+| Otras cuantizaciones GGUF de Phi-4-mini | ~3,84 B | 32K | MIT | GGUF | No disponibles en la información proporcionada |
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---:|---|---|---|---|
-| Xylolabs/Phi-4-mini-instruct-GGUF | ~3,8B | 32K | GGUF (Q2_K a Q8_0, IQ1 a IQ4) | MIT | Cuantizaciones con métricas KL y top-1 publicadas |
-| microsoft/Phi-4-mini-instruct | ~3,8B | 32K (según la model card de la cuantización) | safetensors | MIT | Modelo base en BF16; referencia de fidelidad |
-
-No se dispone de datos de otros modelos comparables (por ejemplo, alternativas de tamaño similar de otros fabricantes) en la información proporcionada.
+No se dispone en la información proporcionada de datos de rendimiento de modelos alternativos de tamaño comparable (por ejemplo, familias de 3-4 B de otros autores), por lo que la comparación cuantitativa de benchmarks queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones de baja precisión degradan la calidad de forma notable: Q2_K baja a un top-1 del 62,98% en WikiText-2, frente al 96,18% de Q8_0; no es recomendable para tareas sensibles.
-- Las variantes IQ1 e IQ2 de Xylolabs están marcadas como "pending" y por debajo de 4,5 bits por peso; la propia model card las describe como "for memory-limited use", es decir, para entornos con memoria muy restringida.
-- Riesgo de alucinación inherente a un modelo de 3,8B: no se han publicado evaluaciones de veracidad en la información disponible.
-- Sesgos conocidos: no disponibles en la información proporcionada; conviene evaluarlos antes de un despliegue en producción.
-- Idiomas soportados: no declarados en esta publicación; no se debe asumir cobertura multilingüe sin verificarla.
-- La ventana de 32K procede de la tabla de hardware de la model card; el consumo de memoria de la caché KV a esa longitud puede superar la VRAM de GPUs pequeñas.
-- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y verificar la licencia del modelo base en su propia model card.
-- Esta ficha describe la cuantización, no el modelo original: las capacidades de tool calling, agentes o idiomas deben confirmarse en la model card de microsoft/Phi-4-mini-instruct.
+- Las cuantizaciones por debajo de 4,5 bits por peso (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_S, IQ3_M) están marcadas como "pending" y destinadas a entornos con memoria limitada; la degradación es notable (Q2_K cae al 62,98 % de acuerdo top-1 en WikiText-2).
+- Varias cuantizaciones IQ de Xylolabs (IQ3_M, IQ3_XXS, IQ2_M) tienen los tipos de tensor ajustados al tamaño de una cuantización pública equivalente, no necesariamente calibrados de forma independiente.
+- La evaluación de fidelidad se limita a divergencia KL y top-1 sobre WikiText-2 y prosa reservada; no hay benchmarks de tareas (razonamiento, código, matemáticas) en el repositorio.
+- No se documentan sesgos conocidos, riesgos de alucinación ni idiomas soportados en este repositorio; deben consultarse en la model card de microsoft/Phi-4-mini-instruct.
+- Licencia MIT: permite uso comercial y redistribución, pero conviene verificar las condiciones del modelo base de Microsoft.
+- El contexto máximo de 32K citado en la tabla de hardware puede requerir memoria adicional significativa para la caché KV en GPUs pequeñas.
+- El repositorio ocupa 37,1 GB porque incluye todas las cuantizaciones; descargar solo el fichero GGUF deseado.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantización: https://huggingface.co/Xylolabs/Phi-4-mini-instruct-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-instruct-GGUF
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Repositorio de herramientas de Xylolabs citado en la model card: https://github.com/XylolabsInc/tensix-bfp-gptq
-- llama.cpp (runtime de referencia): no enlazado en la información proporcionada.
+- Repositorio del autor citado en la model card: https://github.com/XylolabsInc/tensix-bfp-gptq

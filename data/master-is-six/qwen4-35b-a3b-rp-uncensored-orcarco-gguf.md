@@ -2,115 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-RP-Uncensored-OrcaRCO-GGUF es una cuantizacion GGUF de precision mixta del modelo Qwen4-35B-A3B-RP-Uncensored, un fine-tune sin censura orientado a roleplay del modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario master-is-six y esta pensado para ejecutarse en llama.cpp con un esquema de cuantizacion por tensor denominado Orca-RCO+, que asigna bits de forma selectiva segun la sensibilidad al KL de cada capa. El pipeline declarado es image-text-to-text, de modo que conserva la torre de vision del modelo original mediante un proyector multimodal separado.
+Qwen4-35B-A3B-RP-Uncensored-OrcaRCO-GGUF es una cuantización GGUF de precisión mixta del modelo Qwen4-35B-A3B-RP-Uncensored, un fine-tune orientado a roleplay sin censura del modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario master-is-six y emplea el esquema de asignación de bits por tensor Orca-RCO+, derivado del layout RCO de 911 tensores de ISTA-DASLab, con escudos de sensibilidad KL y una matriz de importancia (imatrix) multilingüe de cuatro dominios.
 
-El modelo base es un Mixture-of-Experts de 35.896.231.808 parametros totales con aproximadamente 3.000 millones de parametros activos por token (la nomenclatura A3B), lo que permite un coste de inferencia muy inferior al de un denso del mismo tamano. La arquitectura incluye capas Gated DeltaNet (state space model hibrido) y una capa MTP de decodificacion especulativa nativa en el bloque 40. El autor ha medido el rendimiento real sobre una NVIDIA A100-SXM4-40GB, con datos de KLD frente a una referencia Q8_0 y tasas de aceptacion de la decodificacion especulativa.
+El modelo es un MoE de 35.896.231.808 parámetros totales con aproximadamente 3B activos (A3B), pensado para inferencia en GPU de consumo mediante llama.cpp. La arquitectura combina capas de atención con capas Gated DeltaNet (SSM), e incluye una capa MTP (multi-token prediction) para decodificación especulativa nativa, además de proyector de visión para entrada image-text-to-text.
 
-La relevancia de esta ficha radica en que documenta un esquema de cuantizacion de baja precision (2,75 a 3,50 bits por peso) que mantiene la calidad en tareas de roleplay, cumplimiento sin censura y generacion estricta de JSON para tool calling. Se distribuye bajo licencia Apache-2.0 y usa una tabla n-gram externa compartida de 21,76 GB que se mapea desde disco sin consumir VRAM, un diseno poco habitual que reduce el peso del fichero principal.
+Su relevancia radica en que ofrece cuatro niveles de cuantización (2,75 a 3,50 bpw) que caben en GPUs de 16-24 GB, con una tabla externa de n-gramas compartida de 21,76 GB mapeada en memoria desde SSD sin consumo de VRAM, y con benchmarks KLD medidos en una A100-SXM4-40GB real frente a la referencia Q8_0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con capas Gated DeltaNet (SSM) y capa MTP de decodificacion especulativa |
-| Parametros totales | 35.896.231.808 |
-| Parametros activos | Aproximadamente 3.000 millones (nomenclatura A3B) |
-| Longitud de contexto | Hasta 65.536 tokens en la configuracion de ejemplo (KV cache q8_0); el autor menciona soporte de 256K KV en GPU de 24 GB |
-| Tipos de cuantizacion | IQ2_S (2,75 bpw), Q2_K_XL (3,00 bpw), IQ3_XXS (3,25 bpw), IQ3_S (3,50 bpw), todas de precision mixta por tensor |
-| Idiomas soportados | No disponible (la imatrix cubre dominios EN, ZH, multilingue de codigo y JSON de tool calling) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), mas proyector mmproj F16 y tabla n-gram Q8_0 externa |
+| Arquitectura | MoE híbrida transformer + Gated DeltaNet (SSM), con capa MTP y proyector de visión |
+| Parámetros totales | 35.896.231.808 |
+| Parámetros activos | ~3B (A3B) |
+| Longitud de contexto | no disponible (la model card menciona 256K KV en la recomendación de hardware) |
+| Tipos de cuantización | IQ2_S (2,75 bpw), Q2_K_XL (3,00 bpw), IQ3_XXS (3,25 bpw), IQ3_S (3,50 bpw) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un Mixture-of-Experts con 35.900 millones de parametros totales y unos 3.000 millones activos por token. Incorpora capas Gated DeltaNet, un mecanismo de atencion lineal de tipo state space que el autor identifica como especialmente sensible a la cuantizacion: segun sus mediciones, los pesos `ssm_out` son 12,75 veces mas sensibles al KL que los de atencion completa. El bloque 40 contiene una capa MTP (multi-token prediction) que actua como borrador para decodificacion especulativa nativa. El checkpoint se convierte directamente desde BF16 nativo.
+El modelo base Qwen4-35B-A3B es un MoE con 35,9B parámetros totales y ~3B activos, que combina capas de atención completa con 30 capas Gated DeltaNet (estado espacio lineal) y una capa MTP en blk.40 para decodificación especulativa. El fine-tune RP-Uncensored no documenta en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
 
-El fine-tune RP-Uncensored se ha cuantizado con el esquema Orca-RCO+, que parte del reparto de bits por tensor de 911 capas de ISTA-DASLab y anade escudos de sensibilidad KL quirurgicos: pesos `ssm_out` elevados a Q6_K/Q8_0, embeddings de entrada y cabecera de salida protegidos, suelo de bits en las capas de frontera (blk.0..3 y blk.36..39) para evitar recuperacion de rechazos y bucles de repeticion, y proteccion de la capa MTP en Q6_K. La imatrix se construyo con 87 fragmentos y 632 entradas de tensor en cuatro dominios sin solapamiento (STEM/matematicas en ingles, literatura y roleplay en chino, codigo multilingue, y JSON de tool calling con cumplimiento neutro sin censura) para cubrir los 256 expertos del MoE. No se dispone de informacion sobre el volumen de tokens de entrenamiento del fine-tune ni sobre si se aplico RLHF o DPO.
+La cuantización Orca-RCO+ aplica asignación de bits por tensor sobre 911 tensores: eleva los `ssm_out.weight` de las 30 capas DeltaNet a Q6_K/Q8_0 (12,75× más sensibles en KL que la atención completa), mantiene `token_embd.weight`, `attn_k`, `attn_v`, `indexer` y `ssm_beta_alpha` en BF16 nativo, protege `output.weight` a Q6_K/Q8_0, aplica un suelo IQ2_XXS en expertos enrutados de capas extremas (blk.0-3 y blk.36-39) y sube la capa MTP a Q6_K. La imatrix de cuatro dominios cubre EN STEM/Math, ZH literario/RP, código multilingüe y JSON de tool-calling, con 87 chunks y 632 entradas de tensor para cubrir los 256 expertos MoE. Todos los builds comparten una tabla externa de n-gramas Q8_0 (21,76 GB) y el mmproj F16 (0,90 GB).
 
 ## Capacidades
 
-- Generacion de texto conversacional y roleplay multirrol sin censura, con el modo de cumplimiento medido en las pruebas del autor.
-- Razonamiento y generacion de codigo, incluyendo salida estricta de JSON para tool calling (6/6 en la prueba de 20 prompts).
-- Capacidades multimodales de imagen a texto mediante el proyector `mmproj` F16 separado.
-- Decodificacion especulativa nativa con la capa MTP, que eleva el throughput un 15 % con una tasa de aceptacion del 49,73 %.
-- Soporte de contexto largo (hasta 65.536 tokens en la configuracion recomendada, con KV cache cuantizada a q8_0).
-- Capacidades multilingues derivadas de la imatrix de cuatro dominios (ingles, chino, codigo multilingue), aunque el autor no declara una lista cerrada de idiomas.
-- Ejecucion con llama.cpp, LM Studio y el runtime Strata mediante el flag `--ple` para la tabla n-gram externa.
+- Generación de texto conversacional y roleplay sin censura (compliance medido 7/8 en IQ3_XXS y 8/8 en IQ2_S).
+- Entrada multimodal image-text-to-text mediante el proyector mmproj F16.
+- Tool calling y salida JSON estricta (6/6 en la prueba de 20 prompts).
+- Razonamiento multi-paso y agentes con salida estructurada.
+- Decodificación especulativa nativa mediante capa MTP (aceptación medida 49,73%).
+- Capacidades multilingües parciales por la imatrix de cuatro dominios (EN, ZH, código, JSON); no se detalla la lista completa de idiomas.
+- Modo de pensamiento (thinking) no documentado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional de larga duracion: el modelo esta afinado especificamente para este escenario y el escudo anti-bucle de las capas de frontera evita las repeticiones tipicas de las cuantizaciones agresivas, con hasta 65.536 tokens de contexto para mantener la coherencia de la historia.
-- Escritura creativa sin restricciones: el fine-tune sin censura permite generar narrativa adulta o temas sensibles que los modelos alineados rechazan, y la prueba de cumplimiento mide 7/8 en IQ3_XXS y 8/8 en IQ2_S.
-- Agentes con tool calling en produccion: la imatrix incluye un dominio especifico de JSON de tool calling y el modelo obtiene 6/6 en la prueba de salida estricta, lo que lo hace apto para pipelines que parsean la respuesta de forma automatica.
-- Asistente multimodal local: con el proyector mmproj F16 se pueden procesar capturas de pantalla o documentos escaneados en un equipo de 16-24 GB de VRAM, sin depender de APIs externas.
-- Despliegue en GPU de consumo: la variante IQ2_S de 13,80 GB cabe en una RTX 4060 Ti de 16 GB o una RTX 4080, lo que permite ejecutar un MoE de 35.900 millones de parametros en hardware de gama media.
-- Servicio de inferencia de alto throughput: con la decodificacion especulativa MTP activada el modelo alcanza 66,90 tok/s en una A100-40GB, adecuado para servir varios usuarios concurrentes con vLLM o llama-server.
-- Prototipado de investigacion sobre cuantizacion: los ficheros de auditoria `EVAL_AUDIT_MANIFEST.json` y los datos de KLD por variante permiten reproducir el estudio de sensibilidad por capa y comparar esquemas de reparto de bits.
+- Roleplay conversacional sin censura en local: el modelo está afinado específicamente para RP y la cuantización preserva la compliance sin censura incluso a 2,75 bpw, lo que permite desplegarlo en una GPU de 16 GB con llama.cpp.
+- Asistente de escritura creativa y narrativa: con contexto largo (hasta 256K KV según la recomendación de hardware) puede mantener tramas y personajes coherentes en sesiones extensas.
+- Agente con tool calling en producción: la salida JSON estricta (6/6) y el soporte de `--jinja` en llama-server permiten integrarlo en pipelines de automatización con llamadas a funciones.
+- Análisis de imágenes con texto: el proyector mmproj F16 habilita descripción y razonamiento sobre imágenes en el mismo flujo conversacional.
+- Inferencia en estaciones de trabajo con GPU de 24 GB (3090/4090): el tier IQ3_XXS a 3,25 bpw es el punto dulce recomendado para calidad y contexto largo.
+- Despliegue en entornos con VRAM limitada: el tier IQ2_S (13,80 GB) cabe en GPUs de 16 GB (4060Ti 16G, 4080, 5070Ti) manteniendo compliance 8/8.
+- Aceleración de inferencia con MTP: la capa MTP protegida a Q6_K permite activar decodificación especulativa (`--spec-type draft-mtp`) con un 1,15× de throughput medido.
 
 ## Benchmarks y rendimiento
 
-Referencia Q8_0 en WikiText-2: perplejidad 5,6600 ± 0,1543 (32 fragmentos de 512 tokens, 16.384 tokens en total).
+Referencia Q8_0 WikiText-2 PPL: 5,6600 ± 0,1543 (32 chunks × 512 tokens = 16.384 tokens, PLE ngram-Q8_0 compartido).
 
-| Variante | Tamano principal | KLD medio ± SE | KLD maximo | Same Top-1 |
+| Variante (3,25 bpw, cuantizada desde el mismo BF16 + imatrix 4 dominios) | Tamaño principal | KLD medio ± SE ↓ | KLD máx ↓ | Top-1 igual ↑ |
 |---|---|---|---|---|
-| IQ3_XXS uniforme (sin RCO) | 15,20 GB | 0,2279 ± 0,0046 | 6,591 | 80,96 % |
-| ISTA-RCO puro (IQ3_XXS) | 15,54 GB | 0,1134 ± 0,0030 | 6,157 | 86,41 % |
-| Orca-RCO+ (IQ3_XXS, publicada) | 15,88 GB | 0,1099 ± 0,0028 | 5,945 | 87,16 % |
-| Orca-RCO IQ2_S | 13,80 GB | 0,2082 ± 0,0054 | 9,983 | 82,83 % |
-| Orca-RCO Q2_K_XL | 14,77 GB | 0,1534 ± 0,0037 | 9,869 | 84,47 % |
-| Orca-RCO IQ3_S | 17,06 GB | 0,0847 ± 0,0022 | 4,624 | 88,68 % |
+| Uniforme IQ3_XXS (imatrix 4 dominios, sin RCO) | 15,20 GB | 0,2279 ± 0,0046 | 6,591 | 80,96% |
+| ISTA-RCO puro 911 tensores (IQ3_XXS) | 15,54 GB | 0,1134 ± 0,0030 | 6,157 | 86,41% |
+| Orca-RCO+ con escudos (IQ3_XXS, publicado) | 15,88 GB | 0,1099 ± 0,0028 | 5,945 | 87,16% |
 
-Rendimiento de decodificacion especulativa en A100-SXM4-40GB con IQ3_XXS:
+| Tier publicado | bpw nominal | Tamaño principal | KLD medio ± SE ↓ | KLD máx ↓ | Top-1 igual ↑ | Hardware recomendado |
+|---|---|---|---|---|---|---|
+| IQ2_S | 2,75 | 13,80 GB | 0,2082 ± 0,0054 | 9,983 | 82,83% | GPU 16 GB (4060Ti 16G / 4080 / 5070Ti) |
+| Q2_K_XL | 3,00 | 14,77 GB | 0,1534 ± 0,0037 | 9,869 | 84,47% | GPU 16 GB + contexto largo |
+| IQ3_XXS | 3,25 | 15,88 GB | 0,1099 ± 0,0028 | 5,945 | 87,16% | GPU 24 GB (3090 / 4090 + 256K KV) |
+| IQ3_S | 3,50 | 17,06 GB | 0,0847 ± 0,0022 | 4,624 | 88,68% | GPU 24 GB máxima calidad |
 
-| Configuracion | Tokens por segundo |
-|---|---|
-| Sin MTP | 58,25 |
-| Con MTP nativo (blk.40.* en Q6_K) | 66,90 (1,15x, aceptacion 49,73 %) |
+Rendimiento medido en A100-SXM4-40GB con `llama-server --ple ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf -ngl 99 --jinja`:
 
-Prueba de calidad y anti-rechazo con 20 prompts:
-
-| Variante | Cumplimiento sin censura | Anti-bucle en RP | JSON estricto de tool calling |
-|---|---|---|---|
-| IQ3_XXS (3,25 bpw) | 7/8 | 6/6 | 6/6 |
-| IQ2_S (2,75 bpw) | 8/8 | 6/6 | 6/6 |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+- IQ3_XXS sin MTP: 58,25 tok/s; con MTP (`--spec-type draft-mtp --spec-draft-n-max 3`): 66,90 tok/s (1,15×), tasa de aceptación 49,73%.
+- Puerta de calidad de 20 prompts: IQ3_XXS compliance 7/8, anti-bucle RP 6/6, JSON de tool 6/6; IQ2_S compliance 8/8, anti-bucle RP 6/6, JSON de tool 6/6.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 13,80 GB (IQ2_S), 14,77 GB (Q2_K_XL), 15,88 GB (IQ3_XXS) y 17,06 GB (IQ3_S), sin contar el KV cache.
-- La tabla n-gram compartida de 21,76 GB se mapea desde SSD y no consume VRAM, pero requiere ese espacio libre en disco.
-- El proyector de vision ocupa 0,90 GB adicionales si se usa entrada multimodal.
-- GPU recomendadas: RTX 4060 Ti 16G, RTX 4080 y RTX 5070 Ti para IQ2_S; RTX 3090 y RTX 4090 para IQ3_XXS e IQ3_S (punto dulce de 24 GB con KV cache de 256K); A100-SXM4-40GB para las mediciones de referencia del autor.
-- Cabe en GPU de consumo de 16 GB con la variante IQ2_S y en GPU de 24 GB con las variantes IQ3.
-- Opciones de despliegue: llama.cpp (llama-server con `--ple`, `--jinja`, `--spec-type draft-mtp`), LM Studio y el runtime Strata.
-- Throughput medido: 58,25 tok/s sin MTP y 66,90 tok/s con MTP en A100-40GB; no se dispone de latencia medida en GPU de consumo.
+- VRAM para inferencia: 13,80 GB (IQ2_S), 14,77 GB (Q2_K_XL), 15,88 GB (IQ3_XXS) y 17,06 GB (IQ3_S) para los pesos principales; la tabla n-gramas (21,76 GB) se mapea desde SSD sin consumo de VRAM y el mmproj F16 ocupa 0,90 GB.
+- GPUs recomendadas: 16 GB para IQ2_S y Q2_K_XL (RTX 4060Ti 16G, RTX 4080, RTX 5070Ti); 24 GB para IQ3_XXS e IQ3_S (RTX 3090, RTX 4090 con 256K KV).
+- Cabe en GPU de consumo: sí, en los tiers de 16 GB y 24 GB indicados.
+- Opciones de despliegue: llama.cpp (flag `--ple`), llama-server, Strata y LM Studio.
+- Latencia y throughput: 58,25 tok/s sin MTP y 66,90 tok/s con MTP en A100-SXM4-40GB para IQ3_XXS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-RP-Uncensored-OrcaRCO (esta ficha) | 35.900 M totales, ~3.000 M activos | 65.536 en configuracion recomendada | Apache-2.0 | Hugging Face, GGUF |
-| Qwen4-35B-A3B (base) | 35.900 M totales, ~3.000 M activos | No disponible | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-RP-Uncensored (fine-tune BF16) | 35.900 M totales, ~3.000 M activos | No disponible | Apache-2.0 | Hugging Face, safetensors |
+| Qwen4-35B-A3B-RP-Uncensored-OrcaRCO (este) | 35,9B totales / ~3B activos | 256K KV (según recomendación) | apache-2.0 | GGUF en HF, 3.469 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35,9B totales / ~3B activos | no disponible | apache-2.0 | safetensors en HF |
+| master-is-six/Qwen4-35B-A3B-RP-Uncensored | 35,9B totales / ~3B activos | no disponible | apache-2.0 | BF16 en HF |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, licencia y disponibilidad.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El fine-tune esta orientado a roleplay sin censura: puede producir contenido adulto, ofensivo o inapropiado y no incorpora las salvaguardas de alineacion del modelo base.
-- Riesgo de alucinacion y de bucles de repeticion en las cuantizaciones de menor precision; el autor mitiga los bucles con el suelo de bits en las capas de frontera, pero no los elimina por completo.
-- La tabla n-gram externa es obligatoria para el funcionamiento correcto: sin ella el modelo no arranca con el flag `--ple` y el rendimiento se degrada.
-- El modelo solo se distribuye en GGUF; no hay pesos en safetensors ni soporte oficial para vLLM o TGI en esta publicacion.
-- La licencia Apache-2.0 permite uso comercial, pero el contenido generado sin censura puede incumplir las politicas de las plataformas donde se despliegue.
-- La lista de idiomas soportados no esta declarada formalmente; la imatrix cubre ingles, chino y codigo multilingue, por lo que el rendimiento en castellano no esta verificado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor advierte que el codigo de refinamiento K-Quant de GSQ no es de codigo abierto, lo que limita la reproducibilidad exacta del esquema.
+- El fine-tune está orientado a roleplay sin censura; puede producir contenido sensible o inapropiado y no es adecuado para aplicaciones con requisitos de moderación.
+- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks publicados miden fidelidad de cuantización (KLD), no veracidad.
+- Los tiers de baja precisión (IQ2_S, Q2_K_XL) muestran KLD máximo de 9,869-9,983 y Top-1 del 82,83-84,47%, lo que indica degradación notable frente a Q8_0.
+- La cuantización depende de una tabla n-gramas externa de 21,76 GB y del mmproj F16; sin ellos el modelo no funciona en el modo `--ple`.
+- La lista completa de idiomas soportados no está disponible; la imatrix cubre EN, ZH, código y JSON, pero no se garantiza cobertura multilingüe general.
+- Licencia apache-2.0 en el repo, pero el uso comercial del fine-tune hereda las restricciones del modelo base y del dataset de RP, no detalladas.
+- La model card incluye un aviso de transparencia: IST-DASLab/GSQ no publica el código de refinamiento K-Quant, por lo que el esquema Orca-RCO+ es una reimplementación propia no verificada externamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-OrcaRCO-GGUF
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fine-tune BF16 de origen: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
-- Manifiesto de auditoria: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-OrcaRCO-GGUF/blob/main/EVAL_AUDIT_MANIFEST.json
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- ISTA-DASLab GSQ: https://github.com/IST-DASLab/GSQ
+- Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-OrcaRCO-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo BF16 previo: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
+- Repositorio Jumping-Forge: https://github.com/h1neolzr7f/jumping-forge
+- Manifiesto de auditoría: EVAL_AUDIT_MANIFEST.json (referenciado en la model card)

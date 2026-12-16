@@ -2,103 +2,116 @@
 
 ## Resumen
 
-SolGraph-38M-AqSolDB es un modelo de predicción de propiedades moleculares desarrollado por mertefesensoy que estima la solubilidad acuosa (logS) directamente a partir de la estructura de una molécula representada como grafo. Con 37.996.913 parámetros, es un graph transformer de doce bloques que combina atención sobre átomos y enlaces con descriptores fisicoquímicos calculados mediante RDKit. El modelo se publica como un state dictionary en safetensors y se ejecuta en CPU con PyTorch y RDKit.
+SolGraph 38M V1 es un modelo de graph transformer en PyTorch desarrollado por mertefesensoy que predice la solubilidad acuosa de compuestos químicos a partir de su representación SMILES. La salida es logS, el logaritmo en base 10 de la solubilidad en mol/L, de modo que una unidad de diferencia equivale a un factor de diez en concentración. El modelo cuenta con 37.996.968 parámetros (37,996,913 entrenables según la model card) y un checkpoint de 152,0 MB en safetensors.
 
-El modelo se entrenó sobre el benchmark AqSolDB, un conjunto de referencia de solubilidad acuosa, y se evaluó con una partición por scaffolds de Murcko que evita la fuga de información entre entrenamiento y test. La model card documenta de forma explícita las comparaciones controladas frente a un checkpoint previo de 6.4M y frente a un entrenamiento desde cero, incluyendo intervalos de confianza bootstrap, lo que resulta poco habitual en fichas de modelos de este tamaño.
+El modelo se entrenó sobre AqSolDB con preentrenamiento autosupervisado (self-supervised learning) y se evaluó mediante un split por scaffolds moleculares (505 scaffolds, 1.452 moléculas de test), una partición más exigente que un split aleatorio porque evita que el modelo vea durante el entrenamiento estructuras emparentadas con las de test. Su relevancia radica en que ofrece una alternativa compacta, ejecutable en CPU y con licencia MIT, para tareas de cribado temprano de solubilidad en pipelines de quimioinformática, y sirve además como punto de comparación de escalado dentro de la familia SolGraph (6.4M, 38M V1 y 38M V2).
 
-Su relevancia es metodológica más que de escala: el autor muestra que aumentar de 6.4M a 38M parámetros no produce una mejora estadísticamente concluyente en MAE, mientras que el preentrenamiento con enmascaramiento de átomos sí aporta una reducción medible del error. Es un caso de estudio útil para quienes trabajan en modelos de química con datos limitados.
+La model card indica explícitamente que V1 está pensado para estudiar el escalado del modelo con exposición fija de preentrenamiento, y remite a SolGraph 38M V2 como versión con mejor rendimiento (MAE 0,7369 frente a 0,8079).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Graph transformer con sesgo de atención por tipo de enlace y distancia de grafo; 12 bloques, anchura 512, 8 cabezas, feed-forward de 2.048 |
-| Parametros totales | 37.996.913 (37.996.968 segun safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre grafos moleculares, no sobre secuencias de texto) |
-| Tipos de cuantizacion | no disponible (el autor solo distribuye pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible (modelo de quimica, no linguistico) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (state dictionary de PyTorch) |
+| Arquitectura | Graph transformer (12 bloques transformer sobre grafos moleculares) |
+| Parametros totales | 37.996.968 (37.996.913 entrenables según la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; límite de entrada de 1 a 128 átomos por molécula |
+| Tipos de cuantizacion | No disponible (checkpoint en safetensors, sin variantes GGUF/quantizadas publicadas) |
+| Idiomas soportados | No aplica (entrada SMILES, salida numérica); etiqueta de idioma "zxx" |
+| Licencia | MIT |
+| Formato de pesos | safetensors (state dictionary de PyTorch, 152,0 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo codifica cada atomo con un vector de atributos que incluye elemento, grado, numero de hidrogenos, carga, aromaticidad, hibridacion y pertenencia a anillo. Cada cabeza de atencion incorpora un sesgo aprendido para el tipo de enlace o para la distancia de grafo discretizada, de modo que la atencion incorpora informacion topologica explicita. La salida se obtiene mediante mean-pooling de los nodos validos, concatenando 24 descriptores RDKit estandarizados con estadisticos de entrenamiento, y una cabeza de dos capas que regresa logS.
+SolGraph 38M V1 es un graph transformer de 12 bloques que opera sobre grafos moleculares construidos a partir de SMILES con RDKit. Cada átomo se representa como nodo y los enlaces como aristas; el modelo procesa el grafo y produce un único valor escalar de logS. El repositorio incluye `model.py`, `graphs.py` y `predict.py` como código de inferencia, y `config.json` con la configuración de arquitectura. El checkpoint se distribuye como state dictionary en safetensors.
 
-El preentrenamiento es auto-supervisado por enmascaramiento de atributos atomicos: se ocultan todas las propiedades de aproximadamente el 15% de las posiciones conservando la conectividad y los enlaces, y se entrena sobre 400.000 grafos unicos muestreados de la particion de entrenamiento de MOSES, excluyendo estructuras coincidentes con AqSolDB y con los nucleos de evaluacion. Se reservan 2.048 grafos para una tarea fija de validacion de elemento enmascarado. El ajuste fino se realiza sobre AqSolDB con AdamW, precision mixta y seleccion de checkpoint por error de validacion. El entrenamiento completo, incluyendo validacion y checkpointing, duro 61 minutos y 4 segundos en una RTX 4070 Laptop GPU.
+El entrenamiento combina preentrenamiento autosupervisado con ajuste supervisado de regresión sobre AqSolDB; la model card también referencia el dataset `katielink/moses` en los metadatos. No se especifican en la información disponible el número total de tokens ni la composición detallada del dataset, ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de regresión numérica). La evaluación se realizó con un split por scaffolds (semilla 442, 505 grupos de scaffold, 1.452 moléculas de test), lo que mide la capacidad de generalizar a esqueletos moleculares no vistos durante el entrenamiento. El modelo descarta la estereoquímica y no recibe como entrada pH, temperatura ni forma sólida.
 
 ## Capacidades
 
-- Prediccion de solubilidad acuosa en escala logS (logaritmo base 10 de la concentracion en mol/L) a partir de un SMILES.
-- Regresion de una unica propiedad molecular; no es un modelo generativo ni multimodal.
-- Aprendizaje de representaciones de atomos y enlaces mediante preentrenamiento con enmascaramiento de atributos atomicos, reutilizable potencialmente para otras tareas de regresion molecular.
-- Inferencia en CPU con un script de Python (`predict.py`) y dependencias ligeras (PyTorch, RDKit, numpy, safetensors).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No dispone de modo thinking, vision ni audio.
+- Predicción de solubilidad acuosa (logS) a partir de una cadena SMILES válida de una única estructura con entre 1 y 128 átomos.
+- Regresión numérica sobre grafos moleculares; no genera texto ni responde preguntas.
+- Preprocesado de SMILES a grafo mediante RDKit (incluido en el flujo de inferencia del repositorio).
+- Ejecución en CPU sin GPU ni token de Hugging Face, según la model card.
+- Inferencia por lotes reutilizando los pesos cargados una sola vez.
+- No soporta wildcards en SMILES.
+- No es un modelo de lenguaje: no tiene tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Filtrado temprano en descubrimiento de farmacos: estimar la solubilidad de candidatos antes de sintetizarlos, usando el SMILES como entrada, para descartar compuestos con logS incompatible con la via de administracion prevista.
-- Priorizacion de librerias quimicas: puntuar grandes colecciones de estructuras en CPU con un modelo de 0.2 GB, sin necesidad de GPU, para ordenar compuestos por solubilidad estimada antes de campanas experimentales.
-- Control de calidad de datos: comparar predicciones del modelo con mediciones experimentales de logS para detectar valores atipicos o errores de anotacion en bases de datos internas.
-- Ensenanza e investigacion metodologica: el modelo y su documentacion de intervalos bootstrap sirven como ejemplo reproducible de evaluacion rigurosa con particiones por scaffolds en tareas de regresion molecular.
-- Baseline en pipelines de quimioinformatica: integrar la prediccion como caracteristica adicional junto a descriptores RDKit en modelos downstream de ADMET, dado su coste de inferencia bajo.
-- Analisis de sensibilidad estructural: al ser un graph transformer con sesgos de atencion por distancia, permite inspeccionar que subestructuras influyen en la prediccion, aunque el autor advierte que los mapas de atencion no establecen importancia causal.
-- Prototipado en entornos sin GPU: al ejecutarse en CPU con Python 3.12 y RDKit, encaja en notebooks o contenedores ligeros para pruebas exploratorias.
+- Cribado temprano de solubilidad en descubrimiento de fármacos: dado un conjunto de candidatos en SMILES, el modelo asigna un logS estimado a cada uno en CPU para priorizar compuestos antes de ensayos experimentales, gracias a su tamaño de 152 MB y a que no requiere GPU.
+- Filtrado de librerías combinatoriales: procesar lotes de moléculas generadas (por ejemplo, desde MOSES) y descartar aquellas con logS por debajo de un umbral de solubilidad definido por el equipo, reutilizando los pesos cargados en memoria.
+- Comparación de escalado de modelos en investigación: V1 está diseñado explícitamente para estudiar el efecto del tamaño del encoder (6.4M frente a 38M) con exposición fija de preentrenamiento, por lo que sirve como punto de referencia reproducible en experimentos de scaling laws en graph ML.
+- Docencia y formación en quimioinformática: el notebook de inicio rápido y el vídeo de demostración permiten ilustrar el flujo SMILES → grafo → predicción con un ejemplo verificado (A-100: predicción -5,0019 frente a -4,9529 experimental en AqSolDB).
+- Validación de pipelines de features moleculares: al ser un modelo pequeño y determinista en su interfaz, puede usarse como baseline para comprobar que un pipeline de RDKit y grafos produce entradas correctas antes de pasar a modelos mayores.
+- Análisis de error por scaffolds: la evaluación publicada con 505 scaffolds y el recuento de 89 predicciones con error superior a dos unidades de logS permiten estudiar en qué familias estructurales falla el modelo y decidir si conviene cambiar a V2.
 
 ## Benchmarks y rendimiento
 
-Resultados retrospectivos sobre 1.452 estructuras de 505 grupos de scaffolds reservados (test MAE, RMSE y R² en unidades de logS):
+Resultados declarados por el autor (no verificados, `verified: false`) sobre AqSolDB, split de test por scaffolds de 1.452 moléculas y 505 grupos (semilla 442):
 
-| Modelo | MAE (logS) | RMSE (logS) | R² |
-|---|---:|---:|---:|
-| Random forest | 0.853 | 1.181 | 0.787 |
-| SolGraph 6.4M preentrenado | 0.804 | 1.092 | 0.818 |
-| SolGraph 38M desde cero | 0.871 | 1.150 | 0.798 |
-| SolGraph 38M preentrenado | 0.808 | 1.073 | 0.824 |
+| Metrica | Valor |
+|---|---|
+| MAE (logS) | 0,807897 |
+| RMSE (logS) | 1,072776 |
+| R² | 0,824219 |
 
-El intervalo bootstrap pareado al 95% para la diferencia de MAE (6.4M menos 38M) es [-0.071, 0.071] logS sobre 5.000 replicas, por lo que la mejora por escala no es concluyente. El preentrenamiento frente a entrenamiento desde cero en 38M reduce el MAE en 0.063 logS, con intervalo pareado del 95% de [0.006, 0.131]. La media de MAE de test por semilla fue 0.839 ± 0.029 desde cero y 0.791 ± 0.016 con preentrenamiento (semillas 442, 812 y 1601).
+Comparativa interna de la familia SolGraph sobre el mismo split de 1.452 estructuras y 505 scaffolds (datos de la model card):
 
-En la tarea de validacion de elemento enmascarado, la precision fue del 94,90% sobre 6.761 posiciones enmascaradas, frente a una linea base de clase mayoritaria del 72,98%. El recall por elemento fue: C 98,2%, N 85,1%, O 92,0%, F 82,6%, S 80,4%, Cl 42,9% y Br 31,2%.
+| Modelo | Caracteristica | MAE ↓ | RMSE ↓ | R² ↑ |
+|---|---|---:|---:|---:|
+| SolGraph 6.4M | Modelo compacto para CPU | 0,8039 | 1,0923 | 0,8178 |
+| SolGraph 38M V1 | Encoder mayor que 6.4M | 0,8079 | 1,0728 | 0,8242 |
+| SolGraph 38M V2 | Checkpoint V3, cinco cabezas de salida | 0,7369 | 1,0250 | 0,8395 |
+
+La model card señala que el intervalo bootstrap pareado al 95 % para la mejora de MAE de V2 excluye cero frente a 6.4M pero incluye cero frente a V1. Además, 89 de las 1.452 predicciones de V1 se desviaron más de dos unidades de logS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en FP32 para 38M parametros, mas el overhead de PyTorch y RDKit; el autor ejecuta la inferencia en CPU.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el entrenamiento documentado uso una RTX 4070 Laptop GPU. Para inferencia no se requiere GPU.
-- Cabe en cualquier GPU consumer, incluida una GTX 1650 o integradas con suficiente memoria del sistema, y en CPU sin problemas.
-- Opciones de despliegue: script de Python con PyTorch y RDKit; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles de forma cuantificada; el entrenamiento completo duro 61 minutos en una RTX 4070 Laptop, lo que sugiere una inferencia por molecula del orden de milisegundos en GPU y decenas de milisegundos en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (checkpoint de 152,0 MB más el grafo molecular y las activaciones de 12 bloques); ejecutable en CPU según la model card.
+- GPU recomendadas: no se especifican; la model card indica que se puede usar `device="cuda"` con PyTorch con CUDA y una GPU NVIDIA, pero no hay benchmarks de GPU publicados.
+- Cabe en cualquier GPU consumer (por ejemplo, RTX 4090) y también en CPU sin GPU.
+- Opciones de despliegue: inferencia directa con PyTorch y RDKit mediante `predict.py` o el notebook `quickstart.ipynb`; no hay integración publicada con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un graph transformer de regresión).
+- Latencia y throughput: no disponibles. La model card menciona un vídeo de 87 segundos que acelera pasos reales del optimizador y ralentiza una pasada forward por 12 bloques, pero no publica cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | MAE (logS) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento (MAE logS) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SolGraph 38M preentrenado | 37,99M | Grafo molecular + 24 descriptores RDKit | 0.808 | no disponible | Hugging Face |
-| SolGraph 6.4M preentrenado | 6,4M | Grafo molecular + 24 descriptores RDKit | 0.804 | no disponible | Hugging Face |
-| Random forest (referencia del autor) | no disponible | Descriptores | 0.853 | no disponible | Referencia interna del estudio |
+| SolGraph 38M V1 | 37.996.968 | 1-128 atomos por molecula | 0,8079 (R² 0,8242) | MIT | Hugging Face, safetensors |
+| SolGraph 6.4M | No disponible | 1-128 atomos por molecula | 0,8039 (R² 0,8178) | MIT | Hugging Face |
+| SolGraph 38M V2 | No disponible (misma familia) | 1-128 atomos por molecula | 0,7369 (R² 0,8395) | MIT | Hugging Face |
+| Otros modelos de solubilidad | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos en la informacion proporcionada para comparar con otros modelos publicos de prediccion de solubilidad mas alla de las alternativas incluidas por el autor en su propio benchmark.
+No se dispone en la información proporcionada de comparaciones con modelos externos a la familia SolGraph (por ejemplo, GNN genéricos o modelos de lenguaje químico) sobre el mismo split.
 
 ## Limitaciones y advertencias
 
-- El aumento de parametros de 6.4M a 38M no produce una mejora estadisticamente concluyente en MAE; el intervalo bootstrap incluye cero.
-- El modelo predice una unica propiedad (solubilidad acuosa) y no es generalizable a otras propiedades moleculares sin reentrenamiento.
-- El conjunto de datos es limitado: 9.682 estructuras tras filtrado y agrupacion, con 1.452 en test; el rendimiento fuera de la distribucion de AqSolDB y MOSES no esta caracterizado.
-- El recall en elementos poco frecuentes es bajo (Cl 42,9%, Br 31,2%), lo que sugiere menor fiabilidad en moleculas con halogenos pesados.
-- Los mapas de atencion por capa no establecen importancia causal de atomos o subestructuras, segun advierte el propio autor.
-- La licencia no esta declarada, por lo que el uso comercial queda sin garantias legales explicitas.
-- No hay informacion sobre sesgos de dominio, calibracion fuera del benchmark ni validacion prospectiva con datos experimentales nuevos.
-- El checkpoint subido corresponde al preentrenamiento con ajuste fino de la semilla 442, epoca 11, seleccionado por validacion; no se ha reajustado sobre test.
-- Diferencias de coma flotante entre CPU y GPU pueden alterar ligeramente las predicciones.
+- La model card indica que el modelo descarta la estereoquímica y no acepta pH, temperatura ni forma sólida como entradas, factores que afectan a la solubilidad real.
+- Solo admite SMILES válidos de una única estructura con 1 a 128 átomos y no soporta wildcards.
+- 89 de 1.452 predicciones del split de test presentaron errores superiores a dos unidades de logS, lo que implica desviaciones de dos órdenes de magnitud en concentración.
+- La model card advierte que el modelo no puede establecer absorción de fármacos, toxicidad, seguridad ni dosificación; su uso previsto es la comparación en investigación y la docencia.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de predicciones poco fiables fuera del dominio químico cubierto por AqSolDB.
+- Sesgos conocidos: no disponibles en la información proporcionada; cabe esperar sesgo hacia la distribución de scaffolds de AqSolDB.
+- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas, pero la model card restringe el uso previsto a investigación y docencia.
+- La model card recomienda revisar `predict.py`, `model.py` y `graphs.py` antes de ejecutarlos, ya que el repositorio incluye código ejecutable descargado del Hub.
+- Existe una versión posterior, SolGraph 38M V2, con mejor MAE; V1 se mantiene principalmente como referencia de escalado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mertefesensoy/SolGraph-38M-AqSolDB
-- Checkpoint previo de 6.4M: https://huggingface.co/mertefesensoy/SolGraph-6M-AqSolDB/tree/5904e873d7163897ab617f7df24d77458b3d2412
-- Video de entrenamiento e inferencia: https://huggingface.co/mertefesensoy/SolGraph-38M-AqSolDB/resolve/main/SolGraph-38M.mp4
-- Instrucciones de reproduccion: RUN.md (en el repositorio del modelo)
-- Metricas detalladas: evaluation.json (en el repositorio del modelo)
-- Paper de AqSolDB: https://doi.org/10.1038/s41597-019-0151-1
-- Release de AqSolDB en Harvard Dataverse: https://doi.org/10.7910/DVN/OVHAW8
-- Paper de MOSES: https://doi.org/10.3389/fphar.2020.565644
-- Repositorio de MOSES: https://github.com/molecularsets/moses
+- Notebook de inicio rápido: https://huggingface.co/mertefesensoy/SolGraph-38M-AqSolDB/blob/main/quickstart.ipynb
+- Vídeo de demostración (87 s): https://huggingface.co/mertefesensoy/SolGraph-38M-AqSolDB/resolve/main/SolGraph-38M.mp4
+- Colección SolGraph: https://huggingface.co/collections/mertefesensoy/solgraph-aqueous-solubility-from-smiles-6b1dc1d80a6b14db7fdc00b1
+- Descarga de pesos: https://huggingface.co/mertefesensoy/SolGraph-38M-AqSolDB/resolve/main/model.safetensors?download=true
+- Resultados de evaluación: https://huggingface.co/mertefesensoy/SolGraph-38M-AqSolDB/blob/main/evaluation.json
+- Instrucciones de entrenamiento: https://huggingface.co/mertefesensoy/SolGraph-38M-AqSolDB/blob/main/RUN.md
+- Configuración de arquitectura: https://huggingface.co/mertefesensoy/SolGraph-38M-AqSolDB/blob/main/config.json
+- SolGraph 6.4M: https://huggingface.co/mertefesensoy/SolGraph-6M-AqSolDB
+- SolGraph 38M V2: https://huggingface.co/mertefesensoy/SolGraph-38M-V2
+- Comparaciones pareadas de V2: https://huggingface.co/mertefesensoy/SolGraph-38M-V2/blob/main/comparison.md
+- Versión original de V2: https://huggingface.co/mertefesensoy/SolGraph-38M-V2/tree/v2-original
+- Colaborador: https://huggingface.co/Atilla-V-A
+- Dataset AqSolDB: https://huggingface.co/datasets/maomlab/AqSolDB
+- Dataset MOSES: https://huggingface.co/datasets/katielink/moses

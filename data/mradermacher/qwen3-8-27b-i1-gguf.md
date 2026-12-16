@@ -2,68 +2,99 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones GGUF del modelo Qwen3.8-27B, un modelo multimodal de 27.320 millones de parámetros desarrollado por el equipo Qwen (Alibaba). El cuantizador mradermacher ha generado versiones con imatrix (importance matrix) para optimizar la calidad de la cuantización, facilitando su ejecución en hardware de consumo. El modelo base es un transformer de visión y lenguaje, diseñado para tareas conversacionales y de comprensión de imágenes, con licencia Apache 2.0. Su relevancia radica en que permite ejecutar un modelo de gran tamaño con capacidades multimodales en entornos con recursos limitados, gracias a las distintas opciones de cuantización que reducen el uso de memoria manteniendo un equilibrio entre velocidad y calidad.
+`mradermacher/Qwen3.8-27B-i1-GGUF` es un repositorio de cuantizaciones GGUF con calibración imatrix del modelo base `Qwen/Qwen3.8-27B`, publicado por el usuario mradermacher. No se trata de un modelo entrenado desde cero, sino de una redistribución optimizada para inferencia local: el autor aplica cuantización con matriz de importancia (imatrix) sobre los pesos originales en formato Hugging Face para producir ficheros GGUF de distintos niveles de precisión, desde 8,3 GB hasta 22,5 GB.
+
+El modelo base cuenta con 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) y, según la model card, es un modelo con capacidad de visión. La relevancia de este repositorio radica en que permite ejecutar un modelo de 27B en hardware de consumo mediante cuantizaciones agresivas, manteniendo una calidad razonable gracias al uso de imatrix, que pondera la importancia de cada tensor según su impacto en la perplejidad.
+
+La licencia es Apache 2.0, lo que facilita el uso comercial. El repositorio tiene 1746 descargas y 6 likes, con un tamaño total de 311,6 GB repartido entre todas las variantes de cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia Qwen, transformer multimodal) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo base Qwen3.8-27B; tipo transformer no confirmado en la información disponible) |
+| Parametros totales | 27.320.697.856 (aproximadamente 27,3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K (11.0 GB), i1-IQ3_M (12.9 GB), i1-Q4_K_S (15.9 GB); tambien hay static quants en repositorio aparte |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con archivo imatrix para generar cuantizaciones propias) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | en (inglés, según metadatos del Hub) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (imatrix) y fichero imatrix auxiliar de 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion, etc.) en la informacion proporcionada. Por el nombre y la familia, se trata de un transformer multimodal que procesa tanto texto como imagenes, aunque no se confirman detalles especificos como el uso de atencion lineal o decodificacion especulativa. Los datos de entrenamiento (volumen de tokens, composicion del dataset, uso de RLHF/DPO) tampoco estan disponibles. Lo que si se sabe es que el cuantizador ha aplicado la tecnica imatrix para mejorar la precision de los quants, y que el repositorio incluye un archivo imatrix de 0.1 GB para que los usuarios puedan generar sus propias cuantizaciones.
+No se dispone de información sobre la arquitectura interna del modelo base `Qwen/Qwen3.8-27B` en la documentación proporcionada. La model card del repositorio cuantizado no describe el tipo de transformer, el número de capas, la dimensión de atención ni si emplea mecanismos como atención lineal o decodificación especulativa. Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+
+Lo que sí se documenta es el proceso de cuantización: el autor genera cuantizaciones ponderadas con imatrix (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`). La matriz de importancia se calcula sobre el modelo original y se utiliza para asignar más bits a los tensores más sensibles, lo que mejora la calidad respecto a cuantizaciones estáticas del mismo tamaño. El repositorio incluye el fichero `Qwen3.8-27B.imatrix.gguf` (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. También se indica que, al ser un modelo de visión, los ficheros `mmproj` (proyección multimodal) se encuentran en el repositorio estático `mradermacher/Qwen3.8-27B-GGUF`.
 
 ## Capacidades
 
-- Procesamiento multimodal: el modelo base es un modelo de vision, por lo que puede recibir imagenes y texto como entrada, y generar respuestas textuales basadas en ambos.
-- Conversacion: la etiqueta "conversational" indica que esta optimizado para dialogos multi-turno.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede integrarse en APIs de inferencia como vLLM o TGI.
-- Generacion de texto: capacidades estandar de un LLM de 27B parametros (razonamiento, redaccion, etc.), aunque no se especifican detalles.
+- Generación de texto conversacional (etiqueta `conversational` en el Hub).
+- Capacidad de visión: la model card indica explícitamente "This is a vision model", con ficheros mmproj en el repositorio estático.
+- Soporte de cuantización imatrix para inferencia local con llama.cpp y derivados.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento (thinking) en la información disponible.
+- Idiomas: únicamente inglés según los metadatos del Hub.
 
 ## Casos de uso
 
-- Descripcion y analisis de imagenes: el modelo puede generar descripciones detalladas de fotografias, ilustraciones o diagramas, util para sistemas de accesibilidad o catalogacion automatica de contenido visual.
-- Asistente visual en atencion al cliente: un chatbot que recibe capturas de pantalla o fotos de productos y responde con instrucciones o informacion relevante, aprovechando el contexto conversacional.
-- Extraccion de informacion de documentos escaneados: dado que procesa imagenes, puede transcribir y resumir facturas, formularios o paginas de libros, aunque se desconoce la precision exacta en OCR.
-- Moderacion de contenido visual: analisis de imagenes para detectar contenido inapropiado o clasificar imagenes en categorias, integrable en pipelines de revision.
-- Educacion interactiva: un tutor que responde preguntas sobre diagramas, mapas o graficos, explicando conceptos a partir de una imagen subida por el usuario.
-- Desarrollo de prototipos locales: gracias a las cuantizaciones GGUF, se puede ejecutar en una GPU domestica (por ejemplo, RTX 3090) para pruebas de concepto sin depender de APIs externas.
+- Inferencia local en estación de trabajo con GPU de consumo: las variantes Q4_K_M (16,9 GB) o Q4_K_S (15,9 GB) permiten ejecutar un modelo de 27B en GPUs con 24 GB de VRAM (RTX 4090, RTX 3090) usando llama.cpp u Ollama, con calidad cercana a la del modelo original.
+- Despliegue en servidores con VRAM limitada: las variantes IQ3_M (12,9 GB) o IQ3_S (12,7 GB) caben en GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16GB) y ofrecen un equilibrio razonable entre tamaño y calidad gracias a la calibración imatrix.
+- Análisis de imágenes en local: al ser un modelo de visión, puede utilizarse para descripción de imágenes, extracción de información de capturas o documentos escaneados, siempre que se descarguen los ficheros mmproj del repositorio estático y se use un runtime compatible con visión (llama.cpp con soporte multimodal).
+- Prototipado de asistentes conversacionales en inglés: la etiqueta `conversational` y la ventana de contexto (no disponible) lo hacen adecuado para chatbots de uso interno en inglés, desplegados con Ollama o llama.cpp sin depender de APIs externas.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye 23 variantes de cuantización, lo que permite a investigadores medir el impacto de la precisión en la perplejidad y en tareas concretas, usando el fichero imatrix como referencia.
+- Generación de cuantizaciones propias: el fichero `Qwen3.8-27B.imatrix.gguf` permite a desarrolladores crear cuantizaciones personalizadas con herramientas de llama.cpp para ajustar el equilibrio tamaño/calidad a su hardware.
+- Uso comercial en productos internos: la licencia Apache 2.0 permite integrar el modelo en aplicaciones comerciales sin restricciones de copyleft, siempre que se cumplan las condiciones de atribución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos de MMLU, HumanEval, GSM8K ni otras evaluaciones estandar para este modelo o sus cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para la cuantizacion i1-Q4_K_S (15.9 GB) se recomienda al menos 16 GB de VRAM, siendo preferible 24 GB para margen de seguridad; para i1-Q2_K (11.0 GB) bastan 12 GB, aunque con mayor perdida de calidad.
-- GPU recomendadas: NVIDIA RTX 3090, RTX 4090, A100, A10, o cualquier GPU con 16-24 GB de VRAM. No se recomienda para GPU con menos de 12 GB.
-- Opciones de despliegue: al ser GGUF, es compatible con llama.cpp, Ollama, LM Studio y otros motores que soporten este formato. Tambien se puede usar con vLLM si se convierte a safetensors (el modelo base esta en ese formato).
-- Latencia y throughput: no se han publicado datos especificos; dependera de la GPU y la cuantizacion elegida. Como referencia, un modelo de 27B en Q4 en una RTX 4090 suele generar entre 10 y 20 tokens por segundo.
+- VRAM estimada para inferencia (según tamaño del fichero GGUF, con overhead adicional de contexto y KV cache):
+  - i1-IQ1_S (8,3 GB): aproximadamente 9-10 GB de VRAM.
+  - i1-IQ2_M (11,0 GB): aproximadamente 12-13 GB de VRAM.
+  - i1-IQ3_M (12,9 GB): aproximadamente 14-15 GB de VRAM.
+  - i1-Q4_K_M (16,9 GB): aproximadamente 18-20 GB de VRAM.
+  - i1-Q5_K_M (19,6 GB): aproximadamente 21-23 GB de VRAM.
+  - i1-Q6_K (22,5 GB): aproximadamente 24-26 GB de VRAM.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) para las mismas; RTX 4080 (16 GB) para IQ3_M o Q4_K_S con contexto reducido; A100 40GB/H100 80GB para las variantes de mayor precisión y contextos largos.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB con IQ3_M o Q3_K_M; en GPUs de 12 GB con IQ2_M o IQ2_S (calidad reducida).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para visión, se requiere llama.cpp con soporte multimodal y los ficheros mmproj del repositorio estático.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion comparativa con otros modelos de la misma categoria (multimodales de ~27B). Se podria comparar con modelos como InternVL2-26B o Qwen2-VL-27B, pero no hay datos de rendimiento publicados en la informacion proporcionada para establecer una comparacion objetiva.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| mradermacher/Qwen3.8-27B-i1-GGUF | 27,3B | no disponible | Apache 2.0 | GGUF (imatrix) | Hugging Face |
+| mradermacher/Qwen3.8-27B-GGUF (estático) | 27,3B | no disponible | Apache 2.0 | GGUF (estático) | Hugging Face |
+| Qwen/Qwen3.8-27B (base) | 27,3B | no disponible | Apache 2.0 | safetensors (transformers) | Hugging Face |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada. La comparativa se limita a las tres variantes del mismo modelo base: la versión original en safetensors, la versión GGUF estática y la versión GGUF con imatrix objeto de esta ficha.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion puede degradar la calidad del modelo, especialmente en tareas de razonamiento complejo o generacion de codigo; la opcion i1-Q4_K_S es la que mejor equilibrio ofrece.
-- Solo se confirma soporte para ingles; no se garantiza un rendimiento adecuado en otros idiomas.
-- No se han documentado sesgos especificos, pero al ser un modelo entrenado con datos de internet, puede heredar sesgos sociales y culturales.
-- El modelo base es un modelo de vision, pero los archivos mmproj (proyeccion de imagen) no estan en este repositorio; estan en el repositorio de static quants. Sin ellos, el modelo GGUF no podra procesar imagenes.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base original para confirmar restricciones adicionales.
-- Para uso en produccion, es necesario validar el rendimiento del modelo cuantizado en la tarea especifica, ya que la perdida de precision puede ser significativa en algunos casos.
+- Sesgos conocidos: no disponible. Al estar entrenado principalmente en inglés, el rendimiento en otros idiomas puede degradarse.
+- Riesgo de alucinación: no se documenta, pero es inherente a los modelos generativos; las cuantizaciones de baja precisión (IQ1, IQ2, Q2_K) aumentan la probabilidad de errores y degradación de calidad.
+- Limitaciones de contexto o idioma: el modelo solo declara inglés en los metadatos; la longitud de contexto no está disponible en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no hay restricciones de copyleft.
+- Caveats para producción:
+  - Las cuantizaciones IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S y Q2_K_S tienen calidad muy reducida según las notas del propio autor ("for the desperate", "mostly desperate", "very low quality"); no se recomiendan para producción.
+  - El autor recomienda IQ4_XS, Q4_K_S o Q4_K_M como equilibrio óptimo entre tamaño, velocidad y calidad.
+  - Para usar la capacidad de visión es necesario descargar los ficheros mmproj del repositorio estático, no incluidos en este repositorio.
+  - El tamaño total del repositorio (311,6 GB) implica que no es necesario descargar todas las variantes; solo el fichero GGUF correspondiente al nivel de cuantización elegido.
+  - No se dispone de información sobre el contexto máximo soportado, lo que impide planificar despliegues con ventanas largas sin verificación previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face de este modelo: https://huggingface.co/mradermacher/Qwen3.8-27B-i1-GGUF
-- Modelo base Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio de static quants: https://huggingface.co/mradermacher/Qwen3.8-27B-GGUF
-- Pagina de descarga y listado de archivos: https://hf.tst.eu/model#Qwen3.8-27B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.8-27B-i1-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Qwen3.8-27B-GGUF
+- Página de descarga del autor: https://hf.tst.eu/model#Qwen3.8-27B-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

@@ -2,86 +2,102 @@
 
 ## Resumen
 
-pplx-decider-flash-v1.3-ONNX es una distribucion en formato ONNX del modelo perplexity-ai/pplx-decider-flash-v1.3, publicado por el usuario Younicorn bajo licencia Apache-2.0. No se trata de un modelo nuevo, sino de una conversion y cuantizacion del modelo base de Perplexity AI, empaquetada con multiples precisiones (fp16, fp8, q4 y q8f16) en un unico repositorio para que cualquier programa compatible con ONNX Runtime pueda cargarlas directamente.
+`pplx-decider-flash-v1.3-ONNX` es una conversión a ONNX del modelo base `perplexity-ai/pplx-decider-flash-v1.3`, publicada por el usuario Younicorn con licencia Apache-2.0. El modelo original es un clasificador de texto multimodal de Perplexity AI, orientado a tareas de decisión y clasificación (pipeline `text-classification`), y esta versión empaqueta grafos ONNX en tres precisiones (fp16, q8f16 y q4) con pesos externos (`*.onnx_data`), de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlos directamente.
 
-El modelo base pplx-decider-flash-v1.3 parece orientado a tareas de clasificacion y decision (sentiment, prioridad de tickets, asignacion de equipo, toxicidad, zero-shot), a juzgar por las metricas publicadas en la model card. El repositorio ONNX ocupa 22,2 GB e incluye grafos separados por componente y precision, con los pesos externos almacenados junto a cada grafo en ficheros `*.onnx_data`.
+La relevancia práctica de esta conversión es el despliegue: permite ejecutar el modelo con ONNX Runtime en GPU CUDA o CPU sin depender de PyTorch, con un tamaño por precisión que va de 4,4 GB (q4) a 8,4 GB (fp16). El repositorio ocupa 22,2 GB en total porque incluye todas las precisiones y los pesos externos asociados. La model card reporta fidelidad (similitud coseno frente al grafo fp32) y puntuaciones por tarea en ocho conjuntos de clasificación.
 
-La relevancia de esta publicacion es practica: ofrece una via de despliegue multiplataforma (Python, C++, C#, transformers.js, WebGPU, wasm) con precisiones que van desde fp16 en GPU hasta q4 en CPU, lo que permite ejecutar el modelo en hardware muy diverso sin depender del ecosistema PyTorch. La informacion disponible sobre arquitectura, parametros y contexto del modelo base es muy limitada en la model card.
+No se dispone de información sobre el número de parámetros, la arquitectura interna, la longitud de contexto ni los idiomas soportados del modelo base en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, no confirmado en la informacion) |
+| Arquitectura | no disponible (etiqueta `qwen3_5` en los tags; sin detalle en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), q4 (4-bit pesos, computo float32), q8f16 (8-bit pesos, computo float16) |
-| Idiomas soportados | no disponible (la model card solo menciona evaluaciones en en, fr y de) |
+| Tipos de cuantizacion | fp16, q8f16 (8 bits, computo fp16), q4 (4 bits, computo fp32) |
+| Idiomas soportados | no disponible (la model card incluye evaluaciones en en, fr y de) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (grafos `onnx/{componente}_{precision}.onnx` con pesos externos `*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la model card proporcionada. El repositorio es una conversion a ONNX del modelo perplexity-ai/pplx-decider-flash-v1.3, con grafos float32 de referencia (no publicados) a partir de los cuales se generan las precisiones fp16, fp8, q4 y q8f16. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La información disponible no describe la arquitectura interna del modelo base `perplexity-ai/pplx-decider-flash-v1.3`. Los tags del repositorio incluyen `qwen3_5`, `multimodal`, `custom-code` y `decider`, lo que sugiere una base de la familia Qwen 3.5 con capacidades multimodales y código personalizado, pero no se detalla el tipo de transformer, el número de capas ni la dimensión de los estados ocultos.
 
-La innovacion tecnica destacable de esta publicacion es el empaquetado multi-precision en un solo repositorio y la verificacion de calidad por precision mediante dos criterios: la metrica propia de cada tarea en cada dataset y la "fidelidad a float32" (similitud coseno de las salidas respecto al grafo float32 en entradas reales). Segun la model card, las variantes que perdian calidad fueron eliminadas y no se listan. Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA, salvo las precisiones solo-CPU.
+Tampoco se documentan los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) ni innovaciones técnicas del modelo original. Lo que sí documenta esta conversión es el proceso de exportación a ONNX: se generan grafos por componente con nombre `onnx/{component}_{precision}.onnx` y pesos externos adyacentes; el grafo fp32 se usa como referencia de fidelidad pero no se publica. La model card indica que las variantes que perdían calidad o no aportaban nada fueron eliminadas.
 
 ## Capacidades
 
-- Clasificacion de sentimiento (evaluada en frances, con score del 79,33 % en fp16).
-- Clasificacion de prioridad de tickets (evaluada en aleman e ingles).
-- Clasificacion de asignacion de equipo para tickets (aleman e ingles).
-- Deteccion de toxicidad (ingles y frances, con scores superiores al 97 % en fp16).
-- Clasificacion zero-shot (frances, score del 84,00 % en fp16).
-- Ejecucion multiplataforma via ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y wasm.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling ni agentes en la informacion disponible.
+- Clasificación de texto en múltiples tareas: sentimiento, prioridad de tickets, asignación de equipo y detección de toxicidad, según los conjuntos evaluados en la model card.
+- Clasificación zero-shot (conjunto `zeroshot-fr` evaluado).
+- Capacidad multimodal declarada en los tags (`multimodal`), sin detalle de las modalidades concretas.
+- Ejecución mediante ONNX Runtime en Python, C++, C# y transformers.js.
+- Soporte de precisión mixta: fp16 y q8f16 para GPU y CPU, q4 para CPU.
+- No se documenta soporte de tool calling, agentes, modo de razonamiento ni capacidades multilingües más allá de las evaluaciones en inglés, francés y alemán.
 
 ## Casos de uso
 
-- Moderacion de contenido: el modelo puede clasificar toxicidad en ingles y frances con scores superiores al 97 % (fp16), lo que lo hace adecuado para filtrar comentarios en plataformas comunitarias antes de su publicacion.
-- Triage de tickets de soporte: la clasificacion de prioridad de tickets (aleman e ingles) permite enrutar automaticamente incidencias a colas de alta o baja prioridad, reduciendo el tiempo de primera respuesta.
-- Asignacion automatica de tickets a equipos: la tarea de clasificacion tickets-team permite dirigir cada incidencia al equipo responsable (por ejemplo, facturacion, infraestructura o atencion al cliente) sin intervencion manual.
-- Analisis de sentimiento en redes sociales: con soporte para frances y un score del 79,33 % en fp16, se puede integrar en pipelines de monitorizacion de marca para agregar la percepcion de los usuarios.
-- Clasificacion zero-shot de textos no etiquetados: la tarea zeroshot-fr (84,00 % en fp16) permite categorizar documentos nuevos sin reentrenamiento, util para clasificar correos o formularios entrantes.
-- Despliegue en entornos sin GPU: la precision q4 (4.447 MB, solo CPU) permite ejecutar el modelo en servidores sin acelerador, adecuado para procesamiento por lotes de bajo coste o entornos edge.
-- Integracion en aplicaciones web del lado del cliente: las precisiones fp16 (WebGPU) y q8f16 (wasm) permiten ejecutar la inferencia en el navegador, util para clasificar texto sin enviar datos a un servidor.
+- Clasificación de sentimiento en francés: el modelo obtiene entre 79,00 % y 79,67 % en `sentiment-fr` según la precisión, por lo que es adecuado para enrutar reseñas o mensajes de clientes en un pipeline de atención al cliente con ONNX Runtime en CPU (q4) o GPU (fp16/q8f16).
+- Detección de toxicidad en inglés y francés: con puntuaciones de 96,00 % a 98,33 % en `toxicity-en` y `toxicity-fr`, sirve como filtro previo a la publicación de comentarios o como capa de moderación en foros y chats.
+- Priorización de tickets de soporte en inglés y alemán: las puntuaciones en `tickets-priority-en` (45,33 %–48,00 %) y `tickets-priority-de` (41,67 %–45,67 %) son bajas, por lo que este caso solo es viable como señal auxiliar combinada con reglas o con un modelo de mayor calidad.
+- Asignación de tickets a equipos: `tickets-team-en` (28,00 %–29,00 %) y `tickets-team-de` (25,00 %–27,00 %) indican un rendimiento muy limitado; solo cabría usarlo como heurística de segundo nivel tras un filtrado previo.
+- Clasificación zero-shot en francés: con 81,00 %–84,00 % en `zeroshot-fr`, permite definir categorías nuevas sin reentrenar, útil para prototipos de taxonomías de contenido.
+- Despliegue en entornos sin PyTorch: al estar en ONNX con pesos externos, se integra en servicios C++, C# o aplicaciones web vía transformers.js, lo que facilita la inferencia en el borde o en backends no Python.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye las tres precisiones con métricas de fidelidad, lo que permite medir el compromiso calidad/memoria antes de elegir una para producción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29:
+La model card proporciona puntuaciones por tarea y precisión (similitud coseno frente al grafo fp32 entre paréntesis no se reporta; se indica que la fidelidad se midió, pero la tabla muestra las puntuaciones de clasificación):
 
-| Precision | Tamano | Ejecuta en | Sentiment-fr | Tickets-priority-de | Tickets-priority-en | Tickets-team-de | Tickets-team-en | Toxicity-en | Toxicity-fr | Zeroshot-fr | Velocidad | VRAM |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| fp16 | 8.418 MB | GPU, WebGPU | 79,33 % | 41,67 % | 45,33 % | 26,00 % | 28,67 % | 98,33 % | 97,00 % | 84,00 % | 18,7 items/s | 9.324 MB |
-| fp8 | 4.216 MB | CUDA, TensorRT | 79,33 % | 42,67 % | 45,00 % | 27,00 % | 29,00 % | 98,00 % | 97,00 % | 83,67 % | no disponible | no disponible |
-| q4 | 4.447 MB | CPU | 79,00 % | 45,67 % | 48,00 % | 25,00 % | 28,00 % | 97,00 % | 96,00 % | 81,00 % | no disponible | no disponible |
-| q8f16 | 5.071 MB | GPU, wasm | 79,67 % | 42,00 % | 45,33 % | 27,00 % | 29,00 % | 98,33 % | 97,33 % | 84,00 % | 25,9 items/s | 9.297 MB |
+| Tarea | fp16 | q8f16 | q4 |
+|---|---|---|---|
+| sentiment-fr | 79,33 % | 79,67 % | 79,00 % |
+| tickets-priority-de | 41,67 % | 42,00 % | 45,67 % |
+| tickets-priority-en | 45,33 % | 45,33 % | 48,00 % |
+| tickets-team-de | 26,00 % | 27,00 % | 25,00 % |
+| tickets-team-en | 28,67 % | 29,00 % | 28,00 % |
+| toxicity-en | 98,33 % | 98,33 % | 97,00 % |
+| toxicity-fr | 97,00 % | 97,33 % | 96,00 % |
+| zeroshot-fr | 84,00 % | 84,00 % | 81,00 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las metricas anteriores corresponden a tareas de clasificacion propias del modelo base.
+Rendimiento y memoria medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
+
+| Precisión | Tamano | Ejecuta en | Velocidad | Memoria |
+|---|---|---|---|---|
+| fp16 | 8.418 MB | GPU, CPU | 7,6 runs/s (GPU) | 9.829 MB |
+| q8f16 | 5.071 MB | GPU, CPU | 6,5 runs/s (GPU) | 6.459 MB |
+| q4 | 4.447 MB | CPU | 0,082 runs/s | 2.000 MB |
+
+Una "run" se define como una llamada de todos los componentes sobre entradas grabadas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 9.324 MB en fp16 y 9.297 MB en q8f16 (medidos en RTX 4070 Ti). fp8 y q4 no tienen cifra de VRAM publicada.
-- GPU recomendadas: RTX 4070 Ti (12 GB) es el hardware de referencia; cabe en cualquier GPU consumer con 12 GB o mas para fp16 y q8f16. fp8 requiere soporte CUDA o TensorRT con FP8.
-- GPU consumer: si, en fp16 y q8f16 cabe en tarjetas de 12 GB como la RTX 4070 Ti. q4 esta pensado para CPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU, wasm, TensorRT (para fp8). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 18,7 items/s en fp16 y 25,9 items/s en q8f16 (medias sobre los datasets, RTX 4070 Ti). Sin datos para fp8 y q4.
+- VRAM estimada para inferencia: 9.829 MB en fp16, 6.459 MB en q8f16 y 2.000 MB en q4, medidos a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
+- GPU recomendadas: los datos se midieron en una RTX 4070 Ti (12 GB); fp16 y q8f16 caben en GPUs consumer de 8–12 GB. No hay mediciones en A100, H100 ni otras GPUs de datacenter.
+- Cabe en GPU consumer: sí, fp16 y q8f16 en tarjetas de 8 GB o más; q4 está pensado para CPU.
+- Opciones de despliegue: ONNX Runtime con backend CUDA o CPU; carga directa desde Python, C++, C# y transformers.js.
+- Latencia y throughput: 7,6 runs/s en fp16 y 6,5 runs/s en q8f16 sobre RTX 4070 Ti; 0,082 runs/s en q4 sobre i7-8700K. No se reportan latencias por petición.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos del modelo base que permitan una comparacion rigurosa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia interna, las tres precisiones del propio repositorio se comparan así:
+
+| Variante | Tamano | Calidad relativa | Velocidad | Memoria |
+|---|---|---|---|---|
+| fp16 | 8.418 MB | referencia | 7,6 runs/s (GPU) | 9.829 MB |
+| q8f16 | 5.071 MB | prácticamente idéntica a fp16 | 6,5 runs/s (GPU) | 6.459 MB |
+| q4 | 4.447 MB | ligeramente inferior (p. ej., zeroshot-fr 81 % frente a 84 %) | 0,082 runs/s (CPU) | 2.000 MB |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base; al tratarse de un clasificador de toxicidad y sentimiento, es previsible que herede sesgos de sus datos de entrenamiento, pero no hay datos publicados.
-- Riesgo de alucinacion: no aplica de forma directa si el modelo se usa solo para clasificacion, pero no hay informacion sobre su comportamiento en generacion.
-- Cobertura idiomatica limitada en las evaluaciones: solo se miden en, fr y de; no hay datos de espanol ni de otros idiomas.
-- Las metricas de calidad son especificas de tareas de clasificacion y no deben interpretarse como rendimiento general del modelo.
-- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base; conviene verificar las condiciones del modelo original de Perplexity AI.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad a float32 sin el modelo original.
-- El repositorio tiene solo 2 descargas y 0 likes en el momento de la consulta, lo que indica poca validacion por parte de la comunidad.
-- El autor del repositorio (Younicorn) no es el desarrollador del modelo base; la calidad de la conversion no esta avalada por Perplexity AI.
+- El rendimiento en las tareas de tickets es bajo (25 %–48 %), por lo que no debe usarse como clasificador único en producción para esas categorías.
+- No se documentan sesgos conocidos, pero el modelo se evaluó solo en inglés, francés y alemán; el comportamiento en otros idiomas es desconocido.
+- Riesgo de alucinación no aplica directamente a un clasificador, pero no se documenta calibración de probabilidades ni umbrales recomendados.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y esta conversión dependen de código personalizado (`custom-code`) cuyo comportamiento no se detalla.
+- La model card advierte de que la memoria medida corresponde a carga ligera; en producción con lotes grandes o el pool por defecto de ONNX Runtime el consumo será mayor.
+- El repositorio de 22,2 GB incluye todas las precisiones; descargar solo la variante necesaria requiere seleccionar archivos concretos.
+- No se publica el grafo fp32 de referencia, lo que dificulta reproducir las mediciones de fidelidad.
 
 ## Enlaces
 

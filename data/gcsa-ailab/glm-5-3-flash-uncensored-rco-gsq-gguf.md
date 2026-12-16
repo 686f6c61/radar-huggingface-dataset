@@ -2,93 +2,96 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF es una derivacion no oficial de la comunidad del modelo zai-org/GLM-5.3-Flash, publicada por GCSA-AiLab. Se trata de una version con un LoRA v2 ya fusionado en los pesos (lo que el autor denomina RCO, con tecnicas de abliteration) que modifica experimentalmente el comportamiento de rechazo del modelo original, dando lugar a una variante "uncensored". El modelo conserva la naturaleza multimodal del original: el pipeline declarado es image-text-to-text, por lo que acepta imagenes y texto como entrada.
+GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF es una derivación comunitaria no oficial de zai-org/GLM-5.3-Flash, publicada por GCSA-AiLab en formato GGUF. Se distribuye como un modelo completo con un LoRA v2 ya fusionado (no debe volver a aplicarse el adaptador original) y con modificaciones experimentales de tipo abliteration orientadas a alterar el comportamiento de rechazo. El pipeline declarado es image-text-to-text, por lo que hereda capacidades multimodales del modelo base.
 
-El repositorio se distribuye exclusivamente en formato GGUF, con cuantizaciones Q8, Q6 y Q4, lo que lo orienta a inferencia local mediante llama.cpp y herramientas compatibles. El recuento de parametros reportado en los safetensors del modelo base es de 313.326.811.966 parametros (aproximadamente 313 mil millones), y el tamano total del repositorio alcanza los 705,2 GB, lo que refleja la magnitud de las cuantizaciones publicadas.
+El repositorio ocupa 705,2 GB e incluye cuantizaciones en Q8, Q6 y Q4, además de una variante separada etiquetada como oMLX. Los metadatos del Hub indican 313.326.811.966 parámetros de pesos completos, lo que sitúa al modelo en la categoría de modelos de más de 300.000 millones de parámetros, con una licencia MIT declarada en este derivado.
 
-La relevancia de esta ficha radica en dos factores: por un lado, es una de las pocas distribuciones GGUF de un modelo de escala muy grande con capacidad multimodal; por otro, la modificacion del comportamiento de rechazo introduce riesgos adicionales que deben evaluarse antes de cualquier uso en produccion. La licencia declarada es MIT, heredada del modelo upstream.
+Su relevancia práctica es doble: por un lado, permite ejecutar un modelo de gran escala del linaje GLM en entornos GGUF (llama.cpp y compatibles); por otro, introduce un caveat importante, ya que las modificaciones sobre la conducta de rechazo pueden degradar las salvaguardas originales, algo que el propio autor advierte y que obliga a validar las salidas antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de zai-org/GLM-5.3-Flash; el autor no detalla la arquitectura interna) |
-| Parametros totales | 313.326.811.966 (dato de safetensors del modelo base) |
+| Arquitectura | no disponible (derivado de zai-org/GLM-5.3-Flash; pipeline image-text-to-text) |
+| Parametros totales | 313.326.811.966 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8, Q6, Q4 (formato GSQ segun los tags del repositorio) |
+| Tipos de cuantizacion | Q8, Q6, Q4 (GGUF); variante adicional oMLX en repo separado |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizaciones Q8, Q6 y Q4) |
+| Formato de pesos | GGUF (LoRA v2 fusionado en los pesos) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo base GLM-5.3-Flash ni del derivado. El autor indica unicamente que se trata de un modelo completo con un LoRA v2 ya fusionado en los pesos, y advierte explicitamente de que no debe aplicarse de nuevo el adaptador original. Los tags del repositorio incluyen "lora-merged" y "abliteration", lo que sugiere que el proceso de derivacion consistio en la fusion de un adaptador LoRA entrenado sobre el modelo base, seguido de una tecnica de abliteration destinada a reducir o eliminar las respuestas de rechazo.
+No se dispone de detalles técnicos de la arquitectura interna en la información proporcionada. El modelo es un derivado del base zai-org/GLM-5.3-Flash y se distribuye con el pipeline image-text-to-text, lo que implica soporte de entrada de imagen y texto. El proceso de construcción declarado consiste en la fusión de un LoRA v2 sobre el modelo base, junto con técnicas de abliteration y etiquetas RCO y GSQ, orientadas a modificar el comportamiento de rechazo del modelo original.
 
-No se dispone de datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron fases de RLHF o DPO en el modelo original o en el derivado. Tampoco se documentan innovaciones tecnicas especificas de decodificacion o atencion en la informacion disponible. El pipeline declarado es image-text-to-text, lo que confirma que el modelo conserva capacidad de procesamiento conjunto de imagenes y texto.
+El autor no documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales más allá de la fusión del adaptador y las modificaciones de abliteration. La model card remite a documentos técnicos en varios idiomas (inglés, chino simplificado y tradicional, japonés, coreano, francés y portugués) para detalles adicionales.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" y el pipeline image-text-to-text indican soporte de dialogos multi-turno.
-- Procesamiento de imagenes: entrada multimodal image-text-to-text, con capacidad de responder a partir de imagenes y texto combinados.
-- Comportamiento de rechazo modificado: la variante "uncensored" reduce las negativas del modelo original ante ciertas peticiones, segun la descripcion del autor.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que el modelo puede desplegarse mediante endpoints compatibles con la infraestructura de Hugging Face.
-- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes y multilingues: no documentadas en la informacion disponible para este derivado concreto.
+- Generación de texto y conversación multi-turno, con etiqueta conversational en el Hub.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), heredado del modelo base.
+- Capacidades multilingües: no disponibles de forma explícita en la información proporcionada, aunque la model card se publica en ocho idiomas.
+- Comportamiento de rechazo alterado de forma experimental mediante abliteration, lo que puede modificar las respuestas ante solicitudes sensibles.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Tool calling, function calling y razonamiento multi-paso: no disponibles en la información proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar empiricamente el efecto de la abliteration sobre el comportamiento de rechazo, comparando sus respuestas con las del GLM-5.3-Flash original en un conjunto controlado de prompts.
-- Despliegue local de un modelo multimodal de gran escala: las cuantizaciones Q4, Q6 y Q8 en GGUF permiten ejecutar un modelo de 313 mil millones de parametros en entornos con recursos limitados mediante llama.cpp, algo inviable con los pesos completos en safetensors.
-- Procesamiento de documentos con imagenes: al aceptar entrada image-text-to-text, puede utilizarse para extraer y resumir informacion de capturas, formularios escaneados o diagramas en flujos internos de analisis.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece tres niveles de cuantizacion, lo que facilita medir la degradacion de calidad entre Q8, Q6 y Q4 sobre las mismas tareas y ajustar el equilibrio entre fidelidad y requisitos de memoria.
-- Generacion de contenido creativo sin restricciones de rechazo: en entornos editoriales o de ficcion donde las negativas del modelo base interrumpen el flujo creativo, la variante uncensored puede resultar mas fluida, siempre con revision humana posterior.
-- Pruebas de robustez y red teaming: util para equipos de seguridad que necesitan un modelo con salvaguardas reducidas para generar casos adversarios y validar sus propios filtros y clasificadores.
+- Investigación sobre comportamiento de rechazo y seguridad en LLM: el modelo permite estudiar cómo la abliteration y la fusión de LoRA afectan a las tasas de rechazo y a la calidad de las respuestas, comparando con el modelo base original.
+- Evaluación de cuantizaciones GGUF a gran escala: con variantes Q4, Q6 y Q8 en un mismo repositorio, es posible medir la degradación de calidad y el ahorro de memoria entre niveles de cuantización sobre un modelo de más de 300.000 millones de parámetros.
+- Despliegue local en entornos con llama.cpp: al estar en formato GGUF, el modelo puede cargarse en servidores con suficiente memoria mediante llama.cpp o runtimes compatibles, sin necesidad de infraestructura propietaria.
+- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite tareas de descripción de imágenes, extracción de información de capturas o análisis de documentos escaneados acompañados de instrucciones textuales.
+- Generación de contenido creativo sin filtros restrictivos: el ajuste orientado a reducir rechazos puede resultar útil en tareas de escritura creativa o guiones donde el modelo base tiende a declinar solicitudes.
+- Prototipado de asistentes conversacionales: la etiqueta conversational y la compatibilidad con endpoints facilitan integrar el modelo en prototipos de chat multi-turno antes de decidir un despliegue definitivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia de orden de magnitud, un modelo de 313 mil millones de parametros en Q4 requiere del orden de 160-180 GB solo para los pesos, en Q6 del orden de 240-260 GB y en Q8 del orden de 320-340 GB, cifras que deben verificarse contra los tamanos reales de los ficheros del repositorio (705,2 GB en total para las tres cuantizaciones).
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el volumen de pesos, se requiere agregacion de memoria en multiples GPU de clase centro de datos (A100, H100 u equivalentes) o desbordamiento a RAM del sistema.
-- GPU de consumo: no cabe en ninguna GPU de consumo individual (RTX 4090, 3090, etc.) con las cuantizaciones publicadas; seria necesario repartir el modelo entre varias GPU y memoria del sistema.
-- Opciones de despliegue: llama.cpp y herramientas basadas en GGUF; el tag "endpoints_compatible" apunta a despliegue mediante endpoints compatibles. No se documenta soporte de vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 313.326.811.966 parámetros, las cuantizaciones Q4, Q6 y Q8 implican requisitos de memoria muy elevados, coherentes con un repositorio de 705,2 GB.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del modelo, el despliegue requerirá configuraciones multi-GPU de gama alta o servidores con gran cantidad de memoria.
+- Cabe en GPU de consumo: no disponible; el tamaño de parámetros hace inviable su carga completa en GPU de consumo individuales.
+- Opciones de despliegue: llama.cpp y runtimes compatibles con GGUF; el repositorio incluye una variante oMLX en un repo separado para entornos Apple MLX. vLLM, Ollama y TGI no están confirmados en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF (este) | 313.326.811.966 | no disponible | GGUF (Q4/Q6/Q8) | MIT | Derivado con LoRA fusionado y abliteration; multimodal |
-| zai-org/GLM-5.3-Flash | no disponible | no disponible | no disponible | MIT | Modelo base oficial; salvaguardas originales intactas |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF | 313.326.811.966 | no disponible | MIT | Derivado comunitario con LoRA fusionado y abliteration, GGUF Q4/Q6/Q8 |
+| zai-org/GLM-5.3-Flash | no disponible | no disponible | MIT (según enlace de licencia upstream) | Modelo base oficial del que deriva este repositorio |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La modificacion experimental del comportamiento de rechazo puede alterar las salvaguardas del modelo original; el propio autor recomienda validar las salidas y las medidas de seguridad antes de usarlo.
-- Riesgo elevado de generar contenido inapropiado, ofensivo o inseguro como consecuencia de la abliteration; no es adecuado para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero inherente a los modelos de lenguaje de gran escala.
-- No se documentan los idiomas soportados ni la longitud de contexto, lo que impide garantizar un comportamiento correcto en castellano o en conversaciones largas.
-- Aunque la licencia declarada es MIT, se trata de un derivado no oficial; conviene revisar los terminos del modelo upstream y las implicaciones legales del uso de una variante uncensored en cada jurisdiccion.
-- El tag "endpoints_compatible" no garantiza compatibilidad con todas las plataformas de despliegue; debe verificarse por separado.
-- El modelo no debe cargarse junto con el adaptador LoRA original, ya que este ya esta fusionado en los pesos.
-- El gran tamano del repositorio (705,2 GB) implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
+- Las modificaciones experimentales de abliteration pueden alterar las salvaguardas del modelo base; el propio autor recomienda validar las salidas y las medidas de seguridad antes de usar el modelo.
+- Riesgo de alucinación: no cuantificado en la información disponible; como en cualquier LLM de gran escala, debe verificarse en aplicaciones sensibles.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Limitaciones de contexto e idioma: no disponibles; los idiomas soportados no están documentados.
+- Restricciones de licencia: la licencia declarada es MIT, pero la model card remite a los términos upstream de zai-org/GLM-5.3-Flash, que deben respetarse.
+- El LoRA v2 ya está fusionado en los pesos; aplicar de nuevo el adaptador original produciría un modelo incorrecto.
+- El tamaño del repositorio (705,2 GB) y el número de parámetros implican requisitos de hardware muy altos y descargas prolongadas.
+- No se han publicado benchmarks que permitan comparar su rendimiento con el modelo base ni con alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF
+- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
 - Licencia upstream: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/LICENSE
-- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/en.md
-- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/zh-CN.md
-- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/zh-TW.md
-- Documentacion en japones: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/ja.md
-- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/ko.md
-- Documentacion en frances: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/fr.md
-- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/pt.md
-- Detalles tecnicos en ingles: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/technical-en.md
-- Detalles tecnicos en chino simplificado: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/technical-zh-CN.md
-- Cuantizacion Q4: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/tree/main/Q4
-- Cuantizacion Q6: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/tree/main/Q6
-- Cuantizacion Q8: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/tree/main/Q8
+- Guía en inglés: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/en.md
+- Guía en chino simplificado: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/zh-CN.md
+- Guía en chino tradicional: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/zh-TW.md
+- Guía en japonés: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/ja.md
+- Guía en coreano: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/ko.md
+- Guía en francés: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/fr.md
+- Guía en portugués: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/pt.md
+- Detalles técnicos en inglés: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/technical-en.md
+- Detalles técnicos en chino simplificado: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/blob/main/docs/technical-zh-CN.md
+- Cuantizaciones Q4: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/tree/main/Q4
+- Cuantizaciones Q6: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/tree/main/Q6
+- Cuantizaciones Q8: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF/tree/main/Q8
+- Repositorio oMLX: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-oMLX

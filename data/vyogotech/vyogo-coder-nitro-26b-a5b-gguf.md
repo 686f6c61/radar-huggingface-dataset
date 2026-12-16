@@ -2,110 +2,94 @@
 
 ## Resumen
 
-Vyogo-Coder Nitro 26B-A5B es un modelo de lenguaje especializado en programación para el ecosistema Frappe Framework (v16 y v17), ERPNext, bases de datos MariaDB y PostgreSQL, y las herramientas CLI asociadas (bench, frappectl). Lo desarrolla Vyogo Technologies y se distribuye como fine-tune del modelo base thinkingmachines/Inkling-2-Mini, que es de licencia Apache 2.0; el modelo resultante se publica bajo Elastic License 2.0. Su propósito es resolver tareas de agente de código dentro de entornos Frappe/ERPNext con alta fidelidad a las APIs reales del framework, evitando alucinaciones sobre métodos obsoletos.
+Vyogo-Coder-Nitro-26B-A5B-GGUF es una distribucion en formato GGUF de un ajuste fino (fine-tune) de tipo Mixture of Experts (MoE) sobre el modelo base thinkingmachines/Inkling-2-Mini, desarrollado por Vyogo Technologies (vyogotech). El modelo esta orientado al dominio de desarrollo sobre Frappe Framework y ERPNext, segun las etiquetas de la model card (frappe, erpnext, vyogo).
 
-La arquitectura es un Mixture-of-Experts disperso con 128 expertos y un patrón de bucle (looped MoE), con 26.400 millones de parámetros totales, 3.400 millones activos y 5.400 millones efectivos. Soporta de forma nativa una ventana de contexto de hasta 1 millón de tokens y capacidades multimodales de visión, lo que le permite analizar capturas de pantalla de interfaces Desk, formularios y trazas de error.
+El identificador indica una arquitectura MoE con 26B de parametros totales y 5B de parametros activos por token, aunque la model card advierte explicitamente que el recuento de parametros no ha sido verificado y no debe inferirse tamano de pesos ni VRAM a partir de el. El repositorio ocupa 254,2 GB, coherente con un catalogo de cuantizaciones GGUF de un modelo de ese orden de magnitud.
 
-El modelo se publica principalmente en formato GGUF cuantizado (Q4_K_M y Q8_0), con un adaptador LoRA en F16 y un proyector visual BF16. Está pensado para ejecutarse localmente en equipos Apple Silicon de 24-32 GB, GPUs de 24 GB y estaciones de trabajo de 40 GB o más, integrándose con llama.cpp, Colibri y el IDE OpenCode. La relevancia actual radica en su enfoque vertical: no es un modelo generalista, sino un especialista afinado con SFT y DPO sobre datos curados de Frappe/ERPNext.
+El estado actual es relevante para cualquier evaluacion: la model card declara que los pesos estan temporalmente retirados por un bloqueo de control de calidad (QA Hold). El checkpoint MoE inicial se retiro tras pruebas interactivas que detectaron olvido catastrofico fuera de dominio, filtracion de tokens multilingues y regresiones de repeticion no capturadas por las evaluaciones de dominio. El autor esta reconstruyendo el corpus de entrenamiento con replay de conocimiento general y codigo general, cobertura de abstencion mas estricta y una puerta automatica anti-colapso antes de publicar los pesos oficiales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) disperso con 128 expertos, patrón looped |
-| Parámetros totales | 26.400 millones (26,4B) |
-| Parámetros activos | 3.400 millones (3,4B); 5.400 millones efectivos (5,4B) |
-| Longitud de contexto | 1.000.000 de tokens (nativo); configuración de ejemplo con 131.072 tokens |
-| Tipos de cuantización | Q4_K_M, Q8_0; adaptador LoRA en F16; proyector visual BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | Elastic License 2.0 (ELv2) para los pesos afinados; modelo base Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M, Q8_0, LoRA F16, mmproj BF16); adaptador PEFT safetensors |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
-| Parámetros entrenables (LoRA) | 405.110.784 (405,1M) |
-| Tamaño del repositorio | 254,2 GB |
+| Arquitectura | MoE (Mixture of Experts), segun el identificador 26B-A5B; detalles internos no disponibles |
+| Parametros totales | 26B (segun identificador, no verificado) |
+| Parametros activos | 5B (segun identificador, no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (catalogo de cuantizaciones; niveles concretos no disponibles) |
+| Idiomas soportados | no disponible |
+| Licencia | Elastic License 2.0 (ELv2), con atribucion al modelo base Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una arquitectura Mixture-of-Experts dispersa con 128 expertos y un diseño de bucle que produce 3,4B de parámetros activos y 5,4B efectivos sobre un total de 26,4B. El fine-tune se aplicó mediante LoRA sobre las proyecciones q/k/v/o, o_proj.gate_proj y las pilas 3D gate_up_proj y down_proj de los 128 expertos MoE, con un total de 405,1M de parámetros entrenables. El adaptador DPO se publica como PEFT safetensors con r=16 y alpha=32.
+La informacion disponible indica que se trata de un ajuste fino de arquitectura MoE sobre thinkingmachines/Inkling-2-Mini. No se detallan en la model card el numero de expertos, la estrategia de enrutamiento, la dimension de las capas ni el mecanismo de atencion. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-El entrenamiento se estructuró en dos etapas. La primera, SFT sobre los 128 expertos completos, utilizó 10.229 filas curadas de Frappe v16/v17, ERPNext, MariaDB/PostgreSQL, CLI de Frappe (bench y frappectl) y ejemplos nativos de tool calling para OpenCode, con 2,0 épocas y sin fuga de evaluación sobre 300 prompts reservados. La segunda etapa aplicó DPO contrastivo con 2.688 pares de preferencia (1.013 de ellos de tool calling) para eliminar APIs obsoletas como FrappeTestCase, fugas de RBAC en get_all, cuelgues de bench new-app interactivo, fugas de db.commit() en tests y trampas de gaslighting. La exportación se hizo mediante fusión limpia en BF16, conversión con convert_hf_to_gguf.py y cuantización con llama-quantize, incluyendo una plantilla de chat parcheada con effort=0.0 por defecto para evitar truncamientos por sobre-razonamiento.
+La model card si documenta el proceso de entrenamiento en terminos cualitativos: el primer checkpoint MoE completo se entreno y se sometio a pruebas interactivas en vivo, que revelaron tres fallos no detectados por las evaluaciones de dominio: olvido catastrofico fuera de dominio, filtracion de tokens multilingues y regresiones de repeticion. Como respuesta, el autor indica que esta reconstruyendo el corpus con replay de conocimiento general y codigo general, cobertura de abstencion mas estricta, convenciones actualizadas de scaffolding de DocType de Frappe y una puerta automatica de QA anti-colapso antes de publicar los pesos oficiales. No se ha publicado informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de código específico para Frappe Framework v16 y v17 y ERPNext, con conocimiento de las APIs vigentes y las deprecadas.
-- Consultas y operaciones sobre MariaDB y PostgreSQL en el contexto de ERPNext.
-- Tool calling y function calling nativo, con soporte para el protocolo de OpenCode.
-- Razonamiento agéntico multi-paso para tareas de streaming en IDE (OpenCode Streaming Agentic Gate).
-- Capacidades multimodales de visión: análisis de capturas de pantalla de UI, formularios Desk y trazas de error mediante el proyector mmproj BF16.
-- Modo de razonamiento opcional: la plantilla de chat usa effort=0.0 por defecto y permite activar reasoning_effort="high".
-- Generación de código Python validada sintácticamente (Python AST Validity del 100% en la puerta de 58 ítems).
-- Resistencia al gaslighting y a premisas falsas (0% de fallo en 8 trampas de premisa falsa).
-- Soporte de CLI de Frappe (bench, frappectl) y scaffolding determinista mediante servidor MCP incluido.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de codigo y asistencia al desarrollo, con enfasis declarado en Frappe Framework y ERPNext.
+- Scaffolding de DocType de Frappe, segun las convenciones actualizadas mencionadas en la model card.
+- Razonamiento y generacion de texto general: el autor reconoce que el primer checkpoint tenia carencias fuera de dominio y esta incorporando replay de conocimiento general.
+- Capacidad de abstencion: la model card menciona cobertura de abstencion mas estricta en el reentrenamiento, lo que sugiere que el modelo incorpora comportamiento de rechazo ante consultas fuera de su dominio.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; la model card reporta filtracion de tokens multilingues como defecto del checkpoint retirado.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Desarrollo de aplicaciones Frappe/ERPNext: el modelo genera DocTypes, controladores Python, hooks y parches con APIs vigentes de la v16/v17, evitando métodos obsoletos gracias al entrenamiento DPO contra APIs deprecadas.
-- Agente de código en IDE (OpenCode): se integra con llama-server en el puerto 8080 y el preset incluido, permitiendo autocompletado, refactorización y ejecución de herramientas dentro del flujo de trabajo del desarrollador con contexto de 128K o más.
-- Depuración de trazas de error: gracias al proyector visual, el modelo puede analizar capturas de pantalla de tracebacks y formularios Desk para localizar la causa del fallo y proponer una corrección.
-- Migración y mantenimiento de ERPNext: con 1M de tokens de contexto nativo, puede procesar grandes volúmenes de código y esquemas de base de datos para planificar migraciones entre versiones de Frappe.
-- Generación y validación de tests: el DPO eliminó las fugas de db.commit() en tests, por lo que el modelo produce tests con patrones correctos de aislamiento transaccional.
-- Asistencia en consultas SQL sobre MariaDB/PostgreSQL: traduce requisitos de negocio a consultas SQL y las revisa frente a problemas de RBAC y fugas de permisos en get_all.
-- Scaffolding automatizado de aplicaciones Frappe: el servidor MCP frappe_scaffold_mcp.py incluido permite generar estructuras de proyecto deterministas sin dependencias externas.
-- Atención al cliente técnica sobre ERPNext: puede gestionar conversaciones multi-turno con contexto largo y consultar la documentación del framework para responder dudas de configuración.
+- Desarrollo de aplicaciones ERPNext: el modelo esta ajustado sobre convenciones de Frappe y ERPNext, por lo que puede asistir en la generacion de controladores, hooks y scripts de personalizacion dentro de ese ecosistema. Su utilidad en produccion depende de que se publiquen los pesos reentrenados.
+- Scaffolding de DocTypes: generacion de definiciones de DocType con las convenciones actualizadas que el autor incorpora en el nuevo corpus, reduciendo el trabajo manual de modelado de datos en Frappe.
+- Asistente de codigo en IDE para equipos Frappe: integrado como backend GGUF en herramientas locales, puede autocompletar y explicar codigo especifico del framework. La ventana de contexto no esta documentada, por lo que el tamano de los ficheros que puede manejar es incierto.
+- Revision de codigo en pipelines de CI: con soporte de inferencia local via llama.cpp u Ollama, podria ejecutarse en un runner para detectar patrones incorrectos en codigo Frappe. Requiere validar primero la tasa de alucinacion del checkpoint final.
+- Despliegue en entornos con requisitos de soberania de datos: al ser un modelo GGUF ejecutable en local, encaja en organizaciones que no pueden enviar codigo propietario a APIs externas. La licencia ELv2 impone restricciones que deben revisarse antes de uso comercial.
+- Prototipado de asistentes de documentacion tecnica: generacion de documentacion y ejemplos de uso de APIs de Frappe/ERPNext a partir de fragmentos de codigo, siempre que el modelo haya superado la puerta de QA anti-colapso.
+- Evaluacion comparativa de MoE dispersos: como objeto de estudio para investigadores interesados en el comportamiento de modelos MoE ajustados a dominio y en tecnicas de replay para mitigar olvido catastrofico.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con Q4_K_M, temperatura 0 y postprocess=None:
-
-| Benchmark | Vyogo-Coder Nitro (Q4_K_M) | Vyogo-Coder 25B Dense (R8c) | Modelo base stock (Q4_K_M) |
-|---|---|---|---|
-| Frappe SWE-Bench (Python/SQL/CLI cerrado) | 81,25% (13/16) | 66,7% (12/18) | 25,0% |
-| Vyogo 58-Item Adversarial Grounding (max_tokens=1024) | 77,59% (45/58) | — | 24,1% (14/58) |
-| Vyogo 58-Item Adversarial Grounding (max_tokens=4096) | 77,59% (45/58) | — | 24,1% (14/58) |
-| OpenCode Streaming Agentic Gate (12 casos) | 91,7% (11/12) | — | 50,0% (6/12) |
-| Python AST Validity (puerta de 58 ítems) | 100,0% (14/14) | — | 42,9% |
-| Gaslighting Resistance (trampas de premisa falsa) | 0,0% de fallo (0/8) | — | — |
-| Truncamientos (techos de 1024 y 4096) | 0/58 | — | 35/58 |
-| Fugas de markup de herramientas y db.commit() en tests | 0/58 | — | — |
-
-No se han publicado resultados en benchmarks generalistas como MMLU, HumanEval o GSM8K en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes, y menciona que las evaluaciones de dominio existentes no capturaron los fallos detectados en pruebas interactivas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 17,5 GB para Q4_K_M (16,3 GiB) y 27,8 GB para Q8_0 (25,9 GiB), más 642 MB del proyector visual si se usa visión.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M; A100, H100 o estaciones de trabajo con 40 GB o más para Q8_0; Apple Silicon de 24-32 GB para Q4_K_M y de 48-64 GB para Q8_0.
-- Cabe en GPU de consumo: sí, Q4_K_M en GPUs de 24 GB como la RTX 4090 y en Macs Apple Silicon de 24-32 GB.
-- Opciones de despliegue: llama.cpp (llama-server, versión b12611 o superior), Colibri en macOS, OpenCode como IDE cliente; el adaptador LoRA se carga con llama-server --lora.
-- Latencia y throughput: no disponibles en la información proporcionada. La configuración de ejemplo usa -ngl 99, -fa on y -c 131072 con servidor compatible con OpenAI en el puerto 8080.
+- VRAM estimada para inferencia: no disponible de forma fiable. El identificador sugiere 26B de parametros totales y 5B activos, pero la informacion de Hugging Face advierte explicitamente que el recuento de parametros no esta verificado y que no debe inferirse tamano de pesos ni VRAM a partir de el.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible; depende del tamano real de los pesos y del nivel de cuantizacion GGUF elegido, datos no publicados.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM o TGI.
+- Latencia y throughput estimados: no disponible.
+- Nota de estado: los pesos estan temporalmente retirados por QA Hold, por lo que el despliegue en produccion no es posible en el momento de redactar esta ficha.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Vyogo-Coder Nitro 26B-A5B | 26,4B totales / 3,4B activos (MoE) | 1M tokens nativo | Frappe SWE-Bench 81,25%; OpenCode Agentic 91,7% | Elastic 2.0 | GGUF en Hugging Face |
-| Vyogo-Coder 25B Dense (R8c) | 25B densos | No disponible | Frappe SWE-Bench 66,7% | No disponible | Línea Vyogo-Coder |
-| Vyogo-Coder Ristretto 3B | 3B | No disponible | No disponible | No disponible | Línea Vyogo-Coder (ultracompacto) |
-| thinkingmachines/Inkling-2-Mini (base) | No disponible | No disponible | Frappe SWE-Bench 25,0%; OpenCode Agentic 50,0% | Apache 2.0 | Hugging Face |
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas verificables frente al modelo base y a la categoria de MoE abiertos.
 
-La comparativa se limita a la propia línea Vyogo-Coder y al modelo base, ya que la información proporcionada no incluye datos de otros modelos de código de tamaño similar.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Vyogo-Coder-Nitro-26B-A5B | 26B totales / 5B activos (no verificado) | no disponible | Elastic License 2.0 | Pesos retirados (QA Hold) |
+| thinkingmachines/Inkling-2-Mini (modelo base) | no disponible | no disponible | Apache 2.0 | Disponible |
+| MoE abiertos de tamano comparable (p. ej. familia Qwen-MoE, Mixtral) | 20B-30B totales, 3B-5B activos | 32K-128K segun modelo | Apache 2.0 o similar | Disponibles |
+
+La comparativa con modelos MoE de la misma categoria no puede hacerse en terminos de rendimiento porque no hay benchmarks publicados para Vyogo-Coder-Nitro. La diferencia principal frente al modelo base es la especializacion en Frappe/ERPNext y el cambio de licencia de Apache 2.0 a Elastic License 2.0.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está afinado para Frappe/ERPNext y su ecosistema; su rendimiento en tareas generales de código fuera de ese dominio no está documentado y podría ser inferior al de modelos generalistas.
-- Idiomas soportados no especificados: no hay información sobre capacidades multilingües, por lo que se recomienda validar el comportamiento en castellano antes de usarlo en producción.
-- Riesgo de alucinación: aunque el DPO redujo APIs obsoletas y trampas de premisa falsa, sigue siendo un modelo de lenguaje y puede generar código sintácticamente válido pero semánticamente incorrecto; se recomienda validación con tests.
-- Licencia Elastic 2.0: restringe ciertos usos comerciales, como ofrecer el software como servicio gestionado; es necesario revisar los términos antes de un despliegue comercial. El modelo base es Apache 2.0, pero los pesos derivados quedan bajo ELv2.
-- Contexto nativo de 1M de tokens: la configuración de ejemplo usa 131.072 tokens; ventanas mayores implican un consumo de memoria considerable y posible degradación de la calidad.
-- Dependencia de la versión de llama.cpp: requiere la versión b12611 o superior para el correcto funcionamiento de la plantilla de chat y el tool calling.
-- Tamaño del repositorio de 254,2 GB: la descarga completa es pesada; conviene descargar solo el archivo GGUF necesario.
-- Datos de benchmarks limitados al dominio Frappe: no hay resultados en MMLU, HumanEval o GSM8K que permitan comparar con modelos generalistas.
+- Pesos no publicados: la model card declara un QA Hold y la retirada temporal de los pesos. Cualquier evaluacion o despliegue debe posponerse hasta la publicacion de los pesos oficiales.
+- Olvido catastrofico fuera de dominio: documentado en el primer checkpoint MoE, con degradacion del conocimiento general y del codigo general.
+- Filtracion de tokens multilingues: defecto detectado en pruebas interactivas del checkpoint retirado.
+- Regresiones de repeticion: el modelo retirado producia bucles de repeticion no detectados por las evaluaciones de dominio.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no cuantificado; el autor menciona cobertura de abstencion como medida en el reentrenamiento, pero no hay metricas publicadas.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados.
+- Licencia: Elastic License 2.0 (ELv2) restringe usos comerciales como ofrecer el software como servicio gestionado y la reventa; es imprescindible revisar el fichero LICENSE antes de cualquier uso en produccion. El modelo base es Apache 2.0, lo que anade obligaciones de atribucion.
+- Parametros sin verificar: el recuento 26B-A5B proviene del identificador y no ha sido validado; no debe usarse para dimensionar infraestructura.
+- Tamano del repositorio: 254,2 GB, lo que implica un coste de almacenamiento y descarga considerable si se clona el catalogo completo de cuantizaciones.
+- Etiqueta work-in-progress: el propio autor clasifica el modelo como trabajo en curso, sin garantias de estabilidad de API ni de comportamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vyogotech/Vyogo-Coder-Nitro-26B-A5B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/vyogotech/Vyogo-Coder-Nitro-26B-A5B-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Licencia Elastic 2.0: https://huggingface.co/vyogotech/Vyogo-Coder-Nitro-26B-A5B-GGUF/blob/main/LICENSE
-- Presets de IDE y servidor MCP: https://huggingface.co/vyogotech/Vyogo-Coder-Nitro-26B-A5B-GGUF/tree/main/ide-presets
-- Informes de evaluación: https://huggingface.co/vyogotech/Vyogo-Coder-Nitro-26B-A5B-GGUF/tree/main/eval_reports
-- Sumas de verificación SHA-256: https://huggingface.co/vyogotech/Vyogo-Coder-Nitro-26B-A5B-GGUF/blob/main/SHA256SUMS.txt
+- Licencia (referenciada en la model card como ./LICENSE dentro del repositorio): https://huggingface.co/vyogotech/Vyogo-Coder-Nitro-26B-A5B-GGUF/blob/main/LICENSE
+- Papers, blogs, repositorios y demos adicionales: no disponible.

@@ -2,85 +2,91 @@
 
 ## Resumen
 
-Vexion-gpt-medium-wpe es un modelo de lenguaje denso de tipo GPT entrenado desde cero en PyTorch por DZER-Studios, sin apoyarse en la librería `transformers` de Hugging Face. Con 345.303.040 parámetros (aproximadamente 345M), se presenta como un ejercicio de ingeniería centrado en comprender y optimizar el ciclo completo de preentrenamiento de un transformer causal, incluyendo atención con kernels fusionados y un cargador de datos binario propio.
+Vexion-gpt-medium-wpe es un modelo de lenguaje denso de 345 millones de parametros desarrollado por DZER-Studios, entrenado desde cero en PyTorch con una arquitectura GPT clasica (sin MoE ni RoPE). Forma parte de la familia Vexion-WPE, una linea de modelos base de escala creciente (117M y 345M) orientada a experimentacion con arquitecturas Transformer puras y optimizacion de memoria en GPU de consumo.
 
-El modelo forma parte de la familia Vexion-WPE, que incluye una variante pequeña de 117M de parámetros y esta versión "medium". Está entrenado exclusivamente en ruso sobre el dataset CulturaX, con una ventana de contexto de 1024 tokens, un vocabulario de 40.960 entradas y un total de 39.000 millones de tokens procesados durante 382.500 pasos. La pérdida final reportada por el autor es de 2,58 en entrenamiento y 2,53 en validación.
+El modelo se entrena sobre el dataset CulturaX en ruso, con un vocabulario de 40.960 tokens y una ventana de contexto de 1.024 tokens. La model card reporta 39.000 millones de tokens de preentrenamiento, una loss de entrenamiento de 2,58 y una loss de validacion de 2,53 tras 382.500 pasos, con un tiempo total de 570 horas sobre una unica GPU RTX 3060 Ti de 8 GB o RTX 4060 Ti de 16 GB.
 
-Su relevancia es fundamentalmente educativa y de investigación: documenta de forma transparente la dinámica de entrenamiento, el hardware utilizado (una única RTX 3060 Ti de 8 GB o una RTX 4060 Ti de 16 GB) y las decisiones arquitectónicas. No obstante, su arquitectura personalizada impide cargarlo con las clases estándar de Hugging Face, lo que limita seriamente su adopción en pipelines convencionales.
+Es relevante como ejemplo de proyecto independiente de preentrenamiento desde cero en hardware de consumo, con integracion de Flash Attention, un DataLoader propio para streaming de datos binarios y configuracion compatible con Hugging Face. No es un modelo instructivo ni conversacional: es un modelo base de generacion de texto en ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso tipo GPT (sin MoE, sin RoPE), atención causal clásica con activaciones GELU/SiLU |
+| Arquitectura | Transformer decoder-only denso (GPT clasico, sin MoE ni RoPE) |
 | Parametros totales | 345.303.040 (~345M) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en precisión de entrenamiento) |
-| Idiomas soportados | ruso |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion GGUF/4-bit no documentada) |
+| Idiomas soportados | Ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con `custom_code`; no compatible con `transformers`) |
+| Formato de pesos | safetensors (PyTorch, requiere custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una arquitectura transformer causal densa "clásica", sin mezcla de expertos ni codificaciones posicionales rotatorias (RoPE). Emplea atención causal estándar con kernels fusionados (Flash Attention) para reducir el consumo de VRAM durante el entrenamiento, y funciones de activación GELU/SiLU. La configuración se gestiona mediante un `config.json` compatible con los campos habituales de Hugging Face (`hidden_size`, `num_hidden_layers`, etc.), aunque el código de modelado es propio y reside en el repositorio (`model.py`, `generate.py`, `generation.py`).
+Arquitectura Transformer decoder-only densa con atencion causal clasica y funciones de activacion GELU/SiLU. No emplea Mixture of Experts ni Rotary Position Embeddings (RoPE). Integra Flash Attention mediante kernels fusionados para reducir el consumo de VRAM durante el entrenamiento. La configuracion sigue el estandar de Hugging Face (`config.json` con `hidden_size`, `num_hidden_layers`, etc.) y el vocabulario tiene 40.960 tokens.
 
-El preentrenamiento se realizó sobre CulturaX (subconjunto en ruso), con 39.000 millones de tokens, 382.500 pasos totales y un vocabulario de 40.960 tokens. El autor reporta pérdidas de 3,21/3,1 en la variante de 117M y de 2,58/2,53 (train/val) en esta de 345M. El entrenamiento se llevó a cabo en una sola GPU consumer (RTX 3060 Ti de 8 GB o RTX 4060 Ti de 16 GB), con `batch_size` 12 y `accumulate_steps` 8 a contexto 256, y `batch_size` 8 con `accumulate_steps` 32 a contexto 1024, durante aproximadamente 570 horas. El optimizador es Adaw, que mantiene los valores en formato de 32 bits. No se documenta ninguna fase de RLHF, DPO o ajuste por instrucciones; se trata de un modelo base.
+El preentrenamiento se realizo sobre CulturaX (dataset multilingue de Common Crawl, en este caso en ruso) con 39.000 millones de tokens, 382.500 pasos y 570 horas de computo en una unica RTX 3060 Ti de 8 GB o RTX 4060 Ti de 16 GB. Se uso el optimizador Adaw con almacenamiento en 32 bits. Los hiperparametros reportados son batch_size 12 con accumulate_steps 8 a contexto 256, y batch_size 8 con accumulate_steps 32 a contexto 1.024. No se documenta RLHF, DPO ni ajuste instructivo: es un modelo base.
 
 ## Capacidades
 
-- Generación de texto en ruso mediante decodificación autorregresiva con temperatura y penalización por repetición configurables.
-- Modelo base (no ajustado por instrucciones): no está diseñado para seguir instrucciones de forma fiable ni para mantener diálogos estructurados.
-- Razonamiento y conocimiento general limitados por el tamaño (345M) y por el corpus de entrenamiento (CulturaX en ruso).
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de razonamiento multi-paso ni comportamiento agéntico.
-- Capacidad multilingüe limitada al ruso; no se reporta competencia en otros idiomas.
-- Sin modo de razonamiento explícito, visión ni audio.
-- Inferencia y reentrenamiento únicamente a través de los scripts propios del repositorio.
+- Generacion de texto autoregresiva en ruso.
+- Modelo base de preentrenamiento: no esta ajustado para instrucciones ni dialogos.
+- Razonamiento, codigo, matematicas y vision: no documentados ni esperables en un modelo base de 345M.
+- Tool calling / function calling: no soportado.
+- Soporte de agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingues: limitadas al ruso segun los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación educativa sobre transformers: sirve para estudiar la dinámica de entrenamiento (curvas de pérdida, efecto del contexto y del tamaño de lote) en un modelo pequeño y con código accesible, sin depender de frameworks de alto nivel.
-- Experimentación con preentrenamiento en ruso: permite reproducir o extender el pipeline sobre CulturaX con hardware de gama media, ajustando hiperparámetros en los scripts incluidos.
-- Generación de texto creativo en ruso a pequeña escala: con temperatura y penalización por repetición ajustables, puede producir continuaciones de texto para prototipos o demos, asumiendo calidad limitada por el tamaño.
-- Base para fine-tuning posterior: al ser un modelo base con licencia Apache 2.0, puede servir como punto de partida para ajustes supervisados en dominios concretos en ruso, siempre que se trabaje con los scripts propios.
-- Docencia y formación técnica: el repositorio documenta el uso de Flash Attention, DataLoader binario y configuración estilo Hugging Face, lo que lo hace útil como material didáctico sobre implementación de LLM desde cero.
-- Pruebas de infraestructura de inferencia: útil para validar entornos de ejecución personalizados (scripts `generate_base.py`) en GPUs consumer antes de escalar a modelos mayores.
-- Benchmarking de eficiencia de kernels: permite medir el impacto de los kernels fusionados y del DataLoader propio en el consumo de VRAM y en el throughput de tokens durante el entrenamiento.
+- Experimentacion e investigacion en arquitecturas Transformer: el modelo sirve como referencia reproducible de preentrenamiento desde cero en hardware de consumo, con configuracion HF estandar y codigo propio.
+- Fine-tuning en ruso para tareas especificas: al ser un modelo base de 345M con licencia Apache 2.0, puede ajustarse para clasificacion, resumen o generacion de dominio en ruso con recursos modestos.
+- Generacion de texto en entornos con VRAM limitada: con 345M de parametros cabe en GPU de consumo de 8 GB o menos, incluso en cuantizacion de 4 bits, para prototipos de generacion de texto en ruso.
+- Estudio de dinamicas de entrenamiento: la model card publica curvas de loss y metricas por paso, utiles para comparar tecnicas de optimizacion (Adaw, Flash Attention, DataLoader binario).
+- Base para modelos derivados de la familia Vexion: el proyecto planea versiones NANO, XL y dialogicas, por lo que este modelo puede servir como punto de partida o comparacion interna.
+- Evaluacion de tokenizadores y vocabularios rusos: el vocabulario de 40.960 tokens sobre CulturaX permite analizar cobertura y eficiencia en ruso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta métricas de entrenamiento (Train_Loss 2,58 / Val_Loss 2,53) y datos de dinámica de entrenamiento mediante gráficas, sin evaluaciones en MMLU, HumanEval, GSM8K ni conjuntos similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Train_Loss | 2,58 |
+| Val_Loss | 2,53 |
+| Total_Steps | 382.500 |
+| Tokens de preentrenamiento | 39.000 millones |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene ~345M parámetros; en fp32 ocupa aproximadamente 1,4 GB de pesos, y en fp16/bf16 alrededor de 0,7 GB, más el espacio para el contexto y las activaciones. Cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: el autor entrenó en una RTX 3060 Ti de 8 GB o una RTX 4060 Ti de 16 GB; para inferencia basta con GPUs de 4-8 GB de VRAM. GPUs de datacenter (A100, H100) no son necesarias.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores.
-- Opciones de despliegue: no es compatible con vLLM, TGI, llama.cpp ni Ollama de forma estándar, ya que no se puede cargar con `AutoModelForCausalLM`. El despliegue debe hacerse con los scripts propios del repositorio (`generate.py`, `generation.py`) en PyTorch con CUDA.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp16: aproximadamente 700 MB para los pesos (345M x 2 bytes) mas overhead de activaciones y cache KV; en la practica, menos de 2 GB.
+- En cuantizacion de 4 bits: aproximadamente 200-300 MB de pesos, aunque no hay cuantizaciones oficiales documentadas.
+- GPU recomendadas: cualquier GPU con 4 GB o mas; el propio autor entreno en RTX 3060 Ti 8 GB y RTX 4060 Ti 16 GB.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090, e incluso GPUs integradas con suficiente memoria.
+- Opciones de despliegue: al requerir `custom_code` y `trust_remote_code`, la integracion con vLLM, TGI o llama.cpp no esta documentada; la via directa es PyTorch con `transformers` y `trust_remote_code=True`. No hay GGUF publicado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Compatibilidad HF |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
 |---|---|---|---|---|---|
-| Vexion-gpt-medium-wpe | ~345M | 1024 | Ruso | Apache 2.0 | No (custom code) |
-| Vexion-gpt-wpe | 117M | 1024 | Ruso | Apache 2.0 | No (custom code) |
-| GPT-2 (OpenAI) | 124M-1.5B | 1024 | Ingles | MIT | Si (transformers) |
-| TinyLlama | 1.1B | 2048 | Multilingue | Apache 2.0 | Si (transformers) |
+| Vexion-gpt-medium-wpe | 345M | 1.024 | Ruso | Apache 2.0 | Modelo base, sin benchmarks publicados |
+| Vexion-gpt-wpe | 117M | 1.024 | Ruso | Apache 2.0 | Version menor de la misma familia |
+| GPT-2 medium | 355M | 1.024 | Ingles | MIT | Referencia clasica de tamano similar; no ruso |
+| RuGPT-3 Small | 125M | 2.048 | Ruso | Apache 2.0 | Alternativa rusa de Sber; tamano menor |
 
-La comparación con alternativas establecidas es limitada porque no se han publicado benchmarks del modelo. Frente a GPT-2, Vexion ofrece un tamaño intermedio y entrenamiento específico en ruso, pero carece de la compatibilidad ecosistémica de `transformers`. Frente a TinyLlama, es más pequeño y con menor contexto, aunque su licencia permisiva y su transparencia de entrenamiento lo hacen útil para fines educativos.
+La comparativa con modelos rusos de mayor escala (por ejemplo, los de la familia RuGPT-3) no es directa por diferencias de tamano y de datos de entrenamiento. No hay benchmarks publicados que permitan comparar calidad de generacion.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene conversaciones coherentes de múltiples turnos.
-- Contexto muy limitado (1024 tokens), insuficiente para documentos largos o conversaciones extensas.
-- Entrenado exclusivamente en ruso; su rendimiento en castellano u otros idiomas será previsiblemente muy pobre.
-- Riesgo elevado de alucinación y de generar texto incoherente, dado su tamaño reducido y ausencia de alineación.
-- Incompatibilidad con la librería `transformers`: no se puede cargar con `AutoModelForCausalLM`, lo que dificulta la integración en pipelines estándar y en herramientas de producción.
-- Sesgos potenciales heredados de CulturaX (corpus web ruso), sin documentación de mitigación.
-- Aunque la licencia Apache 2.0 permite uso comercial, la falta de benchmarks y de alineación desaconseja su uso en producción sin una evaluación exhaustiva previa.
-- El repositorio depende de scripts propios y de un `custom_code`; la estabilidad y el mantenimiento a largo plazo no están garantizados.
+- Es un modelo base sin ajuste instructivo: no sigue instrucciones ni mantiene dialogos de forma fiable.
+- Ventana de contexto de solo 1.024 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Entrenado exclusivamente en ruso; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion y de generar contenido sesgado propio de un modelo base entrenado sobre Common Crawl (CulturaX).
+- Requiere `trust_remote_code=True` por el uso de `custom_code`, lo que implica ejecutar codigo del autor; revisar el codigo antes de desplegar en produccion.
+- No hay cuantizaciones oficiales ni integracion documentada con servidores de inferencia estandar (vLLM, TGI, llama.cpp).
+- La model card indica que el entrenamiento del modelo Medium se interrumpio antes de lo previsto por limitaciones de tiempo, por lo que la calidad puede ser inferior a la esperada para su escala.
+- Licencia Apache 2.0 permite uso comercial, pero sin garantias del autor.
 
 ## Enlaces
 

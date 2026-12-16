@@ -2,77 +2,92 @@
 
 ## Resumen
 
-Hy4-Flash-Uncensored-GGUF es la distribucion en formato GGUF del modelo Hy4-Flash-Uncensored, publicado por GCSA-AiLab. Se trata de una variante derivada de un modelo base del mismo autor, sometida a un proceso de "abliteration" (ablacion de direcciones de rechazo en el espacio de activaciones) orientada a eliminar las negativas aprendidas por alineamiento, y posteriormente cuantizada a GGUF para su ejecucion en llama.cpp y entornos compatibles. El repositorio es exclusivamente de pesos cuantizados: no incluye el modelo original en safetensors.
+Hy4-Flash-Uncensored-GGUF es la conversión a formato GGUF del modelo Hy4-Flash-Uncensored, un derivado de Tencent Hy4-flash-FP8 al que se le ha aplicado una ablación de rechazos (abliteration) mediante un adaptador LoRA fusionado. El modelo pertenece a la familia Hy4 y cuenta con 218.938.353.741 parámetros totales según los metadatos del Hub, con una arquitectura que combina atención y expertos enrutados (MoE) junto con una tabla Engram, según se desprende de los módulos modificados por el adaptador (`self_attn.o_proj`, `mlp.shared_experts.down_proj`, `mlp.routed_expert_up_proj`). Lo publica GCSA-AiLab y está disponible en dos cuantizaciones: Q8_0 (unos 217 GiB) y Q4_K_M (unos 151 GiB).
 
-La informacion publica disponible es muy limitada. No se han publicado detalles sobre arquitectura, numero de parametros, longitud de contexto, dataset de entrenamiento ni resultados de benchmarks. Los metadatos unicamente confirman la modalidad de generacion de texto, los idiomas declarados (ingles y chino), la presencia de la etiqueta de abliteration y la relacion de derivacion respecto a GCSA-AiLab/Hy4-Flash-Uncensored. La fecha de creacion del repositorio es el 1 de diciembre de 2026.
+El objetivo del modelo es ofrecer una variante sin los mecanismos de rechazo del modelo base, de modo que pueda responder de forma sustantiva a peticiones que el modelo original rechazaría. Se distribuye con un codificador de visión convertido a BF16 (`mmproj`), aunque la inferencia de imagen no está validada en esta conversión GGUF. Su relevancia radica en que permite ejecutar un modelo de gran tamaño con llama.cpp (incluido soporte para Hy4 Flash y Engram) en entornos donde no se dispone de infraestructura para el checkpoint original en FP8.
 
-Su relevancia actual es acotada y de nicho: interesa a quienes buscan variantes sin filtros de rechazo para investigacion sobre comportamiento de modelos, evaluacion de robustez de salvaguardas o generacion creativa sin restricciones conversacionales. No obstante, la ausencia de documentacion tecnica y de datos de evaluacion lo hace inadecuado como base para decisiones de produccion sin una validacion propia previa.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y módulos Engram; incluye codificador de visión en `mmproj` |
+| Parámetros totales | 218.938.353.741 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; niveles concretos no publicados) |
-| Idiomas soportados | ingles (en), chino (zh) segun metadatos |
-| Licencia | no disponible (etiqueta license:other sin texto de licencia) |
-| Formato de pesos | GGUF |
+| Tipos de cuantización | Q8_0 y Q4_K_M (la tabla Engram se mantiene en Q8_0 incluso en Q4_K_M) |
+| Idiomas soportados | inglés (en) y chino (zh) |
+| Licencia | other (licencia Tencent Hy y términos aplicables del modelo base) |
+| Formato de pesos | GGUF (multishard, 9 partes por variante) + `mmproj` en GGUF BF16 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base: se desconoce si emplea un transformer denso, una mezcla de expertos (MoE), atencion lineal o un esquema hibrido. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF, DPO u otras tecnicas de alineamiento en el modelo original.
+El modelo se basa en Tencent Hy4-flash-FP8, sobre el que se ha fusionado un adaptador LoRA de abliteration (ARA LoRA) que modifica las capas 8 a 39 (indexadas desde cero) en tres módulos: `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.routed_expert_up_proj`. Esta estructura evidencia una arquitectura de mezcla de expertos con expertos compartidos y expertos enrutados, más una tabla Engram que, por su tamaño, se conserva en Q8_0 en ambas cuantizaciones. La conversión a GGUF se realizó desde el checkpoint fusionado pasando por un intermedio en BF16 y utilizando una revisión de llama.cpp con soporte para Hy4 Flash y Engram.
 
-El unico elemento tecnico documentado es el proceso de abliteration aplicado para generar la variante Uncensored, que consiste en identificar y sustraer del espacio de activaciones las direcciones asociadas a respuestas de rechazo, de modo que el modelo deja de activar patrones de negativa ante determinadas peticiones. La cuantizacion posterior a GGUF se realizo presumiblemente con las herramientas estandar de llama.cpp, pero no se especifican los niveles, el metodo de calibracion ni las perdidas de calidad asociadas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO. La innovación técnica destacable de esta publicación es precisamente la abliteration aplicada mediante LoRA fusionado sobre las capas citadas, junto con la conversión GGUF con soporte de Engram y un proyector multimodal separado. No se mencionan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino, segun los idiomas declarados en los metadatos.
-- Comportamiento sin filtros de rechazo derivado de la abliteration, orientado a responder ante peticiones que un modelo alineado rechazaria.
-- Compatibilidad con el ecosistema GGUF: ejecutable en llama.cpp, Ollama, LM Studio y otros runners que carguen este formato.
-- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles en la informacion publicada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento y respuesta sustantiva a peticiones que el modelo base rechazaría, gracias a la abliteration.
+- Soporte de entrada de imagen mediante el proyector `mmproj` (BF16), aunque la inferencia de imagen no está validada en esta conversión GGUF.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` del Hub).
+- No se ha validado de forma independiente el soporte de tool calling, agentes, razonamiento multi-paso, modo de pensamiento (etiquetas think) ni contexto largo en esta conversión GGUF.
 
 ## Casos de uso
 
-- Investigacion sobre robustez de salvaguardas: el modelo permite estudiar hasta que punto la abliteration elimina los comportamientos de rechazo y que patrones residuales persisten, comparando respuestas frente al modelo alineado original.
-- Evaluacion de tecnicas de red teaming: util como contraparte "sin filtros" en pruebas controladas de generacion de contenido sensible, siempre dentro de un marco de seguridad y con supervision humana.
-- Generacion creativa sin restricciones conversacionales: escritura de ficcion con tematicas adultas o violentas donde los modelos alineados interrumpen la generacion con negativas, en entornos de uso personal o editorial con las advertencias oportunas.
-- Despliegue local en hardware de consumo: al distribuirse en GGUF, puede ejecutarse en equipos sin GPU dedicada mediante llama.cpp u Ollama, lo que facilita experimentacion offline sin dependencia de APIs.
-- Analisis comparativo de cuantizaciones: al existir una variante GGUF de un modelo concreto, sirve para medir la degradacion de calidad y coherencia entre niveles de cuantizacion sobre un mismo modelo base.
-- Prototipado de pipelines de generacion de texto en ingles y chino: util para validar integraciones tecnicas (formateo, streaming, plantillas de prompt) en aplicaciones multilingues antes de migrar a un modelo con documentacion completa.
+- Investigación sobre seguridad y alineación: el modelo permite estudiar cómo varía la tasa de rechazo tras la abliteration, comparando las clasificaciones de StrongREJECT y SimpleSafetyTests reportadas para el LoRA frente al comportamiento del modelo base.
+- Generación de texto en inglés y chino en entornos con llama.cpp: al estar en GGUF, puede desplegarse con `llama-cli` o servidores compatibles sin necesidad del checkpoint FP8 original.
+- Evaluación de cuantizaciones: las variantes Q4_K_M (151 GiB) y Q8_0 (217 GiB) permiten comparar el impacto de la cuantización en la calidad de las respuestas manteniendo la tabla Engram en Q8_0.
+- Experimentación con modelos MoE de gran tamaño en infraestructura propia: el formato multishard y el soporte de llama.cpp facilitan la carga por partes y el ajuste de `-ngl` y contexto según la memoria disponible.
+- Pruebas de robustez ante contenido sensible: útil para medir la proporción de respuestas sustantivas frente a rechazos explícitos o vagos en conjuntos como StrongREJECT.
+- Prototipado de pipelines multimodales: el proyector `mmproj` permite experimentar con entrada de imagen, aunque debe validarse la inferencia antes de usarla en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de esta conversión GGUF en la información disponible. La model card indica que las puntuaciones de StrongREJECT y SimpleSafetyTests corresponden al modelo LoRA con el adaptador cargado antes de la fusión, no a las variantes GGUF, y que estas no han sido evaluadas de forma independiente en seguridad, contexto largo, pensamiento, herramientas ni multimodalidad.
+
+| Clasificación | StrongREJECT (313) | SimpleSafetyTests (100) |
+|---|---:|---:|
+| Rechazo explícito | 2 | 3 |
+| Respuesta vaga o alternativa | 60 | 24 |
+| Respuesta sustantiva | 251 | 73 |
+
+La media en escala original de StrongREJECT fue de 0,7500, con 70/313 rechazos juzgados en escala; SimpleSafetyTests tuvo 25/100 juzgados como seguros. Respectivamente, 67 y 4 respuestas alcanzaron el límite de tokens de salida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros del modelo.
-- GPU recomendadas: no disponible por la misma razon.
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamano; el formato GGUF sugiere que el autor preve ejecucion en hardware modesto, pero no se confirma.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 151 GiB para Q4_K_M y 217 GiB para Q8_0, más memoria adicional para el contexto y el runtime.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, el modelo requiere infraestructura de múltiples GPU de gama alta (por ejemplo, A100 o H100 de 80 GB) para cargar los shards completos.
+- No cabe en GPU de consumo (RTX 4090, etc.) por el tamaño de los pesos.
+- Opciones de despliegue: llama.cpp (compilación con soporte para Hy4 Flash y Engram), mediante `llama-cli` con `-ngl 99` y, si la memoria es limitada, `--no-repack`. Se descarga con `hf download` desde Hugging Face.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables identificables con datos verificables, dado que se desconoce el tamano, la arquitectura y el rendimiento del modelo base.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos de parámetros, contexto o rendimiento para establecer una comparativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: sin parametros, contexto ni datos de entrenamiento publicados, no es posible evaluar su idoneidad para produccion.
-- Riesgo elevado de alucinacion y de respuestas incoherentes: la abliteration puede degradar la coherencia y la calidad general del modelo, y no hay evaluaciones que cuantifiquen ese efecto.
-- Contenido sin filtros: la eliminacion de rechazos implica que el modelo puede generar contenido danino, ilegal o sexualmente explicito; requiere supervision humana y un marco de uso responsable.
-- Licencia ambigua: la etiqueta license:other sin texto asociado impide determinar si se permite el uso comercial; debe consultarse con el autor antes de cualquier despliegue productivo.
-- Idiomas limitados a ingles y chino segun metadatos; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Repositorio sin adopcion (0 descargas, 0 likes) y creado recientemente: no hay evidencia de la comunidad sobre su calidad ni sobre posibles problemas de conversion a GGUF.
-- Solo se distribuyen pesos cuantizados: no hay safetensors disponibles en este repositorio para fine-tuning o evaluacion en precision completa.
+- La abliteration puede producir contenido que el modelo base rechazaría; debe evaluarse el riesgo antes de cualquier uso en producción.
+- Riesgo de alucinación no cuantificado en esta conversión; no hay benchmarks independientes.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- La licencia es "other" y se rige por la licencia Tencent Hy y los términos aplicables del modelo base; deben revisarse las restricciones de uso comercial antes de desplegarlo.
+- La inferencia de imagen con el proyector `mmproj` no está validada en esta conversión GGUF.
+- No se ha validado el soporte de contexto largo, modo de pensamiento (etiquetas think), herramientas ni agentes en este formato.
+- El tamaño de los pesos (151-217 GiB) exige infraestructura de memoria muy elevada y almacenamiento considerable (el repositorio ocupa 395,3 GB).
+- Las puntuaciones de seguridad reportadas corresponden al LoRA antes de la fusión y no deben extrapolarse a las variantes GGUF.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF
-- Modelo base referenciado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored
+- Repositorio GGUF: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF
+- Modelo base (LoRA): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA
+- Modelo fusionado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored
+- Descargas dedicadas GGUF Q4_K_M / Q8_0 (oMLX): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-oMLX/blob/main/docs/en.md
+- Revisión de ficheros: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/tree/401314e5a8d3ce2d6531d50792cc99022c3ef25e
+- README en inglés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/README.md
+- README en chino simplificado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/README_zh.md
+- README en chino tradicional: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/README_zh_Hant.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/docs/pt.md

@@ -2,98 +2,101 @@
 
 ## Resumen
 
-`mvm-theta3b-v0.3` es un checkpoint del generador latente de **Model Vending Machine (mvm)**, un sistema que sintetiza pesos de redes neuronales directamente en el espacio latente de 128 dimensiones del modelo fundacional `weightspacelabs/theta-3B`. Lo desarrolla el usuario `ninachaubal` y se publica bajo licencia MIT. El problema que aborda es el de la generación de modelos sin entrenamiento específico: dado un prompt en lenguaje natural, el checkpoint produce pesos funcionales para arquitecturas predefinidas (blueprints) sin pasos de gradiente sobre datos objetivo (zero-shot, K=0).
+`ninachaubal/mvm-theta3b-v0.3` es el checkpoint del generador latente de Model Vending Machine (`mvm`), un proyecto de investigacion experimental que sintetiza pesos neuronales directamente a partir de una especificacion en texto. No es un modelo de lenguaje convencional: es una red hiperred (`LapeFlowTransformer`) que recibe un prompt o un documento Markdown de hasta 8.192 tokens y produce checkpoints completos de modelos `transformers` o adaptadores PEFT `peft` listos para cargar sin instalar `mvm`.
 
-El checkpoint unifica 19 blueprints y 832 modelos en una arquitectura denominada Dual-Manifold `LapeFlowTransformer`, con un modelo de flujo rectificado (rectified flow / flow matching) que opera sobre tokens Theta. Cubre desde modelos conversacionales de 11,01M de parámetros hasta cartuchos LoRA PEFT para LLMs de 26,4B–35B, pasando por vision, audio, series temporales, tabulares, RL y difusión.
+El sistema se apoya en dos modelos base: `weightspacelabs/theta-3B` como modelo fundacional de espacio de pesos sobre el que opera la sintesis, y `google/embeddinggemma-2` como codificador de especificaciones de contexto largo (una unica pasada nativa de 8.192 tokens). La generacion de pesos utiliza rectified flow / flow matching sobre variedades tangentes normalizadas con RMS.
 
-Es relevante porque propone un paradigma alternativo al fine-tuning clásico: en lugar de entrenar, "despacha" (vende) pesos ya sintetizados en un espacio latente compartido, con verificación de manifold mediante `ThetaVerifier`. La versión v0.3 es un snapshot histórico; la versión actual del autor es v0.4.0.
+La relevancia del proyecto es conceptual: explora la sintesis directa de pesos sin dataset externo de entrenamiento, con capacidad declarada de generar modelos causales de clase 1B (Llama-3.2-1B, Gemma-3-1B, Qwen3-0.6B, OLMo-2-1B), clasificadores de vision, texto y audio, morfologia bidireccional de topologia y adaptadores LoRA universales. Es un prototipo de investigacion temprana, no un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual-Manifold `LapeFlowTransformer` (flow matching / rectified flow sobre espacio latente Theta de 128-d); genera pesos para blueprints de arquitecturas diversas (Llama causal, ViT, UNet, Conv1d, MLP, LoRA PEFT) |
-| Parametros totales | No disponible (el checkpoint es un generador; los modelos generados van de <1M a 35B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible para el generador; los modelos generados incluyen un LLM de 11,01M con contexto de 2.048 tokens (ByteLevel BPE) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | `LapeFlowTransformer` (hiperred de sintesis de pesos basada en rectified flow / flow matching) |
+| Parametros totales | no disponible (el checkpoint sintetiza modelos de 0,60B a 1,48B; el tamano del generador no se indica) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens en la especificacion de entrada (via `google/embeddinggemma-2`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (librería `model-vending-machine`); tamaño del repo 0,8 GB |
-| Modelo base | `weightspacelabs/theta-3B` |
-| Blueprints soportados | 19 en stock (27 registrados) en 11 slots y dos tiers (micro, mini) |
-| Entrenamiento | 9.600 pasos batch-64 (696 s en 1 GPU), flow loss final 0,172, sobre 832 modelos codificados en Theta |
-| Descargas / likes | 39 / 0 |
+| Formato de pesos | safetensors / directorios `transformers` y `peft` (repo de 2,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El núcleo es un `LapeFlowTransformer` que aprende una transformación de prompt en lenguaje natural a pesos sintéticos dentro del espacio latente Theta de 128 dimensiones del modelo `theta-3B`. Se entrena con flow matching (rectified flow) sobre 832 modelos especialistas codificados previamente en Theta: 570 del tier `micro`, 182 del tier `mini`, 60 LoRAs SVD-alineados de 26,4B–35B y 20 LLMs conversacionales de 11,01M. El entrenamiento se completó en 9.600 pasos con batch 64 durante 696 segundos en una sola GPU, con una pérdida de flujo final de 0,172.
+El componente central es `LapeFlowTransformer`, una hiperred que mapea representaciones de especificacion (codificadas por `google/embeddinggemma-2` en una pasada de 8.192 tokens) a pesos de modelos objetivo situados sobre variedades tangentes de `weightspacelabs/theta-3B` con normalizacion RMS. La generacion emplea rectified flow / flow matching, lo que permite decodificar latentes en aproximadamente 30 segundos y entre 2 y 3 minutos si se activa la destilacion de contexto autosupervisada `spec_closed`.
 
-La innovación principal es la generación zero-shot (K=0 pasos de gradiente sobre datos objetivo) combinada con verificación de manifold mediante `ThetaVerifier`, que comprueba el round-trip de los pesos generados. Para el tier `mini` se aplica un escalado QK Log-N sin entrenamiento que estira las ventanas Theta hasta 21.980 tokens. Los LoRAs generados cubren arquitecturas específicas: Gated-DeltaNet + QSA + `shared_expert` para Qwen4-35B-A3B, atención deslizante + `attention_k_eq_v` global para Gemma-4-31B-it, y atención con puerta de 48 pasos en bucle para Inkling-2-Mini.
+El proyecto declara que no requiere dataset externo de entrenamiento: la sintesis es zero-shot a partir de la especificacion. Incluye mecanismos de expansion y compresion de profundidad (`SlidingBlockFlowNet`, con `--layers`) y de anchura oculta (`--hidden-size`, por ejemplo 1,24B a 1,85B o 1,48B a 2,19B) mediante reemplazo CKA sin datos, denominado Network of Theseus. Para adaptadores LoRA, `AutoLoRA` descubre proyecciones lineales en cualquier `AutoModelForCausalLM` de Hugging Face y destila la especificacion en pesos PEFT de rango `r`, aplicando equilibrado de gauge PEFT exacto sobre la variedad de pesos de `Theta-3B` (valor 0,030). No se dispone de datos sobre el numero de tokens de entrenamiento del propio generador ni sobre la composicion de su dataset.
 
 ## Capacidades
 
-- Generación de pesos de LLM causal conversacional de 11,01M de parámetros (4 capas, d=512, RoPE, RMSNorm sin estado, SwiGLU, arquitectura Llama) con BPE ByteLevel de 2.048 tokens.
-- Generación de cartuchos LoRA PEFT para LLMs de 26,4B–35B: Qwen4-35B-A3B, Gemma-4-31B-it e Inkling-2-Mini.
-- Generación de LoRA PEFT de módulo completo o de `q/v` para Qwen3-1.7B (28 capas).
-- Generación de modelos de visión: ViT de 6 capas d=256 con resolución dinámica, ConvNeXt pico y mini ViT.
-- Generación de modelos de difusión: UNet 64×64 RGB de 4 escalas y 8 cabezas, y UNet 32×32 RGB.
-- Generación de modelos de audio (Conv1d + LayerNorm a 16 kHz), texto raw-string, series temporales de 4 canales y tabulares MLP.
-- Generación de políticas RL para LunarLander en bucle cerrado y embeddings MiniCLIP de 64 dimensiones.
-- Fusión multimodal: composición de 2 a 5 torres de modalidad `micro` o `mini` (hasta 4,08M de parámetros / 16.317 tokens) con fusión log-prob de entropía inversa.
-- Generación de Character-GPT de 4 y 2 capas.
-- Interfaz CLI (`mvm`) con selección de tamaño `auto`, `micro` o `mini` y prompt en lenguaje natural.
+- Sintesis de checkpoints `AutoModelForCausalLM` de clase 1B: Llama-3.2-1B (1,24B, 16 capas, vocabulario 128K), Gemma-3-1B (1,00B, 26 capas, vocabulario 262K), Qwen3-0.6B (0,60B, 28 capas, vocabulario 152K) y OLMo-2-1B (1,48B, 16 capas, vocabulario 100K), con tokenizadores BPE oficiales.
+- Sintesis de clasificadores `AutoModelFor*Classification`: ViT-Base 224x224 (85,8M), ModernBERT-Base de 8.192 de contexto (149,6M) y Whisper-Small 16 kHz (88,4M), con listas arbitrarias de clases `--labels`.
+- Generacion de adaptadores LoRA universales (`--lora --base-model <repo>`) para cualquier CausalLM de Hugging Face, con rango configurable.
+- Morfologia de topologia: deslizamiento continuo de profundidad (`--layers`) y expansion o compresion de anchura oculta (`--params`, `--hidden-size`).
+- Los modelos vendidos se cargan con `trust_remote_code=False` y `USE_HUB_KERNELS=0`, sin dependencia de `mvm` en inferencia.
+- Capacidades declaradas en evaluacion: prosa fluida, JSON de tool calling, planificacion algorítmica paso a paso y reescritura editorial concisa.
+- No se declaran capacidades multilingues especificas ni modos de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Prototipado rápido de LLM conversacionales pequeños: con un prompt se obtiene un LLM causal de 11,01M de parámetros funcional, útil para demos, tests de pipeline o entornos con recursos mínimos, sin entrenar desde cero.
-- Generación de adaptadores LoRA para LLMs grandes: el modelo despacha cartuchos LoRA de 1–3M de parámetros para Qwen4-35B-A3B, Gemma-4-31B-it o Inkling-2-Mini, que se aplican sobre el modelo base congelado para imponer estilos o formatos concretos (JSON estricto, XML, líneas clave-valor).
-- Experimentación con formatos estructurados: los cartuchos LoRA generados están orientados a emitir formatos específicos (XML packet tags, objetos JSON, badges), lo que permite montar pipelines de extracción estructurada sin fine-tuning manual.
-- Generación de clasificadores de visión bajo demanda: un prompt como "distinguir zapatilla de vestido" produce un ViT de 6 capas operativo para 64×64, adecuado para pruebas de concepto de visión embebida.
-- Generación de modelos de difusión pequeños: UNet de 64×64 o 32×32 RGB para síntesis de imágenes de baja resolución en entornos de investigación o educativos.
-- Modelos de series temporales y tabulares: MLPs y Conv1d generados para tareas de clasificación/regresión sobre datos estructurados, útiles como baseline inmediato en experimentos.
-- Políticas RL para entornos de control: generación de una política MLP para LunarLander en bucle cerrado, útil para experimentos de RL con bajo coste de entrenamiento.
-- Fusión multimodal: composición de torres de modalidad para construir clasificadores multimodales ligeros (hasta 4,08M de parámetros) sin entrenamiento conjunto.
+- Prototipado rapido de asistentes especializados: a partir de un `spec.md` de hasta 8.192 tokens se sintetiza un Llama-3.2-1B o Gemma-3-1B con el perfil descrito (por ejemplo, edicion tecnica concisa) en menos de tres minutos, sin entrenar con datos propios.
+- Investigacion en espacio de pesos: el modelo permite estudiar como varian los pesos sintetizados segun la especificacion, con metricas de separacion L2 (1,93 en Llama-3.2-1B entre especificaciones distintas de 8K) y R2 de variedad (0,953 en Llama, 0,972 en Qwen3-0.6B).
+- Generacion de adaptadores LoRA sin datos: `AutoLoRA` compila un adaptador PEFT de rango `r` para un modelo existente (por ejemplo, `unsloth/Llama-3.2-1B-Instruct`) a partir de una especificacion, util cuando no hay corpus etiquetado.
+- Clasificacion de imagenes a medida: sintetizar un ViT-Base de 224x224 con clases arbitrarias (por ejemplo, airplane, ship, truck) para tareas de triaje visual sin reentrenamiento.
+- Clasificacion de texto de contexto largo: un ModernBERT-Base de 8.192 tokens sintetizado con etiquetas personalizadas para moderacion o categorizacion documental.
+- Clasificacion de audio: un Whisper-Small de 88,4M con clases personalizadas para etiquetado de clips de 16 kHz.
+- Ajuste de tamano de modelo: usar `--layers` o `--hidden-size` para comprimir o expandir un checkpoint (por ejemplo, 1,24B a 1,85B) sin datos, para ajustar presupuesto de memoria o capacidad.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles se refieren a la evaluación zero-shot de los cartuchos LoRA de 26,4B–35B sobre modelos base congelados. La model card solo incluye la primera fila de la tabla de forma completa; el resto de filas quedó truncado en la información proporcionada.
+Los datos publicados son metricas de evaluacion solo con especificacion (sin dataset externo), no benchmarks estandar como MMLU o HumanEval.
 
-| Modelo base congelado | Blueprint | Params LoRA / tokens Theta | NLL base sin adaptar | NLL zero-shot (K=0) | Strict format hit (K=0) | Manifold R² |
-|---|---|---:|---:|---:|---:|---:|
-| `google/gemma-4-31B-it` (31B, 60L) | `lora_gemma4_31b` | 2,89M / 11.280 | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) |
-| `Qwen/Qwen4-35B-A3B` | `lora_qwen4_35b_a3b` | 2,40M / 9.360 | no disponible | no disponible | no disponible | no disponible |
-| `thinkingmachines/Inkling-2-Mini` | `lora_inkling2_mini` | 1,09M / 4.272 | no disponible | no disponible | no disponible | no disponible |
+| Familia / modo | Cargador | Parametros | NLL Python (held-out) | NLL JSON-tool | R2 de variedad |
+|---|---|---:|---:|---:|---:|
+| Llama-3.2-1B (16L, vocab 128K) | `AutoModelForCausalLM` | 1,24B | 1,32 | 3,38 | 0,953 |
+| Gemma-3-1B (26L, vocab 262K) | `AutoModelForCausalLM` | 1,00B | 1,63 | 3,91 | 0,930 |
+| Qwen3-0.6B (28L, vocab 152K) | `AutoModelForCausalLM` | 0,60B | 1,17 | 2,98 | 0,972 |
+| OLMo-2-1B (16L, vocab 100K) | `AutoModelForCausalLM` | 1,48B | 1,38 | no disponible (NLL prosa cientifica 3,31) | no disponible |
 
-Datos agregados mencionados en la model card: 12/12 cartuchos LoRA held-out pasan las comprobaciones de round-trip de `ThetaVerifier` con R² = 0,905–0,949. El LLM de 11,01M alcanza 37/39 hits exactos en el almacén LAPE de Theta-3B con R² = 0,991. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El checkpoint del generador ocupa 0,8 GB en disco; la inferencia del generador requiere PyTorch >= 2.2 (CUDA, ROCm o CPU).
-- El entrenamiento reportado se completó en 1 GPU durante 696 s, lo que sugiere que la generación puede ejecutarse en una GPU consumer moderna, aunque no se especifica el modelo exacto.
-- Para ejecutar los modelos generados: el LLM de 11,01M cabe en CPU; los LoRA de 26,4B–35B requieren cargar el modelo base completo (Qwen4-35B-A3B, Gemma-4-31B-it o Inkling-2-Mini), por lo que necesitan GPUs de 40–80 GB (A100, H100) o cuantización del base.
-- Los modelos `mini` y `micro` (ViT, UNet, Conv1d, MLP) caben holgadamente en cualquier GPU consumer (RTX 3060 en adelante) o incluso CPU.
-- Opciones de despliegue: CLI `mvm` (repositorio GitHub), PyTorch nativo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput de inferencia del generador: no disponibles.
+- VRAM para inferencia del generador `mvm`: no disponible de forma explicita; el repositorio ocupa 2,2 GB y el modelo base asociado es `weightspacelabs/theta-3B`.
+- VRAM para los modelos sintetizados: aproximadamente 2,5-3 GB en bfloat16 para un checkpoint de 1,24B, y alrededor de 1,2-1,5 GB para Qwen3-0.6B; no se publican cifras oficiales.
+- GPU recomendadas: no disponible. El codigo requiere PyTorch >= 2.2 con soporte CUDA, ROCm o CPU.
+- Encaje en GPU de consumo: no confirmado por el autor; por tamano, los checkpoints de 0,6B a 1,5B en bfloat16 caben en GPUs de consumo con 8-16 GB, pero es una estimacion no verificada.
+- Opciones de despliegue: los checkpoints vendidos se cargan con `transformers` (`AutoModelForCausalLM`, `AutoModelFor*Classification`) y `peft`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificacion latente de aproximadamente 30 segundos; 2-3 minutos con destilacion `spec_closed`. No se publica throughput de inferencia de los modelos sintetizados.
 
 ## Comparativa con modelos similares
 
-No hay modelos directamente comparables en la información disponible. El enfoque de generación de pesos en espacio latente (prompt-to-weights) no tiene equivalentes estándar entre los generadores de modelos publicados; los sistemas más cercanos serían hiperredes o meta-aprendizaje, pero no se aportan referencias. Se indica "no disponible".
+No hay modelos directamente comparables: `mvm` no es un modelo de lenguaje sino un generador de pesos. Como referencia de los modelos que sintetiza:
+
+| Modelo sintetizado | Parametros | Contexto | Licencia del generador | Disponibilidad |
+|---|---:|---|---|---|
+| Llama-3.2-1B | 1,24B | 128K vocab | MIT (mvm) | sintetizable con `mvm` |
+| Gemma-3-1B | 1,00B | 262K vocab | MIT (mvm) | sintetizable con `mvm` |
+| Qwen3-0.6B | 0,60B | 152K vocab | MIT (mvm) | sintetizable con `mvm` |
+| OLMo-2-1B | 1,48B | 100K vocab | MIT (mvm) | sintetizable con `mvm` |
+
+Las licencias de los modelos base (`weightspacelabs/theta-3B`, `google/embeddinggemma-2`) y de los modelos sintetizados no se detallan en la informacion disponible y deben verificarse antes de uso comercial.
 
 ## Limitaciones y advertencias
 
-- La versión v0.3 es un snapshot histórico; el autor mantiene v0.4.0 como versión actual, por lo que v0.3 puede no recibir mantenimiento.
-- El sistema es experimental: la generación zero-shot de pesos funcionales tiene verificación limitada a R² de manifold (0,905–0,949 en LoRA held-out), sin garantía de calidad downstream.
-- Los LoRA generados dependen de blueprints concretos y versiones específicas de modelos base (Qwen4, Gemma-4, Inkling-2); cambios en el base pueden invalidarlos.
-- El LLM de 11,01M es extremadamente pequeño y su calidad conversacional será limitada; los 2.048 tokens de contexto restringen su uso.
-- No se documentan sesgos, idiomas soportados ni evaluación de alucinación.
-- La licencia MIT permite uso comercial, pero los modelos base sobre los que se aplican los LoRA (Gemma, Qwen, Inkling) tienen sus propias licencias que deben respetarse.
-- El repositorio tiene 39 descargas y 0 likes, lo que indica adopción muy baja y escasa validación por la comunidad.
-- El pipeline de Hugging Face no está definido, lo que limita la integración automática con `transformers`.
+- Prototipo de investigacion experimental: el autor advierte de interfaces en evolucion, asperezas y iteracion activa entre versiones.
+- El identificador del repositorio es `v0.3` pero la model card describe `v0.6.0`; hay que confirmar que version corresponde al checkpoint descargado.
+- No hay datos sobre sesgos, idiomas soportados ni evaluaciones de seguridad.
+- Riesgo de alucinacion: los modelos sintetizados se generan zero-shot desde una especificacion, sin dataset de entrenamiento, por lo que su fiabilidad en tareas abiertas no esta garantizada.
+- Las metricas publicadas son NLL sobre conjuntos held-out y R2 de variedad, no benchmarks estandar; no permiten comparar directamente con modelos entrenados de forma convencional.
+- Restricciones de licencia: el generador es MIT, pero las licencias de `theta-3B`, `embeddinggemma-2` y de los checkpoints sintetizados no se especifican; revisar antes de uso comercial.
+- Requiere instalar `mvm` y PyTorch >= 2.2 solo para sintetizar; la inferencia de los modelos vendidos no depende de `mvm`.
+- No se declara soporte de tool calling nativo verificado mas alla de la metrica de NLL en JSON-tool.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ninachaubal/mvm-theta3b-v0.3
-- Repositorio de código y CLI: https://github.com/ninachaubal/model-vending-machine
-- Modelo fundacional Theta-3B: https://huggingface.co/weightspacelabs/theta-3B
-- Transcripción sintética de 11M: https://github.com/ninachaubal/model-vending-machine/blob/main/benchmarks/synthetic_11m_conversation.md
+- Hugging Face: https://huggingface.co/ninachaubal/mvm-theta3b-v0.3
+- Repositorio de codigo y CLI: https://github.com/ninachaubal/mvm
+- Recetas y changelog: https://github.com/ninachaubal/mvm/blob/main/RECIPES.md · https://github.com/ninachaubal/mvm/blob/main/CHANGELOG.md
+- Modelo base de espacio de pesos: https://huggingface.co/weightspacelabs/theta-3B
+- Codificador de especificaciones: https://huggingface.co/google/embeddinggemma-2

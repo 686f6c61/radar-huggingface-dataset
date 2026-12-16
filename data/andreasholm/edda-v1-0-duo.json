@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "AndreasHolm/edda-v1.0-duo",
+  "slug": "andreasholm-edda-v1-0-duo",
+  "author": "AndreasHolm",
+  "url": "https://huggingface.co/AndreasHolm/edda-v1.0-duo",
+  "created_at": "2026-12-16T01:40:08.000Z",
+  "updated_at": "2026-12-16T01:40:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "da"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "edda_duo",
+    "automatic-speech-recognition",
+    "whisper",
+    "danish",
+    "speech-recognition",
+    "ensemble",
+    "custom_code",
+    "da",
+    "base_model:openai/whisper-large-v3",
+    "base_model:finetune:openai/whisper-large-v3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2352368640,
+  "parameters_human": "2.35B",
+  "storage_bytes": 4704967576,
+  "storage_human": "4.7 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3, openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

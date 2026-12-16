@@ -2,93 +2,108 @@
 
 ## Resumen
 
-Jspace-omni-lenses es una coleccion de lentes jacobianas (Jacobian lenses, formato `jlens`) publicada por el usuario debanshd. No es un modelo generativo al uso: se trata de artefactos de interpretabilidad mecanistica que permiten proyectar activaciones intermedias de un modelo hacia su capa final, de modo que se pueda leer que "piensa" el modelo en cada capa. Las lentes se han ajustado sobre la parte generadora de texto (el "thinker") de tres modelos omni de audio de la familia Qwen: Qwen2.5-Omni-3B, Qwen2.5-Omni-7B y Qwen3-Omni-30B-A3B-Instruct.
+`debanshd/jspace-omni-lenses` no es un modelo generativo, sino un repositorio de artefactos de interpretabilidad: lentes jacobianas (J-lenses, R-lens y J++ lens) ajustadas sobre la parte generadora de texto ("thinker") de tres modelos omni de Qwen: Qwen2.5-Omni-3B, Qwen2.5-Omni-7B y Qwen3-Omni-30B-A3B-Instruct. Las lentes permiten proyectar activaciones intermedias al espacio de vocabulario para inspeccionar qué representaciones internas están "listas para escribirse" en cada capa, una técnica de análisis de mecanismos ampliamente usada en interpretabilidad de transformers.
 
-El ajuste se realizo con la libreria `jlens.fit` sobre el corpus WikiText-103 en su version cruda (`Salesforce/wikitext`, revision `b08601e0`), replicando la configuracion de las lentes de Neuronpedia: promedio del jacobiano desde cada capa fuente hasta la capa final, prompts de 128 tokens y exclusion de las posiciones anteriores a la 16. Cada carpeta de modelo contiene un `lens.pt` y un `meta.json` con la revision fijada del modelo, el corpus y su sha256, el numero de prompts, los hiperparametros, el tiempo de ajuste y un informe de lectura.
+El repositorio incluye lentes en formato `jlens` (media del jacobiano de cada capa fuente a la capa final, con prompts de 128 tokens sobre WikiText-103 y posiciones anteriores a 16 excluidas), además de un par R-lens y J++ lens para Qwen2.5-Omni-7B en el formato del harness `safety-research/jpp_lens` (8 expertos k-means por capa, sumas jacobianas mediante el backward pass de LRP). El autor reporta métricas de readout (recall@10 y probe-swap top-1) que muestran mejoras sustanciales del J++ lens frente a logit lens y J-lens estándar.
 
-La relevancia de esta publicacion es doble. Por un lado, ofrece material de interpretabilidad listo para usar sobre modelos omni multimodales, un terreno donde las herramientas de analisis son escasas. Por otro, esta explicitamente orientada a los experimentos de audio "jspace-horizons", lo que la vincula a una linea de investigacion concreta sobre el espacio latente de modelos de audio. El repositorio ocupa 2,8 GB y se distribuye bajo licencia Apache 2.0.
+Es relevante ahora porque las lentes jacobianas se han consolidado como una herramienta práctica para auditar el espacio de trabajo residual de modelos multimodales, y este repositorio ofrece artefactos listos para usar sobre modelos omni de Qwen, además de evidencia cuantitativa de que el filtrado jacobiano (J++) mejora la fidelidad del readout.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lentes jacobianas (artefactos de interpretabilidad), no un modelo generativo; se aplican sobre la parte "thinker" de modelos Qwen omni |
-| Parametros totales | No aplica (los modelos base van de 3B a 30B-A3B); el artefacto son tensores de lentes |
-| Parametros activos | No aplica al artefacto; el modelo base Qwen3-Omni-30B-A3B-Instruct es MoE con 3B activos |
-| Longitud de contexto | No disponible (depende del modelo base; el ajuste uso prompts de 128 tokens) |
+| Arquitectura | Artefactos de interpretabilidad (lentes jacobianas) sobre el "thinker" de modelos Qwen omni |
+| Parametros totales | No aplica (el repo pesa 8.3 GB; las lentes heredan el tamaño de los modelos base) |
+| Parametros activos | No disponible (los modelos base son Qwen2.5-Omni-3B, 7B y Qwen3-Omni-30B-A3B) |
+| Longitud de contexto | No disponible (prompts de ajuste de 128 tokens) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `lens.pt` (PyTorch) y `meta.json` por modelo |
+| Formato de pesos | `lens.pt` + `meta.json` (formato `jlens`); `omni7b_rlens_n64.pt` y `omni7b_jpp_n64.pt` (formato del harness `jpp_lens`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un transformer entrenado de forma convencional, sino un conjunto de lentes jacobianas. Para cada capa fuente se calcula el jacobiano medio de la transformacion que lleva las activaciones de esa capa hasta la capa final del modelo, promediado sobre un conjunto de prompts. El resultado es una matriz que permite aproximar la representacion final que el modelo produciria a partir de un estado intermedio, lo que facilita el analisis de circuitos y de la evolucion de la representacion capa a capa.
+Las lentes se ajustan con `jlens.fit` sobre WikiText-103 en bruto (`Salesforce/wikitext`, revisión `b08601e0`), siguiendo los ajustes de las lentes de Neuronpedia: media del jacobiano desde cada capa fuente hasta la capa final, prompts de 128 tokens y exclusión de las posiciones anteriores a 16. Cada carpeta de modelo contiene `lens.pt` y `meta.json` con la revisión fijada del modelo, el corpus y su sha256, el número de prompts, los ajustes, el tiempo de ajuste y un informe de readout.
 
-El ajuste se realizo con `jlens.fit` sobre WikiText-103 crudo (`Salesforce/wikitext`, revision `b08601e0`), con prompts de 128 tokens y descartando las posiciones anteriores a la 16, siguiendo la configuracion de las lentes de Neuronpedia. Los modelos base son Qwen2.5-Omni-3B, Qwen2.5-Omni-7B y Qwen3-Omni-30B-A3B-Instruct; las lentes se ajustan sobre la parte encargada de generar texto ("thinker") de estos modelos omni de audio. El `meta.json` de cada carpeta documenta la revision fijada del modelo, el sha256 del corpus, el numero de prompts, los hiperparametros, el tiempo de ajuste y un informe de lectura. No se especifica el numero exacto de prompts ni el tiempo de ajuste en la informacion disponible.
+Para Qwen2.5-Omni-7B se añaden un R-lens y un J++ lens en `Qwen2.5-Omni-7B/jpp_n64/`, ajustados con la receta de Ayonrinde & Lindsey ("J++ Lens: Jacobian Filtering Enables More Faithful Workspace Lenses", 2026) en el harness `safety-research/jpp_lens` (commit `d7efc0d`): 8 expertos k-means por capa con router entrenado sobre 1000 prompts, sumas jacobianas a través del backward pass de LRP sobre 64 prompts de WikiText-103 de 128 tokens, y pesos de experto ajustados en el split `fit:0` de los ítems de readout del harness. Existe además una variante ajustada hasta convergencia (`jpp_conv550/`) con bloques de 25 prompts hasta cumplir la regla de convergencia de Neuronpedia (máximo 1000), que se detuvo en 550 prompts.
 
 ## Capacidades
 
-- Lectura de representaciones intermedias: permite proyectar activaciones de capas internas hacia la capa final para inspeccionar que informacion esta disponible en cada punto de la red.
-- Analisis capa a capa: facilita el estudio de la evolucion de la representacion en el "thinker" de modelos omni de audio.
-- Compatibilidad con tres modelos base de distinto tamano: 3B, 7B y 30B-A3B, lo que permite comparaciones entre escalas y entre arquitecturas densas y MoE.
-- Soporte para experimentos de audio: las lentes se ajustaron expresamente para los experimentos "jspace-horizons" de audio.
-- Metadatos reproducibles: cada lente incluye revision del modelo, hash del corpus, numero de prompts e hiperparametros, lo que permite replicar el ajuste.
-- No incluye generacion de texto, tool calling, agentes ni capacidades multimodales propias; esas capacidades pertenecen a los modelos base sobre los que se aplican las lentes.
+- Proyección de activaciones intermedias al espacio de vocabulario para inspeccionar representaciones latentes en cada capa.
+- Readout fiel de tokens y conceptos en el espacio de trabajo residual del "thinker" de modelos omni.
+- Evaluación de fidelidad mediante recall@10 (mejor de siete capas) y probe-swap top-1 sobre ítems held-out.
+- Soporte de dos formatos: `jlens` (`lens.pt`) y formato del harness `jpp_lens` (cargable con `workspace_lens.utils.load_lens_file`).
+- Aplicable a tres modelos base de distinto tamaño (3B, 7B y 30B-A3B).
+- No es un modelo generativo: no realiza generación de texto, tool calling ni razonamiento por sí mismo.
 
 ## Casos de uso
 
-- Interpretabilidad mecanistica de modelos omni: aplicar la lente de Qwen2.5-Omni-3B para estudiar en que capas el "thinker" codifica informacion linguistica frente a informacion acustica, aprovechando que el artefacto se ajusto sobre la parte de generacion de texto.
-- Analisis de circuitos en produccion de investigacion: usar `lens.pt` para leer estados intermedios durante la inferencia y detectar representaciones espurias antes de que afecten a la salida, integrandolo en un pipeline de analisis con PyTorch.
-- Comparacion entre escalas: aplicar las lentes de 3B, 7B y 30B-A3B al mismo conjunto de prompts para medir como cambia la estructura de la representacion con el tamano y con la arquitectura MoE frente a densa.
-- Reproduccion de experimentos: el `meta.json` con revision fijada, sha256 del corpus y numero de prompts permite reconstruir exactamente el ajuste y validar resultados de terceros.
-- Investigacion en audio "jspace-horizons": las lentes estan disenadas para los experimentos de audio de ese proyecto, por lo que sirven como base para estudiar el espacio latente de modelos omni en tareas de audio.
-- Docencia y divulgacion: usar las lentes para visualizar como un modelo omni transforma una representacion intermedia en la prediccion final, con material reproducible y de licencia permisiva.
-- Auditoria de sesgos: inspeccionar activaciones intermedias en busca de representaciones asociadas a atributos sensibles, aunque esta aplicacion requiere validacion adicional no cubierta por la model card.
+- Auditoría de representaciones internas: cargar `lens.pt` sobre Qwen2.5-Omni-3B/7B para inspeccionar qué tokens son recuperables desde capas intermedias durante la generación, útil para depurar comportamientos anómalos.
+- Investigación en interpretabilidad mecanicista: comparar J-lens, R-lens y J++ lens sobre el mismo modelo para medir el efecto del filtrado jacobiano en la fidelidad del readout.
+- Detección de conceptos latentes: usar el readout con recall@10 para identificar conceptos que el modelo "piensa" pero no verbaliza, como paso previo a análisis de seguridad.
+- Validación de recetas de ajuste de lentes: reproducir el pipeline de `safety-research/jpp_lens` y verificar los números publicados (recall@10 de 48.2 % para J++ frente a 18.9 % de logit lens).
+- Análisis de convergencia: usar `jpp_conv550/convergence.csv` para estudiar cómo evoluciona la lente con bloques de 25 prompts y calibrar presupuestos de cómputo.
+- Experimentos de audio (jspace-horizons): integrar las lentes en los experimentos para los que fueron ajustadas, analizando la parte "thinker" de modelos omni en tareas de audio.
+- Benchmarking metodológico: emplear los ítems de readout y el probe-swap como referencia para comparar nuevas técnicas de lentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de las lentes (por ejemplo, fidelidad de la reconstruccion o correlacion con la capa final) ni comparaciones con otras lentes.
+Resultados de readout del J++ lens de 64 prompts sobre 273 ítems held-out (mejor de siete capas):
+
+| Lente | recall@10 (%) | probe-swap top-1 |
+|---|---|---|
+| logit lens | 18.9 | 2/51 |
+| J-lens, 250 prompts (`lens.pt`) | 35.4 | 18/51 |
+| J-lens, 500 prompts (`n500/lens.pt`) | 35.5 | 20/51 |
+| R-lens, 64 prompts | 39.0 | 15/51 |
+| J++ lens, 64 prompts | 48.2 | 18/51 |
+
+Resultados de la variante ajustada a convergencia (550 prompts), sobre 275 ítems held-out:
+
+| Lente | recall@10 (%) | probe-swap top-1 |
+|---|---|---|
+| logit lens | 17.4 | 2/51 |
+| J-lens, 250 prompts | 34.2 | 18/51 |
+| J-lens, 500 prompts | 34.1 | 19/51 |
+| R-lens, 550 prompts | 37.3 | 15/51 |
+| J++ lens, 550 prompts | 47.3 | 20/51 |
+
+Los resultados completos (recall@1, cada tarea y puntuaciones de vocabulario completo) están en `results/jpp_evals_omni7b_results.md` y `results/jpp_evals_omni7b_conv550_results.md`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el artefacto en si; depende del modelo base sobre el que se apliquen las lentes.
-- Modelo base 3B: cabe en GPU de consumo con cuantizacion, aunque las lentes se aplican sobre pesos en precision completa o media; se recomienda al menos 8-12 GB de VRAM para el modelo y margen para los tensores de la lente.
-- Modelo base 7B: requiere aproximadamente 16-24 GB de VRAM en fp16; viable en RTX 4090 o A100.
-- Modelo base 30B-A3B (MoE): requiere GPU de datacenter (A100 80 GB, H100) para inferencia comoda en fp16; el caracter MoE reduce el coste de computo por token pero no el de memoria.
-- Tamano del repositorio: 2,8 GB, correspondiente a los tensores de las lentes de los tres modelos.
-- Opciones de despliegue: PyTorch con la libreria `jlens` para cargar `lens.pt`; el modelo base se sirve con vLLM, TGI o transformers segun el caso.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 8.3 GB en disco y las lentes se aplican sobre los modelos base (3B, 7B y 30B-A3B), por lo que el requisito dominante es el del modelo base elegido.
+- GPU recomendadas: no disponible. Para el modelo base de 7B se requiere al menos una GPU con ~16 GB en fp16; para el 30B-A3B, hardware de mayor capacidad.
+- Cabe en GPU consumer: no disponible de forma explícita; el ajuste de lentes J++ se realizó sobre 64 prompts de 128 tokens, lo que sugiere requisitos moderados, pero el autor no publica la GPU usada (menciona "another GPU" para la corrección de grading).
+- Opciones de despliegue: carga de lentes con `jlens` y con `workspace_lens.utils.load_lens_file` del harness `safety-research/jpp_lens`; no se documentan servidores de inferencia (vLLM, llama.cpp, Ollama, TGI).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Modelos base | Formato | Licencia | Enfoque |
+| Aspecto | J-lens (`jlens`) | R-lens | J++ lens | Logit lens |
 |---|---|---|---|---|
-| jspace-omni-lenses (debanshd) | Qwen2.5-Omni-3B, Qwen2.5-Omni-7B, Qwen3-Omni-30B-A3B-Instruct | `lens.pt` + `meta.json` | Apache 2.0 | Lentes jacobianas sobre el "thinker" de modelos omni de audio |
-| Lentes de Neuronpedia | Modelos语言 varios (no especificado) | Formato `jlens` | No disponible | Configuracion de referencia seguida por este artefacto |
-| Otras lentes jacobianas publicadas | No disponible | No disponible | No disponible | No se dispone de comparativas publicas en la informacion proporcionada |
+| recall@10 (%) | 35.4 | 39.0 | 48.2 | 18.9 |
+| probe-swap top-1 | 18/51 | 15/51 | 18/51 | 2/51 |
+| Prompts de ajuste | 250 | 64 | 64 | 0 |
+| Formato | `jlens` | harness `jpp_lens` | harness `jpp_lens` | n/a |
 
-No se dispone de informacion suficiente para comparar con alternativas equivalentes en rendimiento o cobertura.
+No se dispone de comparativas con lentes de otros autores o modelos fuera del repositorio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, codigo ni respuestas; es un artefacto de analisis que debe usarse junto con el modelo base correspondiente.
-- Cobertura limitada al "thinker": las lentes se ajustaron solo sobre la parte de generacion de texto de los modelos omni, no sobre los modulos de audio o vision.
-- Corpus de ajuste restringido: WikiText-103 es un corpus de texto enciclopedico en ingles; las lentes pueden no reflejar bien el comportamiento en otros dominios o idiomas.
-- Configuracion fija: prompts de 128 tokens y exclusion de posiciones anteriores a la 16; usos fuera de ese regimen pueden degradar la fidelidad de la lectura.
-- Sin benchmarks publicados: no hay metricas que cuantifiquen la calidad de las lentes, por lo que su utilidad debe validarse en cada caso.
-- Sin informacion sobre sesgos: la model card no documenta sesgos del artefacto ni de los modelos base.
-- Riesgo de mala interpretacion: las lecturas de capas intermedias son aproximaciones; conclusiones sobre el comportamiento del modelo deben contrastarse con otras tecnicas.
-- Licencia Apache 2.0 permisiva para uso comercial, pero las lentes heredan las limitaciones y condiciones de los modelos base de Qwen, que deben revisarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso o validacion por parte de la comunidad.
+- No es un modelo generativo: no debe usarse para generación de texto, razonamiento, código ni tareas de visión/audio por sí mismo.
+- Las lentes están ajustadas exclusivamente sobre WikiText-103 en inglés; su fidelidad en otros idiomas o dominios no está evaluada.
+- Los prompts de ajuste son de 128 tokens y se excluyen las posiciones anteriores a 16, lo que limita el análisis de contextos muy cortos o muy largos.
+- Las métricas de readout se calcularon sobre conjuntos held-out pequeños (273 y 275 ítems), con diferencias de grading entre ejecuciones en dos de 298 ítems.
+- Los archivos J++ y R-lens usan un formato distinto al de `jlens` y requieren el harness `safety-research/jpp_lens`; no son intercambiables sin conversión.
+- La licencia Apache 2.0 aplica al repositorio de lentes; el uso de los modelos base Qwen está sujeto a sus propias licencias.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/debanshd/jspace-omni-lenses
+- Harness J++ lens: https://github.com/safety-research/jpp_lens
 - Modelo base Qwen2.5-Omni-3B: https://huggingface.co/Qwen/Qwen2.5-Omni-3B
 - Modelo base Qwen2.5-Omni-7B: https://huggingface.co/Qwen/Qwen2.5-Omni-7B
 - Modelo base Qwen3-Omni-30B-A3B-Instruct: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
 - Corpus WikiText-103: https://huggingface.co/datasets/Salesforce/wikitext
-- Libreria jlens: no disponible
-- Lentes de Neuronpedia: no disponible
-- Paper o blog de referencia: no disponible

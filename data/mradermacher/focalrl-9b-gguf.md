@@ -2,92 +2,104 @@
 
 ## Resumen
 
-FocalRL-9B es un modelo de lenguaje de 9.197.093.888 parámetros (aproximadamente 9,2 mil millones) desarrollado por XingYing-stack, distribuido en formato GGUF por mradermacher. Se trata de una cuantización estática del modelo original FocalRL-9B, publicada para facilitar su despliegue en entornos con recursos limitados mediante herramientas compatibles con GGUF como llama.cpp u Ollama. El modelo está etiquetado como conversacional y es compatible con endpoints, lo que sugiere un uso orientado a asistentes e interacción multi-turno.
+FocalRL-9B-GGUF es la version cuantizada en formato GGUF del modelo FocalRL-9B, desarrollado por XingYing-stack y cuantizado por mradermacher. Se trata de un modelo de lenguaje de 9.197.093.888 parametros (aproximadamente 9,2 mil millones) orientado a tareas de razonamiento profundo e investigacion ("deep-research"), con enfasis en aprendizaje por refuerzo y uso como agente. La model card lo etiqueta como un modelo conversacional con pipeline de reinforcement learning.
 
-La información pública disponible es muy escasa: la model card original no se incluye en este repositorio y los metadatos de Hugging Face no aportan datos sobre arquitectura base, licencia, idiomas o composición del entrenamiento. El nombre "FocalRL" sugiere un ajuste mediante aprendizaje por refuerzo (RL), posiblemente con un enfoque de entrenamiento focalizado, aunque no hay documentación que lo confirme.
+La relevancia de esta publicacion reside en que ofrece el modelo base en multiples niveles de cuantizacion GGUF (desde Q2_K de 4,1 GB hasta f16 de 18,5 GB), lo que facilita su despliegue en hardware de consumo mediante llama.cpp u Ollama, algo especialmente util para un modelo de 9B orientado a agentes. Ademas, incluye ficheros mmproj (multi-modal supplement) en Q8_0 y f16, lo que sugiere soporte de entrada multimodal en el modelo base, aunque la model card no detalla las modalidades concretas.
 
-A pesar de la falta de transparencia, el modelo resulta relevante para desarrolladores que necesiten un LLM de ~9B en formato GGUF con múltiples niveles de cuantización (desde Q2_K hasta Q8_0), lo que permite ajustar el equilibrio entre calidad y consumo de memoria en hardware de consumo.
+La licencia es Apache 2.0, lo que permite uso comercial sin restricciones significativas. El modelo esta etiquetado unicamente para ingles ("en"), y no se proporcionan datos sobre longitud de contexto, arquitectura interna ni resultados de benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, inferido por el formato y tamano) |
-| Parametros totales | 9.197.093.888 (~9,2B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo transformer de 9B segun metadatos del Hub; detalles internos no disponibles) |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); safetensors en el modelo original |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mas mmproj Q8_0 y f16 |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); modelo base en transformers/safetensors |
+| Tamano del repo | 85,6 GB |
+| Modelo base | XingYing-stack/FocalRL-9B |
+| Cuantizado por | mradermacher |
+| Pipeline | reinforcement-learning |
+| Etiquetas | focalrl, deep-research, reinforcement-learning, agent, conversational |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información publicada sobre la arquitectura interna del modelo. Por el tamaño (9,2B parámetros) y el formato de distribución, se trata presumiblemente de un transformer decoder-only, pero no hay confirmación oficial. El sufijo "RL" en el nombre sugiere que el modelo ha pasado por una fase de ajuste con aprendizaje por refuerzo, posiblemente sobre una base instruct, aunque se desconoce el algoritmo concreto (PPO, DPO, GRPO u otro) y la composición del dataset de entrenamiento.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Los metadatos del Hub indican que el modelo base (XingYing-stack/FocalRL-9B) es un modelo de transformers con aproximadamente 9,2 mil millones de parametros. Las etiquetas "focalrl", "deep-research", "reinforcement-learning" y "agent" sugieren que el entrenamiento incorpora tecnicas de aprendizaje por refuerzo orientadas a tareas de investigacion profunda y comportamiento agentico, pero no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas como RLHF, DPO o PPO.
 
-Tampoco se documentan el número de tokens de entrenamiento, la mezcla de datos, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card original (XingYing-stack/FocalRL-9B) no está incluida en este repositorio de cuantizaciones, por lo que cualquier detalle sobre el proceso de entrenamiento queda fuera del alcance de la información disponible.
+La model card de la version GGUF es una ficha generada automaticamente por la herramienta de cuantizacion de mradermacher y no incluye detalles sobre el proceso de entrenamiento del modelo base. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Los ficheros mmproj incluidos en el repositorio indican que el modelo base admite algun tipo de entrada multimodal (probablemente vision, dado el formato mmproj de llama.cpp), pero no se detalla que modalidades ni como se integraron durante el entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" indica un ajuste orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse a través de infraestructuras de inferencia estándar.
-- Razonamiento y código: no confirmado en la documentación disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento profundo e investigacion ("deep-research") segun las etiquetas del modelo.
+- Comportamiento como agente (etiqueta "agent"), presumiblemente con capacidad de planificacion multi-paso, aunque no se documentan detalles concretos.
+- Entrenamiento con aprendizaje por refuerzo (etiqueta "reinforcement-learning").
+- Soporte multimodal presumible via ficheros mmproj (Q8_0 y f16), sin especificar las modalidades exactas.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- No se documenta explicitamente soporte de tool calling, function calling, modo thinking ni capacidades de codigo o matematicas.
 
 ## Casos de uso
 
-- Asistente conversacional local: al distribuirse en GGUF con cuantizaciones desde Q2_K hasta Q8_0, puede ejecutarse en estaciones de trabajo sin GPU dedicada mediante llama.cpp u Ollama, ofreciendo un chatbot privado sin dependencia de la nube.
-- Prototipado rápido de aplicaciones de chat: la disponibilidad de múltiples niveles de cuantización permite iterar entre velocidad (Q2_K/Q3_K) y calidad (Q6_K/Q8_0) según la fase del desarrollo.
-- Despliegue en entornos con memoria limitada: la cuantización IQ4_XS y Q4_K_S reducen el peso del modelo a un rango manejable para GPUs de consumo, permitiendo servir el modelo en hardware modesto.
-- Evaluación comparativa de cuantizaciones: investigadores pueden medir la degradación de calidad entre Q2_K y Q8_0 sobre el mismo modelo base, útil para estudiar el impacto de la cuantización en tareas conversacionales.
-- Integración en pipelines de inferencia compatibles con endpoints: el tag correspondiente sugiere su uso en servidores de inferencia que expongan una API compatible con OpenAI, facilitando la sustitución de backends.
-- Experimentación con modelos ajustados por RL: para quienes investiguen el efecto del ajuste por refuerzo en modelos de ~9B, este checkpoint sirve como referencia cualitativa, siempre con la cautela de la falta de documentación.
+- Investigacion automatizada y sintesis de informacion: dado su enfoque "deep-research", el modelo puede emplearse en pipelines que requieran descomponer preguntas complejas en subconsultas y sintetizar respuestas, siempre que se valide su comportamiento real con pruebas propias.
+- Agentes conversacionales multi-paso: la etiqueta "agent" y el entrenamiento con RL sugieren su uso en flujos donde el modelo decide acciones sucesivas; se integraria en frameworks de agentes que gestionen el bucle de observacion-accion.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S (5,6 GB) y Q4_K_M (5,9 GB) permiten ejecutar el modelo en GPU de consumo como una RTX 4090 o incluso en equipos con 8-12 GB de VRAM, facilitando prototipado local de agentes de investigacion.
+- Asistente de analisis documental en ingles: con un contexto que habria que verificar experimentalmente, el modelo puede resumir y responder preguntas sobre documentos tecnicos en ingles en entornos con recursos limitados.
+- Evaluacion de tecnicas de RL para agentes: investigadores interesados en estudiar el efecto del aprendizaje por refuerzo en modelos de 9B pueden usar este modelo como referencia en experimentos comparativos.
+- Integracion en pipelines de CI/CD para tareas de analisis estatico o generacion de informes: mediante llama.cpp o servidores compatibles con la API de OpenAI, el modelo puede invocarse desde scripts de automatizacion, aunque su idoneidad para codigo no esta documentada.
+- Prototipado de sistemas multimodales: los ficheros mmproj permiten experimentar con entrada de imagenes en llama.cpp, aunque la modalidad exacta debe confirmarse con el modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización):
-  - Q2_K: ~3,5-4 GB
-  - Q3_K_M: ~4,5-5 GB
-  - Q4_K_M / IQ4_XS: ~5,5-6,5 GB
-  - Q5_K_M: ~6,5-7,5 GB
-  - Q6_K: ~7,5-8,5 GB
-  - Q8_0: ~10-11 GB
-  - f16: ~18,5-19 GB
-- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones Q4-Q8; RTX 4090 24 GB o A100/H100 para f16 y Q8_0 con contexto largo.
-- Cabe en GPU de consumo: sí, en la mayoría de cuantizaciones Q2-Q6 con GPUs de 8-16 GB; Q8_0 requiere al menos 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF (p. ej., llama-cpp-python); vLLM y TGI no soportan GGUF de forma nativa, requerirían el modelo original en safetensors.
-- Latencia y throughput: no disponibles; dependerán del hardware y del nivel de cuantización.
+- VRAM estimada para inferencia (segun cuantizacion, con overhead adicional de contexto y KV cache):
+  - Q2_K (4,1 GB): aproximadamente 4,5-5,5 GB de VRAM.
+  - Q3_K_M (4,9 GB): aproximadamente 5,5-6,5 GB.
+  - Q4_K_S (5,6 GB) y Q4_K_M (5,9 GB): aproximadamente 6-7,5 GB, opciones recomendadas por el cuantizador por equilibrio velocidad/calidad.
+  - Q5_K_M (6,8 GB): aproximadamente 7,5-8,5 GB.
+  - Q6_K (7,7 GB): aproximadamente 8,5-9,5 GB.
+  - Q8_0 (9,9 GB): aproximadamente 10,5-12 GB.
+  - f16 (18,5 GB): aproximadamente 19-21 GB.
+- GPU recomendadas: para cuantizaciones Q4-Q5, una RTX 4090 (24 GB) o RTX 4080 (16 GB) son suficientes; para Q8_0, una RTX 4090 o GPU profesional como A100/H100 con amplio margen; para f16, se requiere al menos 24 GB (A100 40GB, H100 o RTX 4090 con contexto moderado).
+- Cabe en GPU de consumo: si, en cuantizaciones Q2_K a Q6_K en GPUs de 8-12 GB (RTX 3060 12GB, RTX 4070, RTX 4080); Q8_0 requiere 12-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui; tambien es posible usar vLLM si se dispone de los pesos originales en safetensors del modelo base.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FocalRL-9B-GGUF | ~9,2B | no disponible | no disponible | GGUF | Hugging Face |
-| Llama 3.1 8B Instruct | 8,0B | 128K | Llama 3.1 Community | safetensors, GGUF | Amplia |
-| Mistral 7B Instruct | 7,2B | 32K | Apache 2.0 | safetensors, GGUF | Amplia |
-| Qwen2.5 7B Instruct | 7,6B | 128K | Apache 2.0 | safetensors, GGUF | Amplia |
+| FocalRL-9B-GGUF | 9,2B | no disponible | deep-research, RL, agente | Apache 2.0 | GGUF en HF (mradermacher) |
+| Modelos 9B genericos de la familia Llama/Qwen | ~7-9B | 8K-128K segun variante | proposito general | variable (Llama community, Apache 2.0) | amplia en HF |
+| Modelos de investigacion/agente de 7-8B | ~7-8B | variable | agentes, tool use | variable | variable |
 
-La comparativa es orientativa: los modelos alternativos cuentan con documentación pública extensa, benchmarks y licencias claras, mientras que FocalRL-9B carece de esa información, lo que dificulta una evaluación rigurosa frente a ellos.
+No se dispone de datos de benchmarks ni de especificaciones comparables detalladas en la informacion proporcionada para establecer una comparativa cuantitativa rigurosa con alternativas concretas. La comparativa debe considerarse orientativa y limitada a la categoria (modelos de ~9B orientados a agentes e investigacion).
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no puede confirmarse si se permite uso comercial; es un riesgo importante para producción.
-- Ausencia de model card en este repositorio: no hay información sobre datos de entrenamiento, sesgos o alineación.
-- Riesgo de alucinación: inherente a los LLM; sin benchmarks ni evaluación publicada no puede acotarse su magnitud.
-- Idiomas soportados desconocidos: no se garantiza un rendimiento adecuado en castellano u otros idiomas distintos del inglés (si es que está entrenado principalmente en inglés).
-- Longitud de contexto desconocida: limita la planificación de aplicaciones que requieran ventanas largas.
-- Sin benchmarks: imposible comparar su calidad con modelos establecidos de tamaño similar.
-- Procedencia del ajuste RL no documentada: el prefijo "FocalRL" no está respaldado por documentación técnica en la información disponible.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria, conviene tratarlo con cautela en entornos de producción.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
+- No se dispone de datos sobre longitud de contexto, lo que impide garantizar el manejo de conversaciones o documentos largos.
+- Riesgo de alucinacion inherente a modelos de 9B, especialmente en tareas de investigacion donde el modelo puede generar referencias o datos no verificados; se recomienda validacion humana en produccion.
+- La model card de la version GGUF es generada automaticamente y no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base podria tener condiciones adicionales no reflejadas en la ficha GGUF; conviene revisar la model card de XingYing-stack/FocalRL-9B antes de uso comercial.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad; el propio cuantizador recomienda Q4_K_S o Q4_K_M para un equilibrio razonable.
+- No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion, segun indica el autor.
+- La ausencia de benchmarks publicados impide verificar las capacidades declaradas (deep-research, agente) sin evaluacion propia.
+- El soporte multimodal via mmproj no esta documentado en cuanto a modalidades ni calidad; debe validarse experimentalmente.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/FocalRL-9B-GGUF
-- Modelo original (referenciado en la model card): https://huggingface.co/XingYing-stack/FocalRL-9B
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/FocalRL-9B-GGUF
+- Modelo base: https://huggingface.co/XingYing-stack/FocalRL-9B
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#FocalRL-9B-GGUF
+- FAQ y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

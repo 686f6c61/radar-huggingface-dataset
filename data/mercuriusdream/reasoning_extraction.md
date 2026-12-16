@@ -2,110 +2,108 @@
 
 ## Resumen
 
-`reasoning_extraction` es un modelo de lenguaje causal de tipo decoder-only, desarrollado por el usuario MercuriusDream, que se presenta como un estudio controlado sobre generalizacion de formatos de prompt y compromisos de retencion en un modelo pequeno de 97.573.632 parametros. No es un modelo de proposito general, sino un artefacto de investigacion disenado para responder una pregunta concreta: puede un decoder de ~98M de parametros aprender a seleccionar evidencias literales distintas de una misma respuesta cuando solo cambia la pregunta, incluso ante formatos de prompt no vistos durante el entrenamiento.
+`reasoning_extraction` es un modelo de lenguaje causal decoder-only de 97,6 millones de parámetros desarrollado por MercuriusDream, entrenado exclusivamente en inglés y publicado bajo licencia CC-BY-4.0. Su propósito no es ser un asistente generalista, sino servir como banco de pruebas controlado para una pregunta de investigación concreta: si cambiar únicamente la pregunta formulada hace que el modelo cite una frase distinta y relevante del mismo pasaje. El modelo genera texto directamente, sin trazas intermedias de razonamiento.
 
-El modelo emplea una arquitectura transformer clasica de 12 capas, dimension oculta 768, 12 cabezas de atencion y FFN SwiGLU de 2048, con una innovacion estructural llamada Block AttnRes (3 capas por bloque), descrita en el paper arXiv:2603.15031, y un optimizador MuonClip (arXiv:2507.20534). Su vocabulario es de 16.384 tokens y su ventana de contexto es de solo 256 tokens, lo que lo confina a tareas de extraccion y resumen de fragmentos cortos en ingles.
+La arquitectura emplea dos mecanismos propietarios etiquetados como `block-attnres` (atención con residuales por bloques) y `muonclip` (una variante de optimización basada en Muon con recorte de gradiente), implementados mediante código personalizado (`custom_code`) que requiere cargar los archivos Python del repositorio. El checkpoint `main` se seleccionó sobre un conjunto de desarrollo antes de abrir el test ciego, y en esa evaluación citó la frase correcta para ambas preguntas en 162 de 768 pares (21,09 %), frente a 0/768 de la rama `base`; además devolvió texto idéntico para ambas preguntas en 440 de 768 pares (57,29 %).
 
-Su relevancia actual es metodologica: el repositorio incluye cinco ramas (revisiones) con checkpoints, hashes SHA-256, gates de elegibilidad KL y evaluacion ciega sellada, lo que lo convierte en un ejemplo de trazabilidad experimental. El nombre hace referencia a la etiqueta anti-destilacion de Anthropic, pero el autor aclara explicitamente que no se extrajeron ni destilaron trazas de razonamiento de Claude.
+Su relevancia es metodológica más que de producto: documenta de forma inusualmente transparente el historial de entrenamiento (checkpoints Foundation-001 a Foundation-005, curvas de pérdida de 21 etapas, presupuesto de cómputo y dataset de mediciones público), lo que lo convierte en un caso de estudio reproducible sobre extracción de evidencia y fidelidad a la instrucción en modelos pequeños.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal, 12 capas, hidden 768, 12 cabezas, FFN SwiGLU 2048, Block AttnRes (3 capas/bloque) |
-| Parametros totales | 97.573.632 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos en float32; no se documentan GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer causal decoder-only con bloques `block-attnres` y optimización `muonclip` (código personalizado) |
+| Parámetros totales | 97.573.632 (97,6 M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 192 tokens de prompt más 64 tokens de generación (256 en total); el runner rechaza prompts de más de 192 tokens |
+| Tipos de cuantización | FP32, FP16, BF16, FP8 escalado (SafeTensors); Q8_0, Q6_K y Q4_0 (GGUF); 3, 4, 6 y 8 bits (MLX) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (float32), con codigo custom (`modeling_foundation005.py`) |
-| Vocabulario | 16.384 tokens |
-| Tokens especiales | 0=`<|pad|>`, 1=`<|q|>`, 2=`<|a|>`, 3=`<|summary|>`, 4=`<|end|>` |
-| Cache de inferencia | desactivada (`use_cache: false`) |
-| Libreria | transformers (con `trust_remote_code=True`) |
+| Formato de pesos | SafeTensors (repo principal), GGUF (repo `reasoning-extraction-gguf`), MLX (repo `reasoning-extraction-mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder causal directo (non-CoT) de 12 capas con atencion multi-cabeza estandar y FFN SwiGLU. La singularidad arquitectonica es Block AttnRes, un esquema de atencion residual por bloques de 3 capas descrito en arXiv:2603.15031, que el autor cita como referencia. El entrenamiento emplea MuonClip (arXiv:2507.20534), una variante del optimizador Muon con clipping, y el checkpoint primario se selecciono mediante un gate de elegibilidad KL sobre un conjunto de desarrollo disjunto antes de la evaluacion ciega.
+El modelo es un decoder causal de 97,6 M de parámetros con dos innovaciones técnicas declaradas en los tags: `block-attnres`, un esquema de conexiones residuales organizadas por bloques en lugar de residuales por capa, y `muonclip`, un optimizador derivado de Muon con recorte (*clipping*) de actualizaciones. Ambas están documentadas con diagramas en el repositorio de GitHub del autor y en una nota técnica (`mechanisms.md`). Los embeddings permanecieron fijos durante las dos etapas de citación, según indica la model card.
 
-El proceso de entrenamiento parte de un baseline DPO padre (rama `base`) y produce variantes con distintos niveles de regularizacion KL (`tight-kl`, `plain-control`, `unpinned-rep1`). Los datos de entrenamiento no se detallan en la model card: no se especifica el numero de tokens, la composicion del dataset ni si hubo RLHF adicional mas alla del DPO parental. La innovacion destacable no es de inferencia (no hay decodificacion especulativa ni atencion lineal), sino de metodologia experimental: evaluacion ciega sellada con pares emparejados, hashes SHA-256 por rama y publicacion de checkpoints inelegibles para transparencia.
+El entrenamiento se organiza en una secuencia numerada de checkpoints denominada Foundation, del Foundation-001 al Foundation-005. La rama `base` contiene el checkpoint Foundation-005, entrenado con DPO (Direct Preference Optimization). A partir de él, cuatro ramas adicionales se continúan entrenando con ejemplos sintéticos de citación de pasajes. El autor publica el historial completo: curvas de pérdida de 21 etapas (`stages.json`), datos de entrenamiento y evaluación (`training.json`), presupuesto de cómputo (`compute.json`) y el dataset `MercuriusDream/foundation-measurements`. No se especifica en la información disponible el número total de tokens de entrenamiento ni la composición del corpus más allá de describirlo como pasajes y pares de preguntas ficticios.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles, limitada a secuencias de hasta 256 tokens.
-- Extraccion literal de evidencia: dado un par pregunta-respuesta, selecciona la frase exacta que responde a la pregunta.
-- Generalizacion a formatos de prompt no vistos: el checkpoint `main` mejora la precision exacta emparejada en formatos ciegos de 0/768 a 162/768.
-- Resumen de respuestas: soporta prompts de resumen (`<|summary|>`) y prompts conjuntos ("Quote then summarize").
-- Prompts reworded: maneja reformulaciones de la pregunta con una precision exacta emparejada de 120/576 en el checkpoint primario.
-- No soporta tool calling ni function calling (no documentado).
-- No soporta agentes ni razonamiento multi-paso (es un decoder directo, no CoT).
-- Multilingue: solo ingles.
-- No dispone de vision, audio ni modo thinking.
+- Generación de texto causal en inglés, orientada a la tarea específica de extraer y citar una frase de un pasaje dado en respuesta a una pregunta.
+- Extracción de evidencia condicionada por la pregunta: el comportamiento evaluado es si dos preguntas distintas sobre el mismo pasaje producen citas distintas y relevantes.
+- Generación directa sin trazas de razonamiento intermedias (no hay modo de pensamiento ni cadena de razonamiento explícita).
+- Ejecución offline en CPU mediante un runner propio en Python 3.12 que no requiere Transformers ni PyTorch.
+- Ejecución en Apple Silicon mediante un runner MLX propio que lee los SafeTensors FP32 originales sin conversión.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Extraccion de evidencia en QA extractivo: el modelo recibe una pregunta y una respuesta y devuelve la frase literal que la responde; es adecuado porque su entrenamiento esta especificamente orientado a esta tarea y su contexto de 256 tokens basta para fragmentos cortos.
-- Investigacion sobre generalizacion de prompts: sirve como banco de pruebas controlado para medir si un modelo pequeno aprende a seleccionar evidencia distinta ante reformulaciones, gracias a sus ramas con gates KL y evaluacion ciega.
-- Estudio de compromisos retencion-generalizacion: las cinco ramas publicadas permiten reproducir el trade-off entre precision en formatos nuevos y retencion en formatos originales (por ejemplo, la caida de resumen en tercera persona de 100,0% a 39,8%).
-- Prototipado de pipelines de extraccion en dominios acotados: con 98M de parametros y float32, se puede desplegar en CPU o GPU de gama baja para experimentos de extraccion de frases en documentos cortos en ingles.
-- Docencia y reproducibilidad: el repositorio incluye hashes, `NOTICE.md` y `SHA256SUMS` por rama, lo que facilita su uso como ejemplo de buenas practicas de publicacion de artefactos de investigacion.
-- Evaluacion de robustez ante formatos: util para comparar como distintos formatos de prompt (plain, reworded, summary, joint) afectan a la seleccion de evidencia en un modelo de escala pequena.
+- Evaluación de fidelidad a la instrucción en investigación: el modelo sirve como sujeto de prueba controlado para medir si la variación de la pregunta altera la evidencia citada, con métricas publicadas (21,09 % de acierto en ambos pares, 57,29 % de respuestas idénticas) que permiten replicar el experimento.
+- Banco de pruebas de extracción de evidencia (*evidence extraction*): útil para comparar estrategias de prompting o de ajuste fino en una tarea acotada de citación literal de frases sobre pasajes cortos de menos de 192 tokens.
+- Estudio de formatos de almacenamiento y precisión: el autor publica mediciones de seis formatos de almacenamiento por rama sobre 24 pasajes abiertos nuevos, lo que permite usar el modelo para analizar el impacto de la cuantización en tareas de copia literal.
+- Docencia y reproducción de pipelines de entrenamiento: al publicar curvas de pérdida de 21 etapas, presupuesto de cómputo y checkpoints intermedios, es adecuado para enseñar el ciclo completo de preentrenamiento, DPO y ajuste posterior en un modelo que cabe en un portátil.
+- Validación de infraestructura de inferencia propia: los runners nativos (CPU y MLX) permiten verificar que un entorno Python 3.12 sin dependencias pesadas reproduce las salidas de referencia antes de integrar el modelo en un pipeline mayor.
+- Análisis de sesgo de copia (*copying bias*): el 57,29 % de respuestas idénticas ante preguntas distintas lo convierte en un caso práctico para estudiar cuándo un modelo pequeño ignora la condición de la pregunta y se limita a copiar texto del contexto.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de evaluacion interna del autor, no de benchmarks estandar (MMLU, HumanEval, GSM8K no se reportan).
+Los únicos resultados publicados en la información disponible son las métricas de la tarea propia de citación, no benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
 
-| Metrica | `base` (DPO padre) | `main` (v7-varied-rep1-cool-tight) |
+| Métrica (tarea propia de citación) | `main` | `base` |
 |---|---|---|
-| Precision exacta emparejada ciega | 0/768 (0,00%) | 162/768 (21,09%, +21,09 pp) |
-| Precision exacta emparejada reworded | 0/576 (0,00%) | 120/576 (20,83%, +20,83 pp) |
-| Pares intercambiados con salida identica | no disponible | 440/768 (57,29%) |
-| Cross-entropy en participantes held-out | 4,1896 nats/token | 4,2617 nats/token (+0,0721) |
-| Grounding top-1 | 100,0% | 97,7% |
-| Evidencia estricta plain | 51,6% | 20,3% |
-| Resumen en tercera persona reworded | 100,0% | 39,8% |
+| Pares con la frase correcta para ambas preguntas | 162/768 (21,09 %) | 0/768 (0 %) |
+| Pares con texto idéntico para ambas preguntas | 440/768 (57,29 %) | No disponible |
+| Tamaño del conjunto de evaluación | 768 pares de preguntas ficticias | 768 pares de preguntas ficticias |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en float32 (97,6M parametros x 4 bytes), mas overhead de activaciones y del wrapper custom; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3060, RTX 4090); tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en Raspberry Pi con suficiente RAM.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y el bucle greedy manual documentado; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (los pesos son float32 y el wrapper custom valida argumentos estrictos de contexto y mascara).
-- Latencia y throughput: no disponibles; la cache esta desactivada (`use_cache: false`), por lo que la generacion es autoregresiva completa en cada paso y el throughput sera bajo en secuencias largas.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en FP32 (97,6 M de parámetros), unos 0,2 GB en FP16/BF16 y menos de 0,1 GB en cuantizaciones de 4 bits, sin contar el overhead del runtime.
+- GPU recomendadas: no se especifica ninguna; el modelo está pensado para ejecutarse en CPU y en Apple Silicon. Cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es sobrada en memoria.
+- Cabe en GPU consumer: sí, en cualquier GPU con más de 1 GB de VRAM, y también en CPU.
+- Opciones de despliegue: runner nativo en CPU (`run.py` + `native_model.py`), runner MLX para Apple Silicon (`run_mlx.py`) y un adaptador opcional para `mlx-lm` que usa `generate_step` en lugar de `mlx_lm.load`. Los pesos no cargan de forma nativa en llama.cpp estándar; para los archivos GGUF comprimidos hay que usar el runner del repositorio `reasoning-extraction-gguf`. Existe una herramienta para LM Studio que ejecuta Python por separado. El campo `inference: false` de la model card indica que no se admite la carga estándar con Transformers.
+- Latencia y throughput estimados: no disponibles. El tamaño del repositorio es de 2,4 GB, correspondiente a los pesos en FP32 y a los artefactos de documentación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| `reasoning_extraction` (MercuriusDream) | 97,6M | 256 | CC-BY-4.0 | Extraccion de evidencia y estudio de generalizacion de prompt |
-| GPT-2 small (OpenAI) | 124M | 1.024 | MIT | Generacion de texto general en ingles |
-| TinyLlama-1.1B (TinyLlama) | 1,1B | 2.048 | Apache-2.0 | Generacion y razonamiento basico |
-| Qwen2.5-0.5B (Alibaba) | 0,5B | 32.768 | Apache-2.0 | Generacion multilingue y tool calling |
+No se han publicado comparativas con modelos de la misma categoría en la información disponible. Como referencia estructural, el modelo se sitúa en la franja de decoders causales de ~100 M de parámetros en inglés (categoría de GPT-2 small o Pythia-160M), pero con una finalidad de investigación acotada y sin resultados de benchmarks estándar que permitan una comparación de rendimiento.
 
-La comparativa es orientativa: `reasoning_extraction` no compite en capacidades generales con estos modelos, sino que es un artefacto de investigacion especializado. Frente a GPT-2 small, ofrece menos contexto (256 vs 1.024) y un vocabulario menor (16.384 vs 50.257), pero esta afinado para una tarea concreta de extraccion. Frente a TinyLlama y Qwen2.5-0.5B, carece de soporte multilingue, tool calling y contextos largos.
+| Modelo | Parámetros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| `MercuriusDream/reasoning_extraction` | 97,6 M | 256 tokens (192 prompt + 64 generación) | CC-BY-4.0 | Publicado, 541 descargas |
+| Alternativas de ~100 M en inglés | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: 256 tokens restringen las entradas a fragmentos cortos; el propio ejemplo de uso lanza error si prompt mas `max_new_tokens` supera 256.
-- Solo ingles: no hay soporte multilingue documentado.
-- Riesgo de alucinacion: aunque el grounding top-1 es del 97,7%, la evidencia estricta plain cae del 51,6% al 20,3% y el resumen reworded del 100,0% al 39,8%, lo que indica perdida de fidelidad en formatos no vistos.
-- Pares intercambiados: el 57,29% de los pares con pregunta intercambiada producen salidas identicas, lo que revela que el modelo no siempre discrimina la pregunta.
-- Deriva de cross-entropy: +0,0721 nats/token en participantes held-out, senal de sobreajuste al formato de entrenamiento.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero el modelo es un artefacto de investigacion sin garantias de produccion.
-- Dependencia de codigo custom: requiere `trust_remote_code=True` y fijar un commit SHA inmutable en produccion; el wrapper valida estrictamente contexto y mascaras.
-- Cache desactivada: `use_cache: false` degrada el rendimiento en generacion larga.
-- Sin benchmarks estandar: no hay datos de MMLU, HumanEval ni GSM8K, por lo que no se puede comparar con modelos de proposito general.
-- Nombre potencialmente confuso: la referencia a la etiqueta anti-destilacion de Anthropic es solo nominal; el autor aclara que no se extrajeron trazas de Claude.
+- El modelo no es un asistente generalista: está entrenado y evaluado para una única tarea de citación de frases en pasajes cortos, y su rendimiento fuera de ese dominio no está caracterizado.
+- Ventana de contexto muy reducida: 192 tokens de prompt y 64 de generación; el runner rechaza entradas más largas.
+- Solo inglés; no hay soporte multilingüe documentado.
+- Riesgo elevado de copia literal: en el 57,29 % de los pares evaluados devolvió el mismo texto para dos preguntas distintas, lo que indica que la condición de la pregunta no siempre condiciona la salida. El propio autor advierte de comprobar si la salida responde realmente a la pregunta aunque copie palabras exactas.
+- Requiere código personalizado: la carga depende de `custom_code`, `native_model.py` y runners propios; no funciona con `transformers` estándar ni con llama.cpp estándar. Hay que revisar el código y las dependencias antes de ejecutarlo en un entorno limpio.
+- Los logits en GPU con MLX pueden diferir de la referencia en PyTorch.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero no incluye garantías ni cláusulas de responsabilidad; conviene revisar las obligaciones de atribución en productos derivados.
+- Los resultados de evaluación provienen de pasajes y preguntas ficticios generados por el autor, no de corpus reales, por lo que la generalización a datos de producción no está demostrada.
+- El modelo está marcado con `inference: false` en la model card, señal de que no se garantiza la carga mediante la API estándar de Transformers.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MercuriusDream/reasoning_extraction
-- Paper Block AttnRes: https://arxiv.org/abs/2603.15031
-- Paper MuonClip: https://arxiv.org/abs/2507.20534
-- Repositorio con ramas y hashes: https://huggingface.co/MercuriusDream/reasoning_extraction/tree/main
-- Requisitos de entorno: `requirements-hf.txt` en el repositorio
-- Codigo de modelado custom: `modeling_foundation005.py` en el repositorio
-- Modelo nativo: `native_model.py` en el repositorio
+- Repositorio Hugging Face: https://huggingface.co/MercuriusDream/reasoning_extraction
+- Pesos GGUF: https://huggingface.co/MercuriusDream/reasoning-extraction-gguf
+- Pesos MLX: https://huggingface.co/MercuriusDream/reasoning-extraction-mlx
+- Dataset de mediciones: https://huggingface.co/datasets/MercuriusDream/foundation-measurements
+- Repositorio GitHub: https://github.com/MercuriusDream/reasoning_extraction
+- Sitio del proyecto: https://extraction.mercuriusdream.com/
+- Paper: https://extraction.mercuriusdream.com/paper/ (PDF: https://huggingface.co/MercuriusDream/reasoning_extraction/resolve/main/paper.pdf)
+- Deep dive: https://extraction.mercuriusdream.com/deep-dive/ (PDF: https://huggingface.co/MercuriusDream/reasoning_extraction/resolve/main/deep-dive.pdf)
+- Foundation: https://extraction.mercuriusdream.com/deep-dive/#foundation (PDF: https://huggingface.co/MercuriusDream/reasoning_extraction/resolve/main/foundation.pdf)
+- System card: https://extraction.mercuriusdream.com/system-card/ (PDF: https://huggingface.co/MercuriusDream/reasoning_extraction/resolve/main/system-card.pdf)
+- Model card: https://extraction.mercuriusdream.com/model-card/ (PDF: https://huggingface.co/MercuriusDream/reasoning_extraction/resolve/main/model-card.pdf)
+- Informe de investigación (PDF): https://huggingface.co/MercuriusDream/reasoning_extraction/resolve/main/report.pdf
+- Métodos y resultados (PDF): https://huggingface.co/MercuriusDream/reasoning_extraction/resolve/main/supplement.pdf
+- Referencias BibTeX: https://huggingface.co/MercuriusDream/reasoning_extraction/resolve/main/references.bib
+- Nota técnica de mecanismos: https://huggingface.co/MercuriusDream/reasoning_extraction/blob/main/mechanisms.md
+- Diagramas de Block AttnRes y MuonClip: https://github.com/MercuriusDream/reasoning_extraction/tree/main/docs/mechanisms
+- Adaptador mlx-lm: https://github.com/MercuriusDream/reasoning_extraction/tree/main/tools/mlx_lm_adapter.md
+- Comprobaciones y limitaciones de MLX: https://github.com/MercuriusDream/reasoning_extraction/tree/main/tools/mlx.md
+- Artículos referenciados en los tags: arXiv:2603.15031 y arXiv:2507.20534

@@ -1,117 +1,85 @@
 # SergiioB/biascorr-sidecars-v1
 
 ## Resumen
+`biascorr-sidecars-v1` es un repositorio de artefactos de corrección de sesgo (*bias correction*) en formato *sidecar* para checkpoints de 4 bits ya cuantizados del modelo Qwen3.8-27B. Lo publica el usuario SergiioB y contiene dos ficheros `safetensors` en FP32 de 14,95 MiB cada uno con 496 tensores de sesgo por canal, pensados para aplicarse sobre checkpoints concretos (`TensorFold/Qwen3.8-27B-MLX-4bit` y `SergiioB/Qwen3.8-27B-HF-INT4-G16-BC`) sin recuantizar ni volver a descargar los pesos base de ~15 GB.
 
-`SergiioB/biascorr-sidecars-v1` no es un modelo de lenguaje, sino un repositorio de artefactos de corrección de sesgo (bias correction) pensados para cuantizaciones de 4 bits ya publicadas del checkpoint `Qwen/Qwen3.8-27B`. Cada fichero es un `safetensors` de 14,95 MiB con 496 tensores FP32 por canal que se aplican *post hoc* sobre los pesos cuantizados para reducir la deriva de la distribución de siguiente token (KL) respecto a la referencia BF16, sin necesidad de recuantizar ni volver a descargar los ~15 GB de pesos base.
+El problema que aborda es la deriva de la distribución de probabilidad del siguiente token (KL respecto a BF16) que introduce la cuantización a 4 bits. Los sidecars se aplican como parche opcional en el *loader* y, según las mediciones del autor, reducen la KL entre un 13,5 % y un 23,9 % en dos dominios de evaluación. Es relevante porque demuestra una vía de mejora de calidad de bajo coste en memoria (15 MiB frente a ~1,2 GB equivalentes en bits por peso) para despliegues de 4 bits en Intel XPU y Apple Silicon.
 
-El autor es `SergiioB` y el repositorio se publica bajo licencia Apache 2.0. La relevancia es doble: por un lado propone un mecanismo barato (unos pocos MiB) para mitigar la degradación típica de la cuantización a 4 bits; por otro, la propia model card documenta con honestidad que la corrección falla en varios modelos (SmolLM2, Llama-3.2-3B, Phi-4-mini, OLMo-2) y que solo se ha validado en un checkpoint concreto.
-
-El estado de carga es limitado: el sidecar `MLX-4bit` solo funciona hoy en una versión parcheada de TensorFold sobre Intel Arc (XPU), con un PR abierto, y no hay loader para Apple MLX/Metal. El fichero `HF-INT4-G16` es una copia de tensores que el checkpoint `Qwen3.8-27B-HF-INT4-G16-BC` ya almacena, por lo que no debe aplicarse dos veces.
+El repositorio no es un modelo en sí, sino un conjunto de pesos auxiliares asociados a Qwen3.8-27B; no incluye pesos del modelo base ni pipeline declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (artefacto de corrección de sesgo para pesos cuantizados de un transformer Qwen3.8-27B) |
-| Parametros totales | No aplica (496 tensores FP32 por canal, 14,95 MiB por fichero) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible (depende del checkpoint base `Qwen/Qwen3.8-27B`) |
-| Tipos de cuantizacion | Sidecars para `MLX-4bit` y `HF-INT4-G16` (W4A16); estudio adicional sobre `TFQ3-4b`, `GPTQ-Int4-sym-G128` y NVFP4 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (FP32 por canal) + `.meta.json` de recibo por fichero |
+| Arquitectura | No aplica (sidecars de sesgo por canal para checkpoints Qwen3.8-27B; el modelo base es un transformer de 64 capas según la documentación del autor) |
+| Parametros totales | No disponible (los sidecars contienen 496 tensores F32; el modelo base asociado es Qwen3.8-27B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Sidecars en FP32 para checkpoints de 4 bits (MLX-4bit y HF-INT4-G16, ~4,25 bpw en el segundo) |
+| Idiomas soportados | No disponibles (evaluación limitada a inglés y Python) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (F32), con ficheros `.meta.json` de recibo por sidecar |
 
 ## Arquitectura y entrenamiento
+Los sidecars son vectores de sesgo por canal en FP32 (496 tensores, 14,95 MiB por fichero) que se suman a las salidas de las capas cuantizadas de un checkpoint de 4 bits. Se generan *post-hoc* sobre checkpoints ya publicados y se aplican mediante un parche en el *loader*: en Intel Arc (XPU) con una versión parcheada de TensorFold (PR #5028 abierto en el repositorio upstream), y en Apple Silicon mediante un *loader* de referencia de ~60 líneas (`apply_mlx_lm.py`) que aprovecha que `mlx.nn.QuantizedLinear` ya añade `self["bias"]` de forma nativa, sin kernels Metal personalizados.
 
-Los sidecars no son un modelo entrenado de forma convencional: son vectores de corrección de sesgo por canal calculados a partir del error de redondeo de la cuantización, `(W_bf16 - W_quant) * E[x_{t>=1}]`, es decir, el error de pesos ponderado por la activación esperada en cada canal. Cada `.safetensors` está ligado 1 a 1 al checkpoint cuantizado exacto para el que se calculó, de modo que no es reutilizable entre cuantizaciones distintas.
-
-La corrección se valida con una puerta causal de KL sobre un stream BF16 de 64 capas en PyTorch, midiendo la KL de siguiente token frente a BF16 en `WikiText-2` (test) y en código Python (`difflib.py`), con 2.044 posiciones puntuadas por dominio y 0/0 de solapamiento de 6-gramas con el conjunto de calibración. La puerta exige tres condiciones: caída de KL en prosa con IC bootstrap por bloques (blk32) estrictamente por debajo de 0, caída de KL en código con el mismo criterio, y que el control de signo invertido (`-b`) empeore la KL en ambos dominios. La puerta no ejecuta kernels de TensorFold ni de vLLM, y no mide precisión de tarea ni velocidad.
+La validación se realiza con una puerta causal de KL de tres comprobaciones sobre posiciones retenidas de `WikiText-2` test y del fichero `difflib.py` de CPython (2.044 posiciones puntuadas por dominio, ventanas de 4 x 512, sin solapamiento de 6-gramas con la calibración). Las tres condiciones son: caída de KL en prosa con intervalo de confianza bootstrap por bloques (`blk32`) al 95 % estrictamente por debajo de cero, caída equivalente en código, y empeoramiento con el control de signo invertido (`-b`). La evaluación se hace contra BF16 en un flujo causal PyTorch de 64 capas, sin ejecutar los kernels de TensorFold ni de vLLM, y sin medir precisión de tareas ni velocidad.
 
 ## Capacidades
-
-- Reducción de la deriva de KL de siguiente token en checkpoints cuantizados a 4 bits ya publicados, sin recuantizar ni redistribuir los pesos base.
-- Aplicación específica sobre `TensorFold/Qwen3.8-27B-MLX-4bit` (496 tensores F32, claves `language_model.model.layers.*`).
-- Aplicación específica sobre `Qwen3.8-27B-HF-INT4-G16-BC` (496 tensores F32, claves `model.language_model.layers.*`).
-- Inclusión de recibos `.meta.json` con resultado de la puerta, hash de tokens de calibración, identidades de entrada y versiones de runtime, lo que permite auditar la reproducibilidad.
-- Soporte de control A/B mediante el signo invertido (`-b`) para verificar que la corrección no es un artefacto.
-- No aporta capacidades nuevas de generación, razonamiento, código, visión, tool calling ni agentes: hereda exclusivamente las del checkpoint base.
-- No soporta multilinguismo propio ni modos de pensamiento; cualquier capacidad de ese tipo depende de `Qwen3.8-27B`.
+- Corrección de sesgo por canal para checkpoints de 4 bits de Qwen3.8-27B, sin recuantizar los pesos base.
+- Reducción de la KL de siguiente token frente a BF16: en `MLX-4bit`, de 0,05060 a 0,03850 en prosa (-23,9 %) y de 0,18407 a 0,15787 en código (-14,2 %); en `HF-INT4-G16`, de 0,03196 a 0,02708 en prosa (-15,3 %) y de 0,14905 a 0,12897 en código (-13,5 %).
+- Compatibilidad declarada con TensorFold parcheado en Intel Arc (XPU) y con `mlx-lm` en Apple Silicon mediante *loader* de referencia (no probado en hardware Apple).
+- Integración documentada con `llama.cpp` (GGUF) mediante el plano de integración incluido en el repositorio.
+- No incluye capacidades de generación propias: hereda las del modelo base Qwen3.8-27B sobre el que se aplica.
 
 ## Casos de uso
-
-- Despliegue de `Qwen3.8-27B` en 4 bits sobre Intel Arc: aplicar el sidecar `MLX-4bit` en la versión parcheada de TensorFold (PR abierto) para recuperar parte de la fidelidad de distribución frente a BF16 sin tocar los pesos de 15 GB.
-- Auditoría de calidad de cuantización: usar los recibos `.meta.json` y las métricas de KL para documentar en un pipeline de CI que una cuantización concreta no se degrada más de lo aceptable en prosa y código.
-- A/B testing controlado: comparar el checkpoint con y sin corrección usando el control de signo invertido (`-b`) para descartar mejoras espurias antes de promover un checkpoint a producción.
-- Investigación en corrección post hoc: servir como referencia reproducible del método BiasCorr con puerta KL y partición por bloques, útil para replicar el estudio en otras familias de modelos.
-- Inspección de tensores almacenados: el fichero `HF-INT4-G16` permite verificar qué correcciones incorpora ya el checkpoint `HF-INT4-G16-BC` y evitar aplicarlas por duplicado.
-- Evaluación de límites del método: emplear la tabla de regresiones de la model card (GPTQ calibrado, SmolLM2, Llama-3.2-3B, Phi-4-mini, OLMo-2) como checklist para decidir si BiasCorr es aplicable a un checkpoint nuevo antes de invertir esfuerzo.
+- Despliegue de Qwen3.8-27B en 4 bits en Intel Arc Pro B70: aplicar el sidecar `qwen38_27b_hfg16_biascorr_v1.safetensors` sobre el checkpoint `Qwen3.8-27B-HF-INT4-G16-BC` mediante el plugin vLLM-XPU, con el objetivo de reducir la deriva de distribución sin aumentar el peso en memoria.
+- Evaluación A/B de calidad de cuantización: usar los sidecars como referencia para comparar un checkpoint de 4 bits con y sin corrección de sesgo en un mismo entorno de inferencia.
+- Integración en Apple Silicon con MLX: cargar `qwen38_27b_mlx4_biascorr_v1.safetensors` con `apply_mlx_lm.py` sobre `TensorFold/Qwen3.8-27B-MLX-4bit` para reducir la KL en tareas de generación de texto en inglés.
+- Servicio de generación de código en 4 bits: el sidecar reduce la KL en código un 14,2 % (MLX) y un 13,5 % (HF-INT4-G16) en la evaluación del autor, lo que lo hace adecuado para pipelines donde el checkpoint de 4 bits ya está desplegado y no se quiere recuantizar.
+- Investigación en cuantización: el repositorio incluye recibos `.meta.json` con hashes de calibración y resultados de la puerta KL, útiles como material reproducible para estudiar técnicas de corrección post-hoc.
+- Comparación frente a GPTQ calibrado: el autor documenta que el sidecar de 15 MiB sobre HF-INT4-G16 obtiene una KL un 45 % menor en prosa y un 57,3 % menor en código que GPTQ-Int4-sym-G128 en el mismo oráculo causal, lo que sirve para decidir entre ambas alternativas en un despliegue concreto.
 
 ## Benchmarks y rendimiento
 
-Resultados de la puerta causal en vivo sobre una Intel Arc Pro B70, con 2.044 posiciones puntuadas por dominio y 0/0 de solapamiento de 6-gramas con calibración:
+| Checkpoint + sidecar | Dominio | KL sin corrección | KL con +b | Cambio | IC 95 % blk32 | KL con -b |
+|---|---|---:|---:|---:|---:|---:|
+| MLX-4bit v1 | WikiText-2 | 0,05060 | 0,03850 | -23,9 % | [-0,01667, -0,00806] | 0,08791 |
+| MLX-4bit v1 | Código (difflib.py) | 0,18407 | 0,15787 | -14,2 % | [-0,03717, -0,01556] | 0,29898 |
+| HF-INT4-G16 v1 | WikiText-2 | 0,03196 | 0,02708 | -15,3 % | [-0,00741, -0,00280] | 0,05727 |
+| HF-INT4-G16 v1 | Código (difflib.py) | 0,14905 | 0,12897 | -13,5 % | [-0,02962, -0,01151] | 0,25463 |
 
-| Fichero | Dominio | KL sin corrección | KL con `+b` | IC 95% blk32 del cambio | KL con `-b` |
-|---|---|---:|---:|---|---:|
-| `MLX-4bit` v1 | WT2 | 0,05060 | 0,03850 (-23,9%) | [-0,01667, -0,00806] | 0,08791 |
-| `MLX-4bit` v1 | Código | 0,18407 | 0,15787 (-14,2%) | [-0,03717, -0,01556] | 0,29898 |
-| `HF-INT4-G16` v1 | WT2 | 0,03196 | 0,02708 (-15,3%) | [-0,00741, -0,00280] | 0,05727 |
-| `HF-INT4-G16` v1 | Código | 0,14905 | 0,12897 (-13,5%) | [-0,02962, -0,01151] | 0,25463 |
-
-Mediciones del estudio sobre `Qwen3.8-27B` (SDPA causal de 64 capas, 2.044 tokens puntuados por dominio; perplejidad BF16 de referencia 7,7982 en WT2 y 2,3744 en código):
-
-| Checkpoint | WT2 KL (base -> +BC) | WT2 Top-1 | Código KL (base -> +BC) | Código Top-1 |
-|---|---|---|---|---|
-| `TFQ3-4b` (400 matrices decoder emparejadas, cabeza BF16) | 0,02529 -> 0,01852 (-26,7%) | 93,15% -> 94,47% | 0,11042 -> 0,08879 (-19,6%) | 91,14% -> 92,86% |
-| `HF-INT4-G16` (W4A16, cabeza BF16), en memoria (`exp13a`) | 0,03163 -> 0,02720 (-14,0%) | 94,13% -> 94,47% | No disponible en el extracto | No disponible en el extracto |
-
-Regresiones documentadas por el autor al aplicar BiasCorr:
-
-| Modelo / checkpoint | Efecto | ¿Publicado aquí? |
-|---|---|---|
-| `Qwen3.8-27B` `GPTQ-Int4-sym-G128` (calibrado) | +5,7% peor KL en prosa (sig=True), -5,0% en código | No (la KL empeora) |
-| `SmolLM2-1.7B` (4 formatos) | +18% a +51% peor KL | No |
-| `Llama-3.2-3B-Instruct` (4 formatos) | +17% a +43% peor KL, -9/160 ítems de tarea | No |
-| `Phi-4-mini-instruct` (3 de 4 formatos) | +3% a +24% peor KL, -5/160 ítems de tarea | No |
-| `OLMo-2-7B-Instruct` (Post-Norm, 4 formatos) | +92% a +211% peor KL | No |
-| `OLMoE-1B-7B-0125-Instruct` (MoE de 64 expertos) | Victoria pequeña en HF-G16 (-3,3% / -7,8%) y MLX (-2,2% / -8,7%), con `all_experts`; empeora NVFP4 y SymINT4 en WT2; p de tarea entre 0,076 y 0,38 | No (solo referencia de investigación) |
+Comparación con GPTQ calibrado en el mismo oráculo causal (2.044 tokens por dominio): GPTQ-Int4-sym-G128 obtiene KL 0,04942 en WikiText-2 y 0,30198 en código; MLX-4bit + BiasCorr v1 obtiene 0,03850 y 0,15787; HF-INT4-G16 + BiasCorr v1 obtiene 0,02708 y 0,12897. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-
-- Almacenamiento: 14,95 MiB por sidecar, además de los ~15 GB del checkpoint base cuantizado.
-- Memoria: la corrección es FP32 por canal y se aplica en carga; el coste adicional en VRAM es despreciable frente a los pesos del modelo base.
-- GPU validadas: Intel Arc Pro B70 (XPU) con TensorFold parcheado; el autor no reporta validación en A100, H100 ni RTX 4090.
-- Apple Silicon: no hay loader para MLX/Metal; los ficheros no hacen nada en `mlx` ni en `mlx-lm` estándar.
-- Despliegue: TensorFold parcheado (PR abierto) para el sidecar `MLX-4bit`; el plugin del checkpoint `HF-INT4-G16-BC` aplica automáticamente los tensores almacenados. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la puerta de validación no ejecuta kernels de inferencia ni mide velocidad.
+- Los sidecars ocupan 14,95 MiB en FP32 por fichero, además de los ~15 GB del checkpoint de 4 bits sobre el que se aplican.
+- GPU probadas por el autor: Intel Arc Pro B70 (XPU), con 496/496 tensores cargados y 3/3 comprobaciones `drafted == serial` en la versión v1.
+- Apple Silicon: el *loader* `apply_mlx_lm.py` está verificado a nivel de código fuente contra `mlx`/`mlx-lm`, pero no se ha evaluado en hardware Apple.
+- No se dispone de datos de VRAM, latencia ni throughput para GPU NVIDIA ni para configuraciones consumer distintas de las indicadas.
+- Opciones de despliegue documentadas: TensorFold parcheado (Intel XPU), `mlx-lm` con *loader* de referencia (Apple Silicon), plugin vLLM-XPU `SergiioB/vllm-hf-int4-g16-xpu` v0.2.0 y plano de integración para `llama.cpp` (GGUF).
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Tamaño | Checkpoint objetivo | Licencia | Estado de carga |
-|---|---|---:|---|---|---|
-| `biascorr-sidecars-v1` (este repo) | Sidecar de corrección de sesgo FP32 | 14,95 MiB | `TensorFold/Qwen3.8-27B-MLX-4bit` y `Qwen3.8-27B-HF-INT4-G16-BC` | Apache 2.0 | MLX-4bit solo en TensorFold parcheado (XPU); HF-INT4-G16 vía plugin |
-| `Qwen3.8-27B-HF-INT4-G16-BC` | Checkpoint cuantizado con correcciones ya embebidas | No disponible | `Qwen/Qwen3.8-27B` | No disponible | Plugin del autor |
-| `Qwen3.8-27B` BF16 | Modelo de referencia sin cuantizar | No disponible | No aplica | No disponible | Estándar |
-| `Qwen3.8-27B` `GPTQ-Int4-sym-G128` | Cuantización GPTQ calibrada | No disponible | `Qwen/Qwen3.8-27B` | No disponible | Ecosistema GPTQ |
+| Alternativa | Tipo | Peso extra | KL WikiText-2 | KL Código | Licencia |
+|---|---|---:|---:|---:|---|
+| GPTQ-Int4-sym-G128 | Checkpoint calibrado 4 bits | Checkpoint completo | 0,04942 | 0,30198 | No disponible en la información |
+| MLX-4bit + BiasCorr v1 | Checkpoint 4 bits + sidecar 15 MiB | 14,95 MiB | 0,03850 | 0,15787 | Apache-2.0 (sidecar) |
+| HF-INT4-G16 + BiasCorr v1 | Checkpoint 4 bits + sidecar 15 MiB | 14,95 MiB | 0,02708 | 0,12897 | Apache-2.0 (sidecar) |
 
-No se dispone de datos de benchmarks de tarea comparables entre estos artefactos en la información proporcionada.
+No se dispone de comparación con otros modelos de la misma categoría (sidecars de corrección de sesgo) en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- No es un modelo: no genera texto ni aporta capacidades propias; solo modifica la salida de un checkpoint cuantizado concreto.
-- Cada sidecar está ligado 1 a 1 al error de redondeo de su checkpoint padre; reutilizarlo en otra cuantización invalida la corrección.
-- El sidecar `HF-INT4-G16` duplica tensores ya presentes en `HF-INT4-G16-BC`; aplicarlo dos veces es un error.
-- El método no es universal: el autor mide regresiones de KL en GPTQ calibrado, SmolLM2-1.7B, Llama-3.2-3B-Instruct, Phi-4-mini-instruct y OLMo-2-7B-Instruct, con pérdidas de hasta 9/160 ítems de tarea.
-- En OLMoE-1B-7B los efectos son mixtos y no significativos en tarea (p entre 0,076 y 0,38); no debe interpretarse como mejora general en MoE.
-- La validación se limita a cuatro ventanas por dominio; los intervalos no cubren otros textos ni otras distribuciones.
-- La puerta mide KL de siguiente token, no precisión de tarea ni velocidad; no hay garantía de mejora en benchmarks downstream.
-- No hay loader para Apple MLX/Metal ni validación en GPU NVIDIA; el soporte XPU depende de un PR abierto.
-- El repositorio no declara idiomas soportados ni sesgos propios; cualquier sesgo o alucinación proviene del checkpoint base.
-- La licencia Apache 2.0 cubre los sidecars, pero el uso comercial del checkpoint base depende de la licencia de `Qwen3.8-27B`, no disponible en la información proporcionada.
+- La puerta KL se evalúa en un flujo causal PyTorch de 64 capas en BF16; no ejecuta los kernels de TensorFold ni de vLLM y no mide precisión de tareas ni velocidad.
+- La evaluación cubre 2.044 tokens por dominio (4 x 512 ventanas) de `WikiText-2` test y `difflib.py` de CPython, con el modo *thinking* desactivado y solo en inglés y Python. Aunque no hay solapamiento de 6-gramas con la calibración, ambos dominios son cercanos en distribución; el autor recomienda reverificar en el dominio propio (chat, *tool calling*, razonamiento, textos no ingleses) antes de desplegar en producción.
+- El fichero `qwen38_27b_hfg16_biascorr_v1.safetensors` ya está embebido en el checkpoint `SergiioB/Qwen3.8-27B-HF-INT4-G16-BC`; aplicarlo dos veces duplica el sesgo y degrada las salidas. El fichero independiente se incluye solo para inspección y pruebas A/B.
+- El *loader* de Apple Silicon no se ha probado en hardware Apple; solo está verificado contra el código fuente de `mlx`/`mlx-lm`.
+- El parche de TensorFold para Intel XPU está en un PR abierto (#5028) y no forma parte del comportamiento por defecto upstream, que preserva estrictamente los checkpoints objetivo sin corregir.
+- Licencia Apache-2.0 para los sidecars; no se especifican restricciones adicionales para uso comercial en la información disponible.
+- No hay datos publicados de sesgos, tasas de alucinación ni comportamiento multilingüe para estos sidecars.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/SergiioB/biascorr-sidecars-v1
-- Checkpoint base de referencia: `Qwen/Qwen3.8-27B` (revisión `8c0b3d30`)
-- Checkpoint MLX-4bit objetivo: `TensorFold/Qwen3.8-27B-MLX-4bit` (revisión `22d8d538`)
-- Checkpoint HF-INT4-G16-BC objetivo: `Qwen3.8-27B-HF-INT4-G16-BC`
-- Paper, blog, repositorio de código y demo: no disponibles en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/SergiioB/biascorr-sidecars-v1
+- Checkpoint HF-INT4-G16-BC: https://huggingface.co/SergiioB/Qwen3.8-27B-HF-INT4-G16-BC
+- Informe técnico V11 y recibos: https://github.com/SergiioB/intel-arc-pro-b70-inference-cookbook/blob/master/docs/qwen38-27b/quantization-study-v11-202611/README.md
+- Plugin vLLM-XPU v0.2.0: https://github.com/SergiioB/vllm-hf-int4-g16-xpu/releases/tag/v0.2.0
+- PR upstream de TensorFold: https://github.com/ashhart/TensorFold/pull/5028

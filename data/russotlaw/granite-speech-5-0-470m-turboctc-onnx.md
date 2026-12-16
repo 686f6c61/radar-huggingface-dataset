@@ -2,86 +2,89 @@
 
 ## Resumen
 
-El modelo `russotlaw/granite-speech-5.0-470m-turboctc-onnx` es una conversión a formato ONNX de un modelo de la familia Granite Speech 5.0, según se deduce de su identificador. El autor del repositorio es el usuario `russotlaw`, no IBM ni el equipo original de Granite, por lo que se trata de una redistribución o conversión de terceros. El sufijo `470m` indica un tamaño aproximado de 470 millones de parámetros y `turboctc` sugiere una variante orientada a reconocimiento de voz con decodificación CTC.
+`russotlaw/granite-speech-5.0-470m-turboctc-onnx` es una conversión a ONNX en fp16 del modelo de reconocimiento automático del habla `ibm-granite/granite-speech-5.0-470m-turboctc` de IBM, publicada por el usuario `russotlaw` para que la aplicación de dictado Dictator pueda ejecutarlo con onnxruntime (DirectML o CPU) sin depender de PyTorch. IBM no publica una versión ONNX de este modelo, de modo que esta conversión cubre un hueco de despliegue en entornos Windows y dispositivos sin GPU NVIDIA.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card descriptiva (solo la declaración de licencia), no tiene descargas ni interacciones registradas y no proporciona información sobre arquitectura, datos de entrenamiento, idiomas o rendimiento. Cualquier evaluación técnica debe hacerse, por tanto, sobre el modelo original de Granite Speech 5.0 del que deriva, no sobre esta conversión concreta.
+El modelo emplea una arquitectura CTC (Connectionist Temporal Classification) con 470 millones de parámetros y salida greedy sobre un vocabulario de 16384 tokens. Acepta características log-mel de 80 bins a 16 kHz (más deltas, con dos tramas apiladas) y produce una trama de salida cada 80 ms, escribiendo puntuación y mayúsculas de forma autónoma.
 
-La licencia declarada es Apache 2.0, lo que en principio permite uso comercial y modificación, pero al tratarse de una conversión de terceros sin documentación de procedencia, conviene verificar la trazabilidad antes de usarla en producción.
+La relevancia de esta ficha radica en que permite ejecutar un ASR multilingüe (inglés, francés, alemán, español, portugués, italiano y japonés) en hardware modesto mediante un único grafo ONNX de aproximadamente 0,9 GB, con licencia Apache 2.0 y sin necesidad de framework de deep learning completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere un modelo de voz de la familia Granite Speech 5.0 con decodificacion CTC; sin confirmar) |
-| Parametros totales | aproximadamente 470 millones (segun el identificador del repositorio) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio es una conversion ONNX; el nivel de precision no se especifica) |
-| Idiomas soportados | no disponible |
+| Arquitectura | CTC (Connectionist Temporal Classification) sobre encoder tipo transformer con block attention |
+| Parametros totales | 470 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio variable; una trama de salida cada 80 ms) |
+| Tipos de cuantizacion | fp16 (pesos y operaciones en fp16, entradas y salidas en fp32) |
+| Idiomas soportados | en, fr, de, es, pt, it, ja |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (`ctc470m_fp16_az0.onnx` + `ctc470m_fp16_az0.onnx.data`), tokenizer en JSON |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible en el repositorio sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El nombre del repositorio sugiere que se trata de una conversion a ONNX de un modelo de reconocimiento de voz de la familia Granite Speech 5.0, con un componente de decodificacion CTC (el sufijo `turboctc`), pero el autor no documenta el proceso de conversion, las herramientas empleadas (por ejemplo, `optimum` o `onnxruntime`) ni las diferencias respecto al modelo original.
+El modelo base es un sistema de reconocimiento del habla con cabeza CTC de IBM, con 470 millones de parámetros. La conversión a ONNX se realizó con el exportador dynamo de `torch.onnx` (opset 18) a partir del `model.safetensors` original. Durante la exportación se parcheó la block attention del encoder para que el padding de secuencia sea incondicional (el padding por filas de ceros es una operación nula); los logits parcheados y originales difieren en 0.
 
-Tampoco se especifica si la conversion preserva todas las capacidades del modelo de origen, si se ha aplicado alguna optimizacion de grafo o si se ha cuantizado durante la exportacion. Sin esa informacion, no es posible evaluar la fidelidad del modelo ONNX respecto al checkpoint original.
+Posteriormente se convirtieron pesos y operaciones a fp16 con `onnxruntime.transformers.float16` manteniendo tipos de E/S en fp32 (`keep_io_types=True`). Todos los nodos `Reshape` se reescribieron de `allowzero=1` a `allowzero=0` para que DirectML acepte el grafo; como ninguna forma objetivo contiene un 0, el resultado no cambia y los logits de DirectML y CPU coinciden dentro de 5e-5. El `tokenizer.json` es el archivo original de IBM sin modificar.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- No hay informacion disponible sobre las capacidades concretas de esta conversion.
-- Por el identificador, cabe esperar capacidades de reconocimiento de voz (speech-to-text) propias de la familia Granite Speech, pero no estan documentadas en el repositorio.
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico.
-- No se documenta capacidad multilingue ni lista de idiomas.
-- No se documenta modo de razonamiento (thinking mode), vision ni audio mas alla de la posible transcripcion.
-- No se documenta el formato de entrada y salida esperado (muestreo de audio, tokenizer asociado, etc.).
+- Reconocimiento automático del habla (ASR) en siete idiomas: inglés, francés, alemán, español, portugués, italiano y japonés.
+- Decodificación CTC greedy con blank id 0 y una trama de salida cada 80 ms.
+- Generación autónoma de puntuación y mayúsculas.
+- Entrada de características log-mel de 80 bins a 16 kHz (n_fft 512, ventana 400, hop 160) más deltas, con dos tramas apiladas, en tensor float32 `[1, T, 320]`.
+- Salida de logits float32 `[1, T/4, 16384]`.
+- Ejecución con onnxruntime en DirectML o CPU, sin PyTorch.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion de audio en local: si la conversion ONNX funciona correctamente, permitiria ejecutar reconocimiento de voz en entornos sin GPU dedicada mediante `onnxruntime`, aunque no hay documentacion que confirme esta viabilidad.
-- Despliegue en navegador o en el borde: el formato ONNX es compatible con `onnxruntime-web` y con runtimes ligeros, lo que podria facilitar la inferencia en cliente, pero sin documentacion del autor esta hipotesis no esta validada.
-- Integracion en pipelines de Python con `onnxruntime`: un modelo de 470 millones de parametros en ONNX podria integrarse en servicios de transcripcion existentes, siempre que se conozcan las dimensiones de entrada y el tokenizer asociado.
-- Prototipado de asistentes de voz: serviria como componente de ASR en prototipos que necesiten transcripcion con licencia permisiva, sujeto a verificacion previa del funcionamiento.
-- Evaluacion comparativa de conversiones ONNX: util para equipos que quieran medir la perdida de calidad de una conversion de terceros frente al modelo original de Granite Speech.
-- Investigacion sobre decodificacion CTC: si el sufijo `turboctc` implica un decodificador CTC, podria emplearse en experimentos academicos sobre este tipo de decodificacion, aunque la falta de documentacion limita su utilidad.
-
-En todos los casos, la ausencia de model card, de ejemplos de uso y de pruebas publicadas hace recomendable validar el modelo con datos propios antes de cualquier uso real.
+- Aplicación de dictado en escritorio Windows: el modelo se integra en Dictator mediante onnxruntime con DirectML o CPU, permitiendo transcripción en tiempo real sin instalar PyTorch ni CUDA. Su tamaño de 0,9 GB y su salida cada 80 ms lo hacen adecuado para dictado continuo.
+- Transcripción de reuniones y notas de voz en entornos sin GPU NVIDIA: al ejecutarse sobre DirectML, funciona en equipos con GPU integrada Intel o AMD y en CPU, cubriendo portátiles y estaciones de trabajo ofimáticas.
+- Subtitulado y transcripción multilingüe de contenido audiovisual: el soporte de siete idiomas permite procesar material en inglés, francés, alemán, español, portugués, italiano y japonés con un único modelo.
+- Pipelines de accesibilidad en aplicaciones web o de escritorio: la conversión ONNX facilita el despliegue embebido en aplicaciones nativas que necesitan transcripción local sin enviar audio a la nube.
+- Procesamiento por lotes de grabaciones de atención al cliente: la naturaleza CTC permite decodificación greedy eficiente sobre audios de duración variable, útil para transcripciones masivas en servidores con CPU.
+- Integración en sistemas de búsqueda de voz y asistentes locales: el modelo puede alimentar índices de texto a partir de audio en aplicaciones de productividad que requieren privacidad y funcionamiento offline.
+- Evaluación comparativa de ASR en fp16 frente al modelo original en fp32: al conservar logits equivalentes (diferencia inferior a 5e-5 entre DirectML y CPU), sirve como referencia para validar conversiones ONNX propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que únicamente se midió el inglés para Dictator, sin aportar métricas numéricas (WER u otras).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Como referencia orientativa, un modelo de 470 millones de parametros en precision FP32 ocupa aproximadamente 1,9 GB de pesos; en FP16, unos 0,9 GB; en INT8, unos 0,5 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este repositorio.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar que funcione en GPU consumer modestas (GTX 1660, RTX 3060) e incluso en CPU via `onnxruntime`, pero no hay datos publicados.
-- Compatibilidad con GPU consumer: probable por el tamano, no confirmada.
-- Opciones de despliegue: `onnxruntime` (Python, C++, C#), `onnxruntime-web` para navegador. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el grafo ONNX en fp16 ocupa aproximadamente 0,9 GB en disco (`ctc470m_fp16_az0.onnx.data` de 945.922.048 bytes más el grafo de 2.776.302 bytes); el consumo en memoria durante la inferencia es del orden de 1 a 2 GB, dependiendo de la duración del audio y del backend.
+- GPU recomendadas: no se especifican modelos concretos; el backend DirectML cubre GPUs Intel, AMD y NVIDIA en Windows, y también se contempla ejecución en CPU.
+- Cabe en GPU de consumo: sí, por su tamaño reducido (470 millones de parámetros en fp16) es viable en GPUs de gama baja y en GPU integradas compatibles con DirectML.
+- Opciones de despliegue: onnxruntime con DirectML o CPU (objetivo principal de esta conversión); también es posible ejecutarlo con onnxruntime estándar en Linux o macOS, aunque no se documenta explícitamente.
+- Latencia y throughput estimados: no disponibles. La model card solo indica una trama de salida cada 80 ms como referencia temporal de la decodificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| russotlaw/granite-speech-5.0-470m-turboctc-onnx | ~470 M | no disponible | ONNX | Apache 2.0 | Hugging Face, sin descargas |
-| Modelo original Granite Speech 5.0 (IBM) | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible |
-| Whisper small (OpenAI) | 244 M | 30 s de audio por ventana | PyTorch, ONNX, GGML | MIT | Ampliamente disponible |
-| Whisper medium (OpenAI) | 769 M | 30 s de audio por ventana | PyTorch, ONNX, GGML | MIT | Ampliamente disponible |
+| russotlaw/granite-speech-5.0-470m-turboctc-onnx | 470 M | no disponible | no disponible | Apache 2.0 | ONNX (fp16) en Hugging Face |
+| ibm-granite/granite-speech-5.0-470m-turboctc | 470 M | no disponible | no disponible | Apache 2.0 | safetensors en Hugging Face |
+| Whisper large-v3 (referencia de la categoría) | ~1.550 M | 30 s por ventana | no disponible en esta ficha | MIT | múltiples formatos (incluido ONNX comunitario) |
 
-La comparativa con Whisper es solo orientativa por tamano y tarea (ASR); no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa. El modelo original de Granite Speech 5.0 no esta documentado en la informacion proporcionada.
+La comparativa se limita al modelo base de IBM y a Whisper como referencia habitual de ASR multilingüe; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, idiomas ni metricas.
-- Procedencia de terceros: el repositorio no es oficial de IBM ni del equipo de Granite, por lo que no hay garantia de fidelidad respecto al modelo original.
-- Sin descargas ni validacion comunitaria: no hay evidencia de que el modelo haya sido probado por otros usuarios.
-- Riesgo de conversion defectuosa: las exportaciones ONNX pueden introducir errores en operadores, tokenizers o formas dinamicas; sin pruebas publicadas no puede descartarse.
-- Sesgos y alucinaciones: no documentados; en ASR, los sesgos suelen manifestarse como errores sistematicos en determinados acentos o dominios, pero no hay datos para este modelo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del modelo original de Granite Speech debe verificarse por separado, ya que una conversion no puede relicenciar el trabajo subyacente si este tuviera otra licencia.
-- Falta de soporte: al ser un repositorio sin actividad, no cabe esperar mantenimiento ni correccion de errores.
-- No apto para produccion sin validacion previa: la ausencia de documentacion y de pruebas desaconseja su uso directo en sistemas criticos.
+- Es una conversión comunitaria (no oficial de IBM); la validez de los logits depende de las modificaciones aplicadas (patched block attention, fp16, reescritura de `Reshape`), aunque el autor reporta equivalencia numérica dentro de 5e-5 entre DirectML y CPU.
+- Solo se midió el inglés en la aplicación Dictator; el rendimiento en francés, alemán, español, portugués, italiano y japonés no está verificado por el autor de la conversión.
+- Al ser un modelo CTC con decodificación greedy, no incorpora corrección de contexto ni modelos de lenguaje externos; la precisión en dominios especializados puede ser limitada.
+- No se documentan sesgos conocidos ni tasas de alucinación específicas; como todo ASR, puede producir transcripciones erróneas en audio con ruido, acentos marcados o vocabulario técnico.
+- La licencia Apache 2.0 permite uso comercial, pero se deben conservar los archivos `LICENSE` y `NOTICE` de IBM según la sección 4(b) de la licencia.
+- El modelo está pensado para onnxruntime con DirectML o CPU; no se garantiza compatibilidad con otros runtimes ONNX ni con aceleradores como TensorRT sin validación adicional.
+- La longitud de contexto y el comportamiento con audios muy largos no están documentados; la salida crece como T/4 tramas, por lo que audios extensos requieren gestión de memoria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/russotlaw/granite-speech-5.0-470m-turboctc-onnx
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/russotlaw/granite-speech-5.0-470m-turboctc-onnx
+- Modelo base: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
+- Repositorio de la conversión: no disponible
+- Paper: no disponible
+- Blog o demo: no disponible

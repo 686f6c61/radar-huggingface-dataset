@@ -5,7 +5,7 @@
   "author": "ICICLE-AI",
   "url": "https://huggingface.co/ICICLE-AI/multimodal-yield-estimation",
   "created_at": "2026-11-13T20:09:23.000Z",
-  "updated_at": "2026-12-15T00:47:16.000Z",
+  "updated_at": "2026-12-15T18:02:16.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "tabular-regression",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 57,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 1961873,
   "parameters_human": "2.0M",

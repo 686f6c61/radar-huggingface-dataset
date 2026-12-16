@@ -2,96 +2,94 @@
 
 ## Resumen
 
-LFM3-VL-2B-Uncensored-GGUF es una distribucion cuantizada en formato GGUF del modelo vision-lenguaje LiquidAI/LFM3-VL-2B, publicada por el usuario comunitario GCSA-AiLab. El modelo base, desarrollado por Liquid AI, es un modelo multimodal de tipo image-text-to-text orientado a despliegue en el borde (edge), capaz de procesar entradas de imagen y texto y generar respuestas conversacionales. Esta version concreta incorpora modificaciones de "Abliterix" sobre las proyecciones de atencion, una tecnica de abliteracion que busca reducir el comportamiento de rechazo del modelo original.
+LFM3-VL-2B-Uncensored-GGUF es una derivación comunitaria, publicada por GCSA-AiLab, del modelo multimodal LiquidAI/LFM3-VL-2B. Se distribuye en formato GGUF y está pensada para ejecución en dispositivos de borde (edge) con entrada conjunta de imagen y texto. El autor aplica modificaciones de tipo Abliterix sobre las proyecciones de atención del modelo base, lo que altera su comportamiento de rechazo y sus salvaguardas.
 
-El modelo cuenta con 1.728.801.600 parametros totales segun los datos de safetensors, lo que lo situa en la categoria de 2B. La distribucion GGUF lo hace compatible con motores de inferencia orientados a CPU y GPU de consumo, lo que facilita su ejecucion en hardware modesto. El repositorio ocupa 11,7 GB, un tamano coherente con la presencia de multiples niveles de cuantizacion.
+El modelo base, LFM3-VL-2B, procede de LiquidAI y pertenece a la familia LFM3 (Liquid Foundation Models 3) con capacidades de visión y lenguaje. La derivación conserva la arquitectura y el tamaño del original (2B, según el nombre), pero redistribuye los pesos en cuantizaciones GGUF para facilitar su despliegue en hardware modesto.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo vision-lenguaje de tamano reducido, un formato de pesos optimizado para inferencia local y una modificacion deliberada del comportamiento de seguridad. Esto lo hace interesante para investigacion sobre alineamiento y para despliegues en entornos controlados, pero plantea advertencias importantes para uso en produccion.
+Es relevante ahora porque permite ejecutar un modelo visión-lenguaje de 2B parámetros en entornos locales (portátiles, mini-PC, dispositivos embebidos) mediante llama.cpp u Ollama, sin depender de APIs en la nube. La licencia es LFM Open License v1.0, con restricciones que deben revisarse antes de uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3-VL de Liquid AI; detalles de arquitectura no incluidos en la informacion proporcionada) |
-| Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base LiquidAI/LFM3-VL-2B, familia LFM3) |
+| Parámetros totales | 2B (según el nombre del modelo; recuento no verificado) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no especificados en la informacion disponible) |
-| Idiomas soportados | en, zh |
-| Licencia | lfm1.0 (LFM Open License v1.0) |
+| Tipos de cuantización | GGUF (múltiples archivos; niveles exactos no disponibles) |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo base LiquidAI/LFM3-VL-2B mas alla de su naturaleza multimodal image-text-to-text. No se especifican el tipo de transformer, el mecanismo de atencion, la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas concretas del modelo base.
+No se dispone de detalles técnicos sobre la arquitectura interna del modelo base en la información proporcionada. Por el nombre y la familia (LFM3-VL), se trata de un modelo visión-lenguaje de 2B parámetros, pero no se especifican el tipo de backbone (transformer, SSM o híbrido), la longitud de contexto, el número de tokens de entrenamiento ni la composición del dataset.
 
-Lo que si se documenta es la intervencion realizada por el autor de esta distribucion: modificaciones de tipo "Abliterix" aplicadas a las proyecciones de atencion. La abliteracion es una tecnica que identifica direcciones en el espacio de activaciones asociadas al comportamiento de rechazo y las proyecta fuera, con el objetivo de reducir la tasa de negativas del modelo. La model card advierte explicitamente de que estos cambios "pueden afectar al comportamiento de rechazo y a las salvaguardas", y recomienda validar el formato exacto en la tarea concreta antes de su uso. No se proporcionan metricas sobre el grado de modificacion ni sobre el impacto en capacidades.
+La derivación de GCSA-AiLab aplica cambios Abliterix en las proyecciones de atención, una técnica de edición de pesos orientada a reducir el comportamiento de rechazo. La model card advierte explícitamente de que estos cambios pueden afectar al comportamiento de rechazo y a las salvaguardas del modelo, y recomienda validar el formato exacto en la tarea concreta antes de usarlo. No se documentan procesos de RLHF, DPO ni datos de ajuste adicionales.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, orientada a dialogos.
-- Comprension de imagenes combinada con texto (image-text-to-text): el modelo acepta entradas visuales y textuales de forma conjunta.
-- Soporte de los idiomas ingles y chino, segun los metadatos del repositorio.
-- Comportamiento de rechazo reducido respecto al modelo base, por efecto de la abliteracion aplicada a las proyecciones de atencion.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere integracion con infraestructura de inferencia tipo API.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, razonamiento multi-paso, modo thinking, audio ni agentes.
+- Entrada multimodal imagen-texto: acepta imágenes y texto, con pipeline `image-text-to-text`.
+- Generación de texto conversacional (etiqueta `conversational`).
+- Comprensión de imágenes y respuesta en lenguaje natural.
+- Capacidad multilingüe limitada a inglés y chino.
+- Comportamiento de rechazo reducido respecto al modelo base (modificación Abliterix), lo que cambia su respuesta ante solicitudes que el original rechazaría.
+- No se documentan capacidades de tool calling, function calling, agentes, modo thinking, audio ni generación de código en la información disponible.
 
 ## Casos de uso
 
-- **Investigacion sobre alineamiento y abliteracion**: el modelo sirve como objeto de estudio para medir como la modificacion de proyecciones de atencion altera la tasa de rechazo y que coste tiene en capacidades generales. Se compararia contra el modelo base LiquidAI/LFM3-VL-2B con el mismo conjunto de prompts.
-- **Prototipado local de asistentes multimodales**: al estar en GGUF y con 1,7B parametros, permite montar un asistente que describa imagenes o responda preguntas sobre capturas en un portatil, usando llama.cpp u Ollama, sin depender de servicios en la nube.
-- **Clasificacion y extraccion de informacion a partir de documentos escaneados**: en flujos internos donde se procesan facturas, formularios o tickets en imagen, el modelo puede generar descripciones estructuradas o respuestas a preguntas concretas sobre el contenido visual.
-- **Generacion de descripciones alternativas para accesibilidad**: integrado en una canalizacion que reciba imagenes de una web o aplicacion, el modelo puede producir texto alternativo en ingles o chino para lectores de pantalla.
-- **Filtrado y moderacion de contenido en entornos controlados**: dado su comportamiento de rechazo reducido, puede emplearse para analizar contenido sensible en flujos internos de revision donde un modelo excesivamente restrictivo bloquearia el analisis. Requiere supervision humana.
-- **Evaluacion comparativa de cuantizaciones GGUF**: el repositorio, con 11,7 GB y multiples ficheros, permite estudiar el equilibrio entre tamano, latencia y calidad en un modelo vision-lenguaje de 2B, midiendo la degradacion por nivel de cuantizacion.
-- **Despliegue en dispositivos de borde sin GPU dedicada**: por su tamano, es candidato a ejecutarse en CPU en entornos con recursos limitados, como quioscos interactivos o dispositivos industriales con capacidad de computo moderada.
+- Descripción y etiquetado de imágenes en local: el modelo puede procesar imágenes y generar descripciones textuales en un portátil o mini-PC con GPU consumer, útil para catalogación de fotos o inventarios visuales sin subir datos a la nube.
+- Asistencia visual en dispositivos de borde: al ser un modelo de 2B en GGUF, cabe en hardware embebido para tareas de accesibilidad (lectura de texto en imágenes, descripción de escenas) con latencia baja.
+- Análisis de capturas de pantalla en flujos de soporte: permite interpretar imágenes de error o interfaces y generar explicaciones en inglés o chino dentro de un pipeline de atención al cliente.
+- Prototipado de aplicaciones visión-lenguaje: sirve como base para experimentar con entrada de imagen y texto en entornos de investigación con recursos limitados, usando llama.cpp u Ollama.
+- Filtrado y moderación de contenido visual: la reducción de rechazos permite analizar imágenes que el modelo base podría declinar describir, útil en tareas de revisión de contenido con supervisión humana.
+- Evaluación de técnicas Abliterix: investigadores pueden comparar el comportamiento del derivado frente al modelo base LiquidAI/LFM3-VL-2B para medir el efecto de la edición de proyecciones de atención.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no se especifican niveles de cuantizacion concretos, por lo que no es posible dar cifras exactas por fichero. Como referencia orientativa para un modelo de 1,7B parametros en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 1 a 2 GB de memoria, y las de 8 bits del orden de 2 a 3 GB, sin contar el overhead del contexto y del codificador visual. Estas cifras son estimaciones generales y no datos publicados para este modelo.
-- **GPU recomendadas**: no disponibles en la informacion proporcionada. Por tamano, el modelo es apto para GPU de consumo, pero no se confirma compatibilidad especifica.
-- **GPU de consumo**: previsiblemente cabe en tarjetas con 4 GB o mas de VRAM en cuantizaciones bajas, aunque no se confirma en la documentacion disponible.
-- **Opciones de despliegue**: el formato GGUF es compatible con llama.cpp y con motores que lo consumen, como Ollama o LM Studio. El tag `endpoints_compatible` sugiere ademas integracion con infraestructura de endpoints. No se confirma soporte de vLLM ni TGI en la informacion disponible.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; para un modelo de 2B en GGUF, las cuantizaciones de 4 bits suelen ocupar del orden de 1,5-2 GB, pero no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: previsiblemente sí (RTX 3060, RTX 4060, RTX 4090 y similares) por el tamaño del modelo, aunque no se documenta.
+- Opciones de despliegue: llama.cpp, Ollama u otros runtimes compatibles con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF | 1.728.801.600 | no disponible | en, zh | lfm1.0 | GGUF | Derivado abliterado del modelo de Liquid AI |
-| LiquidAI/LFM3-VL-2B | no disponible en la informacion | no disponible | no disponible | lfm1.0 | safetensors (presumible) | Modelo base original, sin modificacion de rechazo |
-| Otras alternativas de 2B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-VL-2B-Uncensored-GGUF (este) | 2B (no verificado) | no disponible | imagen-texto | LFM Open License v1.0 | GGUF en Hugging Face |
+| LiquidAI/LFM3-VL-2B (base) | 2B | no disponible | imagen-texto | LFM Open License v1.0 | Hugging Face |
+| Alternativas de 2B visión-lenguaje | no disponible | no disponible | imagen-texto | no disponible | no disponible |
 
-La comparacion cuantitativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. La unica comparacion directa posible es con el modelo base, del que este repositorio es una derivacion cuantizada y modificada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Comportamiento de rechazo alterado**: la abliteracion modifica las proyecciones de atencion y puede reducir las salvaguardas del modelo original. La propia model card advierte de que los cambios pueden afectar al comportamiento de rechazo y pide validar el formato en la tarea concreta.
-- **Riesgo de contenido inapropiado**: al reducirse las negativas, el modelo puede generar contenido que el original rechazaria. No es adecuado para aplicaciones de cara al publico sin filtros adicionales.
-- **Sesgos**: no se documentan evaluaciones de sesgo en la informacion disponible. Al ser un derivado comunitario sin proceso de evaluacion publicado, no hay garantias sobre sesgos de genero, raza o idioma.
-- **Alucinacion**: no se han publicado metricas de fidelidad ni de tasa de alucinacion. En tareas de descripcion de imagenes o extraccion de datos, es previsible que cometa errores, especialmente en cuantizaciones agresivas.
-- **Cobertura idiomatica limitada**: solo se declaran ingles y chino. El castellano no esta soportado oficialmente.
-- **Licencia**: la LFM Open License v1.0 impone condiciones especificas de uso. Es responsabilidad del usuario revisar el fichero LICENSE del repositorio antes de cualquier uso comercial, ya que la licencia se etiqueta como "other" y no como una licencia estandar permisiva.
-- **Degradacion por cuantizacion**: no se documenta la perdida de calidad por nivel de cuantizacion. En modelos pequenos, las cuantizaciones de 4 bits o inferiores pueden degradar de forma notable la comprension visual.
-- **Informacion tecnica incompleta**: faltan datos de contexto, arquitectura, datos de entrenamiento y benchmarks, lo que dificulta una evaluacion rigurosa previa al despliegue.
-- **Mantenimiento comunitario**: el repositorio tiene 0 likes y 1340 descargas, lo que indica una adopcion reducida y sin garantias de soporte.
+- La modificación Abliterix reduce el comportamiento de rechazo y puede degradar las salvaguardas del modelo base; no es apta para despliegues sin supervisión en entornos sensibles.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- Licencia LFM Open License v1.0 con restricciones; revisar los términos antes de cualquier uso comercial.
+- Riesgo de alucinación inherente a modelos de 2B parámetros, no cuantificado en la información disponible.
+- El recuento de parámetros (2B) procede del nombre del modelo y no está verificado.
+- El repositorio ocupa 11,7 GB, lo que implica múltiples archivos GGUF con distintos niveles de cuantización; verificar el archivo seleccionado antes de descargar.
+- La model card recomienda validar el formato exacto en la tarea concreta antes de usar el modelo.
+- No se documentan sesgos conocidos ni evaluación de seguridad del derivado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/en.md
-- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/README_zh-CN.md
-- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/README_zh-Hant.md
-- Documentacion en japones: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/ja.md
-- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/ko.md
-- Documentacion en frances: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/fr.md
-- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/pt.md
-- Notas tecnicas en ingles: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/technical-en.md
-- Notas tecnicas en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/technical-zh-CN.md
-- Ficheros del repositorio: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/tree/main
-- Licencia LFM Open License v1.0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/LICENSE
+- Documentación en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/en.md
+- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/README_zh-CN.md
+- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/README_zh-Hant.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/pt.md
+- Notas técnicas en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/technical-en.md
+- Notas técnicas en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/docs/technical-zh-CN.md
+- Archivos del repositorio: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/tree/main
+- Licencia: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF/blob/main/LICENSE

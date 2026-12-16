@@ -2,97 +2,97 @@
 
 ## Resumen
 
-MFM-VLA (Multimodal Foundation Models for Vision-Language-Action) es un conjunto de checkpoints adaptados del modelo π₀.₅ de Physical Intelligence, publicados por el autor `zhengzhou` en Hugging Face. El modelo acompaña el artículo "Ground, Guide, Act: Improving VLA Spatial Generalization with Multimodal Foundation Models", firmado por Guangting Zheng, Shaoxuan Wang, Yu Yuan, Zhipeng Tang, Jiajun Deng y Yanyong Zhang, del University of Science and Technology of China (arXiv:2611.31452). Su objetivo es mejorar la generalización espacial de los modelos vision-language-action en entornos de manipulación robótica con perturbaciones.
+MFM-VLA es una coleccion de checkpoints de Vision-Language-Action (VLA) derivados de pi0.5, adaptados para tareas de manipulacion robotica. Lo desarrolla un equipo de la University of Science and Technology of China (autores: Guangting Zheng, Shaoxuan Wang, Yu Yuan, Zhipeng Tang, Jiajun Deng y Yanyong Zhang) en el marco del trabajo "Ground, Guide, Act: Improving VLA Spatial Generalization with Multimodal Foundation Models" (arXiv:2611.31452). El modelo resuelve el problema de la generalizacion espacial en politicas VLA: en lugar de depender unicamente de la imitacion de trayectorias, incorpora senales de modelos fundacionales multimodales para mejorar la localizacion y el guiado de la accion.
 
-El repositorio contiene dos checkpoints diferenciados por embodiment y benchmark: uno para el brazo Franka de 7 grados de libertad sobre LIBERO-PRO (16 suites de perturbación) y otro para el PandaOmron móvil de 12 grados de libertad sobre RoboCasa365 (50 tareas de cocina). Ambos se sirven mediante la librería `openpi` de Physical Intelligence, con configuraciones de política registradas por el propio autor.
+El repositorio incluye dos checkpoints principales: `mfm-vla-pi05-libero-pro`, orientado a manipulacion de escritorio con un Franka de 7 DoF sobre el benchmark LIBERO-PRO (16 suites de perturbacion), y `mfm-vla-pi05-robocasa365`, orientado a manipulacion movil en cocina con un PandaOmron de 12 DoF sobre RoboCasa365 (50 tareas). Ademas, el metodo se evalua sobre ALOHA-Sim-PRO reutilizando el checkpoint pi0 de ALOHA de OpenPI sin ajuste fino de pesos. Es relevante ahora porque propone una via para reducir la brecha de rendimiento entre politicas VLA entrenadas en simulacion y su robustez ante perturbaciones espaciales, un cuello de botella habitual en robotica de manipulacion.
 
-La relevancia del modelo reside en que reporta mejoras medibles sobre la línea base π₀.₅ en escenarios con perturbaciones espaciales: 69,8 % frente a 54,9 % en LIBERO-PRO y 20,5 % frente a 16,9 % en RoboCasa365. El tamaño del repositorio (24,9 GB) y la licencia Apache-2.0 lo hacen directamente desplegable, aunque la información pública sobre arquitectura interna y composición del dataset de entrenamiento es limitada.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) basada en π₀.₅ de Physical Intelligence; detalles internos no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | VLA basada en pi0.5 (modelo fundacional multimodal con cabeza de accion), integrada en el framework OpenPI |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (repo de 24,9 GB con verificación SHA256SUMS.txt; librería `openpi`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo orientado a robotica; no se documentan idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | checkpoints de OpenPI (libreria `openpi`); tamano del repo 24,9 GB |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints derivan de π₀.₅, un modelo vision-language-action de Physical Intelligence que combina percepción visual, comprensión del lenguaje y generación de acciones motoras. La adaptación MFM-VLA introduce lo que el artículo denomina "Ground, Guide, Act": un uso de modelos fundacionales multimodales para anclar (ground) la percepción espacial, guiar (guide) la política y ejecutar (act) las acciones. No se detalla en la model card la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención), por lo que estos datos deben considerarse no disponibles.
+MFM-VLA parte de la familia pi0.5 de Vision-Language-Action y la adapta mediante el framework OpenPI. La arquitectura combina un backbone de modelo fundacional multimodal (vision-lenguaje) con una cabeza de politica que emite acciones continuas para el robot. El enfoque del trabajo "Ground, Guide, Act" anade senales de grounding espacial y guiado procedentes de modelos fundacionales multimodales para mejorar la generalizacion ante cambios de posicion, orientacion y disposicion de objetos, en lugar de confiar solo en la imitacion de trayectorias.
 
-En cuanto a entrenamiento, la model card ofrece cifras concretas por checkpoint. Para LIBERO-PRO (`pi05_libero_dense_v3`) se usaron 14.075 trayectorias (6.350 oficiales, 5.597 de recuperación y 2.128 de aumento espacial), equivalentes a 2,087 millones de fotogramas, durante 10.000 pasos con EMA 0,999. Para RoboCasa365 (`pi05_robocasa_dense_v2`) se emplearon 1.437 trayectorias de tareas vistas, excluyendo estrictamente las 16 tareas Composite-Unseen, durante 7.500 pasos acumulados con EMA 0,999. En ALOHA-Sim-PRO se usa directamente el checkpoint π₀ pretreinado de OpenPI sin ajuste fino específico. No se especifica si hubo RLHF o DPO, ni la composición lingüística del dataset.
+El checkpoint de LIBERO-PRO se entrena con 14.075 trayectorias (6.350 oficiales, 5.597 de recuperacion y 2.128 de aumento espacial), equivalentes a 2,087 millones de fotogramas, durante 10.000 pasos con EMA de 0,999. El checkpoint de RoboCasa365 se entrena con 1.437 trayectorias de tareas vistas (excluyendo estrictamente las 16 tareas Composite-Unseen), durante 7.500 pasos acumulados con EMA de 0,999. En ALOHA-Sim-PRO no se realiza ajuste fino de pesos: se emplea directamente el checkpoint pi0 de ALOHA de OpenPI. No se documentan en la informacion disponible detalles sobre el dataset de preentrenamiento base, el uso de RLHF/DPO ni innovaciones de decodificacion especulativa.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera acciones motoras a partir de observaciones visuales e instrucciones, con embodiments de 7 DoF (Franka) y 12 DoF (PandaOmron móvil).
-- Generalización espacial ante perturbaciones: entrenado específicamente para resistir cambios de posición, orientación y disposición de objetos (16 suites de perturbación en LIBERO-PRO).
-- Manipulación móvil en entornos de cocina: el checkpoint RoboCasa365 aborda tareas de cocina con base móvil y 50 tareas distintas.
-- Ejecución de políticas modulares: la model card menciona una extensión "Code Policy" que eleva el rendimiento agregado (84,4 % en LIBERO-PRO y 30,3 % en RoboCasa365).
-- Enrutamiento por suite y por tarea: se reportan resultados con enrutamiento por suite (75,1 %) y por tarea (78,5 %) sobre un split de ablación de 800 episodios.
-- Integración con OpenPI: servido como policy server mediante scripts incluidos en el repositorio del autor.
-- Capacidades de lenguaje natural, tool calling o agentes multi-paso: no disponibles en la información proporcionada.
+- Generacion de acciones roboticas continuas para manipulacion (7 DoF en Franka de escritorio; 12 DoF en PandaOmron movil).
+- Percepcion visual y comprension de instrucciones en lenguaje natural como entrada de la politica VLA.
+- Generalizacion espacial ante perturbaciones: el checkpoint de LIBERO-PRO se evalua sobre 16 suites de perturbacion.
+- Soporte de politicas modulares "Code Policy" que mejoran el rendimiento agregado (hasta 84,4% en LIBERO-PRO y 30,3% en RoboCasa365).
+- Enrutado por suite o por tarea en configuraciones de ablacion (75,1% suite-routed y 78,5% task-routed sobre un split de 800 episodios).
+- Manipulacion movil en entornos de cocina (RoboCasa365, 50 tareas).
+- Integracion con el ecosistema OpenPI para servir politicas como servidor.
+- No se documentan capacidades de tool calling, agentes multi-paso, thinking mode, vision general, audio ni multilingueismo en el sentido de LLM.
 
 ## Casos de uso
 
-- Evaluación de robustez espacial en manipulación de escritorio: usar `mfm-vla-pi05-libero-pro` como política de referencia en las 16 suites de perturbación de LIBERO-PRO para medir la caída de éxito ante cambios de cámara, posición de objetos o iluminación, comparando con π₀.₅ base.
-- Benchmark de cocina móvil: desplegar `mfm-vla-pi05-robocasa365` en RoboCasa365 para evaluar las 50 tareas de cocina con el robot PandaOmron de 12 DoF, especialmente útil para estudiar generalización a configuraciones no vistas.
-- Investigación en recuperación de fallos: las 5.597 trayectorias de recuperación del dataset de LIBERO-PRO sugieren un uso directo para estudiar políticas que se recuperan de estados de error, un caso poco cubierto en benchmarks estándar.
-- Aumento de datos espaciales: las 2.128 trayectorias de aumento espacial permiten analizar cómo la aumentación geométrica afecta la generalización, replicando el pipeline del artículo.
-- Servido en infraestructura OpenPI: integrar los checkpoints como policy server en un stack OpenPI existente (puertos 8130 y 8170 en los scripts del autor) para conectar un robot real o simulador al modelo.
-- Estudio de políticas modulares: emplear la extensión Code Policy descrita en la model card para comparar políticas monolíticas frente a pipelines con enrutamiento por tarea o por suite.
-- Reproducibilidad de resultados: verificar integridad con `SHA256SUMS.txt` y reproducir las cifras reportadas (69,8 % y 20,5 %) como línea base en publicaciones posteriores.
+- Manipulacion de escritorio en simulacion: usar `mfm-vla-pi05-libero-pro` para evaluar politicas de Franka de 7 DoF sobre las 16 suites de perturbacion de LIBERO-PRO, comparando contra la linea base pi0.5 (69,8% frente a 54,9%).
+- Manipulacion movil en cocina: desplegar `mfm-vla-pi05-robocasa365` sobre PandaOmron de 12 DoF en las 50 tareas de RoboCasa365, con exclusion de tareas Composite-Unseen para medir generalizacion.
+- Investigacion en generalizacion espacial: emplear los checkpoints como referencia reproducible para estudiar el efecto de anadir senales de grounding y guiado de modelos fundacionales multimodales.
+- Servido de politicas VLA en produccion de laboratorio: levantar el servidor de politica con `scripts/serve_vla_policy.sh` en los puertos 8130 (LIBERO-PRO) y 8170 (RoboCasa365) para integrarlo en bucles de control.
+- Evaluacion de politicas modulares: combinar el checkpoint con la extension "Code Policy" para medir la mejora de rendimiento en tareas de manipulacion.
+- Transferencia sin ajuste fino: reutilizar el checkpoint pi0 de ALOHA de OpenPI en ALOHA-Sim-PRO para elevar la tasa de exito media ante perturbaciones de 23,5% a 97,5%.
+- Linea base para nuevos metodos VLA: usar los checkpoints adaptados como punto de partida para experimentos de robustez espacial en robotica.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | MFM-VLA | π₀.₅ base | MFM-VLA + Code Policy |
+| Benchmark | Configuracion | Resultado MFM-VLA | Linea base pi0.5 |
 |---|---|---|---|
-| LIBERO-PRO (8.000 episodios, 16 suites) | 69,8 % | 54,9 % | 84,4 % |
-| LIBERO-PRO (split de ablación, 800 eps; enrutado por suite) | 75,1 % | no disponible | no disponible |
-| LIBERO-PRO (split de ablación, 800 eps; enrutado por tarea) | 78,5 % | no disponible | no disponible |
-| RoboCasa365 (2.500 episodios, 50 tareas) | 20,5 % | 16,9 % | 30,3 % |
-| ALOHA-Sim-PRO (π₀ pretreinado, sin ajuste) | 97,5 % | 23,5 % | no disponible |
-
-No se han publicado en la información disponible resultados de benchmarks de lenguaje general (MMLU, HumanEval, GSM8K) ni métricas de latencia o throughput.
+| LIBERO-PRO (8.000 episodios, 16 suites) | `pi05_libero_dense_v3` | 69,8% overall | 54,9% |
+| LIBERO-PRO con Code Policy | `pi05_libero_dense_v3` | 84,4% | no disponible |
+| LIBERO-PRO ablation (800 episodios, suite-routed) | `pi05_libero_dense_v3` | 75,1% | no disponible |
+| LIBERO-PRO ablation (800 episodios, task-routed) | `pi05_libero_dense_v3` | 78,5% | no disponible |
+| RoboCasa365 (2.500 episodios, 50 tareas) | `pi05_robocasa_dense_v2` | 20,5% overall | 16,9% |
+| RoboCasa365 con extension Code Policy | `pi05_robocasa_dense_v2` | 30,3% | no disponible |
+| ALOHA-Sim-PRO (perturbation average success) | pi0 ALOHA de OpenPI sin ajuste fino | 97,5% | 23,5% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 24,9 GB, lo que da una cota inferior orientativa para cargar pesos en precisión completa, pero no se especifica el número de parámetros ni la precisión de almacenamiento.
-- GPU recomendadas: no disponible en la model card; por el tamaño del repo y la naturaleza de los VLA, se requiere al menos una GPU con 24-48 GB de VRAM para inferencia en fp16, pero este dato no está confirmado por el autor.
-- Viabilidad en GPU consumer: no confirmada. Un repo de 24,9 GB excede los 24 GB de una RTX 4090 en fp16 si se carga completo en memoria, por lo que probablemente requiere cuantización o partición, sin datos publicados al respecto.
-- Opciones de despliegue: OpenPI (librería oficial indicada en la model card), con scripts `serve_vla_policy.sh` para LIBERO-PRO (puerto 8130) y RoboCasa365 (puerto 8170). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El tamano del repositorio es de 24,9 GB, lo que sugiere checkpoints de gran tamano; no se documenta el numero de parametros ni la VRAM exacta necesaria.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- No se confirma si el modelo cabe en GPU de consumo; el tamano del repo (24,9 GB) sugiere que se requiere al menos una GPU con VRAM alta o cuantizacion, pero no hay datos oficiales.
+- Opciones de despliegue: servidor de politica de OpenPI mediante `scripts/serve_vla_policy.sh` (puertos 8130 para LIBERO-PRO y 8170 para RoboCasa365). No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- No se documentan latencia ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MFM-VLA (este modelo) | no disponible | no disponible | 69,8 % LIBERO-PRO; 20,5 % RoboCasa365 | Apache-2.0 | Hugging Face (`zhengzhou/MFM-VLA`) |
-| π₀.₅ base (Physical Intelligence) | no disponible | no disponible | 54,9 % LIBERO-PRO; 16,9 % RoboCasa365 (según la model card) | no disponible en esta ficha | OpenPI |
-| π₀ ALOHA (Physical Intelligence) | no disponible | no disponible | 23,5 % en ALOHA-Sim-PRO | no disponible en esta ficha | OpenPI |
+| MFM-VLA (LIBERO-PRO) | no disponible | no disponible | 69,8% overall; 84,4% con Code Policy | Apache 2.0 | Hugging Face (zhengzhou/MFM-VLA) |
+| MFM-VLA (RoboCasa365) | no disponible | no disponible | 20,5% overall; 30,3% con Code Policy | Apache 2.0 | Hugging Face (zhengzhou/MFM-VLA) |
+| pi0.5 base (referencia) | no disponible | no disponible | 54,9% en LIBERO-PRO; 16,9% en RoboCasa365 | no disponible en esta ficha | OpenPI |
+| pi0 ALOHA (OpenPI) | no disponible | no disponible | 23,5% en ALOHA-Sim-PRO (perturbation average) | no disponible en esta ficha | OpenPI |
 
-La comparación se limita a los modelos citados en la propia model card. No se dispone de datos sobre alternativas VLA de otros laboratorios (RT-2, OpenVLA, Octo) en la información proporcionada, por lo que no se incluyen cifras comparativas con ellos.
+No se dispone de datos de parametros, contexto ni licencia de los modelos base pi0.5 y pi0 en la informacion proporcionada; se indican como "no disponible". No se han identificado otros modelos VLA comparables en la busqueda web realizada.
 
 ## Limitaciones y advertencias
 
-- Datos técnicos incompletos: no se publican número de parámetros, contexto, arquitectura interna, composición del dataset ni idiomas, lo que dificulta estimar costes de despliegue y evaluar sesgos lingüísticos.
-- Rendimiento absoluto bajo en RoboCasa365: 20,5 % de éxito global sobre 2.500 episodios es una cifra modesta; no debe interpretarse como un sistema listo para producción sin un pipeline adicional (Code Policy) o enrutamiento por tarea.
-- Dependencia de enrutamiento: las cifras de 84,4 %, 75,1 % y 78,5 % requieren extensiones (Code Policy, enrutado por suite o por tarea) que no forman parte del checkpoint base; usarlas como expectativa de rendimiento directo sería incorrecto.
-- Riesgo de sobreajuste al benchmark: el entrenamiento se realizó específicamente sobre LIBERO-PRO y RoboCasa365, con aumentación espacial y trayectorias de recuperación; la transferencia a entornos reales no está documentada.
-- Exclusión de tareas Composite-Unseen: el checkpoint RoboCasa365 se entrenó excluyendo estrictamente las 16 tareas no vistas, por lo que su generalización a configuraciones totalmente nuevas no está validada.
-- Sin datos sobre sesgos, alucinación o seguridad: al ser un modelo de acción y no de generación de texto libre, los riesgos típicos de alucinación lingüística no aplican igual, pero no se han publicado evaluaciones de seguridad física o de comportamiento fuera de distribución.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las licencias de los pesos originales de π₀.₅ y de OpenPI, que pueden imponer condiciones adicionales no reflejadas en este repositorio.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validación muy reducido, sin issues ni reports de terceros que confirmen la reproducibilidad de las cifras.
+- El rendimiento absoluto en RoboCasa365 es bajo (20,5% overall; 30,3% con Code Policy), lo que limita su uso directo en produccion sin mejoras adicionales.
+- El checkpoint de LIBERO-PRO se evalua en simulacion (LIBERO-PRO); no hay evidencia documentada de transferencia a robot real en la informacion disponible.
+- El checkpoint de RoboCasa365 excluye estrictamente las 16 tareas Composite-Unseen del entrenamiento, por lo que su rendimiento en esas tareas no esta cubierto por los datos de entrenamiento.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones de idioma; al ser un modelo VLA orientado a robotica, estas categorias no aplican del mismo modo que en LLM de texto.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni terminos de uso de los modelos base pi0.5/pi0 de los que deriva.
+- El modelo depende del framework OpenPI y de la instalacion de configuraciones especificas (`openpi_configs/install_into_openpi.py`); no es un checkpoint autonomo fuera de ese ecosistema.
+- No se documentan requisitos de hardware, latencia ni throughput, lo que dificulta planificar despliegues en produccion.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy limitada y ausencia de validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zhengzhou/MFM-VLA
-- arXiv (paper): https://arxiv.org/abs/2611.31452
-- PDF del paper: https://arxiv.org/pdf/2611.31452
-- Página del proyecto: https://tom-zgt.github.io/MFM-VLA/
-- Repositorio GitHub: https://github.com/Tom-zgt/MFM-VLA
-- OpenPI (Physical Intelligence): https://github.com/Physical-Intelligence/openpi
+- Paper arXiv: https://arxiv.org/abs/2611.31452
+- PDF arXiv: https://arxiv.org/pdf/2611.31452
+- Project Page: https://tom-zgt.github.io/MFM-VLA/
+- GitHub Code: https://github.com/Tom-zgt/MFM-VLA
+- OpenPI (framework): https://github.com/Physical-Intelligence/openpi

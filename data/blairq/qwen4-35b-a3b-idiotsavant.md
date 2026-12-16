@@ -2,105 +2,113 @@
 
 ## Resumen
 
-qwen4-35b-a3b-idiotsavant es una edición cuantizada y modificada del modelo multimodal Qwen4-35B-A3B de Qwen, publicada por el usuario BlairQ. Parte de la edición sin censura yanauto/Qwen4-35B-A3B-Heretic, sobre la que se fusiona un adaptador LoRA denominado rdsm-rl-v2 en las proyecciones de atención y atención lineal. El resultado se comprime a pesos int4 (W4A8) con rotación de Hadamard en la entrada de cada capa lineal cuantizada, y se acompaña de un cabezal de salida int8 y un drafter especulativo DFlash2.
+qwen4-35b-a3b-idiotsavant es una edicion cuantizada y sin censura del modelo Qwen4-35B-A3B, publicada por el usuario BlairQ en Hugging Face. Parte de yanauto/Qwen4-35B-A3B-Heretic (una variante abliterated del modelo oficial de Qwen) y le fusiona el adaptador LoRA rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-lora, orientado a RL agentico, con peso 1.0 en las capas de atencion y atencion lineal. El resultado ocupa 32,6 GB en pesos int4 con una rotacion de Hadamard aplicada a la entrada de cada capa lineal cuantizada.
 
-El modelo es un transformer con mezcla de expertos (MoE) de 58.500 millones de parámetros totales, orientado a tareas agénticas de código, razonamiento e imagen-texto. Su principal singularidad es que está optimizado para servir en dos RTX 3090 (arquitectura Ampere, sm_86), con un contexto declarado de 450.000 tokens y una caché KV de 1.388.513 tokens en int8 repartida entre ambas tarjetas.
+El modelo es un Mixture of Experts (MoE) de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, segun la nomenclatura A3B del nombre. Se sirve en formato W4A8 (pesos int4, activaciones int8 por token, KV cache int8, cabeza de salida int8, hiperconexiones int8 y tabla de embeddings int4 por capa en RAM del host) y esta afinado para inferencia en 2x RTX 3090 (sm_86, Ampere) con un fork especifico de vLLM llamado vllm-idiotsavant. Su relevancia actual radica en que demuestra que un MoE de 35B puede servirse con 450.000 tokens de contexto y 6 peticiones concurrentes en hardware consumer de gama alta, usando aritmetica entera y decodificacion especulativa con un drafter DFlash2.
 
-La relevancia de esta ficha radica en que no es un checkpoint int4 convencional: requiere un fork específico de vLLM (vllm-idiotsavant) para aplicar las rotaciones de entrada y el formato de tabla de embeddings por capa. Sin ese fork, el modelo produce salidas incorrectas.
+No es un checkpoint int4 convencional: requiere el fork de vLLM citado, ya que las capas cuantizadas esperan la rotacion de Hadamard declarada en config.json y la tabla de embeddings usa un formato int4 propio (ple_int4g32m.json). Sin ese stack, el modelo produce salida corrupta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal (Gated DeltaNet) e hiper-conexiones |
-| Parametros totales | 58.524.694.419 |
-| Parametros activos | no disponible (el nombre indica A3B, pero no se confirma el número activo) |
-| Longitud de contexto | 450.000 tokens por petición; 6 peticiones concurrentes |
-| Tipos de cuantizacion | W4A8 (int4 pesos GPTQ grupo 128, int8 activaciones por token), caché KV int8, cabezal int8, tabla de embeddings int4g32m |
-| Idiomas soportados | en, es, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 34,7 GB; pesos de 32,6 GB / 30,3 GiB) |
+| Arquitectura | Mixture of Experts (MoE) tipo transformer con atencion lineal; pesos int4 con rotacion de Hadamard en entradas |
+| Parametros totales | 35B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | ~3B (segun nomenclatura A3B) |
+| Longitud de contexto | 450.000 tokens por peticion; KV cache de 1.388.513 tokens en int8 sobre 2x RTX 3090 |
+| Tipos de cuantizacion | W4A8 (int4 pesos, int8 activaciones), KV cache int8, cabeza de salida int8, embeddings int4 |
+| Idiomas soportados | en, es, zh (segun metadatos; el creador anade ar en tags) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (compressed-tensors, GPTQ/QuaRot con rotacion de Hadamard) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos que incorpora atención lineal Gated DeltaNet, hiper-conexiones e indexación. Sobre la edición abliterada Heretic se fusiona el LoRA rdsm-rl-v2 a peso 1.0 en las proyecciones de atención y atención lineal; los expertos enrutados no se modifican y se reutilizan del checkpoint anterior, verificado byte a byte. El adaptador no está incluido en el repositorio y su entrenamiento no está documentado.
+El modelo base es un MoE de Qwen con 35B de parametros totales y unos 3B activos por token, combinando capas de atencion estandar y atencion lineal. Sobre esa base se aplica primero una edicion abliterated (yanauto/Qwen4-35B-A3B-Heretic), que elimina los mecanismos de rechazo del modelo original mediante la tecnica de abliteration. Despues se fusiona el LoRA rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-lora, entrenado con RL orientado a tareas agenticas, en las capas de atencion y atencion lineal con peso 1.0. El resultado se cuantiza a int4 con rotacion de Hadamard en la entrada de cada capa lineal (block size y signos por familia declarados en config.json, campo residual_rotation) y se sirve en W4A8.
 
-La cuantización emplea GPTQ int4 simétrico con grupo 128 y escalas fp16, aplicando una rotación de Hadamard con semilla en la entrada de cada capa lineal cuantizada (los pesos se almacenan como W·R). La calibración combina tráfico agéntico de código, trayectorias públicas de agentes y chat general. El cabezal de salida se cuantiza a int8 por fila con escalas fp32, la tabla de embeddings por capa (PLE) se convierte a int4 en formato int4g32m desde la release oficial FP8 y se mantiene en RAM del host fijada. El drafter DFlash2 tiene 5 capas, tamaño de bloque 8, lee estados ocultos del modelo objetivo en las capas 19, 23, 27, 31 y 35, y se entrenó contra este checkpoint.
+La innovacion tecnica principal es el stack de cuantizacion entera combinado con decodificacion especulativa: el drafter DFlash2 (carpeta dflash2/) se entrena contra este mismo checkpoint y alcanza 4,43 tokens por paso en peticiones de codigo agentico con muestreo de opencode y 5 tokens de draft. El modelo requiere el fork vllm-idiotsavant, que implementa las rotaciones, los kernels enteros, la tabla de embeddings int4 y la especulacion DFlash2. No se dispone de datos sobre el numero de tokens de entrenamiento del modelo base ni sobre la composicion del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking (los benchmarks se reportan en configuración `xhigh`).
-- Capacidades de imagen-texto (pipeline image-text-to-text).
-- Generación de código y tareas de coding agéntico (etiqueta agentic-coding).
-- Razonamiento científico y de propósito general (GPQA Diamond, IFBench).
-- Soporte multilingüe en inglés, español y chino.
-- Decodificación especulativa mediante el drafter DFlash2 (5 tokens de borrador).
-- Uso con agentes: la model card reporta 10/10 sesiones anti-bucle en opencode sin llamadas rotas.
-- Tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Generacion de texto y razonamiento en modo thinking, con esfuerzo de razonamiento configurable (reasoning_effort, p. ej. xhigh).
+- Capacidades multimodales de entrada: pipeline image-text-to-text (imagen y texto como entrada).
+- Generacion de codigo y tareas de codigo agentico, con soporte declarado para integracion en flujos tipo opencode.
+- Razonamiento multi-paso y uso en agentes: el autor reporta 10/10 sesiones anti-bucle sin bucles ni llamadas rotas en opencode.
+- Capacidades multilingues limitadas a en, es y zh (segun metadatos; el creador anade ar en tags).
+- Modo sin censura (abliterated) que reduce los rechazos del modelo base.
+- Decodificacion especulativa con drafter DFlash2 entrenado especificamente para este checkpoint.
+- No se menciona soporte explicito de tool calling o function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Coding agéntico en producción: el modelo está calibrado con tráfico de agentes de código y verificado en opencode; puede integrarse en pipelines que ejecutan tareas multi-paso con verificación de tests unitarios, como el caso de RPG de consola con 17 tests superados.
-- Asistencia en IDE y autocompletado de larga distancia: con 450.000 tokens de contexto puede mantener ficheros completos y trazas de conversación extensas sin truncar.
-- Procesamiento de documentos largos con imagen: el pipeline image-text-to-text permite extraer información de capturas, diagramas o PDFs renderizados junto a texto extenso.
-- Razonamiento científico y técnico: orientado a GPQA Diamond e IFBench, útil para responder preguntas de dominio especializado con cadena de pensamiento.
-- Despliegue en hardware de gama alta de consumo: al caber en 2× RTX 3090 con 8 GiB de caché KV por tarjeta, es viable para laboratorios con GPUs Ampere de 24 GB.
-- Servicio multiusuario con concurrencia moderada: 6 peticiones concurrentes con 650,9 tok/s agregados permiten atender un pequeño equipo interno.
-- Generación de contenido sin restricciones de rechazo: al ser una edición abliterada, encaja en escenarios de investigación sobre alineación y en aplicaciones donde los rechazos por defecto son un obstáculo (con las cautelas legales correspondientes).
+- Codigo agentico en produccion: el modelo esta afinado con RL agentico y un LoRA especifico, y se ha validado en sesiones de opencode con 10/10 sesiones anti-bucle; puede integrarse en pipelines de agentes que ejecutan tareas de codigo de varios pasos con llamadas a herramientas.
+- Atencion al cliente y asistentes conversacionales de contexto largo: con 450.000 tokens de contexto por peticion y KV cache int8 de 1,38M tokens, puede mantener conversaciones multi-turno muy extensas con historial completo sin truncar.
+- Analisis de documentos extensos o repositorios completos: la ventana de 450k tokens permite ingerir codebases o informes largos en una sola peticion, util para revision de codigo o extraccion de informacion.
+- Despliegue en hardware consumer: al caber en 2x RTX 3090 con 8 GiB de KV cache por tarjeta, es adecuado para laboratorios o desarrolladores individuales que quieran servir un MoE de 35B sin GPUs de datacenter.
+- Evaluacion de razonamiento cientifico: el modelo obtiene 89,4 en GPQA Diamond, por encima del BF16 oficial (86,9), lo que lo hace util para tareas de QA cientifico de alta dificultad.
+- Generacion de codigo asistida con thinking mode: con LiveCodeBench v6 de 63,4 en modo xhigh, puede usarse en asistentes de programacion que requieran razonamiento previo a la respuesta.
+- Investigacion sobre cuantizacion entera y decodificacion especulativa: el stack W4A8 con rotacion de Hadamard y DFlash2 sirve como referencia reproducible para estudiar tecnicas de compresion y aceleracion en MoE.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| IFBench | 45,0 |
-| GPQA Diamond | 89,4 |
-| LiveCodeBench v6 | 63,4 (configuración xhigh, thinking) |
+Resultados publicados por el autor, medidos sobre el modelo tal como se sirve (W4A8, KV int8, DFlash2, 2x RTX 3090, contexto de 450.000 tokens, 6 peticiones concurrentes), con reasoning_effort xhigh y modo thinking. Una ejecucion por celda.
 
-Rendimiento de servicio reportado en 2× RTX 3090 (TP=2):
+| Benchmark | n | Este modelo | Checkpoint anterior | Qwen4-35B-A3B BF16 (card oficial) | Qwen3.8-27B idiotSavant |
+|---|---|---|---|---|---|
+| IFBench | 300 | 45,0 | 46,3 | no publicado | 83,0 |
+| GPQA Diamond | 198 | 89,4 | 88,9 | 86,9 | 91,9 |
+| LiveCodeBench v6 (2025-02-01..2025-05-01) | 131 | 63,4 | 63,4 | no publicado | 90,8 |
 
-| Métrica | Valor |
-|---|---|
-| Generación, 1 petición | 253,2 tok/s |
-| Generación, 6 peticiones concurrentes | 650,9 tok/s totales |
-| Prefill a 28k tokens | 8.191 tok/s |
-| Prefill a 57k tokens | 7.781 tok/s |
-| Tokens por paso del drafter | 4,43 (coding agéntico, muestreo opencode, 5 tokens de borrador) |
+LiveCodeBench v6 por dificultad (easy 31 / medium 39 / hard 61): 90,3 / 76,9 / 41,0 en este modelo, frente a 87,1 / 74,4 / 44,3 en el checkpoint anterior.
 
-No se han publicado comparaciones directas con otros modelos en la información disponible.
+Tokens de salida por respuesta (incluyendo thinking) y tiempo de pared:
+
+| Benchmark | Este modelo: mediana / p90 / media | Anterior: mediana / p90 / media | Minutos (este / anterior) |
+|---|---|---|---|
+| IFBench | 4.172 / 21.701 / 9.900 | 5.055 / 32.557 / 14.526 | 66,4 / 105,6 |
+| GPQA Diamond | 1.576 / 27.878 / 12.650 | 1.962 / 36.422 / 19.426 | 55,3 / 89,3 |
+| LiveCodeBench v6 | 5.783 / 115.567 / 45.352 | 5.700 / 146.744 / 47.739 | 137,3 / 138,0 |
+
+El autor senala que las diferencias de uno o dos puntos estan dentro del ruido entre ejecuciones, y que el modelo queda muy por debajo del hermano de 27B en IFBench y LiveCodeBench.
 
 ## Requisitos de hardware
 
-- VRAM: pesos de 32,6 GB más cabezal int8 de 0,51 GB y drafter de 0,79 GB; caché KV int8 de 8,0 GiB por tarjeta en la configuración de 2× RTX 3090.
-- GPU recomendadas: 2× RTX 3090 (sm_86, Ampere) es la configuración objetivo; no se documentan otras.
-- Cabe en GPU de consumo: sí, en 2× RTX 3090 con tensor parallelism (TP=2).
-- Despliegue: requiere el fork vllm-idiotsavant (https://github.com/blairq/vllm-idiotsavant); se ofrece imagen Docker y fichero compose. No es compatible con vLLM estándar, llama.cpp, Ollama ni TGI sin adaptación.
-- Latencia y throughput: ver tabla de benchmarks (253,2 tok/s en una petición, 650,9 tok/s con seis).
+- VRAM estimada para inferencia: el checkpoint ocupa 32,6 GB en pesos int4; el autor lo sirve en 2x RTX 3090 (24 GB cada una) con 8,0 GiB de KV cache por tarjeta, lo que deja espacio para 1.388.513 tokens de KV cache en int8.
+- GPU recomendadas: 2x RTX 3090 (sm_86, Ampere) con tensor parallelism TP=2, configuracion para la que esta afinado y medida. No se publican datos para A100, H100 u otras GPUs.
+- Cabe en GPU consumer: si, en 2x RTX 3090. No se indica si cabe en una sola GPU consumer.
+- Opciones de despliegue: exclusivamente vllm-idiotsavant (fork de vLLM), con imagen Docker publica ghcr.io/blairq/vllm-idiotsavant y archivo compose docker/idiotsavant/docker-compose.qwen4-35b-sm86.yml. Stock vLLM y transformers no ejecutan el modelo correctamente.
+- Latencia y throughput: generacion de 253 tok/s con 1 peticion y 651 tok/s totales con 6 peticiones concurrentes; prefill de 8.191 tok/s a 28k y 7.781 tok/s a 57k, sobre 2x RTX 3090 (TP=2). El drafter DFlash2 alcanza 4,43 tokens por paso en codigo agentico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qwen4-35b-a3b-idiotsavant | 58,5 B totales | 450.000 tokens | apache-2.0 | Hugging Face, requiere fork de vLLM |
-| Qwen/Qwen4-35B-A3B | no disponible | no disponible | no disponible | Hugging Face oficial |
-| yanauto/Qwen4-35B-A3B-Heretic | no disponible | no disponible | no disponible | Hugging Face (edición sin censura) |
+| Modelo | Parametros | Contexto | Rendimiento (GPQA / LCB v6) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| qwen4-35b-a3b-idiotsavant (este) | 35B totales, ~3B activos | 450.000 tokens | 89,4 / 63,4 | Apache 2.0 | Hugging Face, requiere vllm-idiotsavant |
+| Qwen4-35B-A3B (BF16 oficial) | 35B totales, ~3B activos | no disponible | 86,9 / no publicado | no disponible en la informacion | Hugging Face |
+| Qwen3.8-27B idiotSavant (hermano) | 27B denso | no disponible | 91,9 / 90,8 | no disponible en la informacion | Hugging Face, misma imagen Docker |
+| yanauto/Qwen4-35B-A3B-Heretic | 35B totales, ~3B activos | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación de rendimiento.
+El modelo iguala o supera al BF16 oficial en GPQA Diamond (89,4 frente a 86,9) y queda por debajo del hermano de 27B en IFBench y LiveCodeBench.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint int4 de uso directo: sin el fork vllm-idiotsavant, que aplica las rotaciones de Hadamard y el formato int4g32m, el modelo genera salidas incorrectas.
-- El adaptador LoRA rdsm-rl-v2 no está incluido en el repositorio y su entrenamiento no está documentado, lo que limita la reproducibilidad.
-- Es una edición abliterada (sin censura): puede producir contenido que otros modelos rechazarían; requiere evaluación de riesgos y cumplimiento normativo antes de uso en producción.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- Cobertura lingüística limitada a inglés, español y chino.
-- Los resultados de agentes (10/10 sesiones, RPG con 17 tests) corresponden a una sola ejecución por caso, sin validación estadística.
-- La licencia apache-2.0 se hereda del modelo base, pero las modificaciones (abliteración, LoRA, cuantización) pueden tener implicaciones legales según la jurisdicción.
-- El contexto de 450.000 tokens solo es alcanzable con la caché KV configurada; con 6 peticiones concurrentes la ventana efectiva por petición se reduce (3,09 peticiones completas de 450k simultáneas según la model card).
+- No es un checkpoint int4 convencional: requiere vllm-idiotsavant y la rotacion de Hadamard declarada en config.json; sin el fork, la salida es corrupta.
+- La cuantizacion W4A8 y la fusion del LoRA pueden degradar capacidades respecto al modelo base; el autor reporta que el LoRA empata en puntuacion y reduce el numero de tokens de thinking, pero las diferencias de 1-2 puntos estan dentro del ruido entre ejecuciones.
+- Al ser un modelo abliterated y uncensored, puede generar contenido que el modelo oficial rechazaria; no es adecuado para aplicaciones que exijan filtros de seguridad estrictos sin una capa adicional.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks publicados son de una sola ejecucion por celda.
+- Idiomas soportados limitados a en, es y zh segun metadatos (el creador anade ar en tags); no hay evaluacion multilingue publicada.
+- El rendimiento se ha medido en 2x RTX 3090 con TP=2; no hay datos para otras configuraciones de hardware.
+- El modelo base Qwen4-35B-A3B no tiene ficha de benchmarks completa en la informacion proporcionada (IFBench y LiveCodeBench no publicados en la card oficial), lo que limita la comparacion.
+- Licencia Apache 2.0 declarada, pero el modelo deriva de un checkpoint abliterated de terceros (yanauto) y de un LoRA de terceros (rdsm); conviene revisar las condiciones de las fuentes originales antes de uso comercial.
+- El recuento de parametros no esta verificado por Hugging Face; no se debe inferir tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BlairQ/qwen4-35b-a3b-idiotsavant
+- Modelo en Hugging Face: https://huggingface.co/BlairQ/qwen4-35b-a3b-idiotsavant
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Edición sin censura: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
+- Edicion abliterated de partida: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
+- LoRA fusionado: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-lora
 - Fork de vLLM: https://github.com/blairq/vllm-idiotsavant
-- Papers referenciados en los tags: arxiv:2404.00456, arxiv:2405.16406, arxiv:2501.13484
+- Imagen Docker: ghcr.io/blairq/vllm-idiotsavant
+- Compose de referencia: https://github.com/blairq/vllm-idiotsavant/blob/main/docker/idiotsavant/docker-compose.qwen4-35b-sm86.yml
+- Hermano de 27B: https://huggingface.co/BlairQ/qwen3.8_27b_idiotSavant_sm_86
+- Papers citados en tags: arxiv:2404.00456, arxiv:2405.16406, arxiv:2501.13484

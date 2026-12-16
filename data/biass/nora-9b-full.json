@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "biass/NORA-9B-Full",
+  "slug": "biass-nora-9b-full",
+  "author": "biass",
+  "url": "https://huggingface.co/biass/NORA-9B-Full",
+  "created_at": "2026-12-15T23:35:16.000Z",
+  "updated_at": "2026-12-15T23:36:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "it",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "nora",
+    "nora-9b",
+    "conversational",
+    "it",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8953803264,
+  "parameters_human": "8.95B",
+  "storage_bytes": 17927651747,
+  "storage_human": "17.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

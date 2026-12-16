@@ -2,88 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-zmoe es una conversión cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario moeinference bajo el ecosistema ZeroMoE. No se trata de un modelo entrenado desde cero, sino de un empaquetado en formato `.zmoe` (variante `2plus2-bitplane`) construido a partir de la versión MLX 4-bit de lmstudio-community, con pesos NativeMTP injertados desde el modelo original. Su propósito es ofrecer una distribución lista para usar del modelo base en un formato optimizado para inferencia con la herramienta `zeromoe`.
+Qwen4-35B-A3B-zmoe es un checkpoint cuantizado del modelo Qwen4-35B-A3B, publicado por el usuario moeinference dentro del ecosistema ZeroMoE (v1.0.0). Se trata de un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales, con 3.000 millones activos, disenado para generacion de texto y conversacion. El checkpoint aplica una cuantizacion progresiva propietaria (formato `.zmoe v2`, layout `2+1+1`) que reduce el peso en disco a 54,3 GB y permite ejecutar el modelo en GPUs de consumo como una RTX 3090 de 24 GB, e incluso con un presupuesto de VRAM de 12 GB mediante offload a RAM.
 
-El modelo subyacente es un transformer disperso (MoE) de 40 capas que combina 30 capas Gated DeltaNet con 10 capas de Qwen Sparse Attention, 256 expertos con activación top-8 y Hyper-Connections de 4 flujos. El repositorio ocupa 33,6 GB y se distribuye bajo licencia Apache 2.0. La ficha se limita a los datos publicados en la model card y en los metadatos de Hugging Face; cualquier especificación no documentada se marca como no disponible.
+La relevancia de esta ficha radica en que el checkpoint integra, ademas de los pesos cuantizados, un drafter de decodificacion especulativa (`incoai/Qwen4-35B-A3B-DFlash2`, ~270 MiB) y pesos `NativeMTP`, de modo que la decodificacion especulativa funciona sin configuracion adicional. El modelo base emplea una arquitectura hibrida con capas recurrentes GatedDeltaNet y atencion dispersa QwenSparseAttention, lo que lo situa en la tendencia de modelos MoE eficientes para despliegue local.
 
-La relevancia de esta publicación es fundamentalmente de empaquetado y despliegue: propone un formato de cuantización propietario con ordenación física de expertos por frecuencia de enrutamiento Zipf y una tabla N-gram PLE mapeada en memoria, orientado a reducir latencia de carga y acceso en inferencia local.
+El checkpoint se publica bajo licencia Apache-2.0, en formato `.zmoe v2` (no safetensors ni GGUF estandar), y esta pensado para ejecutarse con el runtime `zeromoe`, que expone endpoints compatibles con OpenAI y Anthropic.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: 40 capas (30 Gated DeltaNet + 10 Qwen Sparse Attention), 256 expertos, top-8, 4-stream Hyper-Connections |
-| Parametros totales | 35B (según denominación del modelo base; no se detalla desglose) |
-| Parametros activos | A3B, aproximadamente 3B activos por token (según denominación) |
+| Arquitectura | Hibrida: 40 capas con ciclo `3 x GatedDeltaNet + 1 x QwenSparseAttention`, `4`-stream HyperConnection, MoE con 256 expertos enrutados (top-8) + SharedExpert + PLE |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (origen MLX 4-bit); formato `zmoe-2plus2-v1` con bit-planes progresivos `2+2`; tabla PLE N-gram en `q4_g32` |
+| Tipos de cuantizacion | INT4 (proyecciones de atencion y bulk), INT8 grupo-32 (router gates, HyperConnection, GatedDeltaNet), FP16 (outliers y capas sensibles), layout `2+1+1` con ficheros hi/mid/lo (2,50 bpw / 1,00 bpw / 1,00 bpw) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.zmoe` (`experts_hi.bin` + `experts_lo.bin` alineados a 4 KB), `mtp_slab/`, `ple_ngram.bin` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.zmoe v2` (binarios `experts_hi.bin`, `experts_mid.bin`, `experts_lo1.bin`, `outliers.safetensors`, `dense.safetensors`, `dflash.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina dos tipos de capa: 30 capas Gated DeltaNet (mecanismo de atención lineal con estado recurrente) y 10 capas de Qwen Sparse Attention, distribuidas en 40 capas totales. El componente MoE emplea 256 expertos con enrutamiento top-8, lo que implica que en cada token se activan 8 expertos de 256. Se incluyen además Hyper-Connections de 4 flujos, un esquema de conexiones residuales múltiples, y una tabla N-gram PLE (Probabilistic Lookup Embedding) mapeada en memoria.
+El modelo base Qwen4-35B-A3B es un transformer MoE de 40 capas que alterna bloques recurrentes GatedDeltaNet (3 de cada 4 capas) con bloques de atencion dispersa QwenSparseAttention. Cada bloque MoE dispone de 256 expertos enrutados con top-8 activacion, un SharedExpert y PLE (probablemente positional/parallel layer experts, segun la nomenclatura de la model card). Ademas, incorpora un mecanismo HyperConnection de 4 flujos que mezcla representaciones entre capas.
 
-El paquete `.zmoe` no aporta información sobre el entrenamiento original: no se documentan número de tokens, composición del dataset ni si hubo RLHF o DPO. Lo que sí describe la model card es el proceso de empaquetado: los pesos provienen de la conversión MLX 4-bit de lmstudio-community, a los que se injertan los pesos NativeMTP (Multi-Token Prediction) del modelo original Qwen4-35B-A3B. La innovación técnica del formato es la ordenación física de los ficheros de expertos (`experts_hi.bin` y `experts_lo.bin`) según la frecuencia de enrutamiento Zipf, de modo que los expertos más usados quedan contiguos y se reduce el coste de acceso; la tabla PLE se sirve mediante mmap de copia cero.
+El checkpoint `zmoe` aplica una cuantizacion progresiva en la que cada experto enrutado se divide en tres ficheros alineados a 4 KB: `experts_hi.bin` a 2,50 bits por peso, `experts_mid.bin` a 1,00 bpw y `experts_lo1.bin` a 1,00 bpw. Las columnas outlier del top-8 se extraen a FP16 en `outliers.safetensors` con prioridad RCO sobre `down_proj`. Las capas sensibles a ruido de 4 bits (router gates, mixers de HyperConnection y proyecciones recurrentes de GatedDeltaNet) se mantienen en FP16 o INT8 grupo-32, mientras que las proyecciones de atencion masivas se empaquetan en INT4. El checkpoint incluye tambien pesos `NativeMTP` y un drafter DFlash 2 (convolucion depthwise causal de 2 taps + selector de candidatos rank-256 en INT8) para decodificacion especulativa en arbol.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card cita como referencias mecanismos de runtime de Eliseev & Mazur (arXiv:2312.17238), Any-Precision LLM (ICML 2024), GSQ-RCO (ISTA-DASLab), MonoMoE (arXiv:2609.04244), mHC (arXiv:2512.24880), TreeWY (arXiv:2608.20961), DFlash 2 y KFlash.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen4-35B-A3B, no documentadas de forma específica en esta model card.
-- Generación de código: no documentada explícitamente en la información disponible.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el campo de idiomas no está poblado.
-- Decodificación especulativa: soportada mediante los pesos NativeMTP incluidos en `mtp_slab/`.
-- Modo thinking: la model card no menciona etiquetas think ni modo de razonamiento explícito.
-- Visión y audio: no disponible.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`).
+- Razonamiento y generacion de codigo (la model card menciona pruebas de "5-prompt coding").
+- Decodificacion especulativa integrada mediante DFlash 2 y NativeMTP, activa por defecto.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible, aunque el runtime `zeromoe` expone endpoints compatibles con OpenAI `/v1` y Anthropic `/v1/messages`, lo que sugiere soporte para integracion con agentes como Claude Code u OpenCode.
+- Capacidades multilingues: no disponible (campo de idiomas vacio en la model card).
+- Modo thinking: no disponible.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de 35B en hardware de consumo: el formato `.zmoe` de 4 bits y la ordenación Zipf de expertos permiten cargar el modelo con mmap y servir inferencia en estaciones de trabajo con GPU de 24-48 GB, reduciendo el intercambio de páginas en los expertos más frecuentes.
-- Servidor compatible con la API de OpenAI: el comando `zmoe run qwen4-35b --serve --port 8080` expone el modelo como endpoint HTTP, lo que facilita integrarlo en aplicaciones existentes que ya consumen la API de OpenAI sin cambios de código.
-- Prototipado de asistentes conversacionales: al ser un modelo de chat con pipeline `text-generation`, sirve para construir interfaces de conversación multi-turno en entornos de desarrollo donde se prioriza el coste de hardware sobre la latencia absoluta.
-- Investigación sobre cuantización y formatos de pesos: el esquema `2plus2-bitplane` con bit-planes progresivos y la separación en `experts_hi`/`experts_lo` son un caso de estudio útil para medir el impacto del orden físico de expertos en el rendimiento de inferencia MoE.
-- Evaluación de decodificación especulativa: los pesos NativeMTP incluidos permiten experimentar con multi-token prediction para acelerar la generación frente a decodificación autoregresiva estándar.
-- Pruebas de integración de ecosistemas alternativos: el paquete `zeromoe` (instalable con `pip install zeromoe`) permite validar pipelines de despliegue distintos de vLLM, llama.cpp u Ollama, útil para equipos que comparan runtimes.
+- Asistente de programacion local: el modelo puede ejecutarse en una RTX 3090 de 24 GB con el perfil M3 y servir como backend de herramientas tipo Claude Code u OpenCode mediante el endpoint Anthropic `/v1/messages` que expone `zeromoe --serve`. Es adecuado porque el checkpoint incluye decodificacion especulativa y alcanza 93-114 tok/s en prompts de codigo.
+- Atencion al cliente automatizada en entornos con recursos limitados: el perfil de 12 GB de VRAM con offload a RAM permite desplegar el modelo en estaciones de trabajo modestas, manteniendo conversaciones multi-turno con el modelo base de 35B.
+- Generacion de codigo en pipelines de CI/CD: el servidor compatible con OpenAI permite integrar el modelo en herramientas de revision de codigo o generacion de tests, con throughput de 62-81 tok/s en `zmoe bench` a contexto 512.
+- Prototipado de agentes multi-paso: la combinacion de MoE con 3B activos y decodificacion especulativa reduce la latencia por token, lo que facilita iteraciones rapidas en bucles de razonamiento con llamadas a herramientas.
+- Investigacion sobre cuantizacion extrema: el layout `2+1+1` con ficheros hi/mid/lo y outliers FP16 sirve como caso de estudio reproducible para tecnicas de cuantizacion progresiva y KLD-protected dense trunk.
+- Despliegue en portatiles o equipos con GPU consumer: el perfil M (17,6 GB de pico) o el modo 12 GB RAM-offload permiten ejecutar un modelo de 35B en hardware que no soportaria el modelo en FP16.
+- Evaluacion comparativa de runtimes: el checkpoint permite comparar `zeromoe` frente a `llama-bench` con GGUF UD-Q4_K_M (129,63 tok/s con `-ngl 99` y 86,85 tok/s con `-ncmoe 16`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas de latencia o throughput.
+La model card proporciona datos de rendimiento medidos en una RTX 3090 de 24 GB:
+
+| Modo | VRAM pico (MiB) | Coding 5-prompt (weighted / peak) | `zmoe bench` ctx=512 | Calidad de referencia |
+|---|---:|---:|---:|---:|
+| ZeroMoE Profile M3 (25% 4b + 75% 3b Hi+Mid + FP16 outliers) | 20469,58 | 93,44 / 114,52 tok/s | 62,067 tok/s | PPL 6,9796 (KLD 0,166124) |
+| ZeroMoE Profile M (25% 4b + 75% 2,5b Hi + FP16 outliers) | 17603,58 | 94,37 / 111,09 tok/s | 81,13 tok/s | HBM low-VRAM tier |
+| ZeroMoE 12 GB RAM-Offload (`--vram-budget-gb 12`) | 12919,09 | 56,14 / 74,32 tok/s | 32,74 tok/s | PCIe Gen4 UVA + lookahead |
+| `llama-bench` CUDA (UD-Q4_K_M, `-ngl 99` / `-ncmoe 16`) | ~22-24 GB / ~13 GB | — | 129,63 / 86,85 tok/s | Baseline GGUF 4-bit |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 33,6 GB, por lo que se requiere al menos ese espacio en disco o memoria mapeada; para inferencia completa en GPU se necesitan aproximadamente 34-40 GB de VRAM, aunque el diseño con mmap permite ejecución parcial en CPU.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para carga completa en GPU. En GPUs de 24 GB (RTX 4090) solo cabría con offloading parcial de expertos a memoria del sistema.
-- Cabe en GPU de consumo: parcialmente; el tamaño de 33,6 GB excede los 24 GB de una RTX 4090, pero el formato con mmap y ordenación Zipf está pensado precisamente para mitigar este escenario.
-- Opciones de despliegue: exclusivamente el runtime `zeromoe` (`zmoe run qwen4-35b` o modo servidor con `--serve`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 12,9 GB (perfil 12 GB RAM-offload) y 20,5 GB (perfil M3) en una RTX 3090 de 24 GB, segun la model card.
+- GPU recomendadas: RTX 3090 de 24 GB es la referencia medida; no se especifican otras GPU en la informacion disponible.
+- Cabe en GPU consumer: si, en una RTX 3090 de 24 GB con los perfiles M3 y M; tambien con presupuesto de 12 GB mediante offload a RAM.
+- Opciones de despliegue: runtime `zeromoe` v1.0.0 (`pip install zeromoe`, `zmoe run qwen4-35b`), con modo servidor `--serve --port 8000` que expone endpoints OpenAI `/v1` y Anthropic `/v1/messages`. Tambien es posible usar `llama-bench` con GGUF UD-Q4_K_M como baseline, aunque el checkpoint no esta en formato GGUF.
+- Latencia y throughput estimados: 62-81 tok/s en `zmoe bench` ctx=512 segun perfil; 93-114 tok/s en prompts de codigo con perfil M3; 32,74 tok/s en modo 12 GB RAM-offload; 129,63 tok/s con llama-bench `-ngl 99` y 86,85 tok/s con `-ncmoe 16`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato / runtime |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-zmoe | 35B | ~3B | no disponible | Apache 2.0 | `.zmoe` / zeromoe |
-| Qwen/Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache 2.0 | safetensors / transformers, vLLM |
-| lmstudio-community/Qwen4-35B-A3B-MLX-4bit | 35B | ~3B | no disponible | Apache 2.0 | MLX 4-bit / MLX |
+| Qwen4-35B-A3B-zmoe | 35B totales / 3B activos | no disponible | 62-114 tok/s segun perfil en RTX 3090 | Apache-2.0 | Hugging Face (88 descargas) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible en la informacion | Apache-2.0 | Hugging Face |
+| incoai/Qwen4-35B-A3B-DFlash2 | no disponible | no disponible | no disponible | no disponible | Hugging Face (drafter) |
+| lmstudio-community/Qwen4-35B-A3B-MLX-4bit | 35B totales / 3B activos | no disponible | no disponible | no disponible | Hugging Face (origen de la cuantizacion) |
 
-La comparativa se limita al linaje directo del modelo, ya que no se dispone de datos de rendimiento para contrastar con alternativas de otros fabricantes. La diferencia principal entre las tres variantes es el formato de pesos y el runtime de ejecución, no la arquitectura ni los pesos subyacentes.
+No se dispone de datos de benchmarks ni de contexto para establecer una comparativa de rendimiento con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado: no es un entrenamiento original; cualquier limitación del Qwen4-35B-A3B base se hereda sin que esta model card las documente.
-- Sin datos de evaluación: no hay benchmarks publicados, por lo que no se puede verificar que la cuantización 4-bit y el reempaquetado preserven la calidad del modelo original.
-- Runtime único: depende del paquete `zeromoe`, de terceros; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad y el soporte en producción.
-- Idiomas no declarados: el campo de idiomas está vacío, así que no se garantiza un comportamiento multilingüe concreto.
-- Contexto desconocido: no se especifica la longitud de contexto soportada, dato crítico para aplicaciones de documentos largos o agentes.
-- Riesgo de alucinación: inherente a los modelos generativos; sin benchmarks ni evaluaciones de seguridad publicadas no se puede acotar.
-- Sesgos: no documentados en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un derivado conviene verificar las condiciones del modelo base y de la conversión MLX intermedia.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta; sin comunidad ni validación externa conocida.
+- La cuantizacion progresiva introduce perdida de calidad: el perfil M3 reporta PPL 6,9796 y KLD 0,166124, valores que deben considerarse al evaluar tareas sensibles a precision.
+- El formato `.zmoe v2` no es estandar (no es safetensors ni GGUF), por lo que requiere el runtime `zeromoe` para su uso directo; el soporte en otras herramientas (vLLM, TGI, Ollama) no esta confirmado.
+- El modelo base es un MoE con 256 expertos enrutados; el comportamiento bajo cuantizacion extrema puede degradar el enrutamiento y la coherencia en tareas de razonamiento largo.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni datos de entrenamiento, lo que impide evaluar riesgos de sesgo o cobertura multilingue.
+- La licencia Apache-2.0 permite uso comercial, pero el checkpoint depende de pesos base de Qwen y de un drafter de incoai cuyas licencias deben verificarse por separado.
+- El checkpoint se publico en diciembre de 2026 y cuenta con 88 descargas y 0 likes, por lo que no existe validacion comunitaria significativa.
+- El offload a RAM en el perfil de 12 GB reduce el throughput a 32,74 tok/s en `zmoe bench` y depende de PCIe Gen4 UVA, lo que puede degradar la experiencia en contextos largos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/moeinference/Qwen4-35B-A3B-zmoe
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Conversión MLX de origen: https://huggingface.co/lmstudio-community/Qwen4-35B-A3B-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/moeinference/Qwen4-35B-A3B-zmoe
+- Modelo base Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Drafter incoai/Qwen4-35B-A3B-DFlash2: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
+- Cuantizacion de origen lmstudio-community/Qwen4-35B-A3B-MLX-4bit: https://huggingface.co/lmstudio-community/Qwen4-35B-A3B-MLX-4bit
+- Repositorio ZeroMoE: https://github.com/moeinference/zeromoe
+- Paper Eliseev & Mazur: https://arxiv.org/abs/2312.17238
+- Paper MonoMoE: https://arxiv.org/abs/2609.04244
+- Paper mHC: https://arxiv.org/abs/2512.24880
+- Paper TreeWY: https://arxiv.org/abs/2608.20961

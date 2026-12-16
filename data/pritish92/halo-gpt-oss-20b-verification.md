@@ -2,97 +2,94 @@
 
 ## Resumen
 
-Halo-gpt-oss-20b-verification es un adaptador LoRA de rango 32 desarrollado por Pritish92 para el track de post-entrenamiento GPT-OSS de la competición White Circle Halo. No es un modelo de lenguaje completo, sino un módulo de decisión que se monta sobre el modelo congelado unsloth/gpt-oss-20b-BF16 y elige una de cuatro acciones tras recibir una respuesta candidata y su nivel de confianza declarado: mantener la respuesta (ANSWER), solicitar una revisión (CHECK), recuperar evidencia y leerla (SEARCH) o abstenerse (ABSTAIN).
+`Pritish92/halo-gpt-oss-20b-verification` es un adaptador LoRA de rango 32 entrenado sobre el modelo base `unsloth/gpt-oss-20b-BF16` (una version en BF16 de gpt-oss-20b, el modelo abierto de OpenAI de 20.000 millones de parametros). El adaptador no genera respuestas: su unica funcion es decidir, tras recibir una respuesta candidata y una declaracion de confianza del modelo congelado, cual de cuatro acciones tomar: mantener la respuesta (ANSWER), solicitar una revision (CHECK), recuperar evidencia y leerla (SEARCH) o abstenerse (ABSTAIN).
 
-El adaptador resuelve un problema concreto de fiabilidad en producción: decidir cuándo una respuesta de un LLM merece confianza suficiente para entregarse al usuario. El modelo base sigue siendo el encargado de generar, revisar, consultar y leer; el adaptador solo cubre el paso de decisión, lo que permite calibrar la política de liberación de respuestas sin tocar los pesos del modelo subyacente.
+El desarrollo se enmarca en la competicion White Circle Halo, pista de post-entrenamiento de GPT-OSS. El adaptador se entreno con GRPO offline (objetivo DAPO ponderado por probabilidad) durante dos epocas en un nodo de ocho GPU B200, con un learning rate de 0,0001, atacando las proyecciones query y value de la atencion. El resultado es un modulo de "cuando verificar" que mejora la utilidad por pregunta de 0,067253 a 0,290363 en una evaluacion held-out de 1.500 preguntas y tres semillas de generacion emparejadas.
 
-La relevancia del proyecto reside en su enfoque metodológico: entrena con GRPO offline (objetivo DAPO ponderado por probabilidad) sobre 11.111 decisiones elegibles extraídas de 6.000 preguntas, e incorpora calibración isotónica por candidato con umbral de liberación de 0,75. En la evaluación held-out sobre 1.500 preguntas, el adaptador eleva la utilidad media por pregunta de 0,067253 (base con prompt) a 0,290363, con un intervalo bootstrap del 95 % de +0,188934 a +0,257363.
+Su relevancia radica en que separa explicitamente la decision de verificacion del proceso generativo, permitiendo calibrar el compromiso entre cobertura y tasa de error en sistemas de respuesta con abtencion controlada, algo poco comun en adaptadores publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre transformer GPT-OSS-20B con MoE; objetivo en proyecciones query y value |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base gpt-oss-20b tiene 20B) |
-| Parametros activos | No disponible para el adaptador; el base es MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base se referencia en BF16) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
+| Arquitectura | LoRA (rango 32) sobre transformer gpt-oss-20b; objetivo en proyecciones query y value con attention sinks activos |
+| Parametros totales | no disponible (adaptador LoRA; el base gpt-oss-20b tiene 20.000 millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del base gpt-oss-20b) |
+| Tipos de cuantizacion | no disponible (adaptador en safetensors; base en BF16) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 que se aplica sobre unsloth/gpt-oss-20b-BF16 (commit 5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e), un transformer con mezcla de expertos. El entrenamiento se realizó con Halo 1.3.1 offline GRPO durante dos épocas en un nodo de ocho B200, apuntando a las proyecciones query y value, manteniendo los attention sinks activos, con learning rate de 0,0001 y un objetivo DAPO ponderado por probabilidad que resta la recompensa media de cada grupo de cuatro acciones preservando la escala de las diferencias entre acciones. Los pesos seleccionados provienen de la época final de la semilla 0, paso 1.390.
+El adaptador es un LoRA de rango 32 que se aplica sobre `unsloth/gpt-oss-20b-BF16` en el commit `5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e`. El modelo base permanece congelado y realiza la generacion, revision, consulta y lectura; el adaptador solo produce la decision entre las cuatro acciones. El entrenamiento se hizo con Halo 1.3.1 offline GRPO durante dos epocas en un nodo de ocho B200, con learning rate 0,0001 y un objetivo DAPO ponderado por probabilidad que resta la recompensa media de cada grupo de cuatro acciones y preserva la escala de las diferencias entre acciones. Los pesos seleccionados corresponden a la epoca final de la semilla 0, paso 1.390.
 
-El conjunto de entrenamiento cubrió 11.111 decisiones elegibles de 6.000 preguntas, más 889 slots de primera respuesta forzados a abstención que se mantuvieron en la auditoría. Dos conjuntos disjuntos de 450 preguntas determinaron la calibración y la selección del modelo. La comparación interna enfrentó SFT y GRPO con centrado de media en las semillas 0, 1 y 2. Como innovación destacable, el despliegue exige un renderizador de política propio y cuatro sufijos Harmony completos en orden establecido, seleccionando la mayor suma de log-probabilidades de tokens de finalización y resolviendo empates exactos por orden de menú. La calibración isotónica ajustada en desarrollo se aplica por candidato, liberando solo con confianza calibrada de al menos 0,75.
+El conjunto de entrenamiento cubrio 11.111 decisiones elegibles procedentes de 6.000 preguntas, mas 889 slots de primera respuesta forzados a abtencion que se mantuvieron en la auditoria. Dos conjuntos disjuntos de 450 preguntas se usaron para calibracion y seleccion de modelo. La comparativa interna incluyo SFT y GRPO con centrado de media en semillas 0, 1 y 2, ademas de una comparativa z-normalizada solo con semilla 0. El despliegue requiere el renderer de politica y los cuatro sufijos Harmony completos en el orden indicado, seleccionando la suma mas alta de log-probabilidades de tokens de finalizacion, con desempate por orden de menu y abtencion forzada si falta una primera respuesta usable.
 
 ## Capacidades
 
-- Selección de acción entre cuatro opciones (ANSWER, CHECK, SEARCH, ABSTAIN) tras una respuesta candidata con confianza declarada.
-- Decisión de abstención forzada cuando falta una primera respuesta utilizable.
-- Aplicación de la misma regla de liberación tras una revisión (CHECK) o una búsqueda (SEARCH).
-- Calibración de confianza mediante mapas isotónicos ajustados en desarrollo por candidato.
-- Integración con el pipeline de respuesta del modelo base congelado, que ejecuta la generación, revisión, consulta y lectura reales.
-- Soporte de despliegue en vLLM 0.32.0-1.3.1 con Triton MoE, LoRA habilitado y rango máximo 32.
-- Idioma: únicamente inglés.
+- Decision de verificacion en cuatro acciones: ANSWER, CHECK, SEARCH y ABSTAIN.
+- Calibracion de confianza mediante mapas isotonicos ajustados en desarrollo y umbral de liberacion de 0,75.
+- Integracion con el modelo base congelado para generacion, revision y recuperacion de evidencia.
+- Soporte de tool calling indirecto a traves de la accion SEARCH (recuperacion y lectura de pasajes).
+- Evaluacion multi-paso con reglas de reaplicacion tras CHECK o SEARCH.
+- Capacidad multilingue limitada al ingles.
+- No dispone de modo thinking, vision ni audio propios.
 
 ## Casos de uso
 
-- Moderación de respuestas en asistentes conversacionales: el adaptador decide si una respuesta del modelo base se entrega, se revisa o se retiene, reduciendo el error entre liberaciones del 19,71 % al 7,82 % en la evaluación del autor.
-- Sistemas de atención al cliente con política de abstención: cuando la confianza calibrada no alcanza 0,75, el sistema retiene la respuesta en lugar de arriesgar una entrega incorrecta, lo que encaja en flujos donde un error cuesta tres veces más que un acierto.
-- Pipelines RAG con decisión de recuperación: la acción SEARCH permite que el adaptador solicite evidencia adicional antes de liberar una respuesta, integrándose en arquitecturas de recuperación aumentada ya existentes.
-- Verificación en dominios de alto riesgo (sanitario, legal, financiero): la abstención calibrada y la revisión obligatoria permiten construir capas de control sobre un LLM generalista sin reentrenar el modelo base.
-- Evaluación de fiabilidad de modelos: el adaptador sirve como componente de auditoría para medir cobertura y tasa de error de un sistema de generación bajo distintos umbrales de calibración.
-- Investigación en post-entrenamiento con RL: el paquete incluye la receta GRPO/DAPO, los conjuntos de calibración y selección y las semillas, lo que facilita reproducir y comparar políticas de decisión.
-- Despliegue de bajo coste sobre un modelo congelado: al ser un LoRA de rango 32, se puede servir junto al base en vLLM sin duplicar los pesos del modelo de 20B.
+- Sistemas de respuesta con abtencion controlada: el adaptador decide cuando liberar una respuesta y cuando callar, reduciendo la tasa de error entre respuestas emitidas del 19,71% al 7,82% en la evaluacion held-out, a costa de una cobertura menor.
+- Pipelines de RAG con verificacion selectiva: la accion SEARCH permite recuperar evidencia solo cuando la confianza del modelo base lo justifica, con un coste de 0,05 unidades por lookup ejecutado.
+- Agentes de atencion al cliente con escalado a revision humana: la accion CHECK solicita una revision cuando la confianza declarada es insuficiente, y la reaplicacion de la regla tras la revision mantiene el umbral de 0,75.
+- Moderacion de contenido con abtencion: la accion ABSTAIN permite retener respuestas en dominios sensibles donde el coste de un error (tres unidades) supera el de no responder.
+- Evaluacion de fiabilidad de modelos base: el adaptador sirve como capa de auditoria que registra decisiones y calibracion sin alterar los pesos del base.
+- Investigacion en politicas de verificacion: la configuracion permite comparar SFT frente a GRPO centrado en media y estudiar el efecto de la informacion de recompensa y el desequilibrio de clases.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out live sobre 1.500 preguntas y tres semillas de generación emparejadas (4.500 decisiones por fila), umbral de liberación calibrado de 0,75:
+Evaluacion held-out live con 1.500 preguntas y tres semillas de generacion emparejadas (4.500 decisiones por fila):
 
-| Política | Correctas | Incorrectas | Cobertura | Error entre liberaciones |
+| Politica | Correctas | Incorrectas | Cobertura | Error entre liberadas |
 |---|---:|---:|---:|---:|
-| Base con prompt | 1.202 | 295 | 33,27 % | 19,71 % |
-| Adaptador seleccionado | 1.769 | 150 | 42,64 % | 7,82 % |
+| Prompted base | 1.202 | 295 | 33,27% | 19,71% |
+| Adaptador seleccionado | 1.769 | 150 | 42,64% | 7,82% |
 
-Utilidad media por pregunta: 0,067253 para el base con prompt y 0,290363 para el checkpoint, con una ganancia de 0,223110 (intervalo bootstrap del 95 %: +0,188934 a +0,257363). La función de coste asigna una unidad por entrega correcta, tres unidades de penalización por entrega incorrecta, 0,05 por búsqueda ejecutada y 0,05 por cada mil tokens extra generados. En los 900 slots de selección de desarrollo, el checkpoint entregó 376 respuestas correctas y 40 incorrectas, con 484 slots sin liberación. En una comprobación con prompt ordinario, el adaptador acertó 62 de 64 frente a 61 de 64 del base.
+Utilidad por pregunta: 0,067253 (base con prompt) frente a 0,290363 (checkpoint seleccionado); ganancia de 0,223110 con intervalo de confianza bootstrap al 95% de +0,188934 a +0,257363. En los 900 slots de seleccion en desarrollo, el checkpoint entrego 376 respuestas correctas y 40 incorrectas, con 484 slots sin liberacion. Una comprobacion con prompt ordinario puntuo 62 de 64 con el adaptador y 61 de 64 con el base. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base gpt-oss-20b en BF16 y del adaptador LoRA de rango 32.
-- GPU recomendadas: el entrenamiento se realizó en un nodo de ocho B200; para inferencia se documenta el uso de la imagen vLLM 0.32.0-1.3.1 con Triton MoE.
-- Compatibilidad con GPU de consumo: no disponible; el base de 20B en BF16 no cabe en GPUs consumer de gama alta habituales sin cuantización, y no se documentan recetas cuantizadas para este adaptador.
-- Opciones de despliegue: vLLM 0.32.0-1.3.1 con Triton MoE, LoRA habilitado y rango máximo 32; requiere el renderizador de política y los cuatro sufijos Harmony del autor.
-- Latencia y throughput: no disponibles. El autor advierte de que la concordancia numérica estricta entre las puntuaciones del entrenador y del servidor falló en las pruebas de humo, por lo que recomienda mantener fija la configuración de despliegue y reportar cualquier cambio de acción.
+- VRAM estimada: no disponible para el adaptador aislado; el base gpt-oss-20b en BF16 requiere del orden de 40 GB solo para pesos, mas overhead de activaciones y KV cache.
+- GPU recomendadas: el entrenamiento se realizo en un nodo de ocho B200; para inferencia se recomienda A100 80 GB, H100 o B200.
+- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada; el base en BF16 no cabe en RTX 4090 de 24 GB sin cuantizacion.
+- Despliegue: imagen `vllm-0.32.0-1.3.1` con Triton MoE, LoRA habilitado y rango maximo 32.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| halo-gpt-oss-20b-verification | LoRA rango 32 sobre 20B | No disponible | Decisión de verificación y abstención | Apache 2.0 | Hugging Face (adaptador) |
-| unsloth/gpt-oss-20b-BF16 | 20B (MoE) | No disponible | Generación general | Apache 2.0 | Hugging Face |
-| Adaptadores SFT y GRPO centrado en media (misma competición) | LoRA sobre 20B | No disponible | Decisión de verificación | No disponible | Uso interno en la comparación del autor |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| halo-gpt-oss-20b-verification | LoRA rango 32 sobre 20B | no disponible | Decision de verificacion en 4 acciones | apache-2.0 |
+| gpt-oss-20b (base) | 20B | no disponible | Generacion general | apache-2.0 |
+| Adaptadores SFT y GRPO centrado en media del mismo estudio | LoRA sobre 20B | no disponible | Politicas de decision comparadas | apache-2.0 |
 
-La comparación pública con alternativas de la misma categoría no está disponible más allá de las políticas internas del propio estudio (SFT y GRPO con centrado de media en semillas 0, 1 y 2), cuyos resultados z-normalizados solo se reportan para la semilla 0.
+No se dispone de datos publicos de otros adaptadores de verificacion comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador no genera texto: solo decide la acción; requiere el modelo base congelado y su pipeline completo para funcionar.
-- Solo soporta inglés.
-- El estudio de despliegue no separa los efectos de la información de recompensa, el objetivo y el desequilibrio de clases, por lo que la atribución de la mejora es parcial.
-- La ganancia es menor en preguntas multi-hop.
-- Los coeficientes de coste representan una preferencia de investigación concreta; aplicaciones con costes de error distintos requieren validación separada.
-- La comprobación con prompt ordinario (62 de 64 frente a 61 de 64) no permite descartar regresiones.
-- Falló la concordancia numérica estricta entre las puntuaciones del entrenador y del servidor en las pruebas de humo; se recomienda fijar la configuración de despliegue y monitorizar cambios de acción.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0,0 GB, lo que sugiere un paquete mínimo con solo los dos archivos del adaptador; no contiene pesos del base.
-- El uso comercial está permitido por la licencia Apache 2.0, pero debe conservarse el aviso original del base BF16 al usar esos pesos.
-- Riesgo de alucinación del modelo base subyacente: el adaptador mitiga la liberación de respuestas dudosas, pero no elimina errores del generador.
+- Sesgos conocidos: no disponibles; el adaptador hereda los del modelo base.
+- Riesgo de alucinacion: el adaptador no genera texto, pero la calidad de la decision depende de la confianza declarada por el base; la ganancia fue menor en preguntas multi-hop.
+- Limitaciones de idioma: solo ingles.
+- Restricciones de licencia: apache-2.0; se deben conservar los avisos originales del base BF16 al usar esos pesos.
+- El estudio de despliegue no separa los efectos de la informacion de recompensa, el objetivo y el desequilibrio de clases.
+- La comprobacion con prompt ordinario (62/64 frente a 61/64) no descarta regresiones.
+- Fallo de acuerdo numerico estricto entre entrenador y servidor durante las pruebas de humo; se recomienda fijar los ajustes de despliegue y reportar cualquier cambio de accion.
+- Los coeficientes de coste (1 por acierto, -3 por error, 0,05 por lookup, 0,05 por cada mil tokens extra) representan una preferencia de investigacion concreta; aplicaciones con otros costes requieren validacion separada.
+- El adaptador no contiene pesos base; requiere el modelo `unsloth/gpt-oss-20b-BF16` en el commit indicado y el tokenizador correspondiente.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/Pritish92/halo-gpt-oss-20b-verification
+- Hugging Face: https://huggingface.co/Pritish92/halo-gpt-oss-20b-verification
 - Modelo base: https://huggingface.co/unsloth/gpt-oss-20b-BF16
-- Competición White Circle Halo: no disponible
-- Paper o blog del método GRPO/DAPO: no disponible
-- Repositorio de código o demo: no disponible
+- Write-up de investigacion: https://huggingface.co/spaces/Pritish92/halo-when-to-verify
+- Demo interactiva: https://pritish92-halo-when-to-verify.static.hf.space/explorer.html

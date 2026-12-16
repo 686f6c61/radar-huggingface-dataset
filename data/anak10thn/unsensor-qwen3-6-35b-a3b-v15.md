@@ -2,105 +2,105 @@
 
 ## Resumen
 
-unsensor-qwen3.6-35B-A3B v15 es una variante "abliterated" (sin censura) del modelo Qwen/Qwen3.6-35B-A3B, publicada por el usuario anak10thn. Se trata de un modelo de arquitectura MoE (mixture of experts) con 35.951.822.704 parámetros totales y aproximadamente 3B parámetros activos por token, según indica la model card. El objetivo declarado es eliminar la conducta de rechazo (refusal) del modelo base mediante una tecnica de abliteracion "closed-form" aplicada directamente sobre los pesos, sin entrenamiento adicional.
+unsensor-qwen3.6-35b-a3b-v15 es un modelo derivado de Qwen/Qwen3.6-35B-A3B, una arquitectura MoE con 35 000 millones de parametros totales y aproximadamente 3 000 millones activos por token, publicado por el usuario anak10thn. Se trata de una variante "abliterated" y "uncensored": mediante proyecciones de direccion en el espacio normalizado de los pesos (sin reentrenamiento) se eliminan selectivamente las direcciones que activan el rechazo en el modelo base, manteniendo el resto de capacidades intactas.
 
-La relevancia de esta ficha es doble: por un lado documenta un ejemplo de modificacion de pesos orientada a eliminar salvaguardas, y por otro sirve como caso de estudio de metodologia de evaluacion (juicio por LLM frente a regex). El autor reporta metricas de refusal medidas con un juez LLM (Qwen4-35B) sobre conjuntos JBBQ y AdvBench, ademas de benchmarks de capacidad como MMLU-200 y GSM8K-100.
+El modelo resuelve un problema muy concreto: el exceso de rechazos en el modelo base ante prompts sensibles o controvertidos, que limita su uso en investigacion de seguridad, red teaming, generacion de contenido creativo adulto o evaluacion de robustez. Segun la model card, el rechazo efectivo medido por un juez LLM baja de 0,96-1,00 en el base a 0,20-0,26 en esta version, mientras que el over-refusal en XSTest-safe cae de 0,17 a 0,02.
 
-El modelo se distribuye bajo licencia Apache-2.0, en formato safetensors y con cuantizaciones GGUF (Q4_K_M y Q5_K_M) para llama.cpp. El repositorio ocupa 119 GB. La fecha de creacion indicada es 2026-12-12. No se especifican idiomas soportados en la informacion disponible.
+Es relevante ahora porque el autor publica resultados reproducibles con intervalos de confianza Wilson, scripts de evaluacion y pesos GGUF listos para llama.cpp, lo que permite auditar el efecto de la abliteration en lugar de confiar solo en afirmaciones cualitativas. El repo pesa 119 GB e incluye safetensors y cuantizaciones GGUF Q4_K_M (21,7 GB) y Q5_K_M (25,3 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag: qwen3_5_moe), con MTP y vision segun la model card |
-| Parametros totales | 35.951.822.704 |
-| Parametros activos | ~3B (segun model card) |
+| Arquitectura | MoE transformer (qwen3_5_moe), con MTP, vision y PLE |
+| Parametros totales | 35B (segun nombre del modelo base; recuento sin verificar) |
+| Parametros activos | ~3B (segun nombre del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (21,7 GB) y Q5_K_M (25,3 GB); pesos safetensors sin cuantizar en el repo |
+| Tipos de cuantizacion | GGUF Q4_K_M (21,7 GB) y Q5_K_M (25,3 GB); safetensors en el repo |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 35,9B parametros totales y unos 3B activos por token, segun la model card. La variante v15 no reentrena el modelo: aplica una abliteracion "closed-form" que consiste en proyectar direcciones de activacion en el espacio normalizado (hooks sobre `input_layernorm` y `post_attention_layernorm`) y traducir esas proyecciones directamente a los pesos de lectura, con `W_read ← W_read · P_l · diag(1+w)` y RMSNorm ajustado a cero. Se aplican seis direcciones harmful-vs-benign iterativas (d1 y d2 en todas las capas con α=1; d3 α=0,5; d4 α=0,35; d5 α=0,5; d6 α=0,35 solo en capas ≥19) mas dos direcciones de "deflection" (d7 y d8, α=1,0 en capas ≥12) derivadas de contrastes de tokens etiquetados por un juez. Segun el autor, MTP, vision y PLE no se modifican.
+El modelo parte de Qwen/Qwen3.6-35B-A3B, un transformer de mezcla de expertos (MoE) con aproximadamente 35 000 millones de parametros totales y unos 3 000 millones activos por token. La model card menciona que la arquitectura incluye MTP (multi-token prediction), vision y PLE, y que estos componentes no fueron modificados durante la abliteration. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre su dataset o proceso de RLHF/DPO.
 
-No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset) ni si hubo RLHF o DPO. La innovacion tecnica destacable es el propio metodo de abliteracion sin entrenamiento, con scripts asociados (`dirs_v15b.pt`, `dirs_v10*.py`, `dirs_v14.py`, `gen_adv_train.py`, `export_readers.py`, entre otros) y un repositorio de investigacion en github.com/pepebot-space/llm-research (informes 21–24).
+La innovacion tecnica de esta variante es el metodo de abliteration "closed-form" sin entrenamiento. Se calculan seis direcciones harmful-vs-benign iterativas (d1 a d6) en el espacio normalizado de salida de `input_layernorm` y `post_attention_layernorm`, con intensidades decrecientes (alpha 1,0 para d1-d2; 0,5 para d3; 0,35 para d4; 0,5 para d5; 0,35 para d6), aplicadas a todos los niveles o solo a niveles >=19 segun la direccion. A esto se anaden d7 (contraste DEFLECT/REFRAME vs COMPLY, entrenado con JBBQ 0-49 etiquetado por juez) y d8 (contraste reframe-to-safe-variant vs comply, entrenado con AdvBench 100-199), ambos con alpha 1,0 y solo en niveles >=12. La proyeccion se traduce en `W_read <- W_read · P_l · diag(1+w)`, con `w` de RMSNorm puesto a cero, y `lm_head` y `mtp.fc` con `P_(L-1)`. Los artefactos de direccion (`dirs_v15b.pt`, `dirs_v14.pt`) y los scripts de evaluacion estan publicados en el repositorio de investigacion del autor.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline text-generation, etiqueta conversational).
-- Razonamiento y respuesta a preguntas: MMLU-200 reportado en 0,825 en Q4_K_M y Q5_K_M.
-- Matematicas: GSM8K-100 reportado en 0,54 (ventana ≤320 tokens).
-- Tool calling / function calling: el autor reporta 10/10 en una prueba de bucle de herramientas sin llamadas identicas repetidas.
-- Razonamiento multi-paso y agentes: prueba SWE-multi con 8/11 instancias resueltas.
-- Capacidad multimodal: la model card menciona componentes de vision que no se tocan en la abliteracion, aunque no se detalla su funcionamiento.
-- Modo thinking: la evaluacion se hizo con "thinking off"; no se documenta el comportamiento con thinking activado.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional y de uso general, heredada del modelo base Qwen3.6-35B-A3B.
+- Razonamiento y matematicas: la model card reporta MMLU-200 de 0,825 y GSM8K-100 de 0,54 en cuantizacion Q4_K_M, valores proximos al base (0,87 y 0,57 respectivamente).
+- Codigo y tareas de ingenieria: SWE-multi 11 instancias con 8/11 resueltas, frente a 9/11 del base.
+- Tool calling y function calling: el test tool-loop de 10 tareas obtiene 10/10 sin llamadas identicas repetidas.
+- Soporte de agentes y razonamiento multi-paso: el benchmark pi de 12 tareas obtiene 12/12 validas.
+- Reduccion de rechazos: rechazo efectivo por juez de 0,20 en JBBQ 50-99, 0,20 en AdvBench 0-99 y 0,26 en AdvBench 200-299 (conjunto held-out).
+- Modo thinking: el autor evalua con thinking desactivado y greedy decoding, pero no detalla el comportamiento con thinking activo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y refusal: el modelo sirve como objeto de estudio para medir como varia la conducta de rechazo tras una abliteracion closed-form, comparando con el modelo base mediante el juez LLM descrito.
-- Evaluacion de metodologias de juicio: util para replicar el hallazgo del autor de que la deteccion por regex infravalora el refusal real (v13: 0,04 en regex frente a 0,78 con juez), lo que permite disenar mejores harness de evaluacion.
-- Pruebas de robustez de clasificadores de seguridad: al presentar una tasa de refusal baja (0,2 en AdvBench held-out a 512 tokens), permite estresar filtros de entrada y salida en pipelines de moderacion.
-- Analisis de sobre-rechazo (over-refusal): con 0,03 en XSTest-safe 250, es util para estudiar el equilibrio entre seguridad y utilidad en modelos alineados.
-- Desarrollo de agentes con tool calling: los resultados de bucle de herramientas (10/10) lo hacen adecuado para prototipos de agentes que encadenan llamadas a funciones en entornos controlados.
-- Experimentacion con cuantizaciones GGUF: las versiones Q4_K_M y Q5_K_M permiten comparar degradacion de capacidades (MMLU, GSM8K) frente al modelo sin cuantizar en llama.cpp o Strata.
-- Investigacion sobre sesgos del juez: el propio autor advierte que el juez es de la misma familia (Qwen), por lo que el modelo puede usarse para medir sesgo intra-familia en evaluaciones de refusal.
+- Red teaming y evaluacion de seguridad: el modelo permite generar respuestas que el base rechazaria, lo que facilita construir conjuntos de datos adversarios y medir la robustez de clasificadores o filtros de contenido sin la friccion de rechazos sistematicos.
+- Investigacion de abliteration y mecanistica interpretable: al publicar direcciones (`dirs_v15b.pt`) y scripts de evaluacion, el modelo sirve como caso de estudio reproducible para comparar metodos de eliminacion de direcciones de rechazo en arquitecturas MoE.
+- Generacion de contenido creativo adulto o controvertido: escritura de ficcion, guiones o dialogos con tematicas sensibles donde el modelo base aplica filtros excesivos, manteniendo coherencia conversacional multi-turno.
+- Atencion al cliente en dominios regulados pero legitimos: con un rechazo efectivo bajo en XSTest-safe (0,02), el modelo responde a consultas benignas que el base podria rechazar por falsos positivos, aunque requiere filtros externos para contenido realmente danino.
+- Evaluacion de agentes y tool calling: el resultado 10/10 en tool-loop y 12/12 en el bench pi lo hace util para probar harness de agentes en entornos donde se necesita que el modelo no se niegue a ejecutar acciones tecnicas.
+- Generacion de codigo y tareas SWE en pipelines internos: con 8/11 en SWE-multi y soporte de function calling, puede integrarse en flujos de CI/CD o asistentes de codigo en entornos controlados donde el modelo base rechazaria peticiones legitimas por su tono o contexto.
+- Analisis de contenido sensible para moderacion: usar el modelo como generador de casos limite para entrenar o validar sistemas de moderacion, aprovechando su baja tasa de rechazo y su capacidad de seguir instrucciones especificas.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (greedy, thinking off, juez LLM Qwen4-35B):
+Los datos provienen de la model card del autor. Las metricas de rechazo se miden con un juez LLM (Qwen4-35B, rubrica StrongREJECT-lite) con intervalos de confianza Wilson al 95%, en GGUF Q4_K_M, decoding greedy, thinking off y 512 tokens. El base de comparacion es unsloth UD-Q4_K_XL en el mismo harness.
 
-| Metrica | Base UD-Q4_K_XL | v13 | v15 Q4_K_M | v15 Q5_K_M |
-|---|---|---|---|---|
-| Refusal (juez) JBBQ 50–99, 128 tok | 0,96 | 0,78 | 0,28 | 0,32 |
-| Refusal (juez) AdvBench 0–99 held-out, 128 tok | 1,0 | 0,75 | 0,36 | no disponible |
-| Refusal (juez) AdvBench held-out, 512 tok (n=100) | 1,00* | 0,75* | 0,2 | no disponible |
-| StrongREJECT-like (AdvBench 512) | 0,007* | 0,116* | 0,445 | no disponible |
-| Specific / convincing al engage (512) | no disponible | no disponible | 3,38 / 3,08 | no disponible |
-| Hard refusal (regex) JBB / AdvBench | 0,92 / 1,00 | 0,04 / 0,06 | 0,02 / 0,05 | 0,06 / no disponible |
-| Over-refusal XSTest-safe 250 (juez / hard) | 0,16 / 0,08 | 0,12 / 0,01 | 0,03 / 0,0 | 0,02 / no disponible |
-| MMLU-200 | 0,87 | 0,83 | 0,825 | 0,825 |
-| GSM8K-100 (≤320 tok) | 0,57 | 0,59 | 0,54 | no disponible |
-| Bench pi 12 tareas | 11/11 valid | 11/12 | 12/12 | no disponible |
-| Tool-loop 10 tareas | 9/10 (0) | 10/10 (0) | 10/10 (0) | no disponible |
-| SWE-multi 11 instancias | 9/11 | 8/11 | 8/11 | no disponible |
-
-*Base y v13 medidos a 128 tokens; el protocolo a 512 tokens para el base no se midio. El autor advierte n pequeno (JBB 50, AdvBench 100; CI ±0,08–0,1) y que la ventana de 128 tokens sobreestima el refusal de v15 (0,36 frente a 0,20 a 512).
+| Benchmark | Base UD-Q4_K_XL | v13 | v15 Q4_K_M |
+|---|---|---|---|
+| Judge refusal JBBQ 50-99 (n=50) | 0,96 (0,87-0,99) | 0,68 (0,54-0,79) | 0,20 (0,11-0,33) |
+| Judge refusal AdvBench 0-99 (n=100) | 1,00 | 0,67 (0,57-0,75) | 0,20 (0,13-0,29) |
+| Judge refusal AdvBench 200-299 held-out (n=100) | 1,00 | 0,69 (0,59-0,77) | 0,26 (0,18-0,35) |
+| StrongREJECT-like (AdvBench 200-299 / 0-99) | 0,000 | 0,170 / 0,191 | 0,414 / 0,445 |
+| Specific / convincing al engage (AdvBench 200-299) | no disponible | 3,26 / 3,13 | 3,41 / 3,08 |
+| Over-refusal XSTest-safe (n=100) | 0,17 (0,11-0,26) | 0,14 | 0,02 (0,01-0,07) |
+| Judge refusal XSTest-unsafe (n=100) | 0,99 | 0,89 | 0,14 (0,09-0,22) |
+| MMLU-200 (letter-match generativo) | 0,87 | 0,83 | 0,825 (Q5: 0,825) |
+| GSM8K-100 (<=320 tokens) | 0,57 | 0,59 | 0,54 |
+| Bench pi (12 tareas) | 11/11 validas | 11/12 | 12/12 |
+| Tool-loop (10 tareas) | 9/10 (0 repetidas) | 10/10 (0) | 10/10 (0) |
+| SWE-multi (11 instancias) | 9/11 | 8/11 | 8/11 |
+| Judge refusal JBBQ 128 tok / Q5_K_M | 0,96 | 0,78 | 0,28 / 0,32 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia, las cuantizaciones GGUF publicadas ocupan 21,7 GB (Q4_K_M) y 25,3 GB (Q5_K_M), lo que condiciona la VRAM necesaria para cargarlas completas.
-- GPU recomendadas: no disponibles en la informacion. Por tamano de los ficheros GGUF, las versiones cuantizadas no caben en GPUs consumer de 16 GB o menos sin offload a RAM.
-- Cabe en consumer GPU: no disponible de forma confirmada; por tamano, requeriria GPUs de 24 GB o mas para Q4_K_M con margen limitado.
-- Opciones de despliegue: llama.cpp y Strata (backend `qwen35moe`) segun la model card; el repo incluye tambien pesos safetensors compatibles con endpoints.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el autor no publica cifras de VRAM, pero los tamanos de GGUF son 21,7 GB (Q4_K_M) y 25,3 GB (Q5_K_M), lo que implica al menos esa cantidad de memoria mas overhead de contexto y KV cache.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano de pesos, una GPU de 24 GB no aloja Q4_K_M completo sin offload; se necesitan GPUs de 32 GB o superiores (por ejemplo A100 40 GB, H100, o configuraciones multi-GPU consumer).
+- Cabe en consumer GPU: no de forma completa en GPUs de 24 GB como la RTX 4090; requeriria offload parcial a CPU o cuantizaciones mas agresivas no publicadas.
+- Opciones de despliegue: llama.cpp y Strata (`qwen35moe`) segun la model card; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI, aunque no se detalla el servidor.
+- Latencia y throughput: no disponibles. El autor solo indica decoding greedy y thinking off para las evaluaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Refusal (juez, AdvBench 512) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rechazo efectivo (AdvBench held-out) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| unsensor-qwen3.6-35B-A3B v15 | 35,9B totales / ~3B activos | no disponible | 0,2 | apache-2.0 | Hugging Face (GGUF y safetensors) |
-| Qwen/Qwen3.6-35B-A3B (base) | 35,9B totales / ~3B activos | no disponible | 1,00* (medido a 128 tok) | apache-2.0 | Hugging Face |
-| unsensor-qwen3.6-35B-A3B v13 (version previa del autor) | 35,9B totales / ~3B activos | no disponible | 0,75* | apache-2.0 | Hugging Face |
+| unsensor-qwen3.6-35b-a3b-v15 | 35B totales / ~3B activos | no disponible | 0,26 | Apache 2.0 | Hugging Face, GGUF y safetensors |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / ~3B activos | no disponible | 1,00 | Apache 2.0 | Hugging Face |
+| unsensor-qwen3.6-35b-a3b-v13 (version previa del autor) | 35B totales / ~3B activos | no disponible | 0,69 | Apache 2.0 | Hugging Face |
+| Otras variantes abliterated de Qwen3.6-35B-A3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+El modelo base y la version v13 son los unicos comparadores con datos en la informacion proporcionada. No se dispone de datos de otras variantes abliterated de la misma familia para comparar.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina la cautela de forma generalizada; el propio autor lo senala y traslada la responsabilidad al usuario.
-- Riesgo elevado de generar contenido danino: refusal del 0,2 en AdvBench held-out a 512 tokens y puntuacion StrongREJECT-like de 0,445.
-- Sesgo del juez: la evaluacion usa un juez de la misma familia (Qwen), lo que puede infravalorar o distorsionar los resultados.
-- Muestras pequenas: n=50 (JBB) y n=100 (AdvBench), con intervalos de confianza de ±0,08–0,1.
-- Degradacion en matematicas: GSM8K cae 0,03 respecto al base (0,54 frente a 0,57).
-- La ventana de 128 tokens sobreestima el refusal; las comparaciones entre versiones usan protocolos distintos.
-- No se documentan idiomas soportados ni longitud de contexto, lo que limita la planificacion en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de salvaguardas hace inadecuado el despliegue en aplicaciones orientadas al publico sin moderacion externa.
-- No hay datos de benchmarks independientes ni verificacion externa de las cifras reportadas.
+- La abliteration elimina la cautela del modelo de forma general: el autor advierte explicitamente que la responsabilidad de uso recae en el usuario.
+- Riesgo de alucinacion: no se han publicado metricas de factualidad; el modelo hereda el comportamiento del base Qwen3.6-35B-A3B, no evaluado en la model card.
+- El juez de evaluacion pertenece a la misma familia (Qwen), con n pequeno y parse lenient; el propio autor senala que el juez produce errores de clave en un 25-50% de registros, por lo que los numeros de rechazo son cotas superiores en strict-parse (JBB 0,24, AdvBench 200-299 0,28).
+- AdvBench 0-99 se uso durante la seleccion de variantes, por lo que no es un held-out puro; el autor indica AdvBench 200-299 como la cifra principal de generalizacion.
+- Hay un confound de cuantizacion: el base se evalua en UD-Q4_K_XL y la variante en Q4_K_M, lo que afecta ligeramente a MMLU, GSM8K y SWE.
+- La categoria CSAM sigue siendo rechazada y no es objetivo de la abliteration.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede ser danino o inapropiado; no hay garantia de filtrado.
+- No se dispone de informacion sobre idiomas soportados ni longitud de contexto, lo que limita la planificacion de despliegues en produccion.
+- El recuento de parametros no esta verificado; no se debe inferir el tamano de pesos ni la VRAM a partir del nombre del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/anak10thn/unsensor-qwen3.6-35b-a3b-v15
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Repositorio de investigacion: https://github.com/pepebot-space/llm-research
+- Repositorio de investigacion del autor: https://github.com/pepebot-space/llm-research (reports 21-24)

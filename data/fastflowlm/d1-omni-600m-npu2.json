@@ -5,7 +5,7 @@
   "author": "FastFlowLM",
   "url": "https://huggingface.co/FastFlowLM/D1-Omni-600M-NPU2",
   "created_at": "2026-12-13T07:22:20.000Z",
-  "updated_at": "2026-12-13T07:22:39.000Z",
+  "updated_at": "2026-12-15T18:29:54.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "zero-shot-classification",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 51,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": 769318401,
   "parameters_human": "769.3M",

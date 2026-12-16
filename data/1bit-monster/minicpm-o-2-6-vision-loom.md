@@ -2,106 +2,107 @@
 
 ## Resumen
 
-MiniCPM-o-2_6 es un modelo multimodal desarrollado por OpenBMB, distribuido originalmente como checkpoint GGUF (variante `Model-7.6B-Q4_K_M.gguf`) y orientado a tareas de vision-lenguaje y audio-lenguaje. Este repositorio concreto, `1bit-MONSTER/minicpm-o-2.6-vision-loom`, no contiene pesos nuevos ni un fine-tuning: es un paquete de despliegue en formato Loom (programas `.loom` y un `model.json`) generado a partir del GGUF original sin modificar, para ejecutarse sobre GPUs AMD mediante el runtime `hrx-loom`.
+MiniCPM-o-2_6 es un modelo multimodal de la familia MiniCPM desarrollada por OpenBMB (Tsinghua University), disenado para tareas de vision-lenguaje, audio y generacion de texto. Este repositorio concreto, publicado por 1bit-MONSTER, no contiene el modelo original sino un paquete Loom: un conjunto de programas `.loom` y un fichero `model.json` que permiten servir el checkpoint GGUF original `OpenBMB/MiniCPM-o-2_6-gguf` (variante Q4_K_M, 7.6B parametros) sobre GPUs AMD mediante el runtime Loom (hrx-system), optimizado para el chip AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
 
-El paquete esta pensado para hardware AMD Ryzen AI Max+ 395 "Strix Halo" (iGPU Radeon 8060S, gfx1151) y expone un servidor compatible con la API de OpenAI (`/v1/chat/completions`). Su interes practico es que ofrece una alternativa a llama.cpp ROCm para servir el mismo GGUF en esa plataforma, con mejoras medidas de throughput en decodificacion y prefill, especialmente a contextos largos.
+La relevancia de este paquete radica en que ofrece una alternativa de despliegue para hardware AMD consumer con memoria unificada, con mejoras medidas frente a llama.cpp ROCm: hasta un +60 % en decodificacion con contexto de 32k tokens y hasta un +110 % en prefill de documentos de 16k tokens. El paquete expone una API compatible con OpenAI (`/v1/chat/completions`), soporta tool calling y concurrencia de 4 peticiones, con una ventana de contexto de 32.768 tokens por peticion.
 
-Es importante senalar que, aunque el modelo base MiniCPM-o-2_6 soporta imagen y audio, el runtime Loom en esta version no implementa esas entradas: solo se sirve texto con tool calling. El contexto por peticion esta limitado a 32.768 tokens y admite 4 peticiones concurrentes.
+Es importante senalar que, aunque el modelo base MiniCPM-o-2_6 soporta entrada de imagen y audio, esta implementacion Loom no soporta actualmente ni vision ni audio: solo texto. El paquete esta bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo base MiniCPM-o-2_6); el paquete Loom no documenta la arquitectura interna |
-| Parametros totales | 7,6 B (segun nombre del checkpoint `Model-7.6B-Q4_K_M.gguf`) |
-| Parametros activos | no disponible (no es MoE segun la informacion proporcionada) |
+| Arquitectura | Transformer (modelo base MiniCPM-o-2_6; empaquetado como runtime Loom sobre GGUF) |
+| Parametros totales | 7.6B (checkpoint Q4_K_M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 32.768 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
+| Tipos de cuantizacion | Q4_K_M (unica variante incluida en el paquete) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (empaquetado como programas `.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ni modifica el modelo: reutiliza el checkpoint GGUF oficial `OpenBMB/MiniCPM-o-2_6-gguf` (cuantizacion Q4_K_M) y lo sirve mediante kernels generados por el flujo `loom-skills`. La arquitectura subyacente corresponde al modelo MiniCPM-o-2_6 de OpenBMB, que combina un modelo de lenguaje con proyectores de vision y audio; sin embargo, la informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO.
+El modelo base MiniCPM-o-2_6 es un transformer multimodal de 7.6B parametros desarrollado por OpenBMB, entrenado para tareas de vision-lenguaje y audio. El checkpoint utilizado en este paquete es la variante cuantizada Q4_K_M en formato GGUF, que reduce el peso del modelo a aproximadamente 4-5 GB en disco.
 
-La innovacion tecnica relevante de este repositorio es el runtime: Loom ejecuta los kernels sobre AMD gfx1151 con un pool de memoria fijo (`--pool_backing=fixed`) y espera activa de finalizacion de GPU (`completion_spin_ns=4294967295`). El autor reporta que no hay cabecera MTP ni drafter para este modelo, por lo que la decodificacion especulativa no esta disponible. Las pruebas de correccion (kernel_tests, golden, compare, consistency, agent) figuran como "sin evidencia" en la model card.
+Este repositorio no redistribuye los pesos en un formato nuevo, sino que genera un paquete Loom (programas `.loom` y un `model.json`) a partir del GGUF original mediante el flujo de trabajo `loom-skills`. Loom es un runtime de inferencia para GPUs AMD (ROCm) que compila kernels especificos para la arquitectura objetivo (en este caso gfx1151, Strix Halo). El paquete incluye un preset de configuracion con `max_tokens` de 4096, 4 slots de concurrencia y 32.768 tokens de contexto. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno mediante API compatible con OpenAI.
-- Tool calling en formato OpenAI (`tools` y `tool_calls`), apto para bucles de agente multi-paso.
-- Contexto de hasta 32.768 tokens por peticion, con reutilizacion de historial en el bucle de herramientas segun la model card.
-- Concurrencia de 4 peticiones simultaneas.
-- Limite de salida de 4.096 tokens (`max_tokens` del preset).
-- Sin modo de razonamiento/thinking (marcado como "not applicable").
-- Sin entrada de imagen ni audio en este runtime, aunque el modelo base las soporte.
-- Sin decodificacion especulativa.
+- Generacion de texto en modo chat mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Tool calling / function calling con formato OpenAI (`tools` y `tool_calls`).
+- Concurrencia de hasta 4 peticiones simultaneas.
+- Ventana de contexto de 32.768 tokens por peticion.
+- Limite de salida de 4.096 tokens (preset `max_tokens`).
+- Modo de razonamiento / thinking: no aplicable en esta implementacion.
+- Entrada de imagen: no soportada por Loom (el modelo base si la soporta).
+- Entrada/salida de audio: no soportada por Loom (el modelo base si la soporta).
+- Decodificacion especulativa: no aplicable (sin cabeza MTP en el GGUF ni drafter para este modelo).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat sobre hardware AMD Strix Halo: el paquete permite levantar un endpoint `/v1/chat/completions` en una iGPU Radeon 8060S sin GPU dedicada, util para prototipos y estaciones de trabajo locales.
-- Asistentes con acceso a herramientas: el soporte de `tools`/`tool_calls` permite construir agentes que consulten APIs, bases de datos o sistemas de ficheros en bucles multi-paso dentro de los 32k tokens de contexto.
-- Procesamiento de documentos largos en local: con 32k de contexto y un prefill medido de 1.133 tok/s a 32k documentos, es viable resumir o extraer informacion de contratos, informes o transcripciones en una maquina de sobremesa.
-- Backend de aplicaciones internas con SDK de OpenAI: al ser compatible con la API de OpenAI, se puede apuntar cualquier cliente existente al servidor Loom cambiando la URL base, sin reescribir integraciones.
-- Evaluacion comparativa de runtimes: sirve como banco de pruebas para medir Loom frente a llama.cpp ROCm con el mismo GGUF y el mismo hardware.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT del paquete facilita su inclusion en productos comerciales internos, sujeto a la licencia del modelo base.
-- Atencion al cliente automatizada de baja concurrencia: con 4 peticiones concurrentes y 4.096 tokens de salida, encaja en colas de soporte de pequeno volumen donde la latencia importa mas que el throughput agregado.
+- Servicio de chat de texto en hardware AMD consumer: el paquete permite desplegar un modelo de 7.6B en un Ryzen AI Max+ 395 con memoria unificada, sirviendo una API OpenAI-compatible en localhost:8080 sin necesidad de GPU NVIDIA.
+- Agentes con tool calling en local: el soporte de `tools` y `tool_calls` permite integrar el modelo en flujos agenticos multi-turno (por ejemplo, consulta a bases de datos o APIs externas) ejecutados integramente en local.
+- Procesamiento de documentos largos: con 32.768 tokens de contexto y un prefill de 1.133 tok/s en documentos de 32k, el modelo es adecuado para resumir, extraer informacion o responder preguntas sobre documentos extensos en una sola pasada.
+- Atencion al cliente automatizada: la concurrencia de 4 peticiones y el contexto de 32k permiten gestionar conversaciones multi-turno con historial largo en un unico nodo.
+- Prototipado y evaluacion de modelos en Strix Halo: el paquete incluye mediciones comparativas frente a llama.cpp ROCm, lo que facilita la evaluacion del rendimiento real antes de comprometerse con un stack de inferencia.
+- Pipelines de CI/CD con verificacion de salida: el limite de 4.096 tokens de salida y la API estandar permiten integrar el modelo en pruebas automatizadas de generacion de texto o validacion de respuestas.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local sobre hardware AMD, los datos no salen del equipo, lo que resulta adecuado para entornos con restricciones de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa Loom frente a llama.cpp ROCm sobre AMD Ryzen AI Max+ 395 (Radeon 8060S, 228 GB/s, 44 TFLOP/s sostenidos a 85 W). Los valores son la mediana de una sola sesion y no se registraron los argumentos del servidor llama.cpp.
+Rendimiento medido en AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), comparando Loom frente a llama.cpp ROCm con el mismo GGUF y las mismas prompts:
 
-| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp | % del roofline |
-|---|---|---|---|---|
-| Decode tok/s, prompt corto | 46,3 | 46,9 | +1 % | 90 % |
-| Decode tok/s, contexto 2k | 36,8 | 44,1 | +20 % | 87 % |
-| Decode tok/s, contexto 32k | 20,8 | 33,2 | +60 % | 90 % |
-| Prefill tok/s, documento 1k | 1.176,0 | 1.925,9 | +64 % | 58 % |
-| Prefill tok/s, documento 2k | 1.078,2 | 1.923,4 | +78 % | 59 % |
-| Prefill tok/s, documento 8k | 963,0 | 1.801,1 | +87 % | 60 % |
-| Prefill tok/s, documento 16k | 765,4 | 1.607,1 | +110 % | 60 % |
-| Prefill tok/s, documento 32k | 558,0 | 1.133,0 | +103 % | 50 % |
-| 4 streams, decode agregado tok/s | 141,0 | 176,8 | +25 % | 86 % |
-| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a | n/a |
+| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp | Roofline | Loom % del roofline |
+|---|---|---|---|---|---|
+| Decode tok/s, prompt corto | 46.3 | 46.9 | +1 % | 52.2 | 90 % |
+| Decode tok/s, contexto 2k | 36.8 | 44.1 | +20 % | 50.8 | 87 % |
+| Decode tok/s, contexto 32k | 20.8 | 33.2 | +60 % | 36.7 | 90 % |
+| Prefill tok/s, documento 1k | 1176.0 | 1925.9 | +64 % | 3305.3 | 58 % |
+| Prefill tok/s, documento 2k | 1078.2 | 1923.4 | +78 % | 3256.0 | 59 % |
+| Prefill tok/s, documento 8k | 963.0 | 1801.1 | +87 % | 2988.5 | 60 % |
+| Prefill tok/s, documento 16k | 765.4 | 1607.1 | +110 % | 2693.4 | 60 % |
+| Prefill tok/s, documento 32k | 558.0 | 1133.0 | +103 % | 2249.3 | 50 % |
+| 4 streams, decode agregado tok/s | 141.0 | 176.8 | +25 % | 206.2 | 86 % |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Notas metodologicas: las mediciones se realizaron el 2026-12-02 en una maquina AMD Ryzen AI Max+ 395 con Radeon 8060S, Puppy 26.04. Loom se sirvio con espera activa (`completion_spin_ns=4294967295`); llama.cpp con sus valores por defecto mas los argumentos de servidor (no registrados). Los valores son la mediana de 1 sesion (4 streams: mediana de 1). El roofline se calcula a 228 GB/s y 44 TFLOP/s sostenidos a 85 W. No se realizo barrido de ajuste en ninguno de los dos motores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el checkpoint es de 7,6 B en Q4_K_M, lo que tipicamente ocupa alrededor de 4,5-5 GB de pesos mas overhead de contexto KV, aunque el autor no lo cifra.
-- Hardware de referencia medido: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), memoria unificada, 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W.
-- GPU dedicadas: no se documenta soporte para A100, H100 ni RTX 4090; el paquete esta orientado a AMD via `hrx-loom` con `--device=amdgpu://`.
-- Consumer GPU: no hay evidencia de funcionamiento en GPUs de consumo NVIDIA; el caso validado es una iGPU AMD de memoria unificada.
-- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch` para descargar el preset y `loom-serve` para servir; alternativa de referencia llama.cpp ROCm con el mismo GGUF.
-- Latencia y throughput: 46,9 tok/s en decode corto, 33,2 tok/s a 32k de contexto, 1.925,9 tok/s de prefill a 1k y 176,8 tok/s agregados con 4 streams, segun las mediciones del autor.
+- VRAM/memoria estimada: el checkpoint Q4_K_M de 7.6B ocupa aproximadamente 4-5 GB; con contexto de 32k y 4 slots, el consumo de memoria KV cache aumenta considerablemente. En Strix Halo se utiliza memoria unificada (hasta 128 GB compartidos).
+- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) es el objetivo principal; el paquete esta generado especificamente para esa arquitectura. No se indica compatibilidad con otras GPUs AMD ni NVIDIA.
+- Cabe en GPU consumer: si, en el chip Strix Halo mencionado. No hay datos sobre otras GPUs consumer.
+- Opciones de despliegue: `hrx-loom` (version 0.3.0) con `loom-fetch` y `loom-serve`, usando `--device=amdgpu://` y `--pool_backing=fixed`. La alternativa comparada es llama.cpp ROCm.
+- Latencia y throughput: decode de 46.9 tok/s con prompt corto, 44.1 tok/s a 2k y 33.2 tok/s a 32k; prefill de 1.925,9 tok/s en documentos de 1k y 1.133,0 tok/s en documentos de 32k; 176.8 tok/s agregados con 4 streams.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento en Strix Halo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM-o-2_6 via Loom (este paquete) | 7,6 B | 32.768 | GGUF empaquetado en `.loom` | MIT | Solo texto y tool calling; sin vision ni audio en runtime |
-| MiniCPM-o-2_6 via llama.cpp ROCm | 7,6 B | no disponible | GGUF | MIT (modelo base) | Referencia de rendimiento del autor; soporte multimodal segun el modelo base |
-| MiniCPM-o-2_6 original (OpenBMB) | 7,6 B | no disponible | safetensors/GGUF | MIT | Modelo base con vision y audio; sin las optimizaciones de Loom |
+| MiniCPM-o-2_6 Q4_K_M (Loom) | 7.6B | 32.768 | 46.9 tok/s decode corto; 33.2 tok/s a 32k | Apache 2.0 | Paquete Loom en HF |
+| MiniCPM-o-2_6 Q4_K_M (llama.cpp ROCm) | 7.6B | 32.768 | 46.3 tok/s decode corto; 20.8 tok/s a 32k | Apache 2.0 | GGUF original en HF |
+| MiniCPM-o-2_6 (modelo base, sin cuantizar) | 7.6B | no disponible | no disponible | Apache 2.0 | OpenBMB/MiniCPM-o-2_6 |
 
-No se dispone de datos de benchmarks de calidad para comparar con alternativas de la misma categoria.
+La comparativa se limita al mismo modelo base en dos motores de inferencia (Loom y llama.cpp ROCm) y a la variante sin cuantizar del modelo original. No se dispone de datos de benchmarks frente a otros modelos de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El runtime Loom no soporta entrada de imagen ni audio en esta version, pese a que el modelo base si las ofrece; no debe presentarse como solucion multimodal.
-- Las puertas de correccion (`kernel_tests`, `golden`, `compare`, `consistency`, `agent`) figuran como "sin evidencia": no hay validacion publicada de que la salida coincida token a token con la referencia de llama.cpp.
-- El muestreo aparece como "no determinado" en la model card, lo que impide garantizar el comportamiento de temperatura, top_k y semilla.
-- La comparativa de rendimiento se basa en una sola sesion (mediana de 1) y no se registraron los argumentos del servidor llama.cpp, por lo que los margenes deben tomarse como indicativos.
-- El limite de 32.768 tokens de contexto y 4.096 de salida puede ser insuficiente para documentos muy largos o generaciones extensas.
-- Solo hay 4 peticiones concurrentes, insuficiente para cargas de produccion con alta demanda.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben evaluarse con el modelo base.
-- La licencia MIT del paquete no exime de verificar la licencia y condiciones del modelo base OpenBMB/MiniCPM-o-2_6.
-- El soporte esta limitado a AMD gfx1151 segun las pruebas del autor; no hay evidencia de funcionamiento en otras GPUs.
+- Vision y audio no soportados: aunque el modelo base MiniCPM-o-2_6 es multimodal, esta implementacion Loom solo procesa texto. No se puede usar para tareas de imagen o audio.
+- Sin evidencia de correccion: las puertas de validacion (`kernel_tests`, `golden`, `compare`, `consistency`, `agent`) figuran como "no evidence" en la model card, lo que indica que no se ha verificado la equivalencia de salida frente a llama.cpp ni la consistencia bajo concurrencia.
+- Muestreo no determinado: el comportamiento de temperature, top_k y seed no esta verificado.
+- Hardware especifico: el paquete esta generado para AMD Ryzen AI Max+ 395 (gfx1151); no hay garantia de funcionamiento en otras GPUs.
+- Sin decodificacion especulativa: no hay cabeza MTP en el GGUF ni drafter para este modelo, por lo que no se puede acelerar la decodificacion con drafting.
+- Limite de salida de 4.096 tokens: puede ser insuficiente para tareas que requieran respuestas muy largas.
+- Concurrencia limitada a 4 peticiones: no apto para cargas de alta concurrencia sin escalado horizontal.
+- Sesgos y alucinaciones: no se dispone de informacion especifica sobre sesgos del modelo base ni sobre tasas de alucinacion.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base OpenBMB/MiniCPM-o-2_6 y del runtime Loom.
+- Mediciones con una sola sesion: los benchmarks son la mediana de 1 sesion, lo que limita la significancia estadistica.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/minicpm-o-2.6-vision-loom
 - Modelo base GGUF: https://huggingface.co/OpenBMB/MiniCPM-o-2_6-gguf
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Runtime Loom (hrx-system): https://github.com/ROCm/hrx-system
+- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/

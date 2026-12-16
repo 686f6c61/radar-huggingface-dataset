@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Wolf3119/Branham-Llama-3-Full-Clone",
+  "slug": "wolf3119-branham-llama-3-full-clone",
+  "author": "Wolf3119",
+  "url": "https://huggingface.co/Wolf3119/Branham-Llama-3-Full-Clone",
+  "created_at": "2026-12-16T02:51:44.000Z",
+  "updated_at": "2026-12-16T02:51:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "asteroid",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "asteroid",
+    "safetensors",
+    "llama",
+    "text-to-speech",
+    "en",
+    "base_model:unsloth/Llama-3.1-8B-Instruct-GGUF",
+    "base_model:finetune:unsloth/Llama-3.1-8B-Instruct-GGUF",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 16077766337,
+  "storage_human": "16.1 GB",
+  "context_length": null,
+  "base_model": "unsloth/Llama-3.1-8B-Instruct-GGUF",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

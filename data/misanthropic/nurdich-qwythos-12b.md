@@ -2,92 +2,95 @@
 
 ## Resumen
 
-nurdich-qwythos-12b es un modelo de lenguaje de 12.870 millones de parámetros (12.87B en BF16 multimodal, 12.41B en la exportación GGUF solo texto) creado por el usuario MisAnthropic mediante un *frankenmerge* de tipo *passthrough* con mergekit. El modelo combina capas de dos modelos base de 9B con arquitectura Qwen3_5ForConditionalGeneration: nurdich/Qwen3.8-9B-Distill-uncensored-heretic y empero-ai/Qwythos-9B-Claude-Mythos-5-1M. La operación consiste en replicar y apilar capas para expandir el *backbone* de texto de 32 a 48 capas, sin ningún entrenamiento posterior a la fusión.
+`nurdich-qwythos-12b` es un modelo de lenguaje de 12,87 mil millones de parametros (en BF16 multimodal) creado por MisAnthropic mediante una fusion de tipo frankenmerge con replicacion de capas (`passthrough` en mergekit) a partir de dos modelos de 9B de la familia Qwen3.5. El resultado expande el backbone de texto de 32 a 48 capas, partiendo de la configuracion base de `empero-ai/Qwythos-9B-Claude-Mythos-5-1M` y de las capas iniciales de `nurdich/Qwen3.8-9B-Distill-uncensored-heretic`.
 
-La relevancia del modelo reside en su ventana de contexto configurada de 1.048.576 tokens (1M), heredada de la configuración base de Qwythos-9B-Claude-Mythos-5-1M mediante escalado YaRN de RoPE (factor 4.0 sobre una longitud original de 262.144 tokens). Se trata de un experimento de ingeniería de fusión orientado a explorar la replicación de profundidad como técnica de ampliación de capacidad, más que un modelo listo para producción: el autor reconoce que no se han realizado benchmarks formales ni pruebas de aguja en pajar.
+La arquitectura es `Qwen3_5ForConditionalGeneration`, un transformer hibrido que combina atencion lineal y atencion completa con un intervalo de atencion completa cada 4 capas. El modelo hereda una ventana de contexto configurada de 1.048.576 tokens (1M) mediante escalado YaRN con factor 4,0 sobre una longitud original de 262.144 tokens, lo que lo hace relevante para tareas de contexto largo a coste de parametros moderado.
 
-El modelo conserva el codificador visual del Qwen3.5-9B original (0,46B de parámetros), por lo que mantiene capacidad de entrada imagen-texto, aunque la exportación GGUF distribuida es solo de texto. La licencia no está declarada en la información disponible, lo que supone una limitación importante para cualquier uso comercial.
+No se ha aplicado entrenamiento posterior a la fusion, por lo que el modelo es un checkpoint crudo pensado como base para fine-tuning o preentrenamiento continuado. La evaluacion formal es escasa: el autor solo reporta comprobaciones de coherencia en `llama-cli` y una prueba de agente superada, sin benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (híbrida: linear_attention + full_attention, con full_attention_interval: 4) |
-| Parametros totales | 12.869.594.608 (12.87B) en BF16 multimodal; 12.413.584.128 (12.41B) en GGUF solo texto |
+| Arquitectura | `Qwen3_5ForConditionalGeneration` (hibrida: `linear_attention` + `full_attention`, `full_attention_interval: 4`) |
+| Parametros totales | 12.869.594.608 (12,87B) en BF16 multimodal; 12.413.584.128 (~12,41B) en GGUF solo texto |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.048.576 tokens (1M) vía YaRN RoPE, factor 4.0, original_max_position_embeddings 262.144 |
-| Tipos de cuantizacion | GGUF BF16 y Q4_K_M (5.0279 BPW, ~7.27 GiB); safetensors en BF16 |
-| Idiomas soportados | en, multilingual |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (transformers) y GGUF (llama.cpp) |
+| Longitud de contexto | 1.048.576 tokens (1M) via YaRN, `factor: 4.0`, `original_max_position_embeddings: 262144` |
+| Tipos de cuantizacion | GGUF `Q4_K_M` (~7,27 GiB, 5,0279 BPW) y BF16; otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles y multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (Hugging Face) y GGUF (`llama.cpp`) |
 
-Otros datos técnicos: hidden_size de 4096, 48 capas ocultas (expandidas desde 32), desglose de parámetros en 11.40B para el modelo de lenguaje (48 capas + embeddings/norms), 1.02B para el lm_head y 0.46B para el codificador visual. Tamaño del repositorio: 25.8 GB.
+Desglose de parametros (BF16, multimodal): lenguaje (48 capas + embeddings/norms) 11.396.465.408 (~11,40B); `lm_head` 1.017.118.720 (~1,02B); encoder de vision (`visual`) 456.010.480 (~0,46B). Tamano oculto: 4096. Tamano del repositorio: 25,8 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Qwen3_5ForConditionalGeneration, un transformer híbrido que alterna bloques de atención lineal con bloques de atención completa cada cuatro capas (full_attention_interval: 4). El merge se realizó con mergekit usando el método passthrough (replicación y apilamiento de capas), sin ningún entrenamiento posterior. El layout de capas es el siguiente: el Bloque 1 toma las capas [0, 16] del modelo nurdich/Qwen3.8-9B-Distill-uncensored-heretic (16 capas, interpretación inicial); el Bloque 2 replica las capas [8, 24] de empero-ai/Qwythos-9B-Claude-Mythos-5-1M (16 capas, zona media); y el Bloque 3 toma las capas [16, 32] del mismo Qwythos (16 capas, razonamiento final). Los embeddings, el lm_head, las norms y el codificador visual provienen íntegramente del modelo base Qwythos. Todos los límites de corte son múltiplos de 4 para preservar la estructura nativa de bloques de atención.
+El modelo es un transformer hibrido con atencion lineal y atencion completa intercaladas en bloques de 3x `linear_attention` + 1x `full_attention`, estructura nativa de Qwen3.5. Se construyo con `merge_method: passthrough` en mergekit, sin entrenamiento posterior: tres bloques de 16 capas cada uno, con limites en multiplos de 4 para preservar la estructura de bloques. El bloque 1 toma las capas `[0, 16]` de `nurdich/Qwen3.8-9B-Distill-uncensored-heretic`; el bloque 2 toma `[8, 24]` de `empero-ai/Qwythos-9B-Claude-Mythos-5-1M`; el bloque 3 toma `[16, 32]` del mismo modelo base. Los embeddings, `lm_head`, norms y el encoder de vision provienen integramente de `empero-ai/Qwythos-9B-Claude-Mythos-5-1M`.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si los modelos base emplearon RLHF o DPO, más allá de lo que indiquen sus respectivas model cards (no incluidas en la información proporcionada). La innovación técnica principal es la replicación de profundidad como mecanismo de ampliación de parámetros sin coste de entrenamiento, aunque el autor advierte que, al no tratarse de un *depth upscaling* completo con preentrenamiento continuado, pueden aparecer repeticiones ocasionales o mezcla de estilos en inferencia directa.
+No hay datos publicados sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en los modelos originales. Tampoco se ha realizado preentrenamiento continuado tras la fusion, por lo que las capas replicadas no estan adaptadas al nuevo profundidad. El autor lo describe como candidato para fine-tuning o preentrenamiento continuado (depth upscaling completo).
 
 ## Capacidades
 
-- Generación de texto conversacional y de formato largo, con ventana de contexto configurada de 1M tokens.
-- Razonamiento multi-paso y uso como agente: el autor indica que el modelo superó su prueba de cordura agentica (agentic sanity check).
-- Entrada multimodal imagen-texto en el checkpoint BF16, gracias al codificador visual heredado del Qwen3.5-9B (la exportación GGUF es solo texto).
-- Capacidades multilingües declaradas (etiqueta "multilingual"), con inglés como idioma principal.
-- Compatible con endpoints (etiqueta endpoints_compatible) y con el ecosistema transformers.
-- Conversión y ejecución en llama.cpp verificada (carga limpia sin desajustes de tensores y generación coherente según el autor).
-- No se documentan capacidades específicas de tool calling, function calling ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto conversacional y razonamiento de multiples pasos.
+- Capacidad multimodal de entrada imagen-texto a texto (`image-text-to-text`), con encoder de vision de ~0,46B de parametros.
+- Ventana de contexto de 1M tokens, adecuada para documentos extensos y conversaciones de largo alcance.
+- Soporte multilingue (ingles y otros idiomas, segun la model card).
+- Compatible con endpoints y con el pipeline `text-generation` de Hugging Face.
+- Exportacion a GGUF para inferencia en `llama.cpp`, con proyector de vision `mmproj-Qwen3.5-9B-BF16.gguf` compatible.
+- El autor reporta que el modelo supero una prueba de agente (agentic sanity check), aunque sin detalle de la metodologia.
+- No se documenta soporte explicito de tool calling ni de modo de razonamiento extendido (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Punto de partida para *fine-tuning* o preentrenamiento continuado: el autor lo presenta explícitamente como checkpoint inicial idóneo para convertir las capas replicadas en un modelo de 12B con profundidad adaptada, mediante ajuste supervisado o DPO sobre datos propios.
-- Experimentación en investigación sobre replicación de profundidad: permite estudiar cómo afecta el apilamiento de capas (de 32 a 48) a la coherencia, la perplejidad y la estabilidad de generación frente a los modelos base de 9B.
-- Pruebas de contexto largo: su ventana configurada de 1M tokens lo hace útil para experimentos de recuperación en contexto extenso (needle-in-a-haystack) y evaluación de escalado YaRN, siempre que se validen los resultados empíricamente.
-- Prototipado de asistentes conversacionales en inglés: puede desplegarse en llama.cpp con el GGUF Q4_K_M (~7.27 GiB) para iterar sobre prompts y plantillas de chat sin infraestructura dedicada.
-- Exploración de fusión de estilos: al combinar un modelo *uncensored/heretic* con otro orientado a razonamiento, sirve para estudiar la mezcla de estilos y el comportamiento de modelos fusionados en tareas abiertas.
-- Evaluación comparativa de técnicas de merge: útil como caso de control en estudios que comparen passthrough frente a técnicas como SLERP, TIES o DARE, midiendo el impacto de la replicación pura de capas.
+- Analisis de documentos de contexto largo: el modelo puede procesar hasta 1M tokens, lo que permite resumir, extraer informacion o responder preguntas sobre libros completos, expedientes o bases de codigo sin trocear el contenido.
+- Atencion al cliente automatizada: la ventana de 1M tokens permite mantener conversaciones multi-turno con historial extenso y documentacion de producto integrada en el mismo contexto.
+- Generacion y revision de codigo en pipelines de desarrollo: como modelo base para fine-tuning en tareas de programacion, aprovechando la arquitectura hibrida de atencion lineal para reducir coste en secuencias largas.
+- Preentrenamiento continuado y depth upscaling: el checkpoint se ofrece explicitamente como punto de partida para convertir las capas replicadas en un modelo de 12B totalmente adaptado mediante entrenamiento adicional.
+- Procesamiento de imagenes con texto asociado: el encoder de vision permite tareas de descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados y respuesta visual a preguntas.
+- Investigacion sobre fusiones de modelos: sirve como caso de estudio reproducible de frankenmerge con replicacion de capas y de su efecto en coherencia y perplejidad.
+- Despliegue en entornos con recursos limitados: la version GGUF `Q4_K_M` (~7,27 GiB) permite ejecutar el modelo en GPUs de consumo y en CPUs con `llama.cpp`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta una prueba de cordura agentica superada y una verificación de inferencia en llama-cli (carga sin desajustes de tensores y generación coherente), y solicita colaboración para realizar benchmarks formales, pruebas de aguja en pajar, mediciones de perplejidad y evaluaciones más amplias.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las pruebas formales, las de needle-in-a-haystack para contexto largo, las mediciones de perplejidad y evaluaciones mas amplias estan pendientes. Solo se reportan comprobaciones de coherencia en `llama-cli` (carga limpia sin discrepancias de tensores y generacion coherente) y una prueba de agente superada, sin cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 25,8 GB solo para los pesos (coherente con el tamaño del repositorio); se recomienda al menos 32 GB de VRAM para inferencia con margen para caché KV.
-- VRAM estimada con GGUF Q4_K_M: alrededor de 7,3 GiB para los pesos, más la caché KV, que con contexto de 1M tokens puede ser muy elevada; en la práctica conviene limitar la longitud de contexto según la VRAM disponible.
-- GPU recomendadas: A100 40/80 GB o H100 para BF16 y contextos largos; RTX 4090 (24 GB) viable en Q4_K_M con contextos moderados; GPUs consumer de 12-16 GB posibles en Q4_K_M con contexto reducido.
-- Despliegue: llama.cpp (llama-cli, llama-server) con los GGUF publicados; transformers para el checkpoint safetensors; no se documenta soporte verificado de vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada en BF16: alrededor de 26 GB para los pesos (12,87B parametros x 2 bytes), mas overhead de activaciones y cache KV; se recomienda un minimo de 32 GB.
+- VRAM estimada en GGUF `Q4_K_M`: ~7,27 GiB de pesos, aproximadamente 8-10 GB con contexto moderado; el contexto de 1M tokens incrementa notablemente el consumo de cache KV.
+- GPUs recomendadas para BF16: A100 40/80 GB, H100, o dos RTX 4090 de 24 GB en configuracion multi-GPU.
+- Cabe en GPU de consumo en cuantizacion `Q4_K_M`: si, en RTX 4090 (24 GB) con holgura y en GPUs de 12-16 GB con contexto reducido.
+- Opciones de despliegue: `llama.cpp` (GGUF verificado en `llama-cli`), Hugging Face `transformers` (safetensors), endpoints compatibles de Hugging Face; vLLM, TGI y Ollama no estan documentados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| nurdich-qwythos-12b | 12.87B (BF16) / 12.41B (GGUF) | 1M (YaRN) | Frankenmerge passthrough, sin entrenamiento post-fusión | no disponible | Hugging Face (safetensors + GGUF) |
-| empero-ai/Qwythos-9B-Claude-Mythos-5-1M (base) | ~9B | 1M (configuración heredada) | Modelo base Qwen3.5 | no disponible | Hugging Face |
-| nurdich/Qwen3.8-9B-Distill-uncensored-heretic (base) | ~9B | no disponible | Modelo base destilado, sin censura | no disponible | Hugging Face |
-| qwythos-nurdich-12b (permutación hermana) | ~12B | 256K | Frankenmerge passthrough (orden inverso) | no disponible | Hugging Face |
+| `nurdich-qwythos-12b` | 12,87B (BF16) / 12,41B (GGUF) | 1M (YaRN) | Apache 2.0 | Hugging Face + GGUF | Frankenmerge sin entrenamiento posterior |
+| `empero-ai/Qwythos-9B-Claude-Mythos-5-1M` (base) | ~9B | 1M (configuracion heredada) | no disponible en la informacion | Hugging Face | Modelo base del que se toman embeddings, `lm_head`, vision y bloques 2-3 |
+| `nurdich/Qwen3.8-9B-Distill-uncensored-heretic` (base) | ~9B | no disponible | no disponible en la informacion | Hugging Face | Modelo base del bloque 1 (capas 0-16) |
+| `qwythos-nurdich-12b` | ~12B | 256K | no disponible en la informacion | Hugging Face | Permutacion alternativa del mismo merge con contexto de 256K |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparación se limita a parámetros, contexto y configuración de fusión.
+Los modelos de 9B base son los comparables mas directos; el 12B anade 16 capas replicadas y hereda la ventana de 1M del modelo de empero-ai. No hay datos de rendimiento comparativo publicados.
 
 ## Limitaciones y advertencias
 
-- Modelo sin entrenamiento posterior a la fusión: el autor advierte de posibles repeticiones y mezcla de estilos en inferencia directa, derivadas de la replicación de capas.
-- Ausencia total de benchmarks formales: no hay datos de MMLU, HumanEval, GSM8K, perplejidad ni pruebas de contexto largo, por lo que su calidad real frente a los modelos base es desconocida.
-- Licencia no declarada: no se puede confirmar el uso comercial ni las obligaciones de atribución; conviene contactar con el autor antes de cualquier despliegue en producción.
-- Riesgo de alucinación no cuantificado, agravado por la falta de evaluaciones y por la combinación de un modelo *uncensored/heretic* con otro orientado a razonamiento.
-- La ventana de 1M tokens es una configuración heredada (YaRN factor 4.0) sin validación empírica publicada de recuperación en contexto largo; el rendimiento efectivo en contextos extremos es incierto.
-- Idiomas: aunque se declara multilingüe, el inglés es el idioma principal y no hay evaluación de calidad en castellano ni en otros idiomas.
-- Sin garantías de soporte en frameworks de serving de alto rendimiento (vLLM, TGI); solo se ha verificado llama.cpp y transformers.
-- El checkpoint GGUF es solo texto; la capacidad de visión requiere el checkpoint BF16 y el proyector mmproj correspondiente.
+- Al ser un frankenmerge `passthrough` sin entrenamiento posterior, pueden aparecer repeticiones ocasionales y mezcla de estilos en inferencia directa.
+- Las capas replicadas no estan adaptadas a la nueva profundidad; el rendimiento real puede no escalar de forma proporcional al aumento de parametros.
+- No hay benchmarks ni mediciones de perplejidad publicadas que respalden la calidad del modelo.
+- La ventana de 1M tokens es una configuracion de YaRN heredada; no se ha verificado su comportamiento efectivo con pruebas de needle-in-a-haystack.
+- Riesgo de alucinacion no cuantificado; el modelo base incluye una variante "uncensored", lo que puede reducir las salvaguardas de contenido.
+- El soporte multilingue esta declarado pero no se detalla que idiomas ni con que calidad.
+- La licencia Apache 2.0 se hereda de los modelos base; conviene verificar las condiciones de los modelos originales antes de uso comercial.
+- El proyector de vision (`mmproj-Qwen3.5-9B-BF16.gguf`) es el original de Qwen3.5-9B y su compatibilidad con las 48 capas no se ha evaluado formalmente.
+- El modelo tiene muy poca traccion (112 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que la comunidad no ha validado su comportamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MisAnthropic/nurdich-qwythos-12b
-- GGUF y proyector de visión: https://huggingface.co/MisAnthropic/qwythos-12b-frankenmerge-gguf
-- Modelo base empero-ai/Qwythos-9B-Claude-Mythos-5-1M: https://huggingface.co/empero-ai/Qwythos-9B-Claude-Mythos-5-1M
-- Modelo base nurdich/Qwen3.8-9B-Distill-uncensored-heretic: https://huggingface.co/nurdich/Qwen3.8-9B-Distill-uncensored-heretic
-- Permutación hermana qwythos-nurdich-12b (256K): no disponible (enlace no proporcionado en la información)
-- mergekit (herramienta de fusión): no disponible en la información proporcionada
-- Paper, blog o demo oficial: no disponible
+- GGUF y proyector de vision: https://huggingface.co/MisAnthropic/qwythos-12b-frankenmerge-gguf
+- Modelo base 1: https://huggingface.co/empero-ai/Qwythos-9B-Claude-Mythos-5-1M
+- Modelo base 2: https://huggingface.co/nurdich/Qwen3.8-9B-Distill-uncensored-heretic
+- Permutacion de 256K: `qwythos-nurdich-12b` (referenciada en la model card, sin URL directa en la informacion disponible)
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

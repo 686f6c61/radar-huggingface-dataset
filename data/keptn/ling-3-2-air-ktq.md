@@ -2,99 +2,90 @@
 
 ## Resumen
 
-Ling-3.2-air KTQ-v1 es una cuantizacion del modelo multimodal inclusionAI/Ling-3.2-air, publicada por el usuario keptn. No se trata de un modelo nuevo, sino de una version comprimida en formato propietario `.rad` mediante la tecnica KTQ-v1 (Knapsack Trellis Quant, variante EXL3-V3 `mad`, con escalera fraccionaria de 1/8 de bit por peso). El modelo base es un transformer de tipo MoE con capacidades de vision y video, y esta pensado para ejecutarse sobre GPUs AMD RDNA 4 (Radeon AI PRO R9700 de 32 GiB) usando el runtime Radiance junto al plugin radiance-ktq.
+Ling-3.2-air-ktq es una cuantización de precisión mixta del modelo multimodal inclusionAI/Ling-3.2-air, publicada por el usuario keptn dentro del ecosistema Radiance. Emplea el esquema KTQ-v1 (Knapsack Trellis Quant, formato EXL3-V3 con cuantización fraccional en escalera de 1/8 bit por peso) y está orientada a GPUs AMD de arquitectura RDNA 4, concretamente la Radeon AI PRO R9700 de 32 GiB. El repositorio ofrece dos variantes: una de 57,86 GiB pensada para ejecución completa en VRAM sobre dos tarjetas en tensor parallelism (TP2) y otra de 78,67 GiB para cuatro tarjetas (TP4) o despliegue por niveles.
 
-La cuantizacion incluye el codificador completo de vision y video en BF16 (333 tensores, `qwen3_moe_vit`), un borrador especulativo MTP nativo de una capa (`blk.42`) y proyecciones KDA fusionadas. Se ofrecen dos variantes: `m369` (57,86 GiB, recomendada para 2x R9700 en TP2 con 131k de contexto puro en VRAM) y `m516` (78,67 GiB, la mas precisa, para 4x R9700 en TP4).
-
-La relevancia de esta ficha radica en que documenta un caso de despliegue de un modelo multimodal grande sobre hardware AMD consumer/prosumer mediante cuantizacion agresiva y decodificacion especulativa, con metricas de fidelidad (KL, Top-1) frente al checkpoint original. El repo ocupa 146,6 GB y se publica bajo licencia MIT.
+El modelo base es un transformer híbrido con mezcla de expertos (MoE) que combina atención lineal KDA en 35 de sus 42 capas con atención MLA comprimida en las 7 restantes, más una capa MTP de decodificación especulativa. Incluye codificador de visión y vídeo en BF16 y soporta entrada image-text-to-text con hasta 131.072 tokens de contexto. Su relevancia radica en demostrar que un modelo multimodal MoE de gran tamaño puede servirse íntegramente en VRAM en hardware AMD de consumo profesional con pérdida de calidad medida y controlada (KL media de 0,034 en la variante m369).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (transformer con atencion hibrida: KDA lineal + MLA comprimida) con codificador vision/video `qwen3_moe_vit` |
+| Arquitectura | Transformer híbrido MoE con atención lineal KDA (35 capas) y MLA comprimida (7 capas), más 1 capa MTP para decodificación especulativa |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base es MoE; no se detalla el numero de expertos activos) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 131.072 tokens (BF16) |
-| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant, EXL3-V3 `mad`, escalera de 1/8 bpw); variantes `m369` (3,6854 bpw enrutados, K2.75..K5.0) y `m516` (5,1646 bpw, K4.25..K5.5); activaciones densas `a8g128` |
+| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant, EXL3-V3 `mad`, escalera fraccional de 1/8 bpp); expertos enrutados entre K2.75 y K5.5 según variante; activaciones densas `a8g128` (208 claves) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.rad` (runtime Radiance), cuantizacion KTQ; el modelo base en BF16/FP8 |
+| Formato de pesos | `.rad` (Radiance) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ling-3.2-air es un transformer MoE multimodal con 42 capas, de las cuales 35 usan atencion lineal KDA y 7 (mas 1 capa MTP) usan MLA con cache KV comprimida de 9,00 KiB/token en BF16. Incorpora un codificador de vision y video (`qwen3_moe_vit`) con `mrope_section=[8, 12, 12]`, `image_token_id=157157` y `video_token_id=156909`, y un borrador especulativo MTP nativo de una capa (`blk.42`). La cuantizacion KTQ-v1 preserva los 333 tensores del codificador en BF16, las proyecciones KDA fusionadas (`attn_fg`), los expertos compartidos `K6.0` y el tronco denso, ademas de 208 claves de cuantizacion de activaciones densas `a8g128`.
+El modelo base inclusionAI/Ling-3.2-air emplea una arquitectura híbrida que alterna atención lineal KDA en la mayor parte de las capas con atención MLA comprimida en un subconjunto reducido, lo que reduce drásticamente el coste de la caché KV (9,00 KiB por token en BF16). Incluye un codificador de visión y vídeo `qwen3_moe_vit` de 333 tensores en BF16 con `mrope_section=[8, 12, 12]`, y una capa MTP (blk.42) que actúa como borrador especulativo nativo. Según la model card, el modelo base fue post-entrenado con enmascaramiento estricto de pérdida solo en turnos del asistente, lo que explica que los tokens de prompt del usuario presenten una perplejidad de referencia mucho mayor (16,11 frente a 6,27 en posiciones generales).
 
-El proceso de cuantizacion coloca cada tier directamente en la frontera de Pareto continua de 960 unidades, usando techos de VRAM reales de servicio en vivo y curvatura de pre-saturacion, en lugar de pasos de bitrate redondeados arbitrarios. Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no se detallan en la informacion proporcionada. La model card menciona que el modelo base fue post-entrenado con enmascaramiento estricto de perdida solo en turnos del asistente (assistant-only loss masking), lo que afecta a la evaluacion de tokens de usuario en el slice `chat_tool_agentic`.
+La cuantización KTQ-v1 coloca cada nivel de bits directamente sobre una frontera de Pareto continua de 960 unidades, usando techos reales de VRAM en servicio y curvatura previa a la saturación en lugar de pasos redondos arbitrarios. Los archivos conservan íntegro el codificador de visión y vídeo, las proyecciones fusionadas `attn_fg` de KDA, los expertos compartidos y el tronco denso en K6.0, y las 208 claves de cuantización de activaciones densas `a8g128`. La variante m369 asigna entre K2.75 y K5.0 a los expertos enrutados (3,6854 bpw efectivos); la m516, entre K4.25 y K5.5 (5,1646 bpw).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (image-text-to-text).
-- Comprension de imagenes y video mediante el codificador `qwen3_moe_vit` conservado en BF16.
-- Decodificacion especulativa nativa mediante MTP (Multi-Token Prediction) de una capa, con hasta 3 tokens especulativos (`MTP-3`).
-- Soporte de tool calling / function calling: la model card referencia un slice de evaluacion `chat_tool_agentic`, lo que indica entrenamiento para uso de herramientas y agentes.
-- Razonamiento multi-paso y agentes: el modelo base esta post-entrenado con enmascaramiento assistant-only, patron habitual en modelos orientados a agentes.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal con entrada de imagen y vídeo (pipeline image-text-to-text).
+- Procesamiento de vídeo mediante el codificador `qwen3_moe_vit` con `mrope_section=[8, 12, 12]` y tokens dedicados (`image_token_id=157157`, `video_token_id=156909`).
+- Decodificación especulativa nativa mediante capa MTP, con hasta 3 tokens especulativos (`num-speculative-tokens: 3`, `draft-window: adaptive`).
+- Contexto largo de 131.072 tokens con caché KV BF16 y atención MLA comprimida.
+- Capacidades de agente y tool calling inferidas del slice `chat_tool_agentic` presente en la evaluación del autor.
+- Soporte multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos con imagenes: el modelo puede procesar capturas, diagramas y texto combinados gracias a su pipeline image-text-to-text y a los 131k tokens de contexto, adecuado para extraer informacion de informes escaneados o paneles de control.
-- Comprension de video de larga duracion: el codificador de video conservado en BF16 permite resumir o responder preguntas sobre clips extensos, con la ventana de 131k tokens para transcripciones y frames.
-- Agentes con tool calling: el entrenamiento con enmascaramiento assistant-only y el slice `chat_tool_agentic` lo hacen apto para orquestar llamadas a APIs en flujos multi-paso, por ejemplo en automatizacion de soporte tecnico.
-- Despliegue en hardware AMD RDNA 4: la variante `m369` cabe en 2x R9700 de 32 GiB con 131k de contexto puro en VRAM y 0 B de offload de expertos, lo que permite servir el modelo en estaciones de trabajo AMD sin GPUs NVIDIA.
-- Servicio de inferencia de alto throughput: con decodificacion especulativa MTP-3 alcanza 228,8 tok/s en TP2 y prefill de 6.782 tok/s a 2k y 3.739 tok/s a 64k, adecuado para backends de chat interactivo.
-- Evaluacion de cuantizaciones: las metricas KL y Top-1 frente al checkpoint original permiten usar este repo como referencia para validar tecnicas de cuantizacion en produccion.
-- Investigacion en cuantizacion de MoE: la escalera de bitrates por experto (K2.75..K5.0) sirve para estudiar el compromiso entre tamano y fidelidad en modelos MoE multimodales.
+- Análisis de documentos e imágenes en producción: el modelo acepta entrada image-text-to-text con 131.072 tokens de contexto, lo que permite procesar informes extensos con figuras, tablas o capturas en una sola pasada sin trocear el contenido.
+- Comprensión de vídeo para moderación o etiquetado: el codificador de vídeo en BF16 y los tokens de vídeo dedicados permiten clasificar y describir secuencias cortas en pipelines de revisión de contenido.
+- Asistentes agénticos con tool calling: el modelo base fue post-entrenado con pérdida enmascarada solo en turnos del asistente y el autor evalúa un slice `chat_tool_agentic`, lo que lo hace adecuado para flujos multi-paso con llamadas a herramientas.
+- Despliegue en infraestructura AMD: al estar cuantizado para RDNA 4 y servirse con Radiance y el plugin `radiance-ktq`, encaja en clústeres con Radeon AI PRO R9700 donde no hay GPUs NVIDIA disponibles.
+- Servicio de chat de contexto largo en dos tarjetas: la variante m369 permite una sesión completa de 131k tokens con MTP-3 activo y cero offload de expertos sobre 2x 32 GB, útil para atención al cliente con historial extenso.
+- Evaluación comparativa de cuantizaciones: las recetas y métricas KL publicadas permiten reproducir el ladder de precisión y elegir el punto de operación según el presupuesto de VRAM en un pipeline de investigación.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son metricas de fidelidad de la cuantizacion frente al checkpoint de referencia, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K).
+| Metrica | m369 (57,86 GiB) | m516 (78,67 GiB) | HF Ref (FP8->BF16, 124,9 GiB) |
+|---|---:|---:|---:|
+| `eval160 general` Top-1 | 92,69 % | 95,49 % | 100,00 % |
+| `eval160 general` KL media | 0,03384 | 0,01401 | 0,00000 |
+| `eval160 all` KL media | 0,08185 | 0,04922 | no disponible |
+| PPL candidato / referencia | 6,2951 / 6,2704 | 6,2674 / 6,2704 | 6,2704 / 6,2704 |
+| Decode b=1 con MTP-3 | 228,8 tok/s | no medido (TP4) | no disponible |
+| Prefill | 6.782 tok/s a 2k; 3.739 tok/s a 64k | no disponible | no disponible |
 
-Slice `eval160 general` (53.179 posiciones no-chat, PPL ref BF16 6,2704):
-
-| Modelo | Tamano | KL media | KL mediana | KL p99 | KL p99.9 | KL max | Top-1 | PPL (cand/ref) | PPLx |
-|---|---:|---:|---:|---:|---:|---:|---:|---|---:|
-| HF Ref (FP8->BF16) | 124,9 GiB | 0,00000 | 0,00000 | 0,0000 | 0,0000 | 0,000 | 100,00% | 6,2704 / 6,2704 | 1,0000x |
-| ktq-v1-m516 | 78,67 GiB | 0,01401 | 0,00385 | 0,1286 | 0,3782 | 15,769 | 95,49% | 6,2674 / 6,2704 | 0,9995x |
-| ktq-v1-m369 | 57,86 GiB | 0,03384 | 0,01001 | 0,3569 | 0,9723 | 7,420 | 92,69% | 6,2951 / 6,2704 | 1,0039x |
-
-Slice `eval160 all` (160 documentos, 74.476 posiciones, PPL ref BF16 8,2119): la model card incluye la tabla completa, pero en la informacion proporcionada solo aparece la fila de referencia (KL 0,00000, Top-1 100,00%, PPL 8,2119 / 8,2119, PPLx 1,0000x). Los valores de las variantes cuantizadas en este slice no estan disponibles en el extracto.
-
-Rendimiento de servicio en 2x R9700 (TP2, MTP-3): 228,8 tok/s de decodificacion combinada, prefill 6.782 tok/s a 2k y 3.739 tok/s a 64k.
+Mediciones realizadas sobre 2x Radeon AI PRO R9700 en TP2 con P2P activado, `kv-cache-dtype: bf16`, Radiance 2.9.0 y `ktq-2.9.0-r0.6.7`. La KL se calcula con top-512 más cola frente al checkpoint HF sin cuantizar dequantizado de FP8 a BF16 en bloques de [128, 128].
 
 ## Requisitos de hardware
 
-- Variante `m369`: 28,33 GiB por tarjeta en TP2 con MTP-3, mas 383,75 MiB de host RAM por rank y 828,68 MiB para el codificador de vision/video en RAM fijada (total 1,18 GiB de host). Permite 1,0 sesion completa de 131k con MTP-3 o 2,2 sesiones con MTP-0, con 0 B de offload de expertos.
-- Variante `m516`: requiere TP4 (4x R9700 de 32 GiB) para VRAM puro, o TP2 con `expert_tiered`; 191,88 MiB por rank de host RAM mas 828,68 MiB del codificador.
-- GPU recomendadas: AMD Radeon AI PRO R9700 de 32 GiB (RDNA 4). No se documenta soporte para GPUs NVIDIA ni consumer de gama baja en la informacion proporcionada.
-- Cabe en GPU consumer: si, en el caso de la R9700 (gama prosumer/profesional RDNA 4). No se indica compatibilidad con otras consumer.
-- Opciones de despliegue: runtime Radiance 2.9.0 o superior con plugin `ktq-2.9.0-r0.6.7` o posterior (provee `bailing_ktq`, `ktqi`, `libr4d_bailing`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 228,8 tok/s de decodificacion (b=1, MTP-3) y prefill de 6.782 tok/s a 2k y 3.739 tok/s a 64k en TP2.
+- VRAM para m369: 28,33 GiB por tarjeta en TP2 con MTP-3, más 383,75 MiB de RAM de host para `token_embd` y 828,68 MiB para el codificador de visión y vídeo (1,18 GiB totales).
+- VRAM para m516: 78,67 GiB totales, distribuidos en TP4 sobre 4x 32 GB, o en TP2 con expertos por niveles.
+- GPU objetivo: Radeon AI PRO R9700 de 32 GiB (RDNA 4). No se documenta soporte para GPUs de consumo doméstico ni para NVIDIA.
+- Despliegue: Radiance 2.9.0 o superior con el plugin `ktq-2.9.0-r0.6.10` o posterior (`bailing_ktq`, `ktqi`, `libr4d_bailing`). Configuración YAML de referencia en `examples/ling-air-vl-tp2.yaml`.
+- Ajustes críticos de rendimiento: `vision-tower-placement: ram`, `max-num-batched-tokens: 2048`, `num-speculative-tokens: 3`, `draft-window: adaptive` y `kernels: "libr4d_bailing,libr4d,libavx,ktqi,spechub"`.
+- Throughput medido en TP2: 228,8 tok/s en decodificación (b=1, MTP-3) y 6.782 tok/s de prefill a 2k, 3.739 tok/s a 64k.
+- Concurrencia: la configuración de referencia usa `max-num-seqs: 8` y permite 1,0 sesión completa de 131k con MTP-3 o 2,2 sesiones con MTP-0 en TP2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad medida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.2-air KTQ-v1 `m369` | no disponible (MoE) | 131.072 | Top-1 92,69%, KL 0,03384, 228,8 tok/s | MIT | Hugging Face (este repo) |
-| Ling-3.2-air KTQ-v1 `m516` | no disponible (MoE) | 131.072 | Top-1 95,49%, KL 0,01401, TP4 sin bench | MIT | Hugging Face (este repo) |
-| inclusionAI/Ling-3.2-air (BF16/FP8) | no disponible (MoE) | 131.072 | Referencia (Top-1 100%, KL 0) | no disponible en la informacion | Hugging Face (modelo base) |
-| Otros modelos multimodales MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| keptn/ling-3.2-air-ktq (m369) | no disponible | 131.072 | KL media 0,03384 en `eval160 general` | MIT | Hugging Face, formato `.rad` |
+| keptn/ling-3.2-air-ktq (m516) | no disponible | 131.072 | KL media 0,01401 en `eval160 general` | MIT | Hugging Face, formato `.rad` |
+| inclusionAI/Ling-3.2-air (FP8->BF16) | no disponible | 131.072 | Referencia (KL 0) | no disponible | Hugging Face |
+| Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | mencionado en la model card como patrón de entrenamiento comparable |
 
-No se dispone de datos de benchmarks de tareas ni de especificaciones de modelos alternativos en la informacion proporcionada para establecer una comparativa mas amplia.
+La model card menciona Qwen4-35B-A3B únicamente como referencia del patrón de enmascaramiento de pérdida, no como comparativa de rendimiento. No se han publicado comparativas frente a otros modelos cuantizados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de fidelidad: incluso la variante mas precisa (`m516`) baja a 95,49% de Top-1 y presenta KL max de 15,769 en el slice general; `m369` baja a 92,69% de Top-1.
-- El formato `.rad` y el runtime Radiance son especificos del ecosistema radiance-ktq; no es un formato estandar (no GGUF ni safetensors) y requiere el plugin y la version de Radiance indicados.
-- Dependencia de hardware AMD RDNA 4: el despliegue documentado es exclusivamente para Radeon AI PRO R9700; no se garantiza funcionamiento en otras GPUs.
-- El modelo base fue entrenado con enmascaramiento assistant-only, lo que produce una perplejidad de referencia mucho mas alta en turnos de usuario (`ref_ppl = 16,11`, hasta 84,66 en prompts individuales) que en texto general (`ref_ppl = 6,27`); esto puede afectar a la evaluacion y al comportamiento en conversaciones.
-- Riesgo de alucinacion: no se documenta en la informacion proporcionada, pero es inherente a los modelos generativos multimodales; no hay datos especificos.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingue.
-- Licencia MIT: permite uso comercial, pero el modelo base `inclusionAI/Ling-3.2-air` podria tener condiciones adicionales no reflejadas en este repo; conviene verificar la licencia del modelo base.
-- El repo ocupa 146,6 GB, lo que exige almacenamiento considerable aunque se use una sola variante.
-- No hay datos de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K) que permitan validar capacidades mas alla de la fidelidad de cuantizacion.
+- El modelo está cuantizado específicamente para RDNA 4 y el runtime Radiance; no es portable a llama.cpp, vLLM, Ollama ni TGI sin reconversión.
+- La variante m369 pierde un 7,31 % de Top-1 frente a la referencia en `eval160 general` y eleva la KL máxima a 7,420; la m516 reduce la pérdida a 4,51 % de Top-1.
+- El modelo base fue entrenado con enmascaramiento de pérdida solo en turnos del asistente, por lo que los tokens de prompt del usuario tienen perplejidad de referencia alta (hasta 84,66 en prompts individuales); esto puede afectar a evaluaciones centradas en el turno del usuario.
+- El codificador de visión y vídeo debe residir en RAM de host fijada (`vision-tower-placement: ram`) para alcanzar las cifras de VRAM publicadas; colocarlo en VRAM reduce el contexto disponible.
+- El repositorio ocupa 146,6 GB y las descargas registradas son 33, con 0 likes: es un artefacto reciente y poco validado por la comunidad.
+- No se documentan sesgos conocidos, idiomas soportados ni resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+- La licencia MIT del artefacto cuantizado no garantiza que el modelo base inclusionAI/Ling-3.2-air tenga la misma licencia; conviene verificar los términos del modelo original antes de uso comercial.
 
 ## Enlaces
 
@@ -103,4 +94,4 @@ No se dispone de datos de benchmarks de tareas ni de especificaciones de modelos
 - Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
 - Plugin radiance-ktq: https://codeberg.org/keptn42/radiance-ktq
 - Releases del plugin: https://codeberg.org/keptn42/radiance-ktq/releases
-- Configuracion de servicio TP2: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/ling-air-vl-tp2.yaml
+- Configuración TP2 de ejemplo: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/ling-air-vl-tp2.yaml

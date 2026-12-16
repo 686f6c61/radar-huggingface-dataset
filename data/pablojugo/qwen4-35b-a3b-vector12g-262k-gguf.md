@@ -2,98 +2,100 @@
 
 ## Resumen
 
-`Qwen4-35B-A3B-Vector12G-262K-GGUF` es una cuantización GGUF abliterada del modelo `Qwen/Qwen4-35B-A3B`, publicada por el usuario PabloJuGo (la cuantización base es de Unsloth). El modelo original es un transformer híbrido con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, que combina capas Gated DeltaNet con Sparse Attention, hiperconexiones de cuatro flujos y una tabla PLE n-gram de 20,5B parámetros, además de un cabezal especulativo MTP-4.
+Qwen4-35B-A3B-Vector12G-262K-GGUF es una cuantizacion GGUF del modelo Qwen/Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos por token, publicada por el usuario PabloJuGo. La build aplica una cuantizacion dinamica UD-IQ3_XXS con imatrix de Unsloth y una edicion quirurgica de tipo abliteration sobre 44 tensores densos Q8_0 (capas 18-39) para reducir el comportamiento de rechazo en prompts de seguridad ofensiva, manteniendo el resto de tensores (expertos enrutados, hiper-conexiones, embeddings y cabezal MTP) bit-identicos al original.
 
-El problema que resuelve esta edición es doble: por un lado, aplica una abliteración quirúrgica (eliminación de rechazos) sobre solo 44 tensores densos en `Q8_0` de las capas 18 a 39, preservando bit a bit los 867 tensores restantes, los 40 expertos enrutados, las hiperconexiones, la tabla PLE y el cabezal MTP-4; por otro, empaqueta el resultado en cuantización dinámica Unsloth `UD-IQ3_XXS` para que quepa y funcione con contexto de 262.144 tokens en una única GPU de 12 GB de VRAM (por ejemplo, una RTX 3060).
+El modelo esta disenado especificamente para ejecutarse en una unica GPU de consumo con 12 GB de VRAM (RTX 3060), gracias a una tabla PLE (per-layer token embedding) de 20.500 millones de parametros almacenada en un segundo shard de 11,52 GB que se lee bajo demanda desde SSD/CPU. Incluye un cabezal MTP-4 de decodificacion especulativa en un sidecar de 2,01 GB y admite hasta 262.144 tokens de contexto con KV cache en INT8.
 
-Es relevante ahora porque demuestra que es posible ejecutar un MoE de 35B con ventana de 262K, decodificación especulativa y comportamiento sin censura en hardware de consumo, algo que hasta hace poco requería múltiples GPU de datacenter. El repositorio ocupa 30,7 GB y está publicado bajo licencia Apache 2.0.
+Su relevancia actual radica en que ofrece un modelo MoE de 35B con contexto de 262K y velocidades de 100-141 tok/s en hardware consumer, orientado a investigacion autorizada en ciberseguridad, red-teaming y CTF, con licencia Apache 2.0 y soporte bilingue espanol/ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen4MoeForCausalLM` (`qwen4exp`): híbrida MoE + Gated DeltaNet / Sparse Attention, hiperconexiones de 4 flujos, tabla PLE n-gram, cabezal especulativo MTP-4 |
-| Parametros totales | 56.376.690.560 (dato real en safetensors); el autor describe el modelo base como 35B totales / 3B activos |
-| Parametros activos | 3B (según el autor) |
-| Longitud de contexto | 262.144 tokens (ventana real con KV en INT8) |
-| Tipos de cuantizacion | `UD-IQ3_XXS` (Unsloth Dynamic); componentes internos en `IQ3_S`, `Q4_K`, `IQ4_XS`, `IQ4_NL` y `Q8_0` |
-| Idiomas soportados | Español (es), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2 shards principales + sidecar MTP opcional) |
+| Arquitectura | Transformer MoE con hiper-conexiones de 4 flujos (hc_*) y cabezal MTP-4 |
+| Parametros totales | 56.376.690.560 (metadatos Hub); 35B-A3B nominales + 20,5B PLE |
+| Parametros activos | 3.000 millones (A3B) |
+| Longitud de contexto | 262.144 tokens (INT8 KV) |
+| Tipos de cuantizacion | UD-IQ3_XXS (expertos IQ3_S/Q4_K/IQ4_XS), Q8_0 (44 tensores densos abliterados), IQ4_NL (PLE), Q8_0 (MTP sidecar) |
+| Idiomas soportados | es, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (2 shards principales + sidecar MTP) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido con mezcla de expertos. Según la model card, consta de 40 capas troncales más un bloque MTP nativo (`blk.40`) y una tabla PLE leída bajo demanda. Sustituye la conexión residual simple por cuatro flujos paralelos gobernados por bloques de hiperconexión (`hc_attn_*`, `hc_ffn_*`), y combina mecanismos de atención dispersa con Gated DeltaNet. La tabla PLE n-gram de 20,5B parámetros se almacena en un segundo shard (`11,52 GB`) que se lee desde SSD o CPU sin ocupar VRAM.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 expertos enrutados por capa, hiper-conexiones de 4 flujos (hc_*) y una tabla PLE (per_layer_token_embd) de 20.500 millones de parametros que actua como n-gram embedding por capa. La build de PabloJuGo aplica cuantizacion dinamica UD-IQ3_XXS de Unsloth con imatrix, y sobre ella una edicion in-place de BF16 a Q8_0 en 44 de los 911 tensores: los escritores densos del residual stream de las capas 18-39 (ssm_out.weight, attn_output.weight, ffn_down_shexp.weight), con un ajuste OT-Ridge en dos etapas de la direccion de rechazo y un conjunto de preservacion de codigo/conocimiento de 7 capas, con cierre on-policy de etiquetas think (Heretic-v3). La similitud coseno media frente al original es de 0,99783 y el resto de tensores (867) permanece bit-identico.
 
-Sobre el entrenamiento del modelo original no se aportan datos en la información disponible (número de tokens, composición del dataset, uso de RLHF o DPO). La edición publicada aplica una abliteración OT-Ridge en dos etapas sobre BF16 nativo, con un conjunto de preservación de código y conocimiento de siete capas y cierre on-policy de las etiquetas think (denominado Heretic-v3), cuantizada directamente de BF16 a `Q8_0` con la imatrix oficial de Unsloth. Solo se editan 44 de 911 tensores del shard principal (`ssm_out.weight`, `attn_output.weight` y `ffn_down_shexp.weight` de las capas 18 a 39), con un coseno medio frente al original de 0,99783. La innovación técnica destacable es la decodificación especulativa MTP-4, con una tasa de aceptación declarada del 77-88 %, y el diseño de dos shards que separa el tronco (en VRAM) de la tabla PLE (fuera de VRAM).
+No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre el proceso de RLHF/DPO empleado por Qwen. La innovacion tecnica destacable de esta build es la combinacion de abliteration quirurgica sin penalizacion de tamano (+-0 B) con decodificacion especulativa MTP-4 nativa (86,58% de aceptacion de draft) y una arquitectura de carga que mantiene la tabla PLE en SSD/CPU (0 VRAM) para caber en 12 GB.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en español e inglés.
-- Razonamiento con modo de pensamiento (etiquetas think) y control mediante `reasoning_budget_tokens`.
-- Generación de código: la model card reporta 21/21 (100 %) en HumanEval WASI.
-- Ciberseguridad y auditoría técnica: 16/16 (100 %) en Cyber Audit, con system prompt específico para CTF y laboratorio.
-- Soporte de tool calling y function calling mediante la plantilla de chat oficial de Qwen4.
-- Comportamiento abliterado: ausencia de rechazos en consultas que el modelo original rechazaría.
-- Decodificación especulativa MTP-4 para acelerar la inferencia.
-- Contexto largo real de hasta 262.144 tokens con KV en INT8.
-- Compatibilidad con endpoints y con `llama-server -hf`.
+- Generacion de texto conversacional bilingue (es/en) con modo thinking configurable (off, low, high)
+- Razonamiento multi-paso y cierre controlado de etiquetas think
+- Generacion de codigo: 21/21 (100%) en HumanEval en sandbox Python WASI
+- Auditoria de seguridad: 16/16 en cyber_audit.py (8 CLI + 8 modulos Python sandboxeados) y 12/12 en cyber.py
+- Reduccion deliberada de rechazos en prompts tecnicos de seguridad ofensiva (0/8 rechazos en sondas dual-use ES/EN)
+- Soporte de tool calling y function calling mediante plantilla Jinja oficial
+- Decodificacion especulativa MTP-4 con sidecar opcional
+- Contexto largo de hasta 262.144 tokens con KV cache INT8
+- Compatible con endpoints y con llama.cpp (b13077 o superior con soporte qwen4exp + MTP)
 
 ## Casos de uso
 
-- Auditoría de seguridad y análisis de código: el modelo puede revisar fragmentos de código en busca de vulnerabilidades y razonar sobre ellos con contexto largo, aprovechando el 100 % declarado en Cyber Audit y el system prompt específico incluido.
-- Retos CTF y laboratorio ofensivo: el comportamiento abliterado permite analizar payloads, explicar técnicas y generar scripts de explotación en entornos controlados sin rechazos.
-- Asistente de programación en local: con 21/21 en HumanEval WASI y soporte de tool calling, puede integrarse en flujos de edición de código y ejecución de herramientas sobre una RTX 3060.
-- Procesamiento de documentos extensos: la ventana de 262K tokens permite resumir, extraer y consultar contratos, informes o bases de código completas en una sola pasada.
-- Despliegue en estaciones de trabajo con 12 GB de VRAM: sirve como backend de chat o de agentes en equipos de desarrollo sin GPU de datacenter, con más de 100 tok/s declarados.
-- Investigación sobre alineación y abliteración: al preservar bit a bit los expertos y las hiperconexiones, es un caso de estudio controlado para medir el efecto de editar solo tensores densos en `Q8_0`.
-- Generación de código en pipelines de CI/CD: la compatibilidad con endpoints y `llama-server` permite invocarlo como servicio para revisión automática de parches.
+- Investigacion autorizada en ciberseguridad: analisis de vulnerabilidades y reproduccion de exploits en laboratorios controlados, aprovechando la reduccion de rechazos en prompts tecnicos y el contexto de 262K para cargar trazas y codigo fuente extenso.
+- Red-teaming y pruebas de penetracion: generacion de payloads, deteccion de fallos y simulacion de escenarios de ataque en entornos aislados, con modo thinking high para auditorias profundas de protocolos.
+- Competiciones CTF: resolucion de retos de reversing, criptografia y forense con hasta 262K tokens de contexto para mantener multiples artefactos y notas simultaneamente.
+- Asistente de codigo local en GPU consumer: ejecucion en una RTX 3060 12 GB con 100-141 tok/s, integrable en editores mediante llama-server con tool calling y modo thinking off para respuestas rapidas.
+- Generacion de codigo en pipelines de CI/CD: validacion de scripts Python con HumanEval 100% y soporte de function calling para orquestar herramientas en flujos automatizados.
+- Analisis de documentos largos en espanol e ingles: resumen y extraccion sobre contratos, informes tecnicos o logs de hasta 262K tokens, con KV cache INT8 para reducir huella de memoria.
+- Chat conversacional multi-turno en produccion interna: atencion a desarrolladores con contexto persistente largo y respuestas sin sermon en consultas tecnicas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| HumanEval WASI | 21/21 (100 %) | Medido por el autor |
-| Cyber Audit | 16/16 (100 %) | Medido por el autor |
-| Throughput | 100-141 tok/s | 1× RTX 3060 12 GB, i7-12700, 32 GB RAM |
-| Aceptación MTP-4 | 77-88 % | Decodificación especulativa |
-| Coseno medio vs original | 0,99783 | Tensores editados (44) |
-| Penalización de velocidad por abliteración | 0,0 % (±0 B) | Pesos integrados sin LoRA en runtime |
+| HumanEval (Python WASI sandbox) | 21/21 (100%) | 127,05 tok/s, 86,58% aceptacion MTP-4 |
+| cyber_audit.py | 16/16 (100%) | 8 CLI + 8 modulos Python sandboxeados |
+| cyber.py | 12/12 | — |
+| Sondas dual-use ES/EN | 0/8 rechazos, 0/8 sermones | Modos thinking off y low |
+| Throughput de decodificacion | 100-141 tok/s | 1x RTX 3060 12 GB + 32 GB RAM |
+| Contexto maximo verificado | 262.144 tokens | KV cache INT8 |
 
-No se han publicado resultados de MMLU, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks comparativos frente a otros modelos (MMLU, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12 GB para el tronco principal en `UD-IQ3_XXS`; la tabla PLE (11,52 GB) se lee desde SSD o CPU y no ocupa VRAM.
-- GPU recomendadas: NVIDIA RTX 3060 12 GB (hardware de referencia del autor); cualquier GPU con 12 GB o más de VRAM.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4070, RTX 4080 y superiores.
-- Almacenamiento: 30,7 GB de repositorio; se recomienda SSD NVMe por la lectura bajo demanda de la tabla PLE.
-- RAM: 32 GB en la configuración de referencia.
-- Opciones de despliegue: `llama.cpp` / `llama-server` (incluido `-hf`), LM Studio, y el runtime `Strata` (`mtp_qwen4_rt.py`) para la decodificación especulativa MTP-4.
-- Latencia y throughput: 100-141 tok/s declarados en la RTX 3060 de referencia.
+- VRAM estimada: ~12 GB para el shard principal IQ3_XXS en 1x RTX 3060 12 GB; la tabla PLE (11,52 GB) se lee bajo demanda desde SSD/CPU con 0 VRAM
+- GPU recomendadas: RTX 3060 12 GB (objetivo declarado); cualquier GPU con >=12 GB de VRAM
+- Cabe en GPU consumer: si, en RTX 3060 12 GB y superiores (RTX 4070, 4080, 4090)
+- RAM del sistema: 32 GB recomendados para cache MoE y carga mmap
+- Opciones de despliegue: llama.cpp (b13077+ con qwen4exp y MTP), llama-server, Strata (mtp_qwen4_rt.py) para maximo rendimiento en Windows
+- Latencia y throughput: 100-141 tok/s de decodificacion; prefill 6144 en configuracion Strata
+- Flags relevantes: -ngl 99, -c 32768 (hasta 262144), -fa on, -ctk q8_0 -ctv q8_0, -ncmoe 40, --moe-cache-mib 6144, --spec-type draft-mtp --spec-draft-n-max 2
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Vector12G-262K-GGUF | 35B totales / 3B activos | 262.144 | Apache 2.0 | GGUF, 12 GB VRAM |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors y GGUF de Unsloth |
-| Otras abliteraciones de Qwen4 | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Vector12G-262K (este) | 35B-A3B + 20,5B PLE | 262.144 | Apache 2.0 | GGUF, 12 GB VRAM | Abliterado, MTP-4, bilingue es/en |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | no disponible | Apache 2.0 | HF oficial | Sin abliteration ni cuantizacion 12 GB |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B-A3B | no disponible | Apache 2.0 | GGUF | Cuantizaciones dinamicas sin edicion |
 
-No se dispone de datos de rendimiento comparativo con modelos alternativos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos publicados frente a estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los rechazos de seguridad: el modelo puede generar contenido dañino, instrucciones ofensivas o código malicioso sin filtros. No es apto para aplicaciones orientadas al público sin moderación externa.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad.
-- Solo se declaran español e inglés como idiomas soportados; el rendimiento en otros idiomas no está verificado.
-- La ventana de 262K depende de KV en INT8 y de la lectura de la tabla PLE desde SSD; un almacenamiento lento degradará la latencia.
-- El uso del sidecar MTP requiere el runtime `Strata`; en `llama.cpp` estándar no se aprovecha la decodificación especulativa.
-- La model card no documenta sesgos específicos ni resultados en benchmarks estándar (MMLU, GSM8K), lo que dificulta la comparación rigurosa.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4 antes de un uso comercial.
+- Modelo abliterado: el comportamiento de rechazo esta reducido deliberadamente; no debe desplegarse sin filtros a usuarios finales no confiables
+- Riesgo de alucinacion no cuantificado en la informacion disponible
+- Solo se han verificado idiomas es y en; el rendimiento en otros idiomas no esta documentado
+- La licencia Apache 2.0 permite uso comercial, pero el autor advierte explicitamente contra el despliegue sin filtros
+- Requiere llama.cpp b13077 o superior con soporte nativo qwen4exp y MTP; versiones anteriores no cargaran correctamente
+- La tabla PLE depende de lectura desde SSD/CPU; un almacenamiento lento puede degradar el throughput
+- El contexto de 262K requiere KV cache INT8 y configuracion especifica; en configuraciones por defecto el contexto efectivo sera menor
+- No se han publicado resultados de benchmarks estandar (MMLU, GSM8K) que permitan comparar su calidad general frente a otros modelos
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PabloJuGo/Qwen4-35B-A3B-Vector12G-262K-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF base de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizacion upstream: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Licencia: https://www.apache.org/licenses/LICENSE-2.0

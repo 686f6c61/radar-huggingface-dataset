@@ -2,111 +2,112 @@
 
 ## Resumen
 
-KeaASRv2-LLM-1B_v2 es un modelo de reconocimiento automático del habla (ASR) especializado en caboverdiano (kabuverdianu, código `kea`), desarrollado por el grupo Iscte-Sintra. Se trata de un fine-tune completo del modelo `omniASR_LLM_1B_v2` de Meta, construido sobre la familia `wav2vec2_llama`, que combina un codificador de voz con un decodificador de texto Llama. El modelo resuelve el problema del ASR en una lengua de bajos recursos con escasa representación en los sistemas comerciales.
+KeaASRv2-LLM-1B_v2-ST-FLEURS es un modelo de reconocimiento automático del habla (ASR) para caboverdiano (`kea`, variante Santiago) desarrollado por Iscte-Sintra. Se trata de un ajuste fino completo del modelo base `omniASR_LLM_1B_v2` de Meta, que emplea la familia arquitectónica `wav2vec2_llama`: un codificador de voz seguido de un decodificador de texto Llama. A diferencia de los sistemas ASR clásicos con salida CTC, este modelo genera transcripciones de forma autorregresiva, condicionado por el identificador de idioma `kea_Latn`.
 
-La relevancia del modelo radica en su enfoque: parte de un modelo multilingüe de Meta y lo adapta con 2.715 grabaciones de entrenamiento de FLEURS, extendiendo el vocabulario con un tokenizador de caracteres/UTF-8 derivado exclusivamente del texto de entrenamiento. El resultado es un WER del 18,08 % y un CER del 5,04 % sobre el conjunto de validación de FLEURS caboverdiano (366 grabaciones de habla leída).
+El modelo aborda un caso de baja disponibilidad de recursos: el caboverdiano cuenta con pocos datos etiquetados y una ortografía estandarizada reciente. El ajuste se realizó sobre `google/fleurs` (configuración `kea_cv`), con 2.715 grabaciones de entrenamiento (10,51 horas) y 366 de validación (1,32 horas), y una extensión de vocabulario derivada exclusivamente del texto de entrenamiento. Su relevancia radica en que demuestra que un modelo multilingüe de Meta puede adaptarse a una lengua de bajos recursos con resultados moderados en lectura de texto, aunque el rendimiento en habla espontánea sigue siendo débil.
 
-El modelo tiene 2.281.715.328 parámetros reales (la denominación "1B" proviene de la familia upstream, no del recuento total), se distribuye en FP32 completo (aproximadamente 9,13 GB) y emplea reconocimiento autoregresivo, no CTC. Está pensado para investigadores y desarrolladores que necesiten transcripción de caboverdiano en contextos de habla leída.
+El modelo tiene 2.281.715.328 parámetros reales (la etiqueta "1B" procede del nombre de la familia upstream), un vocabulario de 10.545 IDs de salida y se distribuye en FP32 con un tamaño de repositorio de 9,1 GB. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `wav2vec2_llama` (codificador de voz + decodificador de texto Llama), reconocimiento autoregresivo |
+| Arquitectura | `wav2vec2_llama` (codificador de voz + decodificador de texto Llama), autorregresiva, no CTC |
 | Parametros totales | 2.281.715.328 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (audio máximo de entrenamiento: 960.000 muestras, 60 segundos a 16 kHz) |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP32 completo) |
-| Idiomas soportados | caboverdiano (`kea`, `kea_Latn`) |
-| Licencia | Apache-2.0 (modelo); dataset fuente CC-BY-4.0 |
-| Formato de pesos | state dictionary FP32 completo (aproximadamente 9,13 GB), no LoRA/QLoRA |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada de audio máxima de 960.000 muestras = 60 s a 16 kHz) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP32; no se documentan versiones GGUF, int8 ni int4) |
+| Idiomas soportados | Caboverdiano (`kea`, variante Santiago, condicionamiento `kea_Latn`) |
+| Licencia | Apache-2.0 (modelo); CC-BY-4.0 (dataset fuente) |
+| Formato de pesos | State dictionary FP32 (formato nativo de fairseq2 / Omnilingual ASR), ~9,13 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia `wav2vec2_llama`: un codificador de voz que procesa audio mono a 16 kHz normalizado y un decodificador de texto Llama que genera la transcripción de forma autoregresiva. La condicionamiento de idioma se realiza mediante `kea_Latn`, activado en todos los ejemplos de entrenamiento (`language_column_name="lang"`, `lang_embeddings_p=1.0`). El vocabulario de salida tiene 10.545 IDs, con 10.546 filas de embedding de entrada incluyendo el marcador LID, y se extendió con un tokenizador de caracteres/UTF-8 derivado únicamente del texto de entrenamiento, con un fallback genérico de 256 tokens de bytes UTF-8.
+El modelo sigue la arquitectura `wav2vec2_llama` de la familia Omnilingual ASR: un codificador de voz que extrae representaciones acústicas y un decodificador de texto basado en Llama que genera la transcripción token a token de forma autorregresiva. El condicionamiento de idioma se aplica mediante `language_column_name="lang"` con `lang_embeddings_p=1.0`, activado en todos los ejemplos de entrenamiento. El vocabulario final tiene 10.545 IDs de salida y 10.546 filas de embedding de entrada (incluyendo el marcador LID). La extensión de vocabulario se construyó solo con texto de entrenamiento, con un mecanismo de respaldo de 256 tokens de bytes UTF-8; las secuencias UTF-8 inválidas se decodifican como U+FFFD.
 
-El entrenamiento consistió en un fine-tune completo sobre una única NVIDIA A100 de 80 GB, con pesos en FP32 y autocast BF16, optimizador AdamW (betas 0,9/0,98, epsilon 1e-8, weight decay 0), learning rate máximo de 1e-5, acumulación de gradientes de 8 microbatches y batching dinámico por longitud de hasta 960.000 muestras de audio por microbatch. Se realizaron 3.000 actualizaciones totales (2.500 iniciales más 500 de continuación), con un schedule tri-stage (10 % warmup, 40 % hold, 50 % decaimiento exponencial) y selección del checkpoint por menor WER de validación cada 250 actualizaciones. La continuación se debió al agotamiento del presupuesto de tiempo: al no conservarse el estado del optimizador ni del lector de datos, los últimos 500 pasos reiniciaron los momentos de AdamW y el orden de datos, por lo que es una continuación de pesos, no una reanudación exacta del estado de entrenamiento. El extractor de características permaneció congelado según la receta upstream y no se usó activation checkpointing.
+El ajuste fino fue completo (no LoRA/QLoRA), con el extractor de características congelado según la receta upstream. Se ejecutó en una única NVIDIA A100 de 80 GB, con AdamW (betas 0,9/0,98, epsilon 1e-8, weight decay 0), LR pico de 1e-5, precisión FP32 con autocast BF16, acumulación de gradiente de 8 microbatches y batching dinámico por longitud (hasta 960.000 muestras de audio por microbatch, 60 segundos a 16 kHz). El total de actualizaciones fue de 3.000 (2.500 iniciales + 500 de continuación). La continuación se debió a que el presupuesto de tiempo se agotó en el paso 2.500 y el checkpoint guardado no incluía estado del optimizador ni del lector de datos: se reiniciaron los momentos de AdamW y el orden de datos, preservando pesos y la cola de decaimiento de LR original (de 1,3572088083e-6 a 5e-7). Es, por tanto, una continuación de pesos, no una reanudación exacta del estado de entrenamiento.
+
+Los datos provienen de `google/fleurs` (configuración `kea_cv`, revisión fijada `70bb2e84b976b7e960aa89f1c648e09c59f894dd`), usando `raw_transcription` (no `transcription`), preservando mayúsculas, acentos, puntuación y espacios originales. No se descargó ni evaluó el split de test. La selección de checkpoint se hizo por menor WER de validación de lectura, con intervalo de 250 actualizaciones.
 
 ## Capacidades
 
-- Transcripción de voz a texto en caboverdiano (`kea_Latn`) para audio de habla leída.
-- Reconocimiento autoregresivo con condicionamiento explícito de idioma.
-- Procesamiento de audio mono a 16 kHz, normalizado, con segmentos de hasta 60 segundos.
-- Preservación de mayúsculas, acentos, puntuación y espacios originales en la salida.
-- Decodificación con fallback de bytes UTF-8 (los decodes inválidos se sustituyen por U+FFFD).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- No dispone de modo thinking, visión ni audio más allá del ASR.
-- Capacidad multilingüe limitada al caboverdiano; no se documenta soporte de otras lenguas.
+- Reconocimiento automático del habla autorregresivo en caboverdiano (`kea`), con condicionamiento de idioma explícito (`kea_Latn`).
+- Transcripción de audio mono a 16 kHz, con duración máxima de 60 segundos por segmento en entrenamiento.
+- Manejo de ortografía con mayúsculas, acentos y puntuación preservados en las referencias.
+- Extensión de vocabulario con respaldo de bytes UTF-8 para caracteres no vistos durante el entrenamiento.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del audio.
+- No se documenta modo thinking ni capacidades de visión o audio generativo.
+- El modelo está orientado exclusivamente a la tarea ASR; no es un LLM de propósito general.
 
 ## Casos de uso
 
-- Transcripción de corpus de habla leída en caboverdiano: el modelo permite digitalizar grabaciones de FLEURS y corpus similares con un WER del 18,08 %, adecuado para investigación lingüística y creación de datasets anotados.
-- Subtitulado de material audiovisual educativo en caboverdiano: con segmentos de hasta 60 segundos y preservación de puntuación y acentos, puede generar subtítulos para vídeos de formación o documentales en esta lengua.
-- Investigación en ASR de bajos recursos: sirve como baseline reproducible para experimentos de fine-tuning sobre `omniASR_LLM_1B_v2` en otras lenguas de bajos recursos, dado que la receta de entrenamiento está documentada con hiperparámetros concretos.
-- Evaluación comparativa de modelos ASR multilingües: al estar construido sobre un modelo de Meta, permite medir la ganancia de un fine-tune específico frente al modelo base en caboverdiano.
-- Archivado y búsqueda de patrimonio oral: transcripción de entrevistas y grabaciones de historia oral en caboverdiano para su indexación y consulta textual.
-- Prototipado de asistentes de voz en caboverdiano: integración en pipelines de ASR para aplicaciones de dictado o atención al cliente, siempre que el audio sea de habla leída y se acepte el WER documentado.
-- Docencia y preservación lingüística: generación de transcripciones de referencia para materiales de enseñanza del caboverdiano, con revisión humana posterior por el riesgo de error del 18 %.
+- Transcripción de lectura de textos en caboverdiano: el modelo está ajustado sobre habla leída de FLEURS y obtiene 18,08 % WER en validación de lectura, por lo que es adecuado para digitalizar locuciones leídas de forma controlada.
+- Archivado y documentación de patrimonio oral: permite transcribir grabaciones de habla leída en caboverdiano para construir corpus escritos que alimenten futuros ajustes o recursos lingüísticos.
+- Evaluación comparativa de ASR de bajos recursos: sirve como referencia reproducible (revisión de dataset fijada, métricas recalculadas) para medir el impacto de técnicas de adaptación en lenguas con pocos datos.
+- Integración en pipelines de investigación con fairseq2/Omnilingual ASR: al compartir framework con el modelo base de Meta, se puede desplegar dentro de la misma infraestructura de inferencia y experimentación.
+- Generación de subtítulos para contenido de lectura en caboverdiano: con segmentos de hasta 60 segundos y 16 kHz, encaja en flujos de subtitulado de vídeos o audios leídos.
+- Base para ajustes posteriores en variedades o dominios específicos: al ser un fine-tune completo con licencia Apache-2.0, puede reentrenarse con datos adicionales de Santiago u otras variedades.
+- Prototipado de asistentes de voz en caboverdiano para dominios acotados: aunque el rendimiento en habla espontánea es débil (58,72 % WER en KEA_AUDIO Santiago), puede usarse en entornos controlados de lectura o dictado.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor | Conjunto |
-|---|---|---|
-| WER (%) | 18,0758 | FLEURS Kabuverdianu validation (referencias exactas, `kea_cv`, split validation, revision 70bb2e84b976b7e960aa89f1c648e09c59f894dd) |
-| CER (%) | 5,0427 | FLEURS Kabuverdianu validation (referencias exactas) |
-| Ediciones de palabra / palabras de referencia | 1.379 / 7.629 | Validación |
-| Ediciones de carácter / caracteres de referencia | 2.230 / 44.222 | Validación |
-| Ejemplos de validación | 366 | Validación |
-| Pérdida de validación nativa registrada | 0,4306855 | Validación |
+Resultados declarados por el autor en el model-index (no verificados):
 
-Comparativa interna de la campaña de entrenamiento (mejor WER de validación):
+| Benchmark | Dataset | Metrica | Valor |
+|---|---|---|---|
+| KeaASRv2-LLM-1B_v2-ST-FLEURS | FLEURS Kabuverdianu validation (`kea_cv`, split validation, rev. 70bb2e84) | WER (%) | 18,0758 |
+| KeaASRv2-LLM-1B_v2-ST-FLEURS | FLEURS Kabuverdianu validation (`kea_cv`, split validation, rev. 70bb2e84) | CER (%) | 5,0427 |
 
-| Prueba | Mejor WER de validación |
+Datos adicionales de evaluación reportados en la model card:
+
+| Metrica | Valor |
 |---|---|
-| LLM-1B V1, LR 5e-6 | 19,7274 % |
-| LLM-1B V1, LR 1e-5 | 19,2817 % |
-| LLM-1B V2, LR 5e-6 | 18,4297 % |
-| LLM-1B V2, LR 1e-5, mejor pre-continuación | 18,0889 % |
-| Publicado (V2, LR 1e-5, continuación) | 18,0758 % |
+| WER, validación con referencias exactas | 18,0758 % |
+| CER, validación con referencias exactas | 5,0427 % |
+| Ediciones de palabra / palabras de referencia | 1.379 / 7.629 |
+| Ediciones de carácter / caracteres de referencia | 2.230 / 44.222 |
+| Ejemplos de validación | 366 |
+| Loss de validación nativo registrado | 0,4306855 |
+| KEA_AUDIO Santiago validation (284 clips) | 58,7154 % WER / 30,4869 % CER |
 
-El WER se calcula sobre palabras separadas por espacios y el CER sobre puntos de código Unicode incluyendo espacios, sin minúsculas, eliminación de acentos, eliminación de puntuación ni normalización Unicode. La pérdida nativa aparece bajo el nombre de campo `CTC Loss` de la receta upstream, pero este modelo usa entropía cruzada autoregresiva, no CTC, por lo que no es directamente comparable con la pérdida de la familia CTC. Los resultados son de conjunto de desarrollo (selección de checkpoint), no de test reservado.
+Notas metodológicas: el WER usa palabras separadas por espacios; el CER usa puntos de código Unicode incluyendo espacios, sin minúsculas, sin eliminación de acentos, sin eliminación de puntuación y sin normalización Unicode. El campo de loss nativo de la receta se llama `CTC Loss`, pero este modelo usa entropía cruzada autorregresiva, no CTC. Los resultados son de conjuntos de desarrollo, no de test retenido. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 9,13 GB solo para pesos, más overhead de activaciones y decodificación; se recomienda al menos 16-24 GB de VRAM para operar con comodidad.
-- GPU recomendadas: NVIDIA A100 80 GB (usada en entrenamiento), H100, o GPUs con 24 GB o más para inferencia FP32.
-- Cabe en GPU de consumo: sí, en modelos con 24 GB o más (RTX 3090, RTX 4090) en FP32; en GPUs de 16 GB requeriría cuantización, no documentada para este modelo.
-- Opciones de despliegue: framework Omnilingual ASR (fairseq2) de Meta; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: los pesos en FP32 ocupan aproximadamente 9,13 GB, por lo que se necesita al menos ~10-12 GB de VRAM para cargar el modelo completo en FP32, más memoria para activaciones y buffers de audio.
+- GPU recomendadas: una NVIDIA A100 de 80 GB fue la hardware usada para el ajuste fino; para inferencia, GPUs con 16 GB o más (A10, L4, RTX 4080/4090) son suficientes en FP32.
+- Cabe en GPU de consumo: sí, en GPUs con 16 GB o más de VRAM (RTX 4080, RTX 4090, RTX 3090) en FP32; no se documentan versiones cuantizadas que reduzcan el requisito.
+- Opciones de despliegue: framework Omnilingual ASR sobre fairseq2 (librería declarada `omnilingual-asr`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | WER (FLEURS kea) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio max. | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KeaASRv2-LLM-1B_v2 | 2.281.715.328 | no disponible | 18,0758 % | Apache-2.0 | Hugging Face |
-| omniASR_LLM_1B_v2 (base, Meta) | no disponible | no disponible | no disponible | no disponible | dl.fbaipublicfiles.com |
-| LLM-1B V1 (misma campaña) | no disponible | no disponible | 19,2817 % (LR 1e-5) | no disponible | no disponible |
+| KeaASRv2-LLM-1B_v2-ST-FLEURS | 2.281.715.328 | 60 s (960.000 muestras a 16 kHz) | 18,08 % WER / 5,04 % CER en FLEURS kea_cv validation | Apache-2.0 | Hugging Face (Iscte-Sintra) |
+| omniASR_LLM_1B_v2 (Meta, base) | Familia "1B" (no se detalla el conteo total) | No disponible | No disponible para caboverdiano en la información proporcionada | No disponible en la información proporcionada | Descarga directa desde dl.fbaipublicfiles.com |
+| Otros modelos ASR para caboverdiano | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de otros modelos ASR comparables en caboverdiano en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparativa se limita al modelo base upstream y a la ausencia de alternativas documentadas para caboverdiano.
 
 ## Limitaciones y advertencias
 
-- Los resultados de WER y CER son de conjunto de desarrollo (validación) usados para selección de checkpoint, no de test reservado; no constituyen evidencia de precisión en habla conversacional de Santiago.
-- El entrenamiento usa FLEURS, que es habla leída; el rendimiento en habla espontánea o dialectal puede degradarse significativamente.
-- No se dispone de anotaciones dialectales específicas de Santiago; no se mezcló audio de transferencia experta en el entrenamiento.
-- El modelo está limitado al caboverdiano; no se documenta soporte de otras lenguas.
-- Riesgo de alucinación y errores de transcripción inherente a un WER del 18 %; se recomienda revisión humana en aplicaciones críticas.
-- La continuación del entrenamiento reinició los momentos de AdamW y el orden de datos, por lo que el estado final no es una reanudación exacta; esto puede afectar a la reproducibilidad.
-- Los decodes UTF-8 inválidos se sustituyen por U+FFFD, lo que puede introducir caracteres espurios en la salida.
-- La licencia Apache-2.0 permite uso comercial del modelo, pero el dataset fuente FLEURS es CC-BY-4.0 y requiere atribución.
-- No se documentan sesgos específicos ni evaluaciones de robustez frente a ruido, acentos o solapamiento de hablantes.
-- El formato de pesos FP32 completo (9,13 GB) dificulta el despliegue en entornos con VRAM limitada; no se publican cuantizaciones.
+- El rendimiento en habla espontánea de Santiago es débil: 58,7154 % WER y 30,4869 % CER en KEA_AUDIO Santiago validation (284 clips). La etiqueta `ST` identifica Santiago como variedad de aplicación prevista, pero no implica buen rendimiento en esa variedad.
+- Los resultados reportados son de conjuntos de desarrollo (validación), no de test retenido; no se descargó ni evaluó el split de test.
+- Riesgo de alucinación y errores de transcripción: al ser un modelo autorregresivo, puede generar texto plausible pero incorrecto, especialmente en audio ruidoso o con acentos no representados en entrenamiento.
+- Sesgo de dominio: entrenado solo con habla leída de FLEURS; no hay garantía de generalización a otros dominios, canales o estilos de habla.
+- Limitación de duración: la entrada de audio en entrenamiento está limitada a 60 segundos (960.000 muestras a 16 kHz); audios más largos requieren segmentación previa.
+- Cobertura lingüística restringida a caboverdiano (`kea_Latn`); no se documenta soporte multilingüe.
+- Restricciones de licencia: el modelo es Apache-2.0, pero el dataset fuente `google/fleurs` es CC-BY-4.0, por lo que su uso debe respetar la atribución del dataset.
+- La continuación del entrenamiento reinició los momentos de AdamW y el orden de datos, por lo que el estado final no equivale a una ejecución continua exacta de 3.000 pasos.
+- El campo de loss nativo se denomina `CTC Loss` en la receta upstream, pero el modelo no usa CTC; no debe interpretarse como una métrica CTC.
+- No se documentan versiones cuantizadas ni soporte en motores de inferencia populares (vLLM, llama.cpp, Ollama, TGI), lo que limita su despliegue fuera de fairseq2/Omnilingual ASR.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Iscte-Sintra/KeaASRv2-LLM-1B_v2
 - Modelo base (Meta): https://dl.fbaipublicfiles.com/mms/omniASR-LLM-1B-v2.pt
-- Framework Omnilingual ASR: https://github.com/facebookresearch/omnilingual-asr
+- Repositorio Omnilingual ASR: https://github.com/facebookresearch/omnilingual-asr
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Run inicial en Weights & Biases: https://wandb.ai/iscteiul/LLM-CCV-Speech
-- Run de continuación final: https://wandb.ai/iscteiul/LLM-CCV-Speech/runs/9di3exgw
+- Run inicial de entrenamiento (W&B): https://wandb.ai/iscteiul/LLM-CCV-Speech
+- Run de continuación final (W&B): https://wandb.ai/iscteiul/LLM-CCV-Speech/runs/9di3exgw

@@ -2,92 +2,92 @@
 
 ## Resumen
 
-multilingual-e5-gguf es una conversión al formato GGUF de los modelos de embeddings intfloat/multilingual-e5-small y intfloat/multilingual-e5-base, publicada por el usuario chris-cr. No se trata de un modelo nuevo: los pesos y el tokenizador son idénticos a los originales, pero empaquetados para su uso directo con llama.cpp y herramientas compatibles. El problema que resuelve es concreto: otras conversiones GGUF de e5-small asignaban al modelo el vocabulario BERT en inglés en lugar de su vocabulario multilingüe XLM-R, lo que convertía la mayoría de palabras en `[UNK]` en cualquier idioma. Esta versión fuerza el vocabulario XLM-R correcto en e5-small y conserva el de e5-base.
+`chris-cr/multilingual-e5-gguf` es una conversion al formato GGUF de los modelos de embeddings multilingues `intfloat/multilingual-e5-small` y `intfloat/multilingual-e5-base`, desarrollados originalmente por Liang Wang, Nan Yang, Xiaolong Huang, Linjun Yang, Rangan Majumder y Furu Wei (Microsoft Research). El repositorio publica dos ficheros cuantizados en Q8_0 destinados a su uso con llama.cpp como motor de embeddings y similitud semantica entre frases.
 
-El modelo original es un encoder transformer derivado de XLM-R, especializado en generar embeddings de frases para búsqueda semántica y similitud entre textos. e5-small produce vectores de 384 dimensiones (277 millones de parámetros) y e5-base de 768 dimensiones, ambos con una ventana de contexto de 512 tokens. La relevancia actual de esta ficha radica en que permite desplegar recuperación multilingüe ligera en entornos locales o con recursos limitados, sin depender de PyTorch ni de infraestructura GPU, manteniendo la fidelidad numérica respecto al modelo de referencia.
+El problema que resuelve es eminentemente practico: otras conversiones GGUF de `e5-small` asignaban al modelo el vocabulario BERT en ingles en lugar de su vocabulario multilingue XLM-R original, de modo que la mayoria de palabras en lenguas no inglesas acababan mapeadas a `[UNK]`. Esta version conserva el vocabulario original, con una similitud coseno de 0,9999 (small) y 0,9997 (base) frente al modelo PyTorch de referencia.
 
-La conversión declara una similitud coseno de 0,9999 (small) y 0,9997 (base) frente a las salidas del modelo PyTorch original, verificada con el commit `6d0716c` de llama.cpp. Es, por tanto, una alternativa práctica para pipelines de RAG y búsqueda semántica en los que se quiera evitar la dependencia de frameworks de deep learning pesados.
+Es relevante porque permite ejecutar busqueda semantica y RAG multilingue en entornos locales con llama.cpp, sin GPU dedicada ni dependencias de frameworks de Python, manteniendo la fidelidad numerica del modelo original. La arquitectura es un transformer encoder tipo BERT/XLM-R con pooling por media y normalizacion L2 de los vectores resultantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-R / BERT multilingüe), modelo de embeddings |
-| Parametros totales | 277.451.520 (e5-small; e5-base no disponible en la información) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (valor estándar de la familia e5; no confirmado explícitamente en la model card) |
-| Tipos de cuantizacion | Q8_0 (única cuantización publicada) |
-| Idiomas soportados | multilingüe (vocabulario XLM-R); lista concreta no disponible |
+| Arquitectura | Transformer encoder (BERT/XLM-R) con pooling por media |
+| Parametros totales | 277.451.520 (metadatos del Hub, correspondientes a la variante base); la variante small no se detalla por separado |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q8_0 (unica cuantizacion publicada) |
+| Idiomas soportados | Multilingue (vocabulario XLM-R); la lista concreta de idiomas no esta disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (`multilingual-e5-small-q8_0.gguf`, `multilingual-e5-base-q8_0.gguf`) |
 
-Otros datos concretos de los artefactos publicados:
-
-| Fichero | Tamano | Dimension del embedding | SHA-256 |
-|---|---|---|---|
-| `multilingual-e5-small-q8_0.gguf` | 132 MB | 384 | `0c8121ff78e59b264eff9e4744898d1f870e10387acbacc68a2ba0124a220635` |
-| `multilingual-e5-base-q8_0.gguf` | 303 MB | 768 | `63c4f7760afd8fb4e972c28500e533f31db134d20742bfc4cb463fb8b8ab8430` |
+Dimension de los embeddings: 384 para la variante small y 768 para la variante base. Tamano de fichero: 132 MB (small) y 303 MB (base). Tamano total del repositorio: 0,4 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo original multilingual-e5, un encoder transformer basado en XLM-R con vocabulario multilingüe. El modelo no genera texto: produce un vector denso por secuencia mediante mean pooling sobre las representaciones del encoder, seguido de normalización L2. La conversión a GGUF no altera ni los pesos ni el tokenizador; únicamente cambia el contenedor y, en el caso de e5-small, corrige el vocabulario para que coincida con el XLM-R original en lugar del vocabulario BERT inglés que arrastraban otras conversiones.
+Ambos modelos derivan de la familia multilingual-e5 de intfloat, basada en un encoder transformer con tokenizador y vocabulario XLM-R. El modelo genera un vector por texto mediante pooling por media de las representaciones de los tokens y normalizacion L2. El uso previsto requiere prefijar las consultas con `query: ` y los documentos con `passage: `, tal como indica la model card original.
 
-Los detalles de entrenamiento (número de tokens, composición del corpus, uso de RLHF o DPO) no están disponibles en la información proporcionada; la model card remite al informe técnico original, *Multilingual E5 Text Embeddings: A Technical Report* (arXiv:2402.05672), para esos datos. La innovación destacable de esta publicación es la corrección del vocabulario en e5-small y la verificación numérica de equivalencia con PyTorch (coseno 0,9999 y 0,9997), además de una prueba de recuperación sobre pasajes de Wikipedia en francés.
+La conversion se realizo con `convert_hf_to_gguf.py` de llama.cpp, forzando el vocabulario XLM-R en la variante small para corregir el problema de `[UNK]` descrito. Los pesos son identicos a los originales; no hay reentrenamiento ni ajuste fino. La verificacion reportada compara los embeddings GGUF con el modelo PyTorch: similitud coseno de 0,9999 para small y 0,9997 para base, usando el commit `6d0716c` de llama.cpp. Tambien se probo la recuperacion sobre pasajes de Wikipedia en frances. No se dispone de detalles sobre el dataset de entrenamiento original (numero de tokens, composicion, uso de RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings de frases y pasajes para similitud semántica y búsqueda (feature-extraction, sentence-similarity).
-- Recuperación multilingüe: el vocabulario XLM-R permite procesar texto en múltiples idiomas sin degradación a `[UNK]`.
-- Convención de prefijos: las consultas se prefijan con `query: ` y los documentos con `passage: `, requisito del modelo original para un rendimiento correcto.
-- Pooling configurable en llama.cpp: la model card indica `--pooling mean` y `--embd-normalize 2` (normalización L2).
-- Uso como backend de embeddings en pipelines de RAG, búsqueda semántica y deduplicación de textos.
-- No soporta generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un modelo de representación.
+- Generacion de embeddings de texto multilingues (feature-extraction), no generacion de texto.
+- Similitud semantica entre frases y recuperacion de informacion (pipeline `sentence-similarity`).
+- Busqueda semantica y construccion de indices vectoriales para RAG.
+- Soporte de prefijos `query: ` y `passage: ` para tareas asimetricas de recuperacion.
+- Pooling por media y normalizacion L2 configurables en llama.cpp (`--pooling mean --embd-normalize 2`).
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- No dispone de tool calling, agentes, modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica multilingüe local: indexar documentos en varios idiomas y consultar con `query: `, usando e5-small (132 MB) para latencias mínimas en CPU o e5-base (303 MB) cuando se requiera mayor calidad de recuperación.
-- RAG ligero en el borde o en portátiles: integrar el GGUF en una aplicación con llama.cpp para generar embeddings de los fragmentos recuperados sin instalar PyTorch ni depender de una GPU.
-- Deduplicación y agrupación de textos: calcular similitud coseno entre documentos (se esperan puntuaciones entre 0,7 y 1,0 según la FAQ del modelo original) para detectar duplicados o clústeres temáticos.
-- Filtrado y enrutado de consultas: clasificar tickets o mensajes de soporte comparando su embedding con prototipos de cada categoría, con coste computacional muy bajo.
-- Búsqueda en bases de conocimiento internas: desplegar un servicio de embeddings en contenedores sin CUDA, aprovechando el tamaño reducido de los ficheros Q8_0.
-- Prototipado rápido de sistemas de recomendación por contenido: vectorizar catálogos de artículos y calcular vecinos más cercanos para sugerencias basadas en descripción textual.
+- Busqueda semantica multilingue en local: indexar documentos con el prefijo `passage: ` y consultar con `query: `, generando vectores de 384 o 768 dimensiones y calculando similitud coseno sin salir del entorno local.
+- RAG sobre corpus en varios idiomas: el vocabulario XLM-R evita la perdida de tokens que sufrian otras conversiones GGUF de e5-small, lo que permite recuperar pasajes en frances, espanol u otros idiomas con fidelidad al modelo original.
+- Deduplicacion y agrupacion de textos: comparar embeddings de articulos, tickets o registros para detectar duplicados o clusters tematicos en pipelines de datos.
+- Clasificacion zero-shot por similitud: construir prototipos por clase con el prefijo `passage: ` y asignar etiquetas por vecino mas cercano, util cuando no hay datos etiquetados.
+- Filtrado de contenido en aplicaciones de moderacion: comparar mensajes entrantes contra una lista de ejemplos de referencia y decidir por umbral de similitud.
+- Sistemas de recomendacion basados en contenido: representar items y consultas del usuario en el mismo espacio vectorial para recuperar candidatos relevantes.
+- Integracion en pipelines de CI/CD o servicios ligeros: el fichero Q8_0 de 132 MB (small) cabe en contenedores pequenos y se ejecuta con `llama-embedding` sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, MTEB, etc.) en la información disponible. La model card únicamente reporta la fidelidad de la conversión: similitud coseno de 0,9999 frente al modelo PyTorch original para e5-small y 0,9997 para e5-base, con el commit `6d0716c` de llama.cpp, y una prueba de recuperación sobre pasajes de Wikipedia en francés.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la fidelidad de la conversion: similitud coseno de 0,9999 (small) y 0,9997 (base) frente al modelo PyTorch original, y una prueba cualitativa de recuperacion sobre pasajes de Wikipedia en frances. La model card indica que las puntuaciones esperadas entre consulta y pasaje estan en el rango 0,7-1,0, y recomienda comparar el orden relativo mas que el valor absoluto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en ambos casos (132 MB para small Q8_0 y 303 MB para base Q8_0), más el overhead del runtime de llama.cpp.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; no requiere A100 ni H100. Funciona igualmente en CPU.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, e incluso iGPU) y en hardware de gama baja.
-- Opciones de despliegue: llama.cpp mediante `llama-embedding` (comando documentado en la model card), y servidores compatibles con la API de embeddings de llama.cpp. vLLM, TGI u Ollama no están mencionados en la información disponible.
-- Latencia y throughput: no disponibles de forma numérica; por el tamaño del modelo, se espera un coste por embedding muy bajo en CPU y prácticamente despreciable en GPU.
+- VRAM estimada: no disponible de forma explicita; por tamano de fichero, la variante small Q8_0 ocupa 132 MB y la base Q8_0 303 MB en memoria, por lo que la inferencia cabe en CPU y en cualquier GPU con memoria modesta.
+- GPU recomendadas: no se especifican; el modelo esta pensado para llama.cpp y puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superiores) es mas que suficiente.
+- Cabe en GPU consumer: si, con amplio margen, dado el tamano de los ficheros.
+- Opciones de despliegue: llama.cpp (`llama-embedding`), y por extension cualquier runtime compatible con GGUF; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Dimension | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| multilingual-e5-small (GGUF, esta ficha) | 277 M | 384 | 512 | GGUF Q8_0 | MIT | Vocabulario XLM-R corregido |
-| multilingual-e5-base (GGUF, esta ficha) | no disponible | 768 | 512 | GGUF Q8_0 | MIT | Conversión sin necesidad de corrección |
-| Otras conversiones GGUF de e5-small | 277 M | 384 | 512 | GGUF | MIT (heredada) | Vocabulario BERT inglés: la mayoría de tokens pasan a `[UNK]` |
-| Modelos de embeddings multilingües de mayor tamaño (p. ej., e5-large) | no disponible | no disponible | no disponible | no disponible | no disponible | No evaluados en la información proporcionada |
+| chris-cr/multilingual-e5-gguf (small) | no detallado (fichero 132 MB) | 384 | no disponible | MIT | GGUF Q8_0 | Vocabulario XLM-R corregido |
+| chris-cr/multilingual-e5-gguf (base) | 277.451.520 (metadatos Hub) | 768 | no disponible | MIT | GGUF Q8_0 | Conversion sin cambios de vocabulario |
+| intfloat/multilingual-e5-small | no disponible | 384 | no disponible | MIT | PyTorch/safetensors | Modelo original de referencia |
+| intfloat/multilingual-e5-base | no disponible | 768 | no disponible | MIT | PyTorch/safetensors | Modelo original de referencia |
+
+No se dispone de datos de rendimiento comparativo con otros modelos de embeddings (por ejemplo, LaBSE o paraphrase-multilingual-MiniLM) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no un modelo generativo: no responde preguntas ni produce texto.
-- El rendimiento depende del uso correcto de los prefijos `query: ` y `passage: `; omitirlos degrada la calidad de recuperación.
-- La ventana de contexto es de 512 tokens (valor estándar de la familia e5, no confirmado explícitamente en la model card); los textos más largos deben truncarse o dividirse.
-- Solo se publica cuantización Q8_0; no hay versiones Q4, F16 ni otras en la información disponible.
-- La conversión no está afiliada ni respaldada por los autores originales; la verificación se limita a una prueba de recuperación en francés y a la similitud coseno reportada.
-- Riesgo de sesgos y alucinación heredado del modelo original: los embeddings pueden reflejar sesgos del corpus de entrenamiento y producir similitudes engañosas en dominios no vistos; los detalles de entrenamiento no están disponibles en esta ficha.
-- Licencia MIT, que permite uso comercial según la declaración de las model cards originales; conviene conservar el fichero `LICENSE` incluido en el repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción por parte de la comunidad.
+- Es un modelo de embeddings, no un modelo generativo: no produce texto ni responde preguntas directamente.
+- Requiere respetar los prefijos `query: ` y `passage: ` y el pooling por media con normalizacion L2; usarlo de otra forma degrada la calidad de la recuperacion.
+- Otras conversiones GGUF de e5-small pueden estar corruptas en cuanto a vocabulario; conviene verificar que el fichero usado conserva el vocabulario XLM-R.
+- La cuantizacion Q8_0 introduce una diferencia minima frente al original (similitud 0,9999/0,9997), pero no se han publicado evaluaciones exhaustivas en todos los idiomas.
+- La lista concreta de idiomas soportados no esta disponible en el repositorio.
+- La licencia MIT se declara segun las model cards originales; conviene revisar el fichero `LICENSE` incluido en el repositorio.
+- El autor de la conversion no esta afiliado ni respaldado por los autores originales.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero la similitud coseno puede producir falsos positivos en recuperacion si no se calibra el umbral.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/chris-cr/multilingual-e5-gguf
-- Modelo base e5-small: https://huggingface.co/intfloat/multilingual-e5-small
-- Modelo base e5-base: https://huggingface.co/intfloat/multilingual-e5-base
-- Informe técnico: https://arxiv.org/abs/2402.05672
-- llama.cpp (conversión y ejecución): https://github.com/ggerganov/llama.cpp
+- Modelo original small: https://huggingface.co/intfloat/multilingual-e5-small
+- Modelo original base: https://huggingface.co/intfloat/multilingual-e5-base
+- Paper (arXiv): https://arxiv.org/abs/2402.05672
+- Pagina del paper en Hugging Face: https://huggingface.co/papers/2402.05672
+- Perfil del autor original: https://huggingface.co/intfloat

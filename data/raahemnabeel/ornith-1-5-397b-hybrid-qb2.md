@@ -2,53 +2,54 @@
 
 ## Resumen
 
-Ornith-1.5-397B-hybrid-qb2 es un paquete de despliegue publicado por el usuario raahemnabeel que permite servir el modelo Ornith-1.5-397B-FP8 (desarrollado por ornith-ai) sobre hardware Tenstorrent p300x2 (dos aceleradores QB2). No se trata de un modelo nuevo, sino de una receta de empaquetado y ejecución: el repositorio contiene únicamente los artefactos de configuración y perfiles de servicio (2,0 GB), mientras que los pesos reales se descargan de los checkpoints oficiales en el primer arranque.
+Ornith-1.5-397B Hybrid QB2 es un paquete de despliegue (no un modelo entrenado desde cero) publicado por el usuario raahemnabeel que sirve el modelo ornith-ai/Ornith-1.5-397B-FP8 sobre hardware Tenstorrent p300x2 (dos QB2). El modelo base es un Qwen3.5-MoE de 397.000 millones de parametros con 60 capas, 512 expertos por capa y top-10, que combina atencion lineal gated-delta-net con atencion completa cada cuatro capas. El paquete implementa una superposicion hibrida MoE: los 255 expertos mas usados de cada capa residen en el dispositivo en bfp4, la CPU calcula el resto desde copias int4 con AVX-512 y los expertos recientemente fallados se copian por PCIe a 32 ranuras libres por capa.
 
-El modelo subyacente es un transformer de tipo Qwen3.5-MoE con 397.000 millones de parámetros totales, 60 capas y 512 expertos por capa con enrutamiento top-10. Incorpora atención lineal gated-delta-net combinada con atención completa con compuertas cada cuarta capa, lo que da lugar a una arquitectura híbrida. El contexto máximo es de 131.072 tokens y la licencia es MIT.
-
-La relevancia de este paquete es que resuelve un problema de infraestructura concreto: el modelo completo no cabe en la DRAM de los cuatro dies del QB2, por lo que se implementa una superposición híbrida MoE en la que cada capa retiene en dispositivo sus 255 expertos más usados (en bfp4), mientras la CPU calcula el resto desde copias int4 con AVX-512 y los expertos recientemente no usados se copian por PCIe a 32 ranuras de reserva por capa. La decodificación es especulativa mediante el drafter DFlash, con 3 borradores por pasada.
+La relevancia de esta ficha es que el modelo completo no cabe en la DRAM de los cuatro dies del QB2, por lo que el paquete resuelve el problema de servir un MoE de 397B en hardware de borde con un esquema de offload hibrido y decodificacion especulativa (DFlash, 3 borradores por pasada). El contexto maximo es de 131.072 tokens y la licencia es MIT. El repositorio ocupa 8,1 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (Qwen3.5-MoE) con atención lineal gated-delta-net y atención completa con compuertas cada 4 capas |
-| Parametros totales | 397.000 millones |
-| Parametros activos | Top-10 expertos por capa sobre 512 expertos (60 capas); número exacto de parámetros activos no disponible |
+| Arquitectura | Transformer MoE Qwen3.5-MoE: 60 capas x 512 expertos, top-10; atencion lineal gated-delta-net con atencion completa cada 4 capas |
+| Parametros totales | 397B (modelo base) |
+| Parametros activos | no disponible (top-10 de 512 expertos por capa; no se indica el numero exacto de parametros activos) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | FP8 (checkpoint original), int4 (biblioteca de expertos en host), bfp4 (expertos en dispositivo) |
+| Tipos de cuantizacion | FP8 (checkpoint base), int4 (biblioteca de expertos en host), bfp4 (expertos en dispositivo) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (checkpoint FP8 original); artefactos propietarios de dispositivo generados en el primer arranque |
-| Hardware objetivo | Tenstorrent p300x2 (2x QB2) |
+| Formato de pesos | safetensors (checkpoint FP8 de 397 GB) + imagenes de dispositivo y copias int4 generadas en el primer arranque |
+| Hardware objetivo | Tenstorrent p300x2 (dos QB2, cuatro dies) |
 | Drafter especulativo | ornith-ai/Ornith-1.5-397B-DFlash (2,5 GB) |
-| Perfiles de servicio | p300x2-128k (por defecto), p300x2-128k-lowmem |
+| Perfiles de servicio | p300x2-128k (por defecto) y p300x2-128k-lowmem |
+| max_num_seqs | 1 |
+| API | OpenAI-compatible en http://127.0.0.1:20000/v1 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer MoE de 60 capas con 512 expertos por capa y enrutamiento top-10, combinando capas de atención lineal gated-delta-net con capas de atención completa con compuertas cada cuarta capa. El checkpoint original se distribuye en FP8. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO, ya que la model card del paquete de despliegue no incluye esos datos.
+El modelo base sigue la arquitectura Qwen3.5-MoE: 60 capas con 512 expertos por capa y enrutamiento top-10, con atencion lineal gated-delta-net y atencion completa aplicada cada cuarta capa. Esta combinacion busca reducir el coste de atencion en contextos largos (hasta 131.072 tokens) manteniendo la capacidad de recuperacion de informacion de la atencion completa. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación técnica destacable de este paquete es la superposición híbrida MoE para hardware con DRAM insuficiente: cada capa mantiene en el dispositivo sus 255 expertos más usados en formato bfp4, la CPU calcula los expertos restantes desde copias int4 usando kernels AVX-512 mientras el dispositivo sigue trabajando, y los expertos que se echan en falta se copian por PCIe a 32 ranuras de reserva por capa. La decodificación emplea muestreo especulativo exacto con el drafter DFlash (3 borradores por pasada), válido tanto para peticiones greedy como muestreadas, de modo que la salida respeta la distribución solicitada.
+La innovacion del paquete es el esquema de ejecucion hibrida MoE. Como los 397B parametros no caben en la DRAM de los cuatro dies del QB2, cada capa mantiene en dispositivo sus 255 expertos mas usados en bfp4, mientras la CPU calcula los expertos restantes desde copias int4 con AVX-512 en paralelo. Los expertos que fallan recientemente se copian por PCIe a 32 ranuras libres por capa. La decodificacion es especulativa con DFlash (3 borradores por pasada) tanto para peticiones greedy como muestreadas, con muestreo especulativo exacto que respeta la distribucion solicitada. El primer arranque compila kernels y construye la biblioteca int4 (unos 20 minutos en 16 hilos) y las copias en formato de dispositivo (unos 11 minutos); los arranques posteriores tardan unos 15 minutos.
 
 ## Capacidades
 
-- Generación de texto conversacional de un solo usuario (chat), razonamiento y código.
-- Modo de razonamiento separado: el texto de pensamiento se devuelve en el campo `reasoning`, distinto de `content`, mediante el parser qwen3.
-- Tool calling / function calling habilitado con el parser qwen3_xml: las peticiones con `tools` devuelven `tool_calls` y `finish_reason: tool_calls`.
-- Decodificación especulativa exacta para peticiones greedy y muestreadas (temperature, top_k, top_p, seed).
-- API compatible con OpenAI en `/v1` (chat completions, completions, `/v1/models`).
-- Capacidades multilingües: no disponible.
-- Capacidades de visión o audio: no disponible.
+- Generacion de texto, razonamiento y codigo en un unico QB2.
+- Tool calling habilitado mediante el parser qwen3_xml: las peticiones con `tools` devuelven `tool_calls` y `finish_reason: tool_calls`.
+- Salida de razonamiento separada del contenido mediante el parser qwen3 (el texto de pensamiento llega en `reasoning`, aparte de `content`).
+- Decodificacion especulativa exacta para peticiones greedy y muestreadas (temperature, top_k, top_p, seed).
+- Ventana de contexto de 131.072 tokens.
+- API compatible con OpenAI: chat completions, completions y `/v1/models`.
+- Atencion concurrente limitada a una peticion a la vez (max_num_seqs 1).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de chat y razonamiento en puesto único: el perfil por defecto permite conversaciones multi-turno de hasta 128K tokens sobre una única QB2, adecuado para prototipado y evaluación de un modelo de 397B en hardware Tenstorrent.
-- Generación de código con tool calling: la integración del parser qwen3_xml permite conectar el modelo a herramientas externas (ejecutores de tests, linters, APIs de repositorios) en flujos de asistencia a desarrollo.
-- Razonamiento de cadena larga con separación de trazas: el campo `reasoning` facilita auditar el proceso de pensamiento en tareas analíticas sin mezclarlo con la respuesta final.
-- Evaluación comparativa de hardware: sirve como banco de pruebas para medir el rendimiento de la superposición híbrida MoE (dispositivo + CPU + PCIe) frente a despliegues puramente GPU.
-- Procesamiento de documentos extensos: con 131.072 tokens de contexto se pueden ingerir contratos, informes o bases de código completas en una sola petición para resumen y extracción.
-- Investigación en decodificación especulativa: el paquete expone el drafter DFlash y el muestreo especulativo exacto, útil para estudiar latencia y fidelidad distribucional en entornos no GPU.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT del paquete y del modelo base facilita su uso en productos comerciales internos.
+- Chat de un solo usuario con razonamiento y codigo: el perfil por defecto permite sesiones de hasta 128K tokens con decodificacion especulativa, adecuado para asistencia interactiva de un desarrollador en una estacion de trabajo con p300x2.
+- Agentes con tool calling: el parser qwen3_xml devuelve `tool_calls` estructurados, lo que permite integrar el modelo en flujos de agente que invocan funciones externas (busqueda, ejecucion de codigo, consultas a APIs) en entornos de evaluacion o desarrollo.
+- Analisis de documentos largos: con 131.072 tokens de contexto se pueden procesar informes, contratos o bases de codigo completas en una sola pasada, separando el razonamiento del resultado final mediante el parser qwen3.
+- Generacion de codigo asistida en local: el modelo puede resolver tareas de programacion en un equipo con hardware Tenstorrent, sin depender de APIs en la nube, util en entornos con requisitos de privacidad.
+- Evaluacion de modelos MoE de gran escala: el paquete sirve como banco de pruebas para estudiar el rendimiento del offload hibrido CPU-dispositivo y del muestreo especulativo exacto en hardware de borde.
+- Prototipado de servidores OpenAI-compatible: al exponer `/v1/chat/completions` y `/v1/models`, se puede conectar a clientes existentes (SDKs de OpenAI, frameworks de agentes) para validar integraciones antes de pasar a produccion.
+- Investigacion sobre decodificacion especulativa: el uso de DFlash con 3 borradores por pasada y muestreo especulativo exacto permite medir tasas de aceptacion y latencia en cargas greedy y muestreadas.
 
 ## Benchmarks y rendimiento
 
@@ -56,42 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent p300x2 (dos aceleradores QB2).
-- CPU host con AVX-512 (kernel de expertos en host); medido en un Ryzen 7 9700X de 8 núcleos con DDR5 de 2 canales. El ancho de banda de memoria del host limita la mitad CPU de cada token.
-- RAM host libre: ~205 GB para el perfil `p300x2-128k` (biblioteca int4 residente más copias en formato dispositivo fijadas) y ~135 GB para `p300x2-128k-lowmem` (solo biblioteca int4). El servidor comprueba este requisito al arrancar y rechaza el inicio si no se cumple; `HYB_RAM_CHECK=warn` lo fuerza a costa de un decode varias veces más lento por paginación de expertos.
-- Disco: ~900 GB en total (checkpoint FP8 de 397 GB, drafter de 2,5 GB, biblioteca int4 de 141 GB, copias en formato dispositivo de 51 GB solo en el perfil por defecto, e imágenes de dispositivo de ~300 GB escritas en el primer arranque).
-- Concurrencia: `max_num_seqs` = 1, una petición a la vez.
-- Despliegue: `tt serve raahemnabeel/ornith-1.5-397b-hybrid-qb2` o `tt-model serve` con `--profile`; servidor OpenAI-compatible en el puerto 20000.
-- Tiempos de arranque: compilación de kernels varios minutos en el primer arranque; construcción de copias híbridas ~20 minutos (biblioteca int4 en host, 16 hilos) más ~11 minutos (copias en formato dispositivo); arranques posteriores ~15 minutos.
-- Latencia y throughput: no disponibles en cifras concretas.
+- Hardware obligatorio: Tenstorrent p300x2 (dos QB2, cuatro dies). No es ejecutable en GPU convencionales.
+- CPU host con AVX-512 obligatoria (kernel de expertos en host); medido en un Ryzen 7 9700X de 8 nucleos con DDR5 de 2 canales. El ancho de banda de memoria host limita la mitad CPU de cada token.
+- RAM host libre: ~210 GB para el perfil `p300x2-128k` (biblioteca int4 residente, copias en formato de dispositivo fijadas y snapshots de cache de prefijo) y ~135 GB para `p300x2-128k-lowmem` (solo biblioteca int4).
+- Disco: ~900 GB (checkpoint FP8 de 397 GB, drafter de 2,5 GB, biblioteca int4 de 141 GB, copias en formato de dispositivo de 51 GB e imagenes de dispositivo de ~300 GB).
+- Despliegue: `tt serve raahemnabeel/ornith-1.5-397b-hybrid-qb2` (Tenstorrent CLI) o `tt-model serve raahemnabeel/ornith-1.5-397b-hybrid-qb2`, con Docker y el plugin vLLM de Tenstorrent; paquete generado con tt-model-manager 0.1.0 (esquema de manifiesto 5.1).
+- Arranque: la primera compilacion de kernels tarda varios minutos; el primer arranque completo incluye la construccion de la biblioteca int4 (~20 min) y de las copias de dispositivo (~11 min); los arranques posteriores tardan unos 15 minutos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-397B-hybrid-qb2 (este paquete) | 397B (MoE, top-10) | 131.072 | Tenstorrent p300x2 | MIT | Hugging Face (raahemnabeel) |
-| Ornith-1.5-397B-FP8 (base) | 397B (MoE, top-10) | no disponible | GPU (formato FP8) | no disponible | Hugging Face (ornith-ai) |
-| Ornith-1.5-397B-DFlash (drafter) | no disponible | no disponible | GPU | no disponible | Hugging Face (ornith-ai) |
+| ornith-1.5-397b-hybrid-qb2 (este paquete) | 397B (MoE, top-10) | 131.072 | Tenstorrent p300x2 | MIT | Hugging Face, 0 descargas |
+| ornith-ai/Ornith-1.5-397B-FP8 (base) | 397B (MoE, top-10) | no disponible | GPU de gran memoria (checkpoint FP8 de 397 GB) | no disponible | Hugging Face |
+| ornith-ai/Ornith-1.5-397B-DFlash (drafter) | no disponible | no disponible | complemento del drafter | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparado con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware muy específica: solo funciona en Tenstorrent p300x2; no es desplegable en GPU convencionales ni en CPU sola.
-- Concurrencia limitada a una petición simultánea (`max_num_seqs` = 1), lo que lo hace inadecuado para servicios multiusuario en producción.
-- Requisitos de recursos elevados: ~205 GB de RAM host y ~900 GB de disco; el servidor rechaza el arranque si no se cumplen.
-- El rendimiento del decode está acotado por el ancho de banda de memoria del host y por el enlace PCIe para la migración de expertos.
-- Las penalizaciones de presencia, frecuencia y repetición no están soportadas según la model card (texto truncado).
-- Con top_k superior a 32 se leen los logits completos de la verificación, con ligera penalización de latencia.
-- Riesgo de alucinación y sesgos: no disponible información específica en la documentación proporcionada.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe.
-- Licencia MIT declarada, pero conviene verificar las condiciones del checkpoint base ornith-ai/Ornith-1.5-397B-FP8, cuya licencia no se detalla en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes, por lo que carece de validación comunitaria.
+- El modelo no cabe en la DRAM del QB2: depende de offload a CPU y de copias por PCIe, por lo que el rendimiento esta acotado por el ancho de banda de memoria host y del bus PCIe.
+- Solo una peticion concurrente (max_num_seqs 1); no es adecuado para servidores multiusuario.
+- Requiere hardware Tenstorrent p300x2 y CPU con AVX-512; no hay soporte para GPU convencionales en este paquete.
+- El perfil por defecto exige ~210 GB de RAM host libre; si no se cumple, el servidor se niega a arrancar salvo con `HYB_RAM_CHECK=warn`, que provoca paginacion de expertos y una decodificacion varias veces mas lenta.
+- El primer arranque implica compilacion de kernels y construccion de artefactos (biblioteca int4, copias de dispositivo, imagenes) con tiempos de decenas de minutos y ~900 GB de disco.
+- Riesgo de alucinacion: no se han publicado evaluaciones ni datos de seguridad en la informacion disponible.
+- Sesgos conocidos e idiomas soportados: no disponible.
+- Licencia MIT declarada en el paquete; no se especifica la licencia del modelo base ornith-ai/Ornith-1.5-397B-FP8, por lo que conviene verificarla antes de uso comercial.
+- El paquete no registra descargas ni likes en el momento de la consulta, lo que limita la evidencia de uso en produccion.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/raahemnabeel/ornith-1.5-397b-hybrid-qb2
-- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-397B-FP8
-- Drafter especulativo: https://huggingface.co/ornith-ai/Ornith-1.5-397B-DFlash
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Tenstorrent CLI (prerequisites): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Hugging Face del paquete: https://huggingface.co/raahemnabeel/ornith-1.5-397b-hybrid-qb2
+- Modelo base FP8: https://huggingface.co/ornith-ai/Ornith-1.5-397B-FP8
+- Drafter especulativo DFlash: https://huggingface.co/ornith-ai/Ornith-1.5-397B-DFlash
+- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

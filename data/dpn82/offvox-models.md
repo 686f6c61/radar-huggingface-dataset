@@ -2,97 +2,98 @@
 
 ## Resumen
 
-`Dpn82/offvox-models` no es un modelo entrenado por su autor, sino un repositorio espejo (mirror) que agrupa los pesos de varios modelos que consume la aplicación OffVox, una app de diario y transcripción de reuniones por voz que funciona íntegramente en local. El repositorio existe como copia de seguridad ante posibles cambios o desapariciones de las ubicaciones originales y declara explícitamente no ser un repositorio oficial de OpenAI, NVIDIA, Google ni Alibaba.
+`Dpn82/offvox-models` no es un modelo individual, sino un repositorio espejo (mirror) de 6,4 GB que agrupa los artefactos que descarga la aplicacion OffVox, una app de diario y transcripcion de reuniones por voz que funciona al 100 % en local. El repositorio lo mantiene el usuario Dpn82 como copia de seguridad sin modificar de modelos de terceros, por si las ubicaciones originales cambian o desaparecen, y no cuenta con el respaldo de ninguno de los autores originales (OpenAI, NVIDIA, Moondream, Google ni Alibaba).
 
-El contenido es heterogéneo: por un lado hay modelos de reconocimiento automático de voz (ASR) exportados a ONNX int8 por sherpa-onnx (Whisper tiny/base/small de OpenAI, Parakeet TDT 0.6B v3 de NVIDIA), un modelo de identificación de hablante (TitaNet-small de NVIDIA) y dos modelos de lenguaje en formato LiteRT-LM para inferencia en dispositivo (Gemma 4 E2B IT de Google DeepMind y Qwen2.5 1.5B Instruct de Alibaba Cloud).
-
-La relevancia de este repositorio es práctica, no investigadora: sirve como fuente estable de artefactos binarios con hashes SHA-256 verificados para construir pipelines de voz 100 % offline en dispositivos de borde. No aporta arquitecturas ni entrenamientos nuevos, y sus licencias son múltiples (MIT, Apache-2.0, CC BY 4.0 y Gemma 4 license), por lo que su uso comercial depende del componente concreto que se utilice.
+El contenido abarca tres familias: modelos de reconocimiento automatico del habla (ASR) en formato ONNX int8 para sherpa-onnx (Whisper tiny/base/small, Parakeet TDT 0.6B v3 y su variante ultra), un modelo de diarizacion de hablantes (TitaNet-small), y modelos de lenguaje y embeddings en formato LiteRT-LM/TFLite (Gemma 4 E2B-it, EmbeddingGemma 300M y Qwen2.5-1.5B-Instruct). La relevancia de este repositorio es practica: actua como punto unico de distribucion verificable con catalog.json y huellas SHA-256 para actualizaciones controladas de la app, no como una publicacion de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Repositorio mixto: Whisper (encoder-decoder transformer), Parakeet TDT (FastConformer-Transducer), TitaNet (speaker embedding), Gemma 4 E2B y Qwen2.5 1.5B (transformer decoder-only) |
-| Parametros totales | No disponible como cifra agregada; por componente: Whisper tiny ~39M, base ~74M, small ~244M; Parakeet TDT 0.6B ~600M; TitaNet-small no disponible; Gemma 4 E2B no disponible; Qwen2.5 1.5B ~1.5B |
-| Parametros activos | No disponible (Gemma 4 E2B es presumiblemente MoE por la nomenclatura "E2B", pero no se confirma en la informacion proporcionada) |
-| Longitud de contexto | No disponible para los modelos ASR; Qwen2.5 1.5B LiteRT-LM con kv cache de 4096 tokens segun el nombre del fichero (`ekv4096`); Gemma 4 E2B no disponible |
-| Tipos de cuantizacion | ONNX int8 (Whisper, Parakeet, TitaNet); LiteRT-LM con cuantizacion q8 en Qwen2.5; Gemma 4 E2B en formato `.litertlm` sin detalle de cuantizacion |
-| Idiomas soportados | No disponible de forma explicita; Whisper es multilingue por diseno, Parakeet TDT 0.6B v3 se distribuye como modelo en ingles (prefijo `nemo_en_` en TitaNet), Qwen2.5 es multilingue |
-| Licencia | Multiple: MIT (Whisper), CC BY 4.0 (Parakeet), Apache-2.0 (TitaNet, Qwen2.5), Gemma 4 license (Gemma 4 E2B) |
-| Formato de pesos | ONNX (`.onnx`) para ASR y speaker embedding; `.litertlm` para los LLM; `tokens.txt` para vocabularios |
+| Arquitectura | Multiple: Whisper (encoder-decoder transformer), Parakeet TDT (FastConformer + transducer), TitaNet (red de embeddings de hablante), Gemma 4 E2B y Qwen2.5-1.5B (transformer decoder-only), EmbeddingGemma (encoder de embeddings) |
+| Parametros totales | Variable por submodelo: Whisper tiny ~39M, base ~74M, small ~244M; Parakeet TDT 0.6B ~600M; TitaNet-small no disponible; Gemma 4 E2B no disponible; EmbeddingGemma 300M ~300M; Qwen2.5-1.5B ~1.5B |
+| Parametros activos | No disponible (Gemma 4 E2B podria ser MoE, pero no se confirma en la informacion) |
+| Longitud de contexto | No disponible de forma general; Qwen2.5-1.5B-Instruct con ventana de 4096 (sufijo `ekv4096` en el archivo); EmbeddingGemma con secuencia de 256 tokens (`seq256`) |
+| Tipos de cuantizacion | int8 (Whisper, Parakeet, TitaNet), mixed-precision (EmbeddingGemma), q8 (Qwen2.5) |
+| Idiomas soportados | No disponible en la informacion del repositorio (Whisper y Parakeet son multilingues por origen, pero no se detalla) |
+| Licencia | Multiple por carpeta: MIT (Whisper), CC BY 4.0 (Parakeet v3 y ultra), Apache-2.0 (TitaNet, Gemma 4, Qwen2.5), Gemma Terms of Use + Prohibited Use Policy (EmbeddingGemma) |
+| Formato de pesos | ONNX int8 (ASR y diarizacion), LiteRT-LM `.litertlm` (Gemma 4, Qwen2.5), TFLite mixed-precision (EmbeddingGemma), SentencePiece (tokenizador) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene entrenamiento propio ni fine-tuning: es una copia byte a byte de artefactos publicados por terceros, con hashes SHA-256 que el autor afirma idénticos a los originales. Cada componente conserva la arquitectura de su modelo fuente. Whisper emplea un transformer encoder-decoder con atención multitarea (transcripción, traducción, detección de idioma) entrenado por OpenAI sobre audio débilmente supervisado a gran escala. Parakeet TDT 0.6B v3 es un modelo FastConformer con decodificador Transducer (Token-and-Duration Transducer) de NVIDIA NeMo, exportado a ONNX int8 por sherpa-onnx. TitaNet-small es un extractor de embeddings de hablante basado en NeMo. Gemma 4 E2B IT y Qwen2.5 1.5B Instruct son LLM decoder-only convertidos a LiteRT-LM para ejecución en dispositivo (móvil, edge) con cuantizacion q8 y ventana de kv cache de 4096 tokens en el caso de Qwen.
+El repositorio no entrena ningun modelo: redistribuye artefactos ya entrenados. Los modelos de voz proceden de los paquetes `.tar.bz2` de sherpa-onnx extraidos tal cual. Whisper (OpenAI) es un transformer encoder-decoder para transcripcion; Parakeet TDT 0.6B (NVIDIA) es un modelo FastConformer con cabecera transducer TDT, y la variante `ultra` es un post-entrenamiento de Moondream sobre la base v3. TitaNet-small es una red neuronal de NVIDIA NeMo para extraer embeddings de identidad de hablante y permitir diarizacion.
 
-No se proporcionan detalles sobre volumen de tokens de entrenamiento, composición de datasets ni procesos de alineación (RLHF/DPO) en la información disponible; esos datos corresponden a las model cards originales de cada modelo fuente, no a este mirror. La innovación técnica relevante aquí es el empaquetado: modelos ASR listos para usar sin descomprimir y LLM en formato LiteRT-LM optimizado para inferencia local en hardware modesto.
+Los modelos de lenguaje y embeddings son exportaciones de LiteRT-LM/LiteRT: Gemma 4 E2B-it (Google DeepMind) en `.litertlm`, EmbeddingGemma 300M en TFLite con precision mixta y tokenizador SentencePiece, y Qwen2.5-1.5B-Instruct (Alibaba) en `.litertlm` con prefilling multiple y clave-valor de 4096. No se documentan en la informacion disponible detalles de datasets, numero de tokens de entrenamiento ni procesos de RLHF/DPO para ninguno de los submodelos.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) offline con Whisper tiny, base y small en tres niveles de precisión/velocidad.
-- ASR de mayor calidad con Parakeet TDT 0.6B v3 (int8, orientado a inglés).
-- Identificación y verificación de hablante mediante embeddings de TitaNet-small (diarización, "quién habla").
-- Generación de texto y razonamiento con Gemma 4 E2B IT y Qwen2.5 1.5B Instruct en formato LiteRT-LM.
-- Ejecución 100 % local en dispositivo, sin dependencia de APIs en la nube (objetivo declarado de la app OffVox).
-- Integración con el ecosistema sherpa-onnx para pipelines de voz (VAD, ASR, speaker ID).
-- Soporte de instrucciones (variantes `-it` / `-Instruct`) en los dos LLM incluidos.
-- Capacidades multilingües heredadas de Whisper y Qwen2.5 (no confirmadas de forma explícita en la model card de este repositorio).
-- No se documenta soporte de tool calling, function calling, agentes ni visión en la información proporcionada.
+- Transcripcion de voz a texto en local con Whisper (tiny, base, small) y Parakeet TDT 0.6B (v3 y ultra) en ONNX int8.
+- Diarizacion de hablantes mediante embeddings de TitaNet-small (identificacion de quien habla en una reunion).
+- Generacion de texto y conversacion con Gemma 4 E2B-it y Qwen2.5-1.5B-Instruct en formato LiteRT-LM.
+- Busqueda semantica local con EmbeddingGemma 300M (secuencia de 256 tokens).
+- Ejecucion 100 % en dispositivo mediante LiteRT-LM y sherpa-onnx, sin llamadas a la nube.
+- Actualizacion controlada de modelos mediante `catalog.json` con revisiones, tamanos y SHA-256.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Transcripción de reuniones en local: combinar Whisper small o Parakeet TDT 0.6B v3 con sherpa-onnx para generar actas sin enviar audio a la nube, aprovechando el formato ONNX int8 listo para usar.
-- Diarización de hablantes en grabaciones: usar TitaNet-small para extraer embeddings por segmento y agrupar intervenciones, útil en entrevistas y reuniones multiparticipante.
-- Dictado por voz en aplicaciones móviles: Whisper tiny/base en ONNX int8 permite transcripción en tiempo real en dispositivos con recursos limitados.
-- Asistente conversacional offline: Qwen2.5 1.5B Instruct en LiteRT-LM con kv cache de 4096 tokens para resúmenes de notas o respuestas a preguntas sobre el diario personal, sin salida a Internet.
-- Resumen y extracción de acciones de transcripciones: encadenar ASR + LLM local (Gemma 4 E2B o Qwen2.5 1.5B) para condensar reuniones en puntos clave y tareas asignadas.
-- Verificación de integridad en despliegues: usar los hashes SHA-256 publicados para validar artefactos en pipelines de CI/CD antes de empaquetar la app.
-- Prototipado de pipelines de voz en edge: sherpa-onnx + estos modelos permiten montar un stack ASR + speaker ID + LLM sin GPU dedicada, útil para demos y pruebas de concepto.
+- Diario por voz: la app graba notas habladas y las transcribe con Whisper o Parakeet en el dispositivo; la eleccion de Parakeet ultra como modelo por defecto desde diciembre de 2026 busca mejor precision con latencia reducida.
+- Actas de reuniones: Parakeet TDT transcribe la reunion y TitaNet-small separa las intervenciones por hablante para generar un acta con turnos atribuidos.
+- Busqueda inteligente dentro de la app: EmbeddingGemma 300M indexa las entradas del diario y permite recuperacion semantica local sin enviar datos a servidores.
+- Resumen y preguntas sobre el diario: Qwen2.5-1.5B-Instruct o Gemma 4 E2B-it generan resumenes y responden preguntas sobre las transcripciones almacenadas, aprovechando su ventana de 4096 tokens.
+- Despliegue en movil y dispositivos de borde: los formatos LiteRT-LM y ONNX int8 estan pensados para CPU/GPU de telefono, lo que permite inferencia sin conexion.
+- Distribucion y actualizacion reproducible: `catalog.json` y las huellas SHA-256 permiten a la app verificar integridad y actualizar modelos de forma determinista, util en entornos con conectividad intermitente.
+- Integracion en pipelines propios: un desarrollador puede reutilizar los ONNX de Whisper/Parakeet con sherpa-onnx o los `.litertlm` con LiteRT-LM para construir su propio asistente de voz local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de WER, latencia ni evaluaciones comparativas; solo hashes SHA-256 de integridad.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de WER, MMLU, HumanEval ni similares; solo tamanos de archivo y huellas SHA-256.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Por tamaño, Whisper tiny/base/small int8 y TitaNet-small caben en pocos cientos de MB; Parakeet TDT 0.6B int8 en torno a 1 GB o menos; Qwen2.5 1.5B q8 en torno a 1,5-2 GB; Gemma 4 E2B no disponible.
-- GPU recomendadas: no especificadas. Los modelos ONNX pueden ejecutarse en CPU; los `.litertlm` están pensados para aceleradores en dispositivo (CPU, GPU móvil, NPU) mediante LiteRT.
-- Cabe en GPU de consumo: sí, previsiblemente todos los componentes en GPUs de gama media (p. ej. RTX 3060 en adelante), aunque no hay cifras oficiales en la información proporcionada.
-- Opciones de despliegue: sherpa-onnx (ASR y speaker ID), runtime LiteRT-LM (LLM), ONNX Runtime para los modelos `.onnx`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: no disponible de forma agregada; el repo completo ocupa 6,4 GB en disco. Por submodelo, los ONNX int8 de Whisper tiny/base/small y Parakeet 0.6B son manejables en CPU; Qwen2.5-1.5B q8 y Gemma 4 E2B en LiteRT-LM requieren del orden de 1-3 GB de memoria, y EmbeddingGemma 300M es el mas ligero.
+- GPU recomendadas: no disponible en la informacion; el diseno apunta a ejecucion en CPU/NPU de dispositivos moviles mediante LiteRT-LM y sherpa-onnx.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 4 GB o mas para los modelos de lenguaje; los modelos ASR int8 funcionan incluso en CPU.
+- Opciones de despliegue: sherpa-onnx (ASR y diarizacion), LiteRT-LM (Gemma 4 y Qwen2.5), LiteRT/TFLite (EmbeddingGemma). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dpn82/offvox-models (este repo) | Mirror multi-modelo | Variable por componente | 4096 (Qwen2.5 LiteRT-LM) | Multiple | Hugging Face, 5,5 GB, 10 descargas |
-| openai/whisper-small | ASR | ~244M | No aplica | MIT | Hugging Face, ampliamente usado |
-| nvidia/parakeet-tdt-0.6b-v3 | ASR | ~600M | No aplica | CC BY 4.0 | Hugging Face, oficial NVIDIA |
-| Qwen/Qwen2.5-1.5B-Instruct | LLM | ~1,5B | 32K (original) | Apache-2.0 | Hugging Face, oficial Alibaba |
+| Aspecto | Dpn82/offvox-models | nvidia/parakeet-tdt-0.6b-v3 | google/gemma-4-E2B-it | Qwen/Qwen2.5-1.5B-Instruct |
+|---|---|---|---|---|
+| Tipo | Repositorio espejo multi-modelo | Modelo ASR | Modelo de lenguaje | Modelo de lenguaje |
+| Parametros | Variable (39M a 1.5B) | ~600M | No disponible | ~1.5B |
+| Contexto | 256-4096 segun submodelo | No disponible | No disponible | 4096 (en export LiteRT) |
+| Formato | ONNX int8, LiteRT-LM, TFLite | Original NeMo; aqui ONNX int8 | Original; aqui `.litertlm` | Original; aqui `.litertlm` q8 |
+| Licencia | Multiple por carpeta | CC BY 4.0 | Gemma 4 license | Apache-2.0 |
+| Disponibilidad | Espejo no oficial | Oficial en HF | Oficial en HF | Oficial en HF |
 
-La diferencia clave es que este repositorio no compite con esos modelos: los redistribuye en formatos optimizados (ONNX int8, LiteRT-LM) para inferencia local. Para uso en producción conviene referenciar los repositorios oficiales, que ofrecen model cards completas, versionado y soporte.
+La diferencia clave es que este repositorio no compite con los modelos originales: los empaqueta y verifica para una app concreta. Para produccion conviene referenciar los repositorios oficiales de cada modelo y usar este solo como espejo de integridad.
 
 ## Limitaciones y advertencias
 
-- No es un repositorio oficial: no está respaldado por OpenAI, NVIDIA, Google ni Alibaba; los reportes de bugs deben dirigirse a los proyectos originales.
-- Licencias múltiples: el uso comercial exige revisar la licencia de cada componente (Gemma 4 license tiene términos específicos de uso aceptable; Parakeet requiere atribución CC BY 4.0).
-- Idiomas: Parakeet TDT 0.6B v3 y TitaNet-small están orientados a inglés; el soporte multilingüe depende de Whisper y Qwen2.5, no confirmado explícitamente en este mirror.
-- Riesgo de alucinación: presente en los LLM (Gemma 4 E2B, Qwen2.5 1.5B), especialmente en resúmenes de transcripciones largas.
-- Los modelos ASR pueden degradarse con audio ruidoso, acentos no vistos o solapamiento de hablantes; no hay métricas publicadas en este repo.
-- Contexto limitado en Qwen2.5 LiteRT-LM (4096 tokens de kv cache, frente a 32K del modelo original), lo que restringe resúmenes de reuniones muy largas.
-- Sin garantías de mantenimiento ni actualización: el repositorio se actualizó por última vez en la misma fecha de creación (2026-10-31) y tiene 10 descargas y 0 likes.
-- No se documentan sesgos, evaluaciones de seguridad ni filtros de contenido; la responsabilidad recae en el integrador.
+- No es un repositorio oficial: ninguno de los autores originales (OpenAI, NVIDIA, Moondream, Google, Alibaba) lo respalda ni lo mantiene.
+- Licencias heterogeneas por carpeta: mezcla MIT, CC BY 4.0, Apache-2.0 y Gemma Terms of Use con Prohibited Use Policy; el uso comercial debe revisarse submodelo a submodelo y respetar las condiciones de Gemma.
+- Los modelos de voz estan en int8: la cuantizacion reduce precision frente a los pesos originales, con posible degradacion en WER en audio ruidoso o acentos no representados.
+- Riesgo de alucinacion en los modelos de lenguaje (Qwen2.5-1.5B y Gemma 4 E2B) al resumir o responder sobre transcripciones; conviene validacion humana en contextos sensibles.
+- Idiomas soportados no documentados en el repositorio; no se garantiza cobertura multilingue mas alla de la de los modelos originales.
+- Dependencia de la app: `catalog.json` incluye un campo `requiresApp` que bloquea la instalacion de modelos en versiones antiguas de OffVox.
+- Repositorio de gran tamano (6,4 GB) y con pocas descargas (17) en el momento de la consulta; la disponibilidad a largo plazo depende de un unico mantenedor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Dpn82/offvox-models
-- OpenAI Whisper (código): https://github.com/openai/whisper
+- Repositorio en Hugging Face: https://huggingface.co/Dpn82/offvox-models
+- OpenAI Whisper: https://github.com/openai/whisper
 - sherpa-onnx (modelos ASR): https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
-- sherpa-onnx (modelos de reconocimiento de hablante): https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models
-- NVIDIA Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Gemma 4 E2B IT (LiteRT): https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm
-- Gemma 4 E2B IT (original): https://huggingface.co/google/gemma-4-E2B-it
+- sherpa-onnx (modelos de diarizacion): https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models
+- nvidia/parakeet-tdt-0.6b-v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- moondream/parakeet-ultra: https://huggingface.co/moondream/parakeet-ultra
+- litert-community/gemma-4-E2B-it-litert-lm: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm
+- google/gemma-4-E2B-it: https://huggingface.co/google/gemma-4-E2B-it
+- litert-community/embeddinggemma-300m: https://huggingface.co/litert-community/embeddinggemma-300m
+- google/embeddinggemma-300m: https://huggingface.co/google/embeddinggemma-300m
+- litert-community/Qwen2.5-1.5B-Instruct: https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct
+- Qwen/Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Qwen2.5 1.5B Instruct (LiteRT): https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct
-- Qwen2.5 1.5B Instruct (original): https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

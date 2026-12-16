@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "kurbanintelligencelab/TUCIP",
+  "slug": "kurbanintelligencelab-tucip",
+  "author": "kurbanintelligencelab",
+  "url": "https://huggingface.co/kurbanintelligencelab/TUCIP",
+  "created_at": "2026-12-15T22:09:53.000Z",
+  "updated_at": "2026-12-15T22:43:53.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "materials-science",
+    "interatomic-potentials",
+    "training",
+    "arxiv:2612.21153",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tunable Unbound Clouds for Interatomic Potentials - arXiv",
+      "url": "https://arxiv.org/html/2612.21153v1",
+      "snippet": "vor 3 Tagen ... With one mobile cloud per atom, TUCIP achieves state-of-the-art energy and force accuracy across molecular and protein benchmarks. A linear ..."
+    }
+  ]
+}

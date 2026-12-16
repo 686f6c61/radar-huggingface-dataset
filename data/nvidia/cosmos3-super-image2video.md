@@ -2,60 +2,51 @@
 
 ## Resumen
 
-Cosmos3-Super-Image2Video es un modelo de mundo ("world model") omnimodal desarrollado por NVIDIA, publicado como un checkpoint especializado del modelo base Cosmos3-Super. Su tarea principal es la generación de vídeo a partir de una imagen y una instrucción textual (image-to-video), produciendo secuencias temporalmente coherentes y consistentes con el contenido visual de entrada. Forma parte de la plataforma Cosmos, orientada a acelerar el desarrollo de IA física en robótica, conducción autónoma y entornos industriales.
+Cosmos3-Super-Image2Video es un modelo de generacion de video a partir de imagen (image-to-video) desarrollado por NVIDIA dentro de la familia Cosmos3, una coleccion de modelos del mundo (world models) omnimodales orientados a Physical AI: robotica, conduccion autonoma y entornos industriales. El modelo parte de una imagen y una instruccion textual y genera una secuencia de video temporalmente coherente con el contenido visual de entrada.
 
-El modelo emplea una arquitectura Mixture-of-Transformers (MoT) con dos torres complementarias: una transformer autorregresiva para generación de tokens discretos (texto) y una transformer de difusión para generación multimodal continua (imagen, vídeo, audio y acciones). Cuenta con 64.593.195.440 parámetros totales según los pesos en safetensors, y el repositorio ocupa 196,2 GB.
+La arquitectura se basa en un Mixture-of-Transformers (MoT) con dos torres complementarias: una torre autorregresiva para generacion de tokens discretos (texto) y una torre de difusion para generacion multimodal continua (imagen, video, audio y acciones). El checkpoint tiene 64.000 millones de parametros entrenables y un limite de 4096 tokens para la entrada de texto, con soporte de resoluciones de 256p, 480p y 720p.
 
-Es relevante ahora porque unifica en un solo marco la comprensión y la generación de múltiples modalidades (texto, imagen, vídeo, audio y trayectorias de acción), lo que permite construir simuladores y políticas encarnadas sobre una única base. El modelo está publicado con licencia OpenMDW1.1 y NVIDIA lo declara apto para uso comercial y no comercial.
+Su relevancia actual radica en que NVIDIA lo publica bajo la licencia OpenMDW 1.1, que permite uso comercial y no comercial, y en que se integra con ecosistemas de despliegue como vLLM-Omni, SGLang, SGLang-Diffusion y Diffusers, lo que facilita su adopcion en pipelines de simulacion y generacion de datos sinteticos para entrenamiento de robots y vehiculos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture-of-Transformers (MoT): torre autorregresiva + torre de difusión |
-| Parametros totales | 64.593.195.440 (64B) |
-| Parametros activos | no disponible (no se especifica configuración MoE de expertos) |
-| Longitud de contexto | 4096 tokens de texto; vídeo de entrada de hasta 5 fotogramas; audio de hasta 0,5 s |
+| Arquitectura | Transformer; Mixture-of-Transformers (MoT) con torre autorregresiva y torre de difusion |
+| Parametros totales | 64B (parametros entrenables) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4096 tokens de texto; hasta 5 frames de video de entrada; audio de hasta 0,5 s; acciones de 16 a 400 frames |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW1.1 (openmdw1.1-license) |
-| Formato de pesos | safetensors |
-| Resoluciones de imagen/vídeo | 256p, 480p, 720p; ratios 16:9, 4:3, 1:1, 3:4, 9:16 |
-| Formatos de entrada | Texto (string), imagen (jpg, png, jpeg, webp), vídeo (mp4 con o sin audio), acción (json, lista 1D) |
-| Formatos de salida | Imagen (JPG), vídeo (MP4), audio (AAC embebido en MP4), acción (json), texto (string) |
-| Audio de entrada | Estéreo, 48 kHz, máximo 0,5 s |
-| Dimensiones de acción soportadas | Cámara 9D, vehículo autónomo 9D, egocéntrico 57D, Franka Panda + RobotiQ 10D, doble Franka Panda 20D, Agibot 29D, UR 10D, Google Robot 10D, WidowX 250 10D, UMI 9D |
-| Librería | cosmos (tags: diffusers, vllm-omni, sglang, sglang-diffusion) |
-| Fecha de publicación | 31/05/2026 |
+| Licencia | OpenMDW 1.1 (openmdw1.1-license), uso comercial y no comercial |
+| Formato de pesos | safetensors (libreria cosmos; compatible con diffusers) |
 
 ## Arquitectura y entrenamiento
 
-Cosmos3 se construye sobre una arquitectura Mixture-of-Transformers (MoT) que separa dos mecanismos de generación según la modalidad. La torre autorregresiva genera texto mediante decodificación estándar de siguiente token, mientras que la torre de difusión sintetiza modalidades continuas (imagen, vídeo, audio y acciones) mediante denoising iterativo. Esta separación permite modelar modalidades heterogéneas dentro de un único marco sin forzar un mecanismo de generación común.
+Cosmos3 emplea un Mixture-of-Transformers (MoT) con dos torres: una autorregresiva que genera tokens discretos mediante decodificacion next-token estandar (texto) y una torre de difusion que sintetiza modalidades continuas (imagen, video, audio y acciones) mediante denoising iterativo. Esta separacion permite modelar modalidades heterogeneas en un unico marco conservando el mecanismo de generacion mas adecuado para cada una. El modelo se construye sobre el Cosmos Framework de NVIDIA y este checkpoint concreto es una variante post-entrenada del modelo base Cosmos3-Super para la tarea image-to-video.
 
-El checkpoint Cosmos3-Super-Image2Video es una variante post-entrenada del modelo base Cosmos3-Super, especializada en la tarea image-to-video. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones adicionales como decodificación especulativa o atención lineal. El modelo se apoya en el Cosmos Framework y admite integración con runtimes de inferencia como vLLM-Omni, SGLang y SGLang-Diffusion.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Si se especifican las entradas admitidas: texto (hasta 4096 tokens), imagen (256p/480p/720p en relaciones 16:9, 4:3, 1:1, 3:4 y 9:16), video (hasta 5 frames, con audio opcional estereo a 48 kHz), y trayectorias de accion en formato JSON de 1D para diversos embodimentos (camara 9D, vehiculo autonomo 9D, movimiento egocentrico 57D, brazo Franka Panda con gripper RobotiQ 10D, doble Franka 20D, Agibot 29D, UR 10D, Google robot 10D, WidowX 250 10D, UMI 9D).
 
 ## Capacidades
 
-- Generación de vídeo a partir de imagen y texto: produce secuencias temporalmente coherentes y consistentes con la imagen de entrada.
-- Generación multimodal: el modelo base Cosmos3 puede generar imagen, vídeo, audio, acción y texto a partir de combinaciones de texto, imagen, vídeo y trayectorias de acción.
-- Entrada de acción: acepta trayectorias de acción por fotograma (posiciones de articulaciones, estado de pinza, pose de cámara) para múltiples encarnaciones robóticas.
-- Salida de acción: puede emitir comandos de acción en formato JSON (lista 1D).
-- Generación de audio: produce flujo AAC embebido en el MP4 de salida.
-- Generación de texto: la torre autorregresiva permite decodificación de texto.
-- Soporte de vídeo con audio: acepta vídeo MP4 con pista de audio muxada (estéreo, 48 kHz).
-- Capacidades multilingües: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de video a partir de una imagen y una instruccion textual, con coherencia temporal respecto al contenido visual de entrada.
+- Generacion multimodal: la familia Cosmos3 produce imagen, video, audio y comandos de accion a partir de combinaciones de texto, imagen, video y trayectorias de accion.
+- Generacion de texto mediante decodificacion autorregresiva (torre AR del MoT).
+- Soporte de entrada de audio muxado en video MP4 (estereo, 48 kHz) y de salida de audio AAC muxado en el MP4 generado.
+- Soporte de trayectorias de accion para embodimentos roboticos y de conduccion autonoma, lo que habilita simulacion y policy learning.
+- Salida en formatos JPG (imagen), MP4 (video), JSON (accion) y string (texto).
+- Resoluciones de salida configurables segun la entrada (256p, 480p, 720p) y relaciones de aspecto 16:9, 4:3, 1:1, 3:4 y 9:16.
+- No se documenta soporte explicito de tool calling, function calling ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Simulación de entornos robóticos: dado un fotograma inicial de una escena y una instrucción textual, el modelo genera la evolución visual del entorno, útil para entrenar políticas de manipulación sin necesidad de capturar vídeo real.
-- Conducción autónoma: a partir de una imagen de cámara y una trayectoria de acción de vehículo (9D), el modelo puede generar la secuencia visual correspondiente para validar planes de movimiento en simulación.
-- Gemelos digitales industriales: generar vídeo de una línea de fabricación a partir de una imagen de referencia para previsualizar cambios de configuración antes de implementarlos.
-- Aumento de datos para entrenamiento: sintetizar clips de vídeo coherentes a partir de imágenes escasas para ampliar datasets de percepción en robótica.
-- Previsualización de producto y diseño: generar animaciones cortas a partir de una imagen estática y una descripción textual, con resolución de hasta 720p.
-- Investigación en IA física: servir como base para estudiar la transferencia entre modalidades (imagen, vídeo, acción) en un único modelo, gracias a su arquitectura MoT.
-- Generación de vídeo con audio para entornos simulados: producir clips MP4 con pista AAC muxada para prototipos de simulación con sonido.
+- Generacion de datos sinteticos para entrenamiento de robots: a partir de una imagen de escena y una instruccion, el modelo produce clips de video que amplian datasets de manipulacion y navegacion, reduciendo la necesidad de capturas reales costosas.
+- Simulacion de conduccion autonoma: introduciendo una imagen de camara y una trayectoria de accion 9D, se generan secuencias de video que permiten evaluar percepcion y planificacion en condiciones controladas.
+- Prototipado de experiencias interactivas para smart spaces: generacion de video a partir de una imagen fija de un entorno industrial o de fabrica para validar disenos de interaccion antes de construir el gemelo digital.
+- Aumento de datasets de video para investigacion en vision por computador: sintetizar variaciones de una escena (cambios de iluminacion, movimiento de camara) manteniendo la coherencia con la imagen original.
+- Evaluacion de politicas encarnadas (embodied policies): usar las trayectorias de accion y el video generado como entorno de rollout para medir el comportamiento de un agente antes de desplegarlo en hardware real.
+- Generacion de video publicitario o de producto a partir de una unica imagen: crear clips cortos con movimiento de camara controlado para demostraciones comerciales.
+- Investigacion en world models: servir como base para estudiar la generacion conjunta de video y acciones en un marco unificado MoT.
 
 ## Benchmarks y rendimiento
 
@@ -63,34 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Con 64B parámetros en safetensors, los pesos en precisión completa superan ampliamente los 100 GB; se requiere cuantización o paralelismo multi-GPU para caber en memoria.
-- GPU recomendadas: no especificadas. Por tamaño, se orienta a GPU de centro de datos (A100, H100 y sucesoras) con despliegue multi-GPU.
-- ¿Cabe en GPU de consumo? No disponible; con 64B parámetros no es viable en una única GPU de consumo sin cuantización agresiva y offloading.
-- Opciones de despliegue: vLLM-Omni, SGLang, SGLang-Diffusion, diffusers y la librería cosmos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 196,2 GB, lo que da una cota inferior del espacio en disco necesario para los pesos en su formato publicado.
+- GPU recomendadas: no especificadas en la model card. Por el tamano del checkpoint (64B parametros entrenables), el despliegue en precision completa excede con claridad la memoria de GPUs de consumo; se requiere hardware de centro de datos (A100, H100 o superiores) o cuantizacion agresiva.
+- Cabe en GPU de consumo: no disponible; no se documentan opciones de cuantizacion para este checkpoint.
+- Opciones de despliegue: vLLM-Omni, SGLang, SGLang-Diffusion, Diffusers y la libreria cosmos (library_name: cosmos).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría (world models image-to-video).
+No se dispone de datos de benchmarks ni de especificaciones comparables de modelos alternativos en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cosmos3-Super-Image2Video | 64B | 4096 tokens de texto; 5 frames de video | no disponible | OpenMDW 1.1 | Hugging Face (nvidia) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card.
-- Riesgo de alucinación visual: al ser un modelo generativo de difusión, puede producir contenido inconsistente con la imagen de entrada; no se documentan métricas de fidelidad.
-- Límites de entrada: texto de 4096 tokens, vídeo de entrada de hasta 5 fotogramas y audio de hasta 0,5 s; resoluciones limitadas a 256p, 480p y 720p.
-- Restricciones de formato: solo se admiten entradas RGB de 8 bits en sRGB; no se soporta escala de grises.
-- Acciones: solo se admiten las encarnaciones listadas (cámara, vehículo, egocéntrico, Franka Panda, Agibot, UR, Google Robot, WidowX 250, UMI); otras dimensiones no están soportadas.
-- Idiomas: no se especifican los idiomas soportados para las instrucciones textuales.
-- Licencia: OpenMDW1.1; aunque NVIDIA declara uso comercial permitido, conviene revisar los términos completos antes de producción.
-- Despliegue: el tamaño de 64B y el repositorio de 196,2 GB exigen infraestructura de centro de datos; no es apto para entornos con recursos limitados.
+- Sesgos conocidos: no documentados en la model card; al ser un modelo entrenado con datos de video e imagen de gran escala, cabe esperar sesgos de representacion no cuantificados.
+- Riesgo de alucinacion visual: como modelo generativo de difusion, puede producir contenido fisicamente inconsistente o no fiel a la imagen de entrada; no se documentan metricas de fidelidad.
+- Limitaciones de contexto: la entrada de texto esta limitada a 4096 tokens; el video de entrada admite como maximo 5 frames; el audio de entrada, 0,5 s; las trayectorias de accion, entre 16 y 400 frames.
+- Limitaciones de formato: no se admite entrada en escala de grises; las imagenes y videos deben ser RGB de 8 bits por canal en espacio sRGB; el audio muxado debe ser estereo a 48 kHz.
+- Restricciones de licencia: OpenMDW 1.1 permite uso comercial y no comercial, pero conviene revisar los terminos completos del enlace de licencia antes de integrarlo en productos.
+- Caveats para produccion: no se documentan requisitos de VRAM, latencia ni opciones de cuantizacion, lo que complica la planificacion de costes de despliegue. El modelo esta orientado a Physical AI y su uso fuera de ese dominio no esta validado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nvidia/Cosmos3-Super-Image2Video
-- Colección Cosmos3: https://huggingface.co/collections/nvidia/cosmos3
+- Modelo en Hugging Face: https://huggingface.co/nvidia/Cosmos3-Super-Image2Video
+- Coleccion Cosmos3: https://huggingface.co/collections/nvidia/cosmos3
 - Ejemplos Cosmos3: https://huggingface.co/collections/nvidia/cosmos3-examples
-- Código: https://github.com/nvidia/cosmos
-- White paper: https://research.nvidia.com/labs/cosmos-lab/cosmos3/technical-report.pdf
-- Sitio web: https://research.nvidia.com/labs/cosmos-lab/cosmos3/
+- Codigo: https://github.com/nvidia/cosmos
+- White Paper: https://research.nvidia.com/labs/cosmos-lab/cosmos3/technical-report.pdf
+- Website: https://research.nvidia.com/labs/cosmos-lab/cosmos3/
 - Cosmos Framework: https://github.com/nvidia/cosmos-framework
-- Licencia OpenMDW1.1: https://openmdw.ai/license/1-1/
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/

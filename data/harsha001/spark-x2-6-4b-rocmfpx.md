@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Spark-X2.6-4B-ROCmFPX es una cuantizacion del modelo base XHToken/Spark-X2.6-4B, un transformer de 4.112.079.360 parametros (aproximadamente 4,1 mil millones) orientado a generacion de texto conversacional. El trabajo lo publica el usuario Harsha001, no el autor original del modelo, y su aportacion no es el modelo en si sino la conversion de los pesos a dos tipos de cuantizacion propios de ROCmFPX, un fork de llama.cpp centrado en tipos de bajo bit optimizados para AMD (Vulkan y HIP/ROCm).
+Spark-X2.6-4B-ROCmFPX es una cuantización del modelo Spark-X2.6-4B de XHToken, publicada por el usuario Harsha001 en formato GGUF y orientada específicamente a hardware AMD (ROCm/HIP y Vulkan). El modelo base es un transformer de 4.112.079.360 parámetros (aproximadamente 4,1 mil millones) con soporte para inglés y chino, pensado para generación de texto conversacional y con modo de razonamiento activado por defecto mediante etiquetas think.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso practico de cuantizacion de bajo bit con matriz de importancia (imatrix) medida sobre WikiText-2, con datos de perplejidad y divergencia KL frente al BF16 original. Por otro, advierte de una restriccion critica: estos ficheros GGUF solo cargan en el fork ROCmFPX y no funcionan en llama.cpp estandar, LM Studio ni Ollama. Ademas, el autor ha anunciado que eliminara los ficheros del repositorio en un plazo de una a dos semanas desde el 13 de diciembre de 2026, manteniendo el README como documentacion.
+La relevancia de esta ficha radica en que no es un modelo nuevo, sino una cuantización con tipos de peso de bajo bit específicos para AMD (ROCmFPX y ROCmFP4) generados con un fork de llama.cpp. El autor publica métricas de calidad frente al BF16 original (KLD y coincidencia de top-1) que sitúan la cuantización de 4 bits por encima de la cuantización estándar Q4_K_M en fidelidad a la distribución original, a un tamaño similar.
 
-El modelo base esta etiquetado con la arquitectura `spark2_5`, soporta ingles y chino, y se distribuye bajo licencia Apache-2.0. El repositorio ocupa 7,0 GB e incluye dos ficheros: una cuantizacion de 8 bits (4,2 GB) y otra de 4 bits (2,8 GB).
+Es importante señalar que los ficheros solo cargan en el fork ROCmFPX de llama.cpp; llama.cpp estándar, LM Studio y Ollama no reconocen estos tipos. Además, el autor anunció el 13 de diciembre de 2026 que los ficheros del repositorio se eliminarán en una o dos semanas, manteniendo el README como documentación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `spark2_5` (segun el identificador de arquitectura del fork ROCmFPX); detalles internos no disponibles |
+| Arquitectura | Transformer (arquitectura `spark2_5` según el fork ROCmFPX) |
 | Parametros totales | 4.112.079.360 (aproximadamente 4,1 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits, 4,2 GB) y Q4_0_ROCMFP4 (4 bits, 2,8 GB); ambas con imatrix |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits), Q4_0_ROCMFP4 (4 bits), con importance matrix (imatrix) |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (solo compatible con el fork ROCmFPX) |
+| Formato de pesos | GGUF (solo compatible con el fork ROCmFPX de llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base XHToken/Spark-X2.6-4B mas alla del identificador `spark2_5` que emplea el fork ROCmFPX para cargarlo. No se especifican el numero de capas, la dimension oculta, el mecanismo de atencion ni si incorpora innovaciones como atencion lineal o mezcla de expertos. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo base Spark-X2.6-4B pertenece a la arquitectura identificada en el fork como `spark2_5`, un transformer de aproximadamente 4,1 mil millones de parámetros. La información disponible no detalla el número de capas, dimensiones de atención, mecanismo de atención (estándar o lineal), ni el volumen o composición de los datos de entrenamiento del modelo original. Tampoco se documenta si hubo fases de RLHF, DPO u otro ajuste por preferencias.
 
-Lo que si esta documentado con precision es el proceso de cuantizacion, que constituye la aportacion tecnica del repositorio. Se parte de un GGUF en BF16 generado con `convert_hf_to_gguf.py` de llama.cpp upstream (commit `f849095`); el fork ROCmFPX (commit `fb08d7c`) carga ese fichero tal cual porque su propio conversor aun no soporta la arquitectura `spark2_5`. A continuacion se calcula una matriz de importancia a partir de los pesos originales sobre 200 fragmentos del conjunto de entrenamiento de WikiText-2 (no del test), y se ejecuta `llama-quantize --imatrix` del fork, una pasada por cada tipo. La matriz de importancia y la referencia BF16 se calcularon sobre una copia en F32 del fichero BF16 para acelerar el proceso en CPU. Las mediciones de perplejidad y divergencia KL se hicieron en backend CPU.
+El proceso de cuantización sí está documentado con detalle: se convirtió el modelo a BF16 GGUF con el script `convert_hf_to_gguf.py` de llama.cpp upstream (commit `f849095`), se calculó una importance matrix sobre 200 fragmentos del conjunto de entrenamiento de WikiText-2 (no del conjunto de test), y se cuantizó con `llama-quantize --imatrix` del fork ROCmFPX (commit `fb08d7c`), una ejecución por tipo de cuantización. Las evaluaciones de perplejidad y divergencia KL se realizaron en backend CPU. El chat template es el propio del modelo, con el modo de razonamiento activado por defecto (etiquetas think) y desactivable mediante `--chat-template-kwargs '{"enable_thinking": false}'`.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo base esta etiquetado como `conversational` y `text-generation`, con plantilla de chat propia.
-- Modo de razonamiento (thinking): la plantilla de chat activa el modo thinking por defecto y puede desactivarse con `--chat-template-kwargs '{"enable_thinking": false}'`.
-- Multilinguee limitado: ingles y chino.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integracion con la infraestructura de inferencia de Hugging Face.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponible; el pipeline declarado es exclusivamente de texto.
+- Generación de texto conversacional en inglés y chino.
+- Modo de razonamiento (thinking) activado por defecto mediante etiquetas think, desactivable por configuración del chat template.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
+- Capacidad de seguir un chat template propio con plantilla Jinja (`--jinja`).
+- No se documentan capacidades de visión, audio, tool calling, function calling ni uso como agente multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware AMD con ROCm o Vulkan: el modelo esta pensado para ejecutarse en el fork ROCmFPX compilado con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`, lo que lo hace adecuado para equipos con GPU integrada Strix Halo y otras configuraciones AMD donde llama.cpp estandar no aprovecha los tipos de bajo bit.
-- Prototipado de asistentes conversacionales en ingles o chino: con 4,1 B de parametros y una cuantizacion de 4 bits de 2,8 GB, cabe en memoria unificada de equipos de gama media y permite iterar rapidamente sobre prompts y plantillas de chat.
-- Evaluacion de tecnicas de cuantizacion: los datos de perplejidad, KLD y coincidencia de top-1 frente a BF16 permiten usar el repositorio como referencia para comparar tipos ROCmFPX con tipos estandar de llama.cpp en tareas de investigacion sobre compresion de modelos.
-- Inferencia local en entornos con memoria limitada: la variante Q4_0_ROCMFP4 de 2,8 GB es la opcion para equipos donde el fichero de 8 bits (4,2 GB) no entra junto con el contexto y el resto del sistema.
-- Servicio de generacion de texto con `llama-server`: el repositorio documenta el arranque con `llama-server -m ... -ngl 999 -fa on --jinja`, lo que permite exponer una API compatible con OpenAI para integraciones internas.
-- Experimentacion con razonamiento explicito: al poder alternar el modo thinking mediante parametros de plantilla, sirve para comparar calidad de respuesta con y sin cadena de razonamiento en el mismo modelo.
+- Despliegue local en equipos con GPU AMD (por ejemplo, Strix Halo): el modelo está cuantizado con tipos ROCmFPX/ROCmFP4 pensados para HIP/ROCm y Vulkan, lo que permite ejecutar un modelo de 4,1 B en iGPU o GPU AMD con 2,8 GB (Q4) o 4,2 GB (Q8) de pesos.
+- Asistente conversacional en inglés o chino: el chat template propio y el modo de razonamiento permiten respuestas con cadena de pensamiento en aplicaciones de chat multi-turno, siempre que el contexto disponible lo permita (longitud de contexto no documentada).
+- Prototipado de pipelines de generación de texto en entornos ROCm: útil para validar el fork ROCmFPX y comparar fidelidad de cuantización frente a tipos estándar antes de adoptar el formato en producción.
+- Evaluación comparativa de cuantizaciones: el repositorio publica métricas KLD y coincidencia de top-1 frente al BF16, lo que permite usar estos ficheros como referencia en estudios de degradación por cuantización en backend CPU.
+- Experimentación académica con modelos pequeños bilingües (en/zh) de 4 B: adecuado para pruebas de razonamiento y generación en entornos con recursos limitados.
+- Inferencia en servidor con llama-server del fork ROCmFPX: el comando documentado (`llama-server -m ... -ngl 999 -fa on --jinja`) permite exponer el modelo como endpoint HTTP compatible con clientes de chat.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las mediciones de cuantizacion sobre WikiText-2 test (100 fragmentos de 512 tokens, backend CPU). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El autor publica métricas de calidad de cuantización sobre WikiText-2 test (100 fragmentos de 512 tokens, backend CPU), comparando con el BF16 original y con cuantizaciones estándar de referencia:
 
 | Modelo | PPL | KLD | Same top |
 |---|---:|---:|---:|
 | BF16 (original) | 23,0696 | 0 | 100% |
 | Q8_0_ROCMFPX | 22,6619 | 0,0208 | 93,49% |
 | Q4_0_ROCMFP4 | 22,4672 | 0,1267 | 84,72% |
-| Q8_0 (estandar, solo comparacion) | 23,2565 | 0,0049 | 97,01% |
-| Q4_K_M (estandar, solo comparacion) | 28,5549 | 0,2104 | 80,13% |
+| Q8_0 (estándar, solo comparación) | 23,2565 | 0,0049 | 97,01% |
+| Q4_K_M (estándar, solo comparación) | 28,5549 | 0,2104 | 80,13% |
 
-Interpretacion segun el autor: una perplejidad ligeramente inferior a la del original no implica mejor calidad; KLD y coincidencia de top-1 miden la fidelidad respecto a BF16. Con ese criterio, Q4_0_ROCMFP4 (KLD 0,1267) se acerca mas al original que Q4_K_M estandar (KLD 0,2104) con un tamano similar, mientras que Q8_0_ROCMFPX (KLD 0,0208) queda mas lejos que Q8_0 estandar (KLD 0,0049). Los cinco ficheros respondieron correctamente a una prueba de chat corta.
+Lectura de los datos según el autor: una perplejidad ligeramente inferior a la del original no implica mejor calidad; KLD y coincidencia de top-1 miden la fidelidad a la distribución original. En esas métricas, Q4_0_ROCMFP4 (KLD 0,1267, same top 84,72%) es más fiel que Q4_K_M estándar (KLD 0,2104, same top 80,13%) con un tamaño similar. Q8_0_ROCMFPX (KLD 0,0208) queda algo más lejos del original que Q8_0 estándar (KLD 0,0049). Los cinco ficheros respondieron igual a una prueba corta de chat.
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,2 GB para Q8_0_ROCMFPX y 2,8 GB para Q4_0_ROCMFP4, sin contar el contexto ni el overhead del runtime.
-- GPU recomendadas: el repositorio esta orientado a AMD, con compilacion HIP para `gfx1151` (Strix Halo) o backend Vulkan. No se documentan requisitos para NVIDIA.
-- GPU de consumo: si, la variante de 4 bits cabe en equipos con memoria unificada o GPU de gama media; la de 8 bits requiere algo mas de margen. No se especifican modelos concretos de GPU de consumo.
-- Opciones de despliegue: exclusivamente el fork ROCmFPX (`llama-server`). No funciona en llama.cpp estandar, LM Studio ni Ollama.
-- Latencia y throughput: no disponibles. Las mediciones publicadas se hicieron en CPU y solo cubren calidad, no velocidad.
+- VRAM estimada para inferencia: aproximadamente 2,8 GB para el fichero Q4_0_ROCMFP4 y 4,2 GB para el Q8_0_ROCMFPX, más overhead de contexto KV y runtime (el contexto no está documentado).
+- GPU recomendadas: el repositorio está orientado a AMD, con compilación Vulkan (`-DGGML_VULKAN=ON`) o HIP/ROCm con objetivo `gfx1151` (Strix Halo). No se mencionan GPU NVIDIA en la documentación.
+- Cabe en iGPU y GPU de gama consumer con al menos ~4-6 GB de memoria disponible, en particular en plataformas AMD Strix Halo.
+- Opciones de despliegue: exclusivamente el fork ROCmFPX de llama.cpp (compilando `llama-server`), con `-ngl 999 -fa on --jinja`. llama.cpp estándar, LM Studio y Ollama no soportan estos tipos de cuantización.
+- Latencia y throughput: no disponibles. Las mediciones publicadas se hicieron en backend CPU para calidad, no para rendimiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables de la misma categoria en la informacion proporcionada. La unica comparacion posible es interna, entre los tipos de cuantizacion del propio repositorio y sus equivalentes estandar de llama.cpp, ya recogida en la tabla de benchmarks.
-
-| Modelo | Parametros | Contexto | KLD vs BF16 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spark-X2.6-4B Q8_0_ROCMFPX | 4,1 B | no disponible | 0,0208 | Apache-2.0 | Solo fork ROCmFPX |
-| Spark-X2.6-4B Q4_0_ROCMFP4 | 4,1 B | no disponible | 0,1267 | Apache-2.0 | Solo fork ROCmFPX |
-| Spark-X2.6-4B Q8_0 estandar | 4,1 B | no disponible | 0,0049 | Apache-2.0 | llama.cpp estandar |
-| Spark-X2.6-4B Q4_K_M estandar | 4,1 B | no disponible | 0,2104 | Apache-2.0 | llama.cpp estandar |
+| Spark-X2.6-4B-ROCmFPX (esta ficha) | ~4,1 B | No disponible | GGUF ROCmFPX/ROCmFP4 (2,8-4,2 GB) | Apache-2.0 | Repo con eliminación anunciada de ficheros |
+| XHToken/Spark-X2.6-4B (base) | ~4,1 B | No disponible | Pesos originales (BF16) | Apache-2.0 | Hugging Face |
+| Cuantizaciones Q8_0 / Q4_K_M estándar del mismo base | ~4,1 B | No disponible | GGUF estándar | Apache-2.0 | Generables con llama.cpp estándar |
+
+La comparativa se limita al propio modelo base y a cuantizaciones estándar del mismo, ya que la información disponible no incluye otros modelos de la misma categoría. En fidelidad medida, Q4_0_ROCMFP4 supera a Q4_K_M estándar en KLD y same top con tamaño similar; Q8_0_ROCMFPX es menos fiel que Q8_0 estándar pero mantiene una degradación moderada. La ventaja diferencial es la compatibilidad con hardware AMD mediante el fork ROCmFPX.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los ficheros solo cargan en el fork ROCmFPX. Cualquier intento de usarlos con llama.cpp estandar, LM Studio u Ollama fallara porque esos runtimes no reconocen los tipos ROCMFPX.
-- Eliminacion anunciada: el autor indica que los ficheros se borraran en una o dos semanas desde el 13 de diciembre de 2026; el repositorio y el README se mantendran como documentacion. Quien necesite los pesos debe descargarlos antes.
-- Fidelidad de la cuantizacion: Q8_0_ROCMFPX queda mas lejos del BF16 original que Q8_0 estandar segun KLD (0,0208 frente a 0,0049) y coincidencia de top-1 (93,49% frente a 97,01%). La ventaja de ROCmFP4 se da en el regimen de 4 bits, no en el de 8.
-- Idiomas: solo ingles y chino; no hay soporte declarado de castellano.
-- Datos de evaluacion limitados: las mediciones se hicieron en CPU sobre WikiText-2 y una prueba de chat corta. No hay benchmarks de tareas, ni datos de latencia o throughput, ni evaluacion de sesgos o alucinacion.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion proporcionada; como en cualquier modelo de 4 B, cabe esperar tasas de error superiores a las de modelos mayores en tareas de razonamiento complejo.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el credito del modelo corresponde a XHToken; el repositorio es una cuantizacion de terceros.
-- Contexto desconocido: al no publicarse la longitud de contexto, no es posible planificar cargas de trabajo con ventanas largas sin verificacion previa.
+- Compatibilidad restringida: los ficheros solo cargan en el fork ROCmFPX de llama.cpp; llama.cpp estándar, LM Studio y Ollama no reconocen los tipos ROCmFPX/ROCmFP4.
+- Eliminación anunciada: el autor indicó el 13 de diciembre de 2026 que los ficheros se borrarán en una o dos semanas; solo permanecerá el README como documentación.
+- Idiomas limitados a inglés y chino; no se documenta soporte para castellano.
+- Longitud de contexto no documentada, lo que impide planificar aplicaciones con ventanas largas sin verificación previa.
+- Riesgo de alucinación no evaluado en la información disponible; no hay benchmarks de tareas de razonamiento, código o matemáticas.
+- La cuantización de 4 bits (Q4_0_ROCMFP4) presenta una coincidencia de top-1 del 84,72% frente al BF16, con KLD de 0,1267; puede degradar tareas sensibles a la distribución de tokens.
+- Licencia Apache-2.0 heredada del modelo base, sin restricciones comerciales adicionales documentadas; todo el crédito del modelo corresponde a XHToken.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad; no asumirlas en producción.
+- El proceso de cuantización usa una importance matrix calculada sobre WikiText-2 train, lo que puede sesgar la fidelidad hacia ese dominio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/Spark-X2.6-4B-ROCmFPX
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
 - Fork ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Repositorio relacionado del autor (DeepSeek-V4.1-Flash-1214 para Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

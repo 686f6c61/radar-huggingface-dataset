@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-3MPER0RR-Abliterated-BF16-Q4_K_M-GGUF es una cuantizacion en formato GGUF (Q4_K_M, 4 bits) del modelo Qwen4-35B-A3B, un transformer de tipo mixture-of-experts (MoE) publicado originalmente por Alibaba Qwen. Esta version concreta la ha producido el usuario 3MPER0RR a partir del checkpoint OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez deriva del modelo oficial y le aplica una tecnica de "abliteration" para eliminar los mecanismos de rechazo aprendidos durante el alineamiento. El resultado es un modelo de generacion de texto sin filtros de seguridad integrados, empaquetado para su uso con llama.cpp.
+Qwen4-35B-A3B-3MPER0RR-Abliterated-BF16-Q4_K_M-GGUF es una cuantizacion en formato GGUF del modelo Qwen4-35B-A3B en su variante "uncensored" y "abliterated", publicada por el usuario 3MPER0RR. Se trata de una conversion derivada del checkpoint OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez parte del modelo upstream Qwen/Qwen4-35B-A3B. El repositorio ofrece dos variantes de pesos: una en BF16 (16 bits, aproximadamente 111 GB) y otra cuantizada en Q4_K_M (4 bits, aproximadamente 36 GB), ambas en contenedor GGUF para su uso con llama.cpp.
 
-El modelo emplea una arquitectura Qwen4 MoE con 256 expertos, de los cuales se activan 8 por token, distribuidos en 40 capas de transformer. Aunque la nomenclatura comercial lo etiqueta como "35B-A3B" (aproximadamente 35 mil millones de parametros totales y 3 mil millones activos), el recuento real de parametros en safetensors asciende a 56.376.690.560, una discrepancia que conviene tener en cuenta al planificar el despliegue. La longitud de contexto declarada en los metadatos es de 1.048.576 tokens.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) denominada Qwen4 MoE, con 256 expertos totales de los que se activan 8 por token, 40 capas de transformer y una longitud de contexto declarada en metadatos de 1.048.576 tokens. Los metadatos del Hub indican 56.376.690.560 parametros totales de pesos completos. La relevancia de esta ficha radica en que documenta una variante "abliterated" (sin las capas de rechazo del modelo original) distribuida en GGUF, lo que permite ejecutar un MoE de gran tamano en hardware de consumo mediante cuantizacion de 4 bits.
 
-Su relevancia actual es doble: por un lado, ofrece una ventana de contexto extremadamente larga en un formato cuantizado a 4 bits que reduce los requisitos de memoria; por otro, al estar "abliterado" y sin censura, esta pensado para investigacion sobre alineamiento, red teaming y generacion de contenido sin restricciones, con las implicaciones eticas y legales que ello conlleva.
+La licencia declarada es Apache 2.0. El modelo es solo de generacion de texto (pipeline text-generation) y no se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen4 MoE (clase `Qwen4MoeForConditionalGeneration`, tipo `qwen4_moe`) |
-| Parametros totales | 56.376.690.560 (segun safetensors); etiqueta comercial 35B-A3B |
-| Parametros activos | 8 expertos de 256 por token (aproximadamente 3B activos segun nomenclatura) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | 8 expertos activos por token sobre 256 expertos totales (parametros activos exactos no disponibles) |
 | Longitud de contexto | 1.048.576 tokens (metadatos) |
-| Tipos de cuantizacion | Q4_K_M (4 bits, principal); pesos primarios en BF16 |
+| Tipos de cuantizacion | BF16 (16 bits) y Q4_K_M (4 bits) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (contenedor); BF16 como formato primario de origen |
+| Formato de pesos | GGUF (contenedor para llama.cpp); pesos primarios en BF16 |
+
+Datos adicionales de la model card: 40 capas de transformer, cabecera MTP no incluida, conversion realizada por 3MPER0RR, framework de inferencia llama.cpp, tamano del repo 147,2 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer de tipo mixture-of-experts con 40 capas y 256 expertos, activando 8 expertos por token. Esta configuracion dispersa permite que, aunque el modelo tenga decenas de miles de millones de parametros, el coste computacional por token sea mucho menor que el de un modelo denso del mismo tamano. La clase de arquitectura es `Qwen4MoeForConditionalGeneration` y el modelo no incluye cabeza MTP (multi-token prediction), segun indica la model card.
+La arquitectura es una mezcla de expertos (MoE) de la familia Qwen4, con 256 expertos totales y 8 expertos activos por token, distribuidos en 40 capas de transformer. El tipo de modelo declarado es `qwen4_moe` y la clase de arquitectura `Qwen4MoeForConditionalGeneration`. La model card indica que la cabecera MTP (multi-token prediction) no esta incluida en esta conversion.
 
-La model card no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. Lo que si se documenta es el proceso de "abliteration" heredado del checkpoint OpenUncensored, una tecnica que modifica los pesos para eliminar la direccion de rechazo aprendida durante el alineamiento. La conversion a GGUF Q4_K_M la ha realizado 3MPER0RR para su uso con llama.cpp.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo original utilizo RLHF, DPO u otras tecnicas de alineacion. La variante "abliterated" hereda la modificacion del checkpoint OpenUncensored/Qwen4-35B-A3B-Uncensored, que elimina o reduce las capas de rechazo del modelo base; la model card no detalla la metodologia concreta de ablacion. La conversion a GGUF fue realizada por 3MPER0RR y esta orientada a inferencia con llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en formato GGUF compatible con llama.cpp.
-- Razonamiento y generacion de codigo (capacidades heredadas del modelo Qwen4 base, no verificadas en esta ficha).
-- Ventana de contexto muy extendida: hasta 1.048.576 tokens segun metadatos.
-- Modelo sin censura ("abliterated"/"uncensored"): no incorpora los mecanismos de rechazo del modelo original.
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponible; la clase `ConditionalGeneration` podria sugerir soporte de modalidades, pero no se confirma.
-- Capacidades multilingues: no disponible.
+- Generacion de texto en formato autoregresivo, con ventana de contexto declarada de 1.048.576 tokens en metadatos.
+- Razonamiento y generacion de codigo: capacidades esperables de la familia Qwen4, aunque no se documentan explicitamente en la informacion disponible.
+- Modo "uncensored"/"abliterated": el modelo ha sido modificado para reducir los rechazos del modelo original, lo que afecta al comportamiento en consultas sensibles.
+- Soporte de tool calling / function calling: no disponible en la documentacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentacion proporcionada.
+- Capacidades multilingues: no disponible; no se declaran idiomas soportados.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles; el pipeline declarado es text-generation.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como responde un LLM sin mecanismos de rechazo, comparando su comportamiento con el modelo original alineado en tareas de red teaming controlado.
-- Procesamiento de documentos largos: con un contexto declarado de 1.048.576 tokens, puede ingerir libros completos, bases de codigo o expedientes extensos en una sola pasada para tareas de resumen o extraccion de informacion.
-- Generacion creativa sin restricciones: util para escritura de ficcion, guiones o contenido donde los filtros del modelo base resultan limitativos, siempre dentro del marco legal aplicable.
-- Analisis de codigo en repositorios grandes: la ventana de contexto permite cargar modulos completos y razonar sobre dependencias sin trocear el codigo.
-- Despliegue local con llama.cpp: al estar cuantizado a Q4_K_M, puede ejecutarse en hardware de gama alta de consumo, lo que facilita prototipado e investigacion sin infraestructura en la nube.
-- Experimentacion con arquitecturas MoE: sirve como banco de pruebas para estudiar el comportamiento de modelos dispersos de 256 expertos en entornos de inferencia locales.
-- Generacion de datasets sinteticos: un modelo sin censura puede producir corpus de entrenamiento diversos para tareas de investigacion, con la debida supervision.
+- Inferencia local en hardware de consumo: la variante Q4_K_M de aproximadamente 36 GB permite ejecutar un MoE de 35B parametros activos en GPU con 48 GB de VRAM o en configuraciones mixtas CPU/GPU mediante llama.cpp, algo inviable con los pesos BF16 de 111 GB.
+- Investigacion sobre alineacion y seguridad: la variante abliterated permite estudiar el comportamiento de un modelo sin capas de rechazo, comparando respuestas frente al modelo Qwen4 original en tareas de evaluacion de seguridad.
+- Generacion de texto creativo sin restricciones de filtrado: el modo uncensored resulta adecuado para escenarios de escritura creativa o generacion de contenido donde los filtros del modelo base resultan demasiado restrictivos, siempre bajo responsabilidad del operador.
+- Procesamiento de documentos largos: la ventana declarada de 1.048.576 tokens en metadatos permite, en teoria, tareas de resumen y analisis de documentos extensos, aunque el rendimiento efectivo a esa longitud no esta documentado.
+- Prototipado de pipelines de generacion de texto con llama.cpp: el formato GGUF y la compatibilidad con llama.cpp facilitan la integracion en entornos de desarrollo y pruebas sin infraestructura de servidores de inferencia dedicados.
+- Evaluacion comparativa de cuantizaciones: disponer de BF16 y Q4_K_M en el mismo repositorio permite medir la perdida de calidad de la cuantizacion de 4 bits frente a 16 bits en tareas concretas.
+- Despliegue con endpoints compatibles: la etiqueta endpoints_compatible sugiere compatibilidad con APIs de tipo OpenAI, aunque no se detalla la configuracion en la model card.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo completo ocupa 147,2 GB (incluye BF16 y Q4_K_M). La variante Q4_K_M de un modelo de aproximadamente 56B parametros requiere del orden de 32-40 GB de VRAM o memoria unificada, aunque esta cifra es una estimacion y no un dato confirmado en la model card.
-- GPU recomendadas: A100 80 GB, H100 80 GB o varias GPU de 24 GB en paralelo para la variante BF16; para Q4_K_M podria bastar una RTX 4090 (24 GB) o una RTX 6000 Ada, dependiendo de la memoria real necesaria.
-- Cabe en GPU de consumo: probablemente si en Q4_K_M con 24 GB o mas de VRAM, aunque no confirmado; en BF16 no cabe en GPU de consumo.
-- Opciones de despliegue: llama.cpp (framework indicado en la model card); otras opciones como vLLM, Ollama o TGI no se mencionan explicitamente.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 36 GB para la variante Q4_K_M (4 bits) y aproximadamente 111 GB para la variante BF16 (16 bits), segun los tamanos declarados en la model card.
+- GPU recomendadas: para Q4_K_M, GPU con 48 GB de VRAM (A6000, L40S, A100 80GB con margen amplio); para BF16, configuraciones multi-GPU o GPU de 80 GB o superior.
+- Cabe en GPU de consumo: la variante Q4_K_M de 36 GB no cabe en una RTX 4090 (24 GB); podria ejecutarse con descarga parcial a CPU/RAM mediante llama.cpp, con penalizacion de latencia. La variante BF16 no cabe en GPU de consumo.
+- Opciones de despliegue: llama.cpp (framework declarado), y en general herramientas compatibles con GGUF como Ollama o servidores basados en llama.cpp; vLLM y TGI no estan documentados para este formato.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-3MPER0RR-Abliterated (este) | 56,4B totales / ~3B activos | 1.048.576 | Apache 2.0 | GGUF Q4_K_M / BF16 | Sin censura, llama.cpp |
-| Qwen/Qwen4-35B-A3B (original) | ~35B (etiqueta) | no disponible | Apache 2.0 | safetensors | Modelo alineado de referencia |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | ~35B (etiqueta) | no disponible | Apache 2.0 | safetensors | Checkpoint intermedio abliterado |
+| Qwen4-35B-A3B-3MPER0RR-Abliterated (este) | 56,4 B totales, MoE 8/256 expertos activos | 1.048.576 tokens (metadatos) | Apache 2.0 | GGUF (BF16 y Q4_K_M) | Variante abliterated/uncensored |
+| Qwen/Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Modelo upstream original; sin modificacion de alineacion |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | no disponible | no disponible | Checkpoint fuente de la variante uncensored |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la linea de procedencia y al formato de distribucion.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: la abliteracion elimina los mecanismos de rechazo, por lo que puede generar contenido danino, ofensivo o ilegal. Su uso en produccion exige filtros externos y supervision humana.
-- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad; como todo LLM, puede inventar datos, especialmente en contextos muy largos.
-- Discrepancia de parametros: la etiqueta comercial (35B-A3B) no coincide con el recuento real de safetensors (56,4B), lo que puede llevar a infraestimar los requisitos de memoria.
-- Idiomas: no se especifican los idiomas soportados ni la calidad en castellano.
-- Contexto: los 1.048.576 tokens son un dato de metadatos; el rendimiento real en contextos extremos no esta verificado y puede degradarse.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias y la responsabilidad legal del contenido generado recae en el usuario.
-- Sin cabeza MTP: no se beneficia de decodificacion especulativa basada en multi-token prediction.
-- Solo documentado para llama.cpp: la compatibilidad con otros frameworks no esta garantizada.
+- La modificacion "abliterated" elimina o reduce las capas de rechazo del modelo original, lo que incrementa el riesgo de generar contenido danino, sesgado o inapropiado; requiere controles adicionales en produccion.
+- Riesgo de alucinacion: no cuantificado en la documentacion disponible; los modelos de la familia Qwen presentan alucinaciones en tareas factuales, pero no hay datos especificos para esta variante.
+- La ventana de contexto de 1.048.576 tokens proviene de metadatos; no hay evidencia publicada del rendimiento efectivo a longitudes extremas.
+- Idiomas soportados no declarados; no se garantiza un comportamiento multilingue correcto.
+- La cabecera MTP no esta incluida en la conversion, por lo que no se dispone de decodificacion especulativa nativa en este paquete.
+- La licencia Apache 2.0 se hereda del modelo base, pero la modificacion abliterated puede tener implicaciones legales o de responsabilidad en usos comerciales que el operador debe evaluar.
+- El tamano del repositorio (147,2 GB) y los pesos BF16 (111 GB) implican requisitos de almacenamiento y ancho de banda considerables.
+- No se dispone de informacion sobre el dataset de entrenamiento ni sobre sesgos conocidos especificos de esta variante.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/3MPER0RR/Qwen4-35B-A3B-3MPER0RR-Abliterated-BF16-Q4_K_M-GGUF
-- Modelo base directo: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo original upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Aviso legal del autor: https://huggingface.co/3MPER0RR/Qwen4-35B-A3B-3MPER0RR-Abliterated-BF16-GGUF/blob/main/Disclaimer.md
+- Repositorio Hugging Face: https://huggingface.co/3MPER0RR/Qwen4-35B-A3B-3MPER0RR-Abliterated-BF16-Q4_K_M-GGUF
+- Modelo base (checkpoint fuente): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo upstream original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Aviso de investigacion (Disclaimer): https://huggingface.co/3MPER0RR/Qwen4-35B-A3B-3MPER0RR-Abliterated-BF16-GGUF/blob/main/Disclaimer.md

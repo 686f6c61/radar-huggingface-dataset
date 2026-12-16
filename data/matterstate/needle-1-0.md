@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Needle-1.0 es un modelo discriminativo de 4B parametros desarrollado por matterstate, adaptado del modelo base Qwen/Qwen3.5-4B mediante adaptadores LoRA de rango 16 y un mecanismo de lectura por refinamiento latente de tres ciclos con pesos compartidos. A diferencia de los modelos generativos convencionales, Needle no produce texto: dado un contexto, una pregunta y un conjunto de respuestas permitidas, devuelve la eleccion seleccionada junto con probabilidades calibradas. Esto lo convierte en una pieza de infraestructura para sistemas que necesitan tomar decisiones tipadas y verificables dentro de flujos deterministas.
+Needle-1.0 es un modelo de decisión discriminativo de 4B parámetros desarrollado por Matterstate a partir de Qwen/Qwen3.5-4B. En lugar de generar texto libre, recibe un estado (contexto) y un esquema de preguntas tipadas con opciones cerradas, y devuelve probabilidades calibradas para cada opción permitida en un único forward pass, sin necesidad de parsear la salida.
 
-La propuesta encaja en el patron emergente de modelos especializados en scoring y clasificacion zero-shot, orientados a enrutar herramientas en agentes, triar peticiones de soporte, revisar contenido o evaluar elementos contra una rubrica. El modelo se distribuye con licencia Apache-2.0 y se ejecuta sobre el runtime tinygrad, lo que reduce la dependencia de stacks tradicionales como PyTorch o CUDA y facilita el despliegue en hardware heterogeneo.
+Técnicamente incorpora adaptadores LoRA de rango 16 fusionados en los pesos del backbone y una cabeza de refinamiento de slots de 3 ciclos con pesos compartidos (`reasoning.safetensors`). El modelo base Qwen3.5-4B tiene 32 capas, de las cuales 24 usan Gated DeltaNet (atención lineal) y 8 usan atención causal densa completa.
 
-Con un contexto de hasta 64K tokens (ejecucion agrupada por longitud en buckets con padding), cuantizacion W4A16 y un tamano de repositorio de 0.1 GB, Needle-1.0 apunta a un nicho concreto: aplicaciones donde la salida debe ser una decision estructurada y auditable, no una respuesta libre. Su relevancia actual radica en la separacion entre razonamiento generativo y decision deterministica, un patron cada vez mas comun en arquitecturas de agentes en produccion.
+Su relevancia radica en que elimina la fragilidad típica de los LLM en tareas de enrutamiento y clasificación: al restringir la salida a un conjunto finito de opciones y devolver distribuciones de probabilidad directamente, facilita la integración con reglas deterministas y comprobaciones de permisos en pipelines de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-4B (32 capas: 24 de atencion lineal, 8 de atencion completa) con LoRA rango 16 y readout de refinamiento latente de 3 ciclos |
-| Parametros totales | 4B (heredados del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 64K tokens (bucket con padding, ejecucion agrupada por longitud) |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido (Qwen3.5-4B: 24 capas Gated DeltaNet de atención lineal + 8 capas de atención causal densa) con LoRA rango 16 fusionado y cabeza de refinamiento de slots de 3 ciclos |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Evaluado a 8.192 tokens en JevBench Hard y hasta 64K en WorkflowEvals |
+| Tipos de cuantizacion | BF16 (safetensors), GGUF BF16 (7,9 GB), GGUF Q8_0 (4,2 GB) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | tinygrad (repositorio de 0.1 GB); no se especifican safetensors ni GGUF |
+| Formato de pesos | safetensors (BF16), GGUF (BF16 y Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-Needle-1.0 parte de Qwen3.5-4B, un transformer de 32 capas que combina 24 capas de atencion lineal con 8 capas de atencion completa, un diseno hibrido orientado a eficiencia en contextos largos. Sobre esta base, matterstate aplica adaptadores LoRA de rango 16 y un mecanismo propio de lectura denominado "refinamiento latente de tres ciclos con pesos compartidos", que transforma el estado oculto del modelo en una distribucion de probabilidad sobre las respuestas permitidas. La inferencia se ejecuta en precision W4A16, lo que reduce el coste de memoria y computo.
+Needle-1.0 parte de Qwen/Qwen3.5-4B, un transformer híbrido de 32 capas que combina 24 capas de Gated DeltaNet (atención lineal eficiente) con 8 capas de atención causal densa. Sobre ese backbone se han fusionado adaptadores LoRA de rango 16 y se ha añadido una cabeza de lectura denominada "3-cycle shared-weight slot refinement readout", almacenada en `reasoning.safetensors`. El resultado es un modelo discriminativo que asigna probabilidades a opciones cerradas mediante un único forward pass, sin decodificación autoregresiva.
 
-El entrenamiento se orienta a la tarea discriminativa: en lugar de predecir el siguiente token, el modelo aprende a puntuar opciones candidatas dadas un contexto y una pregunta. No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card menciona que la evaluacion se realizo sobre un "candidato de investigacion all-keys" en AMD MI300X, lo que sugiere una fase de exploracion previa a la version publica. La ejecucion agrupada por longitud en buckets de hasta 64K tokens con padding es una innovacion de despliegue que mejora el throughput en lotes heterogeneos.
+No se dispone de información detallada sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card indica que el modelo se evaluó en BF16 sobre una única GPU AMD gfx1100 con cobertura del 100 % (0 errores). El repositorio incluye un cargador autocontenido (`needle_model.py`) con una API `decide()` que acepta un estado textual y un diccionario de preguntas tipadas con criterios y opciones.
 
 ## Capacidades
 
-- Clasificacion zero-shot: dado un contexto, una pregunta y un conjunto de respuestas permitidas, devuelve la opcion seleccionada con probabilidad calibrada.
-- Scoring contra rubricas: puntua elementos frente a criterios definidos, util para evaluacion de contenido o ranking.
-- Toma de decisiones tipadas: la salida es una eleccion estructurada, no texto libre, lo que facilita su integracion en logica determinista.
-- Enrutamiento de herramientas en agentes: selecciona la herramienta o accion adecuada entre un conjunto predefinido.
-- Triaje de peticiones: clasifica solicitudes entrantes en categorias operativas.
-- Revision de contenido: evalua si un texto cumple criterios de politica o calidad.
-- Contexto largo: hasta 64K tokens, adecuado para documentos extensos o historiales de conversacion.
-- Multilingue: evaluado en Global-MMLU-Lite (no ingles) con 58.09% de accuracy, aunque no se detallan los idiomas cubiertos.
-- No genera texto libre: su salida es discriminativa, no generativa.
+- Clasificación zero-shot con opciones cerradas y probabilidades calibradas por opción.
+- Decisión tipada (typed decisions): preguntas con tipo `choice` y criterios definidos por el usuario.
+- Scoring de ítems frente a rúbricas.
+- Enrutamiento de herramientas (tool routing) en agentes.
+- Triaje de solicitudes de soporte.
+- Evaluación de contenido y revisión frente a criterios explícitos.
+- Procesamiento de contexto largo (evaluado hasta 64K tokens en WorkflowEvals).
+- No genera texto libre: la salida es una distribución de probabilidad sobre opciones predefinidas.
+- Soporte multilingüe parcial: evaluado en Global-MMLU-Lite no inglés con 58,09 % de accuracy.
 
 ## Casos de uso
 
-- Enrutamiento de herramientas en agentes: el modelo recibe la consulta del usuario y la lista de herramientas disponibles, y devuelve cual invocar con su probabilidad asociada. La logica de la aplicacion aplica despues comprobaciones de permisos y reglas deterministas antes de ejecutar la accion.
-- Triaje de tickets de soporte: clasifica cada peticion entrante en categorias predefinidas (facturacion, tecnico, cancelacion, etc.) con probabilidad calibrada, permitiendo umbrales de derivacion a agentes humanos cuando la confianza es baja.
-- Revision de contenido contra politicas: evalua si un texto cumple un conjunto de criterios editoriales o de compliance, devolviendo la categoria de incumplimiento mas probable para su revision posterior.
-- Evaluacion de respuestas contra rubricas: en pipelines de evaluacion de LLMs, puntua respuestas candidatas frente a criterios definidos, sustituyendo a jueces generativos con una salida mas estable y barata.
-- Clasificacion de documentos en contextos largos: con 64K tokens de contexto, puede procesar contratos, informes o expedientes completos y asignarles una categoria sin necesidad de fragmentacion.
-- Moderacion de comunidades: clasifica mensajes en categorias de riesgo o incumplimiento de normas, con la probabilidad como senal para escalar a revision humana.
-- Seleccion de respuesta en sistemas de retrieval: dado un contexto recuperado y varias respuestas candidatas, elige la mas probable segun el contexto, integrable en pipelines RAG.
+- Enrutamiento de herramientas en agentes: dado el estado de la conversación y un esquema de herramientas disponibles, Needle devuelve la probabilidad de cada herramienta candidata en un solo forward pass, lo que permite combinarlo con reglas deterministas y comprobaciones de permisos antes de ejecutar la acción.
+- Triaje de atención al cliente: clasificar tickets entrantes en categorías cerradas (reembolso, incidencia técnica, consulta comercial) con probabilidades calibradas que alimentan umbrales de escalado automático.
+- Procesamiento de facturas: extraer la acción primaria y las acciones exactas a partir del estado del documento, evaluado en WorkflowEvals Invoice Processing (150 casos, 55,78 % de acción primaria correcta).
+- Observabilidad de trazas de agentes: clasificar la acción primaria de una traza de agente para detectar desviaciones o fallos en pipelines multi-paso (WorkflowEvals Agent Trace Observability, 111 casos, 55,41 % de acción primaria).
+- Gestión de incidentes de seguridad: determinar acciones exactas ante alertas con opciones cerradas (WorkflowEvals Security Incidents, 240 casos, 44,58 % de acciones exactas).
+- Evaluación con rúbricas: puntuar respuestas o contenidos frente a criterios explícitos definidos en el esquema de preguntas, útil en pipelines de evaluación de calidad.
+- Clasificación zero-shot de documentos: aprovechar la pipeline `zero-shot-classification` para etiquetar textos con categorías arbitrarias sin entrenamiento adicional.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, evaluados en AMD MI300X sobre el candidato de investigacion all-keys:
+Evaluación en BF16 sobre una GPU AMD gfx1100, cobertura del 100 % (0 errores):
 
-| Benchmark | Metrica | Puntuacion |
+| Benchmark | Métrica | Puntuación |
 |---|---|---|
-| JevBench hard (public) | Accuracy | 77.48% |
-| ESCI | Macro-F1 | 46.74% |
-| New Yorker Caption (solo texto) | Top-1 accuracy | 54.52% |
-| PubMedQA | Accuracy | 72.00% |
-| Global-MMLU-Lite (no ingles) | Accuracy | 58.09% |
-| When2Call | Top-1 accuracy | 71.63% |
-| Atlan | Accuracy | 84.03% |
-| Hanno | Accuracy | 75.93% |
-| Typed | Accuracy | 66.40% |
+| JevBench hard (público, 111 ítems) | Accuracy | 77,48 % (86/111) |
+| ESCI | Macro-F1 | 46,74 % |
+| New Yorker Caption (solo texto) | Top-1 accuracy | 54,52 % |
+| PubMedQA | Accuracy | 72,00 % |
+| Global-MMLU-Lite (no inglés) | Accuracy | 58,09 % |
+| When2Call | Top-1 accuracy | 71,63 % |
+| Atlan | Accuracy | 84,03 % |
+| Hanno | Accuracy | 75,93 % |
+| Typed | Accuracy | 66,40 % |
 
-La evaluacion de New Yorker Caption usa la descripcion oficial y cinco opciones de caption, sin imagenes ni explicaciones gold. Los elementos fallidos cuentan como incorrectos. No se han publicado comparaciones directas con modelos alternativos en la informacion disponible.
+WorkflowEvals (paneles completos fijados):
+
+| Workflow | Casos | Métrica | Puntuación |
+|---|---|---|---|
+| Invoice Processing | 150 | Acción primaria / Acciones exactas | 55,78 % / 29,78 % |
+| Customer Service | 204 | Acciones exactas | 54,25 % |
+| Agent Trace Observability | 111 | Acción primaria | 55,41 % |
+| Security Incidents | 240 | Acciones exactas | 44,58 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion W4A16 y 4B parametros, el peso del modelo ronda los 2-3 GB; el repositorio distribuido ocupa 0.1 GB, lo que sugiere una representacion muy comprimida o parcial.
-- GPU recomendadas: el autor reporta evaluacion en AMD MI300X. Por tamano, el modelo es apto para GPUs de consumo como RTX 4090 (24 GB) o RTX 3090 (24 GB), e incluso GPUs con 8-12 GB segun el overhead del runtime.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090, dado el tamano de 4B y la cuantizacion W4A16.
-- Opciones de despliegue: runtime tinygrad (nativo del modelo). No se menciona soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. La ejecucion agrupada por longitud en buckets de hasta 64K tokens sugiere optimizacion para lotes heterogeneos, pero no se publican cifras.
+- VRAM estimada para inferencia: aproximadamente 8,5 GB en BF16 (4,2B parámetros más activaciones y cabeza de refinamiento); alrededor de 4,5-5 GB en GGUF Q8_0.
+- GPU recomendadas: AMD gfx1100 (usada en la evaluación oficial), NVIDIA A100, H100, RTX 4090, RTX 3090.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en Q8_0 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 3080, RTX 4090) y en 12 GB o más en BF16.
+- Opciones de despliegue: `transformers` con el cargador `needle_model.py` incluido en el repo; `llama.cpp` (rama `master`) para los GGUF BF16 y Q8_0. No se menciona soporte para vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con modelos alternativos en la informacion proporcionada. Como referencia estructural, se compara con el modelo base del que deriva:
+| Modelo | Parámetros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Needle-1.0 | 4,2B | 8K evaluado / hasta 64K en WorkflowEvals | Decisión discriminativa con opciones cerradas | Apache-2.0 |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Generación de texto libre | No disponible |
+| Modelos de clasificación zero-shot basados en LLM | Variable | Variable | Generación + parseo de etiquetas | Variable |
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Needle-1.0 | 4B | 64K | Discriminativo (clasificacion/scoring) | Apache-2.0 | Hugging Face, runtime tinygrad |
-| Qwen/Qwen3.5-4B | 4B | no disponible en la informacion | Generativo | no disponible en la informacion | Hugging Face |
-| Alternativas de clasificacion zero-shot de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (discriminativos con salida tipada y probabilidades calibradas) para establecer una comparativa de rendimiento.
+La comparativa con alternativas concretas no está disponible en la información proporcionada; el modelo base Qwen/Qwen3.5-4B es el único referente directo documentado.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: cualquier caso de uso que requiera respuesta libre, resumen o explicacion queda fuera de su alcance.
-- Las predicciones son entradas para logica de aplicacion, no un sustituto de hechos, comprobaciones de permisos ni reglas deterministas; el autor lo advierte explicitamente.
-- La calibracion de confianza y los umbrales de decision deben validarse en las tareas objetivo antes de usar el modelo en produccion.
-- Rendimiento limitado en tareas multilingues: 58.09% en Global-MMLU-Lite (no ingles), lo que sugiere menor fiabilidad fuera del ingles.
-- ESCI con Macro-F1 de 46.74% indica dificultad en tareas de intencion de busqueda; no es un modelo universal de clasificacion.
-- No se detallan los idiomas soportados ni la composicion del dataset de entrenamiento, lo que dificulta evaluar sesgos.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de seleccion erronea con alta confianza; la calibracion es critica.
-- Licencia Apache-2.0 permite uso comercial, pero requiere atribucion al modelo base Qwen/Qwen3.5-4B segun el NOTICE.
-- Dependencia del runtime tinygrad: no hay evidencia de soporte para stacks convencionales (vLLM, llama.cpp), lo que puede limitar la integracion en infraestructuras existentes.
-- Modelo recien publicado (25 de noviembre de 2026) con 0 descargas y 0 likes: sin validacion comunitaria ni casos de produccion documentados.
+- No genera texto libre: solo devuelve probabilidades sobre opciones predefinidas; no es adecuado para tareas generativas.
+- Las predicciones son entradas para la lógica de la aplicación, no un sustituto de hechos, comprobaciones de permisos ni reglas deterministas.
+- Es necesario validar la calibración de confianza y los umbrales de decisión en las tareas objetivo antes de usar en producción.
+- Rendimiento moderado en WorkflowEvals (acciones exactas entre 29,78 % y 54,25 %), lo que sugiere que no debe usarse como única fuente de decisión en flujos críticos.
+- Idiomas soportados no documentados; el rendimiento en Global-MMLU-Lite no inglés es del 58,09 %, inferior al de benchmarks en inglés.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: reducido por diseño al restringir la salida a opciones cerradas, aunque la asignación de probabilidades puede ser incorrecta.
+- Licencia Apache-2.0: permite uso comercial con atribución; consultar `LICENSE` y `NOTICE` para la atribución del modelo base Qwen/Qwen3.5-4B.
+- El soporte GGUF requiere la rama `master` de `llama.cpp`, no una versión estable publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/matterstate/needle-1.0
+- Hugging Face: https://huggingface.co/matterstate/needle-1.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Familia de modelos Needle: https://matterstateresearch.com/needle
-- Model card oficial: https://matterstateresearch.com/model-card/needle-1.0
-- Informe tecnico: https://matterstateresearch.com/blog/needle-benchmark
-- Runtime tinygrad: https://tinygrad.org/
+- Familia del modelo: https://matterstateresearch.com/needle
+- Nota de lanzamiento: https://matterstateresearch.com/news/needle-1.0
+- Model card: https://matterstateresearch.com/model-card/needle-1.0

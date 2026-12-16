@@ -5,7 +5,7 @@
   "author": "Baekpica",
   "url": "https://huggingface.co/Baekpica/DeepSeek-V4.1-Flash-1214-VQ-GGUF",
   "created_at": "2026-12-14T17:44:32.000Z",
-  "updated_at": "2026-12-14T18:08:53.000Z",
+  "updated_at": "2026-12-15T05:49:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -16,9 +16,9 @@
     "ko"
   ],
   "tags": [
+    "gguf",
     "deepseek",
     "deepseek-v4.1",
-    "gguf",
     "vector-quantization",
     "vq",
     "hvq",
@@ -48,12 +48,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 147,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 203073415745,
-  "storage_human": "203.1 GB",
+  "parameters": 485283840,
+  "parameters_human": "485.3M",
+  "storage_bytes": 317601121185,
+  "storage_human": "317.6 GB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "formats": [

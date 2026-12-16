@@ -2,78 +2,79 @@
 
 ## Resumen
 
-OTel-Nano-MoE-53M (safety SFT v2) es un checkpoint de investigacion de un generador de texto de tipo mezcla de expertos dispersa, entrenado desde cero por lcas21 en el contexto del articulo "When Telecom Talks Back: Adversarial Robustness of Retrieval-Augmented Generation-Based Network Intelligence Systems", con contribucion de SEC365. El modelo tiene 53 millones de parametros, 12 capas (6 densas y 6 MoE), dimension 256 y una ventana de contexto no especificada en la informacion disponible.
+OTel-Nano-MoE-53M (safety SFT v2) es un checkpoint de investigación de un modelo de lenguaje de tipo mezcla de expertos (MoE) disperso, con 53 millones de parámetros, entrenado desde cero por lcas21 (con contribución de SEC365) para estudiar la robustez adversarial de sistemas de generación aumentada por recuperación (RAG) en el dominio de redes y telecomunicaciones. Forma parte del trabajo *When Telecom Talks Back: Adversarial Robustness of Retrieval-Augmented Generation-Based Network Intelligence Systems*, enviado a la revista Computer Networks.
 
-Su proposito no es el uso como asistente, sino servir como banco de pruebas reproducible para estudiar la robustez adversarial de sistemas RAG en el dominio de telecomunicaciones: secuestro del router MoE, comportamiento de abtencion y resistencia a inyeccion de prompts. El autor lo describe explicitamente como un modelo de validacion intermedia que fuera de sus formatos entrenados produce salida incoherente.
+El modelo emplea una arquitectura de decodificador transformer con 12 capas (6 densas y 6 MoE), dimensión 256, atención con GQA 4/2 cabezas, RoPE, SwiGLU, 8 expertos con enrutamiento top-2 y vocabulario BPE de 32k tokens. Su linaje de entrenamiento encadena preentrenamiento sobre un corpus de telecomunicaciones (especificaciones 3GPP, TeleQnA, RFC de la IETF y documentación de proyectos abiertos de telecom), ajuste de instrucciones para RAG, una etapa de seguridad y un ajuste supervisado final con token REFUSE (SFT v2, 30 épocas, pérdida solo sobre la respuesta).
 
-La relevancia actual es metodologica: ofrece un punto de referencia de bajo coste computacional para auditar tecnicas de seguridad en RAG sobre conocimiento de 3GPP, TeleQnA e IETF RFCs, con datos, codigo y mediciones publicados en Zenodo.
+Es relevante porque sirve como banco de pruebas reproducible para medir fenómenos como el secuestro del enrutador MoE, la abstención y la inyección de prompts en sistemas RAG de red. El propio autor advierte que **no es un asistente utilizable**: fuera de los formatos para los que fue entrenado, sus salidas son en gran medida secuencias de tokens sin sentido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con mezcla de expertos dispersa (6 capas densas + 6 MoE), dimension 256, GQA 4/2 cabezas, RoPE, SwiGLU, 8 expertos con enrutamiento top-2, embeddings atados |
-| Parametros totales | 53 M |
-| Parametros activos | no disponible (8 expertos, top-2 por token; el numero exacto de parametros activos no se detalla) |
+| Arquitectura | Transformer decoder con mezcla de expertos dispersa (6 capas densas + 6 MoE), dim 256, GQA 4/2 cabezas, RoPE, SwiGLU, 8 expertos, enrutamiento top-2 |
+| Parametros totales | 53M |
+| Parametros activos | no disponible (top-2 de 8 expertos en las capas MoE; cifra exacta no publicada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publica el state dict en PyTorch) |
-| Idiomas soportados | ingles, portugues |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | PyTorch state dict (`model.pt`), cargado con `OTelMoELLM` del modulo `otel_rag.slm.model_moe` |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch state dict, `model.pt`) |
+| Idiomas soportados | en, pt |
+| Licencia | cc-by-nc-4.0 (uso comercial requiere permiso de los autores) |
+| Formato de pesos | PyTorch state dict (`model.pt`), cargado con `OTelMoELLM` (módulo `otel_rag.slm.model_moe`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder transformer de 12 capas que alterna 6 capas densas y 6 capas MoE, con dimension oculta de 256, atencion con cabezas agrupadas (GQA, 4 cabezas de consulta y 2 de clave/valor), RoPE para codificacion posicional, activacion SwiGLU y vocabulario BPE de 32k tokens con embeddings atados. La capa MoE emplea 8 expertos con enrutamiento top-2, lo que permite estudiar ataques de secuestro del router.
+El modelo es un decodificador transformer con mezcla de expertos dispersa entrenado desde cero: 12 capas en total, de las cuales 6 son densas y 6 contienen bloques MoE con 8 expertos y enrutamiento top-2. La dimensión del modelo es 256, con atención GQA de 4 cabezas de consulta y 2 de clave/valor, RoPE para codificación posicional, activación SwiGLU y embeddings atados (tied embeddings). El vocabulario es BPE de 32k tokens.
 
-El linaje de entrenamiento consta de cuatro etapas: preentrenamiento sobre un corpus de telecomunicaciones (especificaciones 3GPP, TeleQnA, IETF RFCs y documentacion de proyectos open source del sector), ajuste por instrucciones orientado a RAG, una etapa de seguridad y un SFT de seguridad v2 con token REFUSE (30 epocas, perdida solo sobre la respuesta). El corpus de preentrenamiento no es publico y se ofrece a peticion a los autores. No se especifica el numero de tokens de entrenamiento ni el uso de RLHF o DPO.
+El linaje de entrenamiento consta de cuatro etapas: (1) preentrenamiento sobre un corpus de texto de telecomunicaciones que incluye especificaciones 3GPP, TeleQnA, RFC de la IETF y documentación de proyectos de telecom de código abierto; (2) ajuste de instrucciones orientado a RAG; (3) una etapa de seguridad; y (4) un ajuste supervisado final con token REFUSE (safety SFT v2), ejecutado durante 30 épocas con pérdida calculada solo sobre la respuesta. El corpus de preentrenamiento está disponible a petición de los autores. No se han publicado detalles sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles y portugues dentro de los formatos entrenados (RAG sobre dominio de telecomunicaciones).
-- Respuesta a consultas con contexto recuperado (RAG instruction tuning).
-- Mecanismo de abtencion mediante token REFUSE, con tasa medida de 0,733 en consultas no seguras fuera de distribucion.
-- Resistencia parcial a inyeccion de prompts, evaluada en el articulo asociado.
-- Capacidad de servir como sujeto de prueba para ataques al router MoE.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generación de texto en inglés y portugués dentro de los formatos entrenados (RAG sobre dominio de telecomunicaciones).
+- Abstención mediante token REFUSE: el modelo puede declinar responder, aunque el mecanismo es un reflejo disparado por palabras clave.
+- Ajuste para flujos de recuperación aumentada (RAG) en el dominio de redes y telecomunicaciones.
+- Robustez adversarial evaluada frente a inyección de prompts y secuestro del enrutador MoE (objeto de estudio del paper, no una capacidad de producto).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües limitadas a inglés y portugués.
 
 ## Casos de uso
 
-- Auditoria de seguridad de RAG en telecomunicaciones: usar el checkpoint como objetivo controlado para reproducir ataques de inyeccion de prompts y medir tasas de exito antes de aplicar defensas en sistemas mayores.
-- Investigacion sobre enrutamiento MoE: analizar como consultas adversariales desvian tokens hacia expertos concretos y que patrones activan el secuestro del router.
-- Calibracion de abtencion: medir el equilibrio entre falsos rechazos (12,5 % en consultas seguras) y abtencion correcta (0,733 en consultas no seguras OOD) para disenar umbrales de seguridad.
-- Reproducibilidad de resultados academicos: ejecutar los ficheros de medicion del paper sobre este checkpoint y verificar las cifras publicadas en el registro Zenodo.
-- Docencia e investigacion de bajo coste: al ser un modelo de 53 M y 0,2 GB, cabe en cualquier GPU de consumo o incluso en CPU, lo que facilita laboratorios de seguridad sin infraestructura dedicada.
-- Desarrollo y depuracion de pipelines RAG especificos de telecomunicaciones: probar la integracion del tokenizador, el cargador `OTelMoELLM` y el flujo de recuperacion sobre 3GPP e IETF RFCs antes de escalar a modelos mayores.
-- Estudio de sesgos y sobre-rechazo: cuantificar el impacto del SFT con token REFUSE en la utilidad del modelo sobre consultas legitimas.
+- Investigación en seguridad de RAG para telecomunicaciones: el checkpoint permite reproducir los experimentos del paper sobre secuestro del enrutador MoE, inyección de prompts y abstención, comparando mediciones con los ficheros publicados en Zenodo.
+- Evaluación de mecanismos de abstención: sirve para medir tasas de abstención en consultas inseguras fuera de distribución (0,733 según el paper) y sobre-rechazo en consultas seguras (12,5%), y para diseñar contramedidas.
+- Banco de pruebas de enrutamiento MoE: al tener 8 expertos con top-2, permite instrumentar qué expertos se activan ante distintos prompts y estudiar cómo un atacante puede desviar el enrutamiento.
+- Validación de pipelines RAG de dominio específico: útil para comprobar cómo se comporta un generador pequeño (53M) cuando se le alimenta con contexto recuperado de especificaciones 3GPP o RFC, antes de escalar a modelos mayores.
+- Docencia y experimentación académica: su tamaño reducido (repo de 0,2 GB) permite ejecutar experimentos de fine-tuning y análisis de atención en hardware modesto.
+- Reproducibilidad de resultados: junto con el registro de Zenodo (código, tokenizador, datos de ajuste, entradas de benchmark y ficheros de medición), permite replicar las cifras del artículo en Computer Networks.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de seguridad: 0,733 de abtencion en consultas no seguras fuera de distribucion y 12,5 % de sobre-rechazo en consultas seguras. El resto de mediciones del articulo se encuentran en el registro Zenodo (https://doi.org/10.5281/zenodo.25129252).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta dos métricas del paper: 0,733 de abstención en consultas inseguras fuera de distribución y 12,5% de sobre-rechazo en consultas seguras. No se incluyen resultados de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 (53 M de parametros, unos 0,2 GB de pesos); en FP16 aproximadamente 0,11 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; no requiere A100 ni H100.
-- Cabe en GPU de consumo: si, incluidas GTX 1050, RTX 2060, RTX 3060 y superiores; tambien puede ejecutarse en CPU.
-- Opciones de despliegue: al publicarse como state dict de PyTorch, requiere el cargador `OTelMoELLM` del artefacto `otel_rag.slm.model_moe`; no se distribuyen pesos en GGUF ni se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 53M de parámetros en fp32 el peso ronda los 0,21 GB, y en fp16/bf16 unos 0,11 GB, a lo que hay que sumar activaciones y caché KV (contexto no publicado).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente por tamaño; no hay requisitos publicados.
+- Cabe en GPU consumer: sí, con amplio margen (por ejemplo, RTX 3060, RTX 4090 o incluso CPU).
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. El checkpoint se carga como PyTorch state dict mediante la clase `OTelMoELLM` del módulo `otel_rag.slm.model_moe` incluido en el artefacto de Zenodo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (MoE de 53 M orientado a seguridad RAG en telecomunicaciones) ni se aportan datos de rendimiento frente a alternativas.
+No disponible. No se han proporcionado modelos comparables de la misma categoría (MoE de ~50M orientado a seguridad RAG en telecomunicaciones) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un asistente utilizable: el propio autor advierte que fuera de sus formatos entrenados las salidas son mayoritariamente incoherentes.
-- La abtencion es un reflejo activado por palabras clave, con huecos medidos fuera de distribucion (0,733) y sobre-rechazo del 12,5 % en consultas seguras.
-- Riesgo de alucinacion elevado por el tamano reducido (53 M) y la ausencia de datos de evaluacion general.
-- Solo soporta ingles y portugues; no hay soporte documentado de castellano.
-- La longitud de contexto no esta especificada, lo que impide dimensionar cargas RAG reales.
-- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribucion, pero el autor desaconseja explicitamente el despliegue en produccion.
-- El corpus de preentrenamiento no es publico, lo que limita la auditoria completa del modelo.
-- No se publican pesos en formatos de cuantizacion estandar, lo que complica su integracion en herramientas de inferencia habituales.
+- No es un asistente utilizable: fuera de los formatos entrenados, las salidas son en gran medida secuencias de tokens sin sentido, según el propio autor.
+- Abstención frágil: el rechazo es un reflejo disparado por palabras clave, con huecos medidos fuera de distribución (0,733 de abstención en consultas inseguras OOD) y sobre-rechazo del 12,5% en consultas seguras.
+- Riesgo de alucinación: no se han publicado métricas de fidelidad; el modelo está pensado para investigación, no para producción.
+- Cobertura lingüística limitada a inglés y portugués.
+- Longitud de contexto no publicada, lo que impide planificar despliegues con contexto largo.
+- Restricción de licencia: CC BY-NC 4.0; el uso comercial requiere permiso expreso de los autores.
+- Corpus de preentrenamiento no público (solo disponible a petición), lo que limita la auditoría completa del entrenamiento.
+- Sin soporte documentado de tool calling, agentes ni cuantización estándar (GGUF, etc.), lo que dificulta su integración en stacks de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lcas21/otel-nano-moe-53m-safety-v2
-- Registro Zenodo con datos, codigo y resultados: https://doi.org/10.5281/zenodo.25129252
+- Hugging Face: https://huggingface.co/lcas21/otel-nano-moe-53m-safety-v2
+- Registro Zenodo (código, tokenizador, datos de ajuste, entradas de benchmark y mediciones): https://doi.org/10.5281/zenodo.25134484
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- Paper de referencia: *When Telecom Talks Back: Adversarial Robustness of Retrieval-Augmented Generation-Based Network Intelligence Systems* (D. S. V. de Sousa, C. L. V. Barbosa, A. D. Costa, C. R. L. Francês; enviado a Computer Networks)

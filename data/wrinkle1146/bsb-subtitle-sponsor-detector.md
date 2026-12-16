@@ -2,104 +2,106 @@
 
 ## Resumen
 
-BSB Subtitle Sponsor Detector es un modelo de clasificación de tokens (token-classification) obtenido mediante fine-tuning de `jhu-clsp/mmBERT-base`, un encoder bidireccional ModernBERT de 0,31 mil millones de parámetros. Lo desarrolla el usuario wrinkle1146 y su propósito es detectar segmentos patrocinados incrustados en subtítulos de vídeos de Bilibili, es decir, identificar qué partes de una transcripción corresponden a publicidad o menciones comerciales dentro del contenido.
+BSB-Subtitle-Sponsor-Detector es un modelo de clasificación de tokens (token classification) para la detección de segmentos patrocinados embebidos en subtítulos de vídeos de Bilibili. Lo desarrolla el usuario wrinkle1146 como fine-tuning de `jhu-clsp/mmBERT-small`, un encoder bidireccional ModernBERT de 0,14B parámetros, y se distribuye exclusivamente en formato ONNX para inferencia en navegador mediante `@huggingface/transformers` (transformers.js) sobre WebGPU y WASM.
 
-El modelo se distribuye exclusivamente en formato ONNX y está empaquetado para inferencia en el navegador mediante `@huggingface/transformers` (transformers.js) con aceleración WebGPU. Incluye cuatro variantes de pesos (q4f16 híbrida, fp16, int8 dinámica y fp32 de referencia) y un contrato de postprocesado con ventana deslizante de 1024 tokens, solapamiento de 128 y umbral recomendado de 0,90. Su consumidor principal es una extensión de navegador (BilibiliSponsorBlock, Chromium MV3) que ejecuta la detección en el dispositivo.
+El modelo etiqueta cada token de un subtítulo concatenado como `non_sponsor` o `sponsor`, y el repositorio incluye un contrato de postprocesado (`postprocess.json`) con ventana deslizante de 1024 tokens, solapamiento de 128 y umbral recomendado de 0,90 para convertir las probabilidades por token en segmentos temporales. Su relevancia práctica radica en que permite ejecutar detección de patrocinios completamente en el dispositivo del usuario (extensión de navegador MV3), sin enviar subtítulos a servidores externos.
 
-Es relevante porque demuestra un caso práctico de modelo pequeño, cuantizado y desplegable íntegramente en el cliente, sin servidor, con latencias de decenas de milisegundos por ventana. La licencia de los pesos es MIT, pero las etiquetas de entrenamiento proceden de bases de datos con licencia CC BY-NC-SA 4.0, lo que condiciona el uso comercial.
+El modelo está pensado para el ecosistema chino de Bilibili (idiomas zh y en) y reporta métricas de cue F1 de 0,9328 y span F1 (IoU ≥ 0,50) de 0,8239 sobre 1.363 vídeos de test. La licencia de los pesos es MIT, pero las etiquetas de entrenamiento provienen de bases de datos de SponsorBlock con licencia CC BY-NC-SA 4.0, lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT bidireccional (encoder transformer), fine-tuning para token-classification |
-| Parametros totales | 0,31 mil millones (base mmBERT-base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana de inferencia de 1024 tokens con solapamiento de 128 (contexto nativo del base no especificado en la informacion disponible) |
-| Tipos de cuantizacion | q4f16 hibrida (embeddings 4-bit + backbone 8-bit + cabeza fp16), fp16, int8 dinamica, fp32 |
-| Idiomas soportados | chino (zh) e ingles (en); entrenado sobre subtitulos en chino de Bilibili |
+| Arquitectura | ModernBERT bidireccional (encoder transformer), `model_type: modernbert` |
+| Parametros totales | 0,14B (heredados de `jhu-clsp/mmBERT-small`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; ventana de inferencia recomendada de 1024 tokens con solapamiento de 128 |
+| Tipos de cuantizacion | q4f16 (híbrida: embeddings 4-bit `GatherBlockQuantized`, backbone 8-bit `MatMulNBits`, cabeza fp16), fp16, int8 dinámica, fp32 |
+| Idiomas soportados | zh, en |
 | Licencia | MIT (pesos); etiquetas de entrenamiento CC BY-NC-SA 4.0 |
-| Formato de pesos | ONNX unicamente (no incluye safetensors de PyTorch) |
+| Formato de pesos | ONNX únicamente (`model_q4f16.onnx`, `model_fp16.onnx`, `model_int8.onnx`, `model.onnx` + `.onnx_data`); sin `model.safetensors` de PyTorch |
+| Tarea | Token classification (`id2label`: 0 = non_sponsor, 1 = sponsor) |
+| Dimension oculta | 384 (`hidden_size`) |
+| Tamano del repo | 3,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `jhu-clsp/mmBERT-base`, un encoder ModernBERT bidireccional de 0,31 mil millones de parámetros, y se ajusta como clasificador de tokens con dos etiquetas: `non_sponsor` (0) y `sponsor` (1). La cabeza de clasificación produce una probabilidad por token que después se agrega por cue de subtítulo mediante un contrato de postprocesado definido en `postprocess.json`: concatenación de cues con salto de línea, ventanas deslizantes de 1024 tokens con solapamiento de 128, costura con política `bidirectional_max_margin`, promedio por cue, umbral de 0,90 (0,95 para minimizar falsos positivos en vídeos limpios) y fusión de huecos menores o iguales a 2 segundos descartando spans de menos de 5 segundos.
+El modelo parte de `jhu-clsp/mmBERT-small`, un encoder ModernBERT bidireccional de 0,14B parámetros y dimensión oculta 384, adaptado con una cabeza de clasificación de tokens de dos clases. Al ser un encoder bidireccional, el modelo ve el contexto completo de la ventana al estimar la probabilidad de patrocinio de cada token, lo que aprovecha la estructura de los subtítulos concatenados con `"\n"`.
 
-El entrenamiento se realizó sobre subtítulos en chino de Bilibili, combinando pistas oficiales y automáticas (`bili_cc`) con transcripciones generadas con `whisper-base`. Las etiquetas provienen de las bases de datos de segmentos de BilibiliSponsorBlock y SponsorBlock, de naturaleza colaborativa. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; al tratarse de una tarea de etiquetado de tokens, el ajuste es supervisado. El texto de los subtítulos no se redistribuye.
+El fine-tuning se realizó sobre subtítulos en chino de Bilibili: pistas oficiales/AI (`bili_cc`) y transcripciones generadas con `whisper-base`. Las etiquetas provienen de las bases de datos de segmentos de BilibiliSponsorBlock / SponsorBlock, que son anotaciones colaborativas. El texto de los subtítulos no se redistribuye ni en el repositorio ni en el dataset compañero. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a un encoder de clasificación).
+
+La innovación técnica destacable está en el empaquetado para el navegador: cuatro variantes ONNX optimizadas para WebGPU y WASM, con una variante híbrida q4f16 de unos 103 MB que combina embeddings cuantizados a 4 bits, backbone en 8 bits y cabeza en fp16. El repositorio incluye además `postprocess.json`, que define el contrato de ventana deslizante (`window_size=1024`, `window_overlap=128`, `stitch_policy=bidirectional_max_margin`, `recommended_threshold=0.90`) para coser las predicciones por token entre ventanas.
 
 ## Capacidades
 
-- Detección de segmentos patrocinados en subtítulos: clasifica cada token como patrocinio o no patrocinio y agrega el resultado por cue de subtítulo.
-- Procesamiento de transcripciones largas mediante ventana deslizante de 1024 tokens con solapamiento de 128 y costura bidireccional.
-- Inferencia en navegador con WebGPU y también en WASM, gracias a los formatos ONNX y a la integración con transformers.js.
-- Cuantización agresiva (q4f16 de ~232 MB) que permite ejecución en el cliente con latencias de decenas de milisegundos.
-- Capacidad multilingüe limitada a chino e inglés, con entrenamiento efectivo centrado en chino.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: es un encoder de clasificación de tokens.
+- Clasificación de tokens binaria (`non_sponsor` / `sponsor`) sobre subtítulos concatenados con saltos de línea.
+- Detección de segmentos patrocinados embebidos en vídeos de Bilibili a partir de texto de subtítulos.
+- Inferencia en navegador mediante `@huggingface/transformers` (transformers.js) sobre WebGPU y WASM, y también mediante `onnxruntime`.
+- Soporte de cuantización híbrida (q4f16), fp16, int8 dinámica y fp32 con contratos de postprocesado incluidos.
+- Capacidades multilingües limitadas a chino e inglés (entrenado principalmente en chino).
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento (es un encoder de clasificación, no un modelo generativo).
 
 ## Casos de uso
 
-- Extensión de navegador para saltar patrocinios: el modelo se integra en un offscreen worker de Chromium MV3 y detecta en el dispositivo los tramos publicitarios de un vídeo de Bilibili antes de reproducirlos, sin enviar subtítulos a un servidor.
-- Filtrado previo de contenido en pipelines de moderación de vídeo: permite marcar automáticamente tramos comerciales para revisión humana, usando el umbral conservador de 0,95 para reducir falsos positivos.
-- Generación de índices de capítulos: a partir de los spans detectados se pueden construir marcas de capítulo o descripciones con timestamps de los bloques patrocinados.
-- Análisis de densidad publicitaria en catálogos de creadores: procesar lotes de subtítulos para medir la proporción de contenido patrocinado por vídeo o por canal, con la cautela de no emitir juicios sobre creadores individuales.
-- Herramienta de accesibilidad: ocultar o resaltar visualmente los tramos comerciales en reproductores con subtítulos, mejorando la experiencia de usuarios que no desean publicidad.
-- Investigación sobre detección de patrocinios en discurso: servir como línea base reproducible (métricas publicadas, dataset de etiquetas y pipeline de evaluación en el repositorio de código) para comparar enfoques de clasificación de tokens.
-- Procesamiento por lotes en servidor con onnxruntime: aunque el modelo está pensado para el navegador, las variantes fp16 e int8 pueden ejecutarse en CPU o GPU para anotar grandes volúmenes de transcripciones.
+- Detección de patrocinios en extensiones de navegador: el modelo se integra en un offscreen worker de Chromium MV3 (como en `wrinkle1146/BilibiliSponsorBlock`) para marcar segmentos patrocinados en vídeos de Bilibili sin enviar subtítulos a servidores externos, gracias a la variante q4f16 de ~103 MB y a la inferencia WebGPU de ~25 ms p50.
+- Filtrado y resumen de contenido para usuarios: una aplicación puede usar los segmentos detectados para saltar automáticamente los patrocinios o generar un resumen de las partes no patrocinadas de un vídeo largo, usando la ventana de 1024 tokens con solapamiento para vídeos de duración arbitraria.
+- Moderación y curación de catálogos de vídeos: plataformas o agregadores pueden procesar lotes de subtítulos de Bilibili para etiquetar automáticamente contenido patrocinado y priorizar o filtrar vídeos según reglas de negocio, con un umbral ajustable (0,90 por defecto, 0,95 para precisión conservadora).
+- Investigación sobre publicidad encubierta: el dataset de etiquetas (sin texto de subtítulos) y el pipeline de evaluación permiten reproducir y comparar métodos de detección de patrocinios en contenido audiovisual en chino.
+- Análisis de transcripciones de Whisper: el modelo puede aplicarse a transcripciones generadas por `whisper-base`, aunque con menor precisión (span F1@0,5 de 0,6712 frente a 0,8782 en `bili_cc`), por lo que es adecuado para escenarios donde no hay subtítulos oficiales.
+- Despliegue en dispositivos con recursos limitados: la variante int8 dinámica (~171 MB) permite inferencia WASM multihilo (~848 ms p50 para secuencia de 1024 tokens) en equipos sin GPU dedicada, útil para aplicaciones de escritorio o extensiones que no pueden asumir WebGPU.
+- Integración en pipelines de análisis de vídeo offline: mediante `onnxruntime` en servidor se pueden procesar lotes de subtítulos y aplicar el contrato de postprocesado (`window_size=1024`, `overlap=128`, `stitch_policy=bidirectional_max_margin`) para obtener segmentos temporales con fusión de huecos ≤ 2 s y descarte de spans < 5 s.
 
 ## Benchmarks y rendimiento
 
 Métricas de test publicadas por el autor sobre 1.363 vídeos con umbral 0,90:
 
-| Metrica | Valor |
-|---|---|
-| Cue F1 | 0,9365 |
-| Cue Precision | 0,9743 |
-| Cue Recall | 0,9015 |
-| Span F1 (IoU >= 0,50) | 0,8073 |
-| Span F1 (IoU >= 0,50), bili_cc | 0,8607 |
-| Span F1 (IoU >= 0,50), whisper | 0,6555 |
-| Span F1 (IoU >= 0,75) | 0,7142 |
-| Span F1 (IoU >= 0,75), bili_cc | 0,8019 |
-| Boundary MAE | 2,882 s |
-| Tasa de falsos positivos en vídeos limpios | 1,27 % (4/314); 0,96 % con umbral 0,95 |
-| Latencia WebGPU en navegador (RTX 5070 Ti, q4f16) | 43,9 ms p50 / 45,9 ms p95 por ventana de 1024 tokens |
+| Metrica | Valor | Notas |
+|---|---|---|
+| Cue F1 | 0,9328 | Precision 0,9759, Recall 0,8933 |
+| Span F1 (IoU ≥ 0,50) | 0,8239 | `bili_cc` 0,8782, `whisper` 0,6712 |
+| Span F1 (IoU ≥ 0,75) | 0,7292 | `bili_cc` 0,8170 |
+| Boundary MAE | 2,755 s | `bili_cc` 2,144 s |
+| Tasa de falsos positivos en vídeos limpios | 0,64 % | 2 / 314 en umbrales 0,80–0,95 |
+| Latencia WebGPU en navegador (RTX 4070 Ti, q4f16, seq=1024) | 24,8 ms p50 / 34,9 ms p95 | mean \|Δp\| = 0,00075 |
+| Latencia WASM 4 hilos (int8, longitud dinámica) | 848,3 ms p50 / 1.189,5 ms p95 | mean \|Δp\| = 0,00055 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; las métricas anteriores son específicas de la tarea de detección de patrocinios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~232 MB con q4f16, ~368 MB con int8, ~616 MB con fp16 y ~1,23 GB con fp32 (tamaños de los ficheros ONNX indicados por el autor).
-- GPU recomendadas: cualquier GPU con soporte WebGPU para la variante q4f16; el autor reporta latencias con una RTX 5070 Ti. Para servidor, GPU con onnxruntime (por ejemplo, A100, H100 o RTX 4090) para lotes grandes.
-- Cabe en GPU de consumo: sí, todas las variantes caben holgadamente en GPUs de consumo modernas e incluso en iGPU con WebGPU; la variante int8 y fp16 pueden ejecutarse en CPU vía WASM.
-- Opciones de despliegue: `@huggingface/transformers` (transformers.js) en navegador con WebGPU o WASM, y `onnxruntime` en servidor. No es compatible con `transformers` + `torch` `from_pretrained` porque el repositorio no incluye pesos PyTorch.
-- Latencia y throughput: 43,9 ms p50 y 45,9 ms p95 por ventana de 1024 tokens en WebGPU con q4f16 sobre RTX 5070 Ti; no se dispone de cifras de throughput para otras configuraciones.
+- VRAM estimada para inferencia: no se reporta VRAM en el model card; por tamaño de fichero, la variante q4f16 ocupa ~103 MB, fp16 ~282 MB, int8 ~171 MB y fp32 ~563 MB en disco, lo que da una idea del presupuesto de memoria en ejecución.
+- GPU recomendadas: el autor reporta latencias en navegador con una RTX 4070 Ti (WebGPU, q4f16, secuencia de 1024 tokens: 24,8 ms p50). No se proporcionan datos para A100, H100 ni otras GPU de datacenter.
+- Cabe en GPU de consumo: sí; la variante q4f16 (~103 MB) es apta para GPU de consumo con WebGPU, y la variante int8 funciona en WASM multihilo sin GPU dedicada.
+- Opciones de despliegue: `@huggingface/transformers` (transformers.js) en navegador con WebGPU o WASM; `onnxruntime` en servidor o escritorio. No es cargable con `transformers` + `torch` `from_pretrained` porque el repositorio no incluye `model.safetensors`.
+- Latencia y throughput estimados: WebGPU q4f16 ~24,8 ms p50 / 34,9 ms p95 por ventana de 1024 tokens en RTX 4070 Ti; WASM int8 4 hilos ~848,3 ms p50 / 1.189,5 ms p95. No se reporta throughput agregado (tokens/s) ni latencias en otras GPU.
 
 ## Comparativa con modelos similares
 
+No se dispone de comparativas publicadas con modelos alternativos de detección de patrocinios en subtítulos en la información proporcionada. Como referencia estructural, el modelo se basa en `jhu-clsp/mmBERT-small` (encoder ModernBERT de 0,14B, licencia MIT), pero no se han encontrado en la información disponible modelos comparables de la misma tarea con métricas publicadas para establecer una tabla comparativa.
+
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BSB Subtitle Sponsor Detector | 0,31 B | ventana de 1024 tokens | Clasificacion de tokens (patrocinio) | MIT en pesos; etiquetas CC BY-NC-SA 4.0 | ONNX en Hugging Face |
-| jhu-clsp/mmBERT-base (base) | 0,31 B | no disponible | Encoder multilingue general | MIT | safetensors y otros en Hugging Face |
-| ModernBERT-base | ~0,15 B | 8192 tokens | Encoder general | Apache 2.0 | safetensors en Hugging Face |
-
-La comparación con alternativas específicas de detección de patrocinios no está disponible en la información proporcionada. El modelo base mmBERT-base y ModernBERT-base sirven como referencia de arquitectura y tamaño, pero no realizan la tarea de clasificación de patrocinios sin un ajuste adicional.
+| BSB-Subtitle-Sponsor-Detector | 0,14B | Ventana de 1024 tokens (recomendada) | Token classification (sponsor) | MIT (pesos) / CC BY-NC-SA 4.0 (etiquetas) | Hugging Face, ONNX |
+| `jhu-clsp/mmBERT-small` (base) | 0,14B | No disponible | Encoder generalista | MIT | Hugging Face |
+| Alternativas de detección de patrocinios | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre subtítulos en chino de Bilibili; la precisión cae notablemente con transcripciones de Whisper (Span F1@0,5 de 0,6555 frente a 0,8607 con `bili_cc`).
-- Las etiquetas provienen de anotaciones colaborativas y el modelo hereda su ruido y su definición particular de "patrocinio".
-- Riesgo de alucinación y de falsos positivos: la tasa en vídeos limpios es del 1,27 % con umbral 0,90; se recomienda el umbral 0,95 para reducirla al 0,96 %.
-- Licencia de pesos MIT, pero las etiquetas de entrenamiento son CC BY-NC-SA 4.0 (no comercial, compartir igual, atribución); para uso comercial es necesario obtener permiso de los proyectos upstream.
-- El texto de los subtítulos no se redistribuye y sigue siendo propiedad de sus respectivos autores.
-- No es una herramienta de moderación ni de cumplimiento legal; no debe usarse para emitir afirmaciones sobre creadores individuales.
-- Solo se distribuyen pesos ONNX; no es cargable con `transformers` + `torch` de forma directa.
-- Idiomas limitados a chino e inglés, con rendimiento efectivo centrado en chino.
+- Entrenado sobre subtítulos en chino de Bilibili (`bili_cc` y transcripciones `whisper-base`); la precisión cae en transcripciones Whisper (span F1@0,5 de 0,6712 frente a 0,8782 en `bili_cc`).
+- Los segmentos de patrocinio se definen a partir de anotaciones colaborativas de SponsorBlock, por lo que el modelo hereda su ruido y su definición de "sponsor".
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos; la tasa de falsos positivos en vídeos limpios es del 0,64 % (2/314) en umbrales 0,80–0,95.
+- Restricciones de licencia: los pesos son MIT, pero las etiquetas de entrenamiento provienen de bases de datos con licencia CC BY-NC-SA 4.0 (no comercial, share-alike, atribución obligatoria). Para uso comercial es necesario obtener permiso de los proyectos upstream.
+- El texto de los subtítulos no se redistribuye y pertenece a sus respectivos uploaders; el dataset compañero solo contiene etiquetas.
+- No es una herramienta de moderación ni de cumplimiento legal; no debe usarse para hacer afirmaciones sobre creadores individuales.
+- Solo se distribuyen pesos ONNX; no hay `model.safetensors` de PyTorch, por lo que no se puede cargar con `transformers` + `torch` `from_pretrained`.
+- El modelo está orientado a Bilibili y a los idiomas zh/en; no se ha validado en otras plataformas ni idiomas.
+- La longitud de contexto máxima del encoder no se especifica en la información disponible; el uso recomendado es ventana deslizante de 1024 tokens con solapamiento de 128.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wrinkle1146/BSB-Subtitle-Sponsor-Detector
+- Hugging Face: https://huggingface.co/wrinkle1146/BSB-Subtitle-Sponsor-Detector
 - Repositorio de código, entrenamiento y evaluación: https://github.com/wrinkle1146/BSB-Subtitle-Sponsor-Detector
 - Dataset de etiquetas (sin texto de subtítulos): https://huggingface.co/datasets/wrinkle1146/BSB-Subtitle-Sponsor-Detector
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Consumidor downstream (extensión): https://github.com/wrinkle1146/BilibiliSponsorBlock
-- Informes de métricas (carpeta docs del repositorio): https://github.com/wrinkle1146/BSB-Subtitle-Sponsor-Detector/tree/main/docs
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
+- Consumidor downstream (extensión BilibiliSponsorBlock): https://github.com/wrinkle1146/BilibiliSponsorBlock
+- Informes de métricas: https://github.com/wrinkle1146/BSB-Subtitle-Sponsor-Detector/tree/main/docs

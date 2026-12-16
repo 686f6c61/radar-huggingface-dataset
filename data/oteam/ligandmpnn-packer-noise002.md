@@ -2,96 +2,100 @@
 
 ## Resumen
 
-LigandMPNN Packer (identificador `oteam/ligandmpnn-packer-noise002`) es un modelo de empaquetamiento de cadenas laterales de proteinas (*side-chain packing*) condicionado a un esqueleto fijo, una secuencia y, opcionalmente, contexto atomico no proteico. Lo desarrolla el equipo OFoldX (OTeam-AI4S) como implementacion no oficial del empaquetador publicado junto a LigandMPNN por Justas Dauparas y colaboradores del laboratorio de David Baker. Resuelve un problema concreto del diseno computacional de proteinas: dada una estructura de backbone y una secuencia, predecir las conformaciones de las cadenas laterales (angulos chi) de forma fisicamente plausible.
+`oteam/ligandmpnn-packer-noise002` es un modelo de empaquetamiento de cadenas laterales de proteinas (side-chain packing) publicado en Hugging Face por el equipo OFoldX (OTeam-AI4S). No es un modelo de lenguaje: es una red neuronal de paso de mensajes (message passing) que, dada una estructura proteica con backbone fijo, una secuencia y un contexto atomico local opcional (ligandos, iones, acidos nucleicos), predice las conformaciones de las cadenas laterales mediante una mezcla de von Mises de tres componentes sobre cada angulo chi, seguida de refinamiento iterativo de coordenadas.
 
-Tecnicamente es una red neuronal de paso de mensajes (*message passing*) de 3.591.140 parametros (3,591 M), con un codificador de 128 dimensiones ocultas, 3 bloques de codificador, 2 bloques de contexto atomico, 2 bloques de contexto y 3 bloques de decodificador. Para cada angulo chi predice una mezcla de von Mises de tres componentes, seguida de un refinamiento iterativo de coordenadas. El modelo no genera texto ni codigo: es un modelo cientifico de proposito especifico, empaquetado en la libreria `ofoldx` y distribuido en formato safetensors.
+Se trata de una implementacion no oficial del side-chain packer publicado junto al articulo LigandMPNN (Dauparas et al., Nature Methods, 2025), cuyo repositorio oficial es `dauparas/LigandMPNN`. La model card advierte explicitamente de que el equipo original no escribio esta ficha, sino el equipo OFoldX. El modelo es muy pequeno (3,59 millones de parametros) y esta orientado a investigacion en diseno computacional de proteinas y complejos proteina-ligando.
 
-Su relevancia actual radica en que el empaquetamiento de cadenas laterales es un paso critico en pipelines de diseno de proteinas y de acoplamiento proteina-ligando, y este checkpoint concreto anade contexto atomico local (hasta 16 atomos de contexto, 32 vecinos) para condicionar el empaquetamiento a la presencia de ligandos u otras moleculas. El sufijo `noise002` del identificador sugiere una variante entrenada con un nivel de ruido de 0,002, aunque la model card no documenta explicitamente ese parametro.
+Su relevancia radica en que reproduce el enfoque de contexto atomico de LigandMPNN dentro del ecosistema OFoldX, permitiendo empaquetar cadenas laterales condicionadas por ligandos y atomos no proteicos, una capacidad ausente en packers clasicos como Rosetta o ProteinMPNN estandar. El checkpoint concreto `noise002` no aporta informacion adicional sobre su configuracion de entrenamiento en la documentacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de paso de mensajes (MPNN) para prediccion de torsiones de cadenas laterales con refinamiento iterativo de coordenadas; hidden size 128, 3 bloques de codificador, 2 bloques de contexto atomico, 2 bloques de contexto, 3 bloques de decodificador |
+| Arquitectura | Red neuronal de paso de mensajes (message passing) para prediccion de torsiones de cadenas laterales, con refinamiento iterativo de coordenadas |
 | Parametros totales | 3.591.140 (3,591 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo opera sobre grafos de atomos con 32 vecinos y 16 atomos de contexto, no sobre tokens de texto) |
+| Longitud de contexto | No disponible (no es un modelo de contexto textual; depende del grafo de vecinos y atomos de contexto) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo biologico, no linguistico) |
+| Idiomas soportados | No aplica (modelo de biologia estructural, sin capacidades linguisticas) |
 | Licencia | AGPL-3.0-or-later |
 | Formato de pesos | safetensors |
 
+Dimensiones internas declaradas en la model card:
+
+| Hidden size | Encoder blocks | Atom-context blocks | Context blocks | Decoder blocks | Neighbors | Context atoms | Mixture components | Parametros (M) |
+|---|---|---|---|---|---|---|---|---|
+| 128 | 3 | 2 | 2 | 3 | 32 | 16 | 3 | 3,591 |
+
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal de paso de mensajes sobre grafos de atomos. La representacion de contexto atomico local de LigandMPNN se usa para condicionar la prediccion: cada residuo atiende a 32 vecinos y hasta 16 atomos de contexto no proteico. La salida es una mezcla de von Mises de tres componentes por cada angulo chi de la cadena lateral, que se convierte en coordenadas mediante un proceso de refinamiento iterativo. El backbone y la secuencia permanecen fijos; solo se reconstruyen las cadenas laterales seleccionadas. La libreria `ofoldx` expone un `forward` diferenciable sobre un estado atom14 explicito con mascara de disponibilidad para entrenamiento con perdidas personalizadas, aunque no proporciona una funcion de perdida de empaquetamiento agregada.
+El modelo es un predictor de torsion de cadenas laterales basado en paso de mensajes. Toma como entrada un grafo proteico con 32 vecinos por residuo, un backbone fijo, la secuencia y hasta 16 atomos de contexto no proteico por residuo. La red se organiza en tres bloques de encoder, dos bloques de contexto atomico, dos bloques de contexto adicionales y tres bloques de decoder, todos con dimension oculta de 128. La salida es una mezcla de tres componentes de von Mises por cada angulo chi de la cadena lateral, lo que permite modelar distribuciones multimodales de rotameros en lugar de predecir un unico valor puntual. Sobre esa prediccion se aplica un refinamiento iterativo de coordenadas manteniendo fijos el backbone y la secuencia, reconstruyendo unicamente las cadenas laterales seleccionadas.
 
-El entrenamiento se realizo sobre estructuras proteicas con conformaciones de cadenas laterales observadas y, opcionalmente, contexto local de atomos no proteicos. La model card no especifica el numero de tokens, el volumen del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables en este dominio). La construccion del dataset y la orquestacion completa del entrenamiento quedan a cargo de la aplicacion de entrenamiento, segun indica la documentacion. No se detalla el esquema de aumento de datos ni el significado exacto del sufijo `noise002`.
+El entrenamiento se realizo sobre estructuras proteicas con conformaciones de cadenas laterales observadas y, de forma opcional, contexto local de atomos no proteicos (ligandos, iones, acidos nucleicos). La model card no detalla el numero de tokens, el volumen del dataset, la composicion exacta ni si se emplearon tecnicas de RLHF o DPO, que en este dominio no aplican. Tampoco se especifica el significado del sufijo `noise002` ni la diferencia respecto a otros checkpoints del mismo proyecto. La innovacion tecnica destacable es la representacion de contexto atomico local heredada de LigandMPNN, que permite condicionar el empaquetado por atomos ajenos a la cadena proteica.
 
 ## Capacidades
 
-- Prediccion de conformaciones de cadenas laterales (angulos chi) sobre un backbone proteico fijo.
-- Empaquetamiento condicionado a secuencia: permite empaquetar una secuencia disenada pasando el `target` final del candidato.
-- Condicionamiento por contexto atomico no proteico (hasta 16 atomos), lo que permite tener en cuenta ligandos u otras moleculas durante el empaquetamiento.
-- Refinamiento iterativo de coordenadas tras la prediccion de la mezcla de von Mises.
-- Salida con metricas de log-densidad de chi por prediccion.
-- Ejecucion por etapas mediante `prepare`, `forward` y `postprocess` en el pipeline de `ofoldx`.
-- Diferenciabilidad del `forward` para entrenamiento con perdidas personalizadas.
-- No soporta generacion de texto, codigo, vision, audio, tool calling ni razonamiento multi-paso: es un modelo cientifico de proposito especifico.
+- Prediccion de conformaciones de cadenas laterales (rotameros) sobre un backbone proteico fijo.
+- Empaquetamiento condicionado por secuencia: dada una secuencia disenada, reconstruye las cadenas laterales correspondientes.
+- Condicionamiento por contexto atomico local opcional: ligandos, iones y otros atomos no proteicos hasta 16 atomos de contexto por residuo.
+- Modelado probabilistico de angulos chi mediante mezcla de tres componentes de von Mises, con metricas de log-densidad por angulo chi.
+- Refinamiento iterativo de coordenadas tras la prediccion inicial de torsiones.
+- Capacidad de empaquetar selectivamente un subconjunto de cadenas laterales manteniendo el resto fijo.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, soporte de agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Refinamiento de estructuras en diseno de proteinas: tras un paso de diseno de secuencia (por ejemplo, con LigandMPNN), se empaquetan las cadenas laterales sobre el backbone fijo para obtener una estructura completa y evaluable energeticamente.
-- Modelado de sitios de union proteina-ligando: el condicionamiento por contexto atomico permite empaquetar cadenas laterales alrededor de un ligando y estudiar colisiones estericas o contactos favorables.
-- Reconstruccion de cadenas laterales en estructuras cristalograficas incompletas: dado un backbone con residuos sin coordenadas laterales, el modelo reconstruye conformaciones plausibles.
-- Evaluacion de candidatos de diseno: al empaquetar la secuencia final (`target`) de cada candidato, se obtienen metricas de log-densidad de chi que ayudan a descartar disenos con torsiones improbables.
-- Generacion de ensembles conformacionales: la mezcla de von Mises de tres componentes permite muestrear varias conformaciones por residuo para analisis de flexibilidad.
-- Integracion en pipelines de diseno de farmacos: empaquetado de bolsas de union con ligandos pequenos como paso previo a docking o estimacion de energia.
-- Docencia e investigacion en bioinformatica estructural: modelo pequeno (3,6 M de parametros) y reproducible para experimentar con empaquetamiento condicionado por contexto.
+- Diseno de proteinas con LigandMPNN: tras generar una secuencia candidata con el modelo de diseno, se pasa la secuencia final (`target`) al packer para obtener una estructura completa con cadenas laterales coherentes, necesaria antes de validar con herramientas de prediccion de estructura.
+- Modelado de sitios de union a ligandos: el contexto atomico permite empaquetar residuos alrededor de un ligando o ion metalico, util para estudiar compatibilidad esterica y redes de contacto en complejos proteina-ligando.
+- Refinamiento de estructuras experimentales: a partir de un backbone de cristalografia o crio-EM con cadenas laterales mal resueltas, el modelo reconstruye rotameros plausibles y devuelve log-densidades utiles para priorizar conformaciones.
+- Evaluacion de disenos computacionales: las metricas de log-densidad por angulo chi sirven como criterio cuantitativo para comparar secuencias candidatas y descartar disenos con rotameros improbables.
+- Diseno de enzimas y sitios activos: al condicionar por atomos de cofactor o sustrato, el packer ayuda a comprobar si los residuos propuestos pueden adoptar conformaciones compatibles con la catalisis.
+- Integracion en pipelines de diseno de proteinas dentro de OFoldX: el modelo se invoca mediante `ofoldx.pipeline("pack", model="oteam/mpnn-packer")`, lo que facilita encadenarlo con otros modulos del ecosistema en flujos automatizados de diseno y filtrado.
+- Analisis de interacciones proteina-acido nucleico: el contexto atomico admite atomos de acidos nucleicos, permitiendo empaquetar residuos en interfaces proteina-ADN o proteina-ARN.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas comparativas, metricas de rotamero recuperado, RMSD ni evaluaciones frente a ProteinMPNN, LigandMPNN oficial u otros packers.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por el tamano del modelo (3,6 M de parametros, aproximadamente 14 MB en fp32); el cuello de botella real es la memoria para el grafo de atomos y las estructuras de entrada, no los pesos.
-- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 4090, A100 o H100 sobredimensionan el modelo, que puede ejecutarse en GPU de gama baja o incluso en CPU para estructuras pequenas.
-- Cabe en cualquier GPU consumer (GTX 1060, RTX 3060, etc.) y en CPU.
-- Opciones de despliegue: la libreria `ofoldx` (instalable con `pip install ofoldx`) es la via documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa, dado que el modelo tiene 3,59 millones de parametros (unos 14 MB en fp32 y unos 7 MB en fp16). El consumo real vendra dominado por las estructuras de entrada y las bibliotecas de geometria, no por los pesos.
+- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el modelo cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090, asi como en A100 o H100 si se procesan lotes grandes de estructuras.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna, e incluso es viable en CPU para estructuras pequenas.
+- Opciones de despliegue: la via oficial es la libreria `ofoldx` (`pip install ofoldx`), que expone el pipeline `pack`. No se documentan exportaciones a GGUF, llama.cpp, Ollama, vLLM ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LigandMPNN Packer (este) | 3,591 M | 32 vecinos, 16 atomos de contexto | Side-chain packing con contexto atomico | AGPL-3.0-or-later | Hugging Face (`oteam/ligandmpnn-packer-noise002`) |
-| LigandMPNN oficial (dauparas/LigandMPNN) | No disponible en la informacion | No disponible | Diseno de secuencia y empaquetamiento con contexto atomico | No disponible en la informacion | GitHub oficial |
-| ProteinMPNN | No disponible en la informacion | No disponible | Diseno de secuencia sobre backbone | No disponible en la informacion | Repositorio oficial |
-| Otros empaquetadores (p. ej. Rosetta Packer) | No aplica (metodo basado en fisica) | No aplica | Empaquetamiento de cadenas laterales | Licencia propia de Rosetta | Distribucion academica/comercial |
+| Modelo | Parametros | Contexto / condicionamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| oteam/ligandmpnn-packer-noise002 | 3,59 M | Backbone, secuencia y hasta 16 atomos de contexto no proteico por residuo | AGPL-3.0-or-later | Hugging Face, via OFoldX |
+| LigandMPNN (oficial, dauparas/LigandMPNN) | No disponible en la informacion | Contexto atomico de ligandos, iones y acidos nucleicos | No disponible en la informacion | GitHub oficial |
+| ProteinMPNN | No disponible en la informacion | Backbone y secuencia, sin contexto atomico no proteico | No disponible en la informacion | GitHub |
+| Rosetta side-chain packing | No aplica (metodo fisico) | Backbone y secuencia, con opciones limitadas de ligandos | Licencia propia de Rosetta | Distribucion academica/comercial |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparativa se limita a categorias conocidas del dominio; no se dispone de datos de parametros, contexto ni rendimiento de las alternativas en la informacion proporcionada, por lo que no se pueden establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Implementacion no oficial: la model card advierte explicitamente de que el equipo autor de LigandMPNN no escribio esta model card ni valido este checkpoint; para uso critico conviene contrastar con el repositorio oficial.
-- Requiere quimica compatible con la plantilla de geometria estandar seleccionada; modificaciones no soportadas o informacion quimica incompleta provocan errores distintos.
-- Los atomos de cadena lateral sin prediccion del modelo (incluidos los hidrogenos) quedan con coordenadas no disponibles en las posiciones regeneradas.
-- El backbone y la secuencia deben permanecer fijos; no es un modelo de diseno de secuencia ni de plegamiento.
-- Licencia AGPL-3.0-or-later: impone obligaciones de copyleft fuerte, incluida la distribucion del codigo fuente si se ofrece el modelo como servicio en red; revisar la FAQ de licencia antes de uso comercial.
-- No hay datos publicados de sesgos, tasas de alucinacion (no aplica en el sentido linguistico) ni evaluacion de robustez frente a backbones de baja calidad.
-- El significado del sufijo `noise002` y su efecto sobre el rendimiento no esta documentado.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que carece de validacion comunitaria.
-- No se especifican los idiomas ni el contexto en el sentido de LLM; las filas correspondientes de la tabla reflejan esa ausencia de datos.
+- Implementacion no oficial: la model card indica explicitamente que el equipo de LigandMPNN no escribio esta ficha ni respalda este checkpoint; el repositorio oficial es `dauparas/LigandMPNN`.
+- Licencia AGPL-3.0-or-later: es una licencia copyleft fuerte que impone obligaciones de distribucion del codigo fuente, incluso para uso en red. Para uso comercial en productos propietarios conviene revisar la License FAQ del proyecto o contactar con los autores.
+- Backbone y secuencia fijos: el modelo no rediseña la columna vertebral ni la secuencia, solo las cadenas laterales; no sustituye a un modelo de diseno de secuencia.
+- Dependencia de la libreria `ofoldx`: los pesos no son directamente utilizables sin esa libreria, lo que limita la portabilidad frente a implementaciones en PyTorch puro.
+- Riesgo de rotameros improbables: como cualquier predictor probabilistico, puede asignar densidad a conformaciones no observadas experimentalmente; las metricas de log-densidad deben interpretarse con cautela.
+- Sin informacion sobre sesgos del dataset de entrenamiento: no se documenta la composicion del conjunto de entrenamiento ni su cobertura taxonomica, por lo que el rendimiento en familias proteicas poco representadas es incierto.
+- Checkpoint `noise002` sin documentacion especifica: se desconoce en que difiere de otros checkpoints del proyecto y si incorpora ruido durante el entrenamiento o la inferencia.
+- Sin benchmarks publicados: no hay evidencia cuantitativa en la informacion disponible sobre su precision frente a LigandMPNN oficial o ProteinMPNN.
+- Uso previsto en investigacion: el pipeline es `other` y el modelo esta orientado a biologia estructural; no debe emplearse en aplicaciones clinicas o de produccion sin validacion experimental.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oteam/ligandmpnn-packer-noise002
+- Hugging Face: https://huggingface.co/oteam/ligandmpnn-packer-noise002
 - Codigo del modelo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/mpnn_packer
 - Repositorio OFoldX: https://github.com/OTeam-AI4S/OFoldX
-- Guia de pipelines de OFoldX: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
+- Web de OFoldX: https://ofoldx.valtech.ai/
+- Issues de OFoldX: https://github.com/OTeam-AI4S/OFoldX/issues
+- Articulo LigandMPNN (Nature Methods, 2025): https://doi.org/10.1038/s41592-025-02626-1
+- Repositorio oficial de LigandMPNN: https://github.com/dauparas/LigandMPNN
 - Licencia: https://github.com/OTeam-AI4S/OFoldX/blob/main/license.md
 - FAQ de licencia: https://github.com/OTeam-AI4S/OFoldX/blob/main/license-faq.md
-- Issues de OFoldX: https://github.com/OTeam-AI4S/OFoldX/issues
-- Paper de LigandMPNN (Nature Methods): https://doi.org/10.1038/s41592-025-02626-1
-- Repositorio oficial de LigandMPNN: https://github.com/dauparas/LigandMPNN
-- Sitio de OFoldX: https://ofoldx.valtech.ai/

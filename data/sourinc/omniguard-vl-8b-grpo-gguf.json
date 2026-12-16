@@ -77,6 +77,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multimodal Security Threat Triage",
+      "dataset": "OmniGuard-VL-Bench (n=300 held-out test slice)",
+      "metric": "Macro-F1",
+      "value": 0.9576
+    },
+    {
+      "task": "Multimodal Security Threat Triage",
+      "dataset": "OmniGuard-VL-Bench (n=300 held-out test slice)",
+      "metric": "Visual Injection Catch Rate",
+      "value": 1
+    },
+    {
+      "task": "Multimodal Security Threat Triage",
+      "dataset": "OmniGuard-VL-Bench (n=300 held-out test slice)",
+      "metric": "1st-Pass Strict JSON Rate",
+      "value": 1
+    },
+    {
+      "task": "Multimodal Security Threat Triage",
+      "dataset": "OmniGuard-VL-Bench (n=300 held-out test slice)",
+      "metric": "Benign False-Positive Rate",
+      "value": 0.007
+    },
+    {
+      "task": "Multimodal Security Threat Triage",
+      "dataset": "OmniGuard-VL-Bench (n=300 held-out test slice)",
+      "metric": "Exact Verdict Accuracy",
+      "value": 0.9933
+    }
+  ],
   "sources": []
 }
